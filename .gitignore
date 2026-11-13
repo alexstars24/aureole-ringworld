@@ -3,3 +3,4 @@ node_modules/
 captures/
 .DS_Store
 *.log
+/Ringworld.html
