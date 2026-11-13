@@ -11,6 +11,7 @@
     "shots": "node tools/shots.mjs"
   },
   "devDependencies": {
+    "@types/node": "^26.6.6",
     "@webgpu/types": "^0.1.74",
     "playwright-core": "^1.65.0",
     "sharp": "^0.35.5",

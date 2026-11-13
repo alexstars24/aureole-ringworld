@@ -1,0 +1,21 @@
+// Open Ringworld.html from disk (as a double-click does), start the game, fly a little, screenshot.
+import { chromium } from 'playwright-core';
+import path from 'node:path';
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+const logs = [];
+p.on('console', m => { if (m.type() === 'error') logs.push(m.text().slice(0, 300)); });
+p.on('pageerror', e => logs.push('PAGEERROR ' + e.message));
+await p.goto('file://' + path.resolve('Ringworld.html'));
+await p.waitForFunction('window.__dbg && window.__dbg.ready', null, { timeout: 30000 });
+console.log('secure context:', await p.evaluate('isSecureContext'), '| title:', await p.title(), '| errors:', await p.evaluate('__dbg.E.errors.length'));
+await p.waitForTimeout(2500);
+await p.screenshot({ path: process.argv[2] + '/file-title.png' });
+await p.click('#begin');
+await p.waitForTimeout(3500);
+await p.keyboard.down('KeyW'); await p.waitForTimeout(2500); await p.keyboard.up('KeyW');
+await p.waitForTimeout(800);
+await p.screenshot({ path: process.argv[2] + '/file-flying.png' });
+console.log('HUD:', await p.evaluate(`[...document.querySelectorAll('#place,#alt,#spd,#clock,#perf')].map(e => e.textContent).join(' | ')`));
+console.log(logs.slice(0, 5).join('\n') || 'no console errors');
+await b.close();
