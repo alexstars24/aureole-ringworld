@@ -1,0 +1,21 @@
+{
+  "name": "aureole",
+  "private": true,
+  "version": "2.0.0-dev",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "shots": "node tools/shots.mjs"
+  },
+  "devDependencies": {
+    "@webgpu/types": "^0.1.74",
+    "playwright-core": "^1.65.0",
+    "sharp": "^0.35.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
+  }
+}
