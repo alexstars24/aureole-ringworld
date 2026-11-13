@@ -114,10 +114,10 @@ function fail(msg: string) {
 async function boot() {
   loadFont();
   const cv = $('gl') as HTMLCanvasElement;
-  if (!navigator.gpu) { fail('This version needs WebGPU, which this browser does not provide. Use a current Chrome, Edge or Safari, or <a href="v1/dist/index.html">play version 1</a>.'); return; }
+  if (!navigator.gpu) { fail('This version needs WebGPU, which this browser does not provide. Use a current Chrome, Edge or Safari.'); return; }
   let worldMs = 0;
   try { E = await createEngine(cv, (maxTex) => { const t0 = performance.now(); worldInit(maxTex); worldMs = performance.now() - t0; }); }
-  catch (e) { fail('WebGPU could not start on this device (' + (e as Error).message + '). <a href="v1/dist/index.html">Play version 1</a> instead.'); return; }
+  catch (e) { fail('WebGPU could not start on this device (' + (e as Error).message + ').'); return; }
   G.scale = Math.min(1, 1.25 / Math.min(window.devicePixelRatio || 1, 2));
   resize();
   inputInit(cv);

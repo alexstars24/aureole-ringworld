@@ -1,8 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
-import fs from 'node:fs';
 
-// The production build is one self-contained file, Ringworld.html, so the game
-// opens by double-clicking it: a page opened from disk may not load other files.
+// The production build (dist/index.html) is one self-contained file, so it also
+// runs when opened straight from disk.
 function singleFile(): Plugin {
   return {
     name: 'ringworld-single-file',
@@ -19,9 +18,6 @@ function singleFile(): Plugin {
         delete bundle[name];
       }
       html.source = src;
-    },
-    closeBundle() {
-      if (fs.existsSync('dist/index.html')) fs.copyFileSync('dist/index.html', 'Ringworld.html');
     },
   };
 }
