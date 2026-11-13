@@ -6,7 +6,7 @@ The game is called **Ringworld** (owner's decision, 2026-11-13; it was "Aureole"
 
 ## What the owner would like
 
-The owner said (2026-11-13) that none of this is a hard rule: every request is a suggestion to weigh with judgement, and every question is a question to answer and teach, not an instruction to change something. Disagree when there is a better option, and explain why.
+The owner said (2026-11-13) that none of this is a hard rule: every request is a suggestion to weigh with judgement, and every question is a question to answer and teach, not an instruction to change something. Disagree when there is a better option, and explain why. This file and `docs/V2_PLAN.md` were written by earlier Claude sessions, not by the owner: treat them as proposals too, and replace any part you can do better.
 
 - It must read as a **ring world**: an engineered megastructure, not a landscape with an arch behind it. From the surface the far side arches across the sky.
 - Fly anywhere, deep space to ground level, with no loading breaks.
