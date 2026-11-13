@@ -1,6 +1,8 @@
-# Aureole — a ringworld game
+# Ringworld
 
-A browser game: fly a small craft anywhere around a ringworld that orbits the black hole Erebus, from deep space down to the streets of its towns. Version 1 (WebGL 2, single file, exploration only) is finished and lives in `v1/`. The job now is **version 2: a WebGPU rebuild that is a real, guided game**. The full plan is in `docs/V2_PLAN.md`; read it before writing code.
+A browser game: fly a small craft anywhere around a ring world that orbits the black hole Erebus, from deep space down to the streets of its towns. Version 1 (WebGL 2, single file, exploration only) is finished and lives in `v1/`. The job now is **version 2: a WebGPU rebuild that is a real, guided game**. The full plan is in `docs/V2_PLAN.md`, the milestone log with measured frame times in `docs/NOTES.md`, the folder map in `README.md`; read them before writing code.
+
+The game is called **Ringworld** (owner's decision, 2026-11-13; it was "Aureole" before). The project folder keeps its old name.
 
 ## What the owner asked for (these are requirements, not suggestions)
 
@@ -13,6 +15,7 @@ A browser game: fly a small craft anywhere around a ringworld that orbits the bl
 - **WebGPU**, and other modern techniques where they help.
 - **Quality first.** Do not trade quality for a small download, but do not bloat it either.
 - **Find and fix flaws yourself.** Test in a real browser, look at the result critically, and refine before reporting. Do not wait for the owner to point problems out.
+- **One file to play: `Ringworld.html`, opened by double-click.** `npm run build` inlines everything into it. Never hand the owner a launcher script or a server to start. If future assets cannot reasonably be inlined, raise it with the owner before changing how the game is opened. Keep the folder free of stray HTML files that look playable.
 
 ## Working rules
 
@@ -41,7 +44,7 @@ A browser game: fly a small craft anywhere around a ringworld that orbits the bl
 | `70_audio.js` | Generative score and flight/world sound, all synthesised |
 | `80_game.js` | Input, flight model, collision, discoveries, HUD, codex and fast travel |
 
-`v1/tools/` holds the headless test scripts used in the cloud sandbox (`shots.mjs` for screenshot montages, `logic.mjs` for a scripted play-through, `audiotest.mjs` for offline loudness and balance). Their paths point at that sandbox and need adjusting.
+`v1/dist/index.html` is the playable v1 and the fallback when WebGPU is missing. `v1/src/` stays as the reference that `tests/terrain.test.ts` compares v2 against. v1's sandbox-only tools were removed; `tools/` replaces them and drives the installed Chrome, which gets the real Apple GPU even headless (`tools/shots.mjs v1` still captures v1).
 
 ### Ideas from v1 worth carrying forward
 
@@ -57,7 +60,7 @@ A browser game: fly a small craft anywhere around a ringworld that orbits the bl
 - No cast shadows from terrain, buildings or trees. No antialiasing. Single scattering only. A flat cloud layer.
 - Trees and buildings are crude procedural shapes. Rivers follow noise contours rather than flowing downhill.
 - No game structure beyond finding things.
-- **Never run on a real GPU.** It was only verified with software rendering. The last exposure and night-light adjustments were not re-checked after the change. The sound was measured, never listened to.
+- First run on a real GPU on 2026-11-13 (`captures/v1-baseline`): it renders as intended. At native resolution its approach costs 45–80 ms per frame on the owner's M4 Air, dominated by per-pixel terrain noise and the per-pixel atmosphere march. The sound was measured, never listened to.
 
 ### Lessons that cost time
 

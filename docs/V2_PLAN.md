@@ -1,4 +1,6 @@
-# Aureole v2 — plan
+# Ringworld v2 — plan
+
+The game was renamed from Aureole to Ringworld on 2026-11-13; older text below may still say Aureole for the ring itself.
 
 Version 2 keeps the world of v1 (same ring, same black hole, same towns and relics) and rebuilds everything else: a WebGPU renderer, real assets where they beat procedural ones, a designed soundtrack, and a main quest that guides the player from first contact to an ending.
 
@@ -33,7 +35,7 @@ Everything below is a recommendation. Change it when you find something better, 
 | Choice | Reason |
 |---|---|
 | TypeScript + Vite | Typed world/render/game modules, instant reload, WGSL imported as text |
-| Raw WebGPU with a small maths library (`wgpu-matrix`) | The world needs a custom pipeline (camera-relative ring coordinates, cylindrical atmosphere, lensed sky). A general engine would fight it. |
+| Raw WebGPU, own double-precision maths (no `wgpu-matrix`: every world-scale value is f64 on the CPU and camera-relative on the GPU, which a float32 matrix library cannot help with) | The world needs a custom pipeline (camera-relative ring coordinates, cylindrical atmosphere, lensed sky). A general engine would fight it. |
 | WGSL split into modules, concatenated at build time | Noise, terrain and shadow code are shared by render and compute passes |
 | glTF 2.0 for meshes, KTX2/Basis for textures | Standard, compact, GPU-compressed |
 | Web Audio with `AudioWorklet` for synthesis | Sample-accurate synths and a proper mix bus |
@@ -101,7 +103,7 @@ High orbit; facing Erebus through the ring; the terminator at 2.6 km; the midnig
 
 ### Premise
 
-The player is a survey pilot answering a beacon that has repeated for longer than its sender can have lived. Aureole's attitude system has failed and the ring is drifting toward Erebus. Touching the first relic wakes the **Warden**, the ring's caretaker intelligence, which has no hands and needs a pilot. The towns below do not know anything is wrong.
+The player is a survey pilot answering a beacon that has repeated for longer than its sender can have lived. The ring's attitude system has failed and the ring is drifting toward Erebus. Touching the first relic wakes the **Warden**, the ring's caretaker intelligence, which has no hands and needs a pilot. The towns below do not know anything is wrong.
 
 ### Structure
 
@@ -188,3 +190,12 @@ Getting milestone 7 playable early is worth more than finishing the renderer fir
 | WebGPU differences between browsers | Develop in Chrome, check Safari regularly, avoid optional features without a fallback |
 | Scope | The act table is the scope. Cut side content before cutting an act; cut an act before shipping one that is not fun. |
 | Sound judged only by meters | Schedule listening sessions with the owner at milestones 7 and 9 |
+
+## 10. Revisions after milestone 1 (2026-11-13)
+
+Findings from the first real-GPU runs, and what they change. Measurements are in `docs/NOTES.md`.
+
+1. **Performance decides the order.** The v1 approach costs 45–80 ms per frame at native resolution on the owner's M4 Air: per-pixel terrain noise (up to 56 ms) and the per-pixel atmosphere march (up to 32 ms). Playtesting the guided game at 15–25 frames per second would teach the wrong lessons about feel and pacing. New order: **milestone 2 (terrain cache) and the atmosphere part of milestone 3 first, then milestone 7**, then the rest. The "build 7 early" principle stands; it just moves behind the two changes that make the game run.
+2. **Native resolution is the wrong target for a fanless laptop.** Plan for about 0.6–0.75 render scale with temporal upsampling (milestone 6), and spend the saved time on detail. Measure sustained frame times, not short bursts, because the Air throttles.
+3. **Distribution versus assets.** The owner wants one double-clickable file. A page opened from disk cannot load neighbouring files, so every texture, mesh and sound must be inlined (base64 adds a third) or generated. This sits against section 7's 15 MB first load and 80 MB total. Default from now on: procedural first; small CC0 assets inlined; anything large is discussed with the owner before it goes in.
+4. **The renderer is now a measured baseline.** Milestone 1 is a faithful port of v1's look, so every later change can be compared before and after at the 12 vantage points (`tools/vantages.mjs`) with real frame times (`tools/perf.mjs`).
