@@ -4,7 +4,9 @@ A browser game: fly a small craft anywhere around a ring world that orbits the b
 
 The game is called **Ringworld** (owner's decision, 2026-11-13; it was "Aureole" before). The project folder keeps its old name.
 
-## What the owner asked for (these are requirements, not suggestions)
+## What the owner would like
+
+The owner said (2026-11-13) that none of this is a hard rule: every request is a suggestion to weigh with judgement, and every question is a question to answer and teach, not an instruction to change something. Disagree when there is a better option, and explain why.
 
 - It must read as a **ring world**: an engineered megastructure, not a landscape with an arch behind it. From the surface the far side arches across the sky.
 - Fly anywhere, deep space to ground level, with no loading breaks.
@@ -15,9 +17,10 @@ The game is called **Ringworld** (owner's decision, 2026-11-13; it was "Aureole"
 - **WebGPU**, and other modern techniques where they help.
 - **Quality first.** Do not trade quality for a small download, but do not bloat it either.
 - **Find and fix flaws yourself.** Test in a real browser, look at the result critically, and refine before reporting. Do not wait for the owner to point problems out.
-- **One file to play: `Ringworld.html`, opened by double-click.** `npm run build` inlines everything into it. Never hand the owner a launcher script or a server to start. If future assets cannot reasonably be inlined, raise it with the owner before changing how the game is opened. Keep the folder free of stray HTML files that look playable.
 
 ## Working rules
+
+- How the game is opened today: `npm run build` inlines everything into one `Ringworld.html`, which runs straight from disk. This is a technical choice made for convenience, not an owner requirement; revisit it if assets make it awkward.
 
 - Reply in Chinese when the owner writes in Chinese, with English technical terms in parentheses. Code, comments, docs, commit messages and all in-game text are in English.
 - Be concise and direct. Lead with the conclusion. Say plainly what is untested or uncertain.
