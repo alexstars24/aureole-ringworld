@@ -23,7 +23,8 @@ import { fbm, hash as ihash } from '../ring/noise.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { COMMON, SKY, ATMO } from './skyWgsl.ts';
 import { loadGround, L } from './ground.ts';
-import { forestMap, createTrees, FX, FZ } from './trees.ts';
+import { forestMap, createTrees, forestSampler, FX, FZ } from './trees.ts';
+import { createRocks } from './rocks.ts';
 import { createSunShadows, NEAR_CASTER, MID_CASTER } from './shadows.ts';
 
 const GRID = 32;              // quads per tile edge
@@ -35,6 +36,8 @@ export interface RingScene {
   pipeline: THREE.RenderPipeline;
   trees: () => number;
   shadows: ReturnType<typeof createSunShadows>;
+  /** ground height including the fine relief the shader adds near the camera */
+  groundAt(s: number, z: number): number;
   debugShadow(name: 'far' | 'mid' | 'near' | null): void;
   update(phi: number, time: number): void;
   render(): void;
@@ -109,6 +112,20 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     noiseData[(y * NS + x) * 4 + c] = Math.max(0, Math.min(255, Math.round((v * 0.6 + 0.5) * 255)));
   }
   const noiseTex = tex(noiseData, NS, NS, THREE.RGBAFormat, THREE.UnsignedByteType);
+  /** CPU copy of the shader's fine relief (detailN x detailAmp), for anything that stands on the ground */
+  const nSample = (u: number, v: number, c: number) => {
+    const x = u * NS - 0.5, y = v * NS - 0.5, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+    const at = (i: number, j: number) => noiseData[((((j % NS) + NS) % NS) * NS + (((i % NS) + NS) % NS)) * 4 + c] / 255;
+    return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+  };
+  const detailAt = (s: number, z: number) => {
+    const n = (nSample(s / 48, z / 48, 2) - 0.5) * 1.4 + (nSample(s / 17 + 0.31, z / 17 + 0.31, 1) - 0.5) * 0.6;
+    const h = sampleField(world.height, s, z), w = sampleField(world.water, s, z);
+    const gxv = (sampleField(world.height, s + DX, z) - sampleField(world.height, s - DX, z)) / (2 * DX);
+    const gzv = (sampleField(world.height, s, z + DX) - sampleField(world.height, s, z - DX)) / (2 * DX);
+    const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    return (0.35 + 1.25 * ss(0.25, 0.8, Math.hypot(gxv, gzv))) * ss(0.5, 3.0, h - w) * n;
+  };
   noiseTex.wrapT = THREE.RepeatWrapping;
 
   // ---- WGSL helpers ----
@@ -155,9 +172,22 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const tGeom = makeTileGeom();
   const tile = attribute('tile', 'vec4'), gp = attribute('gp', 'vec3');
   const sV = tile.x.add(gp.x.mul(tile.z)), zV = tile.y.add(gp.y.mul(tile.z));
-  const hV0 = texture(hTex, stripUV(sV, zV)).level(float(0)).r;
+  // Fine relief the 4 m height grid cannot hold: 2-8 m bumps, strongest on steep and rocky
+  // ground, faint on meadows, none at the water's edge. Only tiles fine enough to carry it
+  // get it (vertex spacing under 3 m), so coarse tiles never turn it into spikes.
+  // detailAt() below is the same function on the CPU.
+  const detailN = (q: any) => texture(noiseTex, q.div(48)).level(float(0)).b.sub(0.5).mul(1.4).add(texture(noiseTex, q.div(17).add(0.31)).level(float(0)).g.sub(0.5).mul(0.6));
+  const detailAmp = (q: any, hBase: any) => {
+    const gr = texture(gradTex, stripUV(q.x, q.y)).level(float(0));
+    const wl = texture(wTex, stripUV(q.x, q.y)).level(float(0)).r;
+    return mix(float(0.35), float(1.6), smoothstep(0.25, 0.8, length(vec2(gr.r, gr.g)))).mul(smoothstep(0.5, 3.0, hBase.sub(wl)));
+  };
+  const hBaseV = texture(hTex, stripUV(sV, zV)).level(float(0)).r;
+  const ampV = detailAmp(vec2(sV, zV), hBaseV).mul(smoothstep(3.0, 1.5, tile.z.div(GRID)));
+  const hV0 = hBaseV.add(ampV.mul(detailN(vec2(sV, zV))));
   const hV = hV0.sub(gp.z.mul(tile.z.mul(0.04).add(3)));   // skirts hang below tile edges to hide LOD cracks
   const vStrip = varying(vec3(sV, hV, zV), 'vStrip');
+  const vAmp = varying(ampV, 'vAmp');
 
   const terrainMat = new THREE.MeshStandardNodeMaterial();
   terrainMat.positionNode = bend(sV, hV, zV);
@@ -196,7 +226,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const col1 = (k: number, q: any, d: any, scale: number) => lin(smp(gC, k, q, d, scale).rgb).div(vec3(gMean[k][0], gMean[k][1], gMean[k][2]));
     const nrm1 = (k: number, q: any, d: any, scale: number) => smp(gN, k, q, d, scale).xyz.mul(2).sub(1);
     // weights
-    const rockW = smoothstep(0.5, 0.9, slope.add(vari.mul(0.18)));
+    const rockW = smoothstep(0.5, 0.9, slope.add(vari.mul(0.18)).add(vAmp.mul(0.12).mul(detailN(pN).abs())));
     const snowLine = float(400).sub(cold.mul(150)).add(n1.mul(30));
     const snowW = smoothstep(snowLine, snowLine.add(25), h).mul(smoothstep(1.3, 0.9, slope));
     const shoreW = smoothstep(2.5, 0.6, h.add(n3.mul(0.6))).mul(float(1).sub(smoothstep(0.5, 0.9, slope)));
@@ -248,7 +278,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const alb = albedo;
     terrainMat.colorNode = alb;
     const midN = nz4(pN.mul(0.12 / 8)).a.mul(0.12);
-    const nS = normalize(vec3(gx.negate().add(detailNormal.x.div(detailNormal.z.max(0.2)).mul(kd)).add(midN), 1, gz.negate().add(detailNormal.y.div(detailNormal.z.max(0.2)).mul(kd)).sub(midN)));
+    // slope of the fine relief, by central differences over 0.7 m
+    const E = 0.7;
+    const rdx = detailN(pN.add(vec2(E, 0))).sub(detailN(pN.sub(vec2(E, 0)))).mul(vAmp.div(2 * E));
+    const rdz = detailN(pN.add(vec2(0, E))).sub(detailN(pN.sub(vec2(0, E)))).mul(vAmp.div(2 * E));
+    const nS = normalize(vec3(gx.add(rdx).negate().add(detailNormal.x.div(detailNormal.z.max(0.2)).mul(kd)).add(midN), 1, gz.add(rdz).negate().add(detailNormal.y.div(detailNormal.z.max(0.2)).mul(kd)).sub(midN)));
     const fr = frame(s);
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
     terrainMat.normalNode = transformNormalToView(nW);
@@ -297,7 +331,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const r1 = hash(cell.x.mul(127.1).add(cell.y.mul(311.7))), r2 = hash(cell.x.mul(269.5).add(cell.y.mul(183.3)));
     const r3 = hash(cell.x.mul(419.2).add(cell.y.mul(371.9)));
     const gs = cell.add(vec2(r1, r2)).mul(GSP), gS = gs.x, gZ = gs.y;
-    const hG = texture(hTex, stripUV(gS, gZ)).level(float(0)).r;
+    const hG0 = texture(hTex, stripUV(gS, gZ)).level(float(0)).r;
+    const hG = hG0.add(detailAmp(vec2(gS, gZ), hG0).mul(detailN(vec2(gS, gZ))));   // grass is only drawn on full-detail tiles
     const wG = texture(wTex, stripUV(gS, gZ)).level(float(0)).r;
     const e2 = DX;
     const gxG = texture(hTex, stripUV(gS.add(e2), gZ)).level(float(0)).r.sub(texture(hTex, stripUV(gS.sub(e2), gZ)).level(float(0)).r).div(2 * e2);
@@ -457,7 +492,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   }
 
   // ---- trees ----
-  const trees = createTrees(scene, world, forest, { bend, frame, shadowFn, uSun, uSunE, uTime, layers: { near: NEAR_CASTER, far: MID_CASTER } });
+  const trees = createTrees(scene, world, forest, detailAt, { bend, frame, shadowFn, uSun, uSunE, uTime, layers: { near: NEAR_CASTER, far: MID_CASTER } });
+  const rocks = createRocks(scene, world, { color: gC, means: gMean }, forestSampler(forest), detailAt, { bend, frame, shadowFn, uSun, uSunE, layer: MID_CASTER });
 
   // ---- sun; shadows in two layers (whole ring + near the camera), see shadows.ts ----
   const sun = new THREE.DirectionalLight(0xfff1dd, 1);
@@ -523,6 +559,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   const rs: RingScene = {
     renderer, scene, camera, pipeline, tiles: 0, trees: () => trees.count(), shadows: sunShadows,
+    groundAt: (s, z) => sampleField(world.height, s, z) + detailAt(s, z),
     update(phi, time) {
       const L = sunDir(phi);
       uSun.value.set(L[0], L[1], L[2]); uPhi.value = phi; uTime.value = time;
@@ -532,7 +569,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       rs.tiles = selectTiles();
       camera.getWorldDirection(vFwd);
       sunShadows.update(vL.set(L[0], L[1], L[2]), camW, vFwd);
-      { const th = Math.atan2(camW.x, -camW.y), sCam = ((th * R) % CIRC + CIRC) % CIRC; uGrassCell.value.set(Math.round(sCam / GSP), Math.round(camW.z / GSP)); trees.update(sCam, camW.z); const agl = (R - Math.hypot(camW.x, camW.y)) - sampleField(world.height, sCam, camW.z); uGrassFade.value = 1 - THREE.MathUtils.smoothstep(agl, 60, 160); grassMesh.visible = uGrassFade.value > 0.001; }
+      { const th = Math.atan2(camW.x, -camW.y), sCam = ((th * R) % CIRC + CIRC) % CIRC; uGrassCell.value.set(Math.round(sCam / GSP), Math.round(camW.z / GSP)); trees.update(sCam, camW.z); rocks.update(sCam, camW.z); const agl = (R - Math.hypot(camW.x, camW.y)) - sampleField(world.height, sCam, camW.z); uGrassFade.value = 1 - THREE.MathUtils.smoothstep(agl, 60, 160); grassMesh.visible = uGrassFade.value > 0.001; }
       uInvProj.value.copy(camera.projectionMatrixInverse); uCamWorld.value.copy(camera.matrixWorld); uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
       {
         const thc = Math.atan2(camW.x, -camW.y), sc2 = ((thc * R) % CIRC + CIRC) % CIRC, hc = R - Math.hypot(camW.x, camW.y);

@@ -33,6 +33,15 @@ export function forestMap(world: WorldData) {
   return f;
 }
 
+/** Bilinear forest density 0..1 at a strip position. */
+export function forestSampler(forest: Uint8Array) {
+  return (s: number, z: number) => {
+    const u = (((s % CIRC) + CIRC) % CIRC) / FD - 0.5, v = Math.min(FZ - 1.001, Math.max(0, (z + HW) / FD - 0.5));
+    const x0 = Math.floor(u), y0 = Math.floor(v), fx = u - x0, fy = v - y0, xa = ((x0 % FX) + FX) % FX, xb = (xa + 1) % FX;
+    return ((forest[y0 * FX + xa] * (1 - fx) + forest[y0 * FX + xb] * fx) * (1 - fy) + (forest[(y0 + 1) * FX + xa] * (1 - fx) + forest[(y0 + 1) * FX + xb] * fx) * fy) / 255;
+  };
+}
+
 // ---------- geometry ----------
 // Every tree is built 1 unit tall and scaled per instance. Each vertex carries a colour with
 // its ambient occlusion baked in and a normal blended toward the crown's overall shape, so
@@ -290,7 +299,7 @@ export interface TreeCtx {
 }
 
 const MAXT = 24000;
-export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, C: TreeCtx) {
+export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, detailAt: (s: number, z: number) => number, C: TreeCtx) {
   const fol = foliageTextures();
   const kinds = [conifer(11, 1), conifer(37, 1), conifer(11, 0), broadleaf(23, 1), broadleaf(71, 1), broadleaf(23, 0)].map((geo, kind) => {
     const inst = new Float32Array(MAXT * 4), inst2 = new Float32Array(MAXT * 4);
@@ -344,11 +353,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
   // deterministic candidates on a 9 m grid; refreshed when the camera has moved 60 m
   const CELL = 9, RAD = 720, NEAR_T = 170;
   let lastS = 1e9, lastZ = 1e9;
-  const fAt = (s: number, z: number) => {
-    const u = (((s % CIRC) + CIRC) % CIRC) / FD - 0.5, v = Math.min(FZ - 1.001, Math.max(0, (z + HW) / FD - 0.5));
-    const x0 = Math.floor(u), y0 = Math.floor(v), fx = u - x0, fy = v - y0, xa = ((x0 % FX) + FX) % FX, xb = (xa + 1) % FX;
-    return ((forest[y0 * FX + xa] * (1 - fx) + forest[y0 * FX + xb] * fx) * (1 - fy) + (forest[(y0 + 1) * FX + xa] * (1 - fx) + forest[(y0 + 1) * FX + xb] * fx) * fy) / 255;
-  };
+  const fAt = forestSampler(forest);
   return {
     update(camS: number, camZ: number) {
       let ds = Math.abs(camS - lastS); ds = Math.min(ds, CIRC - ds);
@@ -379,7 +384,10 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const height = (kind === 0 ? 14 : 11) * (0.65 + 0.7 * r4) * (0.75 + 0.35 * f);
         const fade = Math.min(1, Math.max(0, (RAD - d) / 120));
         const o = K.n * 4;
-        K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = h - 0.3; K.inst[o + 3] = height;
+        // the ground carries fine relief only within about 230 m (full-detail terrain tiles);
+        // beyond, sink trees into would-be dips rather than float them over smoothed ground
+        const dh = detailAt(s, z), base = h + (d < 230 ? dh : Math.min(0, dh)) - 0.35;
+        K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = base; K.inst[o + 3] = height;
         K.inst2[o] = r5 * 6.283; K.inst2[o + 1] = kind === 0 ? 0.85 + 0.3 * r4 : 0.9 + 0.5 * r5; K.inst2[o + 2] = (h2 >>> 16) / 65536; K.inst2[o + 3] = fade;
         K.n++;
       }

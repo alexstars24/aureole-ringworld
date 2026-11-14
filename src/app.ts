@@ -24,7 +24,7 @@ const keys: Record<string, boolean> = {};
 let phi = skyFor(cam.s, -0.6), simTime = 0, timeRate = 1, exposure = 1;
 let world: WorldData, RS: RingScene;
 
-function ground(s: number, z: number) { return Math.max(sampleField(world.height, s, z), sampleField(world.water, s, z)); }
+function ground(s: number, z: number) { return Math.max(RS.groundAt(s, z), sampleField(world.water, s, z)); }
 
 let override: { pos: number[]; tgt: number[]; up: number[] } | null = null;
 function placeCamera() {
@@ -48,7 +48,7 @@ function fly(dt: number) {
   cam.h += (Math.sin(cam.pitch) * fwd + vert) * v * dt;
   cam.s = wrap(cam.s);
   cam.z = Math.max(-HW + 5, Math.min(HW - 5, cam.z));
-  cam.h = Math.max(sampleField(world.height, cam.s, cam.z) + 1.2, Math.min(R - 50, cam.h));
+  cam.h = Math.max(RS.groundAt(cam.s, cam.z) + 1.2, Math.min(R - 50, cam.h));
 }
 
 function hud(dt: number) {

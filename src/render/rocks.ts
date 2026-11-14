@@ -1,0 +1,136 @@
+// Rocks and boulders: a few procedurally cut stones, instanced around the camera on steep and
+// broken ground, scree below cliffs, river banks, and now and then in a meadow.
+import * as THREE from 'three/webgpu';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { attribute, vec3, vec4, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, positionGeometry, normalGeometry, texture, int, pow, abs, dot, max } from 'three/tsl';
+import { CIRC, HW, DX, NX, NZ } from '../ring/const.ts';
+import { sampleField, type WorldData } from '../ring/data.ts';
+import { regionAt } from '../ring/regions.ts';
+import { hash, mulberry, fbm } from '../ring/noise.ts';
+import { L as GL } from './ground.ts';
+
+/** A stone about 1 unit across: a lumpy ball cut by a few planes into facets, flat underneath. */
+function stone(seed: number) {
+  const r = mulberry(seed);
+  const g = mergeVertices(new THREE.IcosahedronGeometry(1, 3).deleteAttribute('normal').deleteAttribute('uv'));
+  const p = g.attributes.position;
+  const planes: [number[], number][] = [];
+  for (let k = 0; k < 7; k++) {
+    const z = r() * 2 - 1, a = r() * Math.PI * 2, q = Math.sqrt(1 - z * z);
+    planes.push([[q * Math.cos(a), z * 0.7 + (k === 0 ? 0.5 : 0), q * Math.sin(a)], 0.55 + 0.3 * r()]);
+  }
+  const ph = [r() * 9, r() * 9, r() * 9];
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = 1 + 0.18 * Math.sin(x * 2.3 + ph[0]) * Math.sin(y * 2.9 + ph[1]) * Math.sin(z * 2.1 + ph[2]) + 0.05 * Math.sin(x * 9 + y * 7 + z * 8 + ph[0]);
+    x *= k; y *= k; z *= k;
+    for (const [n, d] of planes) {
+      const l = Math.hypot(n[0], n[1], n[2]), nx = n[0] / l, ny = n[1] / l, nz = n[2] / l, e = x * nx + y * ny + z * nz - d;
+      if (e > 0) { x -= nx * e; y -= ny * e; z -= nz * e; }
+    }
+    y = Math.max(y, -0.35);
+    p.setXYZ(i, x * (1 + 0.3 * r() * 0), y * 0.75, z);
+  }
+  g.computeVertexNormals();
+  const b = new THREE.InstancedBufferGeometry();
+  b.setAttribute('position', g.attributes.position);
+  b.setAttribute('normal', g.attributes.normal);
+  b.setIndex(g.index);
+  return b;
+}
+
+const MAXR = 6000, CELL = 5, RAD = 260;
+
+export interface RockCtx { bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; layer: number }
+
+export function createRocks(scene: THREE.Scene, world: WorldData, ground: { color: THREE.DataArrayTexture; means: number[][] }, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, C: RockCtx) {
+  const kinds = [stone(3), stone(17), stone(29)].map((geo, kind) => {
+    const inst = new Float32Array(MAXR * 4), inst2 = new Float32Array(MAXR * 4);
+    const a1 = new THREE.InstancedBufferAttribute(inst, 4), a2 = new THREE.InstancedBufferAttribute(inst2, 4);
+    a1.setUsage(THREE.DynamicDrawUsage); a2.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('ri', a1); geo.setAttribute('rj', a2); geo.instanceCount = 0;
+    const m = new THREE.MeshStandardNodeMaterial();
+    const ri = attribute('ri', 'vec4'), rj = attribute('rj', 'vec4');   // ri: s, z, h, size | rj: heading, squash, red, moss
+    const p = positionGeometry, n = normalGeometry, ca = cos(rj.x), sa = sin(rj.x);
+    const lx = p.x, lz = p.z, ly = p.y.mul(rj.y);
+    const dS = ca.mul(lx).sub(sa.mul(lz)).mul(ri.w), dZ = sa.mul(lx).add(ca.mul(lz)).mul(ri.w), dH = ly.mul(ri.w);
+    m.positionNode = C.bend(ri.x.add(dS), ri.z.add(dH), ri.y.add(dZ));
+    (m as any).receivedShadowPositionNode = varying(C.bend(ri.x.add(dS), ri.z.add(dH), ri.y.add(dZ)), 'vWorldRk' + kind);
+    const fr = C.frame(ri.x);
+    const nL = normalize(vec3(n.x, n.y.div(rj.y), n.z));
+    const nS = vec3(ca.mul(nL.x).sub(sa.mul(nL.z)), nL.y, sa.mul(nL.x).add(ca.mul(nL.z)));
+    const nW = normalize(fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z)));
+    m.normalNode = transformNormalToView(nW);
+    // the ground's rock photograph, projected three ways in the stone's own (scaled) space
+    const q = vec3(dS, dH, dZ).add(vec3(ri.x.mul(0.37), 0, ri.y.mul(0.41)));
+    const w = pow(abs(nS), vec3(4)); const wn = w.div(w.x.add(w.y).add(w.z));
+    const smp = (uv: any) => pow(texture(ground.color, uv.div(3.0)).depth(int(GL.rock)).rgb, vec3(2.2)).div(vec3(...ground.means[GL.rock] as [number, number, number]));
+    const photo = smp(q.zy).mul(wn.x).add(smp(q.xz).mul(wn.y)).add(smp(q.xy).mul(wn.z));
+    const grey = vec3(0.19, 0.185, 0.17), red = vec3(0.36, 0.19, 0.11);
+    const detail = mix(vec3(dot(photo, vec3(0.3, 0.55, 0.15))), photo, 0.35);
+    let col: any = mix(grey, red, rj.z).mul(detail);
+    // moss and lichen on the tops in wet country
+    const mossW = smoothstep(0.35, 0.85, nS.y).mul(rj.w);
+    col = mix(col, vec3(0.06, 0.085, 0.03).mul(detail), mossW);
+    m.colorNode = col;
+    m.roughnessNode = float(0.9); m.metalnessNode = float(0);
+    const day = varying(C.shadowFn({ P: C.bend(ri.x, ri.z.add(2), ri.y), L: C.uSun }), 'vDayRk' + kind);
+    const up = dot(nW, fr.up).mul(0.5).add(0.5);
+    m.emissiveNode = col.mul(vec3(0.32, 0.45, 0.75).mul(C.uSunE).mul((day as any).mul(0.08).add(0.042)).mul(up.mul(0.75).add(0.25)));
+    void vec4; void max;
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.layers.set(C.layer);
+    scene.add(mesh);
+    return { geo, inst, inst2, a1, a2, n: 0 };
+  });
+
+  let lastS = 1e9, lastZ = 1e9;
+  const H = world.height;
+  const slopeAt = (s: number, z: number) => Math.hypot((sampleField(H, s + DX, z) - sampleField(H, s - DX, z)) / (2 * DX), (sampleField(H, s, z + DX) - sampleField(H, s, z - DX)) / (2 * DX));
+  return {
+    update(camS: number, camZ: number) {
+      let ds = Math.abs(camS - lastS); ds = Math.min(ds, CIRC - ds);
+      if (ds < 40 && Math.abs(camZ - lastZ) < 40) return;
+      lastS = camS; lastZ = camZ;
+      for (const k of kinds) k.n = 0;
+      const NC = CIRC / CELL;
+      const c0 = Math.floor((camS - RAD) / CELL), c1 = Math.floor((camS + RAD) / CELL);
+      const r0 = Math.max(0, Math.floor((camZ - RAD + HW) / CELL)), r1 = Math.min(Math.floor(2 * HW / CELL) - 1, Math.floor((camZ + RAD + HW) / CELL));
+      for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
+        const wcx = ((cx % NC) + NC) % NC;
+        const h1 = hash(wcx, cy, 701), h2 = hash(wcx, cy, 702), h3 = hash(wcx, cy, 703);
+        const s = (wcx + (h1 & 0xFFFF) / 65536) * CELL, z = -HW + (cy + (h1 >>> 16) / 65536) * CELL;
+        let dS = Math.abs(s - camS); dS = Math.min(dS, CIRC - dS);
+        const d = Math.hypot(dS, z - camZ); if (d > RAD) continue;
+        const h = sampleField(H, s, z), wl = sampleField(world.water, s, z);
+        if (wl > h - 0.2) continue;
+        const sl = slopeAt(s, z), R = regionAt(s);
+        const flow = world.flow[Math.min(NZ - 1, Math.floor((z + HW) / DX)) * NX + Math.floor(s / DX) % NX] / 12;
+        // where stones lie: broken steep ground, the foot of cliffs (scree), stream banks, and
+        // a thin scatter in clusters elsewhere
+        const cluster = Math.max(0, fbm(s, z, 60, 2, 711) + 0.2);
+        const steep = Math.min(1, Math.max(0, (sl - 0.35) / 0.5));
+        const scree = Math.min(1, Math.max(0, (slopeAt(s, z + 12) + slopeAt(s, z - 12) + slopeAt(s + 12, z) + slopeAt(s - 12, z) - 2.4) / 1.5)) * (sl < 0.9 ? 1 : 0.3);
+        const bank = flow > 7 && h - wl < 3 ? 0.35 : 0;
+        const p = Math.min(0.9, 0.75 * steep + 0.8 * scree + bank + 0.07 * cluster + 0.25 * R.terrace * steep);
+        if ((h2 & 0xFFFF) / 65536 > p) continue;
+        const r4 = ((h2 >>> 16) & 0xFFFF) / 65536, r5 = (h3 & 0xFFFF) / 65536;
+        const big = r4 > 0.93;
+        const size = (big ? 2.5 + 3 * r5 : 0.35 + 1.4 * r5 * r5) * (scree > 0.3 ? 0.8 : 1) * (1 + steep * 0.8);
+        const K = kinds[h3 % 3]; if (K.n >= MAXR) continue;
+        const o = K.n * 4;
+        K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = h + detailAt(s, z) - size * 0.22; K.inst[o + 3] = size;
+        const wet = Math.min(1, Math.max(0, (flow - 4) / 6)) * 0.5 + forest(s, z) * 0.6 + (R.name === 'Old Forest' || R.name === 'Wetland' ? 0.3 : 0);
+        K.inst2[o] = r4 * 40; K.inst2[o + 1] = 0.6 + 0.5 * ((h3 >>> 16) & 0xFF) / 255; K.inst2[o + 2] = Math.min(1, Math.max(R.arid * 1.2 - 0.2, R.terrace)); K.inst2[o + 3] = Math.min(1, wet) * (1 - R.arid);
+        K.n++;
+      }
+      for (const k of kinds) {
+        k.a1.needsUpdate = true; k.a2.needsUpdate = true;
+        k.a1.clearUpdateRanges(); k.a1.addUpdateRange(0, k.n * 4); k.a2.clearUpdateRanges(); k.a2.addUpdateRange(0, k.n * 4);
+        k.geo.instanceCount = k.n;
+      }
+    },
+    count: () => kinds.reduce((a, k) => a + k.n, 0),
+  };
+}
