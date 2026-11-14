@@ -1,0 +1,214 @@
+// The player's body and movement, in strip coordinates (s along the ring, z across, h up).
+// Spin gravity points straight down in the unrolled strip, so movement here is ordinary
+// platformer physics; the renderer bends the result onto the ring. No drawing in this file.
+//
+// Modes: ground (walk, run, sprint), air (jumping, falling), glide, fly, swim, climb.
+// Stamina (0..100) pays for sprinting, climbing, gliding, flying and fast swimming; it refills
+// on firm ground. No fall death: a hard landing staggers for a moment.
+
+export type Mode = 'ground' | 'air' | 'glide' | 'fly' | 'swim' | 'climb';
+
+export interface World {
+  /** ground height under (s, z), including the fine relief */
+  ground(s: number, z: number): number;
+  /** water surface height at (s, z) (below the ground where there is no water) */
+  water(s: number, z: number): number;
+  circ: number;
+  halfWidth: number;
+  /** push a body of radius r at (s, z) out of solid things (houses); returns the new (s, z) */
+  collide?(s: number, z: number, r: number, h: number): [number, number];
+}
+
+export interface Input {
+  /** movement wanted, relative to the camera: x right, y forward, each -1..1 */
+  moveX: number; moveY: number;
+  /** camera heading (radians, 0 = +s, toward +z positive) */
+  camYaw: number;
+  sprint: boolean; walk: boolean;
+  jump: boolean;          // held
+  jumpPressed: boolean;   // this frame
+  down: boolean;          // descend (fly, swim)
+  toggleFly: boolean;     // this frame
+}
+
+export const P = {
+  walk: 1.9, run: 5.2, sprint: 8.2, accel: 24, airAccel: 6,
+  jumpV: 6.2, gravity: 19,
+  swim: 2.4, swimFast: 4.2, swimDepth: 1.25,
+  climb: 1.6, climbSlope: 1.0, climbExit: 0.65,
+  glideFwd: 9.5, glideSink: 2.2,
+  fly: 22, flyFast: 48,
+  stamina: 100, regen: 28, regenDelay: 0.8,
+  cost: { sprint: 12, climb: 9, climbJump: 22, glide: 5, fly: 4, flyFast: 14, swimFast: 9 },
+  hardLanding: 17,
+};
+
+export function createPlayer(w: World, s0: number, z0: number) {
+  const st = {
+    s: s0, z: z0, h: w.ground(s0, z0),
+    vs: 0, vz: 0, vh: 0,
+    yaw: 0,               // facing
+    mode: 'ground' as Mode,
+    stamina: P.stamina, sinceSpend: 0, exhausted: false,
+    speed: 0,             // horizontal speed, for animation
+    stagger: 0,           // seconds left of a hard landing
+    landed: 0,            // seconds since touching down (for the landing pose)
+    climbPhase: 0,
+    events: [] as string[],
+  };
+  const wrap = (s: number) => ((s % w.circ) + w.circ) % w.circ;
+  const slopeAt = (s: number, z: number) => {
+    const e = 0.8;
+    const gs = (w.ground(s + e, z) - w.ground(s - e, z)) / (2 * e), gz = (w.ground(s, z + e) - w.ground(s, z - e)) / (2 * e);
+    return { gs, gz, m: Math.hypot(gs, gz) };
+  };
+  const spend = (amount: number) => {
+    if (st.exhausted) return false;
+    st.stamina = Math.max(0, st.stamina - amount); st.sinceSpend = 0;
+    if (st.stamina <= 0) { st.exhausted = true; st.events.push('exhausted'); }
+    return true;
+  };
+  const turnToward = (target: number, rate: number, dt: number) => {
+    let d = target - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    st.yaw += Math.max(-rate * dt, Math.min(rate * dt, d));
+  };
+  const setMode = (m: Mode) => { if (st.mode !== m) { st.events.push(st.mode + '>' + m); st.mode = m; } };
+
+  function update(dt: number, inp: Input) {
+    dt = Math.min(dt, 0.05);
+    st.events.length = 0;
+    st.sinceSpend += dt; st.landed += dt;
+    if (st.stagger > 0) st.stagger -= dt;
+    // wanted direction on the strip, from the camera's heading
+    const mx = inp.moveX, my = inp.moveY, mag = Math.min(1, Math.hypot(mx, my));
+    const cy = Math.cos(inp.camYaw), sy = Math.sin(inp.camYaw);
+    // forward = (cos, sin) in (s, z); right = (-sin, cos)
+    let ws = (cy * my - sy * mx), wz = (sy * my + cy * mx);
+    const wl = Math.hypot(ws, wz) || 1; ws /= wl; wz /= wl;
+    const gH = w.ground(st.s, st.z), wH = w.water(st.s, st.z);
+    const deep = wH - gH > P.swimDepth + 0.2;
+
+    if (inp.toggleFly) {
+      if (st.mode === 'fly') setMode('air');
+      else if (st.stamina > 5) { setMode('fly'); st.vh = Math.max(st.vh, 7); st.h += 0.4; st.events.push('take-off'); }
+    }
+
+    switch (st.mode) {
+      case 'ground': {
+        const slope = slopeAt(st.s, st.z);
+        let target = st.stagger > 0 ? 0 : (inp.walk ? P.walk : inp.sprint && !st.exhausted ? P.sprint : P.run) * mag;
+        if (inp.sprint && mag > 0.1 && target > P.run) { if (!spend(P.cost.sprint * dt)) target = P.run * mag; }
+        // walking into a wall of rock: climb it
+        const into = ws * slope.gs + wz * slope.gz;
+        if (mag > 0.3 && slope.m > P.climbSlope && into > 0.6 && !st.exhausted) { setMode('climb'); st.vs = st.vz = 0; break; }
+        // steep ground you are not climbing slides you down
+        let ts = ws * target, tz = wz * target;
+        if (slope.m > P.climbSlope * 1.05) { ts -= slope.gs * 4; tz -= slope.gz * 4; }
+        const k = Math.min(1, P.accel * dt / Math.max(0.01, Math.hypot(ts - st.vs, tz - st.vz)));
+        st.vs += (ts - st.vs) * k; st.vz += (tz - st.vz) * k;
+        if (mag > 0.1) turnToward(Math.atan2(wz, ws), 10, dt);
+        st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt;
+        const g2 = w.ground(st.s, st.z);
+        if (deep) { setMode('swim'); st.vh = 0; break; }
+        if (inp.jumpPressed && st.stagger <= 0) { st.vh = P.jumpV; setMode('air'); st.events.push('jump'); break; }
+        // walked off an edge?
+        if (st.h - g2 > 0.6 && st.h > g2) { setMode('air'); st.vh = 0; break; }
+        st.h = g2;
+        if (st.sinceSpend > P.regenDelay) { st.stamina = Math.min(P.stamina, st.stamina + P.regen * dt); if (st.stamina > 25) st.exhausted = false; }
+        break;
+      }
+      case 'air': {
+        st.vs += ws * mag * P.airAccel * dt; st.vz += wz * mag * P.airAccel * dt;
+        const hv = Math.hypot(st.vs, st.vz), cap = Math.max(P.run, hv > P.sprint ? hv * 0.995 : hv);
+        if (hv > cap) { st.vs *= cap / hv; st.vz *= cap / hv; }
+        st.vh -= P.gravity * dt;
+        if (mag > 0.1) turnToward(Math.atan2(wz, ws), 5, dt);
+        st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt; st.h += st.vh * dt;
+        // open the glider: jump again while falling
+        if (inp.jumpPressed && st.vh < 2 && !st.exhausted && st.h - w.ground(st.s, st.z) > 2.5) { setMode('glide'); break; }
+        land();
+        break;
+      }
+      case 'glide': {
+        if (!spend(P.cost.glide * dt) || inp.jumpPressed) { setMode('air'); break; }
+        turnToward(mag > 0.1 ? Math.atan2(wz, ws) : st.yaw, 1.6, dt);
+        const f = P.glideFwd * (0.6 + 0.4 * (my > 0 ? 1 : 0.5));
+        st.vs += (Math.cos(st.yaw) * f - st.vs) * Math.min(1, dt * 2); st.vz += (Math.sin(st.yaw) * f - st.vz) * Math.min(1, dt * 2);
+        st.vh += (-P.glideSink - st.vh) * Math.min(1, dt * 3);
+        st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt; st.h += st.vh * dt;
+        land();
+        break;
+      }
+      case 'fly': {
+        const fast = inp.sprint && !st.exhausted;
+        if (!spend((fast ? P.cost.flyFast : P.cost.fly) * dt)) { setMode('glide'); break; }
+        const v = fast ? P.flyFast : P.fly;
+        const up = (inp.jump ? 1 : 0) - (inp.down ? 1 : 0);
+        const ts = ws * mag * v, tz = wz * mag * v, th = up * v * 0.5;
+        const k = Math.min(1, dt * 1.8);
+        st.vs += (ts - st.vs) * k; st.vz += (tz - st.vz) * k; st.vh += (th - st.vh) * k;
+        if (mag > 0.1) turnToward(Math.atan2(wz, ws), 3, dt);
+        st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt; st.h += st.vh * dt;
+        const g = w.ground(st.s, st.z);
+        // landing: only when coming down on purpose (C) or fast
+        if (st.h < g + 0.3) { st.h = Math.max(st.h, g); if (inp.down || st.vh < -3) { st.h = g; setMode('ground'); st.landed = 0; } else st.vh = Math.max(st.vh, 0); }
+        break;
+      }
+      case 'swim': {
+        const fast = inp.sprint && !st.exhausted && mag > 0.1 && spend(P.cost.swimFast * dt);
+        const v = (fast ? P.swimFast : P.swim) * mag;
+        const k = Math.min(1, dt * 3);
+        st.vs += (ws * v - st.vs) * k; st.vz += (wz * v - st.vz) * k;
+        if (mag > 0.1) turnToward(Math.atan2(wz, ws), 4, dt);
+        st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt;
+        const g = w.ground(st.s, st.z), surf = w.water(st.s, st.z);
+        st.h += ((surf - P.swimDepth) - st.h) * Math.min(1, dt * 4);   // float with the head out
+        if (surf - g < P.swimDepth) { st.h = Math.max(g, st.h); setMode('ground'); }
+        else if (inp.jumpPressed && st.stamina > 5) { st.vh = P.jumpV * 0.8; setMode('air'); }
+        if (st.sinceSpend > P.regenDelay) st.stamina = Math.min(P.stamina, st.stamina + P.regen * 0.5 * dt);
+        break;
+      }
+      case 'climb': {
+        const slope = slopeAt(st.s, st.z);
+        if (slope.m < P.climbExit) { setMode('ground'); st.events.push('climb-top'); break; }
+        // up the face is uphill; sideways along it; the body faces the rock
+        const us = slope.gs / slope.m, uz = slope.gz / slope.m, ls = -uz, lz = us;
+        const camFwd = my, camSide = mx;
+        const up = camFwd, side = camSide;
+        const moving = Math.hypot(up, side) > 0.1;
+        if (moving && !spend(P.cost.climb * dt)) { setMode('air'); st.vh = 0; st.vs = -us * 1.5; st.vz = -uz * 1.5; break; }
+        if (inp.jumpPressed) { if (spend(P.cost.climbJump)) { st.s = wrap(st.s + us * 1.2); st.z += uz * 1.2; st.events.push('climb-jump'); } }
+        const v = P.climb;
+        st.s = wrap(st.s + (us * up + ls * side) * v * dt); st.z += (uz * up + lz * side) * v * dt;
+        st.h = w.ground(st.s, st.z);
+        st.vs = st.vz = st.vh = 0;
+        st.yaw = Math.atan2(uz, us);
+        if (moving) st.climbPhase += dt * 3.2;
+        if (inp.down && !moving) { setMode('air'); st.vs = -us * 2; st.vz = -uz * 2; }
+        break;
+      }
+    }
+    st.z = Math.max(-w.halfWidth + 2, Math.min(w.halfWidth - 2, st.z));
+    if (w.collide && st.mode !== 'climb') {
+      const [ns, nz] = w.collide(st.s, st.z, 0.35, st.h);
+      if (ns !== st.s || nz !== st.z) {
+        // lose the velocity into the wall, keep the part along it
+        const ds = ns - st.s, dz = nz - st.z, l = Math.hypot(ds, dz) || 1, nx = ds / l, ny = dz / l, into = st.vs * nx + st.vz * ny;
+        if (into < 0) { st.vs -= into * nx; st.vz -= into * ny; }
+        st.s = wrap(ns); st.z = nz;
+      }
+    }
+    st.speed = Math.hypot(st.vs, st.vz);
+
+    function land() {
+      const g = w.ground(st.s, st.z), surf = w.water(st.s, st.z);
+      if (surf - g > P.swimDepth + 0.2 && st.h < surf - P.swimDepth) { setMode('swim'); st.vh = 0; return; }
+      if (st.h <= g) {
+        if (st.vh < -P.hardLanding) { st.stagger = 0.9; st.events.push('hard-landing'); }
+        st.h = g; st.vh = 0; st.landed = 0; setMode('ground');
+      }
+    }
+  }
+
+  return { st, update };
+}

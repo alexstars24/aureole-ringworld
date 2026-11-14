@@ -29,7 +29,7 @@ function singleFile(): Plugin {
 
 export default defineConfig({
   base: './',
-  assetsInclude: ['**/*.bin'],
+  assetsInclude: ['**/*.bin', '**/*.glb'],
   build: { target: 'es2022', modulePreload: false, assetsInlineLimit: 100000000, rollupOptions: { output: { inlineDynamicImports: true } } },
   server: { port: 5173, strictPort: true },
   plugins: [singleFile()],

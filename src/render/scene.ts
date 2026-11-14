@@ -51,6 +51,9 @@ export interface RingScene {
   /** bellcap fungi: [s, z, height, tint, rnd] */
   bellcaps: number[][];
   fauna: ReturnType<typeof createFauna>;
+  /** the sun's strength, shared by every material's fill light */
+  uSunE: any;
+  villages: import('../ring/villages.ts').Village[];
   /** ground height including the fine relief the shader adds near the camera */
   groundAt(s: number, z: number): number;
   debugShadow(name: 'far' | 'mid' | 'near' | null): void;
@@ -965,7 +968,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   const rs: RingScene = {
     renderer, scene, camera, pipeline, tiles: 0, trees: () => trees.count(), shadows: sunShadows,
-    anchors, residents, bellcaps: bellcaps.list, fauna,
+    anchors, residents, bellcaps: bellcaps.list, fauna, uSunE, villages,
     groundAt,
     update(phi, time) {
       const L = sunDir(phi);

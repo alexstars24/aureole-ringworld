@@ -1,11 +1,15 @@
-// Milestone A entry: load the baked world, render the ring, inspect it with a free camera.
-// The character replaces the free camera in milestone B.
+// Entry: load the baked world, render the ring, play the outsider (src/game/player.ts,
+// src/render/hero.ts) with a third-person camera. G switches to a free camera (development;
+// the capture tools use it too).
 import * as THREE from 'three/webgpu';
 import { CIRC, R, HW, WALL_T, DAY_LENGTH, stripToWorld, sunDir, skyFor } from './ring/const.ts';
 import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
 import { regionAt } from './ring/regions.ts';
 import { createScene, type RingScene } from './render/scene.ts';
 import { createSound } from './audio/sound.ts';
+import { createPlayer, type Input } from './game/player.ts';
+import { createHero } from './render/hero.ts';
+import { NEAR_CASTER } from './render/shadows.ts';
 import fontUrl from './claude-serif.woff2?inline';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -24,6 +28,13 @@ const cam = { s: 900, z: -200, h: 120, yaw: 0, pitch: 0.05, speedMul: 1 };
 const keys: Record<string, boolean> = {};
 let phi = skyFor(cam.s, -0.6), simTime = 0, timeRate = 1, exposure = 1;
 let world: WorldData, RS: RingScene;
+let player: ReturnType<typeof createPlayer>, hero: Awaited<ReturnType<typeof createHero>>;
+let freeCam = /[?&]manual/.test(location.search);
+// third-person camera: orbit angles around the character, distance (wheel)
+const orbit = { yaw: 0, pitch: -0.18, dist: 5.2 };
+let jumpWas = false, flyWas = false;
+/** where "you" are: the character, or the free camera */
+const focus = () => freeCam || !player ? { s: cam.s, z: cam.z, h: cam.h } : player.st;
 const sound = createSound();
 
 // animal voices: woolbacks within 150 m low now and then, driftwings within 700 m call
@@ -74,10 +85,81 @@ function fly(dt: number) {
   cam.h = Math.max(RS.groundAt(cam.s, cam.z) + 1.2, Math.min(R - 50, cam.h));
 }
 
+// ---- what the outsider stands on and bumps into ----
+const wrapD = (a: number) => { let d = ((a % CIRC) + CIRC) % CIRC; if (d > CIRC / 2) d -= CIRC; return d; };
+/** the ground, plus the Pillars' plinths (8 m, an upper tier at 16 m) and the ramps down from their gates */
+function solidGround(s: number, z: number) {
+  let g = RS.groundAt(s, z);
+  for (const a of RS.anchors) {
+    const ds = wrapD(s - a.s), dz = z - a.z; if (Math.abs(ds) > 260 || Math.abs(dz) > 260) continue;
+    const sf = Math.sin(a.heading), cf = Math.cos(a.heading), X = ds * sf - dz * cf, Zl = ds * cf + dz * sf, r = Math.hypot(X, Zl);
+    if (r < 110) g = Math.max(g, a.h + 8);
+    if (r < 86) g = Math.max(g, a.h + 16);
+    if (Math.abs(X) < 14 && Zl > 84 && Zl < 234) g = Math.max(g, a.h + 16 - (Zl - 84) / 150 * 58);
+  }
+  return g;
+}
+/** houses are solid: push out of each footprint (a rectangle in the house's own frame) */
+function collideHouses(s: number, z: number, r: number, h: number): [number, number] {
+  for (const v of RS.villages) {
+    const dv = wrapD(s - v.site.s); if (Math.abs(dv) > v.half + 20 || Math.abs(z - v.site.z) > v.half + 20) continue;
+    for (const q of v.houses) {
+      const ds = wrapD(s - q.s), dz = z - q.z; if (Math.abs(ds) > 14 || Math.abs(dz) > 14) continue;
+      if (h > q.ground + q.floor + 6) continue;   // above the roofs
+      const f = q.heading, sf = Math.sin(f), cf = Math.cos(f);
+      const X = ds * sf - dz * cf, Z = ds * cf + dz * sf, hw = q.w / 2 + r, hd = q.d / 2 + r;
+      if (Math.abs(X) >= hw || Math.abs(Z) >= hd) continue;
+      // out through the nearest side
+      let nX = X, nZ = Z;
+      if (hw - Math.abs(X) < hd - Math.abs(Z)) nX = Math.sign(X || 1) * hw; else nZ = Math.sign(Z || 1) * hd;
+      s = q.s + nX * sf + nZ * cf; z = q.z - nX * cf + nZ * sf;
+    }
+  }
+  return [s, z];
+}
+
+function stepPlayer(dt: number) {
+  const playing = document.body.classList.contains('playing') && !travelOpen;
+  const k = (c: string) => playing && !!keys[c];
+  const inp: Input = {
+    moveX: (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0), moveY: (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0),
+    camYaw: orbit.yaw, sprint: k('ShiftLeft') || k('ShiftRight'), walk: false,
+    jump: k('Space'), jumpPressed: k('Space') && !jumpWas, down: k('KeyC') || k('ControlLeft'),
+    toggleFly: k('KeyV') && !flyWas,
+  };
+  jumpWas = k('Space'); flyWas = k('KeyV');
+  player.update(dt, inp);
+  const st = player.st;
+  hero.update(dt, st, simTime);
+  // the camera orbits a point at the shoulders, pulled in when the ground is in the way
+  const tH = st.mode === 'swim' ? st.h + 1.2 : st.h + 1.55;
+  const cp = Math.cos(orbit.pitch), fs = cp * Math.cos(orbit.yaw), fz = cp * Math.sin(orbit.yaw), fh = Math.sin(orbit.pitch);
+  let d = orbit.dist * (st.mode === 'fly' ? 1.5 : st.mode === 'glide' ? 1.3 : 1);
+  let cs = st.s - fs * d, cz = st.z - fz * d, ch = tH - fh * d;
+  const inside = (a: number, b: number, c: number) => { const q = collideHouses(a, b, 0.25, c); return q[0] !== a || q[1] !== b; };
+  for (let i = 0; i < 8; i++) {   // shorten the boom until the camera is above the ground and outside houses
+    const g = ground(cs, cz) + 0.35; if (ch >= g && !inside(cs, cz, ch)) break;
+    d *= 0.75; cs = st.s - fs * d; cz = st.z - fz * d; ch = tH - fh * d;
+  }
+  ch = Math.max(ch, ground(cs, cz) + 0.35);
+  cam.s = wrap(cs); cam.z = cz; cam.h = ch;
+  let ds = st.s - cs; if (ds > CIRC / 2) ds -= CIRC; if (ds < -CIRC / 2) ds += CIRC;
+  cam.yaw = Math.atan2(st.z - cz, ds); cam.pitch = Math.atan2(tH - ch, Math.hypot(ds, st.z - cz));
+  staminaUI(st.stamina, st.exhausted);
+}
+let stamShown = 0;
+function staminaUI(v: number, out: boolean) {
+  const el = $('stamina'), arc = el.querySelector('circle.v') as SVGCircleElement;
+  const show = v < 99.5 ? 1 : 0; stamShown += (show - stamShown) * 0.1;
+  el.style.opacity = String(stamShown);
+  arc.style.strokeDashoffset = String(100 - v);
+  el.classList.toggle('out', out);
+}
+
 function hud(dt: number) {
   hudAcc += dt; if (hudAcc < 0.15) return; hudAcc = 0;
-  $('place').textContent = regionAt(cam.s).name;
-  $('alt').textContent = Math.round(cam.h - ground(cam.s, cam.z)) + ' m';
+  $('place').textContent = regionAt(focus().s).name;
+  { const f = focus(); $('alt').textContent = Math.round(f.h - ground(f.s, f.z)) + ' m'; }
   const d = ((phi - skyFor(cam.s, 0)) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;   // 0 at local noon
   const hour = ((12 + d / (2 * Math.PI) * 24) % 24 + 24) % 24, hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
   $('clock').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + (timeRate !== 1 ? ' · ×' + timeRate : '');
@@ -105,7 +187,7 @@ function frame(now: number) {
   phi += dt * 2 * Math.PI / DAY_LENGTH * timeRate;
   const tj = performance.now();
   adaptResolution(dt);
-  fly(dt);
+  if (freeCam) fly(dt); else stepPlayer(dt);
   render(dt);
   hud(dt); checkGate(); animalVoices(dt);
   jsAcc += performance.now() - tj;
@@ -175,8 +257,8 @@ function gateOf(i: number) { const a = RS.anchors[i]; return { s: wrap(a.s + GAT
 function checkGate() {
   nearGate = -1;
   RS.anchors.forEach((_, i) => {
-    const g = gateOf(i); let ds = Math.abs(g.s - cam.s); ds = Math.min(ds, CIRC - ds);
-    if (Math.hypot(ds, g.z - cam.z) < 110 && Math.abs(cam.h - g.a.h) < 120) nearGate = i;
+    const g = gateOf(i), f = focus(); let ds = Math.abs(g.s - f.s); ds = Math.min(ds, CIRC - ds);
+    if (Math.hypot(ds, g.z - f.z) < 110 && Math.abs(f.h - g.a.h) < 120) nearGate = i;
   });
   $('prompt').classList.toggle('show', nearGate >= 0 && !travelOpen);
 }
@@ -194,6 +276,7 @@ function travelTo(i: number) {
     const a = RS.anchors[i], f = a.heading, d = GATE_Z + 175;
     cam.s = wrap(a.s + d * Math.cos(f)); cam.z = a.z + d * Math.sin(f); cam.h = ground(cam.s, cam.z) + 1.7;
     cam.yaw = f + Math.PI; cam.pitch = 0.22;   // turned back toward the pillar
+    if (player) { const st = player.st; st.s = cam.s; st.z = cam.z; st.h = ground(st.s, st.z); st.vs = st.vz = st.vh = 0; st.mode = 'ground'; st.yaw = f + Math.PI; orbit.yaw = f + Math.PI; orbit.pitch = -0.05; }
     toast(a.name + ' · ' + a.place);
     setTimeout(() => fl.classList.remove('on'), 120);
   }, 380);
@@ -213,17 +296,23 @@ function input() {
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyT') { timeRate = timeRate === 1 ? 30 : (timeRate === 30 ? 0 : 1); toast(timeRate === 0 ? 'Time held' : 'Time ×' + timeRate); }
     if (e.code === 'KeyP') document.body.classList.toggle('nohud');
+    if (e.code === 'KeyG') { freeCam = !freeCam; toast(freeCam ? 'Free camera' : 'Back to the outsider'); }
     const dm = /^Digit(\d)$/.exec(e.code);
-    if (dm && document.body.classList.contains('playing')) { const v = VIEWS[(+dm[1] + 9) % 10]; v.go(); toast(dm[1] + ' · ' + v.name); }
+    if (dm && document.body.classList.contains('playing')) { const v = VIEWS[(+dm[1] + 9) % 10]; freeCam = true; v.go(); toast(dm[1] + ' · ' + v.name + ' (G: back to the outsider)'); }
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   cv.addEventListener('click', () => { if (document.pointerLockElement !== cv) cv.requestPointerLock(); });
   addEventListener('mousemove', e => {
     if (document.pointerLockElement !== cv) return;
-    cam.yaw += e.movementX * 0.0022; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch - e.movementY * 0.0022));
+    if (freeCam) { cam.yaw += e.movementX * 0.0022; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch - e.movementY * 0.0022)); }
+    else { orbit.yaw += e.movementX * 0.0022; orbit.pitch = Math.max(-1.2, Math.min(1.1, orbit.pitch - e.movementY * 0.0022)); }
   });
-  cv.addEventListener('wheel', e => { e.preventDefault(); cam.speedMul = Math.min(8, Math.max(0.125, cam.speedMul * (e.deltaY < 0 ? 1.25 : 0.8))); }, { passive: false });
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (freeCam) cam.speedMul = Math.min(8, Math.max(0.125, cam.speedMul * (e.deltaY < 0 ? 1.25 : 0.8)));
+    else orbit.dist = Math.min(14, Math.max(2, orbit.dist * (e.deltaY < 0 ? 0.88 : 1.14)));
+  }, { passive: false });
 }
 
 async function boot() {
@@ -236,20 +325,26 @@ async function boot() {
   RS = await createScene($('gl') as HTMLCanvasElement, world);
   (window as any).__dbgRS = RS; (window as any).__dbgWorld = { world, sampleField, sunDir, getPhi: () => phi };
   resize(); addEventListener('resize', resize);
+  // the outsider: at the seaward edge of Saltgate, facing into the village
+  player = createPlayer({ ground: solidGround, water: (s, z) => sampleField(world.water, s, z), circ: CIRC, halfWidth: HW, collide: collideHouses }, 2955, 300);
+  $('sub').textContent = 'Dressing the outsider…';
+  hero = await createHero(RS.scene, { uSunE: RS.uSunE, layer: NEAR_CASTER, sunLit: (P) => sunVisible(P, sunDir(phi)), stripToWorld, R });
+  hero.update(0, player.st, 0);
+  orbit.yaw = player.st.yaw;
   input();
   // compile every material's shaders now, behind the title, instead of in the first frames
   // (that froze the page for seconds)
   $('sub').textContent = 'Preparing the light…';
   placeCamera(); RS.update(phi, simTime);
   await RS.renderer.compileAsync(RS.scene, RS.camera).catch(() => {});
-  $('sub').textContent = 'A ring thirty kilometres around, turning in the light of the black hole Erebus. This build shows the world itself: fly with the mouse and W A S D.';
+  $('sub').textContent = 'A ring thirty kilometres around, turning in the light of the black hole Erebus. Walk, climb, swim and glide; V to fly.';
   $('begin').style.display = '';
   $('begin').addEventListener('click', () => { sound.start(); document.body.classList.add('playing'); ($('gl') as HTMLCanvasElement).requestPointerLock(); });
   // debug hooks for tools/shots.mjs and tools/perf.mjs
   (window as any).__dbg = {
     ready: true, tLoad, world, RS, cam, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
     /** s along the ring, z across, height above ground, yaw/pitch in degrees */
-    setView(s: number, z: number, agl: number, yawDeg: number, pitchDeg: number) { cam.s = wrap(s); cam.z = z; cam.h = ground(cam.s, z) + agl; cam.yaw = yawDeg * Math.PI / 180; cam.pitch = pitchDeg * Math.PI / 180; },
+    setView(s: number, z: number, agl: number, yawDeg: number, pitchDeg: number) { freeCam = true; cam.s = wrap(s); cam.z = z; cam.h = ground(cam.s, z) + agl; cam.yaw = yawDeg * Math.PI / 180; cam.pitch = pitchDeg * Math.PI / 180; },
     setSky(p: number) { phi = p; override = null; }, skyFor, ground,
     /** absolute height above sea level (after setView) */
     setHeight(h: number) { cam.h = h; },
@@ -260,7 +355,8 @@ async function boot() {
       cam.yaw = Math.atan2(lz, lt); cam.pitch = Math.atan2(lu, Math.hypot(lt, lz));
     },
     /** a camera outside the strip frame (world coordinates) */
-    setWorldCam(pos: number[], tgt: number[], up: number[]) { override = { pos, tgt, up }; },
+    setWorldCam(pos: number[], tgt: number[], up: number[]) { freeCam = true; override = { pos, tgt, up }; },
+    player: () => player, hero: () => hero, orbit, setFree(v: boolean) { freeCam = v; override = null; },
     async renderShot(n = 6) {
       document.body.classList.add('playing');
       for (let i = 0; i < n; i++) { placeCamera(); RS.update(phi, simTime); updateExposure(0.016, true); RS.render(); }
