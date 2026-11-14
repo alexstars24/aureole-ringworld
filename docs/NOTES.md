@@ -2,6 +2,22 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-13 · Milestone A, part 1: the world bake
+
+`npm run bake` (about 2 minutes) builds the whole 24 km × 3 km ring offline into `src/assets/world.bin` (7.1 MB, 4 m grid, not in git):
+
+1. Landscape evolution on a 20 m grid: tectonic uplift set per region against river incision (stream-power law, solved implicitly along the drainage tree) plus hillslope diffusion. Valleys branch like trees and nearly every hollow drains, because the relief grows with its rivers.
+2. Bicubic up to 4 m, detail scaled by local relief, mesas in the canyon country, basins in the Lake District.
+3. Droplet hydraulic erosion (2.7 million drops) for gullies; symmetric thermal relaxation.
+4. Sea: a shelf deepening with distance from shore, gentle beaches.
+5. Priority flood from the sea: shallow hollows are breached, deep ones and Lake District basins become lakes; drainage area; rivers carved by discharge.
+
+Result: heights −48 to 432 m, 11% water (two seas, a lake chain, about 1 km² of lakes), a dendritic river network. Preview: `captures/bake/map.png`.
+
+Learned on the way: filling every depression drowns noise terrain (43% water); silting them makes plateaus; breaching noise terrain makes zigzag trenches. Growing the relief together with its drainage is what works. A fixed-depth sea floor creates a coastal cliff that raster-order relaxation smears into streaks, and droplet erosion must not run on the seabed.
+
+Still weak: the highest peak is 432 m (taller would read better against 1.2 km walls); a few straight breach channels remain; the farmland is still hillier than farmland should be. Next: render it (bent ring, sky, light, shadows) with a free camera.
+
 ## 2026-11-13 · Direction change
 
 The owner redirected the game: a 24 km ring that is one playable world, a character instead of a free camera, flight gained early, realistic landscape and light, stylized characters, very little combat. The plan was rewritten (`docs/V2_PLAN.md`). Milestone 1 below remains useful for its tools, the sky shader and the measurements; its 10 240 km world is retired. v1 was removed from the folder (in git history).

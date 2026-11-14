@@ -4,3 +4,4 @@ captures/
 .DS_Store
 *.log
 /Ringworld.html
+/src/assets/world.bin

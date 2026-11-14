@@ -1,0 +1,45 @@
+// The eight regions around the ring and their terrain character. Shared by the
+// offline bake (tools/bake/world.ts) and the game (names, ambience, biomes).
+import { CIRC } from './const.ts';
+
+export interface Region {
+  name: string;
+  base: number;    // mean ground level, m above sea level
+  hills: number;   // amplitude of rolling relief, m
+  mount: number;   // amplitude of ridged mountains, m
+  terrace: number; // 0..1, mesa-like stepping (canyon country)
+  basins: number;  // 0..1, lake basins
+  arid: number;    // 0..1, dryness for vegetation and colour
+  cold: number;    // 0..1, snow tendency
+}
+
+export const REGIONS: Region[] = [
+  { name: 'Harbour Coast',   base: -10, hills: 45,  mount: 150, terrace: 0,   basins: 0,   arid: 0.25, cold: 0 },
+  { name: 'River Farmland',  base: 16,  hills: 22,  mount: 70,  terrace: 0,   basins: 0.2, arid: 0.3,  cold: 0 },
+  { name: 'Old Forest',      base: 55,  hills: 110, mount: 220, terrace: 0,   basins: 0.1, arid: 0.1,  cold: 0.1 },
+  { name: 'Highlands',       base: 150, hills: 120, mount: 620, terrace: 0,   basins: 0.2, arid: 0.3,  cold: 0.8 },
+  { name: 'Red Canyon',      base: 105, hills: 50,  mount: 240, terrace: 1,   basins: 0,   arid: 1,    cold: 0 },
+  { name: 'Lake District',   base: 14,  hills: 65,  mount: 150, terrace: 0,   basins: 1,   arid: 0.15, cold: 0.1 },
+  { name: 'Machine Quarter', base: 45,  hills: 70,  mount: 360, terrace: 0.3, basins: 0,   arid: 0.6,  cold: 0.2 },
+  { name: 'Wetland',         base: 2,   hills: 7,   mount: 90,  terrace: 0,   basins: 0.6, arid: 0,    cold: 0 },
+];
+export const REGION_LEN = CIRC / REGIONS.length;   // 3 km of circumference each
+
+const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/** Blend weights of the two regions around position s (meander supplied by the caller). */
+export function regionBlend(s: number): { a: number; b: number; t: number } {
+  const r = (((s / REGION_LEN) % REGIONS.length) + REGIONS.length) % REGIONS.length;
+  const i = Math.floor(r), f = r - i;
+  // each region is uniform in its middle and blends over the outer 30% on each side
+  if (f < 0.5) return { a: (i + REGIONS.length - 1) % REGIONS.length, b: i, t: 0.5 + 0.5 * ss(0, 0.3, f) };
+  return { a: i, b: (i + 1) % REGIONS.length, t: 0.5 * ss(0.7, 1.0, f) };
+}
+
+/** Region parameters at s, blended. */
+export function regionAt(s: number): Region & { index: number } {
+  const { a, b, t } = regionBlend(s);
+  const A = REGIONS[a], B = REGIONS[b];
+  const m = (k: keyof Region) => (A[k] as number) * (1 - t) + (B[k] as number) * t;
+  return { name: t < 0.5 ? A.name : B.name, index: t < 0.5 ? a : b, base: m('base'), hills: m('hills'), mount: m('mount'), terrace: m('terrace'), basins: m('basins'), arid: m('arid'), cold: m('cold') };
+}
