@@ -23,7 +23,7 @@ What the owner would like (suggestions, weighed with judgement):
 
 | Quantity | Value | Why |
 |---|---|---|
-| Circumference | 24 km (radius 3 820 m) | About 70 km² of land: one or two Genshin regions. Dense enough to fill with detail. |
+| Circumference | 30 km (radius 4 775 m; was 24 km until 2026-11-13) | About 90 km² of land: one or two Genshin regions. Dense enough to fill with detail. |
 | Width | 3 km between the rim walls | Crossing on foot takes about 10 minutes |
 | Rim walls | 1.0 km of glass in a structural frame, under a 60 m cap truss | They read as engineering and keep out the edge; being glass, they let the light in (opaque walls would allow only 20-26% daylight) |
 | The air | Held by the Veil, a builders' field across each open side from the wall top to the axis; faintly visible at a slant | Walls alone cannot hold it here: the air's scale height is 8.4 km against 1 km walls, and with gravity falling to zero at the axis the pressure there would still be 75% of the ground's, so open sides would empty the ring in minutes. Niven's walls work because they are about 190 scale heights tall; this ring is smaller than one. Chosen by the owner (2026-11-13) over closing the sides with glass to the axis |
@@ -130,3 +130,26 @@ Defined in `tools/vantages.mjs` once milestone A exists: the arch from the harbo
 ## 8. Carried over from milestone 1
 
 The sky and black-hole shader, the analytic ring shadow, the cloud and atmosphere ideas, the capture and timing tools, the single-file build. Dropped: the 10 240 km world, its 20-octave lattice noise and the v1 town and relic placement; the new world is generated for the new scale.
+
+## 9. Agreed next steps (owner, 2026-11-14)
+
+The owner agreed to all of the following and asked that none of it be forgotten. Order: the player character first (milestone B), then a sound foundation, then one playable slice, then landmarks, then polish.
+
+**Next**
+1. **Player character** (milestone B): third-person character and camera; walk, run, jump, climb, swim, glide, then flight. From then on, judge the picture at walking height.
+2. **Sound foundation**: wind (stronger toward the walls), rivers and shores, villages, footsteps by surface (grass, earth, stone, water), day and night beds, a simple music layer. Today there are only animal voices.
+3. **One playable slice**: Wending and the Field Pillar. Talk to villagers, take a small request, find and befriend a driftwing (the first true flight, as in WORLD.md), travel on through a gate. This tells whether the game is fun.
+4. **Landmarks and ruins**: the Great Sluice, the Observatory, the Waking Engine, outposts about every 700 m, shrines, ruins, light-wells. Today the only destinations are villages and Pillars.
+5. **Polish**, below.
+
+**Picture**
+- Popping with distance: terrain tiles (geomorphing) and trees (impostors or dithered fade); the canopy edge at 570 to 690 m rising and falling with the camera.
+- One style: land and light are realistic, trees, houses and villagers lean toy-like. Houses look like blocks (bricks too regular, no wear, little detail); trees and houses should move toward the realistic side.
+- Dawn and dusk close-ups too dark; Saltgate glare at dusk.
+- Water: flat rivers, no waterfalls, no flow direction, no shore foam.
+
+**Sound**: everything under "Sound foundation" above; it is the largest gap against "sound weighs as much as the picture".
+
+**Performance**
+- The cost of the last pass (canopy, FXAA, faster low-sun shadows) is not measured: measure on a cool machine with `tools/ab.mjs` and `tools/load.mjs`.
+- About 50 to 60 fps in the standard views now; watch it with every feature (target: 60 fps at 0.75 scale, never below 30).
