@@ -1,0 +1,95 @@
+// Sun shadows in two layers, combined in one custom shadow node:
+//  - far: one map over the whole ring (about 2.4 m per texel). It carries the shadows that
+//    only a ring has: the far side, the walls' cap, mountains a kilometre away.
+//  - near: a small map that follows the camera (about 9 cm per texel) for trees, rocks and,
+//    later, buildings and people. It looks along the same rays through the whole ring, so it
+//    contains every caster the far map has, and simply replaces it near the camera.
+import * as THREE from 'three/webgpu';
+import { shadow, uniform, vec4, min, smoothstep, mix, shadowPositionWorld } from 'three/tsl';
+import { R } from '../ring/const.ts';
+
+const DEPTH = 4 * R + 2000;            // every caster along a ray through the ring
+/** Layer for objects that cast only into the camera-following maps (trees, buildings). */
+export const NEAR_CASTER = 1;
+
+class Caster extends THREE.Object3D {
+  target = new THREE.Object3D();
+}
+type Layer = { l: Caster; s: THREE.LightShadow; half: number; size: number };
+
+class RingShadowNode extends THREE.ShadowBaseNode {
+  constructor(light: THREE.DirectionalLight, private layers: Layer[]) { super(light); }
+  updateBefore() { /* the maps are scheduled by createSunShadows().update */ }
+  setup() {
+    // start from the whole-ring map; each finer map replaces it inside its own square,
+    // fading over the last 12% of the square
+    let out: any = shadow(this.layers[0].l as any, this.layers[0].s as any);
+    for (const L of this.layers.slice(1)) {
+      const sh: any = shadow(L.l as any, L.s as any), ls = L.s;
+      const uM: any = uniform(ls.matrix);   // the same Matrix4 object, refreshed with the map
+      const c = uM.mul(vec4(shadowPositionWorld as any, 1)).xyz;
+      const edge = min(min(c.x, c.x.oneMinus()), min(c.y, c.y.oneMinus()));
+      out = mix(out, sh, smoothstep(0.0, 0.12, edge));
+    }
+    return out;
+  }
+}
+
+export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight, camera: THREE.Camera) {
+  const make = (size: number, half: number, bias: number, normalBias: number): Layer => {
+    const l = new Caster(); l.castShadow = true;
+    const s = sun.shadow.clone();
+    s.mapSize.set(size, size);
+    const c = s.camera as THREE.OrthographicCamera;
+    c.left = -half; c.right = half; c.top = half; c.bottom = -half; c.near = 10; c.far = DEPTH;
+    c.up.set(0, 0, 1);              // the sun is never along z (its tilt is fixed), so lookAt is stable
+    c.updateProjectionMatrix();     // a shadow camera keeps its default 10 m box without this
+    s.bias = bias; s.normalBias = normalBias; s.autoUpdate = false;
+    (l as any).shadow = s;
+    scene.add(l); scene.add(l.target);
+    return { l, s, half, size };
+  };
+  // bias is in depth units of a 21 km range: 0.00002 is about 0.4 m
+  const far = make(4096, R + 300, -0.0002, 2);       // 2.4 m texels
+  const mid = make(4096, 900, -0.00003, 0.5);        // 0.44 m texels, covers every placed tree
+  const near = make(4096, 180, -0.000004, 0.12);     // 9 cm texels
+  // trees and buildings stay out of the whole-ring map: its texels, stretched by a low sun,
+  // would print them as long blocks. (Layer 2 is set only so Three keeps this mask.)
+  far.s.camera.layers.mask = 1 | (1 << 2);
+  camera.layers.enable(NEAR_CASTER);
+  sun.castShadow = true;
+  (sun.shadow as any).shadowNode = new RingShadowNode(sun, [far, mid, near]);
+
+  // light-space basis for snapping the moving maps to whole texels (no shimmer as they follow)
+  const ex = new THREE.Vector3(), ey = new THREE.Vector3(), ez = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);
+  const lastL = new THREE.Vector3();
+  const follow = [{ L: mid, ahead: 250, moved: 120, slot: 1, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() },
+                  { L: near, ahead: 70, moved: 15, slot: 2, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() }];
+  const f0 = new THREE.Vector3();
+  let frame = 0;
+  return {
+    /** L: unit vector toward the sun; cam, fwd: camera position and view direction (world). */
+    update(L: THREE.Vector3, cam: THREE.Vector3, fwd: THREE.Vector3) {
+      far.l.position.copy(L).multiplyScalar(2 * R); far.l.target.position.set(0, 0, 0);
+      ez.copy(L); ex.crossVectors(up, ez).normalize(); ey.crossVectors(ez, ex);
+      // the sun turns 0.004 degrees a frame at normal speed: refresh in turn, one map a frame;
+      // all of them at once when time runs fast or jumps, so shadows never stutter
+      const turned = L.distanceTo(lastL) > 2e-4;
+      const slot = frame++ % 4;
+      if (turned || slot === 0) far.s.needsUpdate = true;
+      for (const F of follow) {
+        const texel = 2 * F.L.half / F.L.size;
+        f0.copy(cam).addScaledVector(fwd, F.ahead);
+        const a = Math.round(f0.dot(ex) / texel) * texel, b = Math.round(f0.dot(ey) / texel) * texel, d = f0.dot(ez);
+        F.c.copy(ex).multiplyScalar(a).addScaledVector(ey, b).addScaledVector(ez, d);
+        if (turned || slot === F.slot || F.c.distanceTo(F.last) > F.moved) {
+          F.last.copy(F.c);
+          F.L.l.position.copy(F.c).addScaledVector(L, 2 * R); F.L.l.target.position.copy(F.c);
+          F.L.s.needsUpdate = true;
+        }
+      }
+      for (const o of [far.l, far.l.target, mid.l, mid.l.target, near.l, near.l.target]) o.updateMatrixWorld();
+      if (turned || slot === 0) lastL.copy(L);
+    },
+  };
+}

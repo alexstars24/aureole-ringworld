@@ -24,6 +24,7 @@ import { sampleField, type WorldData } from '../ring/data.ts';
 import { COMMON, SKY, ATMO } from './skyWgsl.ts';
 import { loadGround, L } from './ground.ts';
 import { forestMap, createTrees, FX, FZ } from './trees.ts';
+import { createSunShadows, NEAR_CASTER } from './shadows.ts';
 
 const GRID = 32;              // quads per tile edge
 const MAX_TILES = 1024;
@@ -45,7 +46,6 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  let frameNo = 0, lastPhi = 1e9;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 20000);
 
@@ -88,8 +88,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   for (let y = 0; y < NZ; y++) for (let x = 0; x < NX; x++) {
     const i = y * NX + x;
     packData[i * 2] = world.flow[i];
-    const fx = Math.min(FX - 1, Math.floor(x / 4)), fy = Math.min(FZ - 1, Math.floor(y / 4));
-    packData[i * 2 + 1] = forest[fy * FX + fx];
+    // the forest map has 16 m cells: interpolate, or the forest floor shows as squares
+    const u = (x + 0.5) / 4 - 0.5, v = Math.min(FZ - 1.001, Math.max(0, (y + 0.5) / 4 - 0.5));
+    const x0 = Math.floor(u), y0 = Math.floor(v), ax = u - x0, ay = v - y0, xa = (x0 + FX) % FX, xb = (x0 + 1) % FX;
+    packData[i * 2 + 1] = Math.round((forest[y0 * FX + xa] * (1 - ax) + forest[y0 * FX + xb] * ax) * (1 - ay) + (forest[(y0 + 1) * FX + xa] * (1 - ax) + forest[(y0 + 1) * FX + xb] * ax) * ay);
   }
   const packTex = tex(packData, NX, NZ, THREE.RGFormat, THREE.UnsignedByteType);
   // tileable noise, four independent channels
@@ -449,18 +451,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   }
 
   // ---- trees ----
-  const trees = createTrees(scene, world, forest, { bend, frame, shadowFn, uSun, uSunE, uTime });
+  const trees = createTrees(scene, world, forest, { bend, frame, shadowFn, uSun, uSunE, uTime, layer: NEAR_CASTER });
 
-  // ---- sun with a shadow map covering the whole ring ----
+  // ---- sun; shadows in two layers (whole ring + near the camera), see shadows.ts ----
   const sun = new THREE.DirectionalLight(0xfff1dd, 1);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096);
-  const sc = sun.shadow.camera as THREE.OrthographicCamera;
-  sc.left = -R - 300; sc.right = R + 300; sc.top = R + 300; sc.bottom = -R - 300; sc.near = 10; sc.far = 4 * R + 2000;
-  sc.updateProjectionMatrix();   // without this the shadow camera keeps its 10 m default box and shadows everything
-  sun.shadow.bias = -0.0002; sun.shadow.normalBias = 2;
-  sun.shadow.autoUpdate = false;
   scene.add(sun); scene.add(sun.target);
+  const sunShadows = createSunShadows(scene, sun, camera);
+  const vL = new THREE.Vector3(), vFwd = new THREE.Vector3();
 
   // ---- sky ----
   scene.backgroundNode = skyFn({ dir: positionWorldDirection, phi: uPhi, time: uTime, px: uPx });
@@ -527,10 +524,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       sun.position.set(L[0] * 2 * R, L[1] * 2 * R, L[2] * 2 * R); sun.target.position.set(0, 0, 0);
       sun.intensity = 1.0 * uSunE.value / 5 * 3.2;
       rs.tiles = selectTiles();
-      // shadows must move continuously: refresh every frame while the sun moves visibly (time
-      // sped up or jumped), every 4th frame at normal speed (0.004 degrees per frame)
-      if (frameNo++ % 4 === 0 || Math.abs(phi - lastPhi) > 2e-4) sun.shadow.needsUpdate = true;
-      lastPhi = phi;
+      camera.getWorldDirection(vFwd);
+      sunShadows.update(vL.set(L[0], L[1], L[2]), camW, vFwd);
       { const th = Math.atan2(camW.x, -camW.y), sCam = ((th * R) % CIRC + CIRC) % CIRC; uGrassCell.value.set(Math.round(sCam / GSP), Math.round(camW.z / GSP)); trees.update(sCam, camW.z); const agl = (R - Math.hypot(camW.x, camW.y)) - sampleField(world.height, sCam, camW.z); uGrassFade.value = 1 - THREE.MathUtils.smoothstep(agl, 60, 160); grassMesh.visible = uGrassFade.value > 0.001; }
       uInvProj.value.copy(camera.projectionMatrixInverse); uCamWorld.value.copy(camera.matrixWorld); uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
       {

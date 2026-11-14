@@ -107,7 +107,7 @@ function broadleaf() {
 
 export interface TreeCtx {
   bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any };
-  shadowFn: any; uSun: any; uSunE: any; uTime: any;
+  shadowFn: any; uSun: any; uSunE: any; uTime: any; layer: number;
 }
 
 const MAXT = 24000;
@@ -144,6 +144,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     m.emissiveNode = col.mul(vec3(0.32, 0.45, 0.75).mul(C.uSunE).mul(day.mul(0.07).add(0.042)).mul(up.mul(0.7).add(0.3)));
     const mesh = new THREE.Mesh(geo, m);
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.layers.set(C.layer);
     scene.add(mesh);
     return { geo, inst, inst2, a1, a2, n: 0 };
   });
