@@ -17,7 +17,7 @@ Everything else in this folder is source code, tools or documentation.
 | `src/assets/world.bin` | The baked world (built by `npm run bake`, not in git) |
 | `index.html` | Source page: the skeleton the build fills with code. Opening it directly shows nothing; it works only through `npm run dev`. |
 | `tests/` | Automatic checks (the world must not change by accident) |
-| `tools/` | `bake/world.ts` builds the world, `bake/ground.ts` the ground textures; `shots.mjs`, `fps.mjs`, `load.mjs`, `ab.mjs`, `cost.mjs`, `filecheck.mjs` drive Chrome on the real GPU |
+| `tools/` | `bake/world.ts` builds the world, `bake/ground.ts` the ground textures; `shots.mjs`, `fps.mjs`, `load.mjs`, `ab.mjs`, `still.mjs`, `cost.mjs`, `filecheck.mjs` drive Chrome on the real GPU |
 | `docs/V2_PLAN.md` | The plan for version 2 |
 | `docs/WORLD.md` | The world and its lore (draft) |
 | `docs/NOTES.md` | Milestone log: what was done, measured frame times, what is still weak |
@@ -36,6 +36,7 @@ node tools/fps.mjs                # frame rate per view in the real game loop
 node tools/cost.mjs               # what each scene part costs
 node tools/load.mjs Ringworld.html  # triangles and draw calls per frame, by part (heat cannot skew it)
 node tools/ab.mjs old.html new.html # two builds taking turns, so throttling hits both alike
+node tools/still.mjs a.html b.html  # how much the picture changes with the camera still (shimmer); HEAT=dir writes heat maps
 ```
 
 The tools need the dev server running and use the installed Google Chrome, which gets the real GPU even headless.

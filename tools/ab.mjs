@@ -11,12 +11,15 @@ const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--e
 const pages = [];
 for (const url of [A, B]) {
   const p = await b.newPage({ viewport: { width: 1280, height: 832 }, deviceScaleFactor: 2 });
-  await p.goto(url); await p.waitForFunction('window.__dbg && window.__dbg.ready', null, { timeout: 120000 });
+  for (let tries = 0; ; tries++) {   // a second page sometimes misses its first load
+    try { await p.goto(url); await p.waitForFunction('window.__dbg && window.__dbg.ready', null, { timeout: 60000 }); break; }
+    catch (e) { if (tries >= 2) throw e; }
+  }
   await p.evaluate(`document.body.classList.add('playing'); __dbg.fixScale(0.75)`);
   p.cdp = await p.context().newCDPSession(p);
-  await p.cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
   pages.push(p);
 }
+for (const p of pages) await p.cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
 const med = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 for (const name of views) {
   const v = VANTAGES.find(x => x.name === name), ms = [[], []];

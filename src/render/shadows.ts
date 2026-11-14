@@ -71,7 +71,7 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
   const ex = new THREE.Vector3(), ey = new THREE.Vector3(), ez = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);
   const lastL = new THREE.Vector3();
   const follow = [{ L: mid, ahead: 250, moved: 120, slot: 1, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() },
-                  { L: near, ahead: 70, moved: 15, slot: 3, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() }];
+                  { L: near, ahead: 70, moved: 15, slot: 0, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() }];
   const f0 = new THREE.Vector3();
   let frame = 0;
   return {
@@ -79,20 +79,24 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
     update(L: THREE.Vector3, cam: THREE.Vector3, fwd: THREE.Vector3) {
       far.l.position.copy(L).multiplyScalar(2 * R); far.l.target.position.set(0, 0, 0);
       ez.copy(L); ex.crossVectors(up, ez).normalize(); ey.crossVectors(ez, ex);
-      // The sun turns 0.004 degrees a frame at normal speed. At most one map renders in a frame,
-      // so there is no hitch: the whole-ring map every 16th frame (its 2.4 m texels cannot show
-      // less than that), the two following maps every 4th, offset from each other, or at once
-      // when the camera has moved far. All of them together only when the sun jumps (time
-      // running fast, a new view): 0.3 degrees since the last full refresh.
+      // The sun turns 0.004 degrees a frame at normal speed. How far that moves a shadow depends
+      // on its height: a shadow's length goes as 1/tan(elevation), so near dawn and dusk a long
+      // shadow's tip slides metres per frame and a map refreshed only now and then makes it jump.
+      // Refresh cadence therefore follows the sun: every other frame when it is low (the three
+      // maps take turns, at most two per frame), rarely at midday (whole-ring map every 16th
+      // frame, the following maps every 4th). All three at once only when the sun jumps.
       const turned = L.distanceTo(lastL) > 5e-3;
-      const slot = frame++ % 16;
-      if (turned || slot === 0) far.s.needsUpdate = true;
+      const camLen = Math.hypot(cam.x, cam.y) || 1, elev = Math.abs(Math.asin(Math.max(-1, Math.min(1, -(L.x * cam.x + L.y * cam.y) / camLen))));
+      const low = elev < 0.12, midSun = elev < 0.3;
+      const fi = frame++;
+      const farEvery = low ? 4 : midSun ? 8 : 16, folEvery = low ? 2 : 4;
+      if (turned || fi % farEvery === 0) far.s.needsUpdate = true;
       for (const F of follow) {
         const texel = 2 * F.L.half / F.L.size;
         f0.copy(cam).addScaledVector(fwd, F.ahead);
         const a = Math.round(f0.dot(ex) / texel) * texel, b = Math.round(f0.dot(ey) / texel) * texel, d = f0.dot(ez);
         F.c.copy(ex).multiplyScalar(a).addScaledVector(ey, b).addScaledVector(ez, d);
-        if (turned || slot % 4 === F.slot || F.c.distanceTo(F.last) > F.moved) {
+        if (turned || (fi + F.slot) % folEvery === 0 || F.c.distanceTo(F.last) > F.moved) {
           F.last.copy(F.c);
           F.L.l.position.copy(F.c).addScaledVector(L, 2 * R); F.L.l.target.position.copy(F.c);
           F.L.s.needsUpdate = true;

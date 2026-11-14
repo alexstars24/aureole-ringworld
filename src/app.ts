@@ -120,17 +120,20 @@ function render(dt: number) {
 
 // dynamic resolution: the render scale follows the frame rate, so a warm, throttled
 // MacBook Air keeps its smoothness and a cool one gets the sharper picture
-let renderScale = 0.75, perfT = 0, perfFrames = 0, atCap = 0;
+let renderScale = 0.75, perfT = 0, perfFrames = 0, calm = 0, slow = 0, failedAt = 9, failedT = 0;
+// with hysteresis: every change resamples the whole picture, so flipping up and down every few
+// seconds read as the image shimmering even when standing still. Lower quickly when slow; raise
+// only after 6 calm seconds, and not back to a scale that was too slow within the last minute.
 function adaptResolution(dt: number) {
   if ((window as any).__noAdapt) return;
-  perfT += dt; perfFrames++;
+  perfT += dt; perfFrames++; failedT += dt;
   if (perfT < 1.0) return;
   const fpsNow = perfFrames / perfT; perfT = 0; perfFrames = 0;
+  if (failedT > 60) failedAt = 9;
   let next = renderScale;
-  if (fpsNow < 50) next = renderScale * 0.88;
-  else if (fpsNow < 56) next = renderScale * 0.95;
-  else if (++atCap >= 3) { next = renderScale * 1.05; atCap = 0; }
-  if (fpsNow < 56) atCap = 0;
+  if (fpsNow < 45) { slow++; calm = 0; } else if (fpsNow >= 57) { calm++; slow = 0; } else { calm = 0; slow = 0; }
+  if (slow >= 2 || fpsNow < 30) { failedAt = renderScale; failedT = 0; next = renderScale * (fpsNow < 30 ? 0.85 : 0.92); slow = 0; }
+  else if (calm >= 6 && renderScale * 1.06 < failedAt - 0.01) { next = renderScale * 1.06; calm = 0; }
   next = Math.min(0.9, Math.max(0.5, next));
   if (Math.abs(next - renderScale) > 0.01) { renderScale = next; resize(); }
 }

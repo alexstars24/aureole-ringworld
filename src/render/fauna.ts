@@ -11,7 +11,7 @@ import { CIRC, HW, DX } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { regionAt } from '../ring/regions.ts';
 import { hash, mulberry } from '../ring/noise.ts';
-import type { Anchor } from '../ring/anchors.ts';
+import { towerHeight, type Anchor } from '../ring/anchors.ts';
 
 export interface FaunaCtx { bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; uTime: any; uPx: any; layer: number }
 
@@ -167,7 +167,7 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
   // circling birds: around each Pillar (high, nesting) and over open country (lower)
   const birds: number[][] = [];
   const rb = mulberry(77);
-  for (const a of anchors) for (let k = 0; k < 9; k++) birds.push([a.s, a.z, 90 + 170 * rb(), a.h + 120 + 420 * rb(), rb() * 6.283, (0.5 + 0.5 * rb()) * (rb() < 0.5 ? -1 : 1), rb()]);   // nesting: circling the Pillar's lower reach
+  for (const a of anchors) { const T = towerHeight(a); for (let k = 0; k < 9; k++) birds.push([a.s, a.z, 90 + 170 * rb(), a.h + 60 + T * (0.2 + 0.85 * rb()), rb() * 6.283, (0.5 + 0.5 * rb()) * (rb() < 0.5 ? -1 : 1), rb()]); }   // nesting: circling the Pillar
   for (let k = 0; k < 70; k++) {
     for (let tries = 0; tries < 20; tries++) {
       const s = rb() * CIRC, z = (rb() * 2 - 1) * (HW - 300), R = regionAt(s);

@@ -5,10 +5,11 @@ import {
   Fn, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
   normalize, dot, length, abs, select, min, exp, transformNormalToView, wgslFn, wgsl, pass, screenUV, getViewPosition,
   cameraPosition, positionWorldDirection, reflectVector, normalWorld as normalWorldGeo,
-  mx_noise_float, smoothstep, fract, pow, int, instanceIndex, instancedArray, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray, mx_atan2,
+  mx_noise_float, smoothstep, fract, pow, int, instanceIndex, instancedArray, renderOutput, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray, mx_atan2,
 } from 'three/tsl';
 import { ambient } from './light.ts';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { R, HW, CIRC, DX, NX, NZ, WALL_H, WALL_T, sunDir } from '../ring/const.ts';
 
 /** CPU mirror of ringShadow: does world point P see the light along L? */
@@ -71,6 +72,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // ---- uniforms shared by every material ----
   const uSun = uniform(new THREE.Vector3(1, 0, 0));
   const uPhi = uniform(0), uTime = uniform(0), uPx = uniform(0.001), uSunE = uniform(5.0);
+  const uCamS = uniform(new THREE.Vector2());   // camera position on the strip (s, z)
 
   // ---- world textures ----
   const tex = (data: Float32Array | Uint8Array, w: number, h: number, fmt: THREE.PixelFormat, type: THREE.TextureDataType, repeatS = true) => {
@@ -164,6 +166,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   villCode.format = THREE.RedFormat; villCode.type = THREE.UnsignedByteType; villCode.colorSpace = THREE.NoColorSpace;
   villCode.wrapS = villCode.wrapT = THREE.ClampToEdgeWrapping; villCode.magFilter = THREE.NearestFilter; villCode.minFilter = THREE.NearestFilter; villCode.generateMipmaps = false; villCode.needsUpdate = true;
   const uVill = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(villages[k].site.s, villages[k].site.z, villages[k].half, 0) : new THREE.Vector4(0, 0, 1, 0)), 'vec4');
+  const uRoofC = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(...villages[k].style.roof, 0) : new THREE.Vector4()), 'vec4');
   const uPathC = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(...villages[k].style.path, 0) : new THREE.Vector4()), 'vec4');
   /** village ground at strip (s, z): { m: path, yard, field, roof; code: field code; pc: path colour } */
   const villageAt = (s: any, z: any, lod = false) => {
@@ -174,7 +177,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const t = texture(villTex, uv).depth(ii);
     const m = (lod ? t.level(float(0)) : t).mul(inside);
     const code = texture(villCode, uv).depth(ii).level(float(0)).r.mul(255).round().mul(inside);
-    return { m, code, pc: (uPathC as any).element(ii).xyz, vi };
+    return { m, code, pc: (uPathC as any).element(ii).xyz, rc: (uRoofC as any).element(ii).xyz, vi };
   };
   const cropRows = (pN: any, code: any, vi: any) => {
     const a = hash(code.mod(64).add(vi.mul(64)).add(0.5)).mul(3.1416);
@@ -271,7 +274,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   };
   const hBaseV = texture(hTex, stripUV(sV, zV)).level(float(0)).r;
   const ampV = detailAmp(vec2(sV, zV), hBaseV).mul(smoothstep(3.0, 1.5, tile.z.div(GRID)));
-  const hV0 = hBaseV.add(ampV.mul(detailN(vec2(sV, zV))));
+  // Beyond the trees (they end 600 to 720 m out, on the strip), a forest becomes a canopy:
+  // the ground rises by the trees' height in lumpy crowns, so forests keep their volume, cast
+  // shadows and stand out on ridges across the ring
+  const stripDist = (s: any, z: any) => length(vec2(s.sub(uCamS.x).add(CIRC / 2).mod(CIRC).sub(CIRC / 2), z.sub(uCamS.y)));
+  const crowns = texture(noiseTex, vec2(sV, zV).div(55).add(0.43)).level(float(0)).r;
+  const canopyV = smoothstep(570.0, 690.0, stripDist(sV, zV)).mul(smoothstep(0.08, 0.5, texture(packTex, stripUV(sV, zV)).level(float(0)).g)).mul(float(8).add(crowns.mul(9)));
+  const hV0 = hBaseV.add(ampV.mul(detailN(vec2(sV, zV)))).add(canopyV);
   const hV = hV0.sub(gp.z.mul(tile.z.mul(0.04).add(3)));   // skirts hang below tile edges to hide LOD cracks
   const vStrip = varying(vec3(sV, hV, zV), 'vStrip');
   const vAmp = varying(ampV, 'vAmp');
@@ -341,6 +350,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       alb.assign(mix(alb, pick(ffT.sp, FLOWER_PETAL).mul(0.55), ffT.dens.mul(smoothstep(14.0, 34.0, dist)).mul(smoothstep(450.0, 120.0, dist)).mul(select(ffT.sp.equal(0).or(ffT.sp.equal(5)), float(0.08), float(0.16)))));
       If(dryW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.34, 0.28, 0.20).mul(detail(col1(L.dry, pN, dq, 4.0), 1.1)), dryW)); });
       If(woodW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.055, 0.05, 0.028).mul(detail(col1(L.forest, pN, dq, 3.0), 1.2)), woodW)); });
+      // the canopy seen from beyond the trees: crowns in two sizes, darker conifers in the cold
+      const cw = smoothstep(570.0, 690.0, stripDist(s, z)).mul(smoothstep(0.08, 0.5, pk.g));   // the forest lookup the ground already made
+      If(cw.greaterThan(ON), () => {
+        const crownN = tuft(9, 0.37).r.mul(0.6).add(tuft(31, 0.61).g.mul(0.4));
+        const canopyCol = mix(vec3(0.045, 0.072, 0.022), vec3(0.022, 0.042, 0.026), smoothstep(0.2, 0.6, cold.add(h.div(400)))).mul(crownN.mul(0.9).add(0.55));
+        alb.assign(mix(alb, canopyCol, cw));
+      });
       If(gravelW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.24, 0.14, 0.09).mul(detail(col1(L.gravel, pN, dq, 2.5), 1.2)), gravelW)); });
       If(rockW.greaterThan(ON), () => {
         // top projection blended with the dominant side projection (two samples, not three)
@@ -365,6 +381,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         const dirt = VG.pc.mul(detail(col1(L.sand, pN, dq, 2.0), 1.3));
         alb.assign(mix(alb, mix(alb, dirt, 0.35), VG.m.g.mul(0.7)));
         alb.assign(mix(alb, dirt, max(VG.m.r, VG.m.a)));
+        // from afar the houses are smaller than a pixel: the ground under them takes the roof colour
+        alb.assign(mix(alb, VG.rc.mul(0.85), VG.m.a.mul(smoothstep(450.0, 1100.0, dist))));
       });
       If(snowW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.78, 0.81, 0.86).mul(detail(col1(L.snow, pN, dq, 5.0), 0.6)), snowW)); });
       return alb.mul(vari.mul(0.28).add(1));
@@ -729,14 +747,16 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const wn = vec2(
       mx_noise_float(pN.mul(0.09).add(vec2(t.mul(0.05), t.mul(0.03)))).mul(0.10).add(mx_noise_float(pN.mul(0.5).add(vec2(t.mul(-0.21), t.mul(0.17)))).mul(0.05)),
       mx_noise_float(pN.mul(0.09).add(vec2(13.0, 7.0)).add(vec2(t.mul(-0.04), t.mul(0.05)))).mul(0.10).add(mx_noise_float(pN.mul(0.5).add(vec2(4.0, 9.0)).add(vec2(t.mul(0.19), t.mul(0.2)))).mul(0.05)));
-    const nS = normalize(vec3(wn.x, 1, wn.y));
+    // waves smaller than a pixel only sparkle: they fade with distance and the surface turns smoother
+    const wDist = length(positionWorld.sub(cameraPosition));
+    const nS = normalize(vec3(wn.x, 1, wn.y).mul(vec3(smoothstep(900.0, 60.0, wDist).mul(0.8).add(0.2), 1, smoothstep(900.0, 60.0, wDist).mul(0.8).add(0.2))));
     const fr = frame(s);
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
     waterMat.normalNode = transformNormalToView(nW);
     const depth = vW.y.sub(texture(hTex, stripUV(s, z)).r).max(0);
     const body = mix(vec3(0.03, 0.09, 0.08), vec3(0.004, 0.018, 0.03), smoothstep(0.5, 20.0, depth));
     waterMat.colorNode = body;
-    waterMat.roughnessNode = float(0.13); waterMat.metalnessNode = float(0);   // a softer sun glint
+    waterMat.roughnessNode = mix(float(0.13), float(0.3), smoothstep(80.0, 1500.0, length(positionWorld.sub(cameraPosition)))); waterMat.metalnessNode = float(0);   // a softer sun glint
     // reflection of the sky (and the arch, through its air) with Fresnel
     const vdir = normalize(positionWorld.sub(cameraPosition));
     const cosv = max(dot(nW, vdir.negate()), 0.02);
@@ -897,7 +917,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const vdir = normalize(getViewPosition(screenUV, float(0.5), uInvProj));
     const rd = normalize(uCamWorld.mul(vec4(vdir, 0)).xyz);
     const tmax = select(d.lessThanEqual(0.0), float(1e7), length(vpos));
-    const jit = fract(sin(dot(screenUV, vec2(12.9898, 78.233))).mul(43758.5453).add(uTime.mul(0.61)));
+    const jit = fract(sin(dot(screenUV, vec2(12.9898, 78.233))).mul(43758.5453));   // fixed per pixel: per-frame noise shimmered
     const a = atmoFn({ ro: uCamPos, rd, tmax, sun: uSun, sunE: uSunE, jit });
     const above = col.rgb.mul(a.w).add(a.xyz);
     // under water: light is absorbed (red first) and scattered into a blue-green haze; it dims with depth
@@ -908,7 +928,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     return vec4(mix(above, below, uUnder), 1);
   })();
   const bl = bloom(composite, 0.07, 0.3, 3.2);
-  pipeline.outputNode = composite.add(bl);
+  // tone map and encode here, then anti-alias the final image (thin edges crawled when moving)
+  pipeline.outputColorTransform = false;
+  const finalOut = () => fxaa(renderOutput(composite.add(bl)));
+  pipeline.outputNode = finalOut();
 
   // ---- level of detail: quadtree over the strip, distances measured on the bent ring ----
   const camW = new THREE.Vector3();
@@ -953,7 +976,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       rs.tiles = selectTiles();
       camera.getWorldDirection(vFwd);
       sunShadows.update(vL.set(L[0], L[1], L[2]), camW, vFwd);
-      { const th = Math.atan2(camW.x, -camW.y), sCam = ((th * R) % CIRC + CIRC) % CIRC; uGrassCell.value.set(Math.round(sCam / GSP), Math.round(camW.z / GSP)); trees.update(sCam, camW.z); rocks.update(sCam, camW.z); bellcaps.update(sCam, camW.z); { const P = [camW.x, camW.y, camW.z], up = [-Math.sin(sCam / R), Math.cos(sCam / R), 0], el = L[0] * up[0] + L[1] * up[1]; const night = 1 - sunLit(P, L) * THREE.MathUtils.smoothstep(el, -0.04, 0.12); residents.update(lastT < 0 ? 0 : time - lastT, sCam, night, camW.z); fauna.update(lastT < 0 ? 0 : time - lastT, sCam, camW.z); lastT = time; } const agl = (R - Math.hypot(camW.x, camW.y)) - sampleField(world.height, sCam, camW.z); uGrassFade.value = 1 - THREE.MathUtils.smoothstep(agl, 60, 160); for (const g of grassMeshes) g.visible = uGrassFade.value > 0.001; flowerMesh.visible = grassMesh.visible; reedMesh.visible = grassMesh.visible; }
+      { const th = Math.atan2(camW.x, -camW.y), sCam = ((th * R) % CIRC + CIRC) % CIRC; uGrassCell.value.set(Math.round(sCam / GSP), Math.round(camW.z / GSP)); uCamS.value.set(sCam, camW.z); trees.update(sCam, camW.z); rocks.update(sCam, camW.z); bellcaps.update(sCam, camW.z); { const P = [camW.x, camW.y, camW.z], up = [-Math.sin(sCam / R), Math.cos(sCam / R), 0], el = L[0] * up[0] + L[1] * up[1]; const night = 1 - sunLit(P, L) * THREE.MathUtils.smoothstep(el, -0.04, 0.12); residents.update(lastT < 0 ? 0 : time - lastT, sCam, night, camW.z); fauna.update(lastT < 0 ? 0 : time - lastT, sCam, camW.z); lastT = time; } const agl = (R - Math.hypot(camW.x, camW.y)) - sampleField(world.height, sCam, camW.z); uGrassFade.value = 1 - THREE.MathUtils.smoothstep(agl, 60, 160); for (const g of grassMeshes) g.visible = uGrassFade.value > 0.001; flowerMesh.visible = grassMesh.visible; reedMesh.visible = grassMesh.visible; }
       uInvProj.value.copy(camera.projectionMatrixInverse); uCamWorld.value.copy(camera.matrixWorld); uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
       {
         const thc = Math.atan2(camW.x, -camW.y), sc2 = ((thc * R) % CIRC + CIRC) % CIRC, hc = R - Math.hypot(camW.x, camW.y);
@@ -966,7 +989,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     },
     /** debug: show a shadow map's depth on screen (name: far | mid | near), or restore with null */
     debugShadow(name) {
-      if (!name) { pipeline.outputNode = composite.add(bl); pipeline.needsUpdate = true; return; }
+      if (!name) { pipeline.outputNode = finalOut(); pipeline.needsUpdate = true; return; }
       const L = (sunShadows.layers as any)[name], dt = L.s.map.depthTexture;
       const dd = texture(dt, screenUV).r;
       pipeline.outputNode = vec4(fract(dd.mul(200)), dd.mul(2), select(dd.greaterThan(0.0), float(0), float(1)), 1);

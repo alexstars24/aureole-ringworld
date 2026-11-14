@@ -1,15 +1,14 @@
 // The Spindle anchors, drawn: an octagonal plinth with a gate, three dark blades leaning in
-// to 1.4 km, banded by rings, then pieces that float and turn as gravity fades, and a beam to
-// the Spindle, the line of light along the axis. Built in each anchor's local frame and bent
+// (their height set by towerHeight: tall, but below the wall tops), banded by rings, and a few
+// pieces that float and turn just above the tips. Each stands alone. Built in each anchor's local frame and bent
 // onto the ring in the vertex shader (the floating pieces turn there too).
 import * as THREE from 'three/webgpu';
-import { attribute, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, positionGeometry, normalGeometry, length, cameraPosition, fract, abs, max, min, dot, step, mx_noise_float, vec2, uniform } from 'three/tsl';
-import { R, HW } from '../ring/const.ts';
-import { PLINTH, type Anchor } from '../ring/anchors.ts';
+import { attribute, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, positionGeometry, normalGeometry, fract, abs, max, min, dot, step, mx_noise_float, vec2, uniform } from 'three/tsl';
+import { PLINTH, towerHeight, type Anchor } from '../ring/anchors.ts';
 import { ambient } from './light.ts';
 
 export const GATE_Z = 80;           // gate distance from the centre, toward the heading
-const BLADE_H = 1500, DECK = 8;
+const DECK = 8;
 
 class B {
   pos: number[] = []; nrm: number[] = []; base: number[] = []; spin: number[] = []; aux: number[] = []; idx: number[] = [];
@@ -65,39 +64,45 @@ function tower(b: B) {
   b.box(-12.4, -12, DECK, DECK + 72, gz - 0.8, gz + 0.8, 1); b.box(12, 12.4, DECK, DECK + 72, gz - 0.8, gz + 0.8, 1);
   // a broad ramp down from the gate to the ground in front
   b.quad([[-14, DECK, gz + 4], [14, DECK, gz + 4], [14, -50, gz + 4 + 150], [-14, -50, gz + 4 + 150]], [0, 0.93, 0.36]);
-  // three blades leaning in, diamond sections, a lit line along each outer edge
+  // three blades leaning in, diamond sections, a lit line along each outer edge; everything
+  // above the deck scales with the tower's height (k = 1 for the tallest, 640 m)
+  const T = towerHeight(b.a), BH = T * 0.86, k = T / 640, hk = 0.6 + 0.4 * k;
   for (const phi of [Math.PI / 6, Math.PI * 5 / 6, Math.PI * 3 / 2]) {
     const ca = Math.cos(phi), sa = Math.sin(phi), tx = -sa, tz = ca, N = 10;
     const sec = (t: number) => {
-      const y = DECK + t * BLADE_H, rc = 50 - 34 * Math.pow(t, 0.7), dr = 32 - 22 * Math.pow(t, 0.8), wt = 26 - 18 * Math.pow(t, 0.8);
+      const y = DECK + t * BH, rc = (50 - 34 * Math.pow(t, 0.7)) * hk, dr = (32 - 22 * Math.pow(t, 0.8)) * hk, wt = (26 - 18 * Math.pow(t, 0.8)) * hk;
       return [[ca * (rc + dr), y, sa * (rc + dr)], [ca * rc + tx * wt, y, sa * rc + tz * wt], [ca * (rc - dr * 0.6), y, sa * (rc - dr * 0.6)], [ca * rc - tx * wt, y, sa * rc - tz * wt]];
     };
     for (let i = 0; i < N; i++) b.prism(sec(i / N), sec((i + 1) / N), 2, [0]);
     // the tip: four faces to a point
-    const top = sec(1), tip = [ca * 12, DECK + BLADE_H + 90, sa * 12];
-    for (let k = 0; k < 4; k++) b.prism([top[k], top[(k + 1) % 4]], [tip, tip], 2, k === 0 ? [0] : []);
+    const top = sec(1), tip = [ca * 12 * hk, DECK + BH + 60 * k, sa * 12 * hk];
+    for (let q = 0; q < 4; q++) b.prism([top[q], top[(q + 1) % 4]], [tip, tip], 2, q === 0 ? [0] : []);
   }
   // a core between the blades, so the foot reads as one mass that splits as it climbs
-  for (let i = 0; i < 6; i++) { const t0 = i / 6, t1 = (i + 1) / 6, r0 = 30 - 22 * t0, r1 = 30 - 22 * t1; b.prism(oct(r0, DECK + t0 * 1300), oct(r1, DECK + t1 * 1300)); }
-  b.cap(oct(8, DECK + 1300), true);
+  const CH = BH * 0.85;
+  for (let i = 0; i < 6; i++) { const t0 = i / 6, t1 = (i + 1) / 6, r0 = (30 - 22 * t0) * hk, r1 = (30 - 22 * t1) * hk; b.prism(oct(r0, DECK + t0 * CH), oct(r1, DECK + t1 * CH)); }
+  b.cap(oct(8 * hk, DECK + CH), true);
   // rings that band the blades
-  for (const [y, r] of [[380, 58], [800, 46], [1240, 33]]) {
-    const o = oct(r + 14, y), oh = oct(r + 14, y + 20), i0 = oct(r - 6, y), ih = oct(r - 6, y + 20);
+  for (const [f, r] of [[0.26, 58], [0.55, 46], [0.84, 33]]) {
+    const y = DECK + f * BH, rr = r * hk, th = 20 * hk;
+    const o = oct(rr + 14 * hk, y), oh = oct(rr + 14 * hk, y + th), i0 = oct(rr - 6 * hk, y), ih = oct(rr - 6 * hk, y + th);
     b.prism(o, oh); b.prism(ih, i0); b.cap(oh, true); b.cap(o, false);
-    b.prism(oct(r + 14.5, y + 1), oct(r + 14.5, y + 2.5), 1);
+    b.prism(oct(rr + 14.5 * hk, y + 1), oct(rr + 14.5 * hk, y + 2.5), 1);
   }
-  // pieces that float above, each turning on its own; spaced wider as gravity fails
-  const pieces: [number, string, number][] = [[1700, 'ring', 40], [1930, 'shards', 17], [2230, 'ring', 32], [2580, 'shards', 13], [2980, 'ring', 24], [3420, 'shards', 9], [3900, 'ring', 16], [4400, 'ring', 9]];
-  pieces.forEach(([y, kind, r], k) => {
-    b.rate = (k % 2 ? -1 : 1) * (0.018 + 0.012 * k); b.phase = k * 1.7;
+  // a few pieces float just above the tips, each turning on its own (the builders' sign that
+  // the tower once reached higher); always below the wall tops
+  const pieces: [number, string, number][] = [[BH + 95 * k, 'ring', 26], [BH + 135 * k, 'shards', 10], [BH + 170 * k, 'ring', 15]];
+  pieces.forEach(([y, kind, r], q) => {
+    b.rate = (q % 2 ? -1 : 1) * (0.02 + 0.012 * q); b.phase = q * 1.7;
+    const rr = r * hk, th = 12 * hk;
     if (kind === 'ring') {
-      const o = oct(r + 10, y), oh = oct(r + 10, y + 16), i0 = oct(r, y), ih = oct(r, y + 16);
+      const o = oct(rr + 8 * hk, y), oh = oct(rr + 8 * hk, y + th), i0 = oct(rr, y), ih = oct(rr, y + th);
       b.prism(o, oh); b.prism(ih, i0); b.cap(oh, true); b.cap(o, false);
-      b.prism(oct(r + 10.5, y + 7), oct(r + 10.5, y + 9), 1);
+      b.prism(oct(rr + 8.5 * hk, y + th * 0.45), oct(rr + 8.5 * hk, y + th * 0.6), 1);
     } else {
       for (const phi of [0, 2.09, 4.19]) {
-        const ca = Math.cos(phi), sa = Math.sin(phi), L = 70 + r * 4;
-        const sec = (t: number) => { const w = 3 + r * 0.25 * (1 - Math.abs(t - 0.5) * 1.6), rc = r * 1.4; return [[ca * (rc + w), y + t * L, sa * (rc + w)], [ca * rc - sa * w, y + t * L, sa * rc + ca * w], [ca * (rc - w), y + t * L, sa * (rc - w)], [ca * rc + sa * w, y + t * L, sa * rc - ca * w]]; };
+        const ca = Math.cos(phi), sa = Math.sin(phi), L = (40 + r * 3) * hk;
+        const sec = (t: number) => { const w = (3 + r * 0.25 * (1 - Math.abs(t - 0.5) * 1.6)) * hk, rc = rr * 1.4; return [[ca * (rc + w), y + t * L, sa * (rc + w)], [ca * rc - sa * w, y + t * L, sa * rc + ca * w], [ca * (rc - w), y + t * L, sa * (rc - w)], [ca * rc + sa * w, y + t * L, sa * rc - ca * w]]; };
         for (let i = 0; i < 3; i++) b.prism(sec(i / 3), sec((i + 1) / 3), 2, [0]);
       }
     }
@@ -149,49 +154,6 @@ export function createAnchors(scene: THREE.Scene, anchors: Anchor[], C: { bend: 
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
   scene.add(mesh);
-
-  // ---- beams to the Spindle, and the Spindle itself: lines that never get thinner than a
-  // couple of pixels, their light spread out as they widen so they stay steady far away ----
-  const uPx = C.uPx;   // radians per pixel
-  const line = (pts: { a: number[]; b: number[] }[], radius: number, bright: number, travel: boolean) => {
-    // each segment: an 8-sided tube in (s, h, z) strip space, widened in the vertex shader
-    const pos: number[] = [], dir: number[] = [], ax: number[] = [], idx: number[] = [];
-    for (const { a, b: e } of pts) {
-      const steps = 64;
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps, c = [a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t, a[2] + (e[2] - a[2]) * t];
-        for (let k = 0; k < 8; k++) { pos.push(...c); dir.push(Math.cos(k / 8 * Math.PI * 2), Math.sin(k / 8 * Math.PI * 2), t); }
-        ax.push(0);
-      }
-      const base0 = pos.length / 3 - (steps + 1) * 8;
-      for (let i = 0; i < steps; i++) for (let k = 0; k < 8; k++) {
-        const p0 = base0 + i * 8 + k, p1 = base0 + i * 8 + (k + 1) % 8;
-        idx.push(p0, p1, p0 + 8, p1, p1 + 8, p0 + 8);
-      }
-    }
-    const lg = new THREE.BufferGeometry();
-    lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    lg.setAttribute('ldir', new THREE.Float32BufferAttribute(dir, 3));
-    lg.setIndex(idx);
-    const lm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-    const lp = positionGeometry, ld = attribute('ldir', 'vec3');
-    const centre = C.bend(lp.x, lp.y, lp.z);
-    const dist = length(centre.sub(cameraPosition));
-    const rw = max(float(radius), dist.mul(uPx).mul(2.2));
-    // widen across the line: in the plane perpendicular to the line direction
-    const fr2 = C.frame(lp.x);
-    const off = travel ? fr2.t.mul(ld.x).add(vec3(0, 0, 1).mul(ld.y)) : fr2.t.mul(ld.x).add(fr2.up.mul(ld.y));
-    lm.positionNode = centre.add(off.mul(rw));
-    const fade = float(radius).div(rw);
-    const pulse = travel ? smoothstep(0.75, 1.0, fract(lp.y.div(260.0).sub(C.uTime.mul(0.12)))).mul(0.8).add(0.6) : float(1);
-    const viewFall = abs(dot(normalize(off), normalize(cameraPosition.sub(centre))));
-    lm.colorNode = vec3(1.0, 0.86, 0.62).mul(bright).mul(fade).mul(pulse).mul(float(1).sub(viewFall.mul(0.7)));
-    const lmesh = new THREE.Mesh(lg, lm);
-    lmesh.frustumCulled = false; lmesh.renderOrder = 4;
-    scene.add(lmesh);
-  };
-  line(anchors.map(a => ({ a: [a.s, a.h + DECK + BLADE_H + 100, a.z], b: [a.s, R - 1, a.z] })), 2.5, 3.2, true);
-  line([{ a: [0, R - 0.5, -HW], b: [0, R - 0.5, HW] }], 2.5, 2.6, false);
 
   // ---- the gate's surface: moving light between the inner jambs ----
   {

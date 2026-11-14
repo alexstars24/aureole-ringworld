@@ -69,7 +69,7 @@ fn stars(d: vec3f, px: f32) -> vec3f {
     let sp = 0.12 + 0.76 * vec2f(f32(hs & 0xFFFFu), f32(hs >> 16u)) / 65535.0;
     let bright = select(0.04 + 0.12 * m, 0.12 + 0.9 * m * m * m, k == 0);
     let dd = length(fr - sp) * 2.0 / N;
-    let sz = max(px * 1.05, 0.0006) * select(1.0, 1.0 + 0.5 * m, k == 0);
+    let sz = max(px * 1.4, 0.0006) * select(1.0, 1.0 + 0.5 * m, k == 0);
     col += mix(vec3f(1.0), starTint(h01(h2 >> 7u)), 0.4) * bright * exp(-dd * dd / (sz * sz));
   }
   return col + vec3f(0.55, 0.62, 0.80) * band * 0.004;
@@ -161,8 +161,10 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32, jit: f32) 
     t0 = max(t0, min(za, zb)); t1 = min(t1, max(za, zb));
   } else if (abs(ro.z) > HW) { return vec4f(0.0, 0.0, 0.0, 1.0); }
   if (t1 <= t0) { return vec4f(0.0, 0.0, 0.0, 1.0); }
-  let sR = vec3f(5.8e-6, 13.5e-6, 33.1e-6) * 1.05;
-  let sM = 3.0e-6;
+  // thinner than Earth's air at sea level (the Veil holds a lower pressure): across the ring,
+  // 9.5 km of air, the far side keeps its shapes instead of drowning in blue
+  let sR = vec3f(5.8e-6, 13.5e-6, 33.1e-6) * 0.6;
+  let sM = 1.8e-6;
   let mu = dot(rd, sun);
   let phR = 3.0 / (16.0 * PI) * (1.0 + mu * mu);
   let g = 0.78; let phM = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
@@ -175,7 +177,7 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32, jit: f32) 
     let P = ro + rd * (t0 + (f32(i) + jit) * dt);
     let lit = ringShadow(P, sun);
     // light from the sunlit arch across the ring keeps the night side faintly blue
-    let scat = (sR * phR + vec3f(sM * phM)) * sunE * lit + sR * sunE * 0.022;
+    let scat = (sR * phR + vec3f(sM * phM)) * sunE * lit + sR * sunE * 0.014;
     S += T * scat * (1.0 - Ts) / ext;
     T *= Ts;
   }

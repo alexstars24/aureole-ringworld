@@ -1,7 +1,7 @@
-// The Spindle anchors (docs/WORLD.md): four builders' towers a quarter of the ring apart,
-// rising past the walls and breaking into floating pieces as gravity fades toward the axis,
-// each with a beam to the Spindle. The gate on each plinth links them: the travel network.
-import { CIRC, HW, DX } from './const.ts';
+// The Spindle anchors (docs/WORLD.md): four builders' towers a quarter of the ring apart, each
+// standing alone, tall but below the wall tops. The gate on each plinth links them: the
+// travel network.
+import { CIRC, HW, DX, WALL_H } from './const.ts';
 import { sampleField, type WorldData } from './data.ts';
 import type { Village } from './villages.ts';
 
@@ -17,6 +17,10 @@ const SPECS = [
 ];
 
 export const PLINTH = 110;   // plinth radius (m)
+
+/** How tall a Pillar stands above its deck: tall, but its top stays below the wall tops
+ *  (1 km above sea level), so on a peak it is shorter. */
+export function towerHeight(a: { h: number }) { return Math.max(260, Math.min(640, WALL_H - 90 - a.h)); }
 
 export function layoutAnchors(world: WorldData, villages: Village[]): Anchor[] {
   const H = (s: number, z: number) => sampleField(world.height, s, z);

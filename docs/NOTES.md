@@ -2,6 +2,19 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-14 · The far side readable, Pillars below the walls, a steadier picture
+
+- **Across the ring** (owner: from one side you should see the far side's shape, towns, forests, hills and water). The air is thinner (Rayleigh 0.6 of Earth's sea level, Mie 0.6, night glow of the air lower): 9.5 km of it had drowned the far side in blue. Beyond the trees (570 to 690 m out, where they fade), forests become a canopy: the ground rises 8 to 17 m in lumpy crowns, coloured as crowns (darker in the cold), so forests keep volume and cast shadows. From 450 m on, the ground under houses takes the village's roof colour, so towns read as roofs.
+- **Pillars** (owner: they should not touch, and should not top the walls). No beams to the axis and no Spindle line; each stands alone. Height `towerHeight`: up to 640 m above the deck and always below the 1 km wall tops (the Peak Pillar, on a 532 m peak, is 378 m). Three small pieces float just above the tips. Nesting driftwings circle within the tower's height. WORLD.md updated.
+- **Shimmer** (owner: many things jitter, moving or still), measured with the new `tools/still.mjs` (change between two frames 0.1 s apart, camera still) and its heat maps:
+  - dynamic resolution flipped up and down every few seconds, resampling the whole picture: now hysteresis (down fast, up after 6 calm seconds, never back to a scale that just failed);
+  - the air's per-frame random sampling is now fixed per pixel; FXAA after tone mapping; distant water smoother (sub-pixel waves sparkled); stars at least 1.4 px;
+  - at low sun, long shadows jumped every time a shadow map refreshed (a shadow's length goes as 1/tan(elevation)): refresh cadence now follows the sun's elevation (below 7°: following maps every 2nd frame, whole-ring map every 4th).
+  - Still-camera change, before → after: village 3.25 → 2.0, far side 0.49 → 0.39, meadow 3.0 → 2.7 (most of what is left is grass and leaves in the wind). The lake at sunset stays near 5: the ring's shadow edge sweeping over the land and glints on the water are real motion.
+- Cost: triangles unchanged (7.1 M in the forest). The canopy, FXAA and faster low-sun shadows cost frame time; a first measurement said about 20% in the forest view before the canopy shader was trimmed, but the machine was throttling hard and runs of the same file differed by 25%, so the final cost is not measured.
+
+**Still weak**: terrain tiles and trees still pop in and out with distance as the camera moves; the canopy edge at 570 to 690 m rises and falls with the camera.
+
 ## 2026-11-14 · Frame rate, and the weak points of the last pass
 
 - **The real problem was the triangle count**: 15.4 million per frame (main view and shadow maps) in the forest, measured with the new `tools/load.mjs`. Grass 3.9 M, distant broadleaf trees 2.7 M, water 2.0 M, bushes 1.3 M, bellcaps 1.2 M, villagers 0.9 M. Cut where nothing could be seen:
