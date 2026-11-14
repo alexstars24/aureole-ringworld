@@ -141,7 +141,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     m.roughnessNode = float(0.85); m.metalnessNode = float(0);
     const day = C.shadowFn({ P: C.bend(ti.x, ti.z.add(3), ti.y), L: C.uSun });
     const up = dot(nW, fr.up).mul(0.5).add(0.5);
-    m.emissiveNode = col.mul(vec3(0.32, 0.45, 0.75).mul(C.uSunE).mul(day.mul(0.07).add(0.025)).mul(up.mul(0.7).add(0.3)));
+    m.emissiveNode = col.mul(vec3(0.32, 0.45, 0.75).mul(C.uSunE).mul(day.mul(0.07).add(0.042)).mul(up.mul(0.7).add(0.3)));
     const mesh = new THREE.Mesh(geo, m);
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
     scene.add(mesh);

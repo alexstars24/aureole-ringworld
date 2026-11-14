@@ -3,12 +3,21 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
-  normalize, dot, length, abs, select, transformNormalToView, wgslFn, wgsl, pass, screenUV, getViewPosition,
+  normalize, dot, length, abs, select, min, exp, transformNormalToView, wgslFn, wgsl, pass, screenUV, getViewPosition,
   cameraPosition, positionWorldDirection, reflectVector, normalWorld as normalWorldGeo,
   mx_noise_float, smoothstep, fract, pow, int, instanceIndex, hash, step, positionGeometry, If, dFdx, dFdy,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { R, HW, CIRC, DX, NX, NZ, WALL_H, WALL_T, sunDir } from '../ring/const.ts';
+
+/** CPU mirror of ringShadow: does world point P see the light along L? */
+function sunLit(P: number[], L: number[]) {
+  const a = L[0] * L[0] + L[1] * L[1], b = P[0] * L[0] + P[1] * L[1], c = P[0] * P[0] + P[1] * P[1] - R * R, disc = b * b - a * c;
+  if (a < 1e-9 || disc <= 0) return 1;
+  const t1 = (-b + Math.sqrt(disc)) / a; if (t1 <= -1) return 1;
+  const pw = Math.max(t1, 0) * 0.012 + 2, x = Math.abs(P[2] + t1 * L[2]) - (HW + WALL_T), u = Math.min(1, Math.max(0, (x + pw) / (2 * pw)));
+  return u * u * (3 - 2 * u);
+}
 import { regionAt } from '../ring/regions.ts';
 import { fbm, hash as ihash } from '../ring/noise.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
@@ -242,7 +251,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const P = bend(s, h.add(2), z);
     const day = shadowFn({ P, L: uSun });
     const upness = dot(nW, fr.up).mul(0.5).add(0.5);
-    const skyAmb = vec3(0.32, 0.45, 0.75).mul(uSunE).mul(day.mul(0.08)).add(vec3(0.42, 0.45, 0.5).mul(uSunE).mul(0.03));
+    const skyAmb = vec3(0.32, 0.45, 0.75).mul(uSunE).mul(day.mul(0.08)).add(vec3(0.40, 0.45, 0.55).mul(uSunE).mul(0.05));   // night: light from the sunlit arch overhead
     const bounce = vec3(0.25, 0.22, 0.15).mul(uSunE).mul(day.mul(0.025).add(0.004));
     terrainMat.emissiveNode = alb.mul(skyAmb.mul(upness).add(bounce.mul(float(1).sub(upness))));
   }
@@ -323,7 +332,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     m.colorNode = varying(colG, 'vColG');
     m.roughnessNode = float(0.75); m.metalnessNode = float(0);
     const dayG = shadowFn({ P: bend(gS, hG.add(1), gZ), L: uSun });
-    m.emissiveNode = varying(colG.mul(vec3(0.32, 0.45, 0.75).mul(uSunE).mul(dayG.mul(0.08).add(0.025))), 'vAmbG');
+    m.emissiveNode = varying(colG.mul(vec3(0.32, 0.45, 0.75).mul(uSunE).mul(dayG.mul(0.08).add(0.042))), 'vAmbG');
     grassMesh = new THREE.Mesh(g, m);
     grassMesh.frustumCulled = false; grassMesh.receiveShadow = true;
     scene.add(grassMesh);
@@ -361,6 +370,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     waterMat.emissiveNode = skyRefl.mul(fres).add(body.mul(vec3(0.3, 0.45, 0.7)).mul(uSunE).mul(day.mul(0.08).add(0.01)));
     // shallow water fades into the sand
     waterMat.transparent = true;
+    waterMat.side = THREE.DoubleSide;   // the surface seen from below
     waterMat.opacityNode = smoothstep(0.0, 1.2, depth).mul(0.85).add(0.15);
   }
   const water = new THREE.Mesh(wGeom, waterMat);
@@ -462,6 +472,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // the scene camera's matrices, explicitly: inside a post pass the built-in camera nodes
   // refer to the pass's own full-screen camera
   const uInvProj = uniform(new THREE.Matrix4()), uCamWorld = uniform(new THREE.Matrix4()), uCamPos = uniform(new THREE.Vector3());
+  const uUnder = uniform(0), uUnderDepth = uniform(0), uUnderLight = uniform(1);
   const composite = Fn(() => {
     const d = dep.sample(screenUV).r;
     const vpos = getViewPosition(screenUV, d, uInvProj);
@@ -470,7 +481,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const tmax = select(d.lessThanEqual(0.0), float(1e7), length(vpos));
     const jit = fract(sin(dot(screenUV, vec2(12.9898, 78.233))).mul(43758.5453).add(uTime.mul(0.61)));
     const a = atmoFn({ ro: uCamPos, rd, tmax, sun: uSun, sunE: uSunE, jit });
-    return vec4(col.rgb.mul(a.w).add(a.xyz), 1);
+    const above = col.rgb.mul(a.w).add(a.xyz);
+    // under water: light is absorbed (red first) and scattered into a blue-green haze; it dims with depth
+    const tw = min(tmax, float(400));
+    const absorb = exp(vec3(0.42, 0.11, 0.07).mul(tw).negate().mul(0.25));
+    const haze = vec3(0.012, 0.05, 0.055).mul(uSunE).mul(uUnderLight).mul(exp(uUnderDepth.mul(-0.06)));
+    const below = col.rgb.mul(absorb).add(haze.mul(float(1).sub(exp(tw.mul(-0.045)))));
+    return vec4(mix(above, below, uUnder), 1);
   })();
   const bl = bloom(composite, 0.12, 0.35, 3.0);
   pipeline.outputNode = composite.add(bl);
@@ -510,11 +527,20 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       sun.position.set(L[0] * 2 * R, L[1] * 2 * R, L[2] * 2 * R); sun.target.position.set(0, 0, 0);
       sun.intensity = 1.0 * uSunE.value / 5 * 3.2;
       rs.tiles = selectTiles();
-      // the sun moves slowly: refresh the shadow map every 8 frames, or at once after a jump in time
-      if (frameNo++ % 8 === 0 || Math.abs(phi - lastPhi) > 0.002) sun.shadow.needsUpdate = true;
+      // shadows must move continuously: refresh every frame while the sun moves visibly (time
+      // sped up or jumped), every 4th frame at normal speed (0.004 degrees per frame)
+      if (frameNo++ % 4 === 0 || Math.abs(phi - lastPhi) > 2e-4) sun.shadow.needsUpdate = true;
       lastPhi = phi;
       { const th = Math.atan2(camW.x, -camW.y), sCam = ((th * R) % CIRC + CIRC) % CIRC; uGrassCell.value.set(Math.round(sCam / GSP), Math.round(camW.z / GSP)); trees.update(sCam, camW.z); const agl = (R - Math.hypot(camW.x, camW.y)) - sampleField(world.height, sCam, camW.z); uGrassFade.value = 1 - THREE.MathUtils.smoothstep(agl, 60, 160); grassMesh.visible = uGrassFade.value > 0.001; }
       uInvProj.value.copy(camera.projectionMatrixInverse); uCamWorld.value.copy(camera.matrixWorld); uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
+      {
+        const thc = Math.atan2(camW.x, -camW.y), sc2 = ((thc * R) % CIRC + CIRC) % CIRC, hc = R - Math.hypot(camW.x, camW.y);
+        const wl = sampleField(world.water, sc2, camW.z), gl = sampleField(world.height, sc2, camW.z);
+        const under = wl > gl + 0.05 && hc < wl;
+        uUnder.value = under ? 1 : 0; uUnderDepth.value = under ? wl - hc : 0;
+        const P = [camW.x, camW.y, camW.z], Ls = sunDir(phi);
+        uUnderLight.value = 0.15 + 0.85 * sunLit(P, Ls);
+      }
     },
     render() { if ((rs as any).noPost) renderer.render(scene, camera); else pipeline.render(); },
   };

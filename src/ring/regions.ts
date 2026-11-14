@@ -23,7 +23,7 @@ export const REGIONS: Region[] = [
   { name: 'Machine Quarter', base: 45,  hills: 70,  mount: 360, terrace: 0.3, basins: 0,   arid: 0.6,  cold: 0.2 },
   { name: 'Wetland',         base: 2,   hills: 7,   mount: 90,  terrace: 0,   basins: 0.6, arid: 0,    cold: 0 },
 ];
-export const REGION_LEN = CIRC / REGIONS.length;   // 3 km of circumference each
+export const REGION_LEN = CIRC / REGIONS.length;   // 3.75 km of circumference each
 
 const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -43,3 +43,17 @@ export function regionAt(s: number): Region & { index: number } {
   const m = (k: keyof Region) => (A[k] as number) * (1 - t) + (B[k] as number) * t;
   return { name: t < 0.5 ? A.name : B.name, index: t < 0.5 ? a : b, base: m('base'), hills: m('hills'), mount: m('mount'), terrace: m('terrace'), basins: m('basins'), arid: m('arid'), cold: m('cold') };
 }
+
+/** Each region's town (docs/WORLD.md) and what kind of ground it wants. */
+export type SiteKind = 'coast' | 'river' | 'forest' | 'meadow' | 'cliff' | 'lake' | 'machine' | 'marsh';
+export const TOWNS: { name: string; region: number; kind: SiteKind; radius: number }[] = [
+  { name: 'Saltgate', region: 0, kind: 'coast', radius: 190 },
+  { name: 'Wending', region: 1, kind: 'river', radius: 210 },
+  { name: 'Under-Bough', region: 2, kind: 'forest', radius: 150 },
+  { name: 'Cairnhold', region: 3, kind: 'meadow', radius: 150 },
+  { name: 'Ochre Steps', region: 4, kind: 'cliff', radius: 140 },
+  { name: 'Mirrormere', region: 5, kind: 'lake', radius: 170 },
+  { name: 'Hollowmark', region: 6, kind: 'machine', radius: 170 },
+  { name: 'Reedmoor', region: 7, kind: 'marsh', radius: 160 },
+];
+export interface TownSite { name: string; s: number; z: number; h: number; r: number; kind: SiteKind }

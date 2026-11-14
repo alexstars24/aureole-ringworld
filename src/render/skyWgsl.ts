@@ -175,7 +175,7 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32, jit: f32) 
     let P = ro + rd * (t0 + (f32(i) + jit) * dt);
     let lit = ringShadow(P, sun);
     // light from the sunlit arch across the ring keeps the night side faintly blue
-    let scat = (sR * phR + vec3f(sM * phM)) * sunE * lit + sR * sunE * 0.016;
+    let scat = (sR * phR + vec3f(sM * phM)) * sunE * lit + sR * sunE * 0.022;
     S += T * scat * (1.0 - Ts) / ext;
     T *= Ts;
   }

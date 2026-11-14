@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-13 · A 30 km ring, town sites, the world draft
+
+- **The world** (`docs/WORLD.md`, draft for the owner): a forgotten place; the people know it is a ring but not why they are on it; eight towns with their own cultures (Saltgate, Wending, Under-Bough, Cairnhold, Ochre Steps, Mirrormere, Hollowmark, Reedmoor); the player an outsider who fell in through the Spindle; wild creatures as the danger.
+- **Circumference 24 → 30 km** at the owner's request (the far side loomed too large); regions are now 3.75 km. Re-baked.
+- **Town sites** chosen by the bake from the terrain to suit each culture (the harbour on the bay shore, the lake town by the lakes, the highland town on a high meadow, the canyon town at the cliffs, the marsh town at the wetland sea) and levelled into plots; stored in `world.bin`. A bug left ponds in plots (lowered dry ground fell below its hidden water level); fixed.
+- **Night side** brighter (light from the sunlit arch), still clearly darker than day, so town lights will read from across the ring.
+- **Shadows** refresh every frame while time runs fast or jumps (they moved in steps at ×30).
+- **Under water**: the free camera can dive; absorption, haze and dimming with depth; the water surface is visible from below. Rough by design for now.
+
+Still weak: tree shadows are blocky (one 4096² map covers the whole ring: 2.4 m texels); broadleaf crowns look like lollipops; no buildings yet; close terrain still needs more relief.
+
 ## 2026-11-13 · Performance pass
 
 **Measurement first.** The earlier numbers were wrong in both directions. Waiting for the GPU after every frame measured latency and an idle-clocked GPU (40-50 ms); submitting 60 frames back to back measured only post-processing, because Three.js renders a scene pass at most once per animation frame (4-5 ms). The only valid measure is the real requestAnimationFrame loop: `tools/fps.mjs` runs it at the owner's display density (2x) and counts frames per view; headless and a visible Chrome window gave the same numbers. `tools/cost.mjs` switches scene parts off one at a time in that loop.

@@ -48,7 +48,7 @@ function fly(dt: number) {
   cam.h += (Math.sin(cam.pitch) * fwd + vert) * v * dt;
   cam.s = wrap(cam.s);
   cam.z = Math.max(-HW + 5, Math.min(HW - 5, cam.z));
-  cam.h = Math.max(ground(cam.s, cam.z) + 1.7, Math.min(R - 50, cam.h));
+  cam.h = Math.max(sampleField(world.height, cam.s, cam.z) + 1.2, Math.min(R - 50, cam.h));
 }
 
 function hud(dt: number) {
@@ -66,7 +66,7 @@ function updateExposure(dt: number, instant = false) {
   const L = sunDir(phi), P = stripToWorld(cam.s, cam.h + 2, cam.z), th = cam.s / R;
   const up = [-Math.sin(th), Math.cos(th), 0];
   const lit = sunVisible(P, L) * ss(-0.05, 0.25, up[0] * L[0] + up[1] * L[1] + up[2] * L[2]);
-  const target = 1.0 + 1.3 * (1 - lit);
+  const target = 1.0 + 1.8 * (1 - lit);
   exposure = instant ? target : exposure + (target - exposure) * (1 - Math.exp(-dt * 1.5));
   RS.renderer.toneMappingExposure = exposure * 1.15;
 }
@@ -121,16 +121,16 @@ function resize() {
 
 // number keys jump to the standard views (the same ones tools/vantages.mjs captures)
 const VIEWS: { name: string; go: () => void }[] = [
-  { name: 'The arch from the harbour at dawn', go: () => { setView(900, -350, 35, 0, 24); phi = skyFor(900, -1.15); } },
-  { name: 'Along the rim wall', go: () => { setView(6000, 1490, 0, -12, -10); cam.h = 1030; phi = skyFor(6000, -0.5); } },
-  { name: 'The far side overhead at noon', go: () => { setView(4500, 0, 2, 0, 82); phi = skyFor(4500, 0); } },
-  { name: 'A river valley from 300 m', go: () => { setView(7300, -200, 300, 20, -22); phi = skyFor(7300, 0.4); } },
-  { name: 'The lake district at sunset', go: () => { setView(16300, -100, 25, 0, -3); phi = skyFor(16300, 1.3); } },
-  { name: 'A meadow at eye level', go: () => { setView(7050, -480, 1.7, 30, 4); phi = skyFor(7050, 0.3); } },
-  { name: 'The snow peak', go: () => { setView(10200, 500, 160, 45, 4); phi = skyFor(10200, -0.4); } },
-  { name: 'The harbour at night', go: () => { setView(1500, -120, 18, 180, 8); phi = skyFor(1500, Math.PI); } },
-  { name: 'Erebus through the glass', go: () => { setView(3000, -600, 40, 0, 0); phi = skyFor(3000, -1.3); lookAtSun(); } },
-  { name: 'The red canyon', go: () => { setView(13300, -300, 120, 60, -12); phi = skyFor(13300, 0.6); } },
+  { name: 'The arch from the harbour at dawn', go: () => { setView(1300, -350, 35, 0, 24); phi = skyFor(1300, -1.15); } },
+  { name: 'Along the rim wall', go: () => { setView(7500, 1490, 0, -12, -10); cam.h = 1030; phi = skyFor(7500, -0.5); } },
+  { name: 'The far side overhead at noon', go: () => { setView(5625, 0, 2, 0, 82); phi = skyFor(5625, 0); } },
+  { name: 'A river valley from 300 m', go: () => { setView(9125, -200, 300, 20, -22); phi = skyFor(9125, 0.4); } },
+  { name: 'The lake district at sunset', go: () => { setView(20000, -100, 25, 0, -3); phi = skyFor(20000, 1.3); } },
+  { name: 'A meadow at eye level', go: () => { setView(8810, -480, 1.7, 30, 4); phi = skyFor(8810, 0.3); } },
+  { name: 'The snow peak', go: () => { setView(12750, 500, 160, 45, 4); phi = skyFor(12750, -0.4); } },
+  { name: 'The harbour at night', go: () => { setView(2400, -120, 18, 180, 8); phi = skyFor(2400, Math.PI); } },
+  { name: 'Erebus through the glass', go: () => { setView(3750, -600, 40, 0, 0); phi = skyFor(3750, -1.3); lookAtSun(); } },
+  { name: 'The red canyon', go: () => { setView(16625, -300, 120, 60, -12); phi = skyFor(16625, 0.6); } },
 ];
 function setView(s: number, z: number, agl: number, yawDeg: number, pitchDeg: number) { cam.s = wrap(s); cam.z = z; cam.h = ground(cam.s, z) + agl; cam.yaw = yawDeg * Math.PI / 180; cam.pitch = pitchDeg * Math.PI / 180; }
 function lookAtSun() {

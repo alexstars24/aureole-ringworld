@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { CIRC, HW, DX, NX, NZ, H_MIN, H_SCALE } from '../../src/ring/const.ts';
-import { regionAt, REGION_LEN } from '../../src/ring/regions.ts';
+import { regionAt, REGION_LEN, TOWNS, type TownSite } from '../../src/ring/regions.ts';
 
 const t0 = Date.now();
 const log = (...a: unknown[]) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6) + 's', ...a);
@@ -18,7 +18,7 @@ import { mulberry, fbm, ridged, ss } from '../../src/ring/noise.ts';
 // Stream-power law dh/dt = U - K sqrt(A) S, solved implicitly along the drainage tree
 // (Braun & Willett 2013), with hillslope diffusion. Valleys branch and nearly every
 // hollow drains, because the relief grows together with its rivers.
-const CF = 5, CXN = NX / CF, CZN = NZ / CF, CD = DX * CF;   // 1200 x 150 cells of 20 m
+const CF = 5, CXN = NX / CF, CZN = NZ / CF, CD = DX * CF;   // 1500 x 150 cells of 20 m
 const Hc = new Float32Array(CXN * CZN), SEAC = new Uint8Array(CXN * CZN);
 {
   const cidx = (x: number, y: number) => y * CXN + (((x % CXN) + CXN) % CXN);
@@ -319,6 +319,60 @@ const LAKE_MIN = 0.6;
   log('rivers: cells on a stream', rivers);
 }
 
+// ---------- 5b. town sites: chosen from the terrain to suit each culture, then levelled ----------
+const SITES: TownSite[] = [];
+{
+  const near = (i: number, rad: number, test: (j: number) => boolean) => {
+    const x = i % NX, y = (i / NX) | 0, r = Math.ceil(rad / DX);
+    for (let oy = -r; oy <= r; oy += 2) for (let ox = -r; ox <= r; ox += 2) {
+      const yy = y + oy; if (yy < 0 || yy >= NZ || ox * ox + oy * oy > r * r) continue;
+      if (test(idx(x + ox, yy))) return true;
+    }
+    return false;
+  };
+  const slopeAt = (i: number) => { const x = i % NX, y = (i / NX) | 0; return Math.hypot(H[idx(x + 2, y)] - H[idx(x - 2, y)], H[Math.min(NZ - 1, y + 2) * NX + x] - H[Math.max(0, y - 2) * NX + x]) / (4 * DX); };
+  const wet = (j: number) => W[j] > H[j] + 0.3;
+  for (const T of TOWNS) {
+    let best = -1e9, bi = -1;
+    const s0 = T.region * REGION_LEN;
+    for (let s = s0 + 0.15 * REGION_LEN; s < s0 + 0.85 * REGION_LEN; s += 24) for (let z = -HW + 320; z <= HW - 320; z += 24) {
+      const i = idx(Math.floor(s / DX), Math.floor((z + HW) / DX));
+      const h = H[i], sl = slopeAt(i);
+      if (wet(i) || h < 0.8) continue;
+      let sc = -sl * 40 - Math.abs(z) * 0.002;
+      switch (T.kind) {
+        case 'coast': sc += (near(i, 120, j => H[j] < -1) ? 30 : -100) + (h < 12 ? 10 : -h); break;
+        case 'river': sc += (near(i, 90, j => wet(j) && ACC[j] > 2e4) ? 30 : -60) + (h < 60 ? 5 : -h * 0.2); break;
+        case 'lake': sc += (near(i, 100, j => wet(j) && H[j] > 0 && ACC[j] < 4e4) ? 30 : -80); break;
+        case 'marsh': sc += (near(i, 140, j => wet(j)) ? 20 : -40) - Math.abs(h - 2.5) * 3; break;
+        case 'meadow': sc += -Math.abs(h - 260) * 0.08 - (sl > 0.12 ? 30 : 0); break;
+        case 'cliff': sc += (near(i, 90, j => slopeAt(j) > 0.8) ? 25 : -40); break;
+        case 'forest': sc += -Math.abs(h - 70) * 0.05; break;
+        case 'machine': sc += -Math.abs(h - 50) * 0.05; break;
+      }
+      if (sc > best) { best = sc; bi = i; }
+    }
+    const x = bi % NX, y = (bi / NX) | 0, r = T.radius;
+    // level the plot: the weighted mean height of its core, blended out to the edge
+    let sum = 0, wsum = 0;
+    const rc = Math.ceil(r / DX);
+    for (let oy = -rc; oy <= rc; oy++) for (let ox = -rc; ox <= rc; ox++) { const yy = y + oy; if (yy < 0 || yy >= NZ) continue; const d = Math.hypot(ox, oy) * DX; if (d > r * 0.6) continue; const j = idx(x + ox, yy); if (wet(j)) continue; sum += H[j]; wsum++; }
+    const level = Math.max(1.5, sum / Math.max(1, wsum));
+    for (let oy = -Math.ceil(rc * 1.4); oy <= Math.ceil(rc * 1.4); oy++) for (let ox = -Math.ceil(rc * 1.4); ox <= Math.ceil(rc * 1.4); ox++) {
+      const yy = y + oy; if (yy < 0 || yy >= NZ) continue;
+      const d = Math.hypot(ox, oy) * DX, j = idx(x + ox, yy);
+      const wasWet = wet(j);
+      if (wasWet && d > r * 0.5) continue;                  // the shore and the lake stay as they are
+      const t = 1 - ss(r * 0.75, r * 1.4, d);
+      H[j] = H[j] + (level - H[j]) * t * (wasWet ? 0.5 : 1);
+      // dry ground stays dry (its hidden water level follows the new surface); levelled lake bed dries
+      if (!wasWet || (H[j] > W[j] - 0.2 && t > 0.9)) W[j] = H[j] - 3;
+    }
+    SITES.push({ name: T.name, s: (x + 0.5) * DX, z: -HW + (y + 0.5) * DX, h: level, r, kind: T.kind });
+    log(`town ${T.name.padEnd(12)} s ${((x + 0.5) * DX).toFixed(0).padStart(6)} z ${(-HW + (y + 0.5) * DX).toFixed(0).padStart(6)} h ${level.toFixed(1)}`);
+  }
+}
+
 // ---------- 6. write ----------
 fs.mkdirSync('src/assets', { recursive: true });
 // heights: quantised to u16, then planar prediction (left + up - upleft) so the residuals are small;
@@ -336,7 +390,7 @@ const enc16 = (q: Uint16Array) => {
 const qH = new Uint16Array(N), qW = new Uint16Array(N);
 for (let i = 0; i < N; i++) { qH[i] = quant(H[i]); qW[i] = W[i] > H[i] + 0.02 ? quant(W[i]) : 0; }
 const flow = new Uint8Array(N); for (let i = 0; i < N; i++) flow[i] = Math.min(255, Math.round(Math.log2(ACC[i]) * 12));
-const header = Buffer.from(JSON.stringify({ v: 2, NX, NZ, DX, H_MIN, H_SCALE, coding: 'planar-u16-split', water0: 'dry', sections: ['height', 'water', 'flow'] }));
+const header = Buffer.from(JSON.stringify({ v: 3, NX, NZ, DX, H_MIN, H_SCALE, coding: 'planar-u16-split', water0: 'dry', sections: ['height', 'water', 'flow'], towns: SITES }));
 const raw = Buffer.concat([Buffer.from(new Uint32Array([header.length]).buffer), header, enc16(qH), enc16(qW), Buffer.from(flow.buffer)]);
 const z = zlib.deflateSync(raw, { level: 9 });
 fs.writeFileSync('src/assets/world.bin', z);
@@ -359,10 +413,14 @@ log('wrote src/assets/world.bin', (z.length / 1e6).toFixed(2), 'MB (raw', (raw.l
     else { const t = Math.min(1, h / 400); c = R.arid > 0.6 ? [190 - 30 * t, 110 - 10 * t, 70] : [70 + 90 * t + 60 * R.arid, 110 + 30 * t, 55 + 40 * t]; }
     const o = i * 3; img[o] = Math.min(255, c[0] * shade); img[o + 1] = Math.min(255, c[1] * shade); img[o + 2] = Math.min(255, c[2] * shade);
   }
+  for (const t of SITES) {
+    const cx = Math.floor(t.s / DX), cy = Math.floor((t.z + HW) / DX), r = Math.ceil(t.r / DX);
+    for (let a = 0; a < 360; a += 1) { const x = cx + Math.round(Math.cos(a * Math.PI / 180) * r), y = cy + Math.round(Math.sin(a * Math.PI / 180) * r); if (y < 0 || y >= NZ) continue; const o = idx(x, y) * 3; img[o] = 217; img[o + 1] = 119; img[o + 2] = 87; }
+  }
   fs.mkdirSync('captures/bake', { recursive: true });
   // the strip in four rows of 6 km each
   const rows = [];
-  for (let k = 0; k < 4; k++) rows.push({ input: await sharp(img, { raw: { width: NX, height: NZ, channels: 3 } }).extract({ left: k * 1500, top: 0, width: 1500, height: NZ }).png().toBuffer(), left: 0, top: k * (NZ + 10) });
-  await sharp({ create: { width: 1500, height: 4 * (NZ + 10), channels: 3, background: '#141413' } }).composite(rows).png().toFile('captures/bake/map.png');
+  for (let k = 0; k < 4; k++) rows.push({ input: await sharp(img, { raw: { width: NX, height: NZ, channels: 3 } }).extract({ left: k * (NX / 4), top: 0, width: NX / 4, height: NZ }).png().toBuffer(), left: 0, top: k * (NZ + 10) });
+  await sharp({ create: { width: NX / 4, height: 4 * (NZ + 10), channels: 3, background: '#141413' } }).composite(rows).png().toFile('captures/bake/map.png');
   log(`preview captures/bake/map.png  height ${hmin.toFixed(0)}..${hmax.toFixed(0)} m, water ${(water / N * 100).toFixed(1)}%`);
 }

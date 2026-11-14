@@ -3,8 +3,8 @@
 // Physics runs in the unrolled strip; rendering bends it onto the cylinder (axis = world Z).
 // Gravity is 1 g toward the floor everywhere (in the lore an engineered field, not spin: real
 // spin gravity at this radius would turn the sky every 124 s), and the day lasts 24 minutes.
-export const CIRC = 24000;                 // circumference, m
-export const R = CIRC / (2 * Math.PI);     // floor radius at sea level, about 3820 m
+export const CIRC = 30000;                 // circumference, m (24 km made the far side loom too large)
+export const R = CIRC / (2 * Math.PI);     // floor radius at sea level, about 4775 m
 export const HW = 1500;                    // half width between the rim walls
 export const WALL_H = 1000;                // rim wall height above sea level (glass, framed)
 export const WALL_T = 60;                  // rim wall thickness
@@ -17,7 +17,7 @@ export const SUN_TILT = 35 * Math.PI / 180;
 
 // baked terrain grid (see tools/bake/world.ts)
 export const DX = 4;                       // metres per texel
-export const NX = CIRC / DX;               // 6000 texels along the ring (wraps)
+export const NX = CIRC / DX;               // 7500 texels along the ring (wraps)
 export const NZ = (2 * HW) / DX;           // 750 texels across
 export const H_MIN = -80, H_MAX = 1200;    // u16 height encoding range
 export const H_SCALE = (H_MAX - H_MIN) / 65535;
