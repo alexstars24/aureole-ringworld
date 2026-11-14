@@ -477,7 +477,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const depth = vW.y.sub(texture(hTex, stripUV(s, z)).r).max(0);
     const body = mix(vec3(0.03, 0.09, 0.08), vec3(0.004, 0.018, 0.03), smoothstep(0.5, 20.0, depth));
     waterMat.colorNode = body;
-    waterMat.roughnessNode = float(0.06); waterMat.metalnessNode = float(0);
+    waterMat.roughnessNode = float(0.13); waterMat.metalnessNode = float(0);   // a softer sun glint
     // reflection of the sky (and the arch, through its air) with Fresnel
     const vdir = normalize(positionWorld.sub(cameraPosition));
     const cosv = max(dot(nW, vdir.negate()), 0.02);
@@ -631,7 +631,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const below = col.rgb.mul(absorb).add(haze.mul(float(1).sub(exp(tw.mul(-0.045)))));
     return vec4(mix(above, below, uUnder), 1);
   })();
-  const bl = bloom(composite, 0.12, 0.35, 3.0);
+  const bl = bloom(composite, 0.07, 0.3, 3.2);
   pipeline.outputNode = composite.add(bl);
 
   // ---- level of detail: quadtree over the strip, distances measured on the bent ring ----

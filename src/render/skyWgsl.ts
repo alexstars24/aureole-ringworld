@@ -106,7 +106,7 @@ fn diskSample(hit: vec3f, vel: vec3f, time: f32) -> vec4f {
   let beta = sqrt(0.5 / r);
   let dop = sqrt(1.0 - beta * beta) / (1.0 - beta * dot(vdir, -normalize(vel)));
   let shift = dop * sqrt(1.0 - 1.0 / r);
-  let c = diskRamp(tt * shift * 1.15) * I * pow(shift, 3.0) * 34.0;
+  let c = diskRamp(tt * shift * 1.15) * I * pow(shift, 3.0) * 8.5;   // was 34: the glare drowned the ring's lit and dark sides
   let al = clamp(I * 5.0, 0.0, 1.0) * 0.94;
   return vec4f(c * al, al);
 }
