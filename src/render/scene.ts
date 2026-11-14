@@ -44,6 +44,7 @@ export interface RingScene {
   trees: () => number;
   shadows: ReturnType<typeof createSunShadows>;
   anchors: Anchor[];
+  residents: ReturnType<typeof createResidents>;
   /** ground height including the fine relief the shader adds near the camera */
   groundAt(s: number, z: number): number;
   debugShadow(name: 'far' | 'mid' | 'near' | null): void;
@@ -662,7 +663,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   const rs: RingScene = {
     renderer, scene, camera, pipeline, tiles: 0, trees: () => trees.count(), shadows: sunShadows,
-    anchors,
+    anchors, residents,
     groundAt: (s, z) => sampleField(world.height, s, z) + detailAt(s, z),
     update(phi, time) {
       const L = sunDir(phi);

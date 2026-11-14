@@ -1,73 +1,162 @@
-// Villagers: stylised figures (the world is realistic, people may be stylised) who walk the
-// lanes of their village, pause, turn back, or stand about on the green. Positions are
-// stepped on the CPU (a few hundred people); limbs swing in the vertex shader.
+// Villagers: stylised but shaped figures (the land is realistic, people may be stylised) who
+// walk the lanes of their village, pause, turn back, or stand about on the green. Two cuts of
+// clothing (tunic and trousers; a long robe), children among them. Positions are stepped on
+// the CPU (a few hundred people); hips, knees, shoulders and elbows move in the vertex shader.
 import * as THREE from 'three/webgpu';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { attribute, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, positionGeometry, normalGeometry, select, dot, hash, abs } from 'three/tsl';
+import { attribute, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, positionGeometry, normalGeometry, select, dot, hash, abs, max, step } from 'three/tsl';
 import { ambient } from './light.ts';
 import { CIRC } from '../ring/const.ts';
 import type { Village } from '../ring/villages.ts';
 import { mulberry } from '../ring/noise.ts';
 
-// colour slots per vertex: 0 tunic, 1 legs, 2 skin, 3 hair, 4 shoes; limb ids: 0 body, 1-2 legs, 3-4 arms
-function figure() {
-  const pos: number[] = [], nrm: number[] = [], slot: number[] = [], limb: number[] = [], idx: number[] = [];
-  const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, sl: number, lb: number, taper = 1) => {
-    const b = pos.length / 3, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    const P = (x: number, y: number, z: number) => { const t = y === y1 ? taper : 1; return [cx + (x - cx) * t, y, cz + (z - cz) * t]; };
-    const faces: [number[][], number[]][] = [
-      [[P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], [0, 0, 1]], [[P(x1, y0, z0), P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0)], [0, 0, -1]],
-      [[P(x1, y0, z1), P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1)], [1, 0, 0]], [[P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0)], [-1, 0, 0]],
-      [[P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0)], [0, 1, 0]], [[P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1)], [0, -1, 0]],
-    ];
-    for (const [q, n] of faces) {
-      const i = pos.length / 3;
-      for (const p of q) { pos.push(...p); nrm.push(...n); slot.push(sl); limb.push(lb); }
-      idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
+// colour slots: 0 garment, 1 trousers, 2 skin, 3 hair, 4 boots, 5 belt and trim, 6 eyes
+// limbs: 0 body, 1-2 legs (left, right), 3-4 arms (left, right)
+type G = { pos: number[]; nrm: number[]; slot: number[]; limb: number[]; idx: number[] };
+const ICO2 = (() => { const g = mergeVertices(new THREE.IcosahedronGeometry(1, 2).deleteAttribute('normal').deleteAttribute('uv')); const p = g.attributes.position; return { pts: Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i), p.getZ(i)]), idx: Array.from(g.index!.array) }; })();
+
+/** a lathe: rings at heights y with elliptical radii (rx, rz) around a centre (cx, cz) */
+function tube(g: G, prof: [number, number, number, number?, number?][], slot: number, limb: number, n = 10, capTop = false, capBottom = false) {
+  const base = g.pos.length / 3;
+  prof.forEach(([y, rx, rz, cx = 0, cz = 0], i) => {
+    const dy = (prof[Math.min(prof.length - 1, i + 1)][0] - prof[Math.max(0, i - 1)][0]) || 1;
+    const dr = (prof[Math.min(prof.length - 1, i + 1)][1] - prof[Math.max(0, i - 1)][1]);
+    for (let k = 0; k < n; k++) {
+      const a = k / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      const nx = c / rx, nz = s / rz, ny = -dr / dy / Math.max(rx, 1e-3), l = Math.hypot(nx, ny, nz);
+      g.pos.push(cx + c * rx, y, cz + s * rz); g.nrm.push(nx / l, ny / l, nz / l); g.slot.push(slot); g.limb.push(limb);
     }
-    void b;
-  };
-  // legs and shoes
-  for (const [lb, x] of [[1, -0.1], [2, 0.1]] as const) { box(x - 0.065, x + 0.065, 0.08, 0.86, -0.07, 0.07, 1, lb); box(x - 0.07, x + 0.07, 0, 0.09, -0.09, 0.12, 4, lb); }
-  // tunic, flared below the belt, a belt line, shoulders
-  box(-0.21, 0.21, 0.62, 0.98, -0.13, 0.13, 0, 0, 0.82);
-  box(-0.19, 0.19, 0.98, 1.42, -0.11, 0.11, 0, 0);
-  box(-0.195, 0.195, 0.95, 1.0, -0.115, 0.115, 1, 0);
-  // arms with hands
-  for (const [lb, x] of [[3, -0.25], [4, 0.25]] as const) { box(x - 0.055, x + 0.055, 0.86, 1.4, -0.06, 0.06, 0, lb); box(x - 0.045, x + 0.045, 0.76, 0.87, -0.045, 0.045, 2, lb); }
-  // neck, head, hair
-  box(-0.05, 0.05, 1.42, 1.5, -0.05, 0.05, 2, 0);
-  const head = mergeVertices(new THREE.IcosahedronGeometry(0.115, 1).deleteAttribute('normal').deleteAttribute('uv')), hp = head.attributes.position;
-  for (const [sl, dy, sc, cut] of [[2, 1.6, 1, -9], [3, 1.625, 1.07, 1.6]] as const) {
-    const b = pos.length / 3;
-    for (let i = 0; i < hp.count; i++) {
-      const x = hp.getX(i), y = hp.getY(i), z = hp.getZ(i), l = Math.hypot(x, y, z);
-      // hair: a cap over the top and back of the head, pushed inside the face
-      const yy = sl === 3 && (y < -0.01 || (z > 0.05 && y < 0.07)) ? Math.max(y, 0.0) * 0.2 - 0.02 : y;
-      pos.push(x * sc, dy + yy * sc * 1.1, z * sc - (sl === 3 && z > 0.05 && y < 0.07 ? 0.04 : 0)); nrm.push(x / l, y / l, z / l); slot.push(sl); limb.push(0);
-      void cut;
-    }
-    for (let i = 0; i < head.index!.count; i++) idx.push(b + head.index!.getX(i));
+  });
+  for (let i = 0; i + 1 < prof.length; i++) for (let k = 0; k < n; k++) {
+    const a = base + i * n + k, b = base + i * n + (k + 1) % n;
+    g.idx.push(a, a + n, b, b, a + n, b + n);   // counter-clockwise seen from outside
   }
-  const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  g.setAttribute('slot', new THREE.Float32BufferAttribute(slot, 1));
-  g.setAttribute('limb', new THREE.Float32BufferAttribute(limb, 1));
-  g.setIndex(idx);
-  return g;
+  const cap = (i: number, up: boolean) => {
+    const [y, , , cx = 0, cz = 0] = prof[i], c = g.pos.length / 3;
+    g.pos.push(cx, y, cz); g.nrm.push(0, up ? 1 : -1, 0); g.slot.push(slot); g.limb.push(limb);
+    for (let k = 0; k < n; k++) { const a = base + i * n + k, b = base + i * n + (k + 1) % n; up ? g.idx.push(c, a, b) : g.idx.push(c, b, a); }
+  };
+  if (capTop) cap(prof.length - 1, true);
+  if (capBottom) cap(0, false);
+}
+function blob(g: G, c: number[], r: number[], slot: number, limb: number, keep?: (x: number, y: number, z: number) => boolean) {
+  const base = g.pos.length / 3;
+  for (const [x, y, z] of ICO2.pts) {
+    let px = c[0] + x * r[0], py = c[1] + y * r[1], pz = c[2] + z * r[2];
+    if (keep && !keep(x, y, z)) { px = c[0] + x * r[0] * 0.8; py = c[1] + y * r[1] * 0.8; pz = c[2] + z * r[2] * 0.8; }   // tucked inside the head
+    const l = Math.hypot(x / r[0], y / r[1], z / r[2]);
+    g.pos.push(px, py, pz); g.nrm.push(x / r[0] / l, y / r[1] / l, z / r[2] / l); g.slot.push(slot); g.limb.push(limb);
+  }
+  for (const i of ICO2.idx) g.idx.push(base + i);
+}
+
+/** robe = 0: tunic to the hip over trousers; robe = 1: a long robe or dress to the ankles */
+function figure(robe: number) {
+  const g: G = { pos: [], nrm: [], slot: [], limb: [], idx: [] };
+  for (const [lb, x] of [[1, -0.092], [2, 0.092]] as const) {
+    // leg: ankle, calf, knee, thigh; boot with a toe
+    tube(g, [[0.06, 0.05, 0.055, x], [0.2, 0.052, 0.056, x], [0.32, 0.058, 0.062, x], [0.47, 0.05, 0.054, x], [0.62, 0.068, 0.07, x], [0.88, 0.082, 0.085, x]], 1, lb, 8);
+    tube(g, [[0.0, 0.058, 0.07, x, 0.015], [0.2, 0.058, 0.064, x], [0.24, 0.061, 0.066, x]], 4, lb, 8, false, true);
+    blob(g, [x, 0.04, 0.065], [0.052, 0.04, 0.075], 4, lb);
+  }
+  // garment
+  const hem: [number, number, number][] = robe ? [[0.1, 0.23, 0.2], [0.5, 0.2, 0.16], [0.86, 0.175, 0.13]] : [[0.74, 0.205, 0.155], [0.86, 0.18, 0.135]];
+  tube(g, [...hem, [0.99, 0.152, 0.11], [1.1, 0.165, 0.115], [1.22, 0.178, 0.122], [1.34, 0.19, 0.12], [1.41, 0.17, 0.105], [1.455, 0.075, 0.065]], 0, 0, 12, false, true);
+  tube(g, [[0.96, 0.158, 0.116], [1.02, 0.158, 0.116]], 5, 0, 12);                       // belt
+  tube(g, [[1.43, 0.048, 0.046], [1.53, 0.044, 0.044]], 2, 0, 8);                        // neck
+  for (const [lb, sx] of [[3, -1], [4, 1]] as const) {
+    // sleeve from the shoulder to the wrist, slightly away from the body; then the hand
+    tube(g, [[0.86, 0.04, 0.042, sx * 0.238], [1.0, 0.046, 0.047, sx * 0.232], [1.12, 0.05, 0.05, sx * 0.226], [1.3, 0.058, 0.058, sx * 0.218], [1.4, 0.06, 0.06, sx * 0.205]], 0, lb, 8, true);
+    tube(g, [[0.85, 0.042, 0.043, sx * 0.238], [0.87, 0.043, 0.044, sx * 0.238]], 5, lb, 8);   // cuff
+    blob(g, [sx * 0.238, 0.8, 0.005], [0.036, 0.05, 0.026], 2, lb);
+  }
+  // head, nose, ears, hair (short cap, or long down the back with the robe)
+  blob(g, [0, 1.625, 0.008], [0.092, 0.112, 0.102], 2, 0);
+  blob(g, [0, 1.605, 0.105], [0.016, 0.026, 0.02], 2, 0);
+  for (const sx of [-1, 1]) blob(g, [sx * 0.093, 1.615, -0.005], [0.014, 0.026, 0.018], 2, 0);
+  blob(g, [0, 1.652, -0.008], [0.101, 0.106, 0.112], 3, 0, (x, y, z) => y > 0.42 || (y > -0.1 && z < 0.4) || z < -0.5);
+  // eyes and brows
+  for (const sx of [-1, 1]) { blob(g, [sx * 0.034, 1.633, 0.098], [0.013, 0.009, 0.007], 6, 0); blob(g, [sx * 0.036, 1.66, 0.099], [0.022, 0.006, 0.008], 3, 0); }
+  if (robe) tube(g, [[1.36, 0.075, 0.03, 0, -0.075], [1.5, 0.085, 0.04, 0, -0.075], [1.62, 0.09, 0.05, 0, -0.06]], 3, 0, 8);
+  const b = new THREE.InstancedBufferGeometry();
+  b.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3));
+  b.setAttribute('normal', new THREE.Float32BufferAttribute(g.nrm, 3));
+  b.setAttribute('slot', new THREE.Float32BufferAttribute(g.slot, 1));
+  b.setAttribute('limb', new THREE.Float32BufferAttribute(g.limb, 1));
+  b.setIndex(g.idx);
+  return b;
 }
 
 interface Walker {
   v: Village; path: [number, number][]; cum: number[]; a: number; b: number; t: number; dir: number;
   speed: number; pause: number; idle: boolean; s: number; z: number; f: number; phase: number; home: number; seed: number;
+  robe: number; slotIdx: number; scale: number;
 }
 
-export function createResidents(scene: THREE.Scene, villages: Village[], groundAt: (s: number, z: number) => number, C: { bend: any; frame: any; shadowFn: any; uSun: any; uSunE: any; layer: number }) {
+type Ctx = { bend: any; frame: any; shadowFn: any; uSun: any; uSunE: any; layer: number };
+
+function material(C: Ctx) {
+  const m = new THREE.MeshLambertNodeMaterial();
+  const pi = attribute('pi', 'vec4'), pj = attribute('pj', 'vec4');   // pi: s, z, h, heading | pj: phase, moving, seed, scale
+  const p = positionGeometry, n = normalGeometry, limb = attribute('limb', 'float'), slot = attribute('slot', 'float');
+  const isLeg = limb.greaterThan(0.5).and(limb.lessThan(2.5)), isArm = limb.greaterThan(2.5);
+  const mv = pj.y;
+  // gait: each leg swings from the hip and bends at the knee while it swings forward; arms
+  // swing against the legs with a soft elbow
+  const lp = pj.x.add(select(limb.equal(2).or(limb.equal(3)), float(Math.PI), float(0)));
+  const hipA = sin(lp).mul(0.42).mul(mv);
+  const kneeA = max(float(0), cos(lp).negate()).mul(0.85).mul(mv);
+  const shA = sin(lp.add(Math.PI)).mul(0.32).mul(mv);
+  const elA = float(-0.18).sub(max(float(0), sin(lp.add(Math.PI))).mul(0.3).mul(mv));
+  const rot = (y: any, z: any, pivot: any, a: any) => { const c = cos(a), s = sin(a), dy = y.sub(pivot); return [dy.mul(c).sub(z.mul(s)).add(pivot), dy.mul(s).add(z.mul(c))]; };
+  // legs: knee first (below 0.47 m), then the hip; arms: elbow, then shoulder
+  const belowKnee = isLeg.and(p.y.lessThan(0.47));
+  let [y1, z1] = rot(p.y, p.z, float(0.47), select(belowKnee, kneeA, float(0)));
+  const forearm = isArm.and(p.y.lessThan(1.11));
+  [y1, z1] = rot(y1, z1, float(1.11), select(forearm, elA, float(0)));
+  [y1, z1] = rot(y1, z1, select(isLeg, float(0.88), float(1.4)), select(isLeg, hipA, select(isArm, shA, float(0))));
+  // normals turn with them (one combined rotation is close enough)
+  const nA = select(isLeg, hipA.add(select(belowKnee, kneeA, float(0))), select(isArm, shA.add(select(forearm, elA, float(0))), float(0)));
+  const ny = n.y.mul(cos(nA)).sub(n.z.mul(sin(nA))), nz2 = n.y.mul(sin(nA)).add(n.z.mul(cos(nA)));
+  const bob = abs(sin(pj.x)).mul(mv).mul(0.03);
+  const X = p.x.mul(pj.w), Y = y1.add(bob).mul(pj.w), Z = z1.mul(pj.w);
+  const sf = sin(pi.w), cf = cos(pi.w);
+  const sS = pi.x.add(X.mul(sf)).add(Z.mul(cf)), zS = pi.y.sub(X.mul(cf)).add(Z.mul(sf)), hS = pi.z.add(Y);
+  m.positionNode = C.bend(sS, hS, zS);
+  (m as any).receivedShadowPositionNode = varying(C.bend(sS, hS, zS), 'vWorldPp');
+  const nS = vec3(n.x.mul(sf).add(nz2.mul(cf)), ny, n.x.mul(cf).negate().add(nz2.mul(sf)));
+  const fr = C.frame(pi.x);
+  const nW = normalize(fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, 1).mul(nS.z)));
+  m.normalNode = transformNormalToView(nW);
+  // plant-dyed cloth, skin and hair varied per person
+  const h1 = hash(pj.z.mul(97.0)), h2 = hash(pj.z.mul(57.0).add(3.0)), h3 = hash(pj.z.mul(31.0).add(7.0)), h4 = hash(pj.z.mul(13.0).add(11.0)), h5 = hash(pj.z.mul(71.0).add(5.0));
+  const dyes = [vec3(0.40, 0.10, 0.07), vec3(0.09, 0.13, 0.28), vec3(0.44, 0.32, 0.10), vec3(0.50, 0.46, 0.38), vec3(0.16, 0.23, 0.10), vec3(0.30, 0.19, 0.13), vec3(0.36, 0.30, 0.24), vec3(0.22, 0.10, 0.16)];
+  let garment: any = dyes[0];
+  for (let i = 1; i < dyes.length; i++) garment = select(h1.greaterThan(i / dyes.length), dyes[i], garment);
+  const trousers = mix(vec3(0.15, 0.11, 0.08), vec3(0.27, 0.26, 0.24), h2);
+  const skin = mix(vec3(0.64, 0.44, 0.32), vec3(0.22, 0.13, 0.08), h3);
+  const hair = mix(mix(vec3(0.045, 0.03, 0.022), vec3(0.34, 0.21, 0.10), h4), vec3(0.52, 0.5, 0.47), step(0.86, h4));
+  const trim = mix(vec3(0.12, 0.08, 0.05), garment.mul(0.55), step(0.5, h5));
+  let col: any = garment;
+  col = select(slot.equal(1), trousers, col); col = select(slot.equal(2), skin, col); col = select(slot.equal(3), hair, col);
+  col = select(slot.equal(4), vec3(0.075, 0.055, 0.04), col); col = select(slot.equal(5), trim, col); col = select(slot.equal(6), vec3(0.03, 0.025, 0.02), col);
+  // cloth a little darker toward the body's middle and low down, like folds and shade
+  const fold = float(0.82).add(abs(p.x).mul(0.9).min(0.18)).mul(select(slot.lessThan(0.5), float(0.9).add(p.y.mul(0.08)), float(1)));
+  col = col.mul(fold);
+  m.colorNode = col;
+  const day: any = varying(C.shadowFn({ P: C.bend(pi.x, pi.z.add(1.5), pi.y), L: C.uSun }), 'vDayPp');
+  const up = dot(nW, fr.up).mul(0.5).add(0.5);
+  m.emissiveNode = col.mul(ambient(day, up, C.uSunE));
+  return m;
+}
+
+export function createResidents(scene: THREE.Scene, villages: Village[], groundAt: (s: number, z: number) => number, C: Ctx) {
   const r = mulberry(4242), people: Walker[] = [];
+  const counts = [0, 0];
   for (const v of villages) {
     const n = Math.min(34, Math.round(v.houses.length * 0.4) + 6);
     const lanes = v.lanes.filter(p => p.length > 2);
+    const robeShare = v.site.kind === 'marsh' || v.site.kind === 'lake' || v.site.kind === 'forest' ? 0.6 : 0.35;
     for (let k = 0; k < n; k++) {
       const idle = r() < 0.3 || !lanes.length;
       let path: [number, number][] = [[v.site.s, v.site.z], [v.site.s + 1, v.site.z]];
@@ -76,55 +165,25 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
       const total = cum[cum.length - 1], reach = Math.min(total, v.site.r * 0.95);
       const a = r() * reach * 0.6, b = a + (reach - a) * (0.4 + 0.6 * r());
       const ang = r() * Math.PI * 2, gr = 6 + 8 * r();
-      people.push({ v, path, cum, a, b, t: a + (b - a) * r(), dir: r() < 0.5 ? 1 : -1, speed: 1.0 + 0.5 * r(), pause: 0, idle,
-        s: v.site.s + Math.cos(ang) * gr, z: v.site.z + Math.sin(ang) * gr, f: ang + Math.PI + (r() - 0.5), phase: r() * 6, home: r(), seed: r() });
+      const child = r() < 0.12, robe = !child && r() < robeShare ? 1 : 0;
+      people.push({ v, path, cum, a, b, t: a + (b - a) * r(), dir: r() < 0.5 ? 1 : -1, speed: child ? 1.5 + 0.4 * r() : 1.0 + 0.45 * r(), pause: 0, idle,
+        s: v.site.s + Math.cos(ang) * gr, z: v.site.z + Math.sin(ang) * gr, f: ang + Math.PI + (r() - 0.5), phase: r() * 6, home: r(), seed: r(),
+        robe, slotIdx: counts[robe]++, scale: child ? 0.62 + 0.1 * r() : 0.93 + 0.13 * r() });
     }
   }
-  const N = people.length, geo = figure();
-  const pa = new Float32Array(N * 4), pb = new Float32Array(N * 4);
-  const A1 = new THREE.InstancedBufferAttribute(pa, 4), A2 = new THREE.InstancedBufferAttribute(pb, 4);
-  A1.setUsage(THREE.DynamicDrawUsage); A2.setUsage(THREE.DynamicDrawUsage);
-  geo.setAttribute('pi', A1); geo.setAttribute('pj', A2); geo.instanceCount = N;
-
-  const m = new THREE.MeshLambertNodeMaterial();
-  const pi = attribute('pi', 'vec4'), pj = attribute('pj', 'vec4');   // pi: s, z, h, heading | pj: phase, moving, seed, scale
-  const p = positionGeometry, n = normalGeometry, limb = attribute('limb', 'float'), slot = attribute('slot', 'float');
-  // limbs swing about the hip (0.86 m) and shoulder (1.4 m); arms against legs
-  const isLeg = limb.greaterThan(0.5).and(limb.lessThan(2.5)), isArm = limb.greaterThan(2.5);
-  const side = select(limb.equal(1).or(limb.equal(4)), float(1), float(-1));
-  const ang = sin(pj.x).mul(pj.y).mul(select(isLeg, float(0.55), float(0.4))).mul(side).mul(select(isLeg.or(isArm), float(1), float(0)));
-  const pivot = select(isLeg, float(0.86), float(1.4));
-  const ca = cos(ang), sa = sin(ang), dy = p.y.sub(pivot);
-  const ly = pivot.add(dy.mul(ca)).sub(p.z.mul(sa)), lz = dy.mul(sa).add(p.z.mul(ca));
-  const bob = abs(sin(pj.x)).mul(pj.y).mul(0.035);
-  const X = p.x.mul(pj.w), Y = ly.add(bob).mul(pj.w), Z = lz.mul(pj.w);
-  const sf = sin(pi.w), cf = cos(pi.w);
-  const sS = pi.x.add(X.mul(sf)).add(Z.mul(cf)), zS = pi.y.sub(X.mul(cf)).add(Z.mul(sf)), hS = pi.z.add(Y);
-  m.positionNode = C.bend(sS, hS, zS);
-  (m as any).receivedShadowPositionNode = varying(C.bend(sS, hS, zS), 'vWorldPp');
-  const nz2 = n.y.mul(sa).add(n.z.mul(ca)), ny2 = n.y.mul(ca).sub(n.z.mul(sa));
-  const nS = vec3(n.x.mul(sf).add(nz2.mul(cf)), ny2, n.x.mul(cf).negate().add(nz2.mul(sf)));
-  const fr = C.frame(pi.x);
-  const nW = normalize(fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z)));
-  m.normalNode = transformNormalToView(nW);
-  // clothes from a village palette of plant dyes, skin and hair varied per person
-  const h1 = hash(pj.z.mul(97.0)), h2 = hash(pj.z.mul(57.0).add(3.0)), h3 = hash(pj.z.mul(31.0).add(7.0)), h4 = hash(pj.z.mul(13.0).add(11.0));
-  const dyes = [vec3(0.42, 0.10, 0.07), vec3(0.10, 0.14, 0.30), vec3(0.45, 0.33, 0.10), vec3(0.50, 0.46, 0.38), vec3(0.17, 0.24, 0.10), vec3(0.30, 0.20, 0.14)];
-  let tunic: any = dyes[0];
-  for (let i = 1; i < dyes.length; i++) tunic = select(h1.greaterThan(i / dyes.length), dyes[i], tunic);
-  const legs = mix(vec3(0.16, 0.12, 0.09), vec3(0.28, 0.27, 0.25), h2);
-  const skin = mix(vec3(0.62, 0.42, 0.30), vec3(0.24, 0.14, 0.09), h3);
-  const hair = mix(mix(vec3(0.05, 0.035, 0.025), vec3(0.32, 0.20, 0.10), h4), vec3(0.5, 0.48, 0.45), select(h4.greaterThan(0.85), float(1), float(0)));
-  let col: any = tunic;
-  col = select(slot.equal(1), legs, col); col = select(slot.equal(2), skin, col); col = select(slot.equal(3), hair, col); col = select(slot.equal(4), vec3(0.08, 0.06, 0.05), col);
-  m.colorNode = col;
-  const day: any = varying(C.shadowFn({ P: C.bend(pi.x, pi.z.add(1.5), pi.y), L: C.uSun }), 'vDayPp');
-  const up = dot(nW, fr.up).mul(0.5).add(0.5);
-  m.emissiveNode = col.mul(ambient(day, up, C.uSunE));
-  const mesh = new THREE.Mesh(geo, m);
-  mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
-  mesh.layers.set(C.layer);
-  scene.add(mesh);
+  const mat = material(C);
+  const meshes = [0, 1].map(robe => {
+    const geo = figure(robe), N = Math.max(1, counts[robe]);
+    const pa = new Float32Array(N * 4), pb = new Float32Array(N * 4);
+    const A1 = new THREE.InstancedBufferAttribute(pa, 4), A2 = new THREE.InstancedBufferAttribute(pb, 4);
+    A1.setUsage(THREE.DynamicDrawUsage); A2.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('pi', A1); geo.setAttribute('pj', A2); geo.instanceCount = counts[robe];
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.layers.set(C.layer);
+    scene.add(mesh);
+    return { pa, pb, A1, A2 };
+  });
 
   const at = (w: Walker, d: number): [number, number, number] => {
     let i = 1; while (i < w.cum.length - 1 && w.cum[i] < d) i++;
@@ -136,8 +195,8 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
     /** night: 0 by day, 1 at night (most people are indoors then) */
     update(dt: number, camS: number, night: number) {
       dt = Math.min(dt, 0.1);
-      for (let k = 0; k < N; k++) {
-        const w = people[k], o = k * 4;
+      for (const w of people) {
+        const M = meshes[w.robe], pa = M.pa, pb = M.pb, o = w.slotIdx * 4;
         let ds = Math.abs(w.v.site.s - camS); ds = Math.min(ds, CIRC - ds);
         const out = w.home > night * 0.75;
         if (!out) { pb[o + 3] = 0; continue; }   // indoors: scale 0
@@ -148,21 +207,22 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
           else {
             w.t += w.dir * w.speed * dt; moving = 1;
             if (w.t > w.b || w.t < w.a) { w.t = Math.max(w.a, Math.min(w.b, w.t)); w.dir *= -1; w.pause = 2 + 6 * Math.random(); }
-            w.phase += dt * w.speed * Math.PI * 2 / 1.35;
+            w.phase += dt * w.speed * Math.PI * 2 / (1.3 * w.scale);
           }
           const [s, z, a] = at(w, w.t);
-          // keep to the right of the lane
-          const side = 0.6 * w.dir;
+          const side = 0.6 * w.dir;   // keep to the right of the lane
           w.s = s + Math.sin(a) * side; w.z = z - Math.cos(a) * side;
           const target = a + (w.dir < 0 ? Math.PI : 0);
-          let df = ((target - w.f) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+          const df = ((target - w.f) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
           w.f += df * Math.min(1, dt * 6);
         } else if (Math.random() < dt * 0.05) w.f += (Math.random() - 0.5) * 1.5;
         pa[o] = w.s; pa[o + 1] = w.z; pa[o + 2] = groundAt(w.s, w.z); pa[o + 3] = w.f;
-        pb[o] = w.phase; pb[o + 1] = moving; pb[o + 2] = w.seed; pb[o + 3] = 0.92 + 0.16 * w.seed;
+        pb[o] = w.phase; pb[o + 1] = moving; pb[o + 2] = w.seed; pb[o + 3] = w.scale;
       }
-      A1.needsUpdate = true; A2.needsUpdate = true;
+      for (const M of meshes) { M.A1.needsUpdate = true; M.A2.needsUpdate = true; }
     },
-    count: N,
+    count: people.length,
+    /** debug: where villager i of a village stands, and which way it faces */
+    peek(village: number, i: number) { const w = people.filter(q => q.v.index === village && q.idle)[i]; return w ? [w.s, w.z, w.f] : null; },
   };
 }
