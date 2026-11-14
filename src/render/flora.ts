@@ -14,13 +14,13 @@ export interface FloraCtx { bend: (s: any, h: any, z: any) => any; frame: (s: an
 
 /** One bellcap 1 unit tall: a flared stem, a bell cap with a lip, and the gilled underside. */
 function bellcapGeometry() {
-  const SEG = 30;
+  const SEG = 20;
   const lathe = (pts: number[][], part: number) => {
     const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), SEG);
     g.setAttribute('part', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count).fill(part), 1));
     return g;
   };
-  const stem = lathe([[0.0, -0.06], [0.16, -0.06], [0.13, 0.0], [0.095, 0.06], [0.075, 0.18], [0.068, 0.34], [0.072, 0.5], [0.085, 0.62], [0.11, 0.7], [0.0, 0.71]], 0);
+  const stem = lathe([[0.0, -0.06], [0.16, -0.06], [0.11, 0.03], [0.075, 0.18], [0.07, 0.42], [0.085, 0.62], [0.11, 0.7], [0.0, 0.71]], 0);
   // the cap, from the lip up to the crown (the lathe winds outward-facing for rising points)
   const cap = lathe([[0.5, 0.5], [0.53, 0.52], [0.52, 0.58], [0.47, 0.7], [0.39, 0.82], [0.27, 0.92], [0.13, 0.98], [0.0, 1.0]], 1);
   // underside: from the stem out to the lip, facing down
@@ -43,7 +43,7 @@ export function createBellcaps(scene: THREE.Scene, world: WorldData, forest: (s:
     const f = forest(s, z), h = sampleField(world.height, s, z), w = sampleField(world.water, s, z);
     if (w > h - 0.5 || h < 3) continue;
     const flow = world.flow[Math.min(NZ - 1, Math.floor((z + HW) / DX)) * NX + Math.floor(s / DX) % NX] / 12;
-    const p = (R.name === 'Old Forest' ? 0.07 * (0.3 + f) : 0) + (flow > 7 && f > 0.3 ? 0.012 : 0);
+    const p = (R.name === 'Old Forest' ? 0.14 * Math.max(0, f - 0.45) : 0) + (flow > 7 && f > 0.3 ? 0.012 : 0);   // under the forest, not on open ground
     if ((h2 & 0xFFFF) / 65536 > p) continue;
     const sl = Math.abs(sampleField(world.height, s + 8, z) - sampleField(world.height, s - 8, z)) / 16 + Math.abs(sampleField(world.height, s, z + 8) - sampleField(world.height, s, z - 8)) / 16;
     if (sl > 0.45 || !allow(s, z, 0.5)) continue;
@@ -58,19 +58,37 @@ export function createBellcaps(scene: THREE.Scene, world: WorldData, forest: (s:
       list.push([ks, kz, 2.5 + 5 * r(20 + k), r(2), r(30 + k)]);
     }
   }
+  // all bellcaps are placed once; those within 900 m are drawn (the trees around them end at 720 m) (refreshed as the camera moves)
   const n = list.length;
   const geo = bellcapGeometry();
-  const inst = new Float32Array(n * 4), inst2 = new Float32Array(n * 4);
+  const all = new Float32Array(n * 4), all2 = new Float32Array(n * 4);
   list.forEach(([s, z, size, tint, rr], i) => {
     const h = sampleField(world.height, s, z) + detailAt(s, z);
     const sl = Math.hypot(sampleField(world.height, s + 4, z) - sampleField(world.height, s - 4, z), sampleField(world.height, s, z + 4) - sampleField(world.height, s, z - 4)) / 8;
-    inst.set([((s % CIRC) + CIRC) % CIRC, z, h - 0.3 - sl * size * 0.15, size], i * 4);
+    all.set([((s % CIRC) + CIRC) % CIRC, z, h - 0.3 - sl * size * 0.15, size], i * 4);
     // heading, cap width, colour, lean
-    inst2.set([rr * 6.283, 0.85 + 0.45 * ((rr * 7.3) % 1), tint, (rr * 13.7) % 1], i * 4);
+    all2.set([rr * 6.283, 0.85 + 0.45 * ((rr * 7.3) % 1), tint, (rr * 13.7) % 1], i * 4);
   });
-  geo.setAttribute('bi', new THREE.InstancedBufferAttribute(inst, 4));
-  geo.setAttribute('bj', new THREE.InstancedBufferAttribute(inst2, 4));
-  geo.instanceCount = n;
+  const inst = new Float32Array(n * 4), inst2 = new Float32Array(n * 4);
+  const A1 = new THREE.InstancedBufferAttribute(inst, 4), A2 = new THREE.InstancedBufferAttribute(inst2, 4);
+  geo.setAttribute('bi', A1); geo.setAttribute('bj', A2);
+  geo.instanceCount = 0;
+  let lastS = 1e9, lastZ = 1e9;
+  const update = (camS: number, camZ: number) => {
+    let d0 = Math.abs(camS - lastS); d0 = Math.min(d0, CIRC - d0);
+    if (d0 < 40 && Math.abs(camZ - lastZ) < 40) return;
+    lastS = camS; lastZ = camZ;
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      let d = Math.abs(all[i * 4] - camS); d = Math.min(d, CIRC - d);
+      const dd = Math.hypot(d, all[i * 4 + 1] - camZ);
+      if (dd > 900) continue;
+      inst.set(all.subarray(i * 4, i * 4 + 4), k * 4); inst2.set(all2.subarray(i * 4, i * 4 + 4), k * 4);
+      inst[k * 4 + 3] *= Math.min(1, (900 - dd) / 150);   // grow in at the edge of the range
+      k++;
+    }
+    A1.needsUpdate = true; A2.needsUpdate = true; geo.instanceCount = k;
+  };
 
   const m = new THREE.MeshStandardNodeMaterial();
   const bi = attribute('bi', 'vec4'), bj = attribute('bj', 'vec4');
@@ -116,5 +134,5 @@ export function createBellcaps(scene: THREE.Scene, world: WorldData, forest: (s:
   mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
   mesh.layers.set(C.layer);
   scene.add(mesh);
-  return { count: n, list };
+  return { count: n, list, update };
 }

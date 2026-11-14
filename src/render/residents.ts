@@ -182,7 +182,7 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
     mesh.layers.set(C.layer);
     scene.add(mesh);
-    return { pa, pb, A1, A2 };
+    return { pa, pb, A1, A2, geo };
   });
 
   const at = (w: Walker, d: number): [number, number, number] => {
@@ -193,14 +193,15 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
   };
   return {
     /** night: 0 by day, 1 at night (most people are indoors then) */
-    update(dt: number, camS: number, night: number) {
+    update(dt: number, camS: number, night: number, camZ = 0) {
       dt = Math.min(dt, 0.1);
+      // only people outdoors and within 450 m are drawn (packed to the front of the buffers);
+      // those within 1.5 km keep walking
+      const n = [0, 0];
       for (const w of people) {
-        const M = meshes[w.robe], pa = M.pa, pb = M.pb, o = w.slotIdx * 4;
         let ds = Math.abs(w.v.site.s - camS); ds = Math.min(ds, CIRC - ds);
         const out = w.home > night * 0.75;
-        if (!out) { pb[o + 3] = 0; continue; }   // indoors: scale 0
-        if (ds > 1500) continue;
+        if (!out || ds > 1500) continue;
         let moving = 0;
         if (!w.idle) {
           if (w.pause > 0) w.pause -= dt;
@@ -216,10 +217,13 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
           const df = ((target - w.f) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
           w.f += df * Math.min(1, dt * 6);
         } else if (Math.random() < dt * 0.05) w.f += (Math.random() - 0.5) * 1.5;
+        let dw = Math.abs(w.s - camS); dw = Math.min(dw, CIRC - dw);
+        if (Math.hypot(dw, w.z - camZ) > 450) continue;
+        const M = meshes[w.robe], pa = M.pa, pb = M.pb, o = n[w.robe]++ * 4;
         pa[o] = w.s; pa[o + 1] = w.z; pa[o + 2] = groundAt(w.s, w.z); pa[o + 3] = w.f;
         pb[o] = w.phase; pb[o + 1] = moving; pb[o + 2] = w.seed; pb[o + 3] = w.scale;
       }
-      for (const M of meshes) { M.A1.needsUpdate = true; M.A2.needsUpdate = true; }
+      meshes.forEach((M, k) => { M.A1.needsUpdate = true; M.A2.needsUpdate = true; M.geo.instanceCount = n[k]; });
     },
     count: people.length,
     /** debug: where villager i of a village stands, and which way it faces */

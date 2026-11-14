@@ -5,7 +5,7 @@
 // over the fields and around the Pillars where they nest; moved entirely on the GPU.
 import * as THREE from 'three/webgpu';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { attribute, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, positionGeometry, normalGeometry, select, dot, abs, smoothstep, max, length, cameraPosition } from 'three/tsl';
+import { attribute, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, positionGeometry, normalGeometry, select, dot, abs, smoothstep, max, length, cameraPosition, mx_noise_float, step } from 'three/tsl';
 import { ambient } from './light.ts';
 import { CIRC, HW, DX } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
@@ -50,6 +50,12 @@ function woolbackGeometry() {
   blob(g, [0, 1.08, 0], [0.68, 0.58, 1.18], 0, 0.06, 1.3);          // the coat
   blob(g, [0, 1.38, -0.2], [0.5, 0.3, 0.8], 0, 0.08, 4.1);           // a hump of wool over the back
   blob(g, [0, 1.05, 1.08], [0.36, 0.4, 0.34], 0, 0.07, 2.2);          // ruff round the neck
+  // a ragged fringe of hanging wool along the belly and flanks, and over the rump
+  for (const sx of [-1, 1]) for (let k = 0; k < 9; k++) {
+    const z = -0.95 + k * 0.24, sw = Math.sqrt(Math.max(0, 1 - (z / 1.18) ** 2));
+    blob(g, [sx * 0.52 * sw, 0.66 + 0.04 * Math.sin(k * 2.3), z], [0.17, 0.16, 0.15], 0, 0.15, k * 1.7 + sx);
+  }
+  for (let k = 0; k < 4; k++) blob(g, [(k - 1.5) * 0.25, 0.95 + 0.1 * Math.sin(k * 1.9), -1.12], [0.17, 0.2, 0.14], 0, 0.15, k * 3.1);
   blob(g, [0, 0.92, 1.42], [0.2, 0.23, 0.32], 1);                    // head
   blob(g, [0, 0.82, 1.7], [0.14, 0.13, 0.12], 1);                    // muzzle
   for (const sx of [-1, 1]) { blob(g, [sx * 0.17, 1.1, 1.38], [0.1, 0.05, 0.05], 8); blob(g, [sx * 0.24, 1.14, 1.3], [0.04, 0.09, 0.04], 8); }
@@ -118,12 +124,17 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
     m.normalNode = transformNormalToView(nW);
     // coats: cream, grey, russet, near-black; matted curls in the wool
     const coat = a2.z;
-    const woolC = mix(mix(vec3(0.42, 0.38, 0.3), vec3(0.24, 0.23, 0.22), smoothstep(0.35, 0.5, coat)), mix(vec3(0.27, 0.15, 0.08), vec3(0.06, 0.055, 0.05), smoothstep(0.85, 0.95, coat)), smoothstep(0.6, 0.7, coat));
-    const curl = sin(p.x.mul(41)).mul(sin(p.y.mul(37))).mul(sin(p.z.mul(43))).mul(0.18).add(0.9);
-    const under = smoothstep(0.55, 1.1, p.y).mul(0.4).add(0.6);
+    let woolC: any = mix(mix(vec3(0.46, 0.41, 0.32), vec3(0.25, 0.235, 0.215), smoothstep(0.35, 0.5, coat)), mix(vec3(0.28, 0.16, 0.085), vec3(0.06, 0.055, 0.05), smoothstep(0.85, 0.95, coat)), smoothstep(0.6, 0.7, coat));
+    // piebald coats: dark patches over cream
+    const pie = smoothstep(0.05, 0.25, mx_noise_float(p.mul(1.7).add(vec3(coat.mul(40), 0, 0)))).mul(step(0.2, coat).mul(step(coat, 0.3)));
+    woolC = mix(woolC, vec3(0.07, 0.06, 0.055), pie);
+    // wool: curly locks (two scales of noise), dark in the creases, sun-bleached tips on top
+    const lock = mx_noise_float(p.mul(9.0)).mul(0.6).add(mx_noise_float(p.mul(23.0)).mul(0.4));
+    const curl = smoothstep(-0.55, 0.45, lock).mul(0.55).add(0.55);
+    const under = smoothstep(0.55, 1.2, p.y).mul(0.45).add(0.55).mul(float(1).add(smoothstep(1.2, 1.6, p.y).mul(0.15)));
     const col = select(part.equal(0), woolC.mul(curl).mul(under), select(part.equal(8), vec3(0.3, 0.27, 0.2), select(isLeg, select(p.y.lessThan(0.1), vec3(0.03, 0.025, 0.02), vec3(0.09, 0.07, 0.055)), vec3(0.11, 0.085, 0.07))));
-    const colV = varying(col, 'vColWb');
-    m.colorNode = colV;
+    m.colorNode = col;
+    const colV = col;
     const day: any = varying(C.shadowFn({ P: C.bend(a1.x, a1.z.add(1.5), a1.y), L: C.uSun }), 'vDayWb');
     m.emissiveNode = colV.mul(ambient(day, dot(nW, fr.up).mul(0.5).add(0.5), C.uSunE));
     void abs; void max; void length; void cameraPosition;
@@ -156,7 +167,7 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
   // circling birds: around each Pillar (high, nesting) and over open country (lower)
   const birds: number[][] = [];
   const rb = mulberry(77);
-  for (const a of anchors) for (let k = 0; k < 7; k++) birds.push([a.s, a.z, 60 + 220 * rb(), a.h + 250 + 1100 * rb(), rb() * 6.283, (0.5 + 0.5 * rb()) * (rb() < 0.5 ? -1 : 1), rb()]);
+  for (const a of anchors) for (let k = 0; k < 9; k++) birds.push([a.s, a.z, 90 + 170 * rb(), a.h + 120 + 420 * rb(), rb() * 6.283, (0.5 + 0.5 * rb()) * (rb() < 0.5 ? -1 : 1), rb()]);   // nesting: circling the Pillar's lower reach
   for (let k = 0; k < 70; k++) {
     for (let tries = 0; tries < 20; tries++) {
       const s = rb() * CIRC, z = (rb() * 2 - 1) * (HW - 300), R = regionAt(s);
@@ -221,6 +232,11 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
   return {
     birds,
     grounds,
+    /** where driftwing i is at time t (the same path as the shader): [s, z, h] */
+    birdAt(i: number, t: number) {
+      const b = birds[i], om = b[5] * 9 / b[2], ang = b[4] + t * om;
+      return [b[0] + Math.cos(ang) * b[2], b[1] + Math.sin(ang) * b[2], b[3] + Math.sin(t * 0.05 + b[6] * 20) * 25];
+    },
     herds: active,
     update(dt: number, camS: number, camZ: number) {
       dt = Math.min(dt, 0.1);

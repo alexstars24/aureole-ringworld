@@ -20,7 +20,7 @@ The owner said (2026-11-13) that nothing they say is a hard rule: every request 
 - Replies to the owner in Chinese when they write Chinese, with English technical terms in parentheses. Code, comments, docs, commit messages and in-game text in English.
 - Lead with the conclusion; say plainly what is untested.
 - Interface: serif type (the owner's Anthropic Serif, `src/claude-serif.woff2`; Georgia for titles but never for digits); dark `#141413` or ivory `#F0EEE6` backgrounds; Claude orange `#D97757` as the single accent; hairline rules; no rounded cards, pills, gradients or icon decoration.
-- After visual changes, capture the standard views (`tools/shots.mjs`) and compare before and after. After performance-relevant changes, record frame rate in the real game loop (`tools/fps.mjs`; `tools/cost.mjs` switches scene parts off one at a time).
+- After visual changes, capture the standard views (`tools/shots.mjs`) and compare before and after. After performance-relevant changes, record frame rate in the real game loop (`tools/fps.mjs`) and the work per frame (`tools/load.mjs`: triangles and draw calls by part, which heat cannot distort); compare two builds with `tools/ab.mjs`. Never benchmark while the owner may be playing: both share the GPU.
 - Downloading assets needs the owner's go-ahead per batch; record each in `ASSETS.md`.
 - Commit small and often. Old versions live in git history, not in the folder.
 - `captures/` is scratch for before/after comparisons: once a pass is committed, delete its captures (the owner asked to keep the folder small; nothing there is kept).
@@ -46,3 +46,7 @@ The owner said (2026-11-13) that nothing they say is a hard rule: every request 
 - Pure metering overexposes daylight; cap exposure by whether the camera itself is sunlit.
 - Stars must sit far below the daytime sky's radiance; night emissive averages near 0.05, or cities turn into glowing slabs.
 - For laptop speakers keep less than about 60% of the energy below 150 Hz.
+- The fanless laptop throttles within minutes of benchmarking; frame times drift by 2x. Judge cost by triangles per frame and by interleaved A/B, not by sequential runs.
+- Grids over the ring must divide 30 000 m exactly (a 32 m cell gave a fractional width and silently broke the lookup).
+- Per-instance work belongs in a compute pass (`instancedArray`), not in every vertex: grass did its ground rules in all 42 vertices of each tuft.
+- Compile shaders behind the title (`renderer.compileAsync`), or the first frames freeze.

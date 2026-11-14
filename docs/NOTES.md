@@ -2,6 +2,22 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-14 · Frame rate, and the weak points of the last pass
+
+- **The real problem was the triangle count**: 15.4 million per frame (main view and shadow maps) in the forest, measured with the new `tools/load.mjs`. Grass 3.9 M, distant broadleaf trees 2.7 M, water 2.0 M, bushes 1.3 M, bellcaps 1.2 M, villagers 0.9 M. Cut where nothing could be seen:
+  - grass in two layers: full tufts (30 triangles) within about 20 m, three flat blades (3 triangles) on a coarser grid to 50 m; each tuft's data computed once per frame in a compute pass instead of in all its vertices;
+  - water only on tiles that hold water (a 30 m wet map as a summed-area table);
+  - villagers drawn only outdoors and within 450 m (all of them on the whole ring were drawn, the distant ones stale); bellcaps within 900 m (the trees around them end at 720 m, beyond that they stood on empty-looking ground); lighter distant spruce, broadleaf and bush models; bushes to 150 m.
+  - Result: 15.4 → 7.3 M in the forest, 10.8 → 4.5 M in the village.
+- **Shadow maps never all at once**: the whole-ring map every 16th frame, the two following maps every 4th, offset; all three only when the sun jumps. Before, all three refreshed together every 15 frames, a regular hitch.
+- **Shaders compile behind the title** ("Preparing the light…"): first second 39 frames instead of 13.
+- Frame rate, same machine (hot both times), fixed 75% scale: forest floor 26–33 → 52 fps, meadow → 56 fps, village green → 60 fps (vsync). Grass is Lambert now.
+- **Woolbacks**: curly locks in the coat (two scales of noise), sun-bleached backs, dark creases, a ragged fringe on belly and rump, some piebald. **Driftwings** at the Pillars circle the lower reach (120–540 m up), not 250–1350 m. **First sounds** (`src/audio/sound.ts`, synthesised): woolbacks low within 150 m, driftwings call within 700 m, by distance and direction; checked offline: no clipping, 18% / 2% of the energy below 150 Hz.
+- The "grid on the sky" was the glass wall's frames lit grey against space: now dark and slim, silhouettes against the lit far side.
+- Owner's report: the page froze on opening. Likely my benchmarks running on the same GPU at the time, plus the first-frame shader compile (fixed).
+
+**Still weak**: no ambient sound yet (wind, water, villages); the 20 m grass edge can show as a faint ring when standing still on flat ground.
+
 ## 2026-11-14 · Living ground: flowers, bushes, native plants and animals
 
 - **Ground** (owner: the ground looked rough). Wildflower drifts near the camera (white starwort, yellow cups, blue in cold country, poppies in dry, pink by water, and driftseed), one field that also tints the meadow beyond 15 m so drifts read from afar. Dry and lush patches 1 to 5 m across in the ground and the grass blades alike. Bushes (two near shapes and a distant one) on forest edges, stream banks and in thickets. Village lanes use a fine sand grain instead of cracked mud; greens keep more grass. Boulders sink by slope (they hung in the air on steep snow).

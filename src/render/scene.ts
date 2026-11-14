@@ -5,7 +5,7 @@ import {
   Fn, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
   normalize, dot, length, abs, select, min, exp, transformNormalToView, wgslFn, wgsl, pass, screenUV, getViewPosition,
   cameraPosition, positionWorldDirection, reflectVector, normalWorld as normalWorldGeo,
-  mx_noise_float, smoothstep, fract, pow, int, instanceIndex, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray, mx_atan2,
+  mx_noise_float, smoothstep, fract, pow, int, instanceIndex, instancedArray, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray, mx_atan2,
 } from 'three/tsl';
 import { ambient } from './light.ts';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -449,44 +449,63 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     return { hG, gxG, gzG, slopeG, dens, wheat, greens, inField, wetG, rgG, nG, nG2 };
   };
 
-  // ---- grass: instanced blades on a grid that follows the camera ----
-  const GN = 360, GSP = 0.3;                        // 360 x 360 tufts, 0.3 m apart: about 54 m across
+  // ---- grass: instanced tufts on grids that follow the camera, in two layers: full tufts
+  // (six bent blades) within about 20 m, simple ones (three flat blades, coarser grid) to 50 m ----
+  const GSP = 0.3;                                   // the base cell; flowers and reeds key off it too
   const uGrassCell = uniform(new THREE.Vector2()), uGrassFade = uniform(1);
-  let grassMesh: THREE.Mesh;
-  {
-    // one tuft: six tapered blades fanned outward, each 3 segments; metres for a tuft 1 m tall
+  const grassMeshes: THREE.Mesh[] = [], grassComputes: any[] = [];
+  /** one tuft 1 m tall: BL blades fanned outward, SEG segments each, width scaled by wk */
+  const tuftGeometry = (BL: number, SEG: number, wk: number) => {
     const bp: number[] = [], bi: number[] = [];
-    const SEG = 2, BL = 6;
     for (let b = 0; b < BL; b++) {
       const base = bp.length / 3, ang = b / BL * Math.PI * 2 + (b % 2) * 0.4, ca = Math.cos(ang), sa = Math.sin(ang);
-      const ox = ca * 0.06, oz = sa * 0.06, lean = 0.12 + 0.07 * (b % 3), w0 = 0.04 + 0.015 * (b % 2), hb = 0.6 + 0.4 * ((b * 7) % 6) / 5;
-      for (let k = 0; k <= SEG; k++) {
+      const ox = ca * 0.06, oz = sa * 0.06, lean = 0.12 + 0.07 * (b % 3), w0 = (0.04 + 0.015 * (b % 2)) * wk, hb = 0.6 + 0.4 * ((b * 7) % 6) / 5;
+      for (let k = 0; k < SEG; k++) {
         const y = k / SEG, w = w0 * (1 - y * 0.85), l = lean * y * y;
         // blade plane faces sideways to its lean direction
         bp.push(ox + ca * l - sa * w / 2, y * hb, oz + sa * l + ca * w / 2, ox + ca * l + sa * w / 2, y * hb, oz + sa * l - ca * w / 2);
       }
       bp.push(ox + ca * lean * 1.1, hb * 1.04, oz + sa * lean * 1.1);
-      for (let k = 0; k < SEG; k++) { const a2 = base + k * 2; bi.push(a2, a2 + 1, a2 + 2, a2 + 1, a2 + 3, a2 + 2); }
-      bi.push(base + SEG * 2, base + SEG * 2 + 1, base + SEG * 2 + 2);
+      for (let k = 0; k + 1 < SEG; k++) { const a2 = base + k * 2; bi.push(a2, a2 + 1, a2 + 2, a2 + 1, a2 + 3, a2 + 2); }
+      const t = base + (SEG - 1) * 2; bi.push(t, t + 1, t + 2);
     }
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3));
-    g.setIndex(bi); g.instanceCount = GN * GN;
-    const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
-    const i = float(instanceIndex);
-    const ix = i.mod(GN), iz = i.div(GN).floor();
-    const cell = vec2(ix, iz).sub(GN / 2).add(uGrassCell);              // absolute grid cell
-    const r1 = hash(cell.x.mul(127.1).add(cell.y.mul(311.7))), r2 = hash(cell.x.mul(269.5).add(cell.y.mul(183.3)));
-    const r3 = hash(cell.x.mul(419.2).add(cell.y.mul(371.9)));
-    const gs = cell.add(vec2(r1, r2)).mul(GSP), gS = gs.x, gZ = gs.y;
-    const { hG, gxG, gzG, dens: dens0, wheat, greens, wetG, rgG, nG2 } = meadowAt(gS, gZ);
-    let dens: any = dens0;
-    const dCam = length(cell.sub(uGrassCell).mul(GSP));
-    dens = dens.mul(smoothstep(GN * GSP * 0.5, GN * GSP * 0.36, dCam)).mul(uGrassFade);
-    const height = dens.mul(select(wheat, float(0.85).add(r3.mul(0.25)), select(greens, float(0.25).add(r3.mul(0.1)), float(0.3).add(r3.mul(0.3)).add(wetG.mul(0.35)).mul(float(0.75).add(nG2.mul(0.45))))));
-    const width = dens.mul(float(0.9).add(r1.mul(0.5)));
+    g.setIndex(bi);
+    return g;
+  };
+  // Everything that is the same for a whole tuft (where it stands, how tall, its colour, whether
+  // the ring shades it) is worked out once per tuft per frame in a compute pass and read by the
+  // vertex shader, instead of in every vertex.
+  const grassLayer = (N: number, SP: number, geo: THREE.InstancedBufferGeometry, rIn: number, rOut: number, hk: number) => {
+    const NT = N * N; geo.instanceCount = NT;
+    const gA = instancedArray(NT, 'vec4'), gB = instancedArray(NT, 'vec4'), gC = instancedArray(NT, 'vec4');
+    const camCell = uGrassCell.mul(GSP / SP).round();
+    const cellOf = (idx: any) => { const i = float(idx); return vec2(i.mod(N), i.div(N).floor()).sub(N / 2).add(camCell); };
+    const rnd = (cell: any) => ({ r1: hash(cell.x.mul(127.1).add(cell.y.mul(311.7))), r2: hash(cell.x.mul(269.5).add(cell.y.mul(183.3))), r3: hash(cell.x.mul(419.2).add(cell.y.mul(371.9))) });
+    grassComputes.push(Fn(() => {
+      const cell = cellOf(instanceIndex), { r1, r2, r3 } = rnd(cell);
+      const gs = cell.add(vec2(r1, r2)).mul(SP), gS = gs.x, gZ = gs.y;
+      const { hG, gxG, gzG, dens: dens0, wheat, greens, wetG, rgG, nG2 } = meadowAt(gS, gZ);
+      const dCam = length(gs.sub(uGrassCell.mul(GSP)));
+      const dens = dens0.mul(smoothstep(rOut, rOut * 0.72, dCam)).mul(rIn > 0 ? smoothstep(rIn - 3, rIn + 3, dCam) : float(1)).mul(uGrassFade);
+      const height = dens.mul(hk).mul(select(wheat, float(0.85).add(r3.mul(0.25)), select(greens, float(0.25).add(r3.mul(0.1)), float(0.3).add(r3.mul(0.3)).add(wetG.mul(0.35)).mul(float(0.75).add(nG2.mul(0.45))))));
+      const width = dens.mul(float(0.9).add(r1.mul(0.5)));
+      let baseCol: any = select(wheat, vec3(0.34, 0.26, 0.09), select(greens, vec3(0.05, 0.10, 0.025), mix(mix(vec3(0.07, 0.11, 0.03), vec3(0.035, 0.085, 0.02), wetG), vec3(0.22, 0.18, 0.08), rgG.r.mul(0.8))));
+      // the ground's dry and lush patches (terrain albedo) carry into the blades
+      const hueG = smoothstep(0.3, 0.7, texture(noiseTex, vec2(gS, gZ).div(26).add(0.11)).level(float(0)).g);
+      baseCol = baseCol.mul(select(wheat.or(greens), vec3(1), mix(vec3(1.2, 1.05, 0.74), vec3(0.84, 1.05, 0.84), hueG))).mul(float(0.85).add(r3.mul(0.3)));
+      const dayG = shadowFn({ P: bend(gS, hG.add(1), gZ), L: uSun });
+      gA.element(instanceIndex).assign(vec4(hG, height, width, dayG));
+      gB.element(instanceIndex).assign(vec4(baseCol, r2));
+      gC.element(instanceIndex).assign(vec4(gxG, gzG, gS, gZ));
+    })().compute(NT));
+    // Lambert: a blade field reads as a soft diffuse surface
+    const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
+    const A4 = gA.element(instanceIndex), B4 = gB.element(instanceIndex), C4 = gC.element(instanceIndex);
+    const hG = A4.x, height = A4.y, width = A4.z, gxG = C4.x, gzG = C4.y, gS = C4.z, gZ = C4.w;
     // blade frame in strip space: facing a random direction, bent by a gentle gust field
-    const ang = r2.mul(6.2832);
+    const ang = B4.w.mul(6.2832);
     const ca = cos(ang), sa = sin(ang);
     const pl = positionGeometry;
     const gust = sin(uTime.mul(1.7).add(gS.mul(0.21)).add(gZ.mul(0.13))).mul(0.5).add(sin(uTime.mul(3.1).add(gS.mul(0.9))).mul(0.2)).add(0.35);
@@ -496,25 +515,22 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const dS = ca.mul(lx).sub(sa.mul(lz)).add(bend2), dZ = sa.mul(lx).add(ca.mul(lz)).add(bend2.mul(0.3));
     const sP = gS.add(dS), zP = gZ.add(dZ), hP = hG.add(ly).sub(0.03);
     m.positionNode = bend(sP, hP, zP);
-    (m as any).receivedShadowPositionNode = varying(bend(sP, hP, zP), 'vWorldG');
+    (m as any).receivedShadowPositionNode = varying(bend(sP, hP, zP), 'vWorldG' + N);
     // lit as if facing up (a blade field reads as a soft surface), darker at the root
     const frG = frame(gS);
     const nUp = normalize(fr2(frG, vec3(gxG.negate().mul(0.5).add(ca.mul(0.25)), 1, gzG.negate().mul(0.5).add(sa.mul(0.25)))));
-    m.normalNode = transformNormalToView(varying(nUp, 'vNG'));
-    const tipG = varying(pl.y.div(1.05), 'vTip');
-    let baseCol: any = select(wheat, vec3(0.34, 0.26, 0.09), select(greens, vec3(0.05, 0.10, 0.025), mix(mix(vec3(0.07, 0.11, 0.03), vec3(0.035, 0.085, 0.02), wetG), vec3(0.22, 0.18, 0.08), rgG.r.mul(0.8))));
-    // the ground's dry and lush patches (terrain albedo) carry into the blades
-    const hueG = smoothstep(0.3, 0.7, texture(noiseTex, vec2(gS, gZ).div(26).add(0.11)).level(float(0)).g);
-    baseCol = baseCol.mul(select(wheat.or(greens), vec3(1), mix(vec3(1.2, 1.05, 0.74), vec3(0.84, 1.05, 0.84), hueG)));
-    const colG = mix(baseCol.mul(0.45), baseCol.mul(vec3(1.25, 1.2, 1.0)).add(vec3(0.02, 0.02, 0.0)), tipG).mul(float(0.85).add(r3.mul(0.3)));
-    m.colorNode = varying(colG, 'vColG');
-    m.roughnessNode = float(0.75); m.metalnessNode = float(0);
-    const dayG = shadowFn({ P: bend(gS, hG.add(1), gZ), L: uSun });
-    m.emissiveNode = varying(colG.mul(ambient(dayG, float(0.85), uSunE)), 'vAmbG');
-    grassMesh = new THREE.Mesh(g, m);
-    grassMesh.frustumCulled = false; grassMesh.receiveShadow = true;
-    scene.add(grassMesh);
-  }
+    m.normalNode = transformNormalToView(varying(nUp, 'vNG' + N));
+    const baseCol = B4.xyz;
+    const colG = mix(baseCol.mul(0.45), baseCol.mul(vec3(1.25, 1.2, 1.0)).add(vec3(0.02, 0.02, 0.0)), pl.y.div(1.05));
+    m.colorNode = varying(colG, 'vColG' + N);
+    m.emissiveNode = varying(colG.mul(ambient(A4.w, float(0.85), uSunE)), 'vAmbG' + N);
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.frustumCulled = false; mesh.receiveShadow = true;
+    scene.add(mesh); grassMeshes.push(mesh);
+  };
+  grassLayer(150, GSP, tuftGeometry(6, 3, 1), 0, 22, 1);           // 22 500 full tufts, 30 triangles each
+  grassLayer(180, 0.55, tuftGeometry(3, 1, 1.9), 18, 49, 0.95);   // 32 400 simple tufts, 3 triangles each
+  const grassMesh = grassMeshes[0];
 
   // ---- wildflowers near the camera: one flower per cell of a finer grid, shown where the
   // flower field and the grass rules agree ----
@@ -676,7 +692,31 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   // ---- water: same tiles, displaced to the water surface ----
   const wGeom = makeTileGeom();
-  wGeom.setAttribute('tile', tileAttr);
+  // water is drawn only on tiles that hold some: a 30 m map of cells with water in or next to
+  // them, as a summed-area table so any tile is answered with four lookups
+  const wTileData = new Float32Array(MAX_TILES * 4);
+  const wTileAttr = new THREE.InstancedBufferAttribute(wTileData, 4); wTileAttr.setUsage(THREE.DynamicDrawUsage);
+  wGeom.setAttribute('tile', wTileAttr);
+  const WC = 30, WCX = CIRC / WC, WCZ = Math.ceil(2 * HW / WC);   // 1000 x 100 cells (must divide the ring)
+  const wetSAT = new Int32Array((WCX + 1) * (WCZ + 1));
+  {
+    const wet = new Uint8Array(WCX * WCZ);
+    for (let y = 0; y < NZ; y++) for (let x = 0; x < NX; x++) {
+      const i = y * NX + x;
+      if (world.water[i] > world.height[i] - 1.5) {
+        const cx = Math.floor(x * DX / WC), cy = Math.floor(y * DX / WC);
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = cy + dy; if (yy >= 0 && yy < WCZ) wet[yy * WCX + (cx + dx + WCX) % WCX] = 1; }
+      }
+    }
+    for (let y = 0; y < WCZ; y++) for (let x = 0; x < WCX; x++)
+      wetSAT[(y + 1) * (WCX + 1) + x + 1] = wet[y * WCX + x] + wetSAT[y * (WCX + 1) + x + 1] + wetSAT[(y + 1) * (WCX + 1) + x] - wetSAT[y * (WCX + 1) + x];
+  }
+  const tileHasWater = (s0: number, z0: number, size: number) => {
+    const x0 = Math.max(0, Math.floor(s0 / WC)), x1 = Math.min(WCX, Math.ceil((s0 + size) / WC));
+    const y0 = Math.max(0, Math.floor((z0 + HW) / WC)), y1 = Math.min(WCZ, Math.ceil((z0 + size + HW) / WC));
+    const W = WCX + 1;
+    return wetSAT[y1 * W + x1] - wetSAT[y0 * W + x1] - wetSAT[y1 * W + x0] + wetSAT[y0 * W + x0] > 0;
+  };
   const waterMat = new THREE.MeshStandardNodeMaterial();
   {
     const wV = texture(wTex, stripUV(sV, zV)).level(float(0)).r;
@@ -744,16 +784,18 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // the panes: 1 km of glass from the ground to the cap, mullions every 240 m, transoms every 120 m
     const g = sweep([[HW, -60, HW, WALL_H - 40, 0, -1], [-HW, -60, -HW, WALL_H - 40, 0, 1]]);
     const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
-    const frame = max(line(w.x, 240, 6).mul(fade(240)), line(w.y, 120, 3).mul(fade(120))).max(line(w.x, 60, 1.2).mul(fade(60)).mul(0.6));
+    // frames dark and slim: silhouettes against the lit far side, almost nothing against space
+    // (lit grey they read as a grid drawn on the sky)
+    const frame = max(line(w.x, 240, 4).mul(fade(240)), line(w.y, 120, 2).mul(fade(120)));
     const nW = normalize(normalWorldGeo);
     const vdir = normalize(positionWorld.sub(cameraPosition));
     const cosv = abs(dot(nW, vdir));
     const fres = float(0.04).add(pow(float(1).sub(cosv), 5).mul(0.96));
-    m.colorNode = mix(vec3(0.02, 0.03, 0.035), vec3(0.12, 0.12, 0.13), frame);
+    m.colorNode = mix(vec3(0.02, 0.03, 0.035), vec3(0.035, 0.035, 0.04), frame);
     m.roughnessNode = mix(float(0.05), float(0.5), frame); m.metalnessNode = mix(float(0.0), float(0.6), frame);
     m.opacityNode = mix(fres.mul(0.7).add(0.05), float(1), frame);
     const refl = skyCheapFn({ dir: reflectVector, sun: uSun, sunE: uSunE });
-    m.emissiveNode = refl.mul(fres).mul(float(1).sub(frame)).add(vec3(0.3, 0.32, 0.36).mul(uSunE).mul(0.012).mul(frame));
+    m.emissiveNode = refl.mul(fres).mul(float(1).sub(frame)).add(vec3(0.3, 0.32, 0.36).mul(uSunE).mul(0.002).mul(frame));
     const glass = new THREE.Mesh(g, m);
     glass.frustumCulled = false; glass.renderOrder = 2;
     scene.add(glass);
@@ -770,13 +812,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const P = positionWorld, rr = length(vec2(P.x, P.y)), ang: any = mx_atan2(P.y, P.x);
     const t = uTime;
     const vdir = normalize(P.sub(cameraPosition));
-    const slant = float(1).div(abs(vdir.z).add(0.25)).min(3.0);
+    const slant = float(1).div(abs(vdir.z).add(0.25)).min(2.0);
     const swell = sin(rr.mul(0.012).add(sin(ang.mul(3.0).add(t.mul(0.03))).mul(2.5)).sub(t.mul(0.25))).mul(0.5).add(0.5);
     const grain = mx_noise_float(vec2(ang.mul(380.0), rr.mul(0.04)).add(vec2(t.mul(0.02), t.mul(-0.05)))).mul(0.5).add(0.5);
     const bands = pow(swell, float(10)).mul(grain);
     const seam = smoothstep(float(VR - 120), float(VR), rr);
     const veil = vec3(0.55, 0.78, 0.82);
-    m.colorNode = veil.mul(float(0.0005).add(bands.mul(0.005)).mul(slant).add(seam.mul(seam).mul(0.05)));
+    m.colorNode = veil.mul(float(0.0005).add(bands.mul(0.0022)).mul(slant).add(seam.mul(seam).mul(0.05)));
     for (const sg of [1, -1]) {
       const veilMesh = new THREE.Mesh(g, m);
       veilMesh.position.z = sg * HW; veilMesh.frustumCulled = false; veilMesh.renderOrder = 3;
@@ -890,7 +932,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const n = Math.min(sel.length, MAX_TILES);
     for (let i = 0; i < n; i++) { tileData[i * 4] = sel[i][0]; tileData[i * 4 + 1] = sel[i][1]; tileData[i * 4 + 2] = sel[i][2]; tileData[i * 4 + 3] = 0; }
     tileAttr.needsUpdate = true; tileAttr.clearUpdateRanges(); tileAttr.addUpdateRange(0, n * 4);
-    tGeom.instanceCount = n; wGeom.instanceCount = n;
+    tGeom.instanceCount = n;
+    let nw = 0;
+    for (let i = 0; i < n; i++) if (tileHasWater(sel[i][0], sel[i][1], sel[i][2])) { wTileData.set(tileData.subarray(i * 4, i * 4 + 4), nw * 4); nw++; }
+    wTileAttr.needsUpdate = true; wTileAttr.clearUpdateRanges(); wTileAttr.addUpdateRange(0, nw * 4);
+    wGeom.instanceCount = nw;
     return n;
   };
 
@@ -907,7 +953,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       rs.tiles = selectTiles();
       camera.getWorldDirection(vFwd);
       sunShadows.update(vL.set(L[0], L[1], L[2]), camW, vFwd);
-      { const th = Math.atan2(camW.x, -camW.y), sCam = ((th * R) % CIRC + CIRC) % CIRC; uGrassCell.value.set(Math.round(sCam / GSP), Math.round(camW.z / GSP)); trees.update(sCam, camW.z); rocks.update(sCam, camW.z); { const P = [camW.x, camW.y, camW.z], up = [-Math.sin(sCam / R), Math.cos(sCam / R), 0], el = L[0] * up[0] + L[1] * up[1]; const night = 1 - sunLit(P, L) * THREE.MathUtils.smoothstep(el, -0.04, 0.12); residents.update(lastT < 0 ? 0 : time - lastT, sCam, night); fauna.update(lastT < 0 ? 0 : time - lastT, sCam, camW.z); lastT = time; } const agl = (R - Math.hypot(camW.x, camW.y)) - sampleField(world.height, sCam, camW.z); uGrassFade.value = 1 - THREE.MathUtils.smoothstep(agl, 60, 160); grassMesh.visible = uGrassFade.value > 0.001; flowerMesh.visible = grassMesh.visible; reedMesh.visible = grassMesh.visible; }
+      { const th = Math.atan2(camW.x, -camW.y), sCam = ((th * R) % CIRC + CIRC) % CIRC; uGrassCell.value.set(Math.round(sCam / GSP), Math.round(camW.z / GSP)); trees.update(sCam, camW.z); rocks.update(sCam, camW.z); bellcaps.update(sCam, camW.z); { const P = [camW.x, camW.y, camW.z], up = [-Math.sin(sCam / R), Math.cos(sCam / R), 0], el = L[0] * up[0] + L[1] * up[1]; const night = 1 - sunLit(P, L) * THREE.MathUtils.smoothstep(el, -0.04, 0.12); residents.update(lastT < 0 ? 0 : time - lastT, sCam, night, camW.z); fauna.update(lastT < 0 ? 0 : time - lastT, sCam, camW.z); lastT = time; } const agl = (R - Math.hypot(camW.x, camW.y)) - sampleField(world.height, sCam, camW.z); uGrassFade.value = 1 - THREE.MathUtils.smoothstep(agl, 60, 160); for (const g of grassMeshes) g.visible = uGrassFade.value > 0.001; flowerMesh.visible = grassMesh.visible; reedMesh.visible = grassMesh.visible; }
       uInvProj.value.copy(camera.projectionMatrixInverse); uCamWorld.value.copy(camera.matrixWorld); uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
       {
         const thc = Math.atan2(camW.x, -camW.y), sc2 = ((thc * R) % CIRC + CIRC) % CIRC, hc = R - Math.hypot(camW.x, camW.y);
@@ -926,7 +972,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       pipeline.outputNode = vec4(fract(dd.mul(200)), dd.mul(2), select(dd.greaterThan(0.0), float(0), float(1)), 1);
       pipeline.needsUpdate = true;
     },
-    render() { if ((rs as any).noPost) renderer.render(scene, camera); else pipeline.render(); },
+    render() { if (grassMesh.visible) for (const c of grassComputes) renderer.compute(c); if ((rs as any).noPost) renderer.render(scene, camera); else pipeline.render(); },
   };
   return rs;
 }

@@ -196,7 +196,7 @@ function broadleaf(seed: number, detail: number) {
     const len = 0.22 + 0.1 * r();
     const d = [Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)];
     const m = [top[0] + d[0] * len, top[1] + d[1] * len, top[2] + d[2] * len];
-    limb(g, top, m, 0.022, 0.013, detail ? 6 : 4);
+    if (detail) limb(g, top, m, 0.022, 0.013, 6);   // the distance model has no visible limbs
     for (let j = 0; j < 2; j++) {
       const az2 = az + (j ? 0.6 : -0.6) + 0.3 * (r() - 0.5), el2 = el * 0.7 + 0.25 * r();
       const l2 = 0.13 + 0.08 * r();
@@ -212,9 +212,10 @@ function broadleaf(seed: number, detail: number) {
   };
   if (!detail) {
     // distance model (about 150 vertices): one coarse clump per limb end and a few to fill
-    for (const [p, w] of tips) if (w === 1) {
+    let j = 0;
+    for (const [p, w] of tips) if (w === 1 && j++ % 2 === 0) {
       const tint = 0.8 + 0.4 * r(), c = [leaf[0] * tint, leaf[1] * tint * (0.95 + 0.1 * r()), leaf[2] * tint];
-      clump(g, p, 0.17 * (0.85 + 0.3 * r()), c, crownC, crownR, r, 0.7, ICO0);
+      clump(g, p, 0.22 * (0.85 + 0.3 * r()), c, crownC, crownR, r, 0.7, ICO0);
     }
     clump(g, crownC, 0.24, leaf.map(v => v * 0.8), crownC, crownR, r, 0.7, ICO0);
     return build(g);
@@ -245,7 +246,7 @@ function broadleaf(seed: number, detail: number) {
 function conifer(seed: number, detail: number) {
   const g = newGeo(), r = mulberry(seed);
   limb(g, [0, -0.05, 0], [0, 0.95, 0], 0.024, 0.006, detail ? 7 : 5);
-  const whorls = detail ? 16 : 7, pts = detail ? 9 : 7;
+  const whorls = detail ? 16 : 5, pts = detail ? 9 : 5;
   const needle = [0.03, 0.06, 0.035];
   for (let t = 0; t < whorls; t++) {
     const f = t / whorls;                                        // 0 at the bottom
@@ -306,9 +307,9 @@ function bush(seed: number, detail: number, twig = false) {
     return Math.min(1.1, 0.3 + 0.8 * Math.pow(Math.min(1.2, e), 1.4)) * (0.7 + 0.35 * Math.max(-1, Math.min(1, (P[1] - crownC[1]) / crownR[1])));
   };
   if (!detail) {
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5 + 0.1 * r()) * Math.PI * 2, tint = 0.8 + 0.4 * r();
-      clump(g, [Math.cos(a) * 0.28, 0.42 + 0.14 * r(), Math.sin(a) * 0.28], 0.3, leaf.map(v => v * tint), crownC, crownR, r, 0.75, ICO0);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3 + 0.1 * r()) * Math.PI * 2, tint = 0.8 + 0.4 * r();
+      clump(g, [Math.cos(a) * 0.26, 0.42 + 0.14 * r(), Math.sin(a) * 0.26], 0.34, leaf.map(v => v * tint), crownC, crownR, r, 0.75, ICO0);
     }
     clump(g, [0, 0.6, 0], 0.34, leaf, crownC, crownR, r, 0.75, ICO0);
     return build(g);
@@ -392,7 +393,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
   void smoothstep; void length;
 
   // deterministic candidates on a 9 m grid; refreshed when the camera has moved 60 m
-  const CELL = 9, RAD = 720, NEAR_T = 170, CB = 4, RB = 200, NEAR_B = 55;
+  const CELL = 9, RAD = 720, NEAR_T = 170, CB = 4, RB = 150, NEAR_B = 55;
   let lastS = 1e9, lastZ = 1e9;
   const fAt = forestSampler(forest);
   return {

@@ -5,6 +5,7 @@ import { CIRC, R, HW, WALL_T, DAY_LENGTH, stripToWorld, sunDir, skyFor } from '.
 import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
 import { regionAt } from './ring/regions.ts';
 import { createScene, type RingScene } from './render/scene.ts';
+import { createSound } from './audio/sound.ts';
 import fontUrl from './claude-serif.woff2?inline';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -23,6 +24,28 @@ const cam = { s: 900, z: -200, h: 120, yaw: 0, pitch: 0.05, speedMul: 1 };
 const keys: Record<string, boolean> = {};
 let phi = skyFor(cam.s, -0.6), simTime = 0, timeRate = 1, exposure = 1;
 let world: WorldData, RS: RingScene;
+const sound = createSound();
+
+// animal voices: woolbacks within 150 m low now and then, driftwings within 700 m call
+let voiceT = 0;
+function animalVoices(dt: number) {
+  voiceT += dt; if (voiceT < 0.25 || !sound.running) return;
+  const step = voiceT; voiceT = 0;
+  const rs = Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
+  const at = (s: number, z: number, h: number) => {
+    let ds = s - cam.s; if (ds > CIRC / 2) ds -= CIRC; if (ds < -CIRC / 2) ds += CIRC;
+    const dz = z - cam.z, flat = Math.hypot(ds, dz) || 1;
+    return { dist: Math.hypot(flat, h - cam.h), pan: (ds * -rz + dz * rs) / flat };
+  };
+  for (const hd of RS.fauna.herds.values()) for (const b of hd.beasts) {
+    const v = at(b.s, b.z, RS.groundAt(b.s, b.z) + 1.2);
+    if (v.dist < 150 && Math.random() < step / 35) sound.play({ kind: 'woolback', ...v, pitch: b.size < 0.7 ? 1.5 : 0.85 + 0.3 * ((b.coat * 7) % 1) });
+  }
+  for (let i = 0; i < RS.fauna.birds.length; i++) {
+    const [s, z, h] = RS.fauna.birdAt(i, simTime), v = at(s, z, h);
+    if (v.dist < 700 && Math.random() < step / 28) sound.play({ kind: 'driftwing', ...v, pitch: 0.85 + 0.3 * RS.fauna.birds[i][6] });
+  }
+}
 
 function ground(s: number, z: number) { return Math.max(RS.groundAt(s, z), sampleField(world.water, s, z)); }
 
@@ -84,7 +107,7 @@ function frame(now: number) {
   adaptResolution(dt);
   fly(dt);
   render(dt);
-  hud(dt); checkGate();
+  hud(dt); checkGate(); animalVoices(dt);
   jsAcc += performance.now() - tj;
 }
 let jsAcc = 0;
@@ -211,9 +234,14 @@ async function boot() {
   (window as any).__dbgRS = RS; (window as any).__dbgWorld = { world, sampleField, sunDir, getPhi: () => phi };
   resize(); addEventListener('resize', resize);
   input();
-  $('sub').textContent = 'A ring twenty-four kilometres around, turning in the light of the black hole Erebus. This build shows the world itself: fly with the mouse and W A S D.';
+  // compile every material's shaders now, behind the title, instead of in the first frames
+  // (that froze the page for seconds)
+  $('sub').textContent = 'Preparing the light…';
+  placeCamera(); RS.update(phi, simTime);
+  await RS.renderer.compileAsync(RS.scene, RS.camera).catch(() => {});
+  $('sub').textContent = 'A ring thirty kilometres around, turning in the light of the black hole Erebus. This build shows the world itself: fly with the mouse and W A S D.';
   $('begin').style.display = '';
-  $('begin').addEventListener('click', () => { document.body.classList.add('playing'); ($('gl') as HTMLCanvasElement).requestPointerLock(); });
+  $('begin').addEventListener('click', () => { sound.start(); document.body.classList.add('playing'); ($('gl') as HTMLCanvasElement).requestPointerLock(); });
   // debug hooks for tools/shots.mjs and tools/perf.mjs
   (window as any).__dbg = {
     ready: true, tLoad, world, RS, cam, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },

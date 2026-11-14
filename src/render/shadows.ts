@@ -71,7 +71,7 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
   const ex = new THREE.Vector3(), ey = new THREE.Vector3(), ez = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);
   const lastL = new THREE.Vector3();
   const follow = [{ L: mid, ahead: 250, moved: 120, slot: 1, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() },
-                  { L: near, ahead: 70, moved: 15, slot: 2, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() }];
+                  { L: near, ahead: 70, moved: 15, slot: 3, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() }];
   const f0 = new THREE.Vector3();
   let frame = 0;
   return {
@@ -79,18 +79,20 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
     update(L: THREE.Vector3, cam: THREE.Vector3, fwd: THREE.Vector3) {
       far.l.position.copy(L).multiplyScalar(2 * R); far.l.target.position.set(0, 0, 0);
       ez.copy(L); ex.crossVectors(up, ez).normalize(); ey.crossVectors(ez, ex);
-      // the sun turns 0.004 degrees a frame at normal speed: refresh in turn, one map a frame;
-      // all of them every frame when time runs fast or jumps (0.06 degrees since the last
-      // full refresh), so shadows never stutter
-      const turned = L.distanceTo(lastL) > 1e-3;
-      const slot = frame++ % 4;
+      // The sun turns 0.004 degrees a frame at normal speed. At most one map renders in a frame,
+      // so there is no hitch: the whole-ring map every 16th frame (its 2.4 m texels cannot show
+      // less than that), the two following maps every 4th, offset from each other, or at once
+      // when the camera has moved far. All of them together only when the sun jumps (time
+      // running fast, a new view): 0.3 degrees since the last full refresh.
+      const turned = L.distanceTo(lastL) > 5e-3;
+      const slot = frame++ % 16;
       if (turned || slot === 0) far.s.needsUpdate = true;
       for (const F of follow) {
         const texel = 2 * F.L.half / F.L.size;
         f0.copy(cam).addScaledVector(fwd, F.ahead);
         const a = Math.round(f0.dot(ex) / texel) * texel, b = Math.round(f0.dot(ey) / texel) * texel, d = f0.dot(ez);
         F.c.copy(ex).multiplyScalar(a).addScaledVector(ey, b).addScaledVector(ez, d);
-        if (turned || slot === F.slot || F.c.distanceTo(F.last) > F.moved) {
+        if (turned || slot % 4 === F.slot || F.c.distanceTo(F.last) > F.moved) {
           F.last.copy(F.c);
           F.L.l.position.copy(F.c).addScaledVector(L, 2 * R); F.L.l.target.position.copy(F.c);
           F.L.s.needsUpdate = true;
