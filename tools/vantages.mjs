@@ -13,5 +13,10 @@ export const VANTAGES = [
   ['harbour-night', `d.setView(2400, -120, 18, 180, 8); d.setSky(d.skyFor(2400, Math.PI));`],
   ['erebus-through-the-gap', `d.setView(3750, -600, 40, 0, 0); d.setSky(d.skyFor(3750, -1.3)); d.lookAtSun();`],
   ['red-canyon', `d.setView(16625, -300, 120, 60, -12); d.setSky(d.skyFor(16625, 0.6));`],
+  ['village-wending', `d.setView(6030, -40, 30, 25, -14); d.setSky(d.skyFor(6030, 0.5));`],
+  ['village-green-eye', `d.setView(6172, 40, 1.7, 22, -3); d.setSky(d.skyFor(6160, 0.35));`],
+  ['village-saltgate-dusk', `d.setView(3010, 330, 14, -40, -6); d.setSky(d.skyFor(3010, 1.45));`],
+  ['village-underbough', `d.setView(8935, 190, 1.7, 30, 2); d.setSky(d.skyFor(8935, -0.3));`],
+  ['village-reedmoor-night', `d.setView(28780, -470, 40, 35, -12); d.setSky(d.skyFor(28780, 2.6));`],
   ['ring-from-outside', `d.setSky(d.skyFor(0, 0.8)); d.setWorldCam([3100, -8100, -11900], [0, 0, 0], [0, 1, 0]);`],
 ].map(([name, code]) => ({ name, code: P + code }));

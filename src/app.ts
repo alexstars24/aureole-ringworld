@@ -122,13 +122,13 @@ function resize() {
 // number keys jump to the standard views (the same ones tools/vantages.mjs captures)
 const VIEWS: { name: string; go: () => void }[] = [
   { name: 'The arch from the harbour at dawn', go: () => { setView(1300, -350, 35, 0, 24); phi = skyFor(1300, -1.15); } },
-  { name: 'Along the rim wall', go: () => { setView(7500, 1490, 0, -12, -10); cam.h = 1030; phi = skyFor(7500, -0.5); } },
+  { name: 'Wending, on the village green', go: () => { setView(6172, 40, 1.7, 22, -3); phi = skyFor(6172, 0.35); } },
   { name: 'The far side overhead at noon', go: () => { setView(5625, 0, 2, 0, 82); phi = skyFor(5625, 0); } },
-  { name: 'A river valley from 300 m', go: () => { setView(9125, -200, 300, 20, -22); phi = skyFor(9125, 0.4); } },
+  { name: 'Under-Bough, the stilt village in the forest', go: () => { setView(8935, 190, 1.7, 30, 2); phi = skyFor(8935, -0.3); } },
   { name: 'The lake district at sunset', go: () => { setView(20000, -100, 25, 0, -3); phi = skyFor(20000, 1.3); } },
   { name: 'A meadow at eye level', go: () => { setView(8810, -480, 1.7, 30, 4); phi = skyFor(8810, 0.3); } },
   { name: 'The snow peak', go: () => { setView(12750, 500, 160, 45, 4); phi = skyFor(12750, -0.4); } },
-  { name: 'The harbour at night', go: () => { setView(2400, -120, 18, 180, 8); phi = skyFor(2400, Math.PI); } },
+  { name: 'Reedmoor at night', go: () => { setView(28780, -470, 40, 35, -12); phi = skyFor(28780, 2.6); } },
   { name: 'Erebus through the glass', go: () => { setView(3750, -600, 40, 0, 0); phi = skyFor(3750, -1.3); lookAtSun(); } },
   { name: 'The red canyon', go: () => { setView(16625, -300, 120, 60, -12); phi = skyFor(16625, 0.6); } },
 ];

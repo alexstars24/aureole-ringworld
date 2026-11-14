@@ -1,5 +1,6 @@
 // Load the baked world (tools/bake/world.ts) and sample it on the CPU.
 import { NX, NZ, DX, HW, CIRC, H_MIN, H_SCALE } from './const.ts';
+import type { TownSite } from './regions.ts';
 import worldUrl from '../assets/world.bin?inline';
 
 export interface WorldData {
@@ -7,6 +8,7 @@ export interface WorldData {
   water: Float32Array;    // water surface; 3 m below ground where dry
   wet: Uint8Array;        // 1 where there is open water
   flow: Uint8Array;       // log2(drainage area in cells) * 12
+  towns: TownSite[];      // levelled town plots, one per region (header v3)
 }
 
 export async function loadWorld(): Promise<WorldData> {
@@ -35,7 +37,7 @@ export async function loadWorld(): Promise<WorldData> {
     height[i] = H_MIN + qH[i] * H_SCALE;
     if (qW[i]) { water[i] = H_MIN + qW[i] * H_SCALE; wet[i] = 1; } else water[i] = height[i] - 3;
   }
-  return { height, water, wet, flow };
+  return { height, water, wet, flow, towns: head.towns ?? [] };
 }
 
 /** Bilinear sample of a NX x NZ field at strip position (s, z). */

@@ -1,0 +1,236 @@
+// Village layout, one per region at the levelled site the bake chose (docs/WORLD.md):
+// a green with a well in the middle, a few winding dirt lanes running out into the country,
+// small houses along them, gardens, and strip fields beyond. Pure data, shared by the
+// renderer (houses, ground mask) and by anything that must keep off paths and roofs.
+import { CIRC, HW, DX } from './const.ts';
+import { sampleField, type WorldData } from './data.ts';
+import { REGION_LEN, type SiteKind, type TownSite } from './regions.ts';
+import { mulberry } from './noise.ts';
+
+export type Roof = 'gable' | 'hip' | 'cone' | 'flat' | 'turf';
+export interface Style {
+  wall: number[]; wallPat: number;       // albedo; 0 plaster, 1 stone, 2 brick, 3 planks, 4 logs, 5 panels, 6 mud
+  roof: number[]; roofPat: number;       // 0 tiles, 1 thatch, 2 turf, 3 slate, 4 reed, 5 sheet
+  roofKind: Roof; pitch: number;         // radians
+  round: number;                         // share of round huts
+  stilts: number;                        // post height under the floor (m)
+  size: [number, number];                // footprint width range (m)
+  lofts: number;                         // share of houses with a loft storey
+  path: number[];                        // trodden ground colour
+  fields: number;                        // how much farmland (0..1)
+  crops: number[];                       // weights of wheat, greens, ploughed
+}
+export const STYLES: Record<SiteKind, Style> = {
+  coast:   { wall: [0.48, 0.46, 0.41], wallPat: 1, roof: [0.44, 0.43, 0.40], roofPat: 3, roofKind: 'gable', pitch: 0.55, round: 0,    stilts: 0,   size: [5, 8],   lofts: 0.3, path: [0.33, 0.29, 0.22], fields: 0.35, crops: [0.3, 0.6, 0.1] },
+  river:   { wall: [0.45, 0.24, 0.14], wallPat: 2, roof: [0.35, 0.28, 0.16], roofPat: 1, roofKind: 'gable', pitch: 0.85, round: 0,    stilts: 0,   size: [5, 8],   lofts: 0.35, path: [0.24, 0.18, 0.12], fields: 1.0, crops: [0.55, 0.25, 0.2] },
+  forest:  { wall: [0.26, 0.18, 0.11], wallPat: 4, roof: [0.11, 0.15, 0.06], roofPat: 2, roofKind: 'gable', pitch: 0.7,  round: 0,    stilts: 2.4, size: [4, 6.5], lofts: 0,   path: [0.16, 0.12, 0.08], fields: 0.1, crops: [0, 1, 0] },
+  meadow:  { wall: [0.36, 0.35, 0.32], wallPat: 1, roof: [0.15, 0.19, 0.08], roofPat: 2, roofKind: 'turf',  pitch: 0.45, round: 0,    stilts: 0,   size: [5, 9],   lofts: 0,   path: [0.22, 0.19, 0.14], fields: 0.5, crops: [0.2, 0.3, 0.5] },
+  cliff:   { wall: [0.55, 0.34, 0.19], wallPat: 6, roof: [0.50, 0.31, 0.18], roofPat: 0, roofKind: 'flat',  pitch: 0,    round: 0,    stilts: 0,   size: [4, 7],   lofts: 0.45, path: [0.42, 0.28, 0.17], fields: 0.2, crops: [0.4, 0.3, 0.3] },
+  lake:    { wall: [0.44, 0.37, 0.28], wallPat: 3, roof: [0.20, 0.22, 0.25], roofPat: 3, roofKind: 'hip',   pitch: 0.6,  round: 0,    stilts: 0,   size: [4.5, 7], lofts: 0.25, path: [0.23, 0.19, 0.14], fields: 0.3, crops: [0.3, 0.5, 0.2] },
+  machine: { wall: [0.30, 0.31, 0.32], wallPat: 5, roof: [0.20, 0.17, 0.14], roofPat: 5, roofKind: 'gable', pitch: 0.4,  round: 0,    stilts: 0,   size: [4, 7],   lofts: 0.2, path: [0.21, 0.19, 0.17], fields: 0.25, crops: [0.2, 0.5, 0.3] },
+  marsh:   { wall: [0.33, 0.26, 0.18], wallPat: 6, roof: [0.40, 0.33, 0.19], roofPat: 4, roofKind: 'cone',  pitch: 0.9,  round: 0.8,  stilts: 0.6, size: [4, 6],   lofts: 0,   path: [0.20, 0.17, 0.12], fields: 0.15, crops: [0, 0.4, 0.6] },
+};
+
+/** heading: the direction the front door faces, as an angle in the (s, z) plane. Local frame:
+ *  X to the right (width w), Z forward (depth d), front wall at Z = +d/2. */
+export interface House { s: number; z: number; heading: number; w: number; d: number; floor: number; ground: number; round: boolean; loft: boolean; stilts: number; seed: number }
+export interface Lantern { s: number; z: number; h: number }
+export interface Village {
+  site: TownSite; style: Style; index: number;
+  houses: House[]; lanes: [number, number][][]; lanterns: Lantern[]; well: [number, number];
+  /** ground mask, MASK x MASK texels over a square of 2 * half metres around the site:
+   *  R path, G trodden yard and green, B field (type * 64 + id), A roof footprint */
+  mask: Uint8Array; half: number;
+}
+
+export const MASK = 768;
+
+/** Local house coordinates (X right, Z forward, heading f) to strip (s, z). */
+export const localToStrip = (s: number, z: number, f: number, X: number, Z: number): [number, number] =>
+  [s + X * Math.sin(f) + Z * Math.cos(f), z - X * Math.cos(f) + Z * Math.sin(f)];
+const wrapD = (a: number) => { let d = ((a % CIRC) + CIRC) % CIRC; if (d > CIRC / 2) d -= CIRC; return d; };
+
+export function layoutVillages(world: WorldData): Village[] {
+  return world.towns.map((site, index) => layoutVillage(world, site, index));
+}
+
+function layoutVillage(world: WorldData, site: TownSite, index: number): Village {
+  const st = STYLES[site.kind], r = mulberry(1000 + index * 77);
+  const half = site.r * 1.6, R = site.r;
+  const H = (s: number, z: number) => sampleField(world.height, s, z);
+  const Wt = (s: number, z: number) => sampleField(world.water, s, z);
+  const wet = (s: number, z: number) => Wt(s, z) > H(s, z) + 0.1;
+  const slope = (s: number, z: number) => Math.hypot(H(s + DX, z) - H(s - DX, z), H(s, z + DX) - H(s, z - DX)) / (2 * DX);
+  const inBand = (z: number) => Math.abs(z) < HW - 40;
+
+  // ---- the green and the lanes ----
+  const green = 10 + R * 0.05;
+  const lanes: [number, number][][] = [];
+  const nl = 3 + (R > 180 ? 1 : 0);
+  const a0 = r() * Math.PI * 2;
+  for (let k = 0; k < nl; k++) {
+    let a = a0 + (k + 0.25 * (r() - 0.5)) / nl * Math.PI * 2, s = site.s + Math.cos(a) * green, z = site.z + Math.sin(a) * green;
+    const pts: [number, number][] = [[site.s, site.z], [s, z]];
+    const len = R * (1.35 + 0.2 * r());
+    let turn = 0;
+    for (let d = green; d < len; d += 12) {
+      turn = turn * 0.7 + (r() - 0.5) * 0.35;
+      // lanes bend away from water and steep ground
+      let best = a + turn, bestCost = 1e9;
+      for (const da of [-0.35, 0, 0.35]) {
+        const aa = a + turn + da, ns = s + Math.cos(aa) * 12, nz = site.z + (z - site.z) + Math.sin(aa) * 12;
+        const cost = (wet(ns, nz) ? 100 : 0) + slope(ns, nz) * 30 + Math.abs(da) * 2 + (inBand(nz) ? 0 : 100);
+        if (cost < bestCost) { bestCost = cost; best = aa; }
+      }
+      a = best; s += Math.cos(a) * 12; z += Math.sin(a) * 12;
+      if (bestCost >= 100) break;
+      pts.push([s, z]);
+    }
+    lanes.push(pts);
+  }
+  // short spurs off the lanes, toward back plots
+  const spurs: [number, number][][] = [];
+  for (const L of lanes) for (let i = 3; i < L.length - 2; i += 4 + Math.floor(r() * 3)) {
+    if (r() < 0.4) continue;
+    const [s0, z0] = L[i], [s1, z1] = L[i + 1], a = Math.atan2(z1 - z0, s1 - s0) + (r() < 0.5 ? 1 : -1) * (1.2 + 0.4 * r());
+    const pts: [number, number][] = [[s0, z0]];
+    let s = s0, z = z0, aa = a;
+    for (let d = 0; d < 25 + 30 * r(); d += 10) { aa += (r() - 0.5) * 0.4; s += Math.cos(aa) * 10; z += Math.sin(aa) * 10; if (wet(s, z) || !inBand(z)) break; pts.push([s, z]); }
+    if (pts.length > 1) spurs.push(pts);
+  }
+  const allPaths = [...lanes.map(p => ({ p, w: 2.6 })), ...spurs.map(p => ({ p, w: 1.7 }))];
+  const distToPath = (s: number, z: number) => {
+    let best = 1e9;
+    for (const { p, w } of allPaths) for (let i = 0; i + 1 < p.length; i++) {
+      const [ax, az] = p[i], [bx, bz] = p[i + 1], vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz;
+      const t = Math.max(0, Math.min(1, ((s - ax) * vx + (z - az) * vz) / (l2 || 1)));
+      best = Math.min(best, Math.hypot(s - ax - vx * t, z - az - vz * t) - w / 2);
+    }
+    return best;
+  };
+
+  // ---- houses: along the lanes and spurs, facing them, and around the green ----
+  const houses: House[] = [];
+  const free = (s: number, z: number, rad: number) => houses.every(h => Math.hypot(wrapD(h.s - s), h.z - z) > rad + Math.hypot(h.w, h.d) / 2 + 1.5);
+  const tryHouse = (s: number, z: number, face: number, far: number) => {
+    const w = st.size[0] + (st.size[1] - st.size[0]) * r(), d = w * (0.7 + 0.35 * r()), rad = Math.hypot(w, d) / 2;
+    if (!inBand(z) || Math.hypot(wrapD(s - site.s), z - site.z) > R * far) return;
+    const isRound = r() < st.round;
+    const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2], [0, 0]].map(([X, Z]) => localToStrip(s, z, face, X, Z));
+    const gs = corners.map(([cs, cz]) => H(cs, cz));
+    const waterAt = corners.some(([cs, cz]) => wet(cs, cz));
+    if (waterAt && site.kind !== 'lake' && site.kind !== 'marsh') return;
+    if (Math.max(...gs) - Math.min(...gs) > 2.2) return;
+    if (distToPath(s, z) < rad * 0.75 || !free(s, z, rad)) return;
+    let stilts = st.stilts, floor = Math.max(...gs) + 0.2;
+    if (waterAt) { const wl = Math.max(...corners.map(([cs, cz]) => Wt(cs, cz))); stilts = Math.max(stilts, wl + 1.1 - floor + 0.2); floor = Math.max(floor, wl + 1.1); }
+    houses.push({ s, z, heading: face, w: isRound ? d : w, d, floor: floor + stilts, ground: Math.min(...gs), round: isRound, loft: r() < st.lofts, stilts, seed: r() });
+  };
+  for (const { p, w } of allPaths) {
+    for (let i = 1; i + 1 < p.length; i++) {
+      const [ax, az] = p[i], [bx, bz] = p[i + 1], a = Math.atan2(bz - az, bx - ax), seg = Math.hypot(bx - ax, bz - az);
+      for (let t = 0; t < seg; t += 7 + 7 * r()) {
+        for (const side of [1, -1]) {
+          if (r() < 0.35) continue;
+          const set = w / 2 + 2.5 + 3 * r() + st.size[1] * 0.4;
+          const s = ax + Math.cos(a) * t - Math.sin(a) * side * set, z = az + Math.sin(a) * t + Math.cos(a) * side * set;
+          const dc = Math.hypot(wrapD(s - site.s), z - site.z);
+          if (r() > 1.15 - dc / R * 0.75) continue;          // thinner toward the edge of the village
+          tryHouse(s, z, a + (side > 0 ? -Math.PI / 2 : Math.PI / 2) + (r() - 0.5) * 0.35, 0.95);   // facing the lane
+        }
+      }
+    }
+  }
+  for (let k = 0; k < 9; k++) {
+    const a = r() * Math.PI * 2, d = green + 6 + 5 * r();
+    tryHouse(site.s + Math.cos(a) * d, site.z + Math.sin(a) * d, a + Math.PI + (r() - 0.5) * 0.3, 1);   // facing the green
+  }
+
+  // ---- lanterns: at the green and now and then along the lanes ----
+  const lanterns: Lantern[] = [];
+  for (let k = 0; k < 4; k++) { const a = a0 + (k + 0.5) / 4 * Math.PI * 2; const s = site.s + Math.cos(a) * (green + 1), z = site.z + Math.sin(a) * (green + 1); lanterns.push({ s, z, h: H(s, z) }); }
+  for (const L of lanes) for (let i = 3; i < L.length - 1; i += 3) {
+    if (Math.hypot(wrapD(L[i][0] - site.s), L[i][1] - site.z) > R * 0.9) break;
+    const [ax, az] = L[i], [bx, bz] = L[i + 1], a = Math.atan2(bz - az, bx - ax), side = i % 2 ? 1 : -1;
+    const s = ax - Math.sin(a) * side * 2.2, z = az + Math.cos(a) * side * 2.2; lanterns.push({ s, z, h: H(s, z) });
+  }
+
+  // ---- the ground mask ----
+  const mask = new Uint8Array(MASK * MASK * 4), tx = (2 * half) / MASK;
+  const toTex = (s: number, z: number) => [(wrapD(s - site.s) + half) / tx - 0.5, (z - site.z + half) / tx - 0.5];
+  const paint = (c: number, minS: number, maxS: number, minZ: number, maxZ: number, f: (s: number, z: number) => number) => {
+    const [x0, y0] = toTex(minS, minZ), [x1, y1] = toTex(maxS, maxZ);
+    for (let y = Math.max(1, Math.floor(y0)); y <= Math.min(MASK - 2, Math.ceil(y1)); y++) for (let x = Math.max(1, Math.floor(x0)); x <= Math.min(MASK - 2, Math.ceil(x1)); x++) {
+      const s = site.s - half + (x + 0.5) * tx, z = site.z - half + (y + 0.5) * tx, v = f(s, z);
+      const o = (y * MASK + x) * 4 + c; if (v > mask[o]) mask[o] = v;
+    }
+  };
+  const soft = (dist: number, edge: number) => Math.round(255 * Math.min(1, Math.max(0, (edge - dist) / edge + 0.5)));
+  // fields first: strips in the open country around the village, aligned with the nearest lane
+  if (st.fields > 0) {
+    let id = 1;
+    const nf = Math.round(40 * st.fields);
+    for (let k = 0; k < nf * 3 && id <= nf; k++) {
+      const a = r() * Math.PI * 2, dd = R * (0.75 + 0.75 * r());
+      const cs = site.s + Math.cos(a) * dd, cz = site.z + Math.sin(a) * dd;
+      if (!inBand(cz) || wet(cs, cz) || slope(cs, cz) > 0.14 || distToPath(cs, cz) < 6) continue;
+      // nearest lane direction
+      let dir = 0, bd = 1e9;
+      for (const L of lanes) for (let i = 0; i + 1 < L.length; i++) { const d = Math.hypot(wrapD(L[i][0] - cs), L[i][1] - cz); if (d < bd) { bd = d; dir = Math.atan2(L[i + 1][1] - L[i][1], L[i + 1][0] - L[i][0]); } }
+      const fw = 14 + 18 * r(), fl = 35 + 45 * r(), ca = Math.cos(dir), sa = Math.sin(dir);
+      const pick = r() * (st.crops[0] + st.crops[1] + st.crops[2]), type = pick < st.crops[0] ? 1 : pick < st.crops[0] + st.crops[1] ? 2 : 3;
+      const ext = (fw + fl) / 2 + 2, code = type * 64 + (id & 63);
+      paint(2, cs - ext, cs + ext, cz - ext, cz + ext, (s, z) => {
+        const ds = wrapD(s - cs), dz = z - cz, u = ds * ca + dz * sa, v = -ds * sa + dz * ca;
+        if (Math.abs(u) > fl / 2 || Math.abs(v) > fw / 2 || wet(s, z) || slope(s, z) > 0.2) return 0;
+        return code;
+      });
+      id++;
+    }
+    // fields under lanes and houses are cleared below
+  }
+  // green
+  paint(1, site.s - green - 3, site.s + green + 3, site.z - green - 3, site.z + green + 3, (s, z) => soft(Math.hypot(wrapD(s - site.s), z - site.z) - green, 2.5));
+  // paths
+  for (const { p, w } of allPaths) for (let i = 0; i + 1 < p.length; i++) {
+    const [ax, az] = p[i], [bx, bz] = p[i + 1], m = w + 2;
+    paint(0, Math.min(ax, bx) - m, Math.max(ax, bx) + m, Math.min(az, bz) - m, Math.max(az, bz) + m, (s, z) => {
+      const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz, t = Math.max(0, Math.min(1, ((s - ax) * vx + (z - az) * vz) / (l2 || 1)));
+      const d = Math.hypot(s - ax - vx * t, z - az - vz * t) - w / 2;
+      return soft(d, 0.9);
+    });
+  }
+  // house footprints and their trodden yards
+  for (const h of houses) {
+    const ext = Math.hypot(h.w, h.d) / 2 + 4, ca = Math.cos(h.heading), sa = Math.sin(h.heading);
+    paint(3, h.s - ext, h.s + ext, h.z - ext, h.z + ext, (s, z) => { const ds = wrapD(s - h.s), dz = z - h.z, u = ds * ca + dz * sa, v = -ds * sa + dz * ca; return h.round ? soft(Math.hypot(u, v) - h.w / 2, 0.6) : soft(Math.max(Math.abs(u) - h.d / 2, Math.abs(v) - h.w / 2), 0.6); });
+    paint(1, h.s - ext, h.s + ext, h.z - ext, h.z + ext, (s, z) => { const ds = wrapD(s - h.s), dz = z - h.z, u = ds * ca + dz * sa, v = -ds * sa + dz * ca; return Math.round(soft(Math.max(Math.abs(u) - h.d / 2 - 2.5, Math.abs(v) - h.w / 2 - 2), 2) * 0.55); });
+  }
+  // no crops under paths, yards or roofs
+  for (let i = 0; i < MASK * MASK; i++) if (mask[i * 4] > 40 || mask[i * 4 + 1] > 60 || mask[i * 4 + 3] > 20) mask[i * 4 + 2] = 0;
+
+  return { site, style: st, index, houses, lanes: allPaths.map(x => x.p), lanterns, well: [site.s, site.z], mask, half };
+}
+
+/** Ground mask at (s, z) as [path, yard, field code, roof], 0..255, or null outside every village. */
+export function villageMaskAt(vs: Village[], s: number, z: number): [number, number, number, number] | null {
+  const ri = Math.floor((((s % CIRC) + CIRC) % CIRC) / REGION_LEN) % vs.length, v = vs[ri];
+  if (!v) return null;
+  const tx = (2 * v.half) / MASK, x = Math.floor((wrapD(s - v.site.s) + v.half) / tx), y = Math.floor((z - v.site.z + v.half) / tx);
+  if (x < 0 || y < 0 || x >= MASK || y >= MASK) return null;
+  const o = (y * MASK + x) * 4;
+  return [v.mask[o], v.mask[o + 1], v.mask[o + 2], v.mask[o + 3]];
+}
+
+/** May a tree (or a rock) stand at (s, z)? Not on paths, yards, roofs or fields; few inside
+ *  a village except the forest village, which lives among its trees. */
+export function villageAllows(vs: Village[], s: number, z: number, what: 'tree' | 'rock', rnd: number) {
+  const m = villageMaskAt(vs, s, z);
+  if (!m) return true;
+  if (m[0] > 20 || m[1] > 30 || m[3] > 5 || m[2] > 0) return false;
+  const v = vs[Math.floor((((s % CIRC) + CIRC) % CIRC) / REGION_LEN) % vs.length];
+  const d = Math.hypot(wrapD(s - v.site.s), z - v.site.z) / v.site.r;
+  if (what === 'rock') return d > 1.1 || rnd < 0.1;
+  if (v.site.kind === 'forest') return true;
+  return d > 0.9 || rnd < 0.15 * d;   // a few garden and orchard trees
+}

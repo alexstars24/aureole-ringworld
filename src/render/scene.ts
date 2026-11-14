@@ -5,7 +5,7 @@ import {
   Fn, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
   normalize, dot, length, abs, select, min, exp, transformNormalToView, wgslFn, wgsl, pass, screenUV, getViewPosition,
   cameraPosition, positionWorldDirection, reflectVector, normalWorld as normalWorldGeo,
-  mx_noise_float, smoothstep, fract, pow, int, instanceIndex, hash, step, positionGeometry, If, dFdx, dFdy,
+  mx_noise_float, smoothstep, fract, pow, int, instanceIndex, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { R, HW, CIRC, DX, NX, NZ, WALL_H, WALL_T, sunDir } from '../ring/const.ts';
@@ -25,6 +25,10 @@ import { COMMON, SKY, ATMO } from './skyWgsl.ts';
 import { loadGround, L } from './ground.ts';
 import { forestMap, createTrees, forestSampler, FX, FZ } from './trees.ts';
 import { createRocks } from './rocks.ts';
+import { layoutVillages, villageAllows, villageMaskAt, MASK } from '../ring/villages.ts';
+import { createVillages } from './villages.ts';
+import { createResidents } from './residents.ts';
+import { REGION_LEN } from '../ring/regions.ts';
 import { createSunShadows, NEAR_CASTER, MID_CASTER } from './shadows.ts';
 
 const GRID = 32;              // quads per tile edge
@@ -124,9 +128,47 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const gxv = (sampleField(world.height, s + DX, z) - sampleField(world.height, s - DX, z)) / (2 * DX);
     const gzv = (sampleField(world.height, s, z + DX) - sampleField(world.height, s, z - DX)) / (2 * DX);
     const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-    return (0.35 + 1.25 * ss(0.25, 0.8, Math.hypot(gxv, gzv))) * ss(0.5, 3.0, h - w) * n;
+    const vm = villageMaskAt(villages, s, z), flat = vm ? 1 - Math.max(vm[0], vm[1], vm[3]) / 255 * 0.85 : 1;
+    return (0.35 + 1.25 * ss(0.25, 0.8, Math.hypot(gxv, gzv))) * ss(0.5, 3.0, h - w) * n * flat;
   };
   noiseTex.wrapT = THREE.RepeatWrapping;
+
+  // ---- villages: layout, and their ground as two texture arrays (one layer per region) ----
+  const villages = layoutVillages(world);
+  const NV = Math.max(1, villages.length);
+  const vData = new Uint8Array(MASK * MASK * 4 * NV), vCode = new Uint8Array(MASK * MASK * NV);
+  villages.forEach((v, k) => {
+    for (let i = 0; i < MASK * MASK; i++) {
+      const o = (k * MASK * MASK + i) * 4, c = v.mask[i * 4 + 2];
+      vData[o] = v.mask[i * 4]; vData[o + 1] = v.mask[i * 4 + 1]; vData[o + 2] = c ? 255 : 0; vData[o + 3] = v.mask[i * 4 + 3];
+      vCode[k * MASK * MASK + i] = c;
+    }
+  });
+  // R path, G yard and green, B field, A roof (linear, mipmapped)
+  const villTex = new THREE.DataArrayTexture(vData, MASK, MASK, NV);
+  villTex.format = THREE.RGBAFormat; villTex.type = THREE.UnsignedByteType; villTex.colorSpace = THREE.NoColorSpace;
+  villTex.wrapS = villTex.wrapT = THREE.ClampToEdgeWrapping; villTex.magFilter = THREE.LinearFilter; villTex.minFilter = THREE.LinearMipmapLinearFilter; villTex.generateMipmaps = true; villTex.needsUpdate = true;
+  // field codes (crop type * 64 + id), exact: nearest
+  const villCode = new THREE.DataArrayTexture(vCode, MASK, MASK, NV);
+  villCode.format = THREE.RedFormat; villCode.type = THREE.UnsignedByteType; villCode.colorSpace = THREE.NoColorSpace;
+  villCode.wrapS = villCode.wrapT = THREE.ClampToEdgeWrapping; villCode.magFilter = THREE.NearestFilter; villCode.minFilter = THREE.NearestFilter; villCode.generateMipmaps = false; villCode.needsUpdate = true;
+  const uVill = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(villages[k].site.s, villages[k].site.z, villages[k].half, 0) : new THREE.Vector4(0, 0, 1, 0)), 'vec4');
+  const uPathC = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(...villages[k].style.path, 0) : new THREE.Vector4()), 'vec4');
+  /** village ground at strip (s, z): { m: path, yard, field, roof; code: field code; pc: path colour } */
+  const villageAt = (s: any, z: any, lod = false) => {
+    const vi = s.div(REGION_LEN).floor().mod(NV), ii = int(vi);
+    const P = (uVill as any).element(ii);
+    const uv = vec2(s.sub(P.x), z.sub(P.y)).div(P.z.mul(2)).add(0.5);
+    const inside = step(0.0, uv.x).mul(step(uv.x, 1.0)).mul(step(0.0, uv.y)).mul(step(uv.y, 1.0));
+    const t = texture(villTex, uv).depth(ii);
+    const m = (lod ? t.level(float(0)) : t).mul(inside);
+    const code = texture(villCode, uv).depth(ii).level(float(0)).r.mul(255).round().mul(inside);
+    return { m, code, pc: (uPathC as any).element(ii).xyz, vi };
+  };
+  const cropRows = (pN: any, code: any, vi: any) => {
+    const a = hash(code.mod(64).add(vi.mul(64)).add(0.5)).mul(3.1416);
+    return sin(dot(pN, vec2(cos(a), sin(a))).mul(6.2832 / 0.9)).mul(0.5).add(0.5);
+  };
 
   // ---- WGSL helpers ----
   const common = wgsl(COMMON);
@@ -180,7 +222,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const detailAmp = (q: any, hBase: any) => {
     const gr = texture(gradTex, stripUV(q.x, q.y)).level(float(0));
     const wl = texture(wTex, stripUV(q.x, q.y)).level(float(0)).r;
-    return mix(float(0.35), float(1.6), smoothstep(0.25, 0.8, length(vec2(gr.r, gr.g)))).mul(smoothstep(0.5, 3.0, hBase.sub(wl)));
+    const vm = villageAt(q.x, q.y, true).m;   // lanes, yards and house plots stay smooth
+    return mix(float(0.35), float(1.6), smoothstep(0.25, 0.8, length(vec2(gr.r, gr.g)))).mul(smoothstep(0.5, 3.0, hBase.sub(wl)))
+      .mul(float(1).sub(max(max(vm.r, vm.g), vm.a).mul(0.85)));
   };
   const hBaseV = texture(hTex, stripUV(sV, zV)).level(float(0)).r;
   const ampV = detailAmp(vec2(sV, zV), hBaseV).mul(smoothstep(3.0, 1.5, tile.z.div(GRID)));
@@ -238,6 +282,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const useZH = abs(nMacro.x).greaterThan(abs(nMacro.z));
     const band = sin(h.mul(0.9).add(n2.mul(6))).mul(0.12).add(1);
     const ON = 0.01;
+    const VG = villageAt(s, z);
     const albedo = Fn(() => {
       const grassAlb = mix(mix(vec3(0.085, 0.115, 0.035), vec3(0.045, 0.090, 0.022), wet.add(n2.mul(0.4)).clamp(0, 1)), vec3(0.24, 0.19, 0.09), arid.mul(0.85).add(n2.mul(0.2)).clamp(0, 1));
       const g0 = col1(L.grass, pN, dq, 4.0).toVar();
@@ -255,6 +300,21 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       });
       If(shoreW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.42, 0.37, 0.27).mul(detail(col1(L.sand, pN, dq, 3.0), 1.0)), shoreW)); });
       alb.assign(mix(alb, alb.mul(0.55), smoothstep(10.0, 13.0, flow).mul(0.5)));
+      // village ground: strip fields, trodden yards, dirt lanes
+      If(VG.m.b.greaterThan(ON), () => {
+        const rows = mix(float(0.5), cropRows(pN, VG.code, VG.vi), farFade);
+        const type = VG.code.div(64).floor();
+        const soil = vec3(0.14, 0.10, 0.065);
+        let fa: any = mix(vec3(0.27, 0.21, 0.085), vec3(0.42, 0.33, 0.13), rows);                 // wheat
+        fa = select(type.equal(2), mix(soil, vec3(0.065, 0.115, 0.03), smoothstep(0.3, 0.7, rows)), fa);   // greens
+        fa = select(type.equal(3), soil.mul(rows.mul(0.35).add(0.8)), fa);                      // ploughed
+        alb.assign(mix(alb, fa.mul(detail(col1(L.dry, pN, dq, 4.0), 0.8)), VG.m.b));
+      });
+      If(VG.m.g.add(VG.m.r).add(VG.m.a).greaterThan(ON), () => {
+        const dirt = VG.pc.mul(detail(col1(L.dry, pN, dq, 3.0), 1.1));
+        alb.assign(mix(alb, mix(alb, dirt, 0.5), VG.m.g.mul(0.8)));
+        alb.assign(mix(alb, dirt, max(VG.m.r, VG.m.a)));
+      });
       If(snowW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.78, 0.81, 0.86).mul(detail(col1(L.snow, pN, dq, 5.0), 0.6)), snowW)); });
       return alb.mul(vari.mul(0.28).add(1));
     })();
@@ -295,7 +355,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const upness = dot(nW, fr.up).mul(0.5).add(0.5);
     const skyAmb = vec3(0.32, 0.45, 0.75).mul(uSunE).mul(day.mul(0.08)).add(vec3(0.40, 0.45, 0.55).mul(uSunE).mul(0.05));   // night: light from the sunlit arch overhead
     const bounce = vec3(0.25, 0.22, 0.15).mul(uSunE).mul(day.mul(0.025).add(0.004));
-    terrainMat.emissiveNode = alb.mul(skyAmb.mul(upness).add(bounce.mul(float(1).sub(upness))));
+    // seen from afar at night a village is a soft cluster of warm light (its windows are
+    // smaller than a pixel there); up close the houses themselves carry the light
+    const villGlow = vec3(1.0, 0.55, 0.22).mul(VG.m.a).mul(float(1).sub(day)).mul(smoothstep(250.0, 1500.0, dist).mul(0.35));
+    terrainMat.emissiveNode = alb.mul(skyAmb.mul(upness).add(bounce.mul(float(1).sub(upness)))).add(villGlow);
   }
   const terrain = new THREE.Mesh(tGeom, terrainMat);
   terrain.frustumCulled = false; terrain.castShadow = true; terrain.receiveShadow = true;
@@ -349,9 +412,17 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       .mul(smoothstep(-0.75, -0.1, nG.add(nG2.mul(0.35))))
       .mul(float(1).sub(texture(forTex, stripUV(gS, gZ)).level(float(0)).r.mul(0.75)));
     const wetG = smoothstep(4.0, 11.0, flowG);
+    // villages: no grass on lanes or under roofs, worn yards; wheat stands in rows, greens
+    // are short, ploughed land is bare
+    const VGg = villageAt(gS, gZ, true);
+    const gType = VGg.code.div(64).floor(), inField = VGg.m.b.greaterThan(0.5);
+    const rowsG = cropRows(vec2(gS, gZ), VGg.code, VGg.vi);
+    const wheat = inField.and(gType.equal(1)), greens = inField.and(gType.equal(2));
+    dens = select(inField, select(wheat, smoothstep(0.25, 0.55, rowsG), select(greens, smoothstep(0.45, 0.75, rowsG).mul(0.9), float(0))).mul(step(wG, hG.sub(0.2))), dens);
+    dens = dens.mul(float(1).sub(VGg.m.r)).mul(float(1).sub(VGg.m.a)).mul(float(1).sub(VGg.m.g.mul(0.55)));
     const dCam = length(cell.sub(uGrassCell).mul(GSP));
     dens = dens.mul(smoothstep(GN * GSP * 0.5, GN * GSP * 0.36, dCam)).mul(uGrassFade);
-    const height = dens.mul(float(0.3).add(r3.mul(0.3)).add(wetG.mul(0.35))).mul(float(0.75).add(nG2.mul(0.45)));
+    const height = dens.mul(select(wheat, float(0.85).add(r3.mul(0.25)), select(greens, float(0.25).add(r3.mul(0.1)), float(0.3).add(r3.mul(0.3)).add(wetG.mul(0.35)).mul(float(0.75).add(nG2.mul(0.45))))));
     const width = dens.mul(float(0.9).add(r1.mul(0.5)));
     // blade frame in strip space: facing a random direction, bent by a gentle gust field
     const ang = r2.mul(6.2832);
@@ -370,7 +441,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const nUp = normalize(fr2(frG, vec3(gxG.negate().mul(0.5).add(ca.mul(0.25)), 1, gzG.negate().mul(0.5).add(sa.mul(0.25)))));
     m.normalNode = transformNormalToView(varying(nUp, 'vNG'));
     const tipG = varying(pl.y.div(1.05), 'vTip');
-    const baseCol = mix(mix(vec3(0.07, 0.11, 0.03), vec3(0.035, 0.085, 0.02), wetG), vec3(0.22, 0.18, 0.08), rgG.r.mul(0.8));
+    const baseCol = select(wheat, vec3(0.34, 0.26, 0.09), select(greens, vec3(0.05, 0.10, 0.025), mix(mix(vec3(0.07, 0.11, 0.03), vec3(0.035, 0.085, 0.02), wetG), vec3(0.22, 0.18, 0.08), rgG.r.mul(0.8))));
     const colG = mix(baseCol.mul(0.45), baseCol.mul(vec3(1.25, 1.2, 1.0)).add(vec3(0.02, 0.02, 0.0)), tipG).mul(float(0.85).add(r3.mul(0.3)));
     m.colorNode = varying(colG, 'vColG');
     m.roughnessNode = float(0.75); m.metalnessNode = float(0);
@@ -492,8 +563,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   }
 
   // ---- trees ----
-  const trees = createTrees(scene, world, forest, detailAt, { bend, frame, shadowFn, uSun, uSunE, uTime, layers: { near: NEAR_CASTER, far: MID_CASTER } });
-  const rocks = createRocks(scene, world, { color: gC, means: gMean }, forestSampler(forest), detailAt, { bend, frame, shadowFn, uSun, uSunE, layer: MID_CASTER });
+  const trees = createTrees(scene, world, forest, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr), { bend, frame, shadowFn, uSun, uSunE, uTime, layers: { near: NEAR_CASTER, far: MID_CASTER } });
+  const rocks = createRocks(scene, world, { color: gC, means: gMean }, forestSampler(forest), detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr), { bend, frame, shadowFn, uSun, uSunE, layer: MID_CASTER });
+  createVillages(scene, villages, { shadowFn, uSun, uSunE, layer: MID_CASTER }, (ts, tz) => sampleField(world.height, ts, tz));
+  const residents = createResidents(scene, villages, (ts, tz) => sampleField(world.height, ts, tz) + detailAt(ts, tz), { bend, frame, shadowFn, uSun, uSunE, layer: NEAR_CASTER });
+  let lastT = -1;
 
   // ---- sun; shadows in two layers (whole ring + near the camera), see shadows.ts ----
   const sun = new THREE.DirectionalLight(0xfff1dd, 1);
@@ -569,7 +643,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       rs.tiles = selectTiles();
       camera.getWorldDirection(vFwd);
       sunShadows.update(vL.set(L[0], L[1], L[2]), camW, vFwd);
-      { const th = Math.atan2(camW.x, -camW.y), sCam = ((th * R) % CIRC + CIRC) % CIRC; uGrassCell.value.set(Math.round(sCam / GSP), Math.round(camW.z / GSP)); trees.update(sCam, camW.z); rocks.update(sCam, camW.z); const agl = (R - Math.hypot(camW.x, camW.y)) - sampleField(world.height, sCam, camW.z); uGrassFade.value = 1 - THREE.MathUtils.smoothstep(agl, 60, 160); grassMesh.visible = uGrassFade.value > 0.001; }
+      { const th = Math.atan2(camW.x, -camW.y), sCam = ((th * R) % CIRC + CIRC) % CIRC; uGrassCell.value.set(Math.round(sCam / GSP), Math.round(camW.z / GSP)); trees.update(sCam, camW.z); rocks.update(sCam, camW.z); { const P = [camW.x, camW.y, camW.z], up = [-Math.sin(sCam / R), Math.cos(sCam / R), 0], el = L[0] * up[0] + L[1] * up[1]; const night = 1 - sunLit(P, L) * THREE.MathUtils.smoothstep(el, -0.04, 0.12); residents.update(lastT < 0 ? 0 : time - lastT, sCam, night); lastT = time; } const agl = (R - Math.hypot(camW.x, camW.y)) - sampleField(world.height, sCam, camW.z); uGrassFade.value = 1 - THREE.MathUtils.smoothstep(agl, 60, 160); grassMesh.visible = uGrassFade.value > 0.001; }
       uInvProj.value.copy(camera.projectionMatrixInverse); uCamWorld.value.copy(camera.matrixWorld); uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
       {
         const thc = Math.atan2(camW.x, -camW.y), sc2 = ((thc * R) % CIRC + CIRC) % CIRC, hc = R - Math.hypot(camW.x, camW.y);

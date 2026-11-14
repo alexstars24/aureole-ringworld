@@ -13,7 +13,9 @@ await p.evaluate(`document.body.classList.add('playing')`);
 const ADAPT = process.env.ADAPT === '1';
 if (!ADAPT) await p.evaluate('__dbg.fixScale(0.75)');   // fixed scale unless ADAPT=1, so runs are comparable
 const out = [];
+const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
 for (const v of VANTAGES) {
+  if (ONLY && !ONLY.includes(v.name)) continue;
   await p.evaluate(`(() => { ${v.code}; })()`);
   await p.waitForTimeout(1500);
   const f0 = await p.evaluate('__dbg.frames()'), j0 = await p.evaluate('__dbg.jsMs()'); const t0 = Date.now();

@@ -43,7 +43,7 @@ const MAXR = 6000, CELL = 5, RAD = 260;
 
 export interface RockCtx { bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; layer: number }
 
-export function createRocks(scene: THREE.Scene, world: WorldData, ground: { color: THREE.DataArrayTexture; means: number[][] }, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, C: RockCtx) {
+export function createRocks(scene: THREE.Scene, world: WorldData, ground: { color: THREE.DataArrayTexture; means: number[][] }, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: RockCtx) {
   const kinds = [stone(3), stone(17), stone(29)].map((geo, kind) => {
     const inst = new Float32Array(MAXR * 4), inst2 = new Float32Array(MAXR * 4);
     const a1 = new THREE.InstancedBufferAttribute(inst, 4), a2 = new THREE.InstancedBufferAttribute(inst2, 4);
@@ -115,6 +115,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
         const bank = flow > 7 && h - wl < 3 ? 0.35 : 0;
         const p = Math.min(0.9, 0.75 * steep + 0.8 * scree + bank + 0.07 * cluster + 0.25 * R.terrace * steep);
         if ((h2 & 0xFFFF) / 65536 > p) continue;
+        if (!allow(s, z, (h3 >>> 12) / 1048576)) continue;
         const r4 = ((h2 >>> 16) & 0xFFFF) / 65536, r5 = (h3 & 0xFFFF) / 65536;
         const big = r4 > 0.93;
         const size = (big ? 2.5 + 3 * r5 : 0.35 + 1.4 * r5 * r5) * (scree > 0.3 ? 0.8 : 1) * (1 + steep * 0.8);

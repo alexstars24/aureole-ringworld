@@ -299,7 +299,7 @@ export interface TreeCtx {
 }
 
 const MAXT = 24000;
-export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, detailAt: (s: number, z: number) => number, C: TreeCtx) {
+export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: TreeCtx) {
   const fol = foliageTextures();
   const kinds = [conifer(11, 1), conifer(37, 1), conifer(11, 0), broadleaf(23, 1), broadleaf(71, 1), broadleaf(23, 0)].map((geo, kind) => {
     const inst = new Float32Array(MAXT * 4), inst2 = new Float32Array(MAXT * 4);
@@ -375,6 +375,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const h = sampleField(world.height, s, z);
         if (sampleField(world.water, s, z) > h - 0.3 || h < 2) continue;
         if (f < 0.05 && sampleField(world.height, s + 6, z) - h > 3) continue;   // lone trees avoid steep ground
+        if (!allow(s, z, (h3 >>> 20) / 4096)) continue;
         const R = regionAt(s);
         const coldness = R.cold + Math.max(0, (h - 200) / 250);
         const kind = (h3 & 0xFF) / 255 < 0.25 + 0.6 * Math.min(1, coldness) ? 0 : 1;

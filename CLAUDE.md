@@ -37,7 +37,7 @@ The owner said (2026-11-13) that nothing they say is a hard rule: every request 
 - Three.js WebGPU: shadow updates are per light (`light.shadow.autoUpdate/needsUpdate`); a shadow camera needs `updateProjectionMatrix()` after its bounds change; materials with a custom `positionNode` need `receivedShadowPositionNode`; inside a post pass the camera nodes refer to the pass's own camera.
 - Run `npm test` before every commit (a constant change once went untested).
 - On Apple GPUs, timestamp queries per pass overlap; attribute time by the gaps between consecutive pass ends.
-- WGSL: derivatives and implicit-LOD sampling must sit in uniform control flow; `target` is a reserved word; use an own `sstep` because `smoothstep` with reversed edges is undefined on some backends.
+- WGSL: derivatives and implicit-LOD sampling must sit in uniform control flow; `target` and `meta` are reserved words (also as attribute names); use an own `sstep` because `smoothstep` with reversed edges is undefined on some backends.
 - A page opened from disk cannot load neighbouring files; everything the build needs must be inlined.
 - Ridged noise combined with slope-based erosion needs a smooth absolute value, or heights jump along ridge crests.
 - Level-of-detail distance must be the identical expression on CPU and GPU, or neighbouring tiles disagree.
