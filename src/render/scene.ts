@@ -24,7 +24,7 @@ import { sampleField, type WorldData } from '../ring/data.ts';
 import { COMMON, SKY, ATMO } from './skyWgsl.ts';
 import { loadGround, L } from './ground.ts';
 import { forestMap, createTrees, FX, FZ } from './trees.ts';
-import { createSunShadows, NEAR_CASTER } from './shadows.ts';
+import { createSunShadows, NEAR_CASTER, MID_CASTER } from './shadows.ts';
 
 const GRID = 32;              // quads per tile edge
 const MAX_TILES = 1024;
@@ -34,6 +34,8 @@ export interface RingScene {
   renderer: THREE.WebGPURenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
   pipeline: THREE.RenderPipeline;
   trees: () => number;
+  shadows: ReturnType<typeof createSunShadows>;
+  debugShadow(name: 'far' | 'mid' | 'near' | null): void;
   update(phi: number, time: number): void;
   render(): void;
   tiles: number;
@@ -153,11 +155,15 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const tGeom = makeTileGeom();
   const tile = attribute('tile', 'vec4'), gp = attribute('gp', 'vec3');
   const sV = tile.x.add(gp.x.mul(tile.z)), zV = tile.y.add(gp.y.mul(tile.z));
-  const hV = texture(hTex, stripUV(sV, zV)).level(float(0)).r.sub(gp.z.mul(tile.z.mul(0.04).add(3)));
+  const hV0 = texture(hTex, stripUV(sV, zV)).level(float(0)).r;
+  const hV = hV0.sub(gp.z.mul(tile.z.mul(0.04).add(3)));   // skirts hang below tile edges to hide LOD cracks
   const vStrip = varying(vec3(sV, hV, zV), 'vStrip');
 
   const terrainMat = new THREE.MeshStandardNodeMaterial();
   terrainMat.positionNode = bend(sV, hV, zV);
+  // no skirts in the shadow maps: where a tile edge runs along a cliff, its skirt hangs in open
+  // air and prints a long straight shadow
+  (terrainMat as any).castShadowPositionNode = bend(sV, hV0, zV);
   // shadow lookups must use the bent position too (the default path reads the raw geometry)
   (terrainMat as any).receivedShadowPositionNode = varying(bend(sV, hV, zV), 'vWorldT');
   {
@@ -451,7 +457,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   }
 
   // ---- trees ----
-  const trees = createTrees(scene, world, forest, { bend, frame, shadowFn, uSun, uSunE, uTime, layer: NEAR_CASTER });
+  const trees = createTrees(scene, world, forest, { bend, frame, shadowFn, uSun, uSunE, uTime, layers: { near: NEAR_CASTER, far: MID_CASTER } });
 
   // ---- sun; shadows in two layers (whole ring + near the camera), see shadows.ts ----
   const sun = new THREE.DirectionalLight(0xfff1dd, 1);
@@ -516,7 +522,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   };
 
   const rs: RingScene = {
-    renderer, scene, camera, pipeline, tiles: 0, trees: () => trees.count(),
+    renderer, scene, camera, pipeline, tiles: 0, trees: () => trees.count(), shadows: sunShadows,
     update(phi, time) {
       const L = sunDir(phi);
       uSun.value.set(L[0], L[1], L[2]); uPhi.value = phi; uTime.value = time;
@@ -536,6 +542,14 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         const P = [camW.x, camW.y, camW.z], Ls = sunDir(phi);
         uUnderLight.value = 0.15 + 0.85 * sunLit(P, Ls);
       }
+    },
+    /** debug: show a shadow map's depth on screen (name: far | mid | near), or restore with null */
+    debugShadow(name) {
+      if (!name) { pipeline.outputNode = composite.add(bl); pipeline.needsUpdate = true; return; }
+      const L = (sunShadows.layers as any)[name], dt = L.s.map.depthTexture;
+      const dd = texture(dt, screenUV).r;
+      pipeline.outputNode = vec4(fract(dd.mul(200)), dd.mul(2), select(dd.greaterThan(0.0), float(0), float(1)), 1);
+      pipeline.needsUpdate = true;
     },
     render() { if ((rs as any).noPost) renderer.render(scene, camera); else pipeline.render(); },
   };

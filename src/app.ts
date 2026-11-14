@@ -169,7 +169,7 @@ async function boot() {
   world = await loadWorld();
   const tLoad = performance.now() - t0;
   RS = await createScene($('gl') as HTMLCanvasElement, world);
-  (window as any).__dbgRS = RS;
+  (window as any).__dbgRS = RS; (window as any).__dbgWorld = { world, sampleField, sunDir, getPhi: () => phi };
   resize(); addEventListener('resize', resize);
   input();
   $('sub').textContent = 'A ring twenty-four kilometres around, turning in the light of the black hole Erebus. This build shows the world itself: fly with the mouse and W A S D.';

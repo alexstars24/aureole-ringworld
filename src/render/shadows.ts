@@ -9,8 +9,9 @@ import { shadow, uniform, vec4, min, smoothstep, mix, shadowPositionWorld } from
 import { R } from '../ring/const.ts';
 
 const DEPTH = 4 * R + 2000;            // every caster along a ray through the ring
-/** Layer for objects that cast only into the camera-following maps (trees, buildings). */
-export const NEAR_CASTER = 1;
+/** Layers for objects kept out of some maps: detailed casters (near map only) and cheap distant
+ *  ones (near and mid maps). Everything on layer 0 casts into all three. */
+export const NEAR_CASTER = 1, MID_CASTER = 3;
 
 class Caster extends THREE.Object3D {
   target = new THREE.Object3D();
@@ -18,20 +19,25 @@ class Caster extends THREE.Object3D {
 type Layer = { l: Caster; s: THREE.LightShadow; half: number; size: number };
 
 class RingShadowNode extends THREE.ShadowBaseNode {
+  private out: any = null;
   constructor(light: THREE.DirectionalLight, private layers: Layer[]) { super(light); }
-  updateBefore() { /* the maps are scheduled by createSunShadows().update */ }
+  updateBefore() { return undefined; /* the maps are scheduled by createSunShadows().update */ }
   setup() {
+    // Built once and shared by every material: each shadow() node owns its own map, and the
+    // refresh flag lives on the shared LightShadow, so per-material copies would leave all
+    // but the first stale.
+    if (this.out) return this.out;
     // start from the whole-ring map; each finer map replaces it inside its own square,
     // fading over the last 12% of the square
     let out: any = shadow(this.layers[0].l as any, this.layers[0].s as any);
     for (const L of this.layers.slice(1)) {
-      const sh: any = shadow(L.l as any, L.s as any), ls = L.s;
-      const uM: any = uniform(ls.matrix);   // the same Matrix4 object, refreshed with the map
+      const sh: any = shadow(L.l as any, L.s as any);
+      const uM: any = uniform(L.s.matrix);   // the same Matrix4 object, refreshed with the map
       const c = uM.mul(vec4(shadowPositionWorld as any, 1)).xyz;
       const edge = min(min(c.x, c.x.oneMinus()), min(c.y, c.y.oneMinus()));
       out = mix(out, sh, smoothstep(0.0, 0.12, edge));
     }
-    return out;
+    return (this.out = out);
   }
 }
 
@@ -56,7 +62,8 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
   // trees and buildings stay out of the whole-ring map: its texels, stretched by a low sun,
   // would print them as long blocks. (Layer 2 is set only so Three keeps this mask.)
   far.s.camera.layers.mask = 1 | (1 << 2);
-  camera.layers.enable(NEAR_CASTER);
+  mid.s.camera.layers.mask = 1 | (1 << MID_CASTER);
+  camera.layers.enable(NEAR_CASTER); camera.layers.enable(MID_CASTER);
   sun.castShadow = true;
   (sun.shadow as any).shadowNode = new RingShadowNode(sun, [far, mid, near]);
 
@@ -73,8 +80,9 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
       far.l.position.copy(L).multiplyScalar(2 * R); far.l.target.position.set(0, 0, 0);
       ez.copy(L); ex.crossVectors(up, ez).normalize(); ey.crossVectors(ez, ex);
       // the sun turns 0.004 degrees a frame at normal speed: refresh in turn, one map a frame;
-      // all of them at once when time runs fast or jumps, so shadows never stutter
-      const turned = L.distanceTo(lastL) > 2e-4;
+      // all of them every frame when time runs fast or jumps (0.06 degrees since the last
+      // full refresh), so shadows never stutter
+      const turned = L.distanceTo(lastL) > 1e-3;
       const slot = frame++ % 4;
       if (turned || slot === 0) far.s.needsUpdate = true;
       for (const F of follow) {
@@ -89,7 +97,8 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
         }
       }
       for (const o of [far.l, far.l.target, mid.l, mid.l.target, near.l, near.l.target]) o.updateMatrixWorld();
-      if (turned || slot === 0) lastL.copy(L);
+      if (turned) lastL.copy(L);
     },
+    layers: { far, mid, near },
   };
 }
