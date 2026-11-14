@@ -1,6 +1,11 @@
 # Milestone log
 
-Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
+Newest first.
+
+## 2026-11-13 · Direction change
+
+The owner redirected the game: a 24 km ring that is one playable world, a character instead of a free camera, flight gained early, realistic landscape and light, stylized characters, very little combat. The plan was rewritten (`docs/V2_PLAN.md`). Milestone 1 below remains useful for its tools, the sky shader and the measurements; its 10 240 km world is retired. v1 was removed from the folder (in git history).
+ Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
 Machine: MacBook Air, Apple M4 (8-core GPU), 16 GB, display 2560 × 1664. Frame times are GPU time from timestamp queries in headless Chrome on the real GPU, measured at the 12 standard vantage points (`tools/perf.mjs`). The Air has no fan, so long runs throttle; treat differences under about 15% as noise.
 
