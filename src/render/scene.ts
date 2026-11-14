@@ -5,12 +5,12 @@ import {
   Fn, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
   normalize, dot, length, abs, select, transformNormalToView, wgslFn, wgsl, pass, screenUV, getViewPosition,
   cameraPosition, positionWorldDirection, reflectVector, normalWorld as normalWorldGeo,
-  mx_noise_float, smoothstep, fract, pow, int, instanceIndex, hash, step, positionGeometry,
+  mx_noise_float, smoothstep, fract, pow, int, instanceIndex, hash, step, positionGeometry, If, dFdx, dFdy,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { R, HW, CIRC, DX, NX, NZ, WALL_H, WALL_T, sunDir } from '../ring/const.ts';
 import { regionAt } from '../ring/regions.ts';
-import { fbm } from '../ring/noise.ts';
+import { fbm, hash as ihash } from '../ring/noise.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { COMMON, SKY, ATMO } from './skyWgsl.ts';
 import { loadGround, L } from './ground.ts';
@@ -36,7 +36,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  let frameNo = 0;
+  let frameNo = 0, lastPhi = 1e9;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 20000);
 
@@ -65,6 +65,38 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const { color: gC, normal: gN, means: gMean } = await loadGround();
   const forest = forestMap(world);
   const forTex = tex(forest, FX, FZ, THREE.RedFormat, THREE.UnsignedByteType);
+  // slope (dh/ds, dh/dz) per texel, as half floats
+  const gradData = new Uint16Array(NX * NZ * 2);
+  for (let y = 0; y < NZ; y++) for (let x = 0; x < NX; x++) {
+    const i = y * NX + x, H = world.height;
+    const gxv = (H[y * NX + (x + 1) % NX] - H[y * NX + (x + NX - 1) % NX]) / (2 * DX);
+    const gzv = (H[Math.min(NZ - 1, y + 1) * NX + x] - H[Math.max(0, y - 1) * NX + x]) / ((Math.min(NZ - 1, y + 1) - Math.max(0, y - 1)) * DX);
+    gradData[i * 2] = THREE.DataUtils.toHalfFloat(gxv); gradData[i * 2 + 1] = THREE.DataUtils.toHalfFloat(gzv);
+  }
+  const gradTex = tex(gradData as any, NX, NZ, THREE.RGFormat, THREE.HalfFloatType);
+  // drainage and forest density in one texture
+  const packData = new Uint8Array(NX * NZ * 2);
+  for (let y = 0; y < NZ; y++) for (let x = 0; x < NX; x++) {
+    const i = y * NX + x;
+    packData[i * 2] = world.flow[i];
+    const fx = Math.min(FX - 1, Math.floor(x / 4)), fy = Math.min(FZ - 1, Math.floor(y / 4));
+    packData[i * 2 + 1] = forest[fy * FX + fx];
+  }
+  const packTex = tex(packData, NX, NZ, THREE.RGFormat, THREE.UnsignedByteType);
+  // tileable noise, four independent channels
+  const NS = 256, noiseData = new Uint8Array(NS * NS * 4);
+  const vnoise = (x: number, y: number, p: number, seed: number) => {   // value noise, period p in both axes
+    const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    const v = (a: number, b: number) => ihash(((a % p) + p) % p, ((b % p) + p) % p, seed) / 4294967295 * 2 - 1;
+    return (v(ix, iy) * (1 - ux) + v(ix + 1, iy) * ux) * (1 - uy) + (v(ix, iy + 1) * (1 - ux) + v(ix + 1, iy + 1) * ux) * uy;
+  };
+  for (let y = 0; y < NS; y++) for (let x = 0; x < NS; x++) for (let c = 0; c < 4; c++) {
+    let v = 0, amp = 0.6, cells = 8;
+    for (let o = 0; o < 3; o++) { v += amp * vnoise(x / NS * cells, y / NS * cells, cells, 900 + c * 17 + o); amp *= 0.5; cells *= 2; }
+    noiseData[(y * NS + x) * 4 + c] = Math.max(0, Math.min(255, Math.round((v * 0.6 + 0.5) * 255)));
+  }
+  const noiseTex = tex(noiseData, NS, NS, THREE.RGBAFormat, THREE.UnsignedByteType);
+  noiseTex.wrapT = THREE.RepeatWrapping;
 
   // ---- WGSL helpers ----
   const common = wgsl(COMMON);
@@ -118,80 +150,88 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // shadow lookups must use the bent position too (the default path reads the raw geometry)
   (terrainMat as any).receivedShadowPositionNode = varying(bend(sV, hV, zV), 'vWorldT');
   {
+    // Cost-conscious terrain shading: slope, drainage, forest and noise come from precomputed
+    // textures (one sample each), and material layers with no weight here are not sampled at all.
     const s = vStrip.x, h = vStrip.y, z = vStrip.z;
-    const e = DX * 1.0;
-    const hs0 = texture(hTex, stripUV(s.sub(e), z)).r, hs1 = texture(hTex, stripUV(s.add(e), z)).r;
-    const hz0 = texture(hTex, stripUV(s, z.sub(e))).r, hz1 = texture(hTex, stripUV(s, z.add(e))).r;
-    const gx = hs1.sub(hs0).div(2 * e), gz = hz1.sub(hz0).div(2 * e);
+    const uvS = stripUV(s, z);
+    const gr = texture(gradTex, uvS), gx = gr.r, gz = gr.g;
     const slope = length(vec2(gx, gz));
     const pN = vec2(s, z);
     const dist = length(positionWorld.sub(cameraPosition));
-    const rg = texture(rTex, stripUV(s, z));
+    const rg = texture(rTex, uvS);
     const arid = rg.r, cold = rg.g, terr = rg.b;
-    const flow = texture(fTex, stripUV(s, z)).r.mul(255 / 12);          // log2 of drainage cells
+    const pk = texture(packTex, uvS);
+    const flow = pk.r.mul(255 / 12);                                    // log2 of drainage cells
     const wet = smoothstep(4.0, 11.0, flow);
-    const n1 = mx_noise_float(pN.mul(0.013)), n2 = mx_noise_float(pN.mul(0.07)), n3 = mx_noise_float(pN.mul(0.45));
+    const nz4 = (q: any) => texture(noiseTex, q).mul(2).sub(1).mul(1.4);
+    const n1 = nz4(pN.mul(0.013 / 8)).r, n2 = nz4(pN.mul(0.07 / 8)).g, n3 = nz4(pN.mul(0.45 / 8)).b;
     const vari = n1.mul(0.5).add(n2.mul(0.3)).add(n3.mul(0.2));
-    // ---- photographed materials: two scales, the second rotated, hide the repetition ----
-    const rot = (q: any) => vec2(q.x.mul(0.8).sub(q.y.mul(0.6)), q.x.mul(0.6).add(q.y.mul(0.8)));
-    // photographs are stored sRGB-encoded; decode to linear here (data textures are not converted)
+    // derivatives in uniform control flow, for sampling inside branches
+    const dq = vec4(dFdx(pN), dFdy(pN));
+    const qZH = vec2(z, h), qSH = vec2(s, h);
+    const dZH = vec4(dFdx(qZH), dFdy(qZH)), dSH = vec4(dFdx(qSH), dFdy(qSH));
     const lin = (c: any) => pow(c, vec3(2.2));
-    // detail only: each photograph divided by its mean colour; the albedo is set per biome below
-    const colOf = (k: number, q: any, scale: number) => lin(texture(gC, q.div(scale)).depth(int(k)).rgb).mul(0.62)
-      .add(lin(texture(gC, rot(q).div(scale * 3.3).add(0.37)).depth(int(k)).rgb).mul(0.38))
-      .div(vec3(gMean[k][0], gMean[k][1], gMean[k][2]));
-    // far away a photograph only repeats; let its detail fade out with distance
+    const rot = (q: any) => vec2(q.x.mul(0.8).sub(q.y.mul(0.6)), q.x.mul(0.6).add(q.y.mul(0.8)));
+    const smp = (t: any, k: number, q: any, d: any, scale: number) => texture(t, q.div(scale)).depth(int(k)).grad(d.xy.div(scale), d.zw.div(scale));
     const farFade = smoothstep(450.0, 120.0, dist);
     const detail = (c: any, amount: number) => mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.35).sub(1).mul(farFade.mul(amount)).add(1);
-    const nrmOf = (k: number, q: any, scale: number) => texture(gN, q.div(scale)).depth(int(k)).xyz.mul(2).sub(1);
-    // terrain shape and the region decide the weights
+    // detail only: each photograph divided by its mean colour; the albedo is set per biome
+    const col1 = (k: number, q: any, d: any, scale: number) => lin(smp(gC, k, q, d, scale).rgb).div(vec3(gMean[k][0], gMean[k][1], gMean[k][2]));
+    const nrm1 = (k: number, q: any, d: any, scale: number) => smp(gN, k, q, d, scale).xyz.mul(2).sub(1);
+    // weights
     const rockW = smoothstep(0.5, 0.9, slope.add(vari.mul(0.18)));
     const snowLine = float(400).sub(cold.mul(150)).add(n1.mul(30));
     const snowW = smoothstep(snowLine, snowLine.add(25), h).mul(smoothstep(1.3, 0.9, slope));
     const shoreW = smoothstep(2.5, 0.6, h.add(n3.mul(0.6))).mul(float(1).sub(smoothstep(0.5, 0.9, slope)));
-    const woodW = smoothstep(0.08, 0.5, texture(forTex, stripUV(s, z)).r);   // forest floor where the trees stand
+    const woodW = smoothstep(0.08, 0.5, pk.g).mul(0.85);
     const dryW = smoothstep(0.45, 0.8, arid.add(vari.mul(0.3)).sub(wet.mul(0.5)));
-    const gravelW = max(terr, smoothstep(0.75, 0.95, arid)).mul(smoothstep(0.15, 0.45, slope.add(n2.mul(0.3))));
-    // colours, tinted per biome so one photograph serves several landscapes
-    // calibrated linear albedos (measured ground values), modulated by the photographs' detail
-    const grassAlb = mix(mix(vec3(0.085, 0.115, 0.035), vec3(0.045, 0.090, 0.022), wet.add(n2.mul(0.4)).clamp(0, 1)), vec3(0.24, 0.19, 0.09), arid.mul(0.85).add(n2.mul(0.2)).clamp(0, 1));
-    const cGrass = grassAlb.mul(detail(colOf(L.grass, pN, 4.0), 1.3));
-    const cForest = vec3(0.055, 0.05, 0.028).mul(detail(colOf(L.forest, pN, 3.0), 1.2));
-    const cSand = vec3(0.42, 0.37, 0.27).mul(detail(colOf(L.sand, pN, 3.0), 1.0));
-    const cSnow = vec3(0.78, 0.81, 0.86).mul(detail(colOf(L.snow, pN, 5.0), 0.6));
-    const cGravel = vec3(0.24, 0.14, 0.09).mul(detail(colOf(L.gravel, pN, 2.5), 1.2));
-    const cDry = vec3(0.34, 0.28, 0.20).mul(detail(colOf(L.dry, pN, 4.0), 1.1));
-    // rock: triplanar, grey in temperate country, red and banded in the canyons
+    const gravelW = max(terr, smoothstep(0.75, 0.95, arid)).mul(smoothstep(0.15, 0.45, slope.add(n2.mul(0.3)))).mul(0.8);
     const nMacro = normalize(vec3(gx.negate(), 1, gz.negate()));
-    const tw = vec3(pow(abs(nMacro.x), 4), pow(abs(nMacro.y), 4), pow(abs(nMacro.z), 4)); const tws = tw.x.add(tw.y).add(tw.z);
-    const qSide1 = vec2(z, h), qSide2 = vec2(s, h);
-    const rockRaw = colOf(L.rock, qSide1, 8.0).mul(tw.x).add(colOf(L.rock, pN, 8.0).mul(tw.y)).add(colOf(L.rock, qSide2, 8.0).mul(tw.z)).div(tws);
+    const sideW = smoothstep(0.55, 0.85, float(1).sub(abs(nMacro.y)));
+    const useZH = abs(nMacro.x).greaterThan(abs(nMacro.z));
     const band = sin(h.mul(0.9).add(n2.mul(6))).mul(0.12).add(1);
-    const rockD = detail(rockRaw, 1.4);
-    const cRock = mix(vec3(0.17, 0.165, 0.155), vec3(0.34, 0.17, 0.09).mul(band), max(arid.sub(0.3).mul(1.4), terr).clamp(0, 1)).mul(rockD);
-    let alb: any = cGrass;
-    alb = mix(alb, cDry, dryW);
-    alb = mix(alb, cForest, woodW.mul(0.85));
-    alb = mix(alb, cGravel, gravelW.mul(0.8));
-    alb = mix(alb, cRock, rockW);
-    alb = mix(alb, cSand, shoreW);
-    alb = mix(alb, alb.mul(0.55), smoothstep(10.0, 13.0, flow).mul(0.5));     // damp river banks
-    alb = mix(alb, cSnow, snowW);
-    alb = alb.mul(vari.mul(0.28).add(1));
-    terrainMat.colorNode = alb;
-    // ---- normals: the material relief laid over the landform ----
-    const mix2 = (a: any, b: any, t: any) => mix(a, b, t);
-    let nd: any = nrmOf(L.grass, pN, 4.0);
-    nd = mix2(nd, nrmOf(L.dry, pN, 4.0), dryW);
-    nd = mix2(nd, nrmOf(L.forest, pN, 3.0), woodW.mul(0.85));
-    nd = mix2(nd, nrmOf(L.gravel, pN, 2.5), gravelW.mul(0.8));
-    const ndRock = nrmOf(L.rock, qSide1, 8.0).mul(tw.x).add(nrmOf(L.rock, pN, 8.0).mul(tw.y)).add(nrmOf(L.rock, qSide2, 8.0).mul(tw.z)).div(tws);
-    nd = mix2(nd, ndRock, rockW);
-    nd = mix2(nd, nrmOf(L.sand, pN, 3.0), shoreW);
-    nd = mix2(nd, nrmOf(L.snow, pN, 5.0), snowW);
+    const ON = 0.01;
+    const albedo = Fn(() => {
+      const grassAlb = mix(mix(vec3(0.085, 0.115, 0.035), vec3(0.045, 0.090, 0.022), wet.add(n2.mul(0.4)).clamp(0, 1)), vec3(0.24, 0.19, 0.09), arid.mul(0.85).add(n2.mul(0.2)).clamp(0, 1));
+      const g0 = col1(L.grass, pN, dq, 4.0).toVar();
+      If(farFade.greaterThan(ON), () => { g0.assign(mix(g0, col1(L.grass, rot(pN).add(0.37), vec4(rot(dq.xy), rot(dq.zw)), 13.2), 0.38)); });
+      const alb = grassAlb.mul(detail(g0, 1.3)).toVar();
+      If(dryW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.34, 0.28, 0.20).mul(detail(col1(L.dry, pN, dq, 4.0), 1.1)), dryW)); });
+      If(woodW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.055, 0.05, 0.028).mul(detail(col1(L.forest, pN, dq, 3.0), 1.2)), woodW)); });
+      If(gravelW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.24, 0.14, 0.09).mul(detail(col1(L.gravel, pN, dq, 2.5), 1.2)), gravelW)); });
+      If(rockW.greaterThan(ON), () => {
+        // top projection blended with the dominant side projection (two samples, not three)
+        const side = select(useZH, col1(L.rock, qZH, dZH, 8.0), col1(L.rock, qSH, dSH, 8.0));
+        const raw = mix(col1(L.rock, pN, dq, 8.0), side, sideW);
+        const cRock = mix(vec3(0.17, 0.165, 0.155), vec3(0.34, 0.17, 0.09).mul(band), max(arid.sub(0.3).mul(1.4), terr).clamp(0, 1)).mul(detail(raw, 1.4));
+        alb.assign(mix(alb, cRock, rockW));
+      });
+      If(shoreW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.42, 0.37, 0.27).mul(detail(col1(L.sand, pN, dq, 3.0), 1.0)), shoreW)); });
+      alb.assign(mix(alb, alb.mul(0.55), smoothstep(10.0, 13.0, flow).mul(0.5)));
+      If(snowW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.78, 0.81, 0.86).mul(detail(col1(L.snow, pN, dq, 5.0), 0.6)), snowW)); });
+      return alb.mul(vari.mul(0.28).add(1));
+    })();
     const kd = smoothstep(700.0, 40.0, dist).mul(1.1);
-    const mid = vec2(mx_noise_float(pN.mul(0.12)), mx_noise_float(pN.mul(0.12).add(17.3))).mul(0.12);   // relief between 4 m and the photos
-    const nS = normalize(vec3(gx.negate().add(nd.x.div(nd.z.max(0.2)).mul(kd)).add(mid.x), 1, gz.negate().add(nd.y.div(nd.z.max(0.2)).mul(kd)).add(mid.y)));
+    const detailNormal = Fn(() => {
+      const nd = vec3(0, 0, 1).toVar();
+      If(kd.greaterThan(ON), () => {
+        nd.assign(nrm1(L.grass, pN, dq, 4.0));
+        If(dryW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.dry, pN, dq, 4.0), dryW)); });
+        If(woodW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.forest, pN, dq, 3.0), woodW)); });
+        If(gravelW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.gravel, pN, dq, 2.5), gravelW)); });
+        If(rockW.greaterThan(ON), () => {
+          const side = select(useZH, nrm1(L.rock, qZH, dZH, 8.0), nrm1(L.rock, qSH, dSH, 8.0));
+          nd.assign(mix(nd, mix(nrm1(L.rock, pN, dq, 8.0), side, sideW), rockW));
+        });
+        If(shoreW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.sand, pN, dq, 3.0), shoreW)); });
+        If(snowW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.snow, pN, dq, 5.0), snowW)); });
+      });
+      return nd;
+    })();
+    const alb = albedo;
+    terrainMat.colorNode = alb;
+    const midN = nz4(pN.mul(0.12 / 8)).a.mul(0.12);
+    const nS = normalize(vec3(gx.negate().add(detailNormal.x.div(detailNormal.z.max(0.2)).mul(kd)).add(midN), 1, gz.negate().add(detailNormal.y.div(detailNormal.z.max(0.2)).mul(kd)).sub(midN)));
     const fr = frame(s);
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
     terrainMat.normalNode = transformNormalToView(nW);
@@ -470,7 +510,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       sun.position.set(L[0] * 2 * R, L[1] * 2 * R, L[2] * 2 * R); sun.target.position.set(0, 0, 0);
       sun.intensity = 1.0 * uSunE.value / 5 * 3.2;
       rs.tiles = selectTiles();
-      sun.shadow.needsUpdate = frameNo++ % 8 === 0;   // the sun moves slowly: refresh the shadow map every 8 frames
+      // the sun moves slowly: refresh the shadow map every 8 frames, or at once after a jump in time
+      if (frameNo++ % 8 === 0 || Math.abs(phi - lastPhi) > 0.002) sun.shadow.needsUpdate = true;
+      lastPhi = phi;
       { const th = Math.atan2(camW.x, -camW.y), sCam = ((th * R) % CIRC + CIRC) % CIRC; uGrassCell.value.set(Math.round(sCam / GSP), Math.round(camW.z / GSP)); trees.update(sCam, camW.z); const agl = (R - Math.hypot(camW.x, camW.y)) - sampleField(world.height, sCam, camW.z); uGrassFade.value = 1 - THREE.MathUtils.smoothstep(agl, 60, 160); grassMesh.visible = uGrassFade.value > 0.001; }
       uInvProj.value.copy(camera.projectionMatrixInverse); uCamWorld.value.copy(camera.matrixWorld); uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
     },

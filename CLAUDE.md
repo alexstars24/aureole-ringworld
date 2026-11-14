@@ -20,18 +20,22 @@ The owner said (2026-11-13) that nothing they say is a hard rule: every request 
 - Replies to the owner in Chinese when they write Chinese, with English technical terms in parentheses. Code, comments, docs, commit messages and in-game text in English.
 - Lead with the conclusion; say plainly what is untested.
 - Interface: serif type (the owner's Anthropic Serif, `src/claude-serif.woff2`; Georgia for titles but never for digits); dark `#141413` or ivory `#F0EEE6` backgrounds; Claude orange `#D97757` as the single accent; hairline rules; no rounded cards, pills, gradients or icon decoration.
-- After visual changes, capture the standard views (`tools/shots.mjs`) and compare before and after. After performance-relevant changes, record frame time on the owner's machine (`tools/perf.mjs`).
+- After visual changes, capture the standard views (`tools/shots.mjs`) and compare before and after. After performance-relevant changes, record frame rate in the real game loop (`tools/fps.mjs`; `tools/cost.mjs` switches scene parts off one at a time).
 - Downloading assets needs the owner's go-ahead per batch; record each in `ASSETS.md`.
 - Commit small and often. Old versions live in git history, not in the folder.
 
 ## Build and tools
 
 - `npm run dev` for development (http://localhost:5173). `npm run build` writes one self-contained `dist/index.html` and copies it to `Ringworld.html` (both git-ignored); it runs when opened from disk.
-- `tools/` drives the installed Google Chrome, which gets the real Apple GPU even headless: `shots.mjs` (captures), `perf.mjs` (GPU time per view), `filecheck.mjs` (opens the build from disk and plays).
+- `tools/` drives the installed Google Chrome, which gets the real Apple GPU even headless: `shots.mjs` (captures), `fps.mjs` (frame rate per view in the real loop at the owner's display density), `cost.mjs` (cost of each scene part), `filecheck.mjs` (opens the build from disk and plays). Headless and a visible window measured the same.
 - Owner's machine: MacBook Air M4, 16 GB, 2560 × 1664, no fan (long runs throttle).
 
 ## Lessons that cost time
 
+- Measure performance only in the real requestAnimationFrame loop. Three.js renders a scene pass at most once per animation frame, so calling render() many times in one task measures only post-processing; waiting for the GPU after every frame measures latency and low GPU clocks instead.
+- Three.js data textures are not sRGB-decoded; decode photographs in the shader.
+- Three.js WebGPU: shadow updates are per light (`light.shadow.autoUpdate/needsUpdate`); a shadow camera needs `updateProjectionMatrix()` after its bounds change; materials with a custom `positionNode` need `receivedShadowPositionNode`; inside a post pass the camera nodes refer to the pass's own camera.
+- Run `npm test` before every commit (a constant change once went untested).
 - On Apple GPUs, timestamp queries per pass overlap; attribute time by the gaps between consecutive pass ends.
 - WGSL: derivatives and implicit-LOD sampling must sit in uniform control flow; `target` is a reserved word; use an own `sstep` because `smoothstep` with reversed edges is undefined on some backends.
 - A page opened from disk cannot load neighbouring files; everything the build needs must be inlined.

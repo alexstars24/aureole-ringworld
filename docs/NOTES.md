@@ -2,6 +2,19 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-13 · Performance pass
+
+**Measurement first.** The earlier numbers were wrong in both directions. Waiting for the GPU after every frame measured latency and an idle-clocked GPU (40-50 ms); submitting 60 frames back to back measured only post-processing, because Three.js renders a scene pass at most once per animation frame (4-5 ms). The only valid measure is the real requestAnimationFrame loop: `tools/fps.mjs` runs it at the owner's display density (2x) and counts frames per view; headless and a visible Chrome window gave the same numbers. `tools/cost.mjs` switches scene parts off one at a time in that loop.
+
+**Where the time went.** Switching the terrain off saved about 20 ms in both slow views; everything else was within noise. The terrain shader took about 30 texture samples and five procedural noise evaluations per pixel.
+
+**Changes.**
+- Terrain: slope from a precomputed half-float texture (1 sample instead of 4), drainage and forest packed into one texture, noise from a tileable 256 px texture instead of procedural Perlin noise, material layers sampled only where their weight is above 1% (`If` branches with explicit gradients), rock from the top and the dominant side projection only (2 samples instead of 3), the anti-tiling second sample only near the camera. Visually unchanged (before/after compared).
+- Shadow map refreshed every 8 frames, and at once after a jump in time of day (a stale map had darkened captures).
+- Dynamic resolution: render scale between 50% and 90% of native, following the frame rate.
+
+**Result, real loop, 1920 × 1248 fixed (75% of native):** median 28 → 50 fps; worst view 21 → 37 fps. With dynamic resolution every view runs at 55-60 fps (settling near 67% of native when the machine is warm). Now no single part costs more than about 3 ms; tree impostors and a grass compute pass are the next savings, worth doing before towns add their load.
+
 ## 2026-11-13 · Milestone C, part 1: ground, grass, trees
 
 - **Ground materials**: seven photographed CC0 sets from Poly Haven (grass, forest floor, rock, sand, snow, red gravel, cracked dry earth; `ASSETS.md`), 1.7 MB after re-encoding (`tools/bake/ground.ts`). Each photograph is divided by its mean colour so it supplies only detail; the albedo is set per biome from measured ground values. Two scales per sample (the second rotated) against visible repetition; triplanar rock on steep ground; detail fades beyond about 120-450 m, where a photograph only repeats; normal maps laid over the landform.
@@ -11,7 +24,7 @@ Newest first. Each entry: what changed, how it was verified, frame times on the 
 
 Bugs found by looking: data textures are not sRGB-decoded by Three.js (the whole land turned straw-yellow); a forgotten distance fade made the grass vanish on high ground; texture repetition at distance drew hatching; non-indexed icospheres made each broadleaf 6 000 vertices.
 
-**Performance regressed**: the whole set of views now runs at roughly twice the frame time of milestone A (median around 40-50 ms at 1920 × 1248 in a warm machine). Hiding objects one at a time attributes roughly 15 ms to terrain shading (about 30 texture samples per pixel), 9 ms to trees, 4 ms to grass, plus a fixed part. Finer measurements were dominated by the Air's thermal state (the same configuration measured 3 ms and 10 ms within one run). Next step: a careful performance pass with cool-downs and alternating A/B runs; candidate fixes are fewer terrain samples (dominant-layer blending), tree impostors beyond about 250 m, per-instance grass data computed once in a compute pass, and the air pass at half resolution.
+**Performance regressed** (measured then with a flawed method; see the performance pass above for the corrected numbers and the fix).
 
 Still weak: conifers up close are still too geometric; broadleaf crowns are smooth blobs without leaf texture; no undergrowth, rocks or boulders; no clouds; towns, huts and roads not started.
 

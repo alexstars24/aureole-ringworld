@@ -13,9 +13,12 @@ What the owner would like (suggestions, weighed with judgement):
 - **Landscape and light are realistic and visually striking.** Characters may be stylized.
 - Varied landscapes, water you can swim in, **towns with residents**.
 - **Combat: very little**, but some.
-- **Not only wild land**: some places stay wild; elsewhere single huts, farmsteads, a lighthouse, waystations along roads and rivers, and the towns.
+- **Lived-in land** (owner, 2026-11-13: more human traces than wild land): towns, farmland and orchards around them, roads and bridges, single huts, farmsteads, mills, a lighthouse, waystations, and buildings with meaning (old observatories, shrines, the ring's machinery breaking the surface, ruins of the builders). Some places stay wild.
 - **Vehicles** for travel besides flight: ground vehicles and air vehicles.
 - Sound matters as much as the picture.
+- **Never stranded in the wild** (owner, 2026-11-13): from anywhere, something worth reaching lies within a minute or two (an outpost, a hut, a ruin, a puzzle, a piece of the ring's machinery), every region has a town, and landmark megastructures are always in sight to steer by. The ring itself is the largest of them.
+- **The player changes the world**: repairing and building (bridges, pumps, lighthouses, a camp that grows into a base), with repairs that visibly and permanently change a region.
+- **Inventive, not routine** play: mechanics that only a ring world allows (see section 4, to be designed with the owner).
 
 ## 2. The world
 

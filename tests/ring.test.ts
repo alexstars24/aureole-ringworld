@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { CIRC, R, NX, NZ, stripToWorld, sunDir, skyFor } from '../src/ring/const';
+import { CIRC, R, NX, NZ, SUN_TILT, stripToWorld, sunDir, skyFor } from '../src/ring/const';
 import { regionAt, regionBlend, REGIONS } from '../src/ring/regions';
 
 describe('ring geometry', () => {
@@ -19,7 +19,7 @@ describe('ring geometry', () => {
   it('puts the light at its highest at local noon', () => {
     for (const s of [0, 5000, 17000]) {
       const L = sunDir(skyFor(s, 0)), th = s / R, up = [-Math.sin(th), Math.cos(th), 0];
-      expect(L[0] * up[0] + L[1] * up[1]).toBeCloseTo(Math.cos(25 * Math.PI / 180), 6);
+      expect(L[0] * up[0] + L[1] * up[1]).toBeCloseTo(Math.cos(SUN_TILT), 6);
     }
   });
 });

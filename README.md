@@ -18,7 +18,7 @@ Everything else in this folder is source code, tools or documentation.
 | `src/assets/world.bin` | The baked world (built by `npm run bake`, not in git) |
 | `index.html` | Source page: the skeleton the build fills with code. Opening it directly shows nothing; it works only through `npm run dev`. |
 | `tests/` | Automatic checks (the world must not change by accident) |
-| `tools/` | `bake/world.ts` builds the world; `shots.mjs`, `perf.mjs`, `filecheck.mjs` drive Chrome on the real GPU |
+| `tools/` | `bake/world.ts` builds the world, `bake/ground.ts` the ground textures; `shots.mjs`, `fps.mjs`, `cost.mjs`, `filecheck.mjs` drive Chrome on the real GPU |
 | `docs/V2_PLAN.md` | The plan for version 2 |
 | `docs/NOTES.md` | Milestone log: what was done, measured frame times, what is still weak |
 | `captures/` | Screenshots from the tools (not in git) |
@@ -32,7 +32,8 @@ npm run dev          # http://localhost:5173 with live reload
 npm test             # automatic checks
 npm run build        # writes Ringworld.html
 node tools/shots.mjs a6           # the standard views -> captures/a6/montage.jpg
-node tools/perf.mjs w=1920 h=1248  # frame time per view
+node tools/fps.mjs                # frame rate per view in the real game loop
+node tools/cost.mjs               # what each scene part costs
 ```
 
 The tools need the dev server running and use the installed Google Chrome, which gets the real GPU even headless.

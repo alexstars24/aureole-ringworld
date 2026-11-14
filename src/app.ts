@@ -58,7 +58,7 @@ function hud(dt: number) {
   const d = ((phi - skyFor(cam.s, 0)) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;   // 0 at local noon
   const hour = ((12 + d / (2 * Math.PI) * 24) % 24 + 24) % 24, hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
   $('clock').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + (timeRate !== 1 ? ' · ×' + timeRate : '');
-  $('perf').textContent = `${RS.tiles} tiles · ${RS.trees()} trees · ${fps.toFixed(0)} fps`;
+  $('perf').textContent = `${fps.toFixed(0)} fps · ${Math.round(renderScale * 100)}% resolution`;
 }
 let hudAcc = 0, fps = 60;
 
@@ -72,16 +72,22 @@ function updateExposure(dt: number, instant = false) {
 }
 
 let last = 0;
+let frameCount = 0;
 function frame(now: number) {
   requestAnimationFrame(frame);
+  frameCount++;
   const dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now;
   fps += (1 / dt - fps) * 0.05;
   simTime += dt;
   phi += dt * 2 * Math.PI / DAY_LENGTH * timeRate;
+  const tj = performance.now();
+  adaptResolution(dt);
   fly(dt);
   render(dt);
   hud(dt);
+  jsAcc += performance.now() - tj;
 }
+let jsAcc = 0;
 function render(dt: number) {
   placeCamera();
   RS.update(phi, simTime);
@@ -89,9 +95,25 @@ function render(dt: number) {
   RS.render();
 }
 
+// dynamic resolution: the render scale follows the frame rate, so a warm, throttled
+// MacBook Air keeps its smoothness and a cool one gets the sharper picture
+let renderScale = 0.75, perfT = 0, perfFrames = 0, atCap = 0;
+function adaptResolution(dt: number) {
+  if ((window as any).__noAdapt) return;
+  perfT += dt; perfFrames++;
+  if (perfT < 1.0) return;
+  const fpsNow = perfFrames / perfT; perfT = 0; perfFrames = 0;
+  let next = renderScale;
+  if (fpsNow < 50) next = renderScale * 0.88;
+  else if (fpsNow < 56) next = renderScale * 0.95;
+  else if (++atCap >= 3) { next = renderScale * 1.05; atCap = 0; }
+  if (fpsNow < 56) atCap = 0;
+  next = Math.min(0.9, Math.max(0.5, next));
+  if (Math.abs(next - renderScale) > 0.01) { renderScale = next; resize(); }
+}
 function resize() {
   const c = $('gl') as HTMLCanvasElement;
-  RS.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * 0.75);
+  RS.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * renderScale);
   RS.renderer.setSize(innerWidth, innerHeight, false);
   RS.camera.aspect = innerWidth / innerHeight; RS.camera.updateProjectionMatrix();
   void c;
@@ -131,7 +153,7 @@ async function boot() {
   $('begin').addEventListener('click', () => { document.body.classList.add('playing'); ($('gl') as HTMLCanvasElement).requestPointerLock(); });
   // debug hooks for tools/shots.mjs and tools/perf.mjs
   (window as any).__dbg = {
-    ready: true, tLoad, world, RS, cam,
+    ready: true, tLoad, world, RS, cam, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
     /** s along the ring, z across, height above ground, yaw/pitch in degrees */
     setView(s: number, z: number, agl: number, yawDeg: number, pitchDeg: number) { cam.s = wrap(s); cam.z = z; cam.h = ground(cam.s, z) + agl; cam.yaw = yawDeg * Math.PI / 180; cam.pitch = pitchDeg * Math.PI / 180; },
     setSky(p: number) { phi = p; override = null; }, skyFor, ground,
@@ -145,17 +167,6 @@ async function boot() {
     },
     /** a camera outside the strip frame (world coordinates) */
     setWorldCam(pos: number[], tgt: number[], up: number[]) { override = { pos, tgt, up }; },
-    /** wall-clock time per completed frame (CPU + GPU, waiting for the GPU each frame) at a render size */
-    async measure(n = 40, w = 1280, h = 800) {
-      RS.renderer.setPixelRatio(1); RS.renderer.setSize(w, h, false); RS.camera.aspect = w / h; RS.camera.updateProjectionMatrix();
-      const dev = (RS.renderer.backend as any).device;
-      const one = async () => { placeCamera(); RS.update(phi, simTime); updateExposure(0.016, true); RS.render(); await dev.queue.onSubmittedWorkDone(); };
-      for (let i = 0; i < 6; i++) await one();             // warm-up: pipelines compile on first use
-      const t0 = performance.now();
-      for (let i = 0; i < n; i++) await one();
-      const acc = performance.now() - t0, k = n;
-      return { gpuMs: +(acc / Math.max(1, k)).toFixed(2), tiles: RS.tiles, w, h };
-    },
     async renderShot(n = 6) {
       document.body.classList.add('playing');
       for (let i = 0; i < n; i++) { placeCamera(); RS.update(phi, simTime); updateExposure(0.016, true); RS.render(); }
