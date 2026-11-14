@@ -2,6 +2,20 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-13 · Shadows in layers, real trees, rocks, villages with people
+
+- **Shadows in three layers** (`src/render/shadows.ts`): the whole ring at 2.4 m per texel (the far side, the wall cap), plus two maps that follow the camera at 0.44 m and 9 cm. Trees, houses and people cast only into the following maps; in the ring-wide map a low sun stretched them into blocks. A custom shadow node combines them.
+- **Two shadow bugs found by tracing, not guessing.** The shadow node built fresh sub-maps for every material, but the refresh flag is shared, so the terrain's maps froze at the first frame and printed old shadows after a jump; now built once. Terrain skirts hung in the air along cliffs and cast straight shadows; the shadow pass now draws terrain without skirts. A CPU ray march over the height field confirmed the false shadow was lit ground.
+- **Forest floor squares**: the 16 m forest map was copied into the ground nearest-neighbour; now interpolated.
+- **Trees**: branching limbs; near trees (170 m) wear cut-out leaf and needle cards drawn in code (no download), and the cut-outs also apply in the shadow passes, so shadows are leafy; beyond 170 m a 150-vertex model. Lambert material, since specular turned sun-facing cards white.
+- **Fine relief**: 2-8 m bumps near the camera, none on lanes and plots, with a CPU copy for anything standing on the ground. **Rocks**: cut stones on steep ground, scree and stream banks, mossy in wet country.
+- **Villages, not towns** (owner: villages, nothing modern) (`src/ring/villages.ts`, `src/render/villages.ts`): a green with a well, winding dirt lanes that run out into the country, cottages along them per culture (brick and thatch at Wending, stilt cabins with moss roofs at Under-Bough, round reed huts at Reedmoor, dry stone and turf at Cairnhold, mud houses with flat roofs and awnings at Ochre Steps), strip fields of wheat, greens and ploughland, oil lanterns. Windows and lanterns light at night; from afar a village is a faint warm patch (its windows are smaller than a pixel there). Ground, grass, trees and rocks all read one village mask.
+- **Villagers**: stylised figures who walk the lanes, pause and turn, or stand on the green; most go indoors at night.
+
+Frame rate: same thermal state, villages cost 1.5-2 ms (forest 26.0 → 24.6 fps, outside view 57.3 → 50.9 at 75% scale). Cool, the forest view ran 38 fps before villages; the machine was hot for most measurements today.
+
+Still weak: one style of door and window per village; no landmarks yet (the Great Sluice, the Observatory, the Waking Engine); villagers are blocky and silent; Saltgate's pale walls glare at dusk; open question of the air leaking over 1 km walls (owner asked; options in the reply).
+
 ## 2026-11-13 · A 30 km ring, town sites, the world draft
 
 - **The world** (`docs/WORLD.md`, draft for the owner): a forgotten place; the people know it is a ring but not why they are on it; eight towns with their own cultures (Saltgate, Wending, Under-Bough, Cairnhold, Ochre Steps, Mirrormere, Hollowmark, Reedmoor); the player an outsider who fell in through the Spindle; wild creatures as the danger.
