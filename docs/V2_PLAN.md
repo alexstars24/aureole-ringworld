@@ -59,10 +59,13 @@ Under discussion with the owner (2026-11-13). Settled so far:
 - **The core is freedom on the ring**: explore, change the world, deal with its people, in whatever order the player likes. The ideas below are things the player *can* do, not a fixed loop. (Minecraft was named as a comparison for this freedom, not as a model to copy.)
 - **Guidance is detailed but never forced**: the world keeps offering reasons (a town short of water, a failing section, an unvisited landmark, a resident asking for help); the player may ignore all of it.
 - **Building means placing structures and objects** (houses, bridges, lighthouses, farms, fences, stations). Reshaping terrain is possible but secondary. No voxel-style building: it would fight the realistic, eroded land.
-- **Light resources**: salvage from the ring's machinery, timber, stone, trade with residents. No survival pressure (no hunger, no harsh death penalty).
+- **Resources**: scarce at first; salvage from the ring's machinery, timber, stone, gathered food and herbs, trade with residents. No survival pressure (no hunger, no harsh death penalty).
 - **Residents shallow first, deeper later**: talk, trade and requests first; later they react to what the player builds (farming land the player irrigated, building along a new cable line, moving into places the player made).
 - **The ring's own character must shape play**: gravity falls to zero at the axis; from anywhere you can see the whole world, which should be made playable; flying vehicles or mounts are needed (open: jetpack, glider, creatures).
-- **A real world and story**: the ring's history and lore are essential and large; some combat belongs to that story (open: against what, and how much).
+- **A real world and story**: the ring's history and lore are essential and large (owner, 2026-11-14: "the world and its lore matter very much").
+- **Combat is a real part of play** (owner, 2026-11-14): moderate, not a small share. The enemies are the dangerous creatures and wakened machines in `docs/WORLD.md` (gnarlbacks, mire-stalkers, Spindle eels, a machine's tenders).
+- **Story with a main line** (owner, 2026-11-14): part of the guidance the player may ignore (requests, landmarks, side stories), part the player is meant to follow (the main story). The details are Claude's to design.
+- **Scarce at first, gathered in the wild** (owner, 2026-11-14): early on the player has little; plants and places yield things to collect, as in Genshin (fruit from bushes and trees, mushrooms, herbs, salvage from machines).
 
 ### Ideas within the sandbox (from the earlier proposal)
 
@@ -86,7 +89,7 @@ From anywhere, something worth reaching lies within a minute or two: an outpost 
 
 - Main thread: the Warden, the ring's caretaker intelligence, guides the player from the first outpost to the failing systems in each region; restoring them stops the drift. Objective line, waypoint, compass and map.
 - Abilities in order: walk, climb and swim; glide; flight (early, prologue); zero-g handling near the axis; vehicles (a ground vehicle, a boat, an air vehicle).
-- No combat for now (the owner did not choose the drone encounters). No game over: hard landings stagger, deep water washes you ashore.
+- Moderate combat (see above; it replaced the earlier "no combat for now"). No harsh game over: hard landings stagger, deep water washes you ashore; defeat returns you to the last anchor.
 - Saving: automatic, local, with an export string.
 
 ## 5. Technology
