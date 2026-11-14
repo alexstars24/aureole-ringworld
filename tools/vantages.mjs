@@ -18,5 +18,11 @@ export const VANTAGES = [
   ['village-saltgate-dusk', `d.setView(3010, 330, 14, -40, -6); d.setSky(d.skyFor(3010, 1.45));`],
   ['village-underbough', `d.setView(8935, 190, 1.7, 30, 2); d.setSky(d.skyFor(8935, -0.3));`],
   ['village-reedmoor-night', `d.setView(28780, -470, 40, 35, -12); d.setSky(d.skyFor(28780, 2.6));`],
+  ['anchor-from-wending', `d.setView(6172, 40, 1.7, 160, 18); d.setSky(d.skyFor(6172, 0.35));`],
+  ['anchor-plinth-dusk', `const A = __dbgRS.anchors[1], W = (s, h, z) => [(R - h) * Math.sin(s / R), -(R - h) * Math.cos(s / R), z], ds = 330, sz = -Math.sign(A.z);
+    d.setSky(d.skyFor(A.s, 1.35)); d.setWorldCam(W(A.s + ds * 0.6, A.h + 6, A.z + sz * ds), W(A.s, A.h + 260, A.z), [-Math.sin((A.s + 200) / R), Math.cos((A.s + 200) / R), 0]);`],
+  ['anchor-across-fields', `const A = __dbgRS.anchors[1], W = (s, h, z) => [(R - h) * Math.sin(s / R), -(R - h) * Math.cos(s / R), z], sz = -Math.sign(A.z), cs = A.s - 1700, cz = A.z + sz * 500;
+    d.setSky(d.skyFor(A.s, 0.9)); d.setView(cs, cz, 3, 0, 0); const g = __dbgRS.groundAt(cs, cz); d.setWorldCam(W(cs, g + 4, cz), W(A.s, A.h + 900, A.z), [-Math.sin(cs / R), Math.cos(cs / R), 0]);`],
+  ['anchors-night-sky', `d.setView(6172, 40, 1.7, 0, 72); d.setSky(d.skyFor(6172, 2.9));`],
   ['ring-from-outside', `d.setSky(d.skyFor(0, 0.8)); d.setWorldCam([3100, -8100, -11900], [0, 0, 0], [0, 1, 0]);`],
 ].map(([name, code]) => ({ name, code: P + code }));

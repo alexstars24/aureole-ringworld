@@ -36,6 +36,17 @@ body.nohud #hud{opacity:0!important;transition:opacity .3s}
 #toast.show{opacity:.9}
 #help{position:fixed;right:34px;top:30px;display:none;grid-template-columns:auto auto;gap:5px 20px;font-size:15px;color:var(--dim);background:rgba(20,20,19,.82);border:1px solid var(--faint);padding:18px 20px}
 #help.show{display:grid}
+#prompt{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);font-size:16px;color:var(--ivory);opacity:0;transition:opacity .4s;white-space:nowrap}
+#prompt.show{opacity:.92}#prompt b{font-weight:400;color:var(--accent);margin-right:.5em}
+#travel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;background:rgba(20,20,19,.86);border-top:1px solid var(--accent);padding:22px 30px 20px;min-width:380px}
+#travel.show{display:block}
+#travel h2{font-family:var(--title);font-weight:400;font-size:22px;margin:0 0 14px;letter-spacing:.02em}
+#travel ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto 1fr auto;gap:8px 16px;font-size:17px}
+#travel li{display:contents}#travel li i{font-style:normal;color:var(--accent)}#travel li span:last-child{color:var(--dim)}
+#travel li.here span{color:var(--faint)}
+#travel p{margin:16px 0 0;font-size:14px;color:var(--dim);border-top:1px solid var(--faint);padding-top:10px}
+#flash{position:fixed;inset:0;background:#FFF6E6;opacity:0;pointer-events:none;transition:opacity .35s}
+#flash.on{opacity:1}
 @media (max-width:760px){#keys{display:none}#right{display:none}}
 </style>
 </head>
@@ -54,6 +65,7 @@ body.nohud #hud{opacity:0!important;transition:opacity .3s}
   <b>Wheel</b><span>speed</span>
   <b>T</b><span>time: 1&times;, 30&times;, held</span>
   <b>1 &hellip; 0</b><span>jump to ten viewpoints</span>
+  <b>F</b><span>travel, at a pillar&rsquo;s gate</span>
   <b>P</b><span>hide readout</span>
 </div>
 <div id="hud">
@@ -62,9 +74,12 @@ body.nohud #hud{opacity:0!important;transition:opacity .3s}
     <dl><dt>above ground</dt><dd id="alt"></dd><dt>local time</dt><dd id="clock"></dd></dl>
   </div>
   <div id="toast"></div>
+  <div id="prompt"><b>F</b>travel by the pillars</div>
   <div id="right"><div id="perf"></div></div>
 </div>
 
+<div id="travel"><h2>The pillars</h2><ol id="travel-list"></ol><p>Press a number to go; Esc to stay.</p></div>
+<div id="flash"></div>
 <script type="module" src="/src/app.ts"></script>
 </body>
 </html>

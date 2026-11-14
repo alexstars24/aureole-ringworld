@@ -84,7 +84,7 @@ function frame(now: number) {
   adaptResolution(dt);
   fly(dt);
   render(dt);
-  hud(dt);
+  hud(dt); checkGate();
   jsAcc += performance.now() - tj;
 }
 let jsAcc = 0;
@@ -141,9 +141,48 @@ function lookAtSun() {
 let toastTimer = 0;
 function toast(text: string) { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => el.classList.remove('show'), 2200); }
 
+
+// ---- travel by the Spindle anchors: stand at a gate, press F, pick a pillar ----
+const GATE_Z = 80;
+let travelOpen = false, nearGate = -1;
+function gateOf(i: number) { const a = RS.anchors[i]; return { s: wrap(a.s + GATE_Z * Math.cos(a.heading)), z: a.z + GATE_Z * Math.sin(a.heading), a }; }
+function checkGate() {
+  nearGate = -1;
+  RS.anchors.forEach((_, i) => {
+    const g = gateOf(i); let ds = Math.abs(g.s - cam.s); ds = Math.min(ds, CIRC - ds);
+    if (Math.hypot(ds, g.z - cam.z) < 110 && Math.abs(cam.h - g.a.h) < 120) nearGate = i;
+  });
+  $('prompt').classList.toggle('show', nearGate >= 0 && !travelOpen);
+}
+function openTravel() {
+  travelOpen = true;
+  $('travel-list').innerHTML = RS.anchors.map((a, i) => `<li class="${i === nearGate ? 'here' : ''}"><i>${i + 1}</i><span>${a.name}</span><span>${i === nearGate ? 'you are here' : a.place}</span></li>`).join('');
+  $('travel').classList.add('show'); $('prompt').classList.remove('show');
+}
+function closeTravel() { travelOpen = false; $('travel').classList.remove('show'); }
+function travelTo(i: number) {
+  closeTravel();
+  const fl = $('flash'); fl.classList.add('on');
+  setTimeout(() => {
+    // step out of the far gate, down its ramp, facing the land
+    const a = RS.anchors[i], f = a.heading, d = GATE_Z + 175;
+    cam.s = wrap(a.s + d * Math.cos(f)); cam.z = a.z + d * Math.sin(f); cam.h = ground(cam.s, cam.z) + 1.7;
+    cam.yaw = f + Math.PI; cam.pitch = 0.22;   // turned back toward the pillar
+    toast(a.name + ' · ' + a.place);
+    setTimeout(() => fl.classList.remove('on'), 120);
+  }, 380);
+}
+
 function input() {
   const cv = $('gl');
   addEventListener('keydown', e => {
+    if (travelOpen) {
+      const n = /^Digit([1-9])$/.exec(e.code);
+      if (n && +n[1] <= RS.anchors.length) { if (+n[1] - 1 !== nearGate) travelTo(+n[1] - 1); else closeTravel(); }
+      else if (e.code === 'Escape' || e.code === 'KeyF') closeTravel();
+      e.preventDefault(); return;
+    }
+    if (e.code === 'KeyF' && nearGate >= 0 && document.body.classList.contains('playing')) { openTravel(); return; }
     keys[e.code] = true;
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyT') { timeRate = timeRate === 1 ? 30 : (timeRate === 30 ? 0 : 1); toast(timeRate === 0 ? 'Time held' : 'Time ×' + timeRate); }

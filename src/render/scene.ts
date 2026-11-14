@@ -29,6 +29,8 @@ import { createRocks } from './rocks.ts';
 import { layoutVillages, villageAllows, villageMaskAt, MASK } from '../ring/villages.ts';
 import { createVillages } from './villages.ts';
 import { createResidents } from './residents.ts';
+import { layoutAnchors, nearAnchor, type Anchor } from '../ring/anchors.ts';
+import { createAnchors } from './anchors.ts';
 import { REGION_LEN } from '../ring/regions.ts';
 import { createSunShadows, NEAR_CASTER, MID_CASTER } from './shadows.ts';
 
@@ -41,6 +43,7 @@ export interface RingScene {
   pipeline: THREE.RenderPipeline;
   trees: () => number;
   shadows: ReturnType<typeof createSunShadows>;
+  anchors: Anchor[];
   /** ground height including the fine relief the shader adds near the camera */
   groundAt(s: number, z: number): number;
   debugShadow(name: 'far' | 'mid' | 'near' | null): void;
@@ -136,6 +139,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   // ---- villages: layout, and their ground as two texture arrays (one layer per region) ----
   const villages = layoutVillages(world);
+  const anchors = layoutAnchors(world, villages);
   const NV = Math.max(1, villages.length);
   const vData = new Uint8Array(MASK * MASK * 4 * NV), vCode = new Uint8Array(MASK * MASK * NV);
   villages.forEach((v, k) => {
@@ -587,11 +591,12 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   }
 
   // ---- trees ----
-  const trees = createTrees(scene, world, forest, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr), { bend, frame, shadowFn, uSun, uSunE, uTime, layers: { near: NEAR_CASTER, far: MID_CASTER } });
-  const rocks = createRocks(scene, world, { color: gC, means: gMean }, forestSampler(forest), detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr), { bend, frame, shadowFn, uSun, uSunE, layer: MID_CASTER });
+  const trees = createTrees(scene, world, forest, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && !nearAnchor(anchors, ts, tz), { bend, frame, shadowFn, uSun, uSunE, uTime, layers: { near: NEAR_CASTER, far: MID_CASTER } });
+  const rocks = createRocks(scene, world, { color: gC, means: gMean }, forestSampler(forest), detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && !nearAnchor(anchors, ts, tz), { bend, frame, shadowFn, uSun, uSunE, layer: MID_CASTER });
   createVillages(scene, villages, { shadowFn, uSun, uSunE, layer: MID_CASTER }, (ts, tz) => sampleField(world.height, ts, tz));
   const residents = createResidents(scene, villages, (ts, tz) => sampleField(world.height, ts, tz) + detailAt(ts, tz), { bend, frame, shadowFn, uSun, uSunE, layer: NEAR_CASTER });
   let lastT = -1;
+  createAnchors(scene, anchors, { bend, frame, shadowFn, uSun, uSunE, uTime, uPx });
 
   // ---- sun; shadows in two layers (whole ring + near the camera), see shadows.ts ----
   const sun = new THREE.DirectionalLight(0xfff1dd, 1);
@@ -657,6 +662,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   const rs: RingScene = {
     renderer, scene, camera, pipeline, tiles: 0, trees: () => trees.count(), shadows: sunShadows,
+    anchors,
     groundAt: (s, z) => sampleField(world.height, s, z) + detailAt(s, z),
     update(phi, time) {
       const L = sunDir(phi);
