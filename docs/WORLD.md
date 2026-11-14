@@ -10,13 +10,27 @@ Nobody living has been outside. The glass is the edge of everything, and through
 
 Above the glass the sides of the Band are open to the stars, yet the air stays. Between the wall tops and the Spindle hangs **the Veil**: nothing you can touch, only a faint slow ripple when you look along it, and a seam of light where it meets the wall top. Birds will not fly into it. The Veil is the builders' work like everything else; nobody knows what keeps it up, and it is one of the things the ring may be forgetting (a flicker, a wind toward the walls, thin air on the high meadows).
 
+
+## The Eye
+
+The black hole the Band circles. Its light is not its own: a disc of fire turns around a darkness that gives nothing back, and the darkness bends the stars around it into rings. Light that falls toward it seems to slow at the rim and hang there, fading, never quite gone.
+
+- **Names**: everyone says *the Eye*. On the machines the builders cut a sign that the Mirrormere scholars read as *the Keeper*. (In the code and old notes it is *Erebus*.)
+- **What it means**: the Band forgets; the Eye keeps. Because what falls in seems to stop at the rim, people believe nothing that goes into the Eye is ever lost: the dead, old words, whole years. Funerals end with a lantern set adrift toward the Veil on the side the Eye shines through. Every town says it differently, and that difference is part of each culture:
+  - **Saltgate** ferrymen thank it for the tides it raises in the inland sea.
+  - **Mirrormere** watches its disc turn and keeps the oldest count of years by it.
+  - **Reedmoor** thinks being kept is being watched, and keeps to the mist.
+  - **Ochre Steps**, who say the ring built itself, say the Eye is where it learned how.
+- **The day**: dawn is *the Opening* (the Eye clears the shadow of the Over), dusk *the Closing*.
+- **For the story**: the theme of the whole world. The ring is forgetting; the Eye remembers. Whatever the builders were, the last record of them may be at the rim.
+
 ## What is remembered, and what is not
 
 - **Remembered**: that the Band is a ring and the Over is more of it; that the Eye is not a sun; that the glass must not be broken; that the air ends at the Veil; a few hundred words of an older tongue carved on the machines; that some places "still listen".
 - **Forgotten**: who built it, why it circles the Eye, how the machines work, what lies under the floor, whether people came with the ring or were put here later.
 - **Argued about in every town**: whether the builders were their ancestors. Some towns say yes and keep the old words as a family language; some say the builders were something else and people are guests; one says the ring built itself.
 
-The builders left no pictures of themselves. Their things are large, patient and quiet: the walls, the **standing machines** that break the surface here and there, the **sluices** that once moved water between the regions, the **light-wells** that run down into the floor, and the **Spindle anchors**, towers so tall their tops float.
+The builders left no pictures of themselves. Their things are large, patient and quiet: the walls, the **standing machines** that break the surface here and there, the **sluices** that once moved water between the regions, the **light-wells** that run down into the floor, and the **Spindle anchors**, towers so tall their tops float. Four stand a quarter of the ring apart (people call them the Pillars: Peak, Field, Mere and Reed). Each rises in three dark blades past the walls, then breaks into rings and shards that hang and turn where weight gives out, and a beam of light runs from each to the Spindle. The gate on each plinth still works: step through one, come out at another. Nobody living knows how; everybody uses them.
 
 ## Why things are going wrong (the player discovers this slowly)
 
@@ -47,15 +61,32 @@ Between towns: **outposts** (abandoned builders' stations re-used by travellers,
 
 ## Living things
 
-The builders' garden has gone half wild. Most creatures are harmless; a few are dangerous, and those are what the player fights.
+The builders' garden has gone half wild, and three things about the Band have shaped what lives in it: the light comes from one place in the sky and never moves far; weight fades with height, so anything light enough drifts up toward the Spindle; and the Veil keeps the air but not the wind, which pours along the walls. Most life is harmless. A few creatures are dangerous, and those are what the player fights.
 
-- **Driftwings**: large gliding animals that ride the warm air from the fields up toward the Spindle and nest on the anchors. Shy, but can be befriended and ridden: the player's first true flight.
-- **Lanterns**: floating, jellyfish-like creatures of the night side that drift in the still air under the Over.
-- **Glass-crabs**: small scavengers along the walls; they eat the grime off the panes.
-- **Gnarlbacks** (dangerous): armoured boars of the forest and canyon, territorial.
-- **Mire-stalkers** (dangerous): long, quiet hunters of the wetland reeds.
-- **Spindle eels** (dangerous): creatures of the weightless middle that strike at anything drifting near the axis.
-- **Wakened machines** (sometimes dangerous): when a standing machine stirs, its small tenders come out and defend it until it sleeps again. Not evil, just doing an old job.
+### Plants
+
+| Name | Where | What it is | In play |
+|---|---|---|---|
+| **Bellcaps** | Old Forest, wet hollows | Fungi the size of houses: a pale stem, a broad bell of a cap; the gills glow faint green at night | Landmarks in the forest; Under-Bough builds platforms on the oldest |
+| **Lamp-reeds** | Wetland, lake shores | Tall reeds whose seed heads hold a cold amber light after the Closing | Reedmoor's light; whole marshes glow, visible from the far side |
+| **Driftseed** | Meadows everywhere | A thistle whose seeds rise instead of fall, up toward the Spindle; in season the sky is full of them, and the Spindle wears a haze of seed | Shows the falling weight upward; a harvest Cairnhold climbs for |
+| **Eye-turners** | Field edges, Harbour Coast | Broadleaf trees whose leaves turn all day to face the Eye, silver beneath; a grove flashes when the wind turns it | Read the time by them |
+| **Glassgrass** | High meadows | Stiff, half-clear grass that catches the light like frost | The highlands look rimed at the Opening |
+| **Rustmoss** | Red Canyon | The red of the canyon is partly alive: a crust that blooms orange after rain | Ochre Steps dye cloth with it |
+
+### Animals
+
+| Name | Where | What it is | In play |
+|---|---|---|---|
+| **Driftwings** | Above the fields, nesting on the pillars | Great gliders, wide as a house, with a long ribbon tail; they ride warm air up toward the Spindle and spiral down at the Closing | Can be befriended and ridden: the player's first true flight |
+| **Woolbacks** | High meadows, farmland | Slow six-legged grazers in heavy coats, herded by Cairnhold and Wending | Wool, milk, company; they know the way home in the dark |
+| **Lanterns** | The night side, under the Over | Floating, jellyfish-like drifters that glow and trail threads | Gentle; gather where light is |
+| **Glass-crabs** | Along the walls | Small scavengers that graze the grime off the panes | Follow them to cracks in the glass |
+| **Chimes** | Forests, villages | Small birds whose wing feathers ring | The sound of a living place |
+| **Gnarlbacks** (dangerous) | Forest and canyon | Armoured boars, territorial | Fights; their plates are a builders'-grade material |
+| **Mire-stalkers** (dangerous) | Wetland reeds | Long, quiet hunters | Fights; Reedmoor's fear |
+| **Spindle eels** (dangerous) | The weightless middle | Ribbon creatures that strike at anything drifting near the axis | The danger of climbing too high |
+| **Wakened machines** (sometimes dangerous) | Around the standing machines | When a machine stirs, its small tenders come out and defend it until it sleeps again. Not evil, just doing an old job | Fights, or a puzzle of timing |
 
 ## Open questions for the owner
 
