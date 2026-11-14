@@ -2,6 +2,18 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-14 · Living ground: flowers, bushes, native plants and animals
+
+- **Ground** (owner: the ground looked rough). Wildflower drifts near the camera (white starwort, yellow cups, blue in cold country, poppies in dry, pink by water, and driftseed), one field that also tints the meadow beyond 15 m so drifts read from afar. Dry and lush patches 1 to 5 m across in the ground and the grass blades alike. Bushes (two near shapes and a distant one) on forest edges, stream banks and in thickets. Village lanes use a fine sand grain instead of cracked mud; greens keep more grass. Boulders sink by slope (they hung in the air on steep snow).
+- **Bellcaps** (`src/render/flora.ts`): house-sized fungi in groups in the Old Forest and wet hollows, 15 to 30 m, caps over the canopy, trees kept clear of their shade. The gills glow a faint green at night.
+- **Lamp-reeds**: stands in marsh and lake shallows, the cattail heads amber at night; a faint matching glow on distant marsh shores.
+- **Woolbacks** (`src/render/fauna.ts`): six-legged grazers in herds on open meadows in farm and highland country; they graze (head down) and amble, stepped on the CPU within 500 m. **Driftwings**: 20 m gliders with ribbon tails circling over open country (45 to 215 m up) and high around each Pillar, moved entirely on the GPU.
+- Flowers and reeds evaluate the full ground rules only where their own field says a plant stands (most cells skip it).
+- Frame rate at a fixed 75% scale (1920 × 1248), before → after: forest floor 31 → 27 fps, village green 38 → 33 fps (about 4 ms; dynamic resolution absorbs it in play). The meadow view was throttled in the before run and is not comparable.
+- Folder kept small: `npm run build` leaves only `Ringworld.html` (no `dist/`), and captures are deleted once a pass is committed.
+
+**Still weak**: woolback coats are flat colour up close; driftwings are small specks near the Pillars (they fly high); no animal sounds; the sky above the meadow shows the Veil's bands strongly at some angles.
+
 ## 2026-11-13 · The Veil; readable light
 
 - **The Veil** (owner's choice): a builders' field across each open side, from the wall top to the axis, holds the air; real walls of 1 km could not (scale height 8.4 km; axis pressure 75% of the ground's). Drawn as two nearly invisible discs: a faint ripple at a slant and a seam of light along the wall top. Added to `docs/WORLD.md` and the plan.

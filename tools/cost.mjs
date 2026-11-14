@@ -9,13 +9,13 @@ await p.goto('http://localhost:5173/');
 await p.waitForFunction('window.__dbg && window.__dbg.ready');
 await p.evaluate(`document.body.classList.add('playing')`);
 await p.evaluate('__dbg.fixScale(0.75)');
-const configs = ['full', 'grass', 'trees', 'terrain', 'water', 'walls', 'shadows', 'post', 'sky', 'full'];
+const configs = (process.env.PARTS || 'full,grass,flowers,reeds,natives,trees,rocks,terrain,water,walls,shadows,post,sky,full').split(',');
 for (const name of views) {
   const v = VANTAGES.find(x => x.name === name), out = [];
   for (const off of configs) {
     const ms = await p.evaluate(`(async () => { ${v.code};
       const RS = __dbgRS, sc = RS.scene, meshes = sc.children.filter(o => o.isMesh);
-      const tag = (o) => o.geometry.isInstancedBufferGeometry ? (o.geometry.attributes.ti ? 'trees' : (o.geometry.attributes.tile ? (o.material.opacityNode ? 'water' : 'terrain') : 'grass')) : 'walls';
+      const A = (o) => o.geometry.attributes, tag = (o) => !o.geometry.isInstancedBufferGeometry ? 'walls' : A(o).ti ? 'trees' : A(o).tile ? (o.material.opacityNode ? 'water' : 'terrain') : A(o).fq ? 'flowers' : A(o).rq ? 'reeds' : (A(o).bi || A(o).wi || A(o).di) ? 'natives' : A(o).ri ? 'rocks' : 'grass';
       const sun = sc.children.find(o => o.isDirectionalLight);
       for (const o of meshes) o.visible = tag(o) !== '${off}' || (tag(o) === 'grass' && o.visible && '${off}' !== 'grass');
       if ('${off}' === 'grass') for (const o of meshes) if (tag(o) === 'grass') o.visible = false;

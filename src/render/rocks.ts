@@ -122,7 +122,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
         const size = (big ? 2.5 + 3 * r5 : 0.35 + 1.4 * r5 * r5) * (scree > 0.3 ? 0.8 : 1) * (1 + steep * 0.8);
         const K = kinds[h3 % 3]; if (K.n >= MAXR) continue;
         const o = K.n * 4;
-        K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = h + detailAt(s, z) - size * 0.22; K.inst[o + 3] = size;
+        K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = h + detailAt(s, z) - size * (0.22 + 0.5 * Math.min(1.2, sl));   // on a slope the downhill side would hang in the air K.inst[o + 3] = size;
         const wet = Math.min(1, Math.max(0, (flow - 4) / 6)) * 0.5 + forest(s, z) * 0.6 + (R.name === 'Old Forest' || R.name === 'Wetland' ? 0.3 : 0);
         K.inst2[o] = r4 * 40; K.inst2[o + 1] = 0.6 + 0.5 * ((h3 >>> 16) & 0xFF) / 255; K.inst2[o + 2] = Math.min(1, Math.max(R.arid * 1.2 - 0.2, R.terrace)); K.inst2[o + 3] = Math.min(1, wet) * (1 - R.arid);
         K.n++;

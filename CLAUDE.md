@@ -23,10 +23,11 @@ The owner said (2026-11-13) that nothing they say is a hard rule: every request 
 - After visual changes, capture the standard views (`tools/shots.mjs`) and compare before and after. After performance-relevant changes, record frame rate in the real game loop (`tools/fps.mjs`; `tools/cost.mjs` switches scene parts off one at a time).
 - Downloading assets needs the owner's go-ahead per batch; record each in `ASSETS.md`.
 - Commit small and often. Old versions live in git history, not in the folder.
+- `captures/` is scratch for before/after comparisons: once a pass is committed, delete its captures (the owner asked to keep the folder small; nothing there is kept).
 
 ## Build and tools
 
-- `npm run dev` for development (http://localhost:5173). `npm run build` writes one self-contained `dist/index.html` and copies it to `Ringworld.html` (both git-ignored); it runs when opened from disk.
+- `npm run dev` for development (http://localhost:5173). `npm run build` writes one self-contained `Ringworld.html` (git-ignored; the temporary `dist/` is removed); it runs when opened from disk.
 - `tools/` drives the installed Google Chrome, which gets the real Apple GPU even headless: `shots.mjs` (captures), `fps.mjs` (frame rate per view in the real loop at the owner's display density), `cost.mjs` (cost of each scene part), `filecheck.mjs` (opens the build from disk and plays). Headless and a visible window measured the same.
 - Owner's machine: MacBook Air M4, 16 GB, 2560 × 1664, no fan (long runs throttle).
 

@@ -1,0 +1,277 @@
+// Native animals of the Band (docs/WORLD.md, "Living things").
+// Woolbacks: slow six-legged grazers in heavy coats, in herds on open meadows and farmland,
+// stepped on the CPU near the camera (graze, wander, regroup).
+// Driftwings: great gliders wide as a house with a long ribbon tail, circling on rising air
+// over the fields and around the Pillars where they nest; moved entirely on the GPU.
+import * as THREE from 'three/webgpu';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { attribute, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, positionGeometry, normalGeometry, select, dot, abs, smoothstep, max, length, cameraPosition } from 'three/tsl';
+import { ambient } from './light.ts';
+import { CIRC, HW, DX } from '../ring/const.ts';
+import { sampleField, type WorldData } from '../ring/data.ts';
+import { regionAt } from '../ring/regions.ts';
+import { hash, mulberry } from '../ring/noise.ts';
+import type { Anchor } from '../ring/anchors.ts';
+
+export interface FaunaCtx { bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; uTime: any; uPx: any; layer: number }
+
+type G = { pos: number[]; nrm: number[]; part: number[]; idx: number[] };
+const ICO2 = (() => { const g = mergeVertices(new THREE.IcosahedronGeometry(1, 2).deleteAttribute('normal').deleteAttribute('uv')); const p = g.attributes.position; return { pts: Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i), p.getZ(i)]), idx: Array.from(g.index!.array) }; })();
+/** ellipsoid, optionally lumpy (wool) */
+function blob(g: G, c: number[], r: number[], part: number, lump = 0, seed = 0) {
+  const base = g.pos.length / 3;
+  for (const [x, y, z] of ICO2.pts) {
+    const k = 1 + lump * (Math.sin(x * 7 + seed) * Math.sin(y * 6 + seed * 1.7) * Math.sin(z * 8 + seed * 0.3));
+    const l = Math.hypot(x / r[0], y / r[1], z / r[2]);
+    g.pos.push(c[0] + x * r[0] * k, c[1] + y * r[1] * k, c[2] + z * r[2] * k); g.nrm.push(x / r[0] / l, y / r[1] / l, z / r[2] / l); g.part.push(part);
+  }
+  for (const i of ICO2.idx) g.idx.push(base + i);
+}
+/** vertical tapered tube from y0 to y1 */
+function leg(g: G, x: number, z: number, y0: number, y1: number, r0: number, r1: number, part: number, n = 7) {
+  const base = g.pos.length / 3;
+  for (const [y, r] of [[y0, r0], [(y0 + y1) / 2, (r0 + r1) / 2 * 1.1], [y1, r1]]) for (let k = 0; k < n; k++) {
+    const a = k / n * Math.PI * 2; g.pos.push(x + Math.cos(a) * r, y, z + Math.sin(a) * r); g.nrm.push(Math.cos(a), 0, Math.sin(a)); g.part.push(part);
+  }
+  for (let i = 0; i < 2; i++) for (let k = 0; k < n; k++) { const a = base + i * n + k, b = base + i * n + (k + 1) % n; g.idx.push(a, b, a + n, b, b + n, a + n); }
+}
+function build(g: G) {
+  const b = new THREE.InstancedBufferGeometry();
+  b.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3));
+  b.setAttribute('normal', new THREE.Float32BufferAttribute(g.nrm, 3));
+  b.setAttribute('part', new THREE.Float32BufferAttribute(g.part, 1));
+  b.setIndex(g.idx);
+  return b;
+}
+
+// parts: 0 wool, 1 face and muzzle, 2-7 legs (pairs front to back, left then right), 8 horn
+function woolbackGeometry() {
+  const g: G = { pos: [], nrm: [], part: [], idx: [] };
+  blob(g, [0, 1.08, 0], [0.68, 0.58, 1.18], 0, 0.06, 1.3);          // the coat
+  blob(g, [0, 1.38, -0.2], [0.5, 0.3, 0.8], 0, 0.08, 4.1);           // a hump of wool over the back
+  blob(g, [0, 1.05, 1.08], [0.36, 0.4, 0.34], 0, 0.07, 2.2);          // ruff round the neck
+  blob(g, [0, 0.92, 1.42], [0.2, 0.23, 0.32], 1);                    // head
+  blob(g, [0, 0.82, 1.7], [0.14, 0.13, 0.12], 1);                    // muzzle
+  for (const sx of [-1, 1]) { blob(g, [sx * 0.17, 1.1, 1.38], [0.1, 0.05, 0.05], 8); blob(g, [sx * 0.24, 1.14, 1.3], [0.04, 0.09, 0.04], 8); }
+  let p = 2;
+  for (const z of [0.72, 0.0, -0.72]) for (const sx of [-1, 1]) leg(g, sx * 0.36, z, 0.0, 0.72, 0.065, 0.09, p++);
+  return build(g);
+}
+
+/** Driftwing, 1 unit = 1 m, forward +z, span along x: slender body, swept membrane wings
+ *  (segmented so they can flex), and a long ribbon tail. parts: 0 body, 1 wing, 2 tail */
+function driftwingGeometry() {
+  const g: G = { pos: [], nrm: [], part: [], idx: [] };
+  blob(g, [0, 0, 0.2], [0.35, 0.3, 1.7], 0);
+  blob(g, [0, 0.05, 1.8], [0.22, 0.2, 0.4], 0);
+  // wings: strips from root to tip, leading edge forward and swept, chord narrowing
+  const SEG = 8;
+  for (const sx of [-1, 1]) {
+    const base = g.pos.length / 3;
+    for (let i = 0; i <= SEG; i++) {
+      const t = i / SEG, x = sx * (0.3 + 6.2 * t), sweep = -1.6 * t * t, chord = 2.6 * (1 - t) + 0.5 * t;
+      const lead = 0.9 + sweep, trail = lead - chord * (1 - 0.25 * Math.sin(t * Math.PI));
+      g.pos.push(x, 0, lead, x, 0, trail); g.nrm.push(0, 1, 0, 0, 1, 0); g.part.push(1, 1);
+    }
+    for (let i = 0; i < SEG; i++) { const a = base + i * 2; sx > 0 ? g.idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3) : g.idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  // the ribbon tail
+  const TS = 20, base = g.pos.length / 3;
+  for (let i = 0; i <= TS; i++) { const t = i / TS, z = -1.4 - 9 * t, w = 0.28 * (1 - t) + 0.12; g.pos.push(-w, 0, z, w, 0, z); g.nrm.push(0, 1, 0, 0, 1, 0); g.part.push(2, 2); }
+  for (let i = 0; i < TS; i++) { const a = base + i * 2; g.idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  return build(g);
+}
+
+const MAXW = 400;
+
+export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: number, z: number) => number, groundAt: (s: number, z: number) => number, allow: (s: number, z: number) => boolean, anchors: Anchor[], C: FaunaCtx) {
+  // ---------------- woolbacks ----------------
+  const wGeo = woolbackGeometry();
+  const wi = new Float32Array(MAXW * 4), wj = new Float32Array(MAXW * 4);
+  const aW1 = new THREE.InstancedBufferAttribute(wi, 4), aW2 = new THREE.InstancedBufferAttribute(wj, 4);
+  aW1.setUsage(THREE.DynamicDrawUsage); aW2.setUsage(THREE.DynamicDrawUsage);
+  wGeo.setAttribute('wi', aW1); wGeo.setAttribute('wj', aW2); wGeo.instanceCount = 0;
+  {
+    const m = new THREE.MeshLambertNodeMaterial();
+    const a1 = attribute('wi', 'vec4'), a2 = attribute('wj', 'vec4');   // s, z, h, heading | walk phase, graze, coat, size
+    const p = positionGeometry, n = normalGeometry, part = attribute('part', 'float');
+    const isLeg = part.greaterThan(1.5).and(part.lessThan(7.5));
+    // legs swing about the hip in a ripple from back to front; alternate sides
+    const li = part.sub(2), pair = li.div(2).floor(), side = li.mod(2);
+    const swing = sin(a2.x.add(pair.mul(2.1)).add(side.mul(3.1416))).mul(float(1).sub(a2.y).mul(0.4));
+    const hip = float(0.72), dl = hip.sub(p.y).max(0);
+    let lz: any = select(isLeg, p.z.add(sin(swing).mul(dl)), p.z);
+    let ly: any = select(isLeg, hip.sub(cos(swing).mul(dl)), p.y);
+    // grazing: the head and neck ruff go down and forward
+    const isHead = part.equal(1).or(part.equal(8)).or(p.z.greaterThan(0.85).and(part.equal(0)));
+    const hd = a2.y.mul(smoothstep(0.7, 1.5, p.z));
+    ly = select(isHead, ly.sub(hd.mul(0.62)), ly); lz = select(isHead, lz.add(hd.mul(0.12)), lz);
+    const sc = a2.w, ca = cos(a1.w), sa = sin(a1.w);
+    const lx = p.x;
+    // heading: angle from +s toward +z; local +z is forward
+    const dS = ca.mul(lz).sub(sa.mul(lx)).mul(sc), dZ = sa.mul(lz).add(ca.mul(lx)).mul(sc), dH = ly.mul(sc);
+    m.positionNode = C.bend(a1.x.add(dS), a1.z.add(dH), a1.y.add(dZ));
+    (m as any).receivedShadowPositionNode = varying(C.bend(a1.x.add(dS), a1.z.add(dH), a1.y.add(dZ)), 'vWorldWb');
+    const fr = C.frame(a1.x);
+    const nS = vec3(ca.mul(n.z).sub(sa.mul(n.x)), n.y, sa.mul(n.z).add(ca.mul(n.x)));
+    const nW = normalize(fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z)));
+    m.normalNode = transformNormalToView(nW);
+    // coats: cream, grey, russet, near-black; matted curls in the wool
+    const coat = a2.z;
+    const woolC = mix(mix(vec3(0.42, 0.38, 0.3), vec3(0.24, 0.23, 0.22), smoothstep(0.35, 0.5, coat)), mix(vec3(0.27, 0.15, 0.08), vec3(0.06, 0.055, 0.05), smoothstep(0.85, 0.95, coat)), smoothstep(0.6, 0.7, coat));
+    const curl = sin(p.x.mul(41)).mul(sin(p.y.mul(37))).mul(sin(p.z.mul(43))).mul(0.18).add(0.9);
+    const under = smoothstep(0.55, 1.1, p.y).mul(0.4).add(0.6);
+    const col = select(part.equal(0), woolC.mul(curl).mul(under), select(part.equal(8), vec3(0.3, 0.27, 0.2), select(isLeg, select(p.y.lessThan(0.1), vec3(0.03, 0.025, 0.02), vec3(0.09, 0.07, 0.055)), vec3(0.11, 0.085, 0.07))));
+    const colV = varying(col, 'vColWb');
+    m.colorNode = colV;
+    const day: any = varying(C.shadowFn({ P: C.bend(a1.x, a1.z.add(1.5), a1.y), L: C.uSun }), 'vDayWb');
+    m.emissiveNode = colV.mul(ambient(day, dot(nW, fr.up).mul(0.5).add(0.5), C.uSunE));
+    void abs; void max; void length; void cameraPosition;
+    const mesh = new THREE.Mesh(wGeo, m);
+    mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.layers.set(C.layer);
+    scene.add(mesh);
+  }
+  // herd grounds: one candidate per 250 m stretch, on open, gentle, grassy ground in herding country
+  type Beast = { s: number; z: number; hd: number; tx: number; tz: number; walk: number; phase: number; graze: number; t: number; coat: number; size: number };
+  type Herd = { s: number; z: number; beasts: Beast[] };
+  const grounds: { s: number; z: number; n: number; seed: number }[] = [];
+  const H = world.height;
+  for (let cx = 0; cx < CIRC / 250; cx++) for (let cy = 0; cy < 10; cy++) {
+    const h1 = hash(cx, cy, 1201), h2 = hash(cx, cy, 1202);
+    const s = (cx + (h1 & 0xFFFF) / 65536) * 250, z = -HW + 150 + (cy + (h1 >>> 16) / 65536) * (2 * HW - 300) / 10;
+    const R = regionAt(s);
+    const want = R.name === 'River Farmland' ? 0.35 : R.name === 'Highlands' ? 0.3 : R.name === 'Harbour Coast' || R.name === 'Lake District' ? 0.08 : 0;
+    if ((h2 & 0xFFFF) / 65536 > want) continue;
+    const h = sampleField(H, s, z);
+    if (sampleField(world.water, s, z) > h - 0.5 || h > 360 - R.cold * 150 || forest(s, z) > 0.08) continue;
+    const sl = Math.hypot(sampleField(H, s + 10, z) - sampleField(H, s - 10, z), sampleField(H, s, z + 10) - sampleField(H, s, z - 10)) / 20;
+    if (sl > 0.18 || !allow(s, z)) continue;
+    grounds.push({ s, z, n: 5 + (h2 >>> 28), seed: h2 });
+  }
+  const active = new Map<number, Herd>();
+  const okAt = (s: number, z: number) => Math.abs(z) < HW - 60 && sampleField(world.water, s, z) < sampleField(H, s, z) - 0.3 && allow(s, z);
+  let wN = 0;
+  // ---------------- driftwings ----------------
+  // circling birds: around each Pillar (high, nesting) and over open country (lower)
+  const birds: number[][] = [];
+  const rb = mulberry(77);
+  for (const a of anchors) for (let k = 0; k < 7; k++) birds.push([a.s, a.z, 60 + 220 * rb(), a.h + 250 + 1100 * rb(), rb() * 6.283, (0.5 + 0.5 * rb()) * (rb() < 0.5 ? -1 : 1), rb()]);
+  for (let k = 0; k < 70; k++) {
+    for (let tries = 0; tries < 20; tries++) {
+      const s = rb() * CIRC, z = (rb() * 2 - 1) * (HW - 300), R = regionAt(s);
+      if (R.name === 'Old Forest' && rb() < 0.7) continue;
+      const h = Math.max(sampleField(H, s, z), sampleField(world.water, s, z));
+      birds.push([s, z, 60 + 160 * rb(), h + 45 + 170 * rb(), rb() * 6.283, (0.6 + 0.5 * rb()) * (rb() < 0.5 ? -1 : 1), rb()]);
+      break;
+    }
+  }
+  {
+    const geo = driftwingGeometry();
+    const nB = birds.length, bi = new Float32Array(nB * 4), bj = new Float32Array(nB * 4);
+    birds.forEach((b, i) => { bi.set([b[0], b[1], b[2], b[3]], i * 4); bj.set([b[4], b[5], b[6], 0], i * 4); });
+    geo.setAttribute('di', new THREE.InstancedBufferAttribute(bi, 4)); geo.setAttribute('dj', new THREE.InstancedBufferAttribute(bj, 4));
+    geo.instanceCount = nB;
+    const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
+    const di = attribute('di', 'vec4'), dj = attribute('dj', 'vec4');   // centre s, z, radius, altitude | phase, turn rate, rnd
+    const p = positionGeometry, n = normalGeometry, part = attribute('part', 'float');
+    const t = C.uTime;
+    // angular speed for an airspeed of about 9 m/s; turn rate sign sets the direction
+    const om = dj.y.mul(9).div(di.z);
+    const ang = dj.x.add(t.mul(om));
+    const alt = di.w.add(sin(t.mul(0.05).add(dj.z.mul(20))).mul(25));
+    const cs = di.x.add(cos(ang).mul(di.z)), cz = di.y.add(sin(ang).mul(di.z));
+    // flying tangent to the circle, banked into the turn
+    const fwdS = sin(ang).negate().mul(dj.y.sign()), fwdZ = cos(ang).mul(dj.y.sign());
+    const bank = dj.y.sign().mul(0.35);
+    // wing flex (a slow glide flap now and then), tail ripple
+    const ax = abs(p.x);
+    const flap = sin(t.mul(1.6).add(dj.z.mul(9))).mul(smoothstep(0.6, 1.0, sin(t.mul(0.21).add(dj.z.mul(31))))).mul(0.18).add(0.06);
+    let ly: any = select(part.equal(1), p.y.add(ax.mul(ax).mul(flap).mul(0.12)), p.y);
+    let lx: any = p.x;
+    const tz = p.z.negate().sub(1.4).max(0);
+    ly = select(part.equal(2), ly.add(sin(tz.mul(0.7).sub(t.mul(2.6)).add(dj.z.mul(5))).mul(tz.mul(0.08))), ly);
+    lx = select(part.equal(2), lx.add(sin(tz.mul(0.45).sub(t.mul(1.9))).mul(tz.mul(0.06))), lx);
+    // bank: roll about the forward axis
+    const cb = cos(bank), sb = sin(bank);
+    const SC = 1.6;   // a 20 m span: wide as a house
+    const rx = lx.mul(cb).sub(ly.mul(sb)).mul(SC), ry = lx.mul(sb).add(ly.mul(cb)).mul(SC), rz = p.z.mul(SC);
+    // local x right = forward x up (in strip coords: forward (fs, fz), right (-fz, fs))
+    const dS = fwdS.mul(rz).sub(fwdZ.mul(rx)), dZ = fwdZ.mul(rz).add(fwdS.mul(rx));
+    m.positionNode = C.bend(cs.add(dS), alt.add(ry), cz.add(dZ));
+    const fr = C.frame(cs);
+    const nS = vec3(fwdS.mul(n.z).sub(fwdZ.mul(n.x.mul(cb).sub(n.y.mul(sb)))), n.x.mul(sb).add(n.y.mul(cb)), fwdZ.mul(n.z).add(fwdS.mul(n.x.mul(cb).sub(n.y.mul(sb)))));
+    const nW = normalize(fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z)));
+    m.normalNode = transformNormalToView(nW);
+    // ivory membranes with dark leading edges and fine ribs; a dusky body; the ribbon banded
+    const ribs = sin(p.x.mul(5.5)).mul(0.5).add(0.5).pow(6);
+    const edge = smoothstep(0.35, 0.0, p.z.sub(float(0.9).sub(ax.div(6.5).pow(2).mul(1.6))).abs());
+    const wingC = mix(vec3(0.5, 0.44, 0.32), vec3(0.08, 0.06, 0.05), max(edge, ribs.mul(0.5)));
+    const tailC = mix(vec3(0.42, 0.2, 0.08), vec3(0.5, 0.44, 0.32), sin(tz.mul(2.2)).mul(0.5).add(0.5));
+    const col = select(part.equal(0), vec3(0.12, 0.1, 0.085), select(part.equal(1), wingC, tailC));
+    m.colorNode = col;
+    const day: any = varying(C.shadowFn({ P: C.bend(cs, alt, cz), L: C.uSun }), 'vDayDw');
+    // the sun through the membrane when seen from below
+    m.emissiveNode = col.mul(ambient(day, float(0.75), C.uSunE)).add(select(part.equal(1), vec3(0.5, 0.38, 0.2).mul(C.uSunE).mul(day).mul(0.03), vec3(0)));
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = false;
+    scene.add(mesh);
+  }
+
+  return {
+    birds,
+    grounds,
+    herds: active,
+    update(dt: number, camS: number, camZ: number) {
+      dt = Math.min(dt, 0.1);
+      // herds within 500 m are alive; their animals keep their state while they stay in range
+      for (const [k, hd] of active) { let d = Math.abs(hd.s - camS); d = Math.min(d, CIRC - d); if (Math.hypot(d, hd.z - camZ) > 560) active.delete(k); }
+      grounds.forEach((gd, k) => {
+        if (active.has(k)) return;
+        let d = Math.abs(gd.s - camS); d = Math.min(d, CIRC - d);
+        if (Math.hypot(d, gd.z - camZ) > 500) return;
+        const r = mulberry(gd.seed), beasts: Beast[] = [];
+        for (let i = 0; i < gd.n; i++) {
+          const a = r() * 6.283, rr = 3 + 12 * Math.sqrt(r()), s = gd.s + Math.cos(a) * rr, z = gd.z + Math.sin(a) * rr;
+          const young = r() < 0.2;
+          beasts.push({ s, z, hd: r() * 6.283, tx: s, tz: z, walk: 0, phase: r() * 6, graze: 1, t: r() * 8, coat: r() < 0.08 ? 0.97 : r() * 0.8, size: young ? 0.6 : 0.9 + 0.25 * r() });
+        }
+        active.set(k, { s: gd.s, z: gd.z, beasts });
+      });
+      wN = 0;
+      for (const hd of active.values()) for (const b of hd.beasts) {
+        b.t -= dt;
+        if (b.t <= 0) {
+          // mostly graze; now and then amble to a new patch near the herd's middle
+          if (b.walk === 0 && Math.random() < 0.45) {
+            const a = Math.random() * 6.283, rr = 2 + 16 * Math.sqrt(Math.random());
+            const ts = hd.s + Math.cos(a) * rr, tz = hd.z + Math.sin(a) * rr;
+            if (okAt(ts, tz)) { b.tx = ts; b.tz = tz; b.walk = 1; }
+            b.t = 4 + 6 * Math.random();
+          } else { b.walk = 0; b.t = 5 + 10 * Math.random(); }
+        }
+        let ds = b.tx - b.s; if (ds > CIRC / 2) ds -= CIRC; if (ds < -CIRC / 2) ds += CIRC;
+        const dz = b.tz - b.z, dist = Math.hypot(ds, dz);
+        if (b.walk && dist > 0.4) {
+          const want = Math.atan2(dz, ds);
+          let turn = want - b.hd; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+          b.hd += Math.max(-1, Math.min(1, turn)) * dt * 1.2;
+          const v = 0.55 * b.size * Math.max(0, Math.cos(turn));
+          b.s += Math.cos(b.hd) * v * dt; b.z += Math.sin(b.hd) * v * dt;
+          b.phase += v * dt * 5.5 / b.size;
+        } else b.walk = 0;
+        b.graze += ((b.walk ? 0 : 1) - b.graze) * Math.min(1, dt * 1.5);
+        if (wN >= MAXW) continue;
+        const o = wN * 4;
+        wi[o] = ((b.s % CIRC) + CIRC) % CIRC; wi[o + 1] = b.z; wi[o + 2] = groundAt(b.s, b.z) - 0.05; wi[o + 3] = b.hd;
+        wj[o] = b.phase; wj[o + 1] = b.graze; wj[o + 2] = b.coat; wj[o + 3] = b.size;
+        wN++;
+      }
+      aW1.needsUpdate = true; aW2.needsUpdate = true;
+      aW1.clearUpdateRanges(); aW1.addUpdateRange(0, wN * 4); aW2.clearUpdateRanges(); aW2.addUpdateRange(0, wN * 4);
+      wGeo.instanceCount = wN;
+    },
+    count: () => wN,
+  };
+}
+void DX;

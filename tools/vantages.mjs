@@ -28,4 +28,20 @@ export const VANTAGES = [
     d.setSky(d.skyFor(A.s, 0.9)); d.setView(cs, cz, 3, 0, 0); const g = __dbgRS.groundAt(cs, cz); d.setWorldCam(W(cs, g + 4, cz), W(A.s, A.h + 900, A.z), [-Math.sin(cs / R), Math.cos(cs / R), 0]);`],
   ['anchors-night-sky', `d.setView(6172, 40, 1.7, 0, 72); d.setSky(d.skyFor(6172, 2.9));`],
   ['ring-from-outside', `d.setSky(d.skyFor(0, 0.8)); d.setWorldCam([3100, -8100, -11900], [0, 0, 0], [0, 1, 0]);`],
+  ['ground-meadow-eye', `d.setView(10400, 350, 1.7, 70, -6); d.setSky(d.skyFor(10400, 0.45));`],
+  ['ground-hillside-down', `d.setView(11800, -300, 6, 20, -35); d.setSky(d.skyFor(11800, 0.2));`],
+  ['ground-slope-20m', `d.setView(14200, 600, 20, -30, -15); d.setSky(d.skyFor(14200, -0.5));`],
+  ['bellcaps-day', `const B = __dbgRS.bellcaps.filter(b => b[2] > 18).sort((a, b) => b[2] - a[2])[0], W = (s, h, z) => [(R - h) * Math.sin(s / R), -(R - h) * Math.cos(s / R), z];
+    const cs = B[0] - 110, cz = B[1] + 50; d.setSky(d.skyFor(B[0], 0.5)); d.setView(cs, cz, 2, 0, 0); const g = __dbgRS.groundAt(cs, cz), g0 = __dbgRS.groundAt(B[0], B[1]);
+    d.setWorldCam(W(cs, g + 30, cz), W(B[0], g0 + B[2] * 0.6, B[1]), [-Math.sin(cs / R), Math.cos(cs / R), 0]);`],
+  ['bellcaps-night', `const B = __dbgRS.bellcaps.filter(b => b[2] > 18).sort((a, b) => b[2] - a[2])[0], W = (s, h, z) => [(R - h) * Math.sin(s / R), -(R - h) * Math.cos(s / R), z];
+    const cs = B[0] - 14, cz = B[1] + 6; d.setSky(d.skyFor(B[0], 2.8)); d.setView(cs, cz, 2, 0, 0); const g = __dbgRS.groundAt(cs, cz), g0 = __dbgRS.groundAt(B[0], B[1]);
+    d.setWorldCam(W(cs, g + 1.7, cz), W(B[0], g0 + B[2] * 0.55, B[1]), [-Math.sin(cs / R), Math.cos(cs / R), 0]);`],
+  ['reeds-marsh-day', `d.setView(26335, -700, 1.8, 0, -4); d.setSky(d.skyFor(26335, 0.6));`],
+  ['reeds-marsh-night', `d.setView(26335, -700, 1.8, 0, -4); d.setSky(d.skyFor(26335, 2.8));`],
+  ['woolbacks-herd', `const G = __dbgRS.fauna.grounds.filter(g => g.s > 4000 && g.s < 7500)[0], W = (s, h, z) => [(R - h) * Math.sin(s / R), -(R - h) * Math.cos(s / R), z];
+    const cs = G.s - 15, cz = G.z + 5; d.setSky(d.skyFor(G.s, 0.4)); d.setView(cs, cz, 2, 0, 0); const g = __dbgRS.groundAt(cs, cz), g0 = __dbgRS.groundAt(G.s, G.z);
+    d.setWorldCam(W(cs, g + 2.2, cz), W(G.s, g0 + 0.8, G.z), [-Math.sin(cs / R), Math.cos(cs / R), 0]);`],
+  ['driftwings-pillar', `const A = __dbgRS.anchors[1], W = (s, h, z) => [(R - h) * Math.sin(s / R), -(R - h) * Math.cos(s / R), z]; const cs = A.s - 260, cz = A.z - Math.sign(A.z) * 200;
+    d.setSky(d.skyFor(A.s, 0.6)); d.setView(cs, cz, 2, 0, 0); const g = __dbgRS.groundAt(cs, cz); d.setWorldCam(W(cs, g + 2, cz), W(A.s, A.h + 450, A.z), [-Math.sin(cs / R), Math.cos(cs / R), 0]);`],
 ].map(([name, code]) => ({ name, code: P + code }));

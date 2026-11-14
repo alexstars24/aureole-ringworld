@@ -2,8 +2,8 @@ import { defineConfig, type Plugin } from 'vite';
 import fs from 'node:fs';
 
 // The production build (dist/index.html) is one self-contained file, so it also
-// runs when opened straight from disk. A copy goes to ./Ringworld.html for
-// convenience; like dist/, it is a build output and stays out of git.
+// runs when opened straight from disk. It is moved to ./Ringworld.html and dist/ is
+// removed, so the folder holds one copy; it is a build output and stays out of git.
 function singleFile(): Plugin {
   return {
     name: 'ringworld-single-file',
@@ -22,7 +22,7 @@ function singleFile(): Plugin {
       html.source = src;
     },
     closeBundle() {
-      if (fs.existsSync('dist/index.html')) fs.copyFileSync('dist/index.html', 'Ringworld.html');
+      if (fs.existsSync('dist/index.html')) { fs.copyFileSync('dist/index.html', 'Ringworld.html'); fs.rmSync('dist', { recursive: true, force: true }); }
     },
   };
 }

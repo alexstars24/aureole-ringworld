@@ -292,6 +292,46 @@ function conifer(seed: number, detail: number) {
   return build(g);
 }
 
+/**
+ * Bush: a few stems out of the ground under a low, wide crown of leaf sprays (or twigs, for
+ * the juniper-like scrub of cold and dry country). 1 unit tall like the trees.
+ */
+function bush(seed: number, detail: number, twig = false) {
+  const g = newGeo(), r = mulberry(seed);
+  const crownC = [0, 0.5, 0], crownR = [0.56, 0.46, 0.56];
+  const leaf = twig ? [0.034, 0.062, 0.034] : [0.058, 0.1, 0.034];
+  const crownN = (P: number[]) => norm([(P[0] - crownC[0]) / (crownR[0] * crownR[0]), (P[1] - crownC[1]) / (crownR[1] * crownR[1]) * 0.8 + 0.25, (P[2] - crownC[2]) / (crownR[2] * crownR[2])]);
+  const crownAO = (P: number[]) => {
+    const e = Math.hypot((P[0] - crownC[0]) / crownR[0], (P[1] - crownC[1]) / crownR[1], (P[2] - crownC[2]) / crownR[2]);
+    return Math.min(1.1, 0.3 + 0.8 * Math.pow(Math.min(1.2, e), 1.4)) * (0.7 + 0.35 * Math.max(-1, Math.min(1, (P[1] - crownC[1]) / crownR[1])));
+  };
+  if (!detail) {
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5 + 0.1 * r()) * Math.PI * 2, tint = 0.8 + 0.4 * r();
+      clump(g, [Math.cos(a) * 0.28, 0.42 + 0.14 * r(), Math.sin(a) * 0.28], 0.3, leaf.map(v => v * tint), crownC, crownR, r, 0.75, ICO0);
+    }
+    clump(g, [0, 0.6, 0], 0.34, leaf, crownC, crownR, r, 0.75, ICO0);
+    return build(g);
+  }
+  for (let i = 0; i < 4; i++) { const a = (i / 4 + 0.2 * r()) * Math.PI * 2; limb(g, [0, -0.05, 0], [Math.cos(a) * 0.26, 0.4, Math.sin(a) * 0.26], 0.028, 0.012, 4); }
+  const spray = (p: number[], size: number) => {
+    const tint = 0.8 + 0.4 * r(), c = [leaf[0] * tint, leaf[1] * tint * (0.95 + 0.1 * r()), leaf[2] * tint];
+    clump(g, p, size * 0.2, c.map(v => v * 0.65), crownC, crownR, r, 0.9, ICO0);
+    for (let k = 0; k < 3; k++) {
+      const n = randDir(r), ax0 = norm(cross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), ay0 = cross(n, ax0);
+      const sz = size * (0.9 + 0.3 * r());
+      card(g, p, ax0.map(v => v * sz * (twig ? 1.3 : 1)), ay0.map(v => v * sz), c, twig ? 1 : 0, crownN, crownAO);
+    }
+  };
+  // a dark core so the bush is never see-through, then sprays over its shell
+  clump(g, [0, 0.45, 0], 0.36, leaf.map(v => v * 0.5), crownC, crownR, r, 0.8, ICO1);
+  for (let i = 0; i < 26; i++) {
+    const az = r() * Math.PI * 2, el = Math.asin(r() * 1.5 - 0.5), k = 0.6 + 0.4 * r();
+    spray([crownC[0] + Math.cos(az) * Math.cos(el) * crownR[0] * k, crownC[1] + Math.sin(el) * crownR[1] * k, crownC[2] + Math.sin(az) * Math.cos(el) * crownR[2] * k], 0.36 + 0.1 * r());
+  }
+  return build(g);
+}
+
 export interface TreeCtx {
   bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any };
   shadowFn: any; uSun: any; uSunE: any; uTime: any;
@@ -302,7 +342,7 @@ export interface TreeCtx {
 const MAXT = 24000;
 export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: TreeCtx) {
   const fol = foliageTextures();
-  const kinds = [conifer(11, 1), conifer(37, 1), conifer(11, 0), broadleaf(23, 1), broadleaf(71, 1), broadleaf(23, 0)].map((geo, kind) => {
+  const kinds = [conifer(11, 1), conifer(37, 1), conifer(11, 0), broadleaf(23, 1), broadleaf(71, 1), broadleaf(23, 0), bush(5, 1), bush(43, 1, true), bush(5, 0)].map((geo, kind) => {
     const inst = new Float32Array(MAXT * 4), inst2 = new Float32Array(MAXT * 4);
     const a1 = new THREE.InstancedBufferAttribute(inst, 4), a2 = new THREE.InstancedBufferAttribute(inst2, 4);
     a1.setUsage(THREE.DynamicDrawUsage); a2.setUsage(THREE.DynamicDrawUsage);
@@ -352,7 +392,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
   void smoothstep; void length;
 
   // deterministic candidates on a 9 m grid; refreshed when the camera has moved 60 m
-  const CELL = 9, RAD = 720, NEAR_T = 170;
+  const CELL = 9, RAD = 720, NEAR_T = 170, CB = 4, RB = 200, NEAR_B = 55;
   let lastS = 1e9, lastZ = 1e9;
   const fAt = forestSampler(forest);
   return {
@@ -391,6 +431,40 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const dh = detailAt(s, z), base = h + (d < 230 ? dh : Math.min(0, dh)) - 0.35;
         K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = base; K.inst[o + 3] = height;
         K.inst2[o] = r5 * 6.283; K.inst2[o + 1] = kind === 0 ? 0.85 + 0.3 * r4 : 0.9 + 0.5 * r5; K.inst2[o + 2] = (h2 >>> 16) / 65536; K.inst2[o + 3] = fade;
+        K.n++;
+      }
+      // bushes: forest edges, understory, stream banks, scattered thickets on open ground
+      const NCB = CIRC / CB;
+      const b0 = Math.floor((camS - RB) / CB), b1 = Math.floor((camS + RB) / CB);
+      const q0 = Math.max(0, Math.floor((camZ - RB + HW) / CB)), q1 = Math.min(Math.floor(2 * HW / CB) - 1, Math.floor((camZ + RB + HW) / CB));
+      for (let cy = q0; cy <= q1; cy++) for (let cx = b0; cx <= b1; cx++) {
+        const wcx = ((cx % NCB) + NCB) % NCB;
+        const h1 = hash(wcx, cy, 521), h2 = hash(wcx, cy, 522), h3 = hash(wcx, cy, 523);
+        const s = (wcx + (h1 & 0xFFFF) / 65536) * CB, z = -HW + (cy + (h1 >>> 16) / 65536) * CB;
+        let dS = Math.abs(s - camS); dS = Math.min(dS, CIRC - dS);
+        const d = Math.hypot(dS, z - camZ); if (d > RB) continue;
+        const f = fAt(s, z);
+        const edge = f > 0.02 && f < 0.65 ? 1 - Math.abs(f - 0.3) / 0.35 : 0;
+        const thicket = Math.max(0, fbm(s, z, 480, 2, 531) * 2.2 - 0.25);
+        let p = 0.012 + 0.3 * edge + 0.1 * f + 0.22 * thicket;
+        if ((h2 & 0xFFFF) / 65536 > p) continue;
+        const h = sampleField(world.height, s, z), wl = sampleField(world.water, s, z);
+        if (wl > h - 0.25 || h < 1.5) continue;
+        const sl = Math.abs(sampleField(world.height, s + 4, z) - sampleField(world.height, s - 4, z)) / 8 + Math.abs(sampleField(world.height, s, z + 4) - sampleField(world.height, s, z - 4)) / 8;
+        if (sl > 0.9) continue;
+        const R = regionAt(s);
+        if (h > 380 - R.cold * 150) continue;
+        const flow = world.flow[Math.min(NZ - 1, Math.floor((z + HW) / DX)) * NX + Math.floor(s / DX) % NX] / 12;
+        p *= (1 - 0.65 * R.arid) * (flow > 6 && h - wl < 4 ? 2.2 : 1);
+        if ((h2 & 0xFFFF) / 65536 > p) continue;
+        if (!allow(s, z, (h3 >>> 20) / 4096)) continue;
+        const scrub = (h3 & 0xFF) / 255 < 0.15 + 0.5 * Math.min(1, R.cold + R.arid);
+        const K = kinds[d < NEAR_B ? (scrub ? 7 : 6) : 8]; if (K.n >= MAXT) continue;
+        const r4 = ((h3 >>> 8) & 0xFFFF) / 65536, r5 = (h3 >>> 24) / 255;
+        const height = (0.9 + 1.7 * r4 * r4) * (1 + 0.4 * f) * (scrub ? 0.8 : 1);
+        const o = K.n * 4;
+        K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = h + detailAt(s, z) - 0.12 - sl * height * 0.3; K.inst[o + 3] = height;
+        K.inst2[o] = r5 * 6.283; K.inst2[o + 1] = 1.0 + 0.5 * r5; K.inst2[o + 2] = Math.min(1, (h2 >>> 16) / 65536 * 0.7 + R.arid * 0.6); K.inst2[o + 3] = Math.min(1, Math.max(0, (RB - d) / 40));
         K.n++;
       }
       for (const k of kinds) {
