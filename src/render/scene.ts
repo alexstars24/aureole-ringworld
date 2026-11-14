@@ -5,8 +5,9 @@ import {
   Fn, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
   normalize, dot, length, abs, select, min, exp, transformNormalToView, wgslFn, wgsl, pass, screenUV, getViewPosition,
   cameraPosition, positionWorldDirection, reflectVector, normalWorld as normalWorldGeo,
-  mx_noise_float, smoothstep, fract, pow, int, instanceIndex, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray,
+  mx_noise_float, smoothstep, fract, pow, int, instanceIndex, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray, mx_atan2,
 } from 'three/tsl';
+import { ambient } from './light.ts';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { R, HW, CIRC, DX, NX, NZ, WALL_H, WALL_T, sunDir } from '../ring/const.ts';
 
@@ -353,12 +354,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const P = bend(s, h.add(2), z);
     const day = shadowFn({ P, L: uSun });
     const upness = dot(nW, fr.up).mul(0.5).add(0.5);
-    const skyAmb = vec3(0.32, 0.45, 0.75).mul(uSunE).mul(day.mul(0.08)).add(vec3(0.40, 0.45, 0.55).mul(uSunE).mul(0.05));   // night: light from the sunlit arch overhead
-    const bounce = vec3(0.25, 0.22, 0.15).mul(uSunE).mul(day.mul(0.025).add(0.004));
     // seen from afar at night a village is a soft cluster of warm light (its windows are
     // smaller than a pixel there); up close the houses themselves carry the light
     const villGlow = vec3(1.0, 0.55, 0.22).mul(VG.m.a).mul(float(1).sub(day)).mul(smoothstep(250.0, 1500.0, dist).mul(0.35));
-    terrainMat.emissiveNode = alb.mul(skyAmb.mul(upness).add(bounce.mul(float(1).sub(upness)))).add(villGlow);
+    terrainMat.emissiveNode = alb.mul(ambient(day, upness, uSunE)).add(villGlow);
   }
   const terrain = new THREE.Mesh(tGeom, terrainMat);
   terrain.frustumCulled = false; terrain.castShadow = true; terrain.receiveShadow = true;
@@ -446,7 +445,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     m.colorNode = varying(colG, 'vColG');
     m.roughnessNode = float(0.75); m.metalnessNode = float(0);
     const dayG = shadowFn({ P: bend(gS, hG.add(1), gZ), L: uSun });
-    m.emissiveNode = varying(colG.mul(vec3(0.32, 0.45, 0.75).mul(uSunE).mul(dayG.mul(0.08).add(0.042))), 'vAmbG');
+    m.emissiveNode = varying(colG.mul(ambient(dayG, float(0.85), uSunE)), 'vAmbG');
     grassMesh = new THREE.Mesh(g, m);
     grassMesh.frustumCulled = false; grassMesh.receiveShadow = true;
     scene.add(grassMesh);
@@ -535,6 +534,31 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const glass = new THREE.Mesh(g, m);
     glass.frustumCulled = false; glass.renderOrder = 2;
     scene.add(glass);
+  }
+  {
+    // The Veil: the builders' field that holds the air in. Real physics would empty the ring in
+    // minutes (the air's scale height is 8.4 km; the walls are 1 km, and even at the axis the
+    // pressure would be 75% of the ground's), so a field spans each open side from the wall top
+    // to the axis. Nearly invisible: a faint slow ripple seen at a slant, a seam of light along
+    // the wall top where it is anchored.
+    const VR = R - WALL_H;
+    const g = new THREE.RingGeometry(2, VR, 360, 24);
+    const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const P = positionWorld, rr = length(vec2(P.x, P.y)), ang: any = mx_atan2(P.y, P.x);
+    const t = uTime;
+    const vdir = normalize(P.sub(cameraPosition));
+    const slant = float(1).div(abs(vdir.z).add(0.25)).min(3.0);
+    const swell = sin(rr.mul(0.012).add(sin(ang.mul(3.0).add(t.mul(0.03))).mul(2.5)).sub(t.mul(0.25))).mul(0.5).add(0.5);
+    const grain = mx_noise_float(vec2(ang.mul(380.0), rr.mul(0.04)).add(vec2(t.mul(0.02), t.mul(-0.05)))).mul(0.5).add(0.5);
+    const bands = pow(swell, float(10)).mul(grain);
+    const seam = smoothstep(float(VR - 120), float(VR), rr);
+    const veil = vec3(0.55, 0.78, 0.82);
+    m.colorNode = veil.mul(float(0.0005).add(bands.mul(0.005)).mul(slant).add(seam.mul(seam).mul(0.05)));
+    for (const sg of [1, -1]) {
+      const veilMesh = new THREE.Mesh(g, m);
+      veilMesh.position.z = sg * HW; veilMesh.frustumCulled = false; veilMesh.renderOrder = 3;
+      scene.add(veilMesh);
+    }
   }
   {
     // the opaque structure: the cap truss along the top, the footing, and the hull underneath

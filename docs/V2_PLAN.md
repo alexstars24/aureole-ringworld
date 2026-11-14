@@ -25,7 +25,8 @@ What the owner would like (suggestions, weighed with judgement):
 |---|---|---|
 | Circumference | 24 km (radius 3 820 m) | About 70 km² of land: one or two Genshin regions. Dense enough to fill with detail. |
 | Width | 3 km between the rim walls | Crossing on foot takes about 10 minutes |
-| Rim walls | 1.0 km of glass in a structural frame, under a 60 m cap truss | They hold the air in and read as engineering; being glass, they let the light in (opaque walls would allow only 20-26% daylight) |
+| Rim walls | 1.0 km of glass in a structural frame, under a 60 m cap truss | They read as engineering and keep out the edge; being glass, they let the light in (opaque walls would allow only 20-26% daylight) |
+| The air | Held by the Veil, a builders' field across each open side from the wall top to the axis; faintly visible at a slant | Walls alone cannot hold it here: the air's scale height is 8.4 km against 1 km walls, and with gravity falling to zero at the axis the pressure there would still be 75% of the ground's, so open sides would empty the ring in minutes. Niven's walls work because they are about 190 scale heights tall; this ring is smaller than one. Chosen by the owner (2026-11-13) over closing the sides with glass to the axis |
 | Gravity | 1 g toward the floor; in the lore an engineered field | Real spin gravity at this radius would turn the sky every 124 s, a two-minute day. The day is 24 minutes instead. |
 | Light | Erebus, a black hole whose accretion disk is the sun | The lensed disk in the sky is the signature image |
 | Day and night | Light enters through the glass sides, 35 degrees above the ring plane; the far side of the ring shades the band as the sky turns | 40-50% daylight with long low-sun hours |

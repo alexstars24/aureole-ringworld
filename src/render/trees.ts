@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { attribute, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, length, positionGeometry, normalGeometry, mx_noise_float, vec2, dot, texture, select, positionWorld, cameraPosition } from 'three/tsl';
+import { ambient } from './light.ts';
 import { CIRC, HW, DX, NX, NZ } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { regionAt } from '../ring/regions.ts';
@@ -341,7 +342,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     m.colorNode = col.mul(leafN).mul(shadeT);
     const day: any = varying(C.shadowFn({ P: C.bend(ti.x, ti.z.add(3), ti.y), L: C.uSun }), 'vDayTr' + kind);   // per vertex: constant over a tree
     const up = dot(nW, fr.up).mul(0.5).add(0.5);
-    m.emissiveNode = col.mul(vec3(0.32, 0.45, 0.75).mul(C.uSunE).mul(day.mul(0.07).add(0.042)).mul(up.mul(0.7).add(0.3)));
+    m.emissiveNode = col.mul(ambient(day, up.mul(0.8).add(0.2), C.uSunE));   // a crown is lit from all round
     const mesh = new THREE.Mesh(geo, m);
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
     mesh.layers.set(kind % 3 === 2 ? C.layers.far : C.layers.near);

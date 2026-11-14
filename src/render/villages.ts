@@ -4,6 +4,7 @@
 // from the far side a village reads as a faint cluster of warm points.
 import * as THREE from 'three/webgpu';
 import { attribute, vec3, float, varying, normalize, mix, smoothstep, fract, floor, abs, sin, max, min, length, positionWorld, cameraPosition, dot, select, hash, round, clamp, step } from 'three/tsl';
+import { ambient } from './light.ts';
 import { R } from '../ring/const.ts';
 import { localToStrip, type Village, type House } from '../ring/villages.ts';
 
@@ -233,7 +234,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sha
   const lit = step(h1(seed.mul(131.0).add(kWin.mul(7.0)).add(step(float(2.5), vv).mul(3.0))), float(0.6));
   const warm = vec3(1.0, 0.55, 0.22);
   const nUp = dot(normalize(attribute('normal', 'vec3')), up).mul(0.5).add(0.5);
-  const amb = alb.mul(vec3(0.32, 0.45, 0.75).mul(C.uSunE).mul(day.mul(0.08).add(0.042)).mul(nUp.mul(0.75).add(0.25)));
+  const amb = alb.mul(ambient(day, nUp, C.uSunE));
   const glow = select(win.and(mull.not()), warm.mul(lit).mul(2.4), select(kind.equal(GLOW), warm.mul(7.0), vec3(0)));
   m.emissiveNode = amb.add(glow.mul(night).mul(smoothstep(0.0, 1.0, night).mul(0.9).add(0.1)));
   void min; void sin;

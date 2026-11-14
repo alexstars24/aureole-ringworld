@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-13 · The Veil; readable light
+
+- **The Veil** (owner's choice): a builders' field across each open side, from the wall top to the axis, holds the air; real walls of 1 km could not (scale height 8.4 km; axis pressure 75% of the ground's). Drawn as two nearly invisible discs: a faint ripple at a slant and a seam of light along the wall top. Added to `docs/WORLD.md` and the plan.
+- **Fill light in one place** (`src/render/light.ts`), used by ground, grass, trees, rocks, houses and people. Owner: many places were hard to see. Sky fill in shade doubled (0.08 → 0.17 of the sun's strength, shade to sun about 1:7 instead of 1:13), its colour grey-blue instead of saturated blue, ground bounce doubled, night arch light 0.05 → 0.062. Forest floors, shaded slopes and village streets now read; night stays dark enough for village lights. Dawn and dusk close-ups are still dim (low sun).
+
 ## 2026-11-13 · Shadows in layers, real trees, rocks, villages with people
 
 - **Shadows in three layers** (`src/render/shadows.ts`): the whole ring at 2.4 m per texel (the far side, the wall cap), plus two maps that follow the camera at 0.44 m and 9 cm. Trees, houses and people cast only into the following maps; in the ring-wide map a low sun stretched them into blocks. A custom shadow node combines them.

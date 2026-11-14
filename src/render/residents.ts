@@ -4,6 +4,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { attribute, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, positionGeometry, normalGeometry, select, dot, hash, abs } from 'three/tsl';
+import { ambient } from './light.ts';
 import { CIRC } from '../ring/const.ts';
 import type { Village } from '../ring/villages.ts';
 import { mulberry } from '../ring/noise.ts';
@@ -119,7 +120,7 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
   m.colorNode = col;
   const day: any = varying(C.shadowFn({ P: C.bend(pi.x, pi.z.add(1.5), pi.y), L: C.uSun }), 'vDayPp');
   const up = dot(nW, fr.up).mul(0.5).add(0.5);
-  m.emissiveNode = col.mul(vec3(0.32, 0.45, 0.75).mul(C.uSunE).mul(day.mul(0.08).add(0.042)).mul(up.mul(0.75).add(0.25)));
+  m.emissiveNode = col.mul(ambient(day, up, C.uSunE));
   const mesh = new THREE.Mesh(geo, m);
   mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
   mesh.layers.set(C.layer);

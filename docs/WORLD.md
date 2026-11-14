@@ -8,9 +8,11 @@ A ring 30 km round and 3 km wide, walled with glass a kilometre high, turning sl
 
 Nobody living has been outside. The glass is the edge of everything, and through it the stars are few.
 
+Above the glass the sides of the Band are open to the stars, yet the air stays. Between the wall tops and the Spindle hangs **the Veil**: nothing you can touch, only a faint slow ripple when you look along it, and a seam of light where it meets the wall top. Birds will not fly into it. The Veil is the builders' work like everything else; nobody knows what keeps it up, and it is one of the things the ring may be forgetting (a flicker, a wind toward the walls, thin air on the high meadows).
+
 ## What is remembered, and what is not
 
-- **Remembered**: that the Band is a ring and the Over is more of it; that the Eye is not a sun; that the glass must not be broken; a few hundred words of an older tongue carved on the machines; that some places "still listen".
+- **Remembered**: that the Band is a ring and the Over is more of it; that the Eye is not a sun; that the glass must not be broken; that the air ends at the Veil; a few hundred words of an older tongue carved on the machines; that some places "still listen".
 - **Forgotten**: who built it, why it circles the Eye, how the machines work, what lies under the floor, whether people came with the ring or were put here later.
 - **Argued about in every town**: whether the builders were their ancestors. Some towns say yes and keep the old words as a family language; some say the builders were something else and people are guests; one says the ring built itself.
 

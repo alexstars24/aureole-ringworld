@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { attribute, vec3, vec4, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, positionGeometry, normalGeometry, texture, int, pow, abs, dot, max } from 'three/tsl';
+import { ambient } from './light.ts';
 import { CIRC, HW, DX, NX, NZ } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { regionAt } from '../ring/regions.ts';
@@ -76,7 +77,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
     m.roughnessNode = float(0.9); m.metalnessNode = float(0);
     const day = varying(C.shadowFn({ P: C.bend(ri.x, ri.z.add(2), ri.y), L: C.uSun }), 'vDayRk' + kind);
     const up = dot(nW, fr.up).mul(0.5).add(0.5);
-    m.emissiveNode = col.mul(vec3(0.32, 0.45, 0.75).mul(C.uSunE).mul((day as any).mul(0.08).add(0.042)).mul(up.mul(0.75).add(0.25)));
+    m.emissiveNode = col.mul(ambient(day, up, C.uSunE));
     void vec4; void max;
     const mesh = new THREE.Mesh(geo, m);
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
