@@ -119,13 +119,37 @@ function resize() {
   void c;
 }
 
+// number keys jump to the standard views (the same ones tools/vantages.mjs captures)
+const VIEWS: { name: string; go: () => void }[] = [
+  { name: 'The arch from the harbour at dawn', go: () => { setView(900, -350, 35, 0, 24); phi = skyFor(900, -1.15); } },
+  { name: 'Along the rim wall', go: () => { setView(6000, 1490, 0, -12, -10); cam.h = 1030; phi = skyFor(6000, -0.5); } },
+  { name: 'The far side overhead at noon', go: () => { setView(4500, 0, 2, 0, 82); phi = skyFor(4500, 0); } },
+  { name: 'A river valley from 300 m', go: () => { setView(7300, -200, 300, 20, -22); phi = skyFor(7300, 0.4); } },
+  { name: 'The lake district at sunset', go: () => { setView(16300, -100, 25, 0, -3); phi = skyFor(16300, 1.3); } },
+  { name: 'A meadow at eye level', go: () => { setView(7050, -480, 1.7, 30, 4); phi = skyFor(7050, 0.3); } },
+  { name: 'The snow peak', go: () => { setView(10200, 500, 160, 45, 4); phi = skyFor(10200, -0.4); } },
+  { name: 'The harbour at night', go: () => { setView(1500, -120, 18, 180, 8); phi = skyFor(1500, Math.PI); } },
+  { name: 'Erebus through the glass', go: () => { setView(3000, -600, 40, 0, 0); phi = skyFor(3000, -1.3); lookAtSun(); } },
+  { name: 'The red canyon', go: () => { setView(13300, -300, 120, 60, -12); phi = skyFor(13300, 0.6); } },
+];
+function setView(s: number, z: number, agl: number, yawDeg: number, pitchDeg: number) { cam.s = wrap(s); cam.z = z; cam.h = ground(cam.s, z) + agl; cam.yaw = yawDeg * Math.PI / 180; cam.pitch = pitchDeg * Math.PI / 180; }
+function lookAtSun() {
+  const L = sunDir(phi), th = cam.s / R, t = [Math.cos(th), Math.sin(th), 0], up = [-Math.sin(th), Math.cos(th), 0];
+  const lt = L[0] * t[0] + L[1] * t[1], lu = L[0] * up[0] + L[1] * up[1], lz = L[2];
+  cam.yaw = Math.atan2(lz, lt); cam.pitch = Math.atan2(lu, Math.hypot(lt, lz));
+}
+let toastTimer = 0;
+function toast(text: string) { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => el.classList.remove('show'), 2200); }
+
 function input() {
   const cv = $('gl');
   addEventListener('keydown', e => {
     keys[e.code] = true;
     if (e.code === 'Space') e.preventDefault();
-    if (e.code === 'KeyT') timeRate = timeRate === 1 ? 30 : (timeRate === 30 ? 0 : 1);
+    if (e.code === 'KeyT') { timeRate = timeRate === 1 ? 30 : (timeRate === 30 ? 0 : 1); toast(timeRate === 0 ? 'Time held' : 'Time ×' + timeRate); }
     if (e.code === 'KeyP') document.body.classList.toggle('nohud');
+    const dm = /^Digit(\d)$/.exec(e.code);
+    if (dm && document.body.classList.contains('playing')) { const v = VIEWS[(+dm[1] + 9) % 10]; v.go(); toast(dm[1] + ' · ' + v.name); }
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });

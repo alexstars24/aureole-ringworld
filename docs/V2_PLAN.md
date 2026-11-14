@@ -53,13 +53,21 @@ What the owner would like (suggestions, weighed with judgement):
 
 ## 4. Game
 
-Chosen with the owner on 2026-11-13. Everything should be play that only a ring world allows.
+Under discussion with the owner (2026-11-13). Settled so far:
 
-### Core loop
+- **The core is freedom on the ring**: explore, change the world, deal with its people, in whatever order the player likes. The ideas below are things the player *can* do, not a fixed loop. (Minecraft was named as a comparison for this freedom, not as a model to copy.)
+- **Guidance is detailed but never forced**: the world keeps offering reasons (a town short of water, a failing section, an unvisited landmark, a resident asking for help); the player may ignore all of it.
+- **Building means placing structures and objects** (houses, bridges, lighthouses, farms, fences, stations). Reshaping terrain is possible but secondary. No voxel-style building: it would fight the realistic, eroded land.
+- **Light resources**: salvage from the ring's machinery, timber, stone, trade with residents. No survival pressure (no hunger, no harsh death penalty).
+- **Residents shallow first, deeper later**: talk, trade and requests first; later they react to what the player builds (farming land the player irrigated, building along a new cable line, moving into places the player made).
+- **The ring's own character must shape play**: gravity falls to zero at the axis; from anywhere you can see the whole world, which should be made playable; flying vehicles or mounts are needed (open: jetpack, glider, creatures).
+- **A real world and story**: the ring's history and lore are essential and large; some combat belongs to that story (open: against what, and how much).
 
-1. **Falling upward.** Gravity weakens toward the axis (in the lore the builders' field follows spin gravity: it falls off with distance from the floor toward the axis, zero at the axis). Climb a tower or fly up and you become weightless near the axis; push off, drift across, and fall onto the far side overhead. The fastest way to the opposite side of the world is straight up. Uses: crossing the ring, zero-g puzzles in the ring's machinery near the axis, throwing things across the sky, long dives onto the far side.
-2. **Reshaping the ring.** The ring is failing; the player repairs it, and every repair visibly and permanently changes a region: open a sluice and a river returns, dry fields turn green and a town grows; tune a section of glass wall and a region's light and climate change; rebuild a bridge, relight a lighthouse. Repairs are puzzles that use the other mechanics.
-3. **Building the transit network.** The player links outposts and towns with a ring line (cable cars and a maglev) and builds out an outpost into a home base. The network is the fast travel: the world gets easier to cross the more the player has built, which also guarantees nobody stays lost in the wild.
+### Ideas within the sandbox (from the earlier proposal)
+
+- **Falling upward.** Gravity weakens toward the axis (in the lore the builders' field follows spin gravity: zero at the axis). Climb or fly up, float through zero-g, fall onto the far side overhead.
+- **Reshaping the ring.** Repairs that visibly and permanently change a region (a sluice that brings a river back, glass walls that change a region's light).
+- **The transit network.** Cable cars and a maglev linking outposts and towns; the network is the fast travel.
 
 ### Recurring
 
