@@ -58,7 +58,7 @@ function hud(dt: number) {
   const d = ((phi - skyFor(cam.s, 0)) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;   // 0 at local noon
   const hour = ((12 + d / (2 * Math.PI) * 24) % 24 + 24) % 24, hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
   $('clock').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + (timeRate !== 1 ? ' · ×' + timeRate : '');
-  $('perf').textContent = `${RS.tiles} tiles · ${fps.toFixed(0)} fps`;
+  $('perf').textContent = `${RS.tiles} tiles · ${RS.trees()} trees · ${fps.toFixed(0)} fps`;
 }
 let hudAcc = 0, fps = 60;
 
@@ -68,7 +68,7 @@ function updateExposure(dt: number, instant = false) {
   const lit = sunVisible(P, L) * ss(-0.05, 0.25, up[0] * L[0] + up[1] * L[1] + up[2] * L[2]);
   const target = 1.0 + 1.3 * (1 - lit);
   exposure = instant ? target : exposure + (target - exposure) * (1 - Math.exp(-dt * 1.5));
-  RS.renderer.toneMappingExposure = exposure * 0.9;
+  RS.renderer.toneMappingExposure = exposure * 1.15;
 }
 
 let last = 0;
@@ -160,7 +160,7 @@ async function boot() {
       document.body.classList.add('playing');
       for (let i = 0; i < n; i++) { placeCamera(); RS.update(phi, simTime); updateExposure(0.016, true); RS.render(); }
       await (RS.renderer.backend as any).device.queue.onSubmittedWorkDone();
-      return { tiles: RS.tiles };
+      return { tiles: RS.tiles, trees: RS.trees() };
     },
   };
   if (!/[?&]manual/.test(location.search)) requestAnimationFrame(frame);

@@ -1,0 +1,46 @@
+// Ground material sets (Poly Haven, CC0; see ASSETS.md), decoded into two texture
+// arrays: colour (sRGB, 1024 px) and tangent-space normals (512 px), with mipmaps.
+import * as THREE from 'three/webgpu';
+
+const urls = import.meta.glob('../assets/ground/*.jpg', { query: '?inline', import: 'default', eager: true }) as Record<string, string>;
+
+/** Layer order used by the terrain shader. */
+export const GROUND = ['grass_ground', 'forest_leaves_02', 'rock_face', 'coast_sand_01', 'snow_02', 'terrain_red_01', 'dry_ground_01'] as const;
+export const L = { grass: 0, forest: 1, rock: 2, sand: 3, snow: 4, gravel: 5, dry: 6 } as const;
+
+async function decode(url: string, size: number) {
+  const bmp = await createImageBitmap(await (await fetch(url)).blob(), { resizeWidth: size, resizeHeight: size, colorSpaceConversion: 'none' });
+  const cv = new OffscreenCanvas(size, size), cx = cv.getContext('2d', { willReadFrequently: true })!;
+  cx.drawImage(bmp, 0, 0);
+  return cx.getImageData(0, 0, size, size).data;
+}
+
+const toLin = (v: number) => Math.pow(v / 255, 2.2);
+async function array(suffix: string, size: number, srgb: boolean) {
+  const data = new Uint8Array(size * size * 4 * GROUND.length);
+  const means: number[][] = [];
+  await Promise.all(GROUND.map(async (k, i) => {
+    const key = Object.keys(urls).find(p => p.endsWith(`/${k}_${suffix}.jpg`));
+    if (!key) throw new Error('missing ground texture ' + k);
+    const px = await decode(urls[key], size);
+    data.set(px, i * size * size * 4);
+    // mean linear colour, so the shader can keep the detail and set the albedo itself
+    let r = 0, g = 0, b = 0; const n = size * size;
+    for (let j = 0; j < n * 4; j += 16) { r += toLin(px[j]); g += toLin(px[j + 1]); b += toLin(px[j + 2]); }
+    means[i] = [r / (n / 4), g / (n / 4), b / (n / 4)];
+  }));
+  const t = new THREE.DataArrayTexture(data, size, size, GROUND.length);
+  t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 8;
+  t.colorSpace = THREE.NoColorSpace;   // colour layers are decoded from sRGB in the shader
+  void srgb;
+  t.needsUpdate = true;
+  return { t, means };
+}
+
+export async function loadGround() {
+  const [color, normal] = await Promise.all([array('c', 1024, true), array('n', 512, false)]);
+  return { color: color.t, normal: normal.t, means: color.means };
+}

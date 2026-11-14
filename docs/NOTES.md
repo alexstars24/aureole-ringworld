@@ -2,6 +2,19 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-13 · Milestone C, part 1: ground, grass, trees
+
+- **Ground materials**: seven photographed CC0 sets from Poly Haven (grass, forest floor, rock, sand, snow, red gravel, cracked dry earth; `ASSETS.md`), 1.7 MB after re-encoding (`tools/bake/ground.ts`). Each photograph is divided by its mean colour so it supplies only detail; the albedo is set per biome from measured ground values. Two scales per sample (the second rotated) against visible repetition; triplanar rock on steep ground; detail fades beyond about 120-450 m, where a photograph only repeats; normal maps laid over the landform.
+- **Grass**: 130 000 tufts of six blades on a grid that follows the camera (54 m across), placed and coloured on the GPU from the same rules as the ground, swaying in a gust field; hidden from 60-160 m above ground.
+- **Trees**: a forest map at 16 m (slope, dryness, drainage, noise, region) shared by placement and the ground shader; procedural spruce-like conifers and broadleaves with lumpy crowns; deterministic placement out to 720 m (about 12 000 trees in forest country), refreshed every 60 m of camera movement; they cast shadows.
+- Tone mapping switched to Khronos PBR Neutral (AgX bleached the greens); the shadow map is refreshed every 8 frames.
+
+Bugs found by looking: data textures are not sRGB-decoded by Three.js (the whole land turned straw-yellow); a forgotten distance fade made the grass vanish on high ground; texture repetition at distance drew hatching; non-indexed icospheres made each broadleaf 6 000 vertices.
+
+**Performance regressed**: the whole set of views now runs at roughly twice the frame time of milestone A (median around 40-50 ms at 1920 × 1248 in a warm machine). Hiding objects one at a time attributes roughly 15 ms to terrain shading (about 30 texture samples per pixel), 9 ms to trees, 4 ms to grass, plus a fixed part. Finer measurements were dominated by the Air's thermal state (the same configuration measured 3 ms and 10 ms within one run). Next step: a careful performance pass with cool-downs and alternating A/B runs; candidate fixes are fewer terrain samples (dominant-layer blending), tree impostors beyond about 250 m, per-instance grass data computed once in a compute pass, and the air pass at half resolution.
+
+Still weak: conifers up close are still too geometric; broadleaf crowns are smooth blobs without leaf texture; no undergrowth, rocks or boulders; no clouds; towns, huts and roads not started.
+
 ## 2026-11-13 · Milestone A, part 2: rendering the ring
 
 Three.js r187 WebGPU renderer (`src/render/scene.ts`): terrain as a quadtree of 33 × 33 tiles over the strip, bent onto the cylinder in the vertex shader and shaded from the baked height, flow and region maps; water on the same tiles at the baked water level; glass rim walls in a frame, with an opaque cap truss and hull; the sky with the lensed Erebus (WGSL from milestone 1); the ring's air as a post pass (a cylinder of air ray-marched in eight steps, each checking the ring's analytic shadow); one sun with a 4096² shadow map covering the whole ring; bloom; AgX tone mapping. Free camera for inspection; the build opens from disk (10.4 MB) and loads the world in 0.3 s.

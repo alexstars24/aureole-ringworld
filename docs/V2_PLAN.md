@@ -13,6 +13,8 @@ What the owner would like (suggestions, weighed with judgement):
 - **Landscape and light are realistic and visually striking.** Characters may be stylized.
 - Varied landscapes, water you can swim in, **towns with residents**.
 - **Combat: very little**, but some.
+- **Not only wild land**: some places stay wild; elsewhere single huts, farmsteads, a lighthouse, waystations along roads and rivers, and the towns.
+- **Vehicles** for travel besides flight: ground vehicles and air vehicles.
 - Sound matters as much as the picture.
 
 ## 2. The world
@@ -82,7 +84,8 @@ Each ends with captures, frame times and a short note of what is still weak (`do
 | A | **World** | Eroded terrain with rivers and lakes on the 24 km ring; bent rendering; sky, Erebus, light and the ring's own shadow; free camera to inspect it |
 | B | **Character** | Walk, run, jump, climb, swim, glide and fly on that terrain with a good third-person camera |
 | C | **Landscape quality** | Materials, grass, trees, water, shadows, atmosphere and clouds at the realistic bar |
-| D | **Towns** | Eight settlements with buildings, streets and residents |
+| D | **Towns and built land** | Eight settlements with buildings, streets and residents; roads; huts, farmsteads and waystations scattered where they make sense |
+| D2 | **Vehicles** | A ground vehicle and an air vehicle, boarded and driven by the character |
 | E | **Game** | Guidance, map, teleport anchors, prologue with the flight unlock, first region's quest |
 | F | **Story and combat** | All regions' quests, drones, ending |
 | G | **Sound** | Score, world ambience, character and interface sounds, mix |

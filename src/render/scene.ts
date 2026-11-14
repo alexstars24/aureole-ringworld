@@ -5,14 +5,16 @@ import {
   Fn, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
   normalize, dot, length, abs, select, transformNormalToView, wgslFn, wgsl, pass, screenUV, getViewPosition,
   cameraPosition, positionWorldDirection, reflectVector, normalWorld as normalWorldGeo,
-  mx_noise_float, smoothstep, fract, pow,
+  mx_noise_float, smoothstep, fract, pow, int, instanceIndex, hash, step, positionGeometry,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { R, HW, CIRC, DX, NX, NZ, WALL_H, WALL_T, sunDir } from '../ring/const.ts';
 import { regionAt } from '../ring/regions.ts';
 import { fbm } from '../ring/noise.ts';
-import type { WorldData } from '../ring/data.ts';
+import { sampleField, type WorldData } from '../ring/data.ts';
 import { COMMON, SKY, ATMO } from './skyWgsl.ts';
+import { loadGround, L } from './ground.ts';
+import { forestMap, createTrees, FX, FZ } from './trees.ts';
 
 const GRID = 32;              // quads per tile edge
 const MAX_TILES = 1024;
@@ -21,6 +23,7 @@ const ROOT = 3000;            // root tile size: the band is one root tile wide
 export interface RingScene {
   renderer: THREE.WebGPURenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
   pipeline: THREE.RenderPipeline;
+  trees: () => number;
   update(phi: number, time: number): void;
   render(): void;
   tiles: number;
@@ -29,10 +32,11 @@ export interface RingScene {
 export async function createScene(canvas: HTMLCanvasElement, world: WorldData): Promise<RingScene> {
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, reversedDepthBuffer: true, trackTimestamp: /[?&](manual|perf)/.test(location.search) });
   await renderer.init();
-  renderer.toneMapping = THREE.AgXToneMapping;
+  renderer.toneMapping = THREE.NeutralToneMapping;   // keeps hue and saturation better than AgX for foliage
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  let frameNo = 0;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 20000);
 
@@ -58,6 +62,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     reg[o] = r.arid * 255; reg[o + 1] = r.cold * 255; reg[o + 2] = r.terrace * 255; reg[o + 3] = r.basins * 255;
   }
   const rTex = tex(reg, RW, RH, THREE.RGBAFormat, THREE.UnsignedByteType);
+  const { color: gC, normal: gN, means: gMean } = await loadGround();
+  const forest = forestMap(world);
+  const forTex = tex(forest, FX, FZ, THREE.RedFormat, THREE.UnsignedByteType);
 
   // ---- WGSL helpers ----
   const common = wgsl(COMMON);
@@ -74,6 +81,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const stripUV = (s: any, z: any) => vec2(s.div(CIRC), z.add(HW).div(2 * HW));
   const bend = (s: any, h: any, z: any) => { const th = s.div(R), r = float(R).sub(h); return vec3(sin(th).mul(r), cos(th).mul(r).negate(), z); };
   const frame = (s: any) => { const th = s.div(R); return { t: vec3(cos(th), sin(th), 0), up: vec3(sin(th).negate(), cos(th), 0) }; };
+  // strip-frame vector (tangent, up, across) to world
+  const fr2 = (fr: { t: any; up: any }, v: any) => fr.t.mul(v.x).add(fr.up.mul(v.y)).add(vec3(0, 0, v.z));
 
   // ---- terrain ----
   const tileData = new Float32Array(MAX_TILES * 4);
@@ -114,41 +123,79 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const hs0 = texture(hTex, stripUV(s.sub(e), z)).r, hs1 = texture(hTex, stripUV(s.add(e), z)).r;
     const hz0 = texture(hTex, stripUV(s, z.sub(e))).r, hz1 = texture(hTex, stripUV(s, z.add(e))).r;
     const gx = hs1.sub(hs0).div(2 * e), gz = hz1.sub(hz0).div(2 * e);
-    // fine relief below the 4 m grid, so close ground is not glassy
-    const pN = vec2(s, z);
-    const dn = vec2(mx_noise_float(pN.mul(0.35)), mx_noise_float(pN.mul(0.35).add(17.3))).mul(0.18)
-      .add(vec2(mx_noise_float(pN.mul(1.7)), mx_noise_float(pN.mul(1.7).add(5.1))).mul(0.08));
-    const nS = normalize(vec3(gx.negate().add(dn.x), 1, gz.negate().add(dn.y)));
-    const fr = frame(s);
-    const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
-    terrainMat.normalNode = transformNormalToView(nW);
     const slope = length(vec2(gx, gz));
+    const pN = vec2(s, z);
+    const dist = length(positionWorld.sub(cameraPosition));
     const rg = texture(rTex, stripUV(s, z));
     const arid = rg.r, cold = rg.g, terr = rg.b;
     const flow = texture(fTex, stripUV(s, z)).r.mul(255 / 12);          // log2 of drainage cells
     const wet = smoothstep(4.0, 11.0, flow);
     const n1 = mx_noise_float(pN.mul(0.013)), n2 = mx_noise_float(pN.mul(0.07)), n3 = mx_noise_float(pN.mul(0.45));
     const vari = n1.mul(0.5).add(n2.mul(0.3)).add(n3.mul(0.2));
-    // grass: lush where water collects, straw-coloured in dry country
-    const lush = vec3(0.055, 0.10, 0.028), meadow = vec3(0.12, 0.13, 0.045), dry = vec3(0.30, 0.24, 0.12);
-    let alb: any = mix(mix(meadow, lush, wet.add(vari.mul(0.6)).clamp(0, 1)), dry, arid.mul(0.85).add(vari.mul(0.25)).sub(wet.mul(0.4)).clamp(0, 1));
-    // woodland tone on moderate slopes in moist country (trees arrive in milestone C)
-    const wood = smoothstep(0.08, 0.3, slope).mul(smoothstep(0.75, 0.4, slope)).mul(float(1).sub(arid)).mul(smoothstep(-0.1, 0.35, n1.add(wet.mul(0.4))));
-    alb = mix(alb, vec3(0.03, 0.055, 0.025), wood.mul(0.8));
-    // rock: grey, red in the canyon country, banded on mesas
-    const band = sin(h.mul(0.9).add(n2.mul(6))).mul(0.12).add(1);
-    const rock = mix(vec3(0.20, 0.19, 0.17), vec3(0.42, 0.20, 0.10).mul(band), max(arid.sub(0.3).mul(1.4), terr).clamp(0, 1)).mul(vari.mul(0.35).add(1));
-    alb = mix(alb, rock, smoothstep(0.55, 0.95, slope.add(vari.mul(0.2))));
-    // beaches and river banks
-    const shore = smoothstep(2.5, 0.6, h.add(n3.mul(0.6)));
-    alb = mix(alb, vec3(0.50, 0.44, 0.32), shore.mul(float(1).sub(smoothstep(0.5, 0.9, slope))));
-    alb = mix(alb, vec3(0.13, 0.11, 0.08), smoothstep(10.0, 13.0, flow).mul(0.6));
-    // snow: high ground and the cold, shaded side
+    // ---- photographed materials: two scales, the second rotated, hide the repetition ----
+    const rot = (q: any) => vec2(q.x.mul(0.8).sub(q.y.mul(0.6)), q.x.mul(0.6).add(q.y.mul(0.8)));
+    // photographs are stored sRGB-encoded; decode to linear here (data textures are not converted)
+    const lin = (c: any) => pow(c, vec3(2.2));
+    // detail only: each photograph divided by its mean colour; the albedo is set per biome below
+    const colOf = (k: number, q: any, scale: number) => lin(texture(gC, q.div(scale)).depth(int(k)).rgb).mul(0.62)
+      .add(lin(texture(gC, rot(q).div(scale * 3.3).add(0.37)).depth(int(k)).rgb).mul(0.38))
+      .div(vec3(gMean[k][0], gMean[k][1], gMean[k][2]));
+    // far away a photograph only repeats; let its detail fade out with distance
+    const farFade = smoothstep(450.0, 120.0, dist);
+    const detail = (c: any, amount: number) => mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.35).sub(1).mul(farFade.mul(amount)).add(1);
+    const nrmOf = (k: number, q: any, scale: number) => texture(gN, q.div(scale)).depth(int(k)).xyz.mul(2).sub(1);
+    // terrain shape and the region decide the weights
+    const rockW = smoothstep(0.5, 0.9, slope.add(vari.mul(0.18)));
     const snowLine = float(400).sub(cold.mul(150)).add(n1.mul(30));
-    const snow = smoothstep(snowLine, snowLine.add(25), h).mul(smoothstep(1.3, 0.9, slope));
-    alb = mix(alb, vec3(0.82, 0.85, 0.9), snow);
+    const snowW = smoothstep(snowLine, snowLine.add(25), h).mul(smoothstep(1.3, 0.9, slope));
+    const shoreW = smoothstep(2.5, 0.6, h.add(n3.mul(0.6))).mul(float(1).sub(smoothstep(0.5, 0.9, slope)));
+    const woodW = smoothstep(0.08, 0.5, texture(forTex, stripUV(s, z)).r);   // forest floor where the trees stand
+    const dryW = smoothstep(0.45, 0.8, arid.add(vari.mul(0.3)).sub(wet.mul(0.5)));
+    const gravelW = max(terr, smoothstep(0.75, 0.95, arid)).mul(smoothstep(0.15, 0.45, slope.add(n2.mul(0.3))));
+    // colours, tinted per biome so one photograph serves several landscapes
+    // calibrated linear albedos (measured ground values), modulated by the photographs' detail
+    const grassAlb = mix(mix(vec3(0.085, 0.115, 0.035), vec3(0.045, 0.090, 0.022), wet.add(n2.mul(0.4)).clamp(0, 1)), vec3(0.24, 0.19, 0.09), arid.mul(0.85).add(n2.mul(0.2)).clamp(0, 1));
+    const cGrass = grassAlb.mul(detail(colOf(L.grass, pN, 4.0), 1.3));
+    const cForest = vec3(0.055, 0.05, 0.028).mul(detail(colOf(L.forest, pN, 3.0), 1.2));
+    const cSand = vec3(0.42, 0.37, 0.27).mul(detail(colOf(L.sand, pN, 3.0), 1.0));
+    const cSnow = vec3(0.78, 0.81, 0.86).mul(detail(colOf(L.snow, pN, 5.0), 0.6));
+    const cGravel = vec3(0.24, 0.14, 0.09).mul(detail(colOf(L.gravel, pN, 2.5), 1.2));
+    const cDry = vec3(0.34, 0.28, 0.20).mul(detail(colOf(L.dry, pN, 4.0), 1.1));
+    // rock: triplanar, grey in temperate country, red and banded in the canyons
+    const nMacro = normalize(vec3(gx.negate(), 1, gz.negate()));
+    const tw = vec3(pow(abs(nMacro.x), 4), pow(abs(nMacro.y), 4), pow(abs(nMacro.z), 4)); const tws = tw.x.add(tw.y).add(tw.z);
+    const qSide1 = vec2(z, h), qSide2 = vec2(s, h);
+    const rockRaw = colOf(L.rock, qSide1, 8.0).mul(tw.x).add(colOf(L.rock, pN, 8.0).mul(tw.y)).add(colOf(L.rock, qSide2, 8.0).mul(tw.z)).div(tws);
+    const band = sin(h.mul(0.9).add(n2.mul(6))).mul(0.12).add(1);
+    const rockD = detail(rockRaw, 1.4);
+    const cRock = mix(vec3(0.17, 0.165, 0.155), vec3(0.34, 0.17, 0.09).mul(band), max(arid.sub(0.3).mul(1.4), terr).clamp(0, 1)).mul(rockD);
+    let alb: any = cGrass;
+    alb = mix(alb, cDry, dryW);
+    alb = mix(alb, cForest, woodW.mul(0.85));
+    alb = mix(alb, cGravel, gravelW.mul(0.8));
+    alb = mix(alb, cRock, rockW);
+    alb = mix(alb, cSand, shoreW);
+    alb = mix(alb, alb.mul(0.55), smoothstep(10.0, 13.0, flow).mul(0.5));     // damp river banks
+    alb = mix(alb, cSnow, snowW);
+    alb = alb.mul(vari.mul(0.28).add(1));
     terrainMat.colorNode = alb;
-    terrainMat.roughnessNode = mix(float(0.9), float(0.45), snow);
+    // ---- normals: the material relief laid over the landform ----
+    const mix2 = (a: any, b: any, t: any) => mix(a, b, t);
+    let nd: any = nrmOf(L.grass, pN, 4.0);
+    nd = mix2(nd, nrmOf(L.dry, pN, 4.0), dryW);
+    nd = mix2(nd, nrmOf(L.forest, pN, 3.0), woodW.mul(0.85));
+    nd = mix2(nd, nrmOf(L.gravel, pN, 2.5), gravelW.mul(0.8));
+    const ndRock = nrmOf(L.rock, qSide1, 8.0).mul(tw.x).add(nrmOf(L.rock, pN, 8.0).mul(tw.y)).add(nrmOf(L.rock, qSide2, 8.0).mul(tw.z)).div(tws);
+    nd = mix2(nd, ndRock, rockW);
+    nd = mix2(nd, nrmOf(L.sand, pN, 3.0), shoreW);
+    nd = mix2(nd, nrmOf(L.snow, pN, 5.0), snowW);
+    const kd = smoothstep(700.0, 40.0, dist).mul(1.1);
+    const mid = vec2(mx_noise_float(pN.mul(0.12)), mx_noise_float(pN.mul(0.12).add(17.3))).mul(0.12);   // relief between 4 m and the photos
+    const nS = normalize(vec3(gx.negate().add(nd.x.div(nd.z.max(0.2)).mul(kd)).add(mid.x), 1, gz.negate().add(nd.y.div(nd.z.max(0.2)).mul(kd)).add(mid.y)));
+    const fr = frame(s);
+    const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
+    terrainMat.normalNode = transformNormalToView(nW);
+    terrainMat.roughnessNode = mix(float(0.92), float(0.5), snowW).mul(mix(float(1), float(0.75), smoothstep(10.0, 13.0, flow)));
     terrainMat.metalnessNode = float(0);
     // ambient: sky above (blue by day, the lit arch at night) and ground bounce; the analytic
     // ring shadow says whether this point sees the day
@@ -162,6 +209,85 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const terrain = new THREE.Mesh(tGeom, terrainMat);
   terrain.frustumCulled = false; terrain.castShadow = true; terrain.receiveShadow = true;
   scene.add(terrain);
+
+  // ---- grass: instanced blades on a grid that follows the camera ----
+  const GN = 360, GSP = 0.3;                        // 360 x 360 tufts, 0.3 m apart: about 54 m across
+  const uGrassCell = uniform(new THREE.Vector2()), uGrassFade = uniform(1);
+  let grassMesh: THREE.Mesh;
+  {
+    // one tuft: six tapered blades fanned outward, each 3 segments; metres for a tuft 1 m tall
+    const bp: number[] = [], bi: number[] = [];
+    const SEG = 2, BL = 6;
+    for (let b = 0; b < BL; b++) {
+      const base = bp.length / 3, ang = b / BL * Math.PI * 2 + (b % 2) * 0.4, ca = Math.cos(ang), sa = Math.sin(ang);
+      const ox = ca * 0.06, oz = sa * 0.06, lean = 0.12 + 0.07 * (b % 3), w0 = 0.04 + 0.015 * (b % 2), hb = 0.6 + 0.4 * ((b * 7) % 6) / 5;
+      for (let k = 0; k <= SEG; k++) {
+        const y = k / SEG, w = w0 * (1 - y * 0.85), l = lean * y * y;
+        // blade plane faces sideways to its lean direction
+        bp.push(ox + ca * l - sa * w / 2, y * hb, oz + sa * l + ca * w / 2, ox + ca * l + sa * w / 2, y * hb, oz + sa * l - ca * w / 2);
+      }
+      bp.push(ox + ca * lean * 1.1, hb * 1.04, oz + sa * lean * 1.1);
+      for (let k = 0; k < SEG; k++) { const a2 = base + k * 2; bi.push(a2, a2 + 1, a2 + 2, a2 + 1, a2 + 3, a2 + 2); }
+      bi.push(base + SEG * 2, base + SEG * 2 + 1, base + SEG * 2 + 2);
+    }
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3));
+    g.setIndex(bi); g.instanceCount = GN * GN;
+    const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
+    const i = float(instanceIndex);
+    const ix = i.mod(GN), iz = i.div(GN).floor();
+    const cell = vec2(ix, iz).sub(GN / 2).add(uGrassCell);              // absolute grid cell
+    const r1 = hash(cell.x.mul(127.1).add(cell.y.mul(311.7))), r2 = hash(cell.x.mul(269.5).add(cell.y.mul(183.3)));
+    const r3 = hash(cell.x.mul(419.2).add(cell.y.mul(371.9)));
+    const gs = cell.add(vec2(r1, r2)).mul(GSP), gS = gs.x, gZ = gs.y;
+    const hG = texture(hTex, stripUV(gS, gZ)).level(float(0)).r;
+    const wG = texture(wTex, stripUV(gS, gZ)).level(float(0)).r;
+    const e2 = DX;
+    const gxG = texture(hTex, stripUV(gS.add(e2), gZ)).level(float(0)).r.sub(texture(hTex, stripUV(gS.sub(e2), gZ)).level(float(0)).r).div(2 * e2);
+    const gzG = texture(hTex, stripUV(gS, gZ.add(e2))).level(float(0)).r.sub(texture(hTex, stripUV(gS, gZ.sub(e2))).level(float(0)).r).div(2 * e2);
+    const slopeG = length(vec2(gxG, gzG));
+    const rgG = texture(rTex, stripUV(gS, gZ)).level(float(0));
+    const flowG = texture(fTex, stripUV(gS, gZ)).level(float(0)).r.mul(255 / 12);
+    const nG = mx_noise_float(gs.mul(0.05)), nG2 = mx_noise_float(gs.mul(0.4));
+    // the same rules as the ground materials: no grass on rock, sand, snow, water or bare dry ground
+    const snowLineG = float(400).sub(rgG.g.mul(150));
+    let dens: any = float(1)
+      .mul(smoothstep(0.75, 0.45, slopeG)).mul(smoothstep(1.2, 3.0, hG)).mul(smoothstep(snowLineG, snowLineG.sub(30), hG))
+      .mul(smoothstep(0.85, 0.55, rgG.r.add(nG.mul(0.3)))).mul(step(wG, hG.sub(0.2)))
+      .mul(smoothstep(-0.75, -0.1, nG.add(nG2.mul(0.35))))
+      .mul(float(1).sub(texture(forTex, stripUV(gS, gZ)).level(float(0)).r.mul(0.75)));
+    const wetG = smoothstep(4.0, 11.0, flowG);
+    const dCam = length(cell.sub(uGrassCell).mul(GSP));
+    dens = dens.mul(smoothstep(GN * GSP * 0.5, GN * GSP * 0.36, dCam)).mul(uGrassFade);
+    const height = dens.mul(float(0.3).add(r3.mul(0.3)).add(wetG.mul(0.35))).mul(float(0.75).add(nG2.mul(0.45)));
+    const width = dens.mul(float(0.9).add(r1.mul(0.5)));
+    // blade frame in strip space: facing a random direction, bent by a gentle gust field
+    const ang = r2.mul(6.2832);
+    const ca = cos(ang), sa = sin(ang);
+    const pl = positionGeometry;
+    const gust = sin(uTime.mul(1.7).add(gS.mul(0.21)).add(gZ.mul(0.13))).mul(0.5).add(sin(uTime.mul(3.1).add(gS.mul(0.9))).mul(0.2)).add(0.35);
+    const bend2 = pl.y.mul(pl.y).mul(gust.mul(0.3).add(0.05)).mul(height);
+    const lx = pl.x.mul(width), lz = pl.z.mul(width), ly = pl.y.mul(height);
+    // the tuft turned to a random heading, all of it pushed down-wind (along +s) by the gusts
+    const dS = ca.mul(lx).sub(sa.mul(lz)).add(bend2), dZ = sa.mul(lx).add(ca.mul(lz)).add(bend2.mul(0.3));
+    const sP = gS.add(dS), zP = gZ.add(dZ), hP = hG.add(ly).sub(0.03);
+    m.positionNode = bend(sP, hP, zP);
+    (m as any).receivedShadowPositionNode = varying(bend(sP, hP, zP), 'vWorldG');
+    // lit as if facing up (a blade field reads as a soft surface), darker at the root
+    const frG = frame(gS);
+    const nUp = normalize(fr2(frG, vec3(gxG.negate().mul(0.5).add(ca.mul(0.25)), 1, gzG.negate().mul(0.5).add(sa.mul(0.25)))));
+    m.normalNode = transformNormalToView(varying(nUp, 'vNG'));
+    const tipG = varying(pl.y.div(1.05), 'vTip');
+    const baseCol = mix(mix(vec3(0.07, 0.11, 0.03), vec3(0.035, 0.085, 0.02), wetG), vec3(0.22, 0.18, 0.08), rgG.r.mul(0.8));
+    const colG = mix(baseCol.mul(0.45), baseCol.mul(vec3(1.25, 1.2, 1.0)).add(vec3(0.02, 0.02, 0.0)), tipG).mul(float(0.85).add(r3.mul(0.3)));
+    m.colorNode = varying(colG, 'vColG');
+    m.roughnessNode = float(0.75); m.metalnessNode = float(0);
+    const dayG = shadowFn({ P: bend(gS, hG.add(1), gZ), L: uSun });
+    m.emissiveNode = varying(colG.mul(vec3(0.32, 0.45, 0.75).mul(uSunE).mul(dayG.mul(0.08).add(0.025))), 'vAmbG');
+    grassMesh = new THREE.Mesh(g, m);
+    grassMesh.frustumCulled = false; grassMesh.receiveShadow = true;
+    scene.add(grassMesh);
+  }
 
   // ---- water: same tiles, displaced to the water surface ----
   const wGeom = makeTileGeom();
@@ -272,6 +398,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     scene.add(cap);
   }
 
+  // ---- trees ----
+  const trees = createTrees(scene, world, forest, { bend, frame, shadowFn, uSun, uSunE, uTime });
+
   // ---- sun with a shadow map covering the whole ring ----
   const sun = new THREE.DirectionalLight(0xfff1dd, 1);
   sun.castShadow = true;
@@ -280,6 +409,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   sc.left = -R - 300; sc.right = R + 300; sc.top = R + 300; sc.bottom = -R - 300; sc.near = 10; sc.far = 4 * R + 2000;
   sc.updateProjectionMatrix();   // without this the shadow camera keeps its 10 m default box and shadows everything
   sun.shadow.bias = -0.0002; sun.shadow.normalBias = 2;
+  sun.shadow.autoUpdate = false;
   scene.add(sun); scene.add(sun.target);
 
   // ---- sky ----
@@ -332,7 +462,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   };
 
   const rs: RingScene = {
-    renderer, scene, camera, pipeline, tiles: 0,
+    renderer, scene, camera, pipeline, tiles: 0, trees: () => trees.count(),
     update(phi, time) {
       const L = sunDir(phi);
       uSun.value.set(L[0], L[1], L[2]); uPhi.value = phi; uTime.value = time;
@@ -340,9 +470,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       sun.position.set(L[0] * 2 * R, L[1] * 2 * R, L[2] * 2 * R); sun.target.position.set(0, 0, 0);
       sun.intensity = 1.0 * uSunE.value / 5 * 3.2;
       rs.tiles = selectTiles();
+      sun.shadow.needsUpdate = frameNo++ % 8 === 0;   // the sun moves slowly: refresh the shadow map every 8 frames
+      { const th = Math.atan2(camW.x, -camW.y), sCam = ((th * R) % CIRC + CIRC) % CIRC; uGrassCell.value.set(Math.round(sCam / GSP), Math.round(camW.z / GSP)); trees.update(sCam, camW.z); const agl = (R - Math.hypot(camW.x, camW.y)) - sampleField(world.height, sCam, camW.z); uGrassFade.value = 1 - THREE.MathUtils.smoothstep(agl, 60, 160); grassMesh.visible = uGrassFade.value > 0.001; }
       uInvProj.value.copy(camera.projectionMatrixInverse); uCamWorld.value.copy(camera.matrixWorld); uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
     },
-    render() { pipeline.render(); },
+    render() { if ((rs as any).noPost) renderer.render(scene, camera); else pipeline.render(); },
   };
   return rs;
 }
