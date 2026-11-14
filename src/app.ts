@@ -1,0 +1,168 @@
+// Milestone A entry: load the baked world, render the ring, inspect it with a free camera.
+// The character replaces the free camera in milestone B.
+import * as THREE from 'three/webgpu';
+import { CIRC, R, HW, WALL_T, DAY_LENGTH, stripToWorld, sunDir, skyFor } from './ring/const.ts';
+import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
+import { regionAt } from './ring/regions.ts';
+import { createScene, type RingScene } from './render/scene.ts';
+import fontUrl from './claude-serif.woff2?inline';
+
+const $ = (id: string) => document.getElementById(id)!;
+const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const wrap = (s: number) => ((s % CIRC) + CIRC) % CIRC;
+
+/** CPU mirror of ringShadow in skyWgsl.ts: does world point P see the light? */
+function sunVisible(P: number[], L: number[]) {
+  let lit = 1;
+  const a = L[0] * L[0] + L[1] * L[1], b = P[0] * L[0] + P[1] * L[1], c = P[0] * P[0] + P[1] * P[1] - R * R, disc = b * b - a * c;
+  if (a > 1e-9 && disc > 0) { const t1 = (-b + Math.sqrt(disc)) / a; if (t1 > -1) { const pw = Math.max(t1, 0) * 0.012 + 2; lit = Math.min(lit, ss(-pw, pw, Math.abs(P[2] + t1 * L[2]) - (HW + WALL_T))); } }
+  return lit;
+}
+
+const cam = { s: 900, z: -200, h: 120, yaw: 0, pitch: 0.05, speedMul: 1 };
+const keys: Record<string, boolean> = {};
+let phi = skyFor(cam.s, -0.6), simTime = 0, timeRate = 1, exposure = 1;
+let world: WorldData, RS: RingScene;
+
+function ground(s: number, z: number) { return Math.max(sampleField(world.height, s, z), sampleField(world.water, s, z)); }
+
+let override: { pos: number[]; tgt: number[]; up: number[] } | null = null;
+function placeCamera() {
+  if (override) { const c = RS.camera; c.position.fromArray(override.pos); c.up.fromArray(override.up); c.lookAt(override.tgt[0], override.tgt[1], override.tgt[2]); c.updateMatrixWorld(); return; }
+  const p = stripToWorld(cam.s, cam.h, cam.z), th = cam.s / R;
+  const t = new THREE.Vector3(Math.cos(th), Math.sin(th), 0), up = new THREE.Vector3(-Math.sin(th), Math.cos(th), 0), zz = new THREE.Vector3(0, 0, 1);
+  const f = t.clone().multiplyScalar(Math.cos(cam.pitch) * Math.cos(cam.yaw)).addScaledVector(zz, Math.cos(cam.pitch) * Math.sin(cam.yaw)).addScaledVector(up, Math.sin(cam.pitch));
+  const c = RS.camera;
+  c.position.set(p[0], p[1], p[2]); c.up.copy(up);
+  c.lookAt(p[0] + f.x, p[1] + f.y, p[2] + f.z);
+  c.updateMatrixWorld();
+}
+
+function fly(dt: number) {
+  const gh = ground(cam.s, cam.z), agl = Math.max(1, cam.h - gh);
+  const v = Math.min(900, Math.max(6, agl * 0.6)) * (keys.ShiftLeft || keys.ShiftRight ? 5 : 1) * cam.speedMul;
+  const fwd = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), side = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), vert = (keys.Space ? 1 : 0) - (keys.KeyC ? 1 : 0);
+  const cp = Math.cos(cam.pitch);
+  cam.s += (Math.cos(cam.yaw) * cp * fwd - Math.sin(cam.yaw) * side) * v * dt;
+  cam.z += (Math.sin(cam.yaw) * cp * fwd + Math.cos(cam.yaw) * side) * v * dt;
+  cam.h += (Math.sin(cam.pitch) * fwd + vert) * v * dt;
+  cam.s = wrap(cam.s);
+  cam.z = Math.max(-HW + 5, Math.min(HW - 5, cam.z));
+  cam.h = Math.max(ground(cam.s, cam.z) + 1.7, Math.min(R - 50, cam.h));
+}
+
+function hud(dt: number) {
+  hudAcc += dt; if (hudAcc < 0.15) return; hudAcc = 0;
+  $('place').textContent = regionAt(cam.s).name;
+  $('alt').textContent = Math.round(cam.h - ground(cam.s, cam.z)) + ' m';
+  const d = ((phi - skyFor(cam.s, 0)) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;   // 0 at local noon
+  const hour = ((12 + d / (2 * Math.PI) * 24) % 24 + 24) % 24, hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
+  $('clock').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + (timeRate !== 1 ? ' · ×' + timeRate : '');
+  $('perf').textContent = `${RS.tiles} tiles · ${fps.toFixed(0)} fps`;
+}
+let hudAcc = 0, fps = 60;
+
+function updateExposure(dt: number, instant = false) {
+  const L = sunDir(phi), P = stripToWorld(cam.s, cam.h + 2, cam.z), th = cam.s / R;
+  const up = [-Math.sin(th), Math.cos(th), 0];
+  const lit = sunVisible(P, L) * ss(-0.05, 0.25, up[0] * L[0] + up[1] * L[1] + up[2] * L[2]);
+  const target = 1.0 + 1.3 * (1 - lit);
+  exposure = instant ? target : exposure + (target - exposure) * (1 - Math.exp(-dt * 1.5));
+  RS.renderer.toneMappingExposure = exposure * 0.9;
+}
+
+let last = 0;
+function frame(now: number) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now;
+  fps += (1 / dt - fps) * 0.05;
+  simTime += dt;
+  phi += dt * 2 * Math.PI / DAY_LENGTH * timeRate;
+  fly(dt);
+  render(dt);
+  hud(dt);
+}
+function render(dt: number) {
+  placeCamera();
+  RS.update(phi, simTime);
+  updateExposure(dt);
+  RS.render();
+}
+
+function resize() {
+  const c = $('gl') as HTMLCanvasElement;
+  RS.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * 0.75);
+  RS.renderer.setSize(innerWidth, innerHeight, false);
+  RS.camera.aspect = innerWidth / innerHeight; RS.camera.updateProjectionMatrix();
+  void c;
+}
+
+function input() {
+  const cv = $('gl');
+  addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (e.code === 'Space') e.preventDefault();
+    if (e.code === 'KeyT') timeRate = timeRate === 1 ? 30 : (timeRate === 30 ? 0 : 1);
+    if (e.code === 'KeyP') document.body.classList.toggle('nohud');
+  });
+  addEventListener('keyup', e => { keys[e.code] = false; });
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  cv.addEventListener('click', () => { if (document.pointerLockElement !== cv) cv.requestPointerLock(); });
+  addEventListener('mousemove', e => {
+    if (document.pointerLockElement !== cv) return;
+    cam.yaw += e.movementX * 0.0022; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch - e.movementY * 0.0022));
+  });
+  cv.addEventListener('wheel', e => { e.preventDefault(); cam.speedMul = Math.min(8, Math.max(0.125, cam.speedMul * (e.deltaY < 0 ? 1.25 : 0.8))); }, { passive: false });
+}
+
+async function boot() {
+  new FontFace('Anthropic Serif Web Text', `url(${fontUrl})`).load().then(f => document.fonts.add(f)).catch(() => {});
+  if (!navigator.gpu) { $('sub').textContent = 'This needs WebGPU: a current Chrome, Edge or Safari.'; return; }
+  $('sub').textContent = 'Loading the ring…';
+  const t0 = performance.now();
+  world = await loadWorld();
+  const tLoad = performance.now() - t0;
+  RS = await createScene($('gl') as HTMLCanvasElement, world);
+  (window as any).__dbgRS = RS;
+  resize(); addEventListener('resize', resize);
+  input();
+  $('sub').textContent = 'A ring twenty-four kilometres around, turning in the light of the black hole Erebus. This build shows the world itself: fly with the mouse and W A S D.';
+  $('begin').style.display = '';
+  $('begin').addEventListener('click', () => { document.body.classList.add('playing'); ($('gl') as HTMLCanvasElement).requestPointerLock(); });
+  // debug hooks for tools/shots.mjs and tools/perf.mjs
+  (window as any).__dbg = {
+    ready: true, tLoad, world, RS, cam,
+    /** s along the ring, z across, height above ground, yaw/pitch in degrees */
+    setView(s: number, z: number, agl: number, yawDeg: number, pitchDeg: number) { cam.s = wrap(s); cam.z = z; cam.h = ground(cam.s, z) + agl; cam.yaw = yawDeg * Math.PI / 180; cam.pitch = pitchDeg * Math.PI / 180; },
+    setSky(p: number) { phi = p; override = null; }, skyFor, ground,
+    /** absolute height above sea level (after setView) */
+    setHeight(h: number) { cam.h = h; },
+    /** turn the free camera toward Erebus */
+    lookAtSun() {
+      const L = sunDir(phi), th = cam.s / R, t = [Math.cos(th), Math.sin(th), 0], up = [-Math.sin(th), Math.cos(th), 0];
+      const lt = L[0] * t[0] + L[1] * t[1], lu = L[0] * up[0] + L[1] * up[1], lz = L[2];
+      cam.yaw = Math.atan2(lz, lt); cam.pitch = Math.atan2(lu, Math.hypot(lt, lz));
+    },
+    /** a camera outside the strip frame (world coordinates) */
+    setWorldCam(pos: number[], tgt: number[], up: number[]) { override = { pos, tgt, up }; },
+    /** wall-clock time per completed frame (CPU + GPU, waiting for the GPU each frame) at a render size */
+    async measure(n = 40, w = 1280, h = 800) {
+      RS.renderer.setPixelRatio(1); RS.renderer.setSize(w, h, false); RS.camera.aspect = w / h; RS.camera.updateProjectionMatrix();
+      const dev = (RS.renderer.backend as any).device;
+      const one = async () => { placeCamera(); RS.update(phi, simTime); updateExposure(0.016, true); RS.render(); await dev.queue.onSubmittedWorkDone(); };
+      for (let i = 0; i < 6; i++) await one();             // warm-up: pipelines compile on first use
+      const t0 = performance.now();
+      for (let i = 0; i < n; i++) await one();
+      const acc = performance.now() - t0, k = n;
+      return { gpuMs: +(acc / Math.max(1, k)).toFixed(2), tiles: RS.tiles, w, h };
+    },
+    async renderShot(n = 6) {
+      document.body.classList.add('playing');
+      for (let i = 0; i < n; i++) { placeCamera(); RS.update(phi, simTime); updateExposure(0.016, true); RS.render(); }
+      await (RS.renderer.backend as any).device.queue.onSubmittedWorkDone();
+      return { tiles: RS.tiles };
+    },
+  };
+  if (!/[?&]manual/.test(location.search)) requestAnimationFrame(frame);
+}
+boot();

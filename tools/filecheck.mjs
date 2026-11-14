@@ -8,14 +8,14 @@ p.on('console', m => { if (m.type() === 'error') logs.push(m.text().slice(0, 300
 p.on('pageerror', e => logs.push('PAGEERROR ' + e.message));
 await p.goto('file://' + path.resolve('Ringworld.html'));
 await p.waitForFunction('window.__dbg && window.__dbg.ready', null, { timeout: 30000 });
-console.log('secure context:', await p.evaluate('isSecureContext'), '| title:', await p.title(), '| errors:', await p.evaluate('__dbg.E.errors.length'));
+console.log('secure context:', await p.evaluate('isSecureContext'), '| title:', await p.title(), '| world load ms:', await p.evaluate('__dbg.tLoad.toFixed(0)'));
 await p.waitForTimeout(2500);
 await p.screenshot({ path: process.argv[2] + '/file-title.png' });
 await p.click('#begin');
-await p.waitForTimeout(3500);
+await p.waitForTimeout(1500);
 await p.keyboard.down('KeyW'); await p.waitForTimeout(2500); await p.keyboard.up('KeyW');
 await p.waitForTimeout(800);
 await p.screenshot({ path: process.argv[2] + '/file-flying.png' });
-console.log('HUD:', await p.evaluate(`[...document.querySelectorAll('#place,#alt,#spd,#clock,#perf')].map(e => e.textContent).join(' | ')`));
+console.log('HUD:', await p.evaluate(`[...document.querySelectorAll('#place,#alt,#clock,#perf')].map(e => e.textContent).join(' | ')`));
 console.log(logs.slice(0, 5).join('\n') || 'no console errors');
 await b.close();

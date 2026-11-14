@@ -21,10 +21,10 @@ What the owner would like (suggestions, weighed with judgement):
 |---|---|---|
 | Circumference | 24 km (radius 3 820 m) | About 70 km² of land: one or two Genshin regions. Dense enough to fill with detail. |
 | Width | 3 km between the rim walls | Crossing on foot takes about 10 minutes |
-| Rim walls | 1.2 km high, 60 m thick | Frame the band and read as engineering from everywhere |
-| Gravity | 1 g from spin, one turn every 124 s | The sky visibly wheels; a fact the world's people live with |
+| Rim walls | 1.0 km of glass in a structural frame, under a 60 m cap truss | They hold the air in and read as engineering; being glass, they let the light in (opaque walls would allow only 20-26% daylight) |
+| Gravity | 1 g toward the floor; in the lore an engineered field | Real spin gravity at this radius would turn the sky every 124 s, a two-minute day. The day is 24 minutes instead. |
 | Light | Erebus, a black hole whose accretion disk is the sun | The lensed disk in the sky is the signature image |
-| Day and night | The far side of the ring and the rim walls shade the band as the light angle changes | Analytic shadow, carried over from v1 |
+| Day and night | Light enters through the glass sides, 35 degrees above the ring plane; the far side of the ring shades the band as the sky turns | 40-50% daylight with long low-sun hours |
 
 **Scale check.** Walking 5 m/s, running 8 m/s, flying about 25 m/s. Flying all the way round takes about 16 minutes, and the far side is 7.6 km overhead, close enough to see its lakes and towns in detail. That arch overhead is what makes it unmistakably a ring.
 

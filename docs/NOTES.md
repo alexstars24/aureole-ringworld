@@ -2,6 +2,21 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-13 · Milestone A, part 2: rendering the ring
+
+Three.js r187 WebGPU renderer (`src/render/scene.ts`): terrain as a quadtree of 33 × 33 tiles over the strip, bent onto the cylinder in the vertex shader and shaded from the baked height, flow and region maps; water on the same tiles at the baked water level; glass rim walls in a frame, with an opaque cap truss and hull; the sky with the lensed Erebus (WGSL from milestone 1); the ring's air as a post pass (a cylinder of air ray-marched in eight steps, each checking the ring's analytic shadow); one sun with a 4096² shadow map covering the whole ring; bloom; AgX tone mapping. Free camera for inspection; the build opens from disk (10.4 MB) and loads the world in 0.3 s.
+
+Design decisions made on the way (each forced by a measured or traced result):
+- **Day of 24 minutes**, gravity as an engineered field: real spin gravity at this radius would turn the sky every 124 s.
+- **Glass rim walls, sun 35 degrees above the ring plane.** With opaque 1 km walls a ray trace showed the noon meridian lit for only about ±2.5 km and a 580 m strip beside one wall never lit: 20-26% daylight. With glass walls only the far side blocks the light: 40-50% daylight, long low-sun hours, and Erebus seen through the panes.
+- Water reflects a cheap sky; the full lensed sky per water pixel cost up to 160 ms.
+
+Bugs found by looking: wall patterns finer than a pixel aliased into glare that bloom spread over everything; inside a post pass Three.js's camera nodes refer to the pass's own camera, so the air was computed from the wrong rays (pass the scene camera's matrices explicitly); and a long hunt for "false" shadows that turned out to be true shadows from the opaque walls, which led to the glass walls.
+
+Frame time at 1920 × 1248 (0.75 of native), wall clock per completed frame: median 10 ms when cool, 21 ms after long sustained load, worst view 30 ms (harbour at night). The Air throttles; treat these as a range.
+
+Still weak: close ground is flat colour (no textures, grass or trees: milestone C); no clouds; the shadow map is re-rendered every frame although the sun barely moves; the glass frame reads a little like graph paper; the far side at night is dim and featureless; nothing to do yet (character next).
+
 ## 2026-11-13 · Milestone A, part 1: the world bake
 
 `npm run bake` (about 2 minutes) builds the whole 24 km × 3 km ring offline into `src/assets/world.bin` (7.1 MB, 4 m grid, not in git):

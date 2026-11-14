@@ -43,33 +43,27 @@ body.nohud #hud{opacity:0!important;transition:opacity .3s}
 <canvas id="gl"></canvas>
 <div id="title">
   <h1>RINGWORLD</h1>
-  <div id="sub">A ring three thousand kilometres across, turning in the light of the black hole Erebus. Fly anywhere, from the dark outside the hull to the streets of its towns.</div>
-  <button id="begin"><i>&#9670;</i>Begin the descent</button>
+  <div id="sub"></div>
+  <button id="begin" style="display:none"><i>&#9670;</i>Enter the ring</button>
 </div>
 <div id="keys">
   <b>Mouse</b><span>look (click to capture)</span>
   <b>W A S D</b><span>fly</span>
   <b>Space / C</b><span>rise / sink</span>
-  <b>Shift</b><span>boost</span>
-  <b>Q / E</b><span>roll</span>
-  <b>Wheel</b><span>throttle</span>
-  <b>Right button / Z</b><span>telescope</span>
-  <b>T &nbsp;[ &nbsp;]</b><span>speed up, hold or scrub the sky</span>
-  <b>P / H</b><span>hide readout / keys</span>
+  <b>Shift</b><span>fast</span>
+  <b>Wheel</b><span>speed</span>
+  <b>T</b><span>time: 1&times;, 30&times;, held</span>
+  <b>P</b><span>hide readout</span>
 </div>
 <div id="hud">
   <div id="read">
     <div id="place"></div>
-    <dl><dt id="altL">above ground</dt><dd id="alt"></dd><dt>speed</dt><dd id="spd"></dd><dt>local time</dt><dd id="clock"></dd></dl>
+    <dl><dt>above ground</dt><dd id="alt"></dd><dt>local time</dt><dd id="clock"></dd></dl>
   </div>
   <div id="toast"></div>
-  <div id="right"><div id="perf"></div>H &middot; keys</div>
+  <div id="right"><div id="perf"></div></div>
 </div>
-<div id="help">
-  <b>Mouse</b><span>look</span><b>W A S D</b><span>fly</span><b>Space / C</b><span>rise / sink</span><b>Shift</b><span>boost</span><b>Q / E</b><span>roll</span>
-  <b>Wheel</b><span>throttle</span><b>Right button / Z</b><span>telescope</span><b>T</b><span>sky speed: 1&times;, 20&times;, held</span>
-  <b>[ &nbsp;]</b><span>scrub the sky</span><b>P</b><span>hide readout</span>
-</div>
-<script type="module" src="/src/main.ts"></script>
+
+<script type="module" src="/src/app.ts"></script>
 </body>
 </html>

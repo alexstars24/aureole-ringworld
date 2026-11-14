@@ -1,5 +1,5 @@
 // Capture the standard vantage points on the real GPU and build a montage.
-// usage: node tools/shots.mjs <v1|v2> [outDir] [only=name1,name2] [w=1280] [h=800]
+// usage: node tools/shots.mjs <label> [outDir] [only=name1,name2] [w=1280] [h=800]
 import { chromium } from 'playwright-core';
 import sharp from 'sharp';
 import fs from 'fs';
@@ -9,7 +9,7 @@ const which = process.argv[2] || 'v2';
 const out = process.argv[3] || `captures/${which}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '')}`;
 const W = +(args.w || 1280), H = +(args.h || 800);
 const only = args.only ? args.only.split(',') : null;
-const url = which === 'v1' ? 'http://localhost:5173/v1/dist/index.html?manual' : 'http://localhost:5173/?manual';
+const url = 'http://localhost:5173/?manual';
 fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: W, height: H } });
