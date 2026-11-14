@@ -12,13 +12,12 @@ What the owner would like (suggestions, weighed with judgement):
 - **You are a character**, not a free camera. Walking, swimming and climbing are the base; **flight is gained early** for travel; **teleport anchors** shorten long trips. Genshin Impact is a good reference for what works: anchors that unlock the map, small finds along every path, stamina that makes climbing and flying a choice.
 - **Landscape and light are realistic and visually striking.** Characters may be stylized.
 - Varied landscapes, water you can swim in, **towns with residents**.
-- **Combat: very little**, but some.
 - **Lived-in land** (owner, 2026-11-13: more human traces than wild land): towns, farmland and orchards around them, roads and bridges, single huts, farmsteads, mills, a lighthouse, waystations, and buildings with meaning (old observatories, shrines, the ring's machinery breaking the surface, ruins of the builders). Some places stay wild.
 - **Vehicles** for travel besides flight: ground vehicles and air vehicles.
 - Sound matters as much as the picture.
 - **Never stranded in the wild** (owner, 2026-11-13): from anywhere, something worth reaching lies within a minute or two (an outpost, a hut, a ruin, a puzzle, a piece of the ring's machinery), every region has a town, and landmark megastructures are always in sight to steer by. The ring itself is the largest of them.
 - **The player changes the world**: repairing and building (bridges, pumps, lighthouses, a camp that grows into a base), with repairs that visibly and permanently change a region.
-- **Inventive, not routine** play: mechanics that only a ring world allows (see section 4, to be designed with the owner).
+- **Inventive, not routine** play: mechanics that only a ring world allows (section 4).
 
 ## 2. The world
 
@@ -54,11 +53,32 @@ What the owner would like (suggestions, weighed with judgement):
 
 ## 4. Game
 
-- **Main quest: restore the failing ring.** The ring's caretaker intelligence, the Warden, has no hands and needs someone. Each region holds one failing system (a spire, a pump station, a gate, the rim jets, the keel); fixing it is a puzzle or traversal challenge and opens the next region's story. The ending: the drift stops, and the sky stops slipping.
-- **Towns** with residents who walk routines, talk, trade rumours and give errands.
-- **Guidance**: objective line, waypoint marker, compass, map, the Warden's voice when you stall.
-- **Combat, minimal**: malfunctioning maintenance drones in a few ruins. A pulse ability and a dodge. Losing means being knocked back, never a game over.
-- **Saving**: automatic, local, with an export string.
+Chosen with the owner on 2026-11-13. Everything should be play that only a ring world allows.
+
+### Core loop
+
+1. **Falling upward.** Gravity weakens toward the axis (in the lore the builders' field follows spin gravity: it falls off with distance from the floor toward the axis, zero at the axis). Climb a tower or fly up and you become weightless near the axis; push off, drift across, and fall onto the far side overhead. The fastest way to the opposite side of the world is straight up. Uses: crossing the ring, zero-g puzzles in the ring's machinery near the axis, throwing things across the sky, long dives onto the far side.
+2. **Reshaping the ring.** The ring is failing; the player repairs it, and every repair visibly and permanently changes a region: open a sluice and a river returns, dry fields turn green and a town grows; tune a section of glass wall and a region's light and climate change; rebuild a bridge, relight a lighthouse. Repairs are puzzles that use the other mechanics.
+3. **Building the transit network.** The player links outposts and towns with a ring line (cable cars and a maglev) and builds out an outpost into a home base. The network is the fast travel: the world gets easier to cross the more the player has built, which also guarantees nobody stays lost in the wild.
+
+### Recurring
+
+- **Chasing the dawn.** The day-night line sweeps round the ring at about 60 km/h, so a vehicle can keep pace with it. Some things only happen on the line (light bridges, plants that bloom at first light, solar vehicles at full power): dawn races and timed puzzles.
+
+### Towns with ring cultures
+
+Each region's town lives differently because of the ring: sky-watchers who read the far side, ferrymen of the inland sea, wall-climbers who tend the glass, canal keepers, herders of the high meadows. Their problems are the quests, solved with the core mechanics rather than fetch errands. Residents walk daily routines, talk, trade and remember what the player fixed.
+
+### Never stranded
+
+From anywhere, something worth reaching lies within a minute or two: an outpost (teleport anchor, supply and save point, about every 600-800 m), a hut, a ruin, a piece of the ring's machinery, a puzzle. Landmark megastructures are always in sight to steer by.
+
+### Progression and guidance
+
+- Main thread: the Warden, the ring's caretaker intelligence, guides the player from the first outpost to the failing systems in each region; restoring them stops the drift. Objective line, waypoint, compass and map.
+- Abilities in order: walk, climb and swim; glide; flight (early, prologue); zero-g handling near the axis; vehicles (a ground vehicle, a boat, an air vehicle).
+- No combat for now (the owner did not choose the drone encounters). No game over: hard landings stagger, deep water washes you ashore.
+- Saving: automatic, local, with an export string.
 
 ## 5. Technology
 
@@ -89,8 +109,8 @@ Each ends with captures, frame times and a short note of what is still weak (`do
 | C | **Landscape quality** | Materials, grass, trees, water, shadows, atmosphere and clouds at the realistic bar |
 | D | **Towns and built land** | Eight settlements with buildings, streets and residents; roads; huts, farmsteads and waystations scattered where they make sense |
 | D2 | **Vehicles** | A ground vehicle and an air vehicle, boarded and driven by the character |
-| E | **Game** | Guidance, map, teleport anchors, prologue with the flight unlock, first region's quest |
-| F | **Story and combat** | All regions' quests, drones, ending |
+| E | **Game** | Guidance, map, outposts, prologue with the flight unlock, falling upward, the first region's repair and its town |
+| F | **The whole ring** | All regions' repairs and towns, the transit network, dawn races, ending |
 | G | **Sound** | Score, world ambience, character and interface sounds, mix |
 | H | **Polish** | Play the whole game, fix what drags |
 
