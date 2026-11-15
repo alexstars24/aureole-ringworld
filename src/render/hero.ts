@@ -1,9 +1,9 @@
 // The player character: the outsider of docs/WORLD.md, fallen into the Band with no memory. Two
-// bodies from Microsoft Rocketbox (MIT; see ASSETS.md), dressed as field explorers: 'f' (Female
-// Adult 01) in an olive shirt, brown trousers, calf boots, belt and bracers; 'm' (Male Adult 01) in
-// a khaki shirt, dark olive trousers, boots and belt. The bake (tools/bake/rocketbox.ts) smooths the
-// faces and paints the new colours over the clothes the models were made with; what changes their
-// shape (boots, belts, bracers, the man's long trouser legs) is drawn here as layers: the body mesh
+// bodies from Microsoft Rocketbox (MIT; see ASSETS.md) in everyday clothes: 'f' (Female Adult 01)
+// in a chambray shirt, washed-black trousers, white sneakers and a belt; 'm' (Male Adult 01) in a
+// washed white shirt worn loose, indigo jeans and pale suede sneakers. The bake (tools/bake/rocketbox.ts)
+// smooths the faces and paints the new colours over the clothes the models were made with; what
+// changes their shape (shoes, belts, the man's long jeans legs) is drawn here as layers: the body mesh
 // drawn again a little further out along its normals and cut to shape in the shader by signed
 // distances in the rig's rest space, so it bends exactly like the body at no geometry cost.
 // The animation clips are Mixamo motion capture (see ASSETS.md) on Mixamo's skeleton;
@@ -26,8 +26,8 @@ const BRASS = vec3(0.55, 0.38, 0.14);
 const v3 = (c: number[]) => vec3(c[0], c[1], c[2]);
 // per body: proportions, face, and the colours of the drawn layers (linear)
 const LOOK = {
-  f: { url: rbF01Url, calf: 1.04, foot: 1.05, head: 0.95, slim: true, smile: 0.06, boots: [0.10, 0.042, 0.018], belt: [0.05, 0.028, 0.014], legs: null as number[] | null },
-  m: { url: rbM01Url, calf: 1.0, foot: 1.0, head: 0.97, slim: false, smile: 0.0, boots: [0.075, 0.034, 0.016], belt: [0.045, 0.026, 0.013], legs: [0.051, 0.054, 0.027] as number[] | null },
+  f: { url: rbF01Url, calf: 1.04, foot: 1.05, head: 0.95, slim: true, smile: 0.06, shoe: [0.6, 0.58, 0.54], sole: [0.62, 0.6, 0.56], belt: [0.022, 0.016, 0.012] as number[] | null, legs: null as number[] | null },
+  m: { url: rbM01Url, calf: 1.0, foot: 1.0, head: 0.97, slim: false, smile: 0.0, shoe: [0.3, 0.29, 0.27], sole: [0.6, 0.58, 0.54], belt: null as number[] | null, legs: [0.026, 0.036, 0.066] as number[] | null },
 };
 
 async function load(url: string) {
@@ -140,22 +140,26 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
     };
     // legs only: the hands hang about as low as the hips in the rest pose, but further out
     const kneeY = R0.knee.y, ankY = R0.ankle.y, legs = float(0.32).sub(ax);
-    // m: long trouser legs over the bare shins, down over the boot tops
+    // m: the jeans' long legs over the bare shins, the hem breaking over the shoe; worn lighter at the
+    // front of the knee
     if (L.legs) {
-      const top = kneeY + 0.07, bot = ankY + 0.02;
+      const top = kneeY + 0.1, bot = ankY - 0.012;
       const d = min(min(float(top).sub(y), y.sub(bot)), legs);
-      layer({ d, off: float(0.015).add(lin(top, bot, y).mul(0.009)), col: v3(L.legs), rough: 0.9, weave: 0.06, sheen: 0.25 });
+      const knee = clamp(float(1).sub(abs(y.sub(kneeY + 0.01)).div(0.09)), 0, 1).mul(step(0, p.z)).mul(0.5);
+      layer({ d, off: float(0.021).add(lin(top, bot, y).mul(0.005)), col: v3(L.legs), rough: 0.9, weave: 0.09, sheen: 0.25,
+        extra: alb => mix(mix(alb, vec3(0.07, 0.088, 0.13), knee), alb.mul(0.8), lin(bot + 0.02, bot + 0.008, y)) });
     }
-    // boots: to mid-calf (f) or just over the ankle (m); a turned cuff, darker soles
+    // low sneakers: a padded collar just under the ankle bone, a pale rubber sole with a grey line
     {
-      const top = variant === 'f' ? ankY + (kneeY - ankY) * 0.45 : ankY + 0.1;
+      const top = ankY + (variant === 'f' ? 0.004 : 0.012);
       const d = min(float(top).sub(y), legs);
-      const off = float(0.009).add(lin(top - 0.035, top - 0.025, y).mul(0.006));
-      layer({ d, off, col: v3(L.boots), rough: 0.45, sheen: 0.4,
-        extra: alb => mix(mix(alb, alb.mul(1.4), lin(top - 0.04, top - 0.03, y)), vec3(0.018, 0.015, 0.013), step(y, 0.02)) });
+      const off = float(0.008).add(lin(top - 0.03, top - 0.012, y).mul(0.004));
+      const sole = v3(L.sole);
+      layer({ d, off, col: v3(L.shoe), rough: variant === 'f' ? 0.45 : 0.85, sheen: variant === 'f' ? 0.4 : 0.2,
+        extra: alb => mix(mix(mix(alb, alb.mul(0.8), lin(top - 0.016, top - 0.008, y)), sole, step(y, 0.026)), sole.mul(0.45), step(abs(y.sub(0.008)), 0.0025)) });
     }
-    // belt at the waist with a brass buckle
-    {
+    // f: a belt at the waist with a brass buckle (his shirt hangs loose over the jeans)
+    if (L.belt) {
       const bY = R0.pelvis.y + (variant === 'f' ? 0.08 : 0.06);
       const d = min(min(float(bY + 0.021).sub(y), y.sub(bY - 0.021)), float(0.26).sub(ax));
       layer({ d, off: float(0.013), col: v3(L.belt), rough: 0.5, sheen: 0.4, extra: alb => mix(alb, BRASS, step(ax, 0.024).mul(step(0.0, p.z))) });
@@ -167,15 +171,6 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
       const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.036, 0.01), bm); buckle.layers.set(C.layer); buckle.castShadow = true;
       buckle.position.set(0, bY, zf + 0.019);
       group.add(buckle); bone('Bip01 Pelvis').attach(buckle);
-    }
-    // f: leather bracers on the forearms, below the rolled sleeves
-    if (variant === 'f') {
-      const E = R0.elbow, W = R0.wrist, dvec = W.clone().sub(E), len = dvec.length(); dvec.normalize();
-      const q = vec3(ax, y, p.z).sub(v3(E.toArray())), t = dot(q, v3(dvec.toArray())).div(len);
-      const r = length(q.sub(v3(dvec.toArray()).mul(t.mul(len))));
-      const d = min(min(t.sub(0.5), float(0.94).sub(t)), float(0.075).sub(r));
-      layer({ d, off: float(0.006), col: v3(L.boots).mul(0.85), rough: 0.5, sheen: 0.4,
-        extra: alb => mix(alb, alb.mul(0.45), step(0.8, sin(t.mul(50)).mul(0.5).add(0.5))) });
     }
   }
 
