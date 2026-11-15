@@ -32,16 +32,18 @@ export interface Input {
 }
 
 export const P = {
-  // people's speeds (a shooter like PUBG moves at about these): a jog of 4.7 m/s, a sprint of 6.3;
-  // a jump that clears about 0.6 m and takes 0.6 s, and almost no steering in the air
-  walk: 1.7, run: 4.7, sprint: 6.3, accel: 14, airAccel: 1.5,
+  // people's speeds (a shooter like PUBG moves at about these): a jog of 4.7 m/s, a sprint of 6.5
+  // that opens with a short burst (as in Genshin Impact: a push-off, then the run settles); a jump
+  // that clears about 0.6 m and takes 0.6 s, a little steering in the air, and a landing that
+  // costs speed (hopping is never faster than running)
+  walk: 1.7, run: 4.7, sprint: 6.5, dash: 8.6, dashTime: 0.35, accel: 14, airAccel: 3, airTurn: 2.2, landKeep: 0.75,
   jumpV: 4.0, gravity: 13, waterJumpV: 5.0,
   swim: 2.4, swimFast: 4.2, swimDepth: 1.25,
   climb: 1.6, climbSlope: 1.0, climbExit: 0.65,
   glideFwd: 9.5, glideSink: 2.2,
   fly: 22, flyFast: 48,
-  stamina: 100, regen: 28, regenDelay: 0.8,
-  cost: { sprint: 12, climb: 9, climbJump: 22, glide: 5, fly: 4, flyFast: 14, swimFast: 9 },
+  stamina: 100, regen: 14, regenDelay: 1.6,
+  cost: { dash: 10, sprint: 14, climb: 9, climbJump: 22, glide: 5, fly: 4, flyFast: 14, swimFast: 9 },
   hardLanding: 17,
 };
 
@@ -56,6 +58,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
     stagger: 0,           // seconds left of a hard landing
     landed: 0,            // seconds since touching down (for the landing pose)
     climbPhase: 0,
+    dash: 0,              // seconds left of the sprint's opening burst
     events: [] as string[],
   };
   const wrap = (s: number) => ((s % w.circ) + w.circ) % w.circ;
@@ -76,6 +79,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
   };
   const setMode = (m: Mode) => { if (st.mode !== m) { st.events.push(st.mode + '>' + m); st.mode = m; } };
 
+  let sprintWas = false;
   function update(dt: number, inp: Input) {
     dt = Math.min(dt, 0.05);
     st.events.length = 0;
@@ -98,15 +102,19 @@ export function createPlayer(w: World, s0: number, z0: number) {
     switch (st.mode) {
       case 'ground': {
         const slope = slopeAt(st.s, st.z);
+        // the sprint opens with a burst when the key goes down while moving
+        if (inp.sprint && !sprintWas && mag > 0.3 && !st.exhausted && st.stamina > P.cost.dash && st.stagger <= 0) { spend(P.cost.dash); st.dash = P.dashTime; st.events.push('dash'); }
+        st.dash = Math.max(0, st.dash - dt);
         let target = st.stagger > 0 ? 0 : (inp.walk ? P.walk : inp.sprint && !st.exhausted ? P.sprint : P.run) * mag;
         if (inp.sprint && mag > 0.1 && target > P.run) { if (!spend(P.cost.sprint * dt)) target = P.run * mag; }
+        if (st.dash > 0) target = Math.max(target, P.dash * mag);
         // walking into a wall of rock: climb it
         const into = ws * slope.gs + wz * slope.gz;
         if (mag > 0.3 && slope.m > P.climbSlope && into > 0.6 && !st.exhausted) { setMode('climb'); st.vs = st.vz = 0; break; }
         // steep ground you are not climbing slides you down
         let ts = ws * target, tz = wz * target;
         if (slope.m > P.climbSlope * 1.05) { ts -= slope.gs * 4; tz -= slope.gz * 4; }
-        const k = Math.min(1, P.accel * dt / Math.max(0.01, Math.hypot(ts - st.vs, tz - st.vz)));
+        const k = Math.min(1, (st.dash > 0 ? P.accel * 3 : P.accel) * dt / Math.max(0.01, Math.hypot(ts - st.vs, tz - st.vz)));
         st.vs += (ts - st.vs) * k; st.vz += (tz - st.vz) * k;
         if (mag > 0.1) turnToward(Math.atan2(wz, ws), 10, dt);
         st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt;
@@ -124,7 +132,16 @@ export function createPlayer(w: World, s0: number, z0: number) {
         const hv = Math.hypot(st.vs, st.vz), cap = Math.max(P.run, hv > P.sprint ? hv * 0.995 : hv);
         if (hv > cap) { st.vs *= cap / hv; st.vz *= cap / hv; }
         st.vh -= P.gravity * dt;
-        if (mag > 0.1) turnToward(Math.atan2(wz, ws), 5, dt);
+        // a little steering: the velocity itself turns slowly toward the wanted direction
+        if (mag > 0.1) {
+          turnToward(Math.atan2(wz, ws), 5, dt);
+          const hv2 = Math.hypot(st.vs, st.vz);
+          if (hv2 > 0.5) {
+            const a0 = Math.atan2(st.vz, st.vs); let da = Math.atan2(wz, ws) - a0; da = Math.atan2(Math.sin(da), Math.cos(da));
+            const a1 = a0 + Math.max(-P.airTurn * dt, Math.min(P.airTurn * dt, da)) * mag;
+            st.vs = Math.cos(a1) * hv2; st.vz = Math.sin(a1) * hv2;
+          }
+        }
         st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt; st.h += st.vh * dt;
         // open the glider: jump again while falling
         if (inp.jumpPressed && st.vh < 2 && !st.exhausted && st.h - w.ground(st.s, st.z) > 2.5) { setMode('glide'); break; }
@@ -190,6 +207,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
         break;
       }
     }
+    sprintWas = inp.sprint;
     st.z = Math.max(-w.halfWidth + 2, Math.min(w.halfWidth - 2, st.z));
     if (w.collide && st.mode !== 'climb') {
       const [ns, nz] = w.collide(st.s, st.z, 0.35, st.h);
@@ -208,6 +226,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
       if (st.h <= g) {
         if (st.vh < -P.hardLanding) { st.stagger = 0.9; st.events.push('hard-landing'); }
         st.h = g; st.vh = 0; st.landed = 0; setMode('ground');
+        st.vs *= P.landKeep; st.vz *= P.landKeep;   // the legs take the landing
       }
     }
   }
