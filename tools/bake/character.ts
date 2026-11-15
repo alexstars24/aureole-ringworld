@@ -1,6 +1,6 @@
 // Bake the player character from the downloaded Quaternius packs (CC0; see ASSETS.md):
-// - hero.glb: the base character (body, eyes, brows) with one hairstyle as an extra mesh,
-//   textures re-encoded to 1024 px JPEG (the roughness map is dropped: the shader sets it)
+// - hero_f.glb, hero_m.glb: the two base bodies (body, eyes, brows) with one hairstyle each as an
+//   extra mesh, textures re-encoded to 1024 px JPEG (the roughness map is dropped: the shader sets it)
 // - anims.glb: only the animations the game uses, from both animation libraries, no meshes
 // Run: node tools/bake/character.ts <unzipped-download-dir>
 import fs from 'node:fs';
@@ -15,8 +15,9 @@ const out = 'src/assets/character';
 fs.mkdirSync(out, { recursive: true });
 const io = new NodeIO();
 
-const BODY = path.join(src, 'Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf');
-const HAIR = path.join(src, 'Universal Base Characters[Standard]/Hairstyles/Origin at 0/glTF (Godot)/' + (process.env.HAIR || 'Hair_Buns') + '.gltf');
+const BODY = (b: string) => path.join(src, 'Universal Base Characters[Standard]/Base Characters/Godot - UE/' + b + '.gltf');
+const HAIR = (h: string) => path.join(src, 'Universal Base Characters[Standard]/Hairstyles/Origin at 0/glTF (Godot)/' + h + '.gltf');
+const HEROES = [['hero_f', 'Superhero_Female_FullBody', 'Hair_Long'], ['hero_m', 'Superhero_Male_FullBody', 'Hair_SimpleParted']];
 const UAL1 = path.join(src, 'Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb');
 const UAL2 = path.join(src, 'Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb');
 export const KEEP = [
@@ -41,20 +42,22 @@ async function smallTextures(doc: Document) {
   }
 }
 
-// ---- hero ----
-const hero = await io.read(BODY);
-const hair = await io.read(HAIR);
-for (const n of hair.getRoot().listNodes()) if (n.getMesh()) n.setName('Hair');
-mergeDocuments(hero, hair);
-// the merged hair arrives in a second scene: move its nodes into the first
-const [scene0, ...others] = hero.getRoot().listScenes();
-for (const sc of others) { for (const n of sc.listChildren()) scene0.addChild(n); sc.dispose(); }
-for (const m of hero.getRoot().listMaterials()) {
-  const t = m.getMetallicRoughnessTexture(); if (t) m.setMetallicRoughnessTexture(null);
+// ---- heroes ----
+for (const [file, b, h] of HEROES) {
+  const hero = await io.read(BODY(b));
+  const hair = await io.read(HAIR(h));
+  for (const n of hair.getRoot().listNodes()) if (n.getMesh()) n.setName('Hair');
+  mergeDocuments(hero, hair);
+  // the merged hair arrives in a second scene: move its nodes into the first
+  const [scene0, ...others] = hero.getRoot().listScenes();
+  for (const sc of others) { for (const n of sc.listChildren()) scene0.addChild(n); sc.dispose(); }
+  for (const m of hero.getRoot().listMaterials()) {
+    const t = m.getMetallicRoughnessTexture(); if (t) m.setMetallicRoughnessTexture(null);
+  }
+  await smallTextures(hero);
+  await hero.transform(dedup(), prune(), unpartition());
+  await io.write(path.join(out, file + '.glb'), hero);
 }
-await smallTextures(hero);
-await hero.transform(dedup(), prune(), unpartition());
-await io.write(path.join(out, 'hero.glb'), hero);
 
 // ---- animations ----
 const a1 = await io.read(UAL1), a2 = await io.read(UAL2);
@@ -94,5 +97,5 @@ for (const acc of a1.getRoot().listAccessors()) if (!usedAcc.has(acc)) acc.dispo
 await a1.transform(prune({ keepLeaves: true }), unpartition());
 await io.write(path.join(out, 'anims.glb'), a1);
 
-for (const f of ['hero.glb', 'anims.glb']) console.log(f, (fs.statSync(path.join(out, f)).size / 1024).toFixed(0), 'KB');
+for (const f of ['hero_f.glb', 'hero_m.glb', 'anims.glb']) console.log(f, (fs.statSync(path.join(out, f)).size / 1024).toFixed(0), 'KB');
 console.log('clips:', a1.getRoot().listAnimations().map(a => a.getName()).join(', '));

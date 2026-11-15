@@ -328,7 +328,7 @@ async function boot() {
   // the outsider: at the seaward edge of Saltgate, facing into the village
   player = createPlayer({ ground: solidGround, water: (s, z) => sampleField(world.water, s, z), circ: CIRC, halfWidth: HW, collide: collideHouses }, 2955, 300);
   $('sub').textContent = 'Dressing the outsider…';
-  hero = await createHero(RS.scene, { uSunE: RS.uSunE, layer: NEAR_CASTER, sunLit: (P) => sunVisible(P, sunDir(phi)), stripToWorld, R });
+  hero = await createHero(RS.scene, { uSunE: RS.uSunE, layer: NEAR_CASTER, sunLit: (P) => sunVisible(P, sunDir(phi)), sunDir: () => sunDir(phi), stripToWorld, R }, /[?&]hero=m/.test(location.search) ? 'm' : 'f');
   hero.update(0, player.st, 0);
   orbit.yaw = player.st.yaw;
   input();
@@ -356,6 +356,8 @@ async function boot() {
     },
     /** a camera outside the strip frame (world coordinates) */
     setWorldCam(pos: number[], tgt: number[], up: number[]) { freeCam = true; override = { pos, tgt, up }; },
+    /** light as `d` radians past local noon where the player stands */
+    sky(d: number) { phi = skyFor(player ? player.st.s : cam.s, d); },
     player: () => player, hero: () => hero, orbit, setFree(v: boolean) { freeCam = v; override = null; },
     async renderShot(n = 6) {
       document.body.classList.add('playing');

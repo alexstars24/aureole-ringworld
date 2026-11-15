@@ -11,7 +11,7 @@ const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
 const logs = [];
 p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') logs.push(m.type() + ': ' + m.text().slice(0, 300)); });
 p.on('pageerror', e => logs.push('PAGEERROR ' + e.message));
-await p.goto('http://localhost:5173/');
+await p.goto('http://localhost:5173/' + (process.env.Q || ''));
 await p.waitForFunction('window.__dbg && window.__dbg.ready', null, { timeout: 90000 });
 if (process.env.SETUP) await p.evaluate(process.env.SETUP);
 await p.click('#begin').catch(() => {});
