@@ -29,6 +29,7 @@ const keys: Record<string, boolean> = {};
 let phi = skyFor(cam.s, -0.6), simTime = 0, timeRate = 1, exposure = 1;
 let world: WorldData, RS: RingScene;
 let player: ReturnType<typeof createPlayer>, hero: Awaited<ReturnType<typeof createHero>>;
+const heroes: Awaited<ReturnType<typeof createHero>>[] = [];
 let freeCam = /[?&]manual/.test(location.search);
 // third-person camera: orbit angles around the character, distance (wheel)
 const orbit = { yaw: 0, pitch: -0.18, dist: 5.2 };
@@ -296,6 +297,10 @@ function input() {
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyT') { timeRate = timeRate === 1 ? 30 : (timeRate === 30 ? 0 : 1); toast(timeRate === 0 ? 'Time held' : 'Time ×' + timeRate); }
     if (e.code === 'KeyP') document.body.classList.toggle('nohud');
+    if (e.code === 'KeyH') {
+      hero.group.visible = false; hero = heroes[(heroes.indexOf(hero) + 1) % heroes.length];
+      hero.group.visible = true; hero.update(0, player.st, simTime);
+    }
     if (e.code === 'KeyG') { freeCam = !freeCam; toast(freeCam ? 'Free camera' : 'Back to the outsider'); }
     const dm = /^Digit(\d)$/.exec(e.code);
     if (dm && document.body.classList.contains('playing')) { const v = VIEWS[(+dm[1] + 9) % 10]; freeCam = true; v.go(); toast(dm[1] + ' · ' + v.name + ' (G: back to the outsider)'); }
@@ -328,8 +333,11 @@ async function boot() {
   // the outsider: at the seaward edge of Saltgate, facing into the village
   player = createPlayer({ ground: solidGround, water: (s, z) => sampleField(world.water, s, z), circ: CIRC, halfWidth: HW, collide: collideHouses }, 2955, 300);
   $('sub').textContent = 'Dressing the outsider…';
-  hero = await createHero(RS.scene, { uSunE: RS.uSunE, layer: NEAR_CASTER, sunLit: (P) => sunVisible(P, sunDir(phi)), sunDir: () => sunDir(phi), stripToWorld, R }, /[?&]hero=m/.test(location.search) ? 'm' : 'f');
-  hero.update(0, player.st, 0);
+  // both travellers are loaded; H switches between them (the other is hidden and not updated)
+  const heroC = { uSunE: RS.uSunE, layer: NEAR_CASTER, sunLit: (P: number[]) => sunVisible(P, sunDir(phi)), sunDir: () => sunDir(phi), stripToWorld, R };
+  heroes.push(...await Promise.all([createHero(RS.scene, heroC, 'f'), createHero(RS.scene, heroC, 'm')]));
+  hero = heroes[/[?&]hero=m/.test(location.search) ? 1 : 0];
+  for (const h of heroes) h.update(0, player.st, 0);
   orbit.yaw = player.st.yaw;
   input();
   // compile every material's shaders now, behind the title, instead of in the first frames
@@ -337,7 +345,8 @@ async function boot() {
   $('sub').textContent = 'Preparing the light…';
   placeCamera(); RS.update(phi, simTime);
   await RS.renderer.compileAsync(RS.scene, RS.camera).catch(() => {});
-  $('sub').textContent = 'A ring thirty kilometres around, turning in the light of the black hole Erebus. Walk, climb, swim and glide; V to fly.';
+  for (const h of heroes) h.group.visible = h === hero;
+  $('sub').textContent = 'A ring thirty kilometres around, turning in the light of the black hole Erebus. Walk, climb, swim and glide; V to fly; H to change traveller.';
   $('begin').style.display = '';
   $('begin').addEventListener('click', () => { sound.start(); document.body.classList.add('playing'); ($('gl') as HTMLCanvasElement).requestPointerLock(); });
   // debug hooks for tools/shots.mjs and tools/perf.mjs
