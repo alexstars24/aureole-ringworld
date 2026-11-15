@@ -7,22 +7,22 @@
 // costs no extra geometry, and its hems are cut crisply wherever they are placed.
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { texture, uv, vec3, float, mix, abs, select, positionGeometry, positionLocal, positionWorld, cameraPosition, normalLocal, normalMap, normalView, uniform, sin, min, step, clamp, dot, normalWorld, frontFacing, length } from 'three/tsl';
+import { texture, uv, vec2, vec3, float, mix, abs, select, positionGeometry, positionLocal, positionWorld, cameraPosition, normalLocal, normalMap, normalView, uniform, sin, min, step, clamp, dot, normalWorld, frontFacing, length } from 'three/tsl';
 import { ambient } from './light.ts';
-import heroFUrl from '../assets/character/hero_f.glb?inline';
+import rbF03Url from '../assets/character/rb_f03.glb?inline';
+import { makeRetarget } from './retarget.ts';
 import heroMUrl from '../assets/character/hero_m.glb?inline';
 import animsUrl from '../assets/character/anims.glb?inline';
 import type { Mode } from '../game/player.ts';
 
 export interface HeroState { s: number; z: number; h: number; yaw: number; mode: Mode; speed: number; vh: number; landed: number; stagger: number; climbPhase: number }
 export type Variant = 'f' | 'm';
+export interface HeroCtx { uSunE: any; layer: number; sunLit: (P: number[]) => number; sunDir: () => number[]; stripToWorld: (s: number, h: number, z: number) => number[]; R: number }
 
-// linear colours. skinMean is the mean of each body's texture, so the shader keeps its detail and
-// sets the tone itself (the pack's skin is a saturated orange)
+// the Quaternius body's linear colours. skinMean is the mean of its texture, so the shader keeps its
+// detail and sets the tone itself (the pack's skin is a saturated orange)
 const LOOK = {
-  f: { skin: [0.80, 0.58, 0.47], skinMean: [0.388, 0.179, 0.081], hair: [0.42, 0.25, 0.15],
-    top: [0.42, 0.38, 0.30], trim: [0.035, 0.10, 0.11], legs: [0.035, 0.07, 0.08], boots: [0.15, 0.075, 0.036], belt: [0.06, 0.034, 0.018] },
-  m: { skin: [0.70, 0.50, 0.39], skinMean: [0.361, 0.165, 0.076], hair: [0.10, 0.075, 0.06],
+  m: { skin: [0.52, 0.36, 0.27], skinMean: [0.361, 0.165, 0.076], hair: [0.10, 0.075, 0.06],
     top: [0.055, 0.095, 0.11], trim: [0.50, 0.44, 0.33], legs: [0.25, 0.19, 0.115], boots: [0.07, 0.042, 0.024], belt: [0.08, 0.045, 0.022] },
 };
 const BRASS = vec3(0.55, 0.38, 0.14);
@@ -53,13 +53,9 @@ function measure(B: THREE.SkinnedMesh) {
   return { top, front, pelvis: b('pelvis'), spine1: b('spine_01'), neck: b('neck_01'), head: b('Head'), shoulder: b('upperarm_l'), elbow: b('lowerarm_l'), wrist: b('hand_l'), hip: b('thigh_l'), knee: b('calf_l'), ankle: b('foot_l') };
 }
 
-export async function createHero(scene: THREE.Scene, C: { uSunE: any; layer: number; sunLit: (P: number[]) => number; sunDir: () => number[]; stripToWorld: (s: number, h: number, z: number) => number[]; R: number }, variant: Variant = 'f') {
-  const L = LOOK[variant];
-  const [heroG, animG] = await Promise.all([load(variant === 'm' ? heroMUrl : heroFUrl), load(animsUrl)]);
-  const root = heroG.scene;
-  const group = new THREE.Group(); group.matrixAutoUpdate = false;
-  group.add(root); scene.add(group);
-  const uDay = uniform(1), uUp = uniform(new THREE.Vector3(0, 1, 0));
+/** The Quaternius body (m): skin everywhere, the clothes drawn over it as offset layers. */
+function dressQuaternius(root: THREE.Object3D, group: THREE.Group, C: HeroCtx, lit: (a: any) => any, rim: any, uDay: any) {
+  const L = LOOK.m, f = false as boolean;
   const bone = (n: string) => root.getObjectByName(n) as THREE.Bone;
   root.updateMatrixWorld(true);
   let body: THREE.SkinnedMesh | null = null;
@@ -69,9 +65,6 @@ export async function createHero(scene: THREE.Scene, C: { uSunE: any; layer: num
   const hairMesh = (root.getObjectByName('Hair') as THREE.Mesh) || null;
   const M = measure(B);
 
-  const lit = (alb: any, up = dot(normalWorld, uUp).mul(0.5).add(0.5)) => alb.mul(ambient(uDay, up, C.uSunE));
-  // soft edge light on cloth and skin: fabric and skin scatter light at grazing angles
-  const rim = float(1).sub(abs(normalView.z)).pow(3.0);
 
   // ---- the body: skin everywhere (the clothes are drawn over it) ----
   root.traverse((o: any) => {
@@ -81,7 +74,7 @@ export async function createHero(scene: THREE.Scene, C: { uSunE: any; layer: num
     const m = new THREE.MeshStandardNodeMaterial();
     m.roughness = 0.8; m.metalness = 0;
     if (o === B) {
-      const tex = texture(src.map!, uv()).rgb.pow(vec3(2.2));
+      const tex = texture(src.map!, uv()).rgb;   // the loader marks it sRGB: sampling decodes it
       // keep the texture's light and shade but only part of its colour shifts
       const lum = dot(tex, vec3(0.3, 0.59, 0.11)).div(dot(v3(L.skinMean), vec3(0.3, 0.59, 0.11)));
       const alb = mix(vec3(lum), tex.div(v3(L.skinMean)), 0.35).mul(v3(L.skin)).min(vec3(1));
@@ -91,7 +84,7 @@ export async function createHero(scene: THREE.Scene, C: { uSunE: any; layer: num
       m.emissiveNode = lit(alb).add(alb.mul(vec3(1.0, 0.55, 0.4)).mul(rim).mul(0.12));
     } else {
       // eyes, brows, hair: their own textures
-      const tex = src.map ? texture(src.map, uv()).rgb.pow(vec3(2.2)) : vec3(src.color.r, src.color.g, src.color.b);
+      const tex = src.map ? texture(src.map, uv()).rgb : vec3(src.color.r, src.color.g, src.color.b);
       const isHair = o.name === 'Hair';
       const alb = isHair ? tex.mul(v3(L.hair).mul(1.6)) : tex;
       m.colorNode = alb; m.emissiveNode = lit(alb).mul(0.5);
@@ -133,7 +126,6 @@ export async function createHero(scene: THREE.Scene, C: { uSunE: any; layer: num
   const shX = M.shoulder.x, elX = M.elbow.x, wrX = M.wrist.x, neckY = M.neck.y, hipY = M.hip.y, kneeY = M.knee.y, ankY = M.ankle.y;
   // how far toward the front of the body a point is (0 at the side, 1 at the front)
   const frontness = lin(-0.01, 0.06, p.z);
-  const f = variant === 'f';
 
   // top: short sleeves; the collar a shallow scoop (f) or open down the chest (m)
   {
@@ -191,8 +183,97 @@ export async function createHero(scene: THREE.Scene, C: { uSunE: any; layer: num
       extra: alb => mix(alb, alb.mul(0.45), step(0.82, sin(ax.mul(130)).mul(0.5).add(0.5))) });
   }
 
+}
+
+// Rocketbox bone names (three turns the spaces into underscores) for the clips' skeleton
+const RB_MAP: [string, string][] = [['pelvis', 'Bip01 Pelvis'], ['spine_01', 'Bip01 Spine'], ['spine_02', 'Bip01 Spine1'], ['spine_03', 'Bip01 Spine2'], ['neck_01', 'Bip01 Neck'], ['Head', 'Bip01 Head']];
+const RB_ALIGN: [string, string, string, string][] = [];
+for (const [s, S] of [['l', 'L'], ['r', 'R']]) {
+  const b = (n: string) => 'Bip01 ' + S + ' ' + n;
+  RB_MAP.push(['clavicle_' + s, b('Clavicle')], ['upperarm_' + s, b('UpperArm')], ['lowerarm_' + s, b('Forearm')], ['hand_' + s, b('Hand')],
+    ['thigh_' + s, b('Thigh')], ['calf_' + s, b('Calf')], ['foot_' + s, b('Foot')], ['ball_' + s, b('Toe0')]);
+  RB_ALIGN.push([b('Clavicle'), b('UpperArm'), 'clavicle_' + s, 'upperarm_' + s], [b('UpperArm'), b('Forearm'), 'upperarm_' + s, 'lowerarm_' + s],
+    [b('Forearm'), b('Hand'), 'lowerarm_' + s, 'hand_' + s], [b('Hand'), b('Finger2'), 'hand_' + s, 'middle_01_' + s],
+    [b('Thigh'), b('Calf'), 'thigh_' + s, 'calf_' + s], [b('Calf'), b('Foot'), 'calf_' + s, 'foot_' + s]);
+  ['thumb', 'index', 'middle', 'ring', 'pinky'].forEach((f, i) => {
+    const seg = (k: number) => b('Finger' + i + (k ? String(k) : ''));
+    for (let k = 0; k < 3; k++) RB_MAP.push([f + '_0' + (k + 1) + '_' + s, seg(k)]);
+    for (let k = 0; k < 2; k++) RB_ALIGN.push([seg(k), seg(k + 1), f + '_0' + (k + 1) + '_' + s, f + '_0' + (k + 2) + '_' + s]);
+  });
+}
+
+/** The Rocketbox body (f): its own clothes and textures; the face smoothed in the bake, lit softly
+ *  here, with a slight smile and blinking; legs a little longer and the head a little smaller. */
+function dressRocketbox(root: THREE.Object3D, src: THREE.Object3D, C: HeroCtx, lit: (a: any) => any, rim: any) {
+  const morphs: THREE.Mesh[] = [];
+  root.traverse((o: any) => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true; o.layers.set(C.layer); o.frustumCulled = false;
+    const s = o.material as THREE.MeshStandardMaterial;
+    const m = new THREE.MeshStandardNodeMaterial();
+    m.metalness = 0;
+    const tex = texture(s.map!, uv()), alb = tex.rgb;   // sRGB-decoded by the sampler
+    m.colorNode = alb;
+    if (s.alphaTest > 0) {
+      // hair and lash cards
+      m.opacityNode = tex.a; m.alphaTest = 0.4; m.side = THREE.DoubleSide; m.roughness = 0.5;
+      m.emissiveNode = lit(alb).mul(0.7).add(alb.mul(rim).mul(0.35));
+    } else {
+      // head and body meet at the neckline: the same shading on both, or the seam shows
+      if (s.normalMap) m.normalNode = normalMap(texture(s.normalMap, uv()), vec2(0.5));
+      m.roughness = 0.62;
+      m.emissiveNode = lit(alb).add(alb.mul(vec3(1.0, 0.6, 0.45)).mul(rim).mul(0.15));
+    }
+    o.material = m;
+    if (o.morphTargetDictionary) morphs.push(o);
+  });
+  const bone = (n: string) => root.getObjectByName(n.replace(/ /g, '_'))!;
+  root.updateMatrixWorld(true);
+  const rt = makeRetarget(src, root, { map: RB_MAP, align: RB_ALIGN, hips: ['pelvis', 'Bip01 Pelvis'] });
+  // proportions: longer shins and thighs, a smaller head
+  const footY = () => { root.updateMatrixWorld(true); return bone('Bip01 L Foot').getWorldPosition(new THREE.Vector3()).y; };
+  const y0 = footY();
+  for (const s of ['L', 'R']) { bone(`Bip01 ${s} Calf`).position.multiplyScalar(1.04); bone(`Bip01 ${s} Foot`).position.multiplyScalar(1.05); }
+  bone('Bip01 Head').scale.setScalar(0.94);
+  // a narrower jaw and cheeks: the face bones (unanimated) moved toward the middle
+  root.updateMatrixWorld(true);
+  for (const [n, dx, dy] of [['Masseter', 0.008, 0.002], ['Cheek', 0.004, 0], ['MouthCorner', 0.002, 0]] as [string, number, number][]) for (const s of ['L', 'R']) {
+    const b = bone(`Bip01 ${s}${n}`), w = b.getWorldPosition(new THREE.Vector3());
+    w.x -= Math.sign(w.x) * dx; w.y += dy;
+    b.position.copy(b.parent!.worldToLocal(w));
+  }
+  rt.remeasure(y0 - footY());
+  // face: a hint of a smile, eyes a touch wider; a blink every few seconds
+  const setM = (n: string, v: number) => { for (const o of morphs) { const i = o.morphTargetDictionary![n]; if (i !== undefined) o.morphTargetInfluences![i] = v; } };
+  setM('AK_44_MouthSmileLeft', 0.22); setM('AK_45_MouthSmileRight', 0.22); setM('AK_21_EyeWideLeft', 0.12); setM('AK_22_EyeWideRight', 0.12);
+  let t = 0, next = 2.5;
+  return (dt: number) => {
+    rt.apply();
+    t += dt;
+    if (t > next) { t = 0; next = 2.5 + Math.random() * 3.5; }
+    const b = t < 0.16 ? Math.sin(t / 0.16 * Math.PI) : 0;
+    setM('AK_09_EyeBlinkLeft', b); setM('AK_10_EyeBlinkRight', b);
+  };
+}
+
+export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Variant = 'f') {
+  const rb = variant === 'f';
+  const [heroG, animG] = await Promise.all([load(rb ? rbF03Url : heroMUrl), load(animsUrl)]);
+  const root = heroG.scene;
+  const group = new THREE.Group(); group.matrixAutoUpdate = false;
+  group.add(root); scene.add(group);
+  const uDay = uniform(1), uUp = uniform(new THREE.Vector3(0, 1, 0));
+  const lit = (alb: any, up = dot(normalWorld, uUp).mul(0.5).add(0.5)) => alb.mul(ambient(uDay, up, C.uSunE));
+  // soft edge light on cloth and skin: fabric and skin scatter light at grazing angles
+  const rim = float(1).sub(abs(normalView.z)).pow(3.0);
+  // the clips animate the UE-style skeleton: the Quaternius body directly, the Rocketbox body
+  // through a source rig that it follows (src/render/retarget.ts)
+  let animRoot: THREE.Object3D = root, after = (_dt: number) => {};
+  if (rb) { animRoot = animG.scene; after = dressRocketbox(root, animRoot, C, lit, rim); }
+  else dressQuaternius(root, group, C, lit, rim, uDay);
+
   // ---- animation ----
-  const mixer = new THREE.AnimationMixer(root);
+  const mixer = new THREE.AnimationMixer(animRoot);
   const clips = new Map(animG.animations.map(c => [c.name, c]));
   const actions = new Map<string, THREE.AnimationAction>();
   const act = (name: string) => {
@@ -212,14 +293,14 @@ export async function createHero(scene: THREE.Scene, C: { uSunE: any; layer: num
   };
   play('Idle_Loop', 0);
   // the rest pose (a T-pose: arms out) is the glide pose for the arms
-  const armBones = ['clavicle_l', 'upperarm_l', 'lowerarm_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r'].map(bone);
+  const armBones = ['clavicle_l', 'upperarm_l', 'lowerarm_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r'].map(n => animRoot.getObjectByName(n)!);
   const restQ = armBones.map(b => b.quaternion.clone());
 
   // ---- per frame ----
   const m4 = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
   let tilt = 0, glideW = 0, prevMode: Mode = 'ground';
   return {
-    group, mixer, variant, clothes, measure: { top: M.top, neck: M.neck.toArray(), shoulder: M.shoulder.toArray(), hip: M.hip.toArray() },
+    group, mixer, variant,
     update(dt: number, s: HeroState, _time: number) {
       const sp = s.speed;
       if (s.mode === 'ground') {
@@ -237,6 +318,7 @@ export async function createHero(scene: THREE.Scene, C: { uSunE: any; layer: num
       mixer.update(dt);
       glideW += ((s.mode === 'glide' ? 1 : 0) - glideW) * Math.min(1, dt * 6);
       if (glideW > 0.01) armBones.forEach((b, i) => b.quaternion.slerp(restQ[i], glideW));
+      after(dt);
       const wantTilt = s.mode === 'fly' ? (sp > 3 ? 1.25 : 0.3) : s.mode === 'glide' ? 0.45 : 0;
       tilt += (wantTilt - tilt) * Math.min(1, dt * 4);
       // place on the ring: up toward the axis, forward along the heading
