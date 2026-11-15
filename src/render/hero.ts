@@ -222,9 +222,9 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
         if (s.stagger > 0) play('Jump_Land', 0.1, true, 0.6);
         else if (s.landed < 0.25 && prevMode !== 'ground' && prevMode !== 'climb') play('Jump_Land', 0.08, true, 1.4);
         else if (sp < 0.3) play('Idle_Loop', 0.25);
-        else if (sp < 3.2) play('Walk_Loop', 0.2, false, Math.max(0.6, sp / 1.6));
-        else if (sp < 6.8) play('Jog_Fwd_Loop', 0.2, false, sp / 4.6);
-        else play('Sprint_Loop', 0.2, false, sp / 7.6);
+        else if (sp < 2.6) play('Walk_Loop', 0.25, false, Math.max(0.6, sp / 1.6));
+        else if (sp < 5.4) play('Jog_Fwd_Loop', 0.25, false, sp / 4.6);
+        else play('Sprint_Loop', 0.25, false, sp / 7.0);
       } else if (s.mode === 'air') play(s.vh > 1 ? 'Jump_Start' : 'Jump_Loop', 0.15, s.vh > 1);
       else if (s.mode === 'glide' || s.mode === 'fly') play('NinjaJump_Idle_Loop', 0.3);
       else if (s.mode === 'swim') play(sp > 0.5 ? 'Swim_Fwd_Loop' : 'Swim_Idle_Loop', 0.3, false, sp > 0.5 ? Math.max(0.7, sp / 2.6) : 1);

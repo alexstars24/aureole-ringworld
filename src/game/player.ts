@@ -32,8 +32,10 @@ export interface Input {
 }
 
 export const P = {
-  walk: 1.9, run: 5.2, sprint: 8.2, accel: 24, airAccel: 6,
-  jumpV: 6.2, gravity: 19,
+  // people's speeds (a shooter like PUBG moves at about these): a jog of 4.7 m/s, a sprint of 6.3;
+  // a jump that clears about 0.6 m and takes 0.6 s, and almost no steering in the air
+  walk: 1.7, run: 4.7, sprint: 6.3, accel: 14, airAccel: 1.5,
+  jumpV: 4.0, gravity: 13, waterJumpV: 5.0,
   swim: 2.4, swimFast: 4.2, swimDepth: 1.25,
   climb: 1.6, climbSlope: 1.0, climbExit: 0.65,
   glideFwd: 9.5, glideSink: 2.2,
@@ -164,7 +166,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
         const g = w.ground(st.s, st.z), surf = w.water(st.s, st.z);
         st.h += ((surf - P.swimDepth) - st.h) * Math.min(1, dt * 4);   // float with the head out
         if (surf - g < P.swimDepth) { st.h = Math.max(g, st.h); setMode('ground'); }
-        else if (inp.jumpPressed && st.stamina > 5) { st.vh = P.jumpV * 0.8; setMode('air'); }
+        else if (inp.jumpPressed && st.stamina > 5) { st.vh = P.waterJumpV; setMode('air'); }   // out onto a bank
         if (st.sinceSpend > P.regenDelay) st.stamina = Math.min(P.stamina, st.stamina + P.regen * 0.5 * dt);
         break;
       }
