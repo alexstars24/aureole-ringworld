@@ -9,7 +9,7 @@
 // The animation clips are for another skeleton; src/render/retarget.ts carries them over.
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { texture, uv, vec2, vec3, vec4, float, mix, abs, select, positionGeometry, positionLocal, positionWorld, cameraPosition, normalLocal, normalMap, normalView, uniform, sin, min, step, clamp, dot, normalWorld, frontFacing, length } from 'three/tsl';
+import { texture, uv, vec2, vec3, vec4, float, mix, abs, select, positionGeometry, positionLocal, positionWorld, cameraPosition, normalLocal, normalMap, normalView, uniform, sin, min, step, clamp, dot, normalWorld, frontFacing, length, positionView, reflect, normalize, distance } from 'three/tsl';
 import { ambient } from './light.ts';
 import rbF01Url from '../assets/character/rb_f01.glb?inline';
 import rbM01Url from '../assets/character/rb_m01.glb?inline';
@@ -25,8 +25,8 @@ const BRASS = vec3(0.55, 0.38, 0.14);
 const v3 = (c: number[]) => vec3(c[0], c[1], c[2]);
 // per body: proportions, face, and the colours of the drawn layers (linear)
 const LOOK = {
-  f: { url: rbF01Url, calf: 1.04, foot: 1.05, head: 0.95, slim: true, smile: 0.2, boots: [0.10, 0.042, 0.018], belt: [0.05, 0.028, 0.014], legs: null as number[] | null },
-  m: { url: rbM01Url, calf: 1.0, foot: 1.0, head: 0.97, slim: false, smile: 0.12, boots: [0.075, 0.034, 0.016], belt: [0.045, 0.026, 0.013], legs: [0.051, 0.054, 0.027] as number[] | null },
+  f: { url: rbF01Url, calf: 1.04, foot: 1.05, head: 0.95, slim: true, smile: 0.06, boots: [0.10, 0.042, 0.018], belt: [0.05, 0.028, 0.014], legs: null as number[] | null },
+  m: { url: rbM01Url, calf: 1.0, foot: 1.0, head: 0.97, slim: false, smile: 0.0, boots: [0.075, 0.034, 0.016], belt: [0.045, 0.026, 0.013], legs: [0.051, 0.054, 0.027] as number[] | null },
 };
 
 async function load(url: string) {
@@ -63,7 +63,7 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
   // light at grazing angles (skin and cloth scatter it), and for skin a warm band where the sun's
   // light turns into shadow (light scattered under the skin)
   const rim = float(1).sub(abs(normalView.z)).pow(3.0);
-  const fill = (alb: any, k = 1) => alb.mul(C.uSunE).mul(uDay.mul(0.035).add(0.006)).mul(normalView.z.max(0)).mul(k);
+  const fill = (alb: any, k = 1) => alb.mul(C.uSunE).mul(uDay.mul(0.022).add(0.005)).mul(normalView.z.max(0)).mul(k);
   const nl = dot(normalWorld, uSun);
   const sss = (alb: any) => alb.mul(vec3(1.0, 0.32, 0.18)).mul(clamp(nl.add(0.45).div(1.45), 0, 1).sub(clamp(nl, 0, 1))).mul(C.uSunE).mul(uDay).mul(0.06);
 
@@ -87,6 +87,15 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
       if (s.normalMap) m.normalNode = normalMap(texture(s.normalMap, uv()), vec2(0.5));
       m.roughness = 0.62;
       m.emissiveNode = lit(alb).add(alb.mul(vec3(1.0, 0.6, 0.45)).mul(rim).mul(0.15)).add(fill(alb)).add(sss(alb));
+      if (/head/.test(s.name)) {
+        // the eyes (their island in the head texture, around the iris at uv 0.264, 0.929) are wet:
+        // glossy, with a small catchlight from a soft light above the camera; without it they look dull
+        const eye = step(distance(uv(), vec2(0.264, 0.929)), 0.052);
+        m.roughnessNode = mix(float(0.62), float(0.12), eye);
+        const R = reflect(normalize(positionView), normalView);
+        const catchL = R.dot(normalize(vec3(-0.3, 0.45, 0.84))).max(0).pow(160);
+        m.emissiveNode = (m.emissiveNode as any).add(vec3(1.0, 0.97, 0.92).mul(catchL).mul(eye).mul(uDay.mul(1.2).add(0.4)));
+      }
       if (/body/.test(s.name)) B = o;
     }
     o.material = m;
@@ -184,7 +193,17 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
   }
   rt.remeasure(y0 - footY());
   const setM = (n: string, v: number) => { for (const o of morphs) { const i = o.morphTargetDictionary![n]; if (i !== undefined) o.morphTargetInfluences![i] = v; } };
-  setM('AK_44_MouthSmileLeft', L.smile); setM('AK_45_MouthSmileRight', L.smile); setM('AK_21_EyeWideLeft', 0.1); setM('AK_22_EyeWideRight', 0.1);
+  // a relaxed face: lids a little lowered (wide-open eyes stare), the mouth closed, a trace of a smile
+  setM('AK_44_MouthSmileLeft', L.smile); setM('AK_45_MouthSmileRight', L.smile);
+  // the eyes look about now and then, as eyes do (small turns about the head's axes)
+  const eyes = ['Bip01 LEye', 'Bip01 REye'].map(n => bone(n));
+  root.updateMatrixWorld(true);
+  const eyeRest = eyes.map(e => ({ local: e.quaternion.clone(), rig: e.getWorldQuaternion(new THREE.Quaternion()) }));
+  const gaze = new THREE.Vector2(), gazeTo = new THREE.Vector2(), qd = new THREE.Quaternion(), qa = new THREE.Quaternion();
+  let gazeT = 0, nextGaze = 1.5;
+  // the clips carry the head a little low (looking at the ground reads as dull): lift the chin
+  const headB = bone('Bip01 Head'), headRig = headB.getWorldQuaternion(new THREE.Quaternion());
+  const chinUp = headRig.clone().invert().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.1)).multiply(headRig);
   let blinkT = 0, nextBlink = 2.5;
 
   // ---- animation ----
@@ -234,11 +253,20 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
       glideW += ((s.mode === 'glide' ? 1 : 0) - glideW) * Math.min(1, dt * 6);
       if (glideW > 0.01) armBones.forEach((b, i) => b.quaternion.slerp(restQ[i], glideW));
       rt.apply();
+      headB.quaternion.multiply(chinUp);
       // a blink every few seconds
       blinkT += dt;
       if (blinkT > nextBlink) { blinkT = 0; nextBlink = 2.5 + Math.random() * 3.5; }
-      const bl = blinkT < 0.16 ? Math.sin(blinkT / 0.16 * Math.PI) : 0;
+      const bl = Math.max(0.08, blinkT < 0.16 ? Math.sin(blinkT / 0.16 * Math.PI) : 0);
       setM('AK_09_EyeBlinkLeft', bl); setM('AK_10_EyeBlinkRight', bl);
+      gazeT += dt;
+      if (gazeT > nextGaze) { gazeT = 0; nextGaze = 0.8 + Math.random() * 2.5; gazeTo.set((Math.random() - 0.5) * 0.25, (Math.random() - 0.5) * 0.1); if (Math.random() < 0.4) gazeTo.set(0, 0); }
+      gaze.lerp(gazeTo, Math.min(1, dt * 18));   // eyes jump, they do not drift
+      eyes.forEach((e, i) => {
+        qa.setFromEuler(new THREE.Euler(-gaze.y, gaze.x, 0, 'YXZ'));   // about the rest rig's axes
+        qd.copy(eyeRest[i].rig).invert().multiply(qa).multiply(eyeRest[i].rig);
+        e.quaternion.copy(eyeRest[i].local).multiply(qd);
+      });
       const wantTilt = s.mode === 'fly' ? (sp > 3 ? 1.25 : 0.3) : s.mode === 'glide' ? 0.45 : 0;
       tilt += (wantTilt - tilt) * Math.min(1, dt * 4);
       // place on the ring: up toward the axis, forward along the heading
