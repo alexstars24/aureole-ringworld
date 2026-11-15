@@ -6,14 +6,15 @@
 // shape (boots, belts, bracers, the man's long trouser legs) is drawn here as layers: the body mesh
 // drawn again a little further out along its normals and cut to shape in the shader by signed
 // distances in the rig's rest space, so it bends exactly like the body at no geometry cost.
-// The animation clips are for another skeleton; src/render/retarget.ts carries them over.
+// The animation clips are Mixamo motion capture (see ASSETS.md) on Mixamo's skeleton;
+// src/render/retarget.ts carries them over to the Rocketbox one.
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { texture, uv, vec2, vec3, vec4, float, mix, abs, select, positionGeometry, positionLocal, positionWorld, cameraPosition, normalLocal, normalMap, normalView, uniform, sin, min, step, clamp, dot, normalWorld, frontFacing, length, positionView, reflect, normalize, distance } from 'three/tsl';
 import { ambient } from './light.ts';
 import rbF01Url from '../assets/character/rb_f01.glb?inline';
 import rbM01Url from '../assets/character/rb_m01.glb?inline';
-import animsUrl from '../assets/character/anims.glb?inline';
+import animsUrl from '../assets/character/mx_anims.glb?inline';
 import { makeRetarget } from './retarget.ts';
 import type { Mode } from '../game/player.ts';
 
@@ -34,20 +35,22 @@ async function load(url: string) {
   return new GLTFLoader().parseAsync(buf, '');
 }
 
-// Rocketbox bone names (three turns the spaces into underscores) for the clips' skeleton
-const RB_MAP: [string, string][] = [['pelvis', 'Bip01 Pelvis'], ['spine_01', 'Bip01 Spine'], ['spine_02', 'Bip01 Spine1'], ['spine_03', 'Bip01 Spine2'], ['neck_01', 'Bip01 Neck'], ['Head', 'Bip01 Head']];
+// Mixamo bone (three drops the colon from "mixamorig:Hips") -> Rocketbox bone (three turns its
+// spaces into underscores)
+const mx = (n: string) => 'mixamorig' + n;
+const RB_MAP: [string, string][] = [[mx('Hips'), 'Bip01 Pelvis'], [mx('Spine'), 'Bip01 Spine'], [mx('Spine1'), 'Bip01 Spine1'], [mx('Spine2'), 'Bip01 Spine2'], [mx('Neck'), 'Bip01 Neck'], [mx('Head'), 'Bip01 Head']];
 const RB_ALIGN: [string, string, string, string][] = [];
-for (const [s, S] of [['l', 'L'], ['r', 'R']]) {
-  const b = (n: string) => 'Bip01 ' + S + ' ' + n;
-  RB_MAP.push(['clavicle_' + s, b('Clavicle')], ['upperarm_' + s, b('UpperArm')], ['lowerarm_' + s, b('Forearm')], ['hand_' + s, b('Hand')],
-    ['thigh_' + s, b('Thigh')], ['calf_' + s, b('Calf')], ['foot_' + s, b('Foot')], ['ball_' + s, b('Toe0')]);
-  RB_ALIGN.push([b('Clavicle'), b('UpperArm'), 'clavicle_' + s, 'upperarm_' + s], [b('UpperArm'), b('Forearm'), 'upperarm_' + s, 'lowerarm_' + s],
-    [b('Forearm'), b('Hand'), 'lowerarm_' + s, 'hand_' + s], [b('Hand'), b('Finger2'), 'hand_' + s, 'middle_01_' + s],
-    [b('Thigh'), b('Calf'), 'thigh_' + s, 'calf_' + s], [b('Calf'), b('Foot'), 'calf_' + s, 'foot_' + s]);
-  ['thumb', 'index', 'middle', 'ring', 'pinky'].forEach((f, i) => {
+for (const [s, S] of [['Left', 'L'], ['Right', 'R']]) {
+  const b = (n: string) => 'Bip01 ' + S + ' ' + n, m = (n: string) => mx(s + n);
+  RB_MAP.push([m('Shoulder'), b('Clavicle')], [m('Arm'), b('UpperArm')], [m('ForeArm'), b('Forearm')], [m('Hand'), b('Hand')],
+    [m('UpLeg'), b('Thigh')], [m('Leg'), b('Calf')], [m('Foot'), b('Foot')], [m('ToeBase'), b('Toe0')]);
+  RB_ALIGN.push([b('Clavicle'), b('UpperArm'), m('Shoulder'), m('Arm')], [b('UpperArm'), b('Forearm'), m('Arm'), m('ForeArm')],
+    [b('Forearm'), b('Hand'), m('ForeArm'), m('Hand')], [b('Hand'), b('Finger2'), m('Hand'), m('HandMiddle1')],
+    [b('Thigh'), b('Calf'), m('UpLeg'), m('Leg')], [b('Calf'), b('Foot'), m('Leg'), m('Foot')]);
+  ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'].forEach((f, i) => {
     const seg = (k: number) => b('Finger' + i + (k ? String(k) : ''));
-    for (let k = 0; k < 3; k++) RB_MAP.push([f + '_0' + (k + 1) + '_' + s, seg(k)]);
-    for (let k = 0; k < 2; k++) RB_ALIGN.push([seg(k), seg(k + 1), f + '_0' + (k + 1) + '_' + s, f + '_0' + (k + 2) + '_' + s]);
+    for (let k = 0; k < 3; k++) RB_MAP.push([m('Hand' + f + (k + 1)), seg(k)]);
+    for (let k = 0; k < 2; k++) RB_ALIGN.push([seg(k), seg(k + 1), m('Hand' + f + (k + 1)), m('Hand' + f + (k + 2))]);
   });
 }
 
@@ -177,7 +180,7 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
   }
 
   // ---- skeleton: follow the clips' rig; proportions; face ----
-  const rt = makeRetarget(src, root, { map: RB_MAP, align: RB_ALIGN, hips: ['pelvis', 'Bip01 Pelvis'] });
+  const rt = makeRetarget(src, root, { map: RB_MAP, align: RB_ALIGN, hips: [mx('Hips'), 'Bip01 Pelvis'] });
   const footY = () => { root.updateMatrixWorld(true); return bone('Bip01 L Foot').getWorldPosition(new THREE.Vector3()).y; };
   const y0 = footY();
   for (const s of ['L', 'R']) { bone(`Bip01 ${s} Calf`).position.multiplyScalar(L.calf); bone(`Bip01 ${s} Foot`).position.multiplyScalar(L.foot); }
@@ -225,9 +228,9 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
     current = name;
     return a;
   };
-  play('Idle_Loop', 0);
+  play('Idle', 0);
   // the clips' rest pose (a T-pose: arms out) is the glide pose for the arms
-  const armBones = ['clavicle_l', 'upperarm_l', 'lowerarm_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r'].map(n => src.getObjectByName(n)!);
+  const armBones = ['LeftShoulder', 'LeftArm', 'LeftForeArm', 'RightShoulder', 'RightArm', 'RightForeArm'].map(n => src.getObjectByName(mx(n))!);
   const restQ = armBones.map(b => b.quaternion.clone());
 
   // ---- per frame ----
@@ -237,17 +240,20 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
     group, mixer, variant,
     update(dt: number, s: HeroState, _time: number) {
       const sp = s.speed;
+      // clip speeds (measured from the planted foot): walk 1.36 m/s, run 3.45, sprint 5.37; the
+      // cadence follows the speed only so far before the foot is allowed to slide a little
       if (s.mode === 'ground') {
-        if (s.stagger > 0) play('Jump_Land', 0.1, true, 0.6);
-        else if (s.landed < 0.25 && prevMode !== 'ground' && prevMode !== 'climb') play('Jump_Land', 0.08, true, 1.4);
-        else if (sp < 0.3) play('Idle_Loop', 0.25);
-        else if (sp < 2.6) play('Walk_Loop', 0.25, false, Math.max(0.6, sp / 1.6));
-        else if (sp < 5.4) play('Jog_Fwd_Loop', 0.25, false, sp / 4.6);
-        else play('Sprint_Loop', 0.25, false, sp / 7.0);
-      } else if (s.mode === 'air') play(s.vh > 1 ? 'Jump_Start' : 'Jump_Loop', 0.15, s.vh > 1);
-      else if (s.mode === 'glide' || s.mode === 'fly') play('NinjaJump_Idle_Loop', 0.3);
-      else if (s.mode === 'swim') play(sp > 0.5 ? 'Swim_Fwd_Loop' : 'Swim_Idle_Loop', 0.3, false, sp > 0.5 ? Math.max(0.7, sp / 2.6) : 1);
-      else if (s.mode === 'climb') { const a = play('ClimbUp_1m', 0.2); a.paused = true; a.time = (Math.abs(s.climbPhase) % 1) * a.getClip().duration * 0.45 + 0.1; }
+        if (s.stagger > 0) play('Land', 0.1, true, 0.7);
+        else if (s.landed < 0.3 && prevMode !== 'ground' && prevMode !== 'climb') play('Land', 0.08, true, sp > 2 ? 1.8 : 1.3);
+        else if (sp < 0.3) play('Idle', 0.3);
+        else if (sp < 2.3) play('Walk', 0.25, false, Math.min(1.5, Math.max(0.7, sp / 1.36)));
+        else if (sp < 5.2) play('Run', 0.25, false, Math.min(1.3, Math.max(0.8, sp / 3.45)));
+        else play('Sprint', 0.2, false, Math.min(1.4, Math.max(0.9, sp / 5.37)));
+      } else if (s.mode === 'air') play(s.vh > 0.5 ? 'Jump' : 'Fall', 0.15, s.vh > 0.5, 1.5);
+      else if (s.mode === 'glide') play('Fall', 0.3);
+      else if (s.mode === 'fly') play('Fly', 0.3);
+      else if (s.mode === 'swim') play(sp > 0.5 ? 'Swim' : 'SwimIdle', 0.3, false, sp > 0.5 ? Math.max(0.8, sp / 2.0) : 1);
+      else if (s.mode === 'climb') { const a = play('Climb', 0.2); a.paused = true; a.time = (Math.abs(s.climbPhase) * 0.5 % 1) * a.getClip().duration; }
       prevMode = s.mode;
       mixer.update(dt);
       glideW += ((s.mode === 'glide' ? 1 : 0) - glideW) * Math.min(1, dt * 6);
