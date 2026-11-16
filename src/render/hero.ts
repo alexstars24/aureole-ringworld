@@ -238,7 +238,8 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
   // clip's own flight, from push-off to the next foot contact, slowed to fill the hop, and lands
   // straight back into the stride. Flight phases in clip frames (30 fps), measured from the toes.
   // A standing jump plays the in-place jump clip's flight (toe-off to touch-down), but that clip is
-  // a gymnast's tuck with flung arms: held 60% to the stance it left the ground in.
+  // a gymnast's tuck with flung arms: held 60% to the stance it left the ground in. A long fall
+  // (the falling clip flails) is held halfway to that stance too.
   // In the air the hips stay at standing height: lifting the body is the physics' job.
   const hipsS = src.getObjectByName(mx('Hips'))!;
   const STRIDE_FLIGHT: Record<string, [number, number][]> = { Run: [[3, 6.5], [11.5, 14.5]], Sprint: [[3.5, 6], [11, 14]] };
@@ -249,7 +250,7 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
 
   // ---- per frame ----
   const m4 = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
-  let tilt = 0, glideW = 0, prevMode: Mode = 'ground';
+  let tilt = 0, glideW = 0, swimLift = 0.05, prevMode: Mode = 'ground';
   return {
     group, mixer, variant,
     update(dt: number, s: HeroState, _time: number) {
@@ -258,14 +259,14 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
       // the cadence follows the speed only so far (a quicker step looks frantic), then the foot slides
       const hop = 2 * P.jumpV / P.gravity;
       if (s.mode === 'air' && prevMode !== 'air') {
-        airT = 0; jumped = '';
+        airT = 0; jumped = ''; for (const b of srcBones) stance.get(b)!.copy(b.quaternion);
         if (s.vh > 0.5 && STRIDE_FLIGHT[current]) {
           // the stride's next flight phase, slowed to last the hop
           const a = act(current), f = a.time * 30, n = a.getClip().duration * 30;
           const [w0, w1] = STRIDE_FLIGHT[current].map(([w0, w1]) => (w0 >= f - 0.5 ? [w0, w1] : [w0 + n, w1 + n])).sort((x, y) => x[0] - y[0])[0];
           a.time = (w0 % n) / 30; flightEnd = a.time + (w1 - w0) / 30; a.timeScale = (w1 - w0) / 30 / hop;
           jumped = current;
-        } else if (s.vh > 0.5) { jumped = 'JumpUp'; for (const b of srcBones) stance.get(b)!.copy(b.quaternion); }
+        } else if (s.vh > 0.5) jumped = 'JumpUp';
       }
       airT = s.mode === 'air' ? airT + dt : 0;
       const was = current;
@@ -290,13 +291,15 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
         }
         else if (airT > 0.3) play('Fall', 0.3);
       }
-      else if (s.mode === 'glide') play('Fall', 0.3);
-      else if (s.mode === 'fly') play('Fly', 0.3);
+      // gliding and fast flight: the flying clip lies level (a swimmer's body in the air), arms
+      // spread for the glider; hovering treads the air as one treads water
+      else if (s.mode === 'glide') play('Fly', 0.35);
+      else if (s.mode === 'fly') play(sp > 3 ? 'Fly' : 'SwimIdle', 0.5);
       else if (s.mode === 'swim') play(sp > 0.5 ? 'Swim' : 'SwimIdle', 0.3, false, sp > 0.5 ? Math.max(0.8, sp / 2.0) : 1);
       else if (s.mode === 'climb') { const a = play('Climb', 0.2); a.paused = true; a.time = (Math.abs(s.climbPhase) * 0.5 % 1) * a.getClip().duration; }
       prevMode = s.mode;
       mixer.update(dt);
-      upK += ((current === 'JumpUp' ? 0.6 : 0) - upK) * Math.min(1, dt * 12);
+      upK += ((current === 'JumpUp' ? 0.6 : current === 'Fall' && s.mode === 'air' ? 0.5 : 0) - upK) * Math.min(1, dt * 12);
       if (upK > 0.01) for (const b of srcBones) b.quaternion.slerp(stance.get(b)!, upK);
       // a landing from a hop crouches half as deep as the clip's
       if (isNaN(hipsY0) && current === 'Idle') hipsY0 = hipsS.position.y;
@@ -320,14 +323,18 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
         qd.copy(eyeRest[i].rig).invert().multiply(qa).multiply(eyeRest[i].rig);
         e.quaternion.copy(eyeRest[i].local).multiply(qd);
       });
-      const wantTilt = s.mode === 'fly' ? (sp > 3 ? 1.25 : 0.3) : s.mode === 'glide' ? 0.45 : 0;
+      // (the flying clip is level already: gliding raises the head a little)
+      const wantTilt = s.mode === 'glide' ? -0.3 : 0;
       tilt += (wantTilt - tilt) * Math.min(1, dt * 4);
       // place on the ring: up toward the axis, forward along the heading
       const th = s.s / C.R, fw = [Math.cos(th) * Math.cos(s.yaw), Math.sin(th) * Math.cos(s.yaw), Math.sin(s.yaw)];
       Y.set(-Math.sin(th), Math.cos(th), 0); Z.set(fw[0], fw[1], fw[2]); X.crossVectors(Y, Z).normalize();
       const cy = Math.cos(tilt), sy = Math.sin(tilt);
       const Y2 = Y.clone().multiplyScalar(cy).addScaledVector(Z, sy), Z2 = Z.clone().multiplyScalar(cy).addScaledVector(Y, -sy);
-      const lift = s.mode === 'swim' ? 0.25 : s.mode === 'fly' ? 0.8 * Math.sin(tilt) : 0;
+      // the body floats 1.25 m under the surface: swimming (lying level) rides with the back at the
+      // surface, treading water (upright) with the chin at it
+      swimLift += ((current === 'Swim' ? 0.5 : 0.05) - swimLift) * Math.min(1, dt * 4);
+      const lift = s.mode === 'swim' ? swimLift : 0;
       const pp = C.stripToWorld(s.s, s.h + lift, s.z);
       m4.makeBasis(X, Y2, Z2).setPosition(pp[0], pp[1], pp[2]);
       group.matrix.copy(m4); group.matrixWorldNeedsUpdate = true;
