@@ -12,7 +12,7 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { texture, uv, vec2, vec3, vec4, float, mix, abs, select, positionGeometry, positionLocal, positionWorld, cameraPosition, normalLocal, normalMap, normalView, uniform, sin, min, step, clamp, dot, normalWorld, frontFacing, length, positionView, reflect, normalize, distance } from 'three/tsl';
-import { ambient } from './light.ts';
+import { ambient, lampLight } from './light.ts';
 import rbF01Url from '../assets/character/rb_f01.glb?inline';
 import rbM01Url from '../assets/character/rb_m01.glb?inline';
 import animsUrl from '../assets/character/mx_anims.glb?inline';
@@ -62,7 +62,7 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
   const group = new THREE.Group(); group.matrixAutoUpdate = false;
   group.add(root); scene.add(group);
   const uDay = uniform(1), uUp = uniform(new THREE.Vector3(0, 1, 0)), uSun = uniform(new THREE.Vector3(0, 1, 0));
-  const lit = (alb: any, up = dot(normalWorld, uUp).mul(0.5).add(0.5)) => alb.mul(ambient(uDay, up, C.uSunE));
+  const lit = (alb: any, up = dot(normalWorld, uUp).mul(0.5).add(0.5)) => alb.mul(ambient(uDay, up, C.uSunE).add(lampLight(positionWorld, uDay, float(0.5))));
   // light that a game gives its characters beyond the world's: a soft fill from the camera's side,
   // light at grazing angles (skin and cloth scatter it), and for skin a warm band where the sun's
   // light turns into shadow (light scattered under the skin)

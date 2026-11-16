@@ -7,7 +7,7 @@ import {
   cameraPosition, positionWorldDirection, reflectVector, normalWorld as normalWorldGeo,
   mx_noise_float, smoothstep, fract, pow, int, instanceIndex, instancedArray, renderOutput, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray, mx_atan2,
 } from 'three/tsl';
-import { ambient } from './light.ts';
+import { ambient, lampLight, LAMPS } from './light.ts';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { R, HW, CIRC, DX, NX, NZ, WALL_H, WALL_T, sunDir } from '../ring/const.ts';
@@ -201,6 +201,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // ---- strip helpers in TSL ----
   const stripUV = (s: any, z: any) => vec2(s.div(CIRC), z.add(HW).div(2 * HW));
   const bend = (s: any, h: any, z: any) => { const th = s.div(R), r = float(R).sub(h); return vec3(sin(th).mul(r), cos(th).mul(r).negate(), z); };
+  // the houses first: their lamps and windows make the night light the other materials read
+  const vill = createVillages(scene, villages, { shadowFn, uSun, uSunE, layer: MID_CASTER }, (ts, tz) => sampleField(world.height, ts, tz));
+  LAMPS.atP = vill.lampAtP; LAMPS.uSun = uSun;
   const frame = (s: any) => { const th = s.div(R); return { t: vec3(cos(th), sin(th), 0), up: vec3(sin(th).negate(), cos(th), 0) }; };
   // strip-frame vector (tangent, up, across) to world
   const fr2 = (fr: { t: any; up: any }, v: any) => fr.t.mul(v.x).add(fr.up.mul(v.y)).add(vec3(0, 0, v.z));
@@ -433,7 +436,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       If(day.lessThan(0.99).and(rg.a.greaterThan(0.15)), () => { g.assign(vec3(1.0, 0.5, 0.14).mul(reedZone(h, texture(wTex, uvS).level(float(0)).r, rg.a, pN)).mul(float(1).sub(day)).mul(smoothstep(35.0, 120.0, dist)).mul(0.035)); });
       return g;
     })();
-    terrainMat.emissiveNode = alb.mul(ambient(day, upness, uSunE)).add(villGlow).add(reedGlow);
+    terrainMat.emissiveNode = alb.mul(ambient(day, upness, uSunE).add(lampLight(P, day))).add(villGlow).add(reedGlow);
   }
   const terrain = new THREE.Mesh(tGeom, terrainMat);
   terrain.frustumCulled = false; terrain.castShadow = true; terrain.receiveShadow = true;
@@ -544,7 +547,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const baseCol = B4.xyz;
     const colG = mix(baseCol.mul(0.45), baseCol.mul(vec3(1.25, 1.2, 1.0)).add(vec3(0.02, 0.02, 0.0)), pl.y.div(1.05));
     m.colorNode = varying(colG, 'vColG' + N);
-    m.emissiveNode = varying(colG.mul(ambient(A4.w, float(0.85), uSunE)), 'vAmbG' + N);
+    m.emissiveNode = varying(colG.mul(ambient(A4.w, float(0.85), uSunE).add(lampLight(positionWorld, A4.w))), 'vAmbG' + N);
     const mesh = new THREE.Mesh(geo, m);
     mesh.frustumCulled = false; mesh.receiveShadow = true;
     scene.add(mesh); grassMeshes.push(mesh);
@@ -890,7 +893,6 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   };
   const trees = createTrees(scene, world, forest, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && !nearAnchor(anchors, ts, tz) && !nearBellcap(ts, tz), { bend, frame, shadowFn, uSun, uSunE, uTime, layers: { near: NEAR_CASTER, far: MID_CASTER } });
   const rocks = createRocks(scene, world, { color: gC, means: gMean }, forestSampler(forest), detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && !nearAnchor(anchors, ts, tz), { bend, frame, shadowFn, uSun, uSunE, layer: MID_CASTER });
-  createVillages(scene, villages, { shadowFn, uSun, uSunE, layer: MID_CASTER }, (ts, tz) => sampleField(world.height, ts, tz));
   const residents = createResidents(scene, villages, (ts, tz) => sampleField(world.height, ts, tz) + detailAt(ts, tz), { bend, frame, shadowFn, uSun, uSunE, layer: NEAR_CASTER });
   const groundAt = (ts: number, tz: number) => sampleField(world.height, ts, tz) + detailAt(ts, tz);
   const fauna = createFauna(scene, world, fSampler, groundAt, (ts, tz) => villageAllows(villages, ts, tz, 'rock', 0.99) && !nearAnchor(anchors, ts, tz, 40), anchors, { bend, frame, shadowFn, uSun, uSunE, uTime, uPx, layer: NEAR_CASTER });

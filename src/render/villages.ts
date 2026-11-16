@@ -3,10 +3,25 @@
 // roofs and windows are patterned in the shader; windows and lanterns light up at night, so
 // from the far side a village reads as a faint cluster of warm points.
 import * as THREE from 'three/webgpu';
-import { attribute, vec3, float, varying, normalize, mix, smoothstep, fract, floor, abs, sin, max, min, length, positionWorld, cameraPosition, dot, select, hash, round, clamp, step } from 'three/tsl';
+import { attribute, vec3, vec2, float, int, varying, normalize, mix, smoothstep, fract, floor, abs, sin, max, min, length, positionWorld, cameraPosition, dot, select, hash, round, clamp, step, texture, uniformArray } from 'three/tsl';
 import { ambient } from './light.ts';
-import { R } from '../ring/const.ts';
+import { R, CIRC } from '../ring/const.ts';
+import { REGION_LEN } from '../ring/regions.ts';
 import { localToStrip, type Village, type House } from '../ring/villages.ts';
+
+// Night light. Every lantern, door lamp and lit window lights the ground around it; the light
+// is worked out once on the CPU into a small map per village (RG: lamps, window spill) that the
+// ground, the houses, the grass and the people read at night. Which windows are lit is decided
+// in the house shader by a hash of the wall's seed; hashU repeats that hash exactly, so each
+// pool of light lies under a window that glows.
+export const hashU = (x: number) => {   // three's TSL hash (PCG) on the float truncated to uint
+  let st = (Math.trunc(x) >>> 0); st = (Math.imul(st, 747796405) + 2891336453) >>> 0;
+  const w = Math.imul(((st >>> ((st >>> 28) + 4)) ^ st) >>> 0, 277803737) >>> 0;
+  return (((w >>> 22) ^ w) >>> 0) / 4294967296;
+};
+const WIN_LIT = 0.7;   // share of windows lit at night
+interface Light { s: number; z: number; y: number; ns: number; nz: number; I: number; win: boolean }
+const LM = 256;        // light map texels per side (the village mask's square)
 
 // vertex kinds (meta.z = kind + 8 * pattern)
 const WALL = 0, FRONT = 1, ROOF = 2, WOOD = 3, GLOW = 4, STONE = 5;
@@ -53,13 +68,37 @@ class Builder {
   }
 }
 
-function house(B: Builder, h: House, v: Village, rnd: () => number) {
+function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Light[]) {
   const st = v.style, f = h.heading;
   B.at(h.s, h.z, f);
   const tint = 0.88 + 0.24 * rnd(), wallC = st.wall.map(x => x * tint), roofC = st.roof.map(x => x * (0.85 + 0.3 * rnd()));
   const wood = [0.20, 0.14, 0.09], stone = [0.32, 0.31, 0.29];
   const wallCode = (k: number) => k + 8 * st.wallPat, roofCode = ROOF + 8 * st.roofPat;
   const fl = h.floor, base = h.stilts > 0 ? fl : h.ground - 0.5, wh = h.loft ? 3.9 : 2.35, top = fl + wh;   // cottages: low walls, big roofs
+  // a window's light, as the house shader places and lights its windows (rows at 0.9-1.65 m and
+  // 2.75-3.4 m up the wall; windows every 2.4 m; none in the door's slot)
+  const winLights = (L: number, seed: number, front: boolean, y0: number, at: (u: number) => [number, number, number, number]) => {
+    if (L <= 1.5) return;
+    const n = Math.max(Math.floor((L - 1.4) / 2.4) + 1, 0), start = (L - (n - 1) * 2.4) / 2;
+    for (let k = 0; k < n; k++) {
+      const c = start + k * 2.4;
+      if (front && Math.abs(c - L / 2) < 1.1) continue;
+      for (const [row, vc] of [[0, 1.275], [3, 3.075]]) {
+        if (vc + 0.33 > top - y0) continue;   // the row must fit on the wall
+        if (hashU(seed * 131 + k * 7 + row) > WIN_LIT) continue;
+        const [X, Z, nx, nzl] = at(c), [ls, lz] = localToStrip(h.s, h.z, f, X, Z), [ms, mz] = localToStrip(h.s, h.z, f, X + nx, Z + nzl);
+        lights.push({ s: ls, z: lz, y: y0 + vc, ns: ms - ls, nz: mz - lz, I: 1, win: true });
+      }
+    }
+  };
+  // a lamp by the door of most houses
+  const doorLamp = (X: number, Z: number) => {
+    if (hashU(h.seed * 9.7e5) > 0.65) return;
+    B.box(X - 0.04, X + 0.04, fl + 2.3, fl + 2.38, Z - 0.02, Z + 0.24, [0.17, 0.12, 0.08], WOOD);
+    B.box(X - 0.1, X + 0.1, fl + 1.95, fl + 2.25, Z + 0.1, Z + 0.3, [0.9, 0.75, 0.45], GLOW);
+    const [ls, lz] = localToStrip(h.s, h.z, f, X, Z + 0.2);
+    lights.push({ s: ls, z: lz, y: fl + 2.1, ns: 0, nz: 0, I: 0.55, win: false });
+  };
   // stilts and the deck they carry
   if (h.stilts > 0) {
     const px = h.round ? h.w / 2 * 0.7 : h.w / 2 - 0.3, pz = h.round ? h.w / 2 * 0.7 : h.d / 2 - 0.3;
@@ -70,6 +109,8 @@ function house(B: Builder, h: House, v: Village, rnd: () => number) {
   if (h.round) {
     const rr = h.w / 2, seed = rnd();
     B.cyl(0, 0, rr, base, top, 14, wallC, wallCode(WALL), Math.PI * 2 * rr, seed);
+    winLights(Math.PI * 2 * rr, seed, false, base, u => { const a = u / rr; return [Math.cos(a) * rr, Math.sin(a) * rr, Math.cos(a), Math.sin(a)]; });
+    doorLamp(0.75, rr - 0.1);
     // door: a dark plank leaf on the front
     B.quad([[-0.45, fl, rr + 0.03], [0.45, fl, rr + 0.03], [0.45, fl + 1.9, rr + 0.03], [-0.45, fl + 1.9, rr + 0.03]], [[0, 0], [0.9, 0], [0.9, 1.9], [0, 1.9]], [0, 0, 1], wood, WOOD);
     // cone roof of reed or thatch
@@ -86,11 +127,13 @@ function house(B: Builder, h: House, v: Village, rnd: () => number) {
   const wall = (x0: number, z0: number, x1: number, z1: number, n: number[], code: number, seed: number) => {
     const L = Math.hypot(x1 - x0, z1 - z0);
     B.quad([[x0, base, z0], [x1, base, z1], [x1, top, z1], [x0, top, z0]], [[0, base - fl], [L, base - fl], [L, wh], [0, wh]], n, wallC, code, L, seed);
+    winLights(L, seed, code % 8 === FRONT, fl, u => [x0 + (x1 - x0) * u / L, z0 + (z1 - z0) * u / L, n[0], n[2]]);
   };
   wall(-w / 2, d / 2, w / 2, d / 2, [0, 0, 1], wallCode(FRONT), seedF);
   wall(w / 2, -d / 2, -w / 2, -d / 2, [0, 0, -1], wallCode(WALL), seedB);
   wall(w / 2, d / 2, w / 2, -d / 2, [1, 0, 0], wallCode(WALL), seedR);
   wall(-w / 2, -d / 2, -w / 2, d / 2, [-1, 0, 0], wallCode(WALL), seedL);
+  doorLamp(0.85, d / 2);
   // a front step
   B.box(-0.7, 0.7, Math.min(base, fl - 0.4), fl - 0.05, d / 2, d / 2 + 0.7, stone, STONE);
   if (st.roofKind === 'flat') {
@@ -133,9 +176,11 @@ function house(B: Builder, h: House, v: Village, rnd: () => number) {
 
 export function createVillages(scene: THREE.Scene, villages: Village[], C: { shadowFn: any; uSun: any; uSunE: any; layer: number }, groundAt: (s: number, z: number) => number) {
   const B = new Builder();
+  const lightsOf: Light[][] = [];
   for (const v of villages) {
+    const lights: Light[] = []; lightsOf.push(lights);
     let k = 0; const rnd = () => { k++; const x = Math.sin(v.index * 1000 + k * 12.9898) * 43758.5453; return x - Math.floor(x); };
-    for (const h of v.houses) house(B, h, v, rnd);
+    for (const h of v.houses) house(B, h, v, rnd, lights);
     // the well on the green: a stone ring, two posts and a little roof
     const [ws, wz] = v.well, g = groundAt(ws, wz);
     B.at(ws, wz, 0);
@@ -150,6 +195,8 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sha
       B.box(-0.07, 0.07, y - 0.3, y + 2.5, -0.07, 0.07, [0.17, 0.12, 0.08], WOOD);
       B.box(-0.05, 0.6, y + 2.35, y + 2.45, -0.04, 0.04, [0.17, 0.12, 0.08], WOOD);
       B.box(0.42, 0.68, y + 1.95, y + 2.3, -0.13, 0.13, [0.9, 0.75, 0.45], GLOW);
+      const [ls, lz] = localToStrip(L.s, L.z, 0, 0.55, 0);
+      lights.push({ s: ls, z: lz, y: y + 2.1, ns: 0, nz: 0, I: 1, win: false });
     }
   }
   const g = new THREE.BufferGeometry();
@@ -159,6 +206,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sha
   g.setAttribute('bmeta', new THREE.Float32BufferAttribute(B.meta, 3));
   g.setAttribute('bmeta2', new THREE.Float32BufferAttribute(B.meta2, 2));
   g.setIndex(B.idx);
+  const { lampAt, lampAtP } = lampMaps(villages, lightsOf, groundAt);
 
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
   const meta = attribute('bmeta', 'vec3'), meta2 = attribute('bmeta2', 'vec2'), bcol = attribute('bcol', 'vec3');
@@ -231,16 +279,70 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sha
   const day: any = varying(C.shadowFn({ P: positionWorld, L: C.uSun }), 'vDayV');
   const elev = dot(C.uSun, up);
   const night = max(float(1).sub(day), smoothstep(0.12, -0.04, elev));
-  const lit = step(h1(seed.mul(131.0).add(kWin.mul(7.0)).add(step(float(2.5), vv).mul(3.0))), float(0.6));
+  const lit = step(h1(seed.mul(131.0).add(kWin.mul(7.0)).add(step(float(2.5), vv).mul(3.0))), float(WIN_LIT));
   const warm = vec3(1.0, 0.55, 0.22);
   const nUp = dot(normalize(attribute('normal', 'vec3')), up).mul(0.5).add(0.5);
   const amb = alb.mul(ambient(day, nUp, C.uSunE));
-  const glow = select(win.and(mull.not()), warm.mul(lit).mul(2.4), select(kind.equal(GLOW), warm.mul(7.0), vec3(0)));
-  m.emissiveNode = amb.add(glow.mul(night).mul(smoothstep(0.0, 1.0, night).mul(0.9).add(0.1)));
+  const glow = select(win.and(mull.not()), warm.mul(lit).mul(4.5), select(kind.equal(GLOW), warm.mul(14.0), vec3(0)));
+  const wallness = float(1).sub(abs(dot(normalize(attribute('normal', 'vec3')), up)));
+  const pool = lampAtP(positionWorld, wallness).mul(night);
+  m.emissiveNode = amb.add(alb.mul(pool)).add(glow.mul(night).mul(smoothstep(0.0, 1.0, night).mul(0.9).add(0.1)));
   void min; void sin;
   const mesh = new THREE.Mesh(g, m);
   mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
   mesh.layers.set(C.layer);
   scene.add(mesh);
-  return { mesh, vertices: B.pos.length / 3 };
+  return { mesh, vertices: B.pos.length / 3, lampAt, lampAtP };
+}
+
+/** The night light maps: per village a LM x LM half-float RG map over the village mask's square,
+ *  R the warm irradiance from lamps (a point source: cosine over distance squared), G from lit
+ *  windows (lighting only what lies in front of them). Units: the emissive factor on albedo
+ *  at full night. Returns lookups by strip position and by world position. */
+function lampMaps(villages: Village[], lightsOf: Light[][], groundAt: (s: number, z: number) => number) {
+  const NV = Math.max(1, villages.length);
+  const data = new Float32Array(LM * LM * 2 * NV);
+  villages.forEach((v, k) => {
+    const tx = (2 * v.half) / LM, off = k * LM * LM * 2;
+    const gAt = new Float32Array(LM * LM);
+    for (let y = 0; y < LM; y++) for (let x = 0; x < LM; x++) gAt[y * LM + x] = groundAt(v.site.s - v.half + (x + 0.5) * tx, v.site.z - v.half + (y + 0.5) * tx);
+    for (const L of lightsOf[k]) {
+      const rad = L.win ? 9 : 15;
+      let ds = ((L.s - v.site.s) % CIRC + CIRC * 1.5) % CIRC - CIRC / 2;
+      const cx = (ds + v.half) / tx - 0.5, cy = (L.z - v.site.z + v.half) / tx - 0.5, rr = rad / tx;
+      for (let y = Math.max(0, Math.floor(cy - rr)); y <= Math.min(LM - 1, Math.ceil(cy + rr)); y++) for (let x = Math.max(0, Math.floor(cx - rr)); x <= Math.min(LM - 1, Math.ceil(cx + rr)); x++) {
+        const dx = (x - cx) * tx, dz = (y - cy) * tx, r2 = dx * dx + dz * dz;
+        if (r2 > rad * rad) continue;
+        const hh = Math.max(0.4, L.y - gAt[y * LM + x]), d2 = r2 + hh * hh, d = Math.sqrt(d2);
+        const fade = 1 - Math.pow(r2 / (rad * rad), 2);
+        if (L.win) {
+          const nl = Math.hypot(L.ns, L.nz) || 1, out = (dx * L.ns + dz * L.nz) / nl / Math.max(d, 1e-3);
+          if (out <= 0) continue;
+          data[off + (y * LM + x) * 2 + 1] += 1.6 * L.I * out * (hh / d) / d2 * fade;
+        } else data[off + (y * LM + x) * 2] += 11 * L.I * (hh / d) / d2 * fade;
+      }
+    }
+  });
+  const half = new Uint16Array(data.length);
+  for (let i = 0; i < data.length; i++) half[i] = THREE.DataUtils.toHalfFloat(Math.min(data[i], 60000));
+  const tex = new THREE.DataArrayTexture(half, LM, LM, NV);
+  tex.format = THREE.RGFormat; tex.type = THREE.HalfFloatType; tex.colorSpace = THREE.NoColorSpace;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+  const uV = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(villages[k].site.s, villages[k].site.z, villages[k].half, 0) : new THREE.Vector4(0, 0, 1, 0)), 'vec4');
+  const warm = vec3(1.0, 0.62, 0.32);
+  /** warm light (vec3) at strip (s, z); `wallness` 0 for ground facing up, 1 for walls (which a
+   *  window does not light: its spill falls outward) */
+  const lampAt = (s: any, z: any, wallness: any = float(0)) => {
+    const vi = s.div(REGION_LEN).floor().mod(NV), ii = int(vi);
+    const P = (uV as any).element(ii);
+    const uv = vec2(s.sub(P.x), z.sub(P.y)).div(P.z.mul(2)).add(0.5);
+    const inside = step(0.0, uv.x).mul(step(uv.x, 1.0)).mul(step(0.0, uv.y)).mul(step(uv.y, 1.0));
+    const t = texture(tex, uv).depth(ii).level(float(0));
+    return warm.mul(t.r.add(t.g.mul(float(1).sub(wallness.mul(0.85))))).mul(inside);
+  };
+  const lampAtP = (Pw: any, wallness: any = float(0)) => {
+    const s0 = Pw.x.atan(Pw.y.negate()).mul(R);
+    return lampAt(select(s0.lessThan(0), s0.add(CIRC), s0), Pw.z, wallness);
+  };
+  return { lampAt, lampAtP };
 }

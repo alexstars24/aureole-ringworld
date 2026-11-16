@@ -18,6 +18,8 @@ export const VANTAGES = [
   ['villagers-close', `d.setSky(d.skyFor(6186, 0.3)); d.renderShot && 0; const W = (s, h, z) => [(R - h) * Math.sin(s / R), -(R - h) * Math.cos(s / R), z];
     const q = __dbgRS.residents.peek(1, 0) || [6186, 46, 0], gx = q[0] + Math.cos(q[2]) * 3.2, gz = q[1] + Math.sin(q[2]) * 3.2, g = __dbgRS.groundAt(gx, gz), g0 = __dbgRS.groundAt(q[0], q[1]);
     d.setView(gx, gz, 1.6, 0, 0); d.setWorldCam(W(gx, g + 1.5, gz), W(q[0], g0 + 1.05, q[1]), [-Math.sin(gx / R), Math.cos(gx / R), 0]);`],
+  ['village-green-night', `d.setView(6172, 40, 1.7, 22, -3); d.setSky(d.skyFor(6160, Math.PI));`],
+  ['saltgate-lane-night', `d.setView(3070, 236, 1.7, 0, -2); d.setSky(d.skyFor(3100, Math.PI * 0.9));`],
   ['village-saltgate-dusk', `d.setView(3010, 330, 14, -40, -6); d.setSky(d.skyFor(3010, 1.45));`],
   ['village-underbough', `d.setView(8935, 190, 1.7, 30, 2); d.setSky(d.skyFor(8935, -0.3));`],
   ['village-reedmoor-night', `d.setView(28780, -470, 40, 35, -12); d.setSky(d.skyFor(28780, 2.6));`],

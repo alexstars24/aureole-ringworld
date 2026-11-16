@@ -4,8 +4,8 @@
 // the CPU (a few hundred people); hips, knees, shoulders and elbows move in the vertex shader.
 import * as THREE from 'three/webgpu';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { attribute, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, positionGeometry, normalGeometry, select, dot, hash, abs, max, step } from 'three/tsl';
-import { ambient } from './light.ts';
+import { attribute, positionWorld, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, positionGeometry, normalGeometry, select, dot, hash, abs, max, step } from 'three/tsl';
+import { ambient, lampLight } from './light.ts';
 import { CIRC } from '../ring/const.ts';
 import type { Village } from '../ring/villages.ts';
 import { mulberry } from '../ring/noise.ts';
@@ -146,7 +146,7 @@ function material(C: Ctx) {
   m.colorNode = col;
   const day: any = varying(C.shadowFn({ P: C.bend(pi.x, pi.z.add(1.5), pi.y), L: C.uSun }), 'vDayPp');
   const up = dot(nW, fr.up).mul(0.5).add(0.5);
-  m.emissiveNode = col.mul(ambient(day, up, C.uSunE));
+  m.emissiveNode = col.mul(ambient(day, up, C.uSunE).add(lampLight(positionWorld, day, float(0.5))));
   return m;
 }
 

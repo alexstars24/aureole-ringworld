@@ -3,7 +3,7 @@
 // (blue-grey by day; at night the light of the sunlit arch overhead) and warm light bounced
 // up from the ground. It sets how readable shade and night are.
 import * as THREE from 'three/webgpu';
-import { uniform, float } from 'three/tsl';
+import { uniform, float, vec3, max, smoothstep, dot, normalize } from 'three/tsl';
 
 export const LIGHT = {
   sky: uniform(new THREE.Color(0.44, 0.52, 0.68)),
@@ -20,4 +20,15 @@ export function ambient(day: any, up: any, sunE: any) {
   const skyL = LIGHT.sky.mul(day.mul(LIGHT.daySky)).add(LIGHT.night.mul(LIGHT.nightSky)).mul(sunE);
   const ground = LIGHT.bounceCol.mul(sunE).mul(day.mul(LIGHT.bounce).add(0.004));
   return skyL.mul(float(0.35).add(up.mul(0.65))).add(ground.mul(float(1).sub(up)));
+}
+
+/** Night light of lamps and windows in the villages (set by src/render/villages.ts before the
+ *  materials that read it are made). `lampLight` gives the warm irradiance at a world point,
+ *  already scaled by how dark it is there; multiply by albedo. */
+export const LAMPS: { atP: null | ((P: any, wallness?: any) => any); uSun: any } = { atP: null, uSun: null };
+export function lampLight(P: any, day: any, wallness: any = float(0)) {
+  if (!LAMPS.atP) return vec3(0);
+  const up = normalize(vec3(P.x.negate(), P.y.negate(), 0));
+  const night = max(float(1).sub(day), smoothstep(0.12, -0.04, dot(LAMPS.uSun, up)));
+  return LAMPS.atP(P, wallness).mul(night);
 }
