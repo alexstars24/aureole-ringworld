@@ -2,6 +2,23 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-16 · Places to go in the canyon; embers and outposts; a less painted floor
+
+- **Places** (`src/ring/places.ts`, baked offline by `tools/bake/places.ts` into `src/assets/places.json`, because they cost 1.5 s at load). Each kind is chosen from the terrain by its own rule:
+  - The Span: a builders' arch bridge between two mesas across a 290 m gap, walkable, with parapets that hold.
+  - Five outposts: builders' stations spread over the region.
+  - Lookouts on mesa edges, facing the drop.
+  - Miners' camps at the feet of rock walls.
+  - Cliff-dwelling ruins in a slot canyon.
+  - Pilgrims' stones on mesa tops.
+  - In all: 18 places in the canyon, about one per 0.6 km².
+- They are built into the village mesh with its material (`src/render/places.ts`). Arriving within 40 m shows a place's name and marks it found.
+- **Embers**: 100 in the canyon, on mesa edges, in slot canyons, on ledges, in the air off cliffs, and in trails of three toward each place. Each is a small warm mote with a faint column that shows from about 40 to 320 m. Touching one collects it. At an outpost, E attunes every ten into 10 more stamina. Progress is kept in the browser (`localStorage`, `ringworld.progress.v1`).
+- The player's ground takes the body's height, so a bridge deck carries it from above and not from below. The climb test uses the same, or the deck read as a wall.
+- **Canyon floor**: red gravel for the most part, drifts of paler sand, cracked crust only on flats where water gathers, and dark varnish patches tens to hundreds of metres across. Before, it was one colour under one cracked photograph. The cliff bedding mixes two scales, so it no longer repeats in rows.
+- Work per frame: +3 draw calls, triangles unchanged.
+- Still weak: the buildings are as simple as the village houses; there is nothing to do at a place beyond finding it; no map; no sound for embers.
+
 ## 2026-11-16 · Red Canyon: mesas, cliffs, slot canyons, a town that climbs
 
 - **Canyon country** (`tools/bake/world.ts` 3b; region weight `mesa`): shaped after erosion and thermal relaxation, which had rounded the old terraces off (thermal relaxation caps slopes near 48°). The eroded height is remapped monotonically into three strata of 88 m: talus slope, a near-vertical cliff, then flat caprock, so the drainage the erosion carved survives and the cliffs follow its contours. The lift above the top stratum fades out over 400 m, so neighbouring mountains keep their height.

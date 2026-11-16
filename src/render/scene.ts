@@ -26,6 +26,7 @@ import { sampleField, type WorldData } from '../ring/data.ts';
 import { COMMON, SKY, ATMO } from './skyWgsl.ts';
 import { shoreField } from '../ring/shore.ts';
 import { createFalls } from './falls.ts';
+import { buildPlaces, createEmbers, type Solid } from './places.ts';
 import { loadGround, L } from './ground.ts';
 import { forestMap, createTrees, forestSampler, FX, FZ, standTint } from './trees.ts';
 import { createRocks } from './rocks.ts';
@@ -56,6 +57,10 @@ export interface RingScene {
   /** the sun's strength, shared by every material's fill light */
   uSunE: any;
   villages: import('../ring/villages.ts').Village[];
+  /** the places between the towns, what of them is solid, and the embers (hide one when collected) */
+  places: import('../ring/places.ts').Place[];
+  solids: Solid[];
+  embers: { hide(i: number): void };
   /** ground height including the fine relief the shader adds near the camera */
   groundAt(s: number, z: number): number;
   debugShadow(name: 'far' | 'mid' | 'near' | null): void;
@@ -241,9 +246,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   };
   const bend = (s: any, h: any, z: any) => { const th = s.div(R), r = float(R).sub(h); return vec3(sin(th).mul(r), cos(th).mul(r).negate(), z); };
   // the houses first: their lamps and windows make the night light the other materials read
-  const vill = createVillages(scene, villages, { shadowFn, uSun, uSunE, layer: MID_CASTER }, (ts, tz) => sampleField(world.height, ts, tz));
+  let solids: Solid[] = [];
+  const vill = createVillages(scene, villages, { shadowFn, uSun, uSunE, layer: MID_CASTER }, (ts, tz) => sampleField(world.height, ts, tz), B => { solids = buildPlaces(B, world.places, (ts, tz) => sampleField(world.height, ts, tz)); });
   LAMPS.atP = vill.lampAtP; LAMPS.uSun = uSun;
   const frame = (s: any) => { const th = s.div(R); return { t: vec3(cos(th), sin(th), 0), up: vec3(sin(th).negate(), cos(th), 0) }; };
+  const embers = createEmbers(scene, world.embers, { bend, uTime });
   // strip-frame vector (tangent, up, across) to world
   const fr2 = (fr: { t: any; up: any }, v: any) => fr.t.mul(v.x).add(fr.up.mul(v.y)).add(vec3(0, 0, v.z));
 
@@ -382,6 +389,14 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // colour bands of the strata, a few metres to tens of metres thick (the photograph carries the fine bedding)
     const band = sin(h.mul(0.21).add(n1.mul(1.5))).mul(0.09).add(sin(h.mul(0.57).add(n2.mul(1.2))).mul(0.05)).add(1);
     const ON = 0.01;
+    /** weights of the canyon floor's grounds and its tone (shared by colour and normals) */
+    const canyonGround = (a: any, b: any, c: any, wetK: any, sl: any) => {
+      const drift = smoothstep(0.0, 0.9, b.mul(0.8).add(a.mul(0.45)).add(c.mul(0.15))).mul(0.8);
+      const crust = smoothstep(0.3, 0.7, wetK.mul(1.3).add(c.mul(0.35)).sub(a.mul(0.2))).mul(smoothstep(0.12, 0.04, sl));
+      const varnish = smoothstep(0.2, 1.0, a.mul(-0.7).add(c.mul(0.5)));
+      const tone = float(1).add(c.mul(0.12)).add(b.mul(0.08)).sub(varnish.mul(0.28));
+      return { drift: drift.mul(float(1).sub(crust)), crust, tone };
+    };
     const VG = villageAt(s, z);
     const albedo = Fn(() => {
       const grassAlb = mix(mix(vec3(0.085, 0.115, 0.035), vec3(0.045, 0.090, 0.022), wet.add(n2.mul(0.4)).clamp(0, 1)), vec3(0.24, 0.19, 0.09), arid.mul(0.85).add(n2.mul(0.2)).clamp(0, 1)).toVar();
@@ -397,7 +412,21 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       // wildflower drifts as colour where single flowers are no longer drawn
       const ffT = flowerField(pN, cold, arid, wet, dq);
       alb.assign(mix(alb, pick(ffT.sp, FLOWER_PETAL).mul(0.55), ffT.dens.mul(smoothstep(14.0, 34.0, dist)).mul(smoothstep(450.0, 120.0, dist)).mul(select(ffT.sp.equal(0).or(ffT.sp.equal(5)), float(0.08), float(0.16)))));
-      If(dryW.greaterThan(ON), () => { alb.assign(mix(alb, mix(vec3(0.34, 0.28, 0.20), vec3(0.42, 0.22, 0.12).mul(n2.mul(0.12).add(1)), terr).mul(detail(col1(L.dry, pN, dq, 4.0), 1.1)), dryW)); });   // canyon country: red sand
+      If(dryW.greaterThan(ON), () => {
+        const dryAlb = vec3(0.34, 0.28, 0.20).mul(detail(col1(L.dry, pN, dq, 4.0), 1.1)).toVar();
+        // canyon country is not one ground: red gravel for the most part, drifts of paler sand,
+        // cracked crust only on the flats where water stands after rain, and dark desert varnish
+        // in patches tens to hundreds of metres across
+        If(terr.greaterThan(ON), () => {
+          const CW = canyonGround(n1, n2, n3, wet, slope);
+          const gravel = vec3(0.36, 0.19, 0.11).mul(detail(col1(L.gravel, rot(pN).add(0.21), vec4(rot(dq.xy), rot(dq.zw)), 3.2), 1.0));
+          const sand = vec3(0.46, 0.29, 0.17).mul(detail(col1(L.sand, pN.add(0.53), dq, 3.6), 0.8));
+          const crust = vec3(0.44, 0.30, 0.20).mul(detail(col1(L.dry, pN, dq, 4.0), 0.9));
+          const g0 = mix(mix(gravel, sand, CW.drift), crust, CW.crust).mul(CW.tone);
+          dryAlb.assign(mix(dryAlb, g0, terr));
+        });
+        alb.assign(mix(alb, dryAlb, dryW));
+      });
       If(woodW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.055, 0.05, 0.028).mul(detail(col1(L.forest, pN, dq, 3.0), 1.2)), woodW)); });
       // the canopy seen from beyond the trees: crowns in two sizes, darker conifers in the cold
       const cw = smoothstep(570.0, 690.0, stripDist(s, z)).mul(smoothstep(0.08, 0.5, pk.g));   // the forest lookup the ground already made
@@ -412,7 +441,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         // top projection blended with the dominant side projection (two samples, not three)
         const side = select(useZH, col1(L.rock, qZH, dZH, 8.0), col1(L.rock, qSH, dSH, 8.0)).toVar();
         // canyon walls: bedded sandstone, its layers level along the cliff
-        If(terr.greaterThan(ON), () => { side.assign(mix(side, select(useZH, col1(L.strata, qZH, dZH, 11.0), col1(L.strata, qSH, dSH, 11.0)), terr)); });
+        If(terr.greaterThan(ON), () => {
+          // two scales of the bedding (layers stay level), traded by noise, so it never repeats in rows
+          const sq = (q: any, d: any) => mix(col1(L.strata, q, d, 11.0), col1(L.strata, vec2(q.x.mul(0.43).add(0.37), q.y.mul(0.61).add(0.11)), d.mul(vec4(0.43, 0.61, 0.43, 0.61)), 11.0), smoothstep(-0.3, 0.3, n2.add(n3.mul(0.5))));
+          side.assign(mix(side, select(useZH, sq(qZH, dZH), sq(qSH, dSH)), terr));
+        });
         const raw = mix(col1(L.rock, pN, dq, 8.0), side, sideW);
         const cRock = mix(vec3(0.17, 0.165, 0.155), vec3(0.34, 0.17, 0.09).mul(band), max(arid.sub(0.3).mul(1.4), terr).clamp(0, 1)).mul(detail(raw, 1.4));
         alb.assign(mix(alb, cRock, rockW));
@@ -453,7 +486,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const nd = vec3(0, 0, 1).toVar();
       If(kd.greaterThan(ON), () => {
         nd.assign(nrm1(L.grass, pN, dq, 4.0));
-        If(dryW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.dry, pN, dq, 4.0), dryW)); });
+        If(dryW.greaterThan(ON), () => {
+          const dn = nrm1(L.dry, pN, dq, 4.0).toVar();
+          If(terr.greaterThan(ON), () => { const CW = canyonGround(n1, n2, n3, wet, slope); dn.assign(mix(dn, mix(mix(nrm1(L.gravel, rot(pN).add(0.21), vec4(rot(dq.xy), rot(dq.zw)), 3.2), nrm1(L.sand, pN.add(0.53), dq, 3.6), CW.drift), dn, CW.crust), terr)); });
+          nd.assign(mix(nd, dn, dryW));
+        });
         If(woodW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.forest, pN, dq, 3.0), woodW)); });
         If(gravelW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.gravel, pN, dq, 2.5), gravelW)); });
         If(rockW.greaterThan(ON), () => {
@@ -1063,7 +1100,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   const rs: RingScene = {
     renderer, scene, camera, pipeline, tiles: 0, trees: () => trees.count(), shadows: sunShadows,
-    anchors, residents, bellcaps: bellcaps.list, fauna, uSunE, villages,
+    anchors, residents, bellcaps: bellcaps.list, fauna, uSunE, villages, places: world.places, solids, embers,
     groundAt,
     update(phi, time) {
       const L = sunDir(phi);

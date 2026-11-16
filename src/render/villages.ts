@@ -24,9 +24,9 @@ interface Light { s: number; z: number; y: number; ns: number; nz: number; I: nu
 const LM = 256;        // light map texels per side (the village mask's square)
 
 // vertex kinds (meta.z = kind + 8 * pattern)
-const WALL = 0, FRONT = 1, ROOF = 2, WOOD = 3, GLOW = 4, STONE = 5;
+export const WALL = 0, FRONT = 1, ROOF = 2, WOOD = 3, GLOW = 4, STONE = 5;
 
-class Builder {
+export class Builder {
   pos: number[] = []; nrm: number[] = []; col: number[] = []; meta: number[] = []; meta2: number[] = []; idx: number[] = [];
   private s0 = 0; private z0 = 0; private f = 0;
   at(s: number, z: number, f: number) { this.s0 = s; this.z0 = z; this.f = f; }
@@ -174,7 +174,8 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
   if (rnd() < 0.75) { const cx = (rnd() < 0.5 ? -1 : 1) * w * 0.3, cz = -d * 0.18; B.box(cx - 0.35, cx + 0.35, top - 1, ridge + 0.7, cz - 0.35, cz + 0.35, stone, STONE); }
 }
 
-export function createVillages(scene: THREE.Scene, villages: Village[], C: { shadowFn: any; uSun: any; uSunE: any; layer: number }, groundAt: (s: number, z: number) => number) {
+/** extra: more buildings in the same mesh and material (the places between the towns) */
+export function createVillages(scene: THREE.Scene, villages: Village[], C: { shadowFn: any; uSun: any; uSunE: any; layer: number }, groundAt: (s: number, z: number) => number, extra?: (B: Builder) => void) {
   const B = new Builder();
   const lightsOf: Light[][] = [];
   for (const v of villages) {
@@ -199,6 +200,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sha
       lights.push({ s: ls, z: lz, y: y + 2.1, ns: 0, nz: 0, I: 1, win: false });
     }
   }
+  extra?.(B);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(B.nrm, 3));

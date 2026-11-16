@@ -4,7 +4,7 @@
 // small houses along them, gardens, and strip fields beyond. Pure data, shared by the
 // renderer (houses, ground mask) and by anything that must keep off paths and roofs.
 import { CIRC, HW, DX } from './const.ts';
-import { sampleField, type WorldData } from './data.ts';
+import { sampleField, type WorldData } from './field.ts';
 import { REGION_LEN, type SiteKind, type TownSite } from './regions.ts';
 import { mulberry } from './noise.ts';
 

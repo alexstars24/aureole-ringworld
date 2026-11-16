@@ -7,7 +7,8 @@ import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
 import { regionAt } from './ring/regions.ts';
 import { createScene, type RingScene } from './render/scene.ts';
 import { createSound } from './audio/sound.ts';
-import { createPlayer, type Input } from './game/player.ts';
+import { createPlayer, P as PLAYER, type Input } from './game/player.ts';
+import { standOn, keepOnDeck } from './ring/places.ts';
 import { createHero } from './render/hero.ts';
 import { NEAR_CASTER } from './render/shadows.ts';
 import fontUrl from './claude-serif.woff2?inline';
@@ -89,8 +90,9 @@ function fly(dt: number) {
 // ---- what the outsider stands on and bumps into ----
 const wrapD = (a: number) => { let d = ((a % CIRC) + CIRC) % CIRC; if (d > CIRC / 2) d -= CIRC; return d; };
 /** the ground, plus the Pillars' plinths (8 m, an upper tier at 16 m) and the ramps down from their gates */
-function solidGround(s: number, z: number) {
+function solidGround(s: number, z: number, h?: number) {
   let g = RS.groundAt(s, z);
+  if (h !== undefined) g = Math.max(g, standOn(RS.places, s, z, h));
   for (const a of RS.anchors) {
     const ds = wrapD(s - a.s), dz = z - a.z; if (Math.abs(ds) > 260 || Math.abs(dz) > 260) continue;
     const sf = Math.sin(a.heading), cf = Math.cos(a.heading), X = ds * sf - dz * cf, Zl = ds * cf + dz * sf, r = Math.hypot(X, Zl);
@@ -100,8 +102,23 @@ function solidGround(s: number, z: number) {
   }
   return g;
 }
+/** out of the solid parts of the places between the towns (huts, steles, outpost posts) */
+function pushOut(list: { s: number; z: number; heading: number; w: number; d: number; floor: number }[], s: number, z: number, r: number, h: number): [number, number] {
+  for (const q of list) {
+    const ds = wrapD(s - q.s), dz = z - q.z; if (Math.abs(ds) > 8 || Math.abs(dz) > 8 || h > q.floor) continue;
+    const f = q.heading, sf = Math.sin(f), cf = Math.cos(f);
+    const X = ds * sf - dz * cf, Z = ds * cf + dz * sf, hw = q.w / 2 + r, hd = q.d / 2 + r;
+    if (Math.abs(X) >= hw || Math.abs(Z) >= hd) continue;
+    let nX = X, nZ = Z;
+    if (hw - Math.abs(X) < hd - Math.abs(Z)) nX = Math.sign(X || 1) * hw; else nZ = Math.sign(Z || 1) * hd;
+    s = q.s + nX * sf + nZ * cf; z = q.z - nX * cf + nZ * sf;
+  }
+  return [s, z];
+}
 /** houses are solid: push out of each footprint (a rectangle in the house's own frame) */
 function collideHouses(s: number, z: number, r: number, h: number): [number, number] {
+  [s, z] = pushOut(RS.solids, s, z, r, h);
+  [s, z] = keepOnDeck(RS.places, s, z, h, r);
   for (const v of RS.villages) {
     const dv = wrapD(s - v.site.s); if (Math.abs(dv) > v.half + 20 || Math.abs(z - v.site.z) > v.half + 20) continue;
     for (const q of v.houses) {
@@ -146,7 +163,7 @@ function stepPlayer(dt: number) {
   cam.s = wrap(cs); cam.z = cz; cam.h = ch;
   let ds = st.s - cs; if (ds > CIRC / 2) ds -= CIRC; if (ds < -CIRC / 2) ds += CIRC;
   cam.yaw = Math.atan2(st.z - cz, ds); cam.pitch = Math.atan2(tH - ch, Math.hypot(ds, st.z - cz));
-  staminaUI(st.stamina, st.exhausted);
+  staminaUI(st.stamina / PLAYER.stamina * 100, st.exhausted);
 }
 let stamShown = 0;
 function staminaUI(v: number, out: boolean) {
@@ -190,7 +207,7 @@ function frame(now: number) {
   adaptResolution(dt);
   if (freeCam) fly(dt); else stepPlayer(dt);
   render(dt);
-  hud(dt); checkGate(); animalVoices(dt);
+  hud(dt); checkGate(); explore(); animalVoices(dt);
   jsAcc += performance.now() - tj;
 }
 let jsAcc = 0;
@@ -261,8 +278,60 @@ function checkGate() {
     const g = gateOf(i), f = focus(); let ds = Math.abs(g.s - f.s); ds = Math.min(ds, CIRC - ds);
     if (Math.hypot(ds, g.z - f.z) < 110 && Math.abs(f.h - g.a.h) < 120) nearGate = i;
   });
-  $('prompt').classList.toggle('show', nearGate >= 0 && !travelOpen);
+  promptFor();
 }
+// ---- exploring: places found, embers collected, attuned at the outposts (saved in this browser) ----
+const SAVE = 'ringworld.progress.v1';
+interface Progress { found: string[]; taken: string[]; held: number; attuned: number }
+const prog: Progress = (() => { try { const p = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (p && Array.isArray(p.found)) return p; } catch { /* no storage */ } return { found: [], taken: [], held: 0, attuned: 0 }; })();
+const saveProg = () => { try { localStorage.setItem(SAVE, JSON.stringify(prog)); } catch { /* no storage */ } };
+const ATTUNE = 10, STAMINA_STEP = 10;
+let nearOutpost: import('./ring/places.ts').Place | null = null;
+function applyProgress() {
+  PLAYER.stamina = 100 + prog.attuned * STAMINA_STEP;
+  const ids = new Set(prog.taken);
+  world.embers.forEach((e, i) => { if (ids.has(e.id)) RS.embers.hide(i); });
+  embersUI();
+}
+function embersUI() { const el = $('embers'); el.textContent = prog.held ? `${prog.held} ${prog.held === 1 ? 'ember' : 'embers'}` : ''; }
+function explore() {
+  if (freeCam || !player || !document.body.classList.contains('playing')) { nearOutpost = null; return; }
+  const st = player.st;
+  // embers: touch them (the body from the feet to the head)
+  world.embers.forEach((e, i) => {
+    if (prog.taken.includes(e.id)) return;
+    const ds = wrapD(e.s - st.s), dz = e.z - st.z; if (Math.abs(ds) > 3 || Math.abs(dz) > 3) return;
+    if (Math.hypot(ds, dz) < 1.3 && e.h > st.h - 0.6 && e.h < st.h + 2.2) {
+      prog.taken.push(e.id); prog.held++; RS.embers.hide(i); saveProg(); embersUI();
+      toast(prog.held >= ATTUNE ? `${prog.held} embers · attune them at an outpost` : `Ember · ${prog.held}`);
+    }
+  });
+  // places: found on arrival
+  nearOutpost = null;
+  for (const p of RS.places) {
+    const ds = wrapD(p.s - st.s), dz = p.z - st.z;
+    let d = Math.hypot(ds, dz);
+    if (p.kind === 'bridge') { const ux = Math.cos(p.heading), uz = Math.sin(p.heading), tt = Math.max(0, Math.min(p.len!, -ds * ux - dz * uz)); d = Math.hypot(-ds - ux * tt, -dz - uz * tt); }
+    if (d < 40 && Math.abs(st.h - p.h) < 60 && !prog.found.includes(p.id)) { prog.found.push(p.id); saveProg(); toast(p.name); }
+    if (p.kind === 'outpost' && d < 7 && Math.abs(st.h - p.h) < 4) nearOutpost = p;
+  }
+}
+function attune() {
+  if (!nearOutpost) return;
+  if (prog.held < ATTUNE) { toast(`${prog.held} of ${ATTUNE} embers`); return; }
+  const n = Math.floor(prog.held / ATTUNE);
+  prog.held -= n * ATTUNE; prog.attuned += n; saveProg();
+  PLAYER.stamina = 100 + prog.attuned * STAMINA_STEP; player.st.stamina = PLAYER.stamina;
+  embersUI(); toast(`Attuned · stamina ${PLAYER.stamina}`);
+}
+function promptFor() {
+  const el = $('prompt');
+  if (travelOpen) { el.classList.remove('show'); return; }
+  if (nearGate >= 0) { el.innerHTML = '<b>F</b>travel by the pillars'; el.classList.add('show'); }
+  else if (nearOutpost) { el.innerHTML = prog.held >= ATTUNE ? `<b>E</b>attune ${Math.floor(prog.held / ATTUNE) * ATTUNE} embers` : `${nearOutpost.name} · ${prog.held} of ${ATTUNE} embers`; el.classList.add('show'); }
+  else el.classList.remove('show');
+}
+
 function openTravel() {
   travelOpen = true;
   $('travel-list').innerHTML = RS.anchors.map((a, i) => `<li class="${i === nearGate ? 'here' : ''}"><i>${i + 1}</i><span>${a.name}</span><span>${i === nearGate ? 'you are here' : a.place}</span></li>`).join('');
@@ -293,6 +362,7 @@ function input() {
       e.preventDefault(); return;
     }
     if (e.code === 'KeyF' && nearGate >= 0 && document.body.classList.contains('playing')) { openTravel(); return; }
+    if (e.code === 'KeyE' && nearOutpost && document.body.classList.contains('playing')) { attune(); return; }
     keys[e.code] = true;
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyT') { timeRate = timeRate === 1 ? 30 : (timeRate === 30 ? 0 : 1); toast(timeRate === 0 ? 'Time held' : 'Time ×' + timeRate); }
@@ -332,6 +402,7 @@ async function boot() {
   resize(); addEventListener('resize', resize);
   // the outsider: at the seaward edge of Saltgate, facing into the village
   player = createPlayer({ ground: solidGround, water: (s, z) => sampleField(world.water, s, z), circ: CIRC, halfWidth: HW, collide: collideHouses }, 2955, 300);
+  applyProgress();
   $('sub').textContent = 'Dressing the outsider…';
   // both travellers are loaded; H switches between them (the other is hidden and not updated)
   const heroC = { uSunE: RS.uSunE, layer: NEAR_CASTER, sunLit: (P: number[]) => sunVisible(P, sunDir(phi)), sunDir: () => sunDir(phi), stripToWorld, R };

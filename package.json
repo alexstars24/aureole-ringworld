@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "shots": "node tools/shots.mjs",
-    "bake": "node tools/bake/world.ts 0.6"
+    "bake": "node tools/bake/world.ts 0.6 && node tools/bake/places.ts"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",

@@ -5,3 +5,4 @@ captures/
 *.log
 /Ringworld.html
 /src/assets/world.bin
+/src/assets/places.json

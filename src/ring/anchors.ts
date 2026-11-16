@@ -2,7 +2,7 @@
 // standing alone, tall but below the wall tops. The gate on each plinth links them: the
 // travel network.
 import { CIRC, HW, DX, WALL_H } from './const.ts';
-import { sampleField, type WorldData } from './data.ts';
+import { sampleField, type WorldData } from './field.ts';
 import type { Village } from './villages.ts';
 
 export interface Anchor { name: string; place: string; s: number; z: number; h: number; heading: number }
