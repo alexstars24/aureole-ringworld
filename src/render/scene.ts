@@ -228,25 +228,34 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
    *  valley floors, where water and shade gather), each 0..1, from the packed texture's B and A. */
   const lieOf = (pk: any) => {
     const tS = pk.b.sub(0.5).mul(255 / 8), tL = pk.a.sub(0.5).mul(255 / 2);   // metres over the 16 m and 120 m means
-    return { ridge: smoothstep(0.0, 1.0, tS.div(3).add(tL.div(22))), hollow: smoothstep(0.0, 1.0, tS.div(-2.5).sub(tL.div(18))) };
+    // sensitive to the metre-scale swells of gentle country too (in hills both saturate)
+    return { ridge: smoothstep(0.0, 1.0, tS.div(1.6).add(tL.div(9))), hollow: smoothstep(0.0, 1.0, tS.div(-1.3).sub(tL.div(7))) };
   };
-  const meadowTint = (s: any, z: any, arid: any, cold: any, wet: any, pk?: any) => {
+  const meadowTint = (s: any, z: any, arid: any, cold: any, wet: any, pk?: any, land?: { gz: any; h: any; slope: any }) => {
     const q = vec2(s, z);
     const m1 = texture(noiseTex, q.div(1700).add(0.31)).level(float(0)).r, m2 = texture(noiseTex, q.div(3900).add(0.77)).level(float(0)).g;
     const m3 = texture(noiseTex, q.div(800).add(0.53)).level(float(0)).b;
     const lie = lieOf(pk ?? texture(packTex, stripUV(s, z)).level(float(0)));
+    // the light always comes in from the +z side (the sun's tilt), so slopes facing +z bake dry and
+    // slopes facing away stay green and cool, like south and north faces; up high the turf thins
+    const sunward = land ? land.gz.mul(-3.0).clamp(-1, 1).mul(smoothstep(0.04, 0.25, land.slope)) : float(0);
+    const alpine = land ? smoothstep(170.0, 320.0, land.h) : float(0);
+    // ground water: lush within tens of metres of a lake or river, drier the further from any
+    const wd = texture(sTex, stripUV(s, z)).level(float(0)).r;
+    const nearW = smoothstep(90.0, 8.0, wd).mul(step(0.0, wd)), farW = smoothstep(150.0, 450.0, wd);
     // the meadow types follow the land: tawny on ridges and dry upper slopes, deep green in the
     // hollows and along water; noise only shifts the boundaries, and they are wide
-    const gold = smoothstep(0.5, 0.8, m1.add(arid.mul(0.2)).sub(wet.mul(0.3)).add(lie.ridge.mul(0.22)).sub(lie.hollow.mul(0.2)));
-    const heath = smoothstep(0.5, 0.75, m2.add(cold.mul(0.25)).sub(arid.mul(0.2)).add(lie.ridge.mul(0.08))).mul(float(1).sub(gold));
-    const lush = smoothstep(0.45, 0.75, wet.mul(0.5).add(m3.mul(0.5)).sub(arid.mul(0.3)).add(lie.hollow.mul(0.35))).mul(float(1).sub(gold)).mul(float(1).sub(heath));
-    const sage = smoothstep(0.6, 0.78, float(1).sub(m3).add(cold.mul(0.1))).mul(float(1).sub(gold)).mul(float(1).sub(lush));
+    const gold = smoothstep(0.42, 0.8, m1.add(arid.mul(0.2)).sub(wet.mul(0.3)).add(lie.ridge.mul(0.45)).sub(lie.hollow.mul(0.3)).add(sunward.mul(0.3)).sub(nearW.mul(0.35)).add(farW.mul(0.12)));
+    const heath = smoothstep(0.5, 0.75, m2.add(cold.mul(0.25)).sub(arid.mul(0.2)).add(lie.ridge.mul(0.08)).add(alpine.mul(0.25))).mul(float(1).sub(gold));
+    const lush = smoothstep(0.4, 0.75, wet.mul(0.5).add(m3.mul(0.5)).sub(arid.mul(0.3)).add(lie.hollow.mul(0.6)).sub(sunward.mul(0.25)).add(nearW.mul(0.45))).mul(float(1).sub(gold)).mul(float(1).sub(heath));
+    const sage = smoothstep(0.55, 0.78, float(1).sub(m3).add(cold.mul(0.1)).add(alpine.mul(0.3))).mul(float(1).sub(gold)).mul(float(1).sub(lush));
     let t: any = mix(vec3(1), vec3(1.28, 1.08, 0.74), gold.mul(0.65));         // tawny, dry
     t = mix(t, vec3(1.0, 0.78, 0.84), heath.mul(0.45));                         // heather
     t = mix(t, vec3(0.74, 1.0, 0.8), lush.mul(0.55));                           // deep green
     t = mix(t, vec3(0.94, 1.0, 1.0), sage.mul(0.35));                           // grey-green
-    // ridges catch the light and dry out, hollows hold shade
-    return t.mul(vec3(1).add(vec3(0.08, 0.05, -0.02).mul(lie.ridge))).mul(float(1).sub(lie.hollow.mul(0.16)));
+    // ridges catch the light and dry out, hollows hold shade; sunward faces warm, the others cool
+    t = t.mul(vec3(1).add(vec3(0.16, 0.1, -0.03).mul(lie.ridge))).mul(float(1).sub(lie.hollow.mul(0.24)));
+    return t.mul(vec3(1).add(vec3(0.12, 0.06, -0.08).mul(sunward)));
   };
   /** Shore character at a strip point of height h: beach (sand), bank (dark wet earth and mud,
    *  along rivers and where no beach forms) and the wet band at the waterline; above is the
@@ -409,7 +418,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const woodW = smoothstep(0.08, 0.5, pk.g).mul(0.85);
     const lieG = lieOf(pk);
     // bare dry soil where the land is dry and exposed (steep, on ridges), not in random spots
-    const dryW = smoothstep(0.5, 0.85, arid.add(vari.mul(0.12)).add(slope.mul(0.3)).add(lieG.ridge.mul(0.15)).sub(lieG.hollow.mul(0.2)).sub(wet.mul(0.5)));
+    const dryW = smoothstep(0.5, 0.85, arid.add(vari.mul(0.12)).add(slope.mul(0.3)).add(lieG.ridge.mul(0.05)).sub(lieG.hollow.mul(0.1)).sub(wet.mul(0.5)));
     const gravelW = max(terr, smoothstep(0.75, 0.95, arid)).mul(smoothstep(0.15, 0.45, slope.add(n2.mul(0.3)))).mul(0.8);
     const nMacro = normalize(vec3(gx.negate(), 1, gz.negate()));
     const sideW = smoothstep(0.55, 0.85, float(1).sub(abs(nMacro.y)));
@@ -439,7 +448,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const hue = mix(float(0.5), smoothstep(0.36, 0.64, tuft(26, 0.11).g.add(tuftR(35.7, 0.47).g).mul(0.5)), nearP);
       const clumpN = mix(float(0.5), tuft(7.5, 0.71).b.add(tuftR(10.9, 0.23).b).mul(0.5).sub(0.5).mul(1.4).add(0.5), nearP);
       grassAlb.assign(grassAlb.mul(mix(vec3(1.2, 1.05, 0.74), vec3(0.84, 1.05, 0.84), hue)).mul(clumpN.mul(0.5).add(0.75)));
-      grassAlb.assign(grassAlb.mul(meadowTint(s, z, arid, cold, wet, pk)));
+      grassAlb.assign(grassAlb.mul(meadowTint(s, z, arid, cold, wet, pk, { gz, h, slope })));
       const g0 = col1(L.grass, pN, dq, 4.0).toVar();
       If(farFade.greaterThan(ON), () => { g0.assign(mix(g0, col1(L.grass, rot(pN).add(0.37), vec4(rot(dq.xy), rot(dq.zw)), 13.2), 0.38)); });
       const alb = grassAlb.mul(detailG(g0, 1.3)).toVar();
@@ -649,7 +658,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       let baseCol: any = select(wheat, vec3(0.34, 0.26, 0.09), select(greens, vec3(0.05, 0.10, 0.025), mix(mix(vec3(0.07, 0.11, 0.03), vec3(0.035, 0.085, 0.02), wetG), vec3(0.22, 0.18, 0.08), rgG.r.mul(0.8))));
       // the ground's dry and lush patches (terrain albedo) carry into the blades
       const hueG = smoothstep(0.3, 0.7, texture(noiseTex, vec2(gS, gZ).div(26).add(0.11)).level(float(0)).g);
-      baseCol = baseCol.mul(select(wheat.or(greens), vec3(1), mix(vec3(1.2, 1.05, 0.74), vec3(0.84, 1.05, 0.84), hueG).mul(meadowTint(gS, gZ, rgG.r, rgG.g, wetG)))).mul(float(0.85).add(r3.mul(0.3)));
+      baseCol = baseCol.mul(select(wheat.or(greens), vec3(1), mix(vec3(1.2, 1.05, 0.74), vec3(0.84, 1.05, 0.84), hueG).mul(meadowTint(gS, gZ, rgG.r, rgG.g, wetG, undefined, { gz: gzG, h: hG, slope: length(vec2(gxG, gzG)) })))).mul(float(0.85).add(r3.mul(0.3)));
       const dayG = shadowFn({ P: bend(gS, hG.add(1), gZ), L: uSun });
       gA.element(instanceIndex).assign(vec4(hG, height, width, dayG));
       gB.element(instanceIndex).assign(vec4(baseCol, r2));
