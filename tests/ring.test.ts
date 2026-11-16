@@ -47,3 +47,19 @@ describe('baked world', () => {
     expect(raw.length).toBe(4 + hl + NX * NZ * 5);
   });
 });
+
+import { shoreField } from '../src/ring/shore.ts';
+describe('shore field', () => {
+  it('measures to the waterline and carries the nearest water level', () => {
+    // a 20 x 5 strip: water (level 3) in columns 0..4, land rising beyond
+    const NX = 20, NZ = 5, h = new Float32Array(NX * NZ), w = new Float32Array(NX * NZ);
+    for (let y = 0; y < NZ; y++) for (let x = 0; x < NX; x++) { const i = y * NX + x; h[i] = x < 5 ? 1 : 3 + (x - 4) * 0.5; w[i] = x < 5 ? 3 : -10; }
+    const { dist, level } = shoreField(h, w, NX, NZ, 4);
+    expect(dist[2 * NX + 5]).toBeCloseTo(2, 5);      // first land column: half a texel from the line
+    expect(dist[2 * NX + 9]).toBeCloseTo(18, 5);
+    expect(dist[2 * NX + 4]).toBeCloseTo(-2, 5);
+    expect(level[2 * NX + 9]).toBe(3);
+    // the strip wraps: column 19 is next to the water in column 0
+    expect(dist[2 * NX + 19]).toBeCloseTo(2, 5);
+  });
+});

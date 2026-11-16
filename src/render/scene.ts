@@ -24,6 +24,7 @@ import { regionAt } from '../ring/regions.ts';
 import { fbm, hash as ihash } from '../ring/noise.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { COMMON, SKY, ATMO } from './skyWgsl.ts';
+import { shoreField } from '../ring/shore.ts';
 import { loadGround, L } from './ground.ts';
 import { forestMap, createTrees, forestSampler, FX, FZ } from './trees.ts';
 import { createRocks } from './rocks.ts';
@@ -87,6 +88,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const hTex = tex(world.height, NX, NZ, THREE.RedFormat, THREE.FloatType);
   const wTex = tex(world.water, NX, NZ, THREE.RedFormat, THREE.FloatType);
   const fTex = tex(world.flow, NX, NZ, THREE.RedFormat, THREE.UnsignedByteType);
+  // the shore: distance to the waterline and the level of the nearest water (src/ring/shore.ts)
+  const shore = shoreField(world.height, world.water, NX, NZ, DX), shoreData = new Float32Array(NX * NZ * 2);
+  for (let i = 0; i < NX * NZ; i++) { shoreData[i * 2] = shore.dist[i]; shoreData[i * 2 + 1] = shore.level[i]; }
+  const sTex = tex(shoreData, NX, NZ, THREE.RGFormat, THREE.FloatType);
   // region character, with the same meandering borders the bake used
   const RW = 1024, RH = 32, reg = new Uint8Array(RW * RH * 4);
   for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
@@ -200,6 +205,23 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   // ---- strip helpers in TSL ----
   const stripUV = (s: any, z: any) => vec2(s.div(CIRC), z.add(HW).div(2 * HW));
+  /** Shore character at a strip point of height h: beach (sand), bank (dark wet earth and mud,
+   *  along rivers and where no beach forms) and the wet band at the waterline; above is the
+   *  height over the nearest water surface (negative under water), d the distance to the line.
+   *  Beaches form on gentle ground: wide on the sea (5-16 m), narrow and patchy on lakes (0-6 m),
+   *  hardly at all on rivers; steep shores are left to the rock layer. */
+  const shoreAt = (s: any, z: any, h: any, slope: any, flowWet: any) => {
+    const sh = texture(sTex, stripUV(s, z)).level(float(0));
+    const d = sh.r, above = h.sub(sh.g);
+    const sea = smoothstep(2.0, 0.5, sh.g);
+    const nb = smoothstep(0.35, 0.75, texture(noiseTex, vec2(s, z).mul(0.0021)).level(float(0)).r);
+    const width = mix(mix(float(-1.5), float(6.5), nb), mix(float(5.0), float(16.0), nb), sea).mul(float(1).sub(flowWet.mul(0.8)));
+    const gentle = smoothstep(0.42, 0.2, slope);
+    const beach = smoothstep(width, width.mul(0.45), d).mul(smoothstep(1.7, 0.6, above)).mul(gentle).mul(step(0.0, width));
+    const bank = smoothstep(3.5, 0.8, d).mul(smoothstep(1.0, 0.15, above)).mul(gentle.mul(0.6).add(0.4)).mul(float(1).sub(beach));
+    const wetBand = smoothstep(0.45, 0.04, above).mul(smoothstep(5.0, 0.0, d));
+    return { d, above, beach, bank, wetBand, sea };
+  };
   const bend = (s: any, h: any, z: any) => { const th = s.div(R), r = float(R).sub(h); return vec3(sin(th).mul(r), cos(th).mul(r).negate(), z); };
   // the houses first: their lamps and windows make the night light the other materials read
   const vill = createVillages(scene, villages, { shadowFn, uSun, uSunE, layer: MID_CASTER }, (ts, tz) => sampleField(world.height, ts, tz));
@@ -331,7 +353,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const rockW = smoothstep(0.5, 0.9, slope.add(vari.mul(0.18)).add(vAmp.mul(0.12).mul(detailN(pN).abs())));
     const snowLine = float(400).sub(cold.mul(150)).add(n1.mul(30));
     const snowW = smoothstep(snowLine, snowLine.add(25), h).mul(smoothstep(1.3, 0.9, slope));
-    const shoreW = smoothstep(2.5, 0.6, h.add(n3.mul(0.6))).mul(float(1).sub(smoothstep(0.5, 0.9, slope)));
+    const SH = shoreAt(s, z, h, slope, wet);
+    const shoreW = SH.beach;
+    const depthBed = texture(wTex, uvS).r.sub(h).max(0);   // only where water actually lies
     const woodW = smoothstep(0.08, 0.5, pk.g).mul(0.85);
     const dryW = smoothstep(0.45, 0.8, arid.add(vari.mul(0.3)).sub(wet.mul(0.5)));
     const gravelW = max(terr, smoothstep(0.75, 0.95, arid)).mul(smoothstep(0.15, 0.45, slope.add(n2.mul(0.3)))).mul(0.8);
@@ -371,7 +395,16 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         const cRock = mix(vec3(0.17, 0.165, 0.155), vec3(0.34, 0.17, 0.09).mul(band), max(arid.sub(0.3).mul(1.4), terr).clamp(0, 1)).mul(detail(raw, 1.4));
         alb.assign(mix(alb, cRock, rockW));
       });
-      If(shoreW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.42, 0.37, 0.27).mul(detail(col1(L.sand, pN, dq, 3.0), 1.0)), shoreW)); });
+      If(shoreW.greaterThan(ON), () => { alb.assign(mix(alb, mix(vec3(0.31, 0.28, 0.21), vec3(0.25, 0.235, 0.20), SH.sea.oneMinus().mul(0.7)).mul(detail(col1(L.sand, pN, dq, 3.0), 1.0)), shoreW)); });
+      // banks: dark earth and mud where no beach forms (rivers, marsh, grassy lake edges)
+      If(SH.bank.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.085, 0.07, 0.05).mul(detail(col1(L.dry, pN, dq, 3.0), 1.2)), SH.bank.mul(0.85))); });
+      // the bed under shallow water: silt, and light lost with depth (red first)
+      If(depthBed.greaterThan(ON), () => {
+        alb.assign(mix(alb, vec3(0.16, 0.15, 0.11).mul(detail(col1(L.sand, pN, dq, 3.0), 0.8)), smoothstep(0.0, 0.8, depthBed).mul(0.7)));
+        alb.assign(alb.mul(exp(depthBed.mul(vec3(-0.45, -0.2, -0.14)))));
+      });
+      // the wet band at the waterline: darker
+      alb.assign(alb.mul(float(1).sub(SH.wetBand.mul(0.42))));
       alb.assign(mix(alb, alb.mul(0.55), smoothstep(10.0, 13.0, flow).mul(0.5)));
       // village ground: strip fields, trodden yards, dirt lanes
       If(VG.m.b.greaterThan(ON), () => {
@@ -421,7 +454,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const fr = frame(s);
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
     terrainMat.normalNode = transformNormalToView(nW);
-    terrainMat.roughnessNode = mix(float(0.92), float(0.5), snowW).mul(mix(float(1), float(0.75), smoothstep(10.0, 13.0, flow)));
+    terrainMat.roughnessNode = mix(float(0.92), float(0.5), snowW).mul(mix(float(1), float(0.75), smoothstep(10.0, 13.0, flow))).mul(float(1).sub(SH.wetBand.mul(0.45)));
     terrainMat.metalnessNode = float(0);
     // ambient: sky above (blue by day, the lit arch at night) and ground bounce; the analytic
     // ring shadow says whether this point sees the day
@@ -454,10 +487,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const rgG = texture(rTex, stripUV(gS, gZ)).level(float(0));
     const flowG = texture(fTex, stripUV(gS, gZ)).level(float(0)).r.mul(255 / 12);
     const nG = mx_noise_float(vec2(gS, gZ).mul(0.05)), nG2 = mx_noise_float(vec2(gS, gZ).mul(0.4));
+    const SHg = shoreAt(gS, gZ, hG, slopeG, smoothstep(4.0, 11.0, flowG));
     // the same rules as the ground materials: no grass on rock, sand, snow, water or bare dry ground
     const snowLineG = float(400).sub(rgG.g.mul(150));
     let dens: any = float(1)
-      .mul(smoothstep(0.75, 0.45, slopeG)).mul(smoothstep(1.2, 3.0, hG)).mul(smoothstep(snowLineG, snowLineG.sub(30), hG))
+      .mul(smoothstep(0.75, 0.45, slopeG)).mul(float(1).sub(SHg.beach)).mul(float(1).sub(SHg.bank.mul(0.7))).mul(smoothstep(0.1, 0.5, SHg.above)).mul(smoothstep(snowLineG, snowLineG.sub(30), hG))
       .mul(smoothstep(0.85, 0.55, rgG.r.add(nG.mul(0.3)))).mul(step(wG, hG.sub(0.2)))
       .mul(smoothstep(-0.75, -0.1, nG.add(nG2.mul(0.35))))
       .mul(float(1).sub(texture(forTex, stripUV(gS, gZ)).level(float(0)).r.mul(0.75)));
@@ -749,10 +783,24 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     (waterMat as any).receivedShadowPositionNode = varying(bend(sV, wV, zV), 'vWorldW');
     const s = vW.x, z = vW.z, pN = vec2(s, z);
     const t = uTime;
-    // two moving wave octaves for the normal
+    // rivers run downhill: the water surface's slope gives the direction and speed, and the small
+    // waves are carried along it (two phases half a cycle apart, crossfaded, so they never stretch)
+    const eW = 3.0;
+    const wAt = (ds: number, dz: number) => texture(wTex, stripUV(s.add(ds), z.add(dz))).r;
+    const dryAt = (ds: number, dz: number) => step(wAt(ds, dz), texture(hTex, stripUV(s.add(ds), z.add(dz))).r.add(0.05));
+    const gW = vec2(wAt(eW, 0).sub(wAt(-eW, 0)), wAt(0, eW).sub(wAt(0, -eW))).div(2 * eW);
+    // (only between water on both sides: at the edge the map's dry values are not a surface)
+    const allWet = float(1).sub(max(max(dryAt(eW, 0), dryAt(-eW, 0)), max(dryAt(0, eW), dryAt(0, -eW))));
+    const flowSpeed = length(gW).mul(25).min(1.6).mul(allWet);
+    const flowDir = gW.negate().div(length(gW).max(1e-5));
+    const ph0 = fract(t.mul(0.18)), ph1 = fract(t.mul(0.18).add(0.5)), wph = abs(ph0.mul(2).sub(1));
+    const fo0 = flowDir.mul(flowSpeed).mul(ph0).mul(5.5), fo1 = flowDir.mul(flowSpeed).mul(ph1).mul(5.5);
+    const small = (o: any, k: number) => mix(mx_noise_float(pN.sub(fo1).mul(0.5).add(o)), mx_noise_float(pN.sub(fo0).mul(0.5).add(o).add(17.0)), wph);
+    // two moving wave octaves for the normal (on still water the small ones drift with the wind)
+    const drift = flowSpeed.lessThan(0.05);
     const wn = vec2(
-      mx_noise_float(pN.mul(0.09).add(vec2(t.mul(0.05), t.mul(0.03)))).mul(0.10).add(mx_noise_float(pN.mul(0.5).add(vec2(t.mul(-0.21), t.mul(0.17)))).mul(0.05)),
-      mx_noise_float(pN.mul(0.09).add(vec2(13.0, 7.0)).add(vec2(t.mul(-0.04), t.mul(0.05)))).mul(0.10).add(mx_noise_float(pN.mul(0.5).add(vec2(4.0, 9.0)).add(vec2(t.mul(0.19), t.mul(0.2)))).mul(0.05)));
+      mx_noise_float(pN.mul(0.09).add(vec2(t.mul(0.05), t.mul(0.03)))).mul(0.10).add(select(drift, mx_noise_float(pN.mul(0.5).add(vec2(t.mul(-0.21), t.mul(0.17)))), small(vec2(0.0), 0)).mul(flowSpeed.mul(0.5).add(1).mul(0.05))),
+      mx_noise_float(pN.mul(0.09).add(vec2(13.0, 7.0)).add(vec2(t.mul(-0.04), t.mul(0.05)))).mul(0.10).add(select(drift, mx_noise_float(pN.mul(0.5).add(vec2(4.0, 9.0)).add(vec2(t.mul(0.19), t.mul(0.2)))), small(vec2(4.0, 9.0), 1)).mul(flowSpeed.mul(0.5).add(1).mul(0.05))));
     // waves smaller than a pixel only sparkle: they fade with distance and the surface turns smoother
     const wDist = length(positionWorld.sub(cameraPosition));
     const nS = normalize(vec3(wn.x, 1, wn.y).mul(vec3(smoothstep(900.0, 60.0, wDist).mul(0.8).add(0.2), 1, smoothstep(900.0, 60.0, wDist).mul(0.8).add(0.2))));
@@ -761,19 +809,30 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     waterMat.normalNode = transformNormalToView(nW);
     const depth = vW.y.sub(texture(hTex, stripUV(s, z)).r).max(0);
     const body = mix(vec3(0.03, 0.09, 0.08), vec3(0.004, 0.018, 0.03), smoothstep(0.5, 20.0, depth));
-    waterMat.colorNode = body;
+    // foam where the water thins out at the shore; on the sea it laps up and down the beach
+    const seaW = smoothstep(2.0, 0.5, vW.y);
+    const lap = sin(t.mul(0.9).add(s.mul(0.045)).add(z.mul(0.03))).mul(0.09).mul(seaW);
+    // on fast water, thin streaks of foam drawn out along the current and carried with it
+    const perp = vec2(flowDir.y.negate(), flowDir.x);
+    const streak = (fo: any, o: number) => mx_noise_float(vec2(dot(pN.sub(fo), flowDir).mul(0.35), dot(pN, perp).mul(2.2)).add(o));
+    const streaks = smoothstep(0.35, 0.7, mix(streak(fo1, 0), streak(fo0, 31), wph));
+    const foamN = mx_noise_float(pN.mul(0.8).add(vec2(t.mul(0.13), t.mul(-0.09)))).mul(0.5).add(mx_noise_float(pN.mul(2.7).sub(vec2(t.mul(0.3), 0))).mul(0.3));
+    const foam = smoothstep(mix(float(0.12), float(0.32), seaW), float(0.0), depth.add(lap)).mul(smoothstep(-0.35, 0.25, foamN)).mul(smoothstep(250.0, 40.0, wDist))
+      .add(streaks.mul(smoothstep(150.0, 30.0, wDist)).mul(smoothstep(0.9, 1.5, flowSpeed)).mul(0.3));
+    waterMat.colorNode = mix(body, vec3(0.75, 0.78, 0.78), foam.clamp(0, 1));
     waterMat.roughnessNode = mix(float(0.13), float(0.3), smoothstep(80.0, 1500.0, length(positionWorld.sub(cameraPosition)))); waterMat.metalnessNode = float(0);   // a softer sun glint
     // reflection of the sky (and the arch, through its air) with Fresnel
     const vdir = normalize(positionWorld.sub(cameraPosition));
     const cosv = max(dot(nW, vdir.negate()), 0.02);
     const fres = float(0.02).add(pow(float(1).sub(cosv), 5).mul(0.98));
     const day = shadowFn({ P: bend(s, vW.y.add(1), z), L: uSun });
-    const skyRefl = skyCheapFn({ dir: reflectVector, sun: uSun, sunE: uSunE }).add(vec3(0.25, 0.4, 0.75).mul(uSunE).mul(day.mul(0.05).add(0.006)));
+    const skyRefl = skyCheapFn({ dir: reflectVector, sun: uSun, sunE: uSunE }).add(vec3(0.22, 0.32, 0.42).mul(uSunE).mul(day.mul(0.022).add(0.003)));   // (the lit arch and its air; space itself is dark)
     waterMat.emissiveNode = skyRefl.mul(fres).add(body.mul(vec3(0.3, 0.45, 0.7)).mul(uSunE).mul(day.mul(0.08).add(0.01)));
-    // shallow water fades into the sand
+    // shallow water is clear over its bed (the terrain darkens the bed with depth) and closes
+    // up as it deepens; the reflection stays at grazing angles, the foam is opaque
     waterMat.transparent = true;
     waterMat.side = THREE.DoubleSide;   // the surface seen from below
-    waterMat.opacityNode = smoothstep(0.0, 1.2, depth).mul(0.85).add(0.15);
+    waterMat.opacityNode = max(max(float(1).sub(exp(depth.mul(-1.1))).mul(0.95), fres.mul(1.3)), foam).clamp(0.0, 0.97);
   }
   const water = new THREE.Mesh(wGeom, waterMat);
   water.frustumCulled = false; water.receiveShadow = true;

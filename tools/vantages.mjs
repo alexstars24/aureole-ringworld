@@ -18,6 +18,9 @@ export const VANTAGES = [
   ['villagers-close', `d.setSky(d.skyFor(6186, 0.3)); d.renderShot && 0; const W = (s, h, z) => [(R - h) * Math.sin(s / R), -(R - h) * Math.cos(s / R), z];
     const q = __dbgRS.residents.peek(1, 0) || [6186, 46, 0], gx = q[0] + Math.cos(q[2]) * 3.2, gz = q[1] + Math.sin(q[2]) * 3.2, g = __dbgRS.groundAt(gx, gz), g0 = __dbgRS.groundAt(q[0], q[1]);
     d.setView(gx, gz, 1.6, 0, 0); d.setWorldCam(W(gx, g + 1.5, gz), W(q[0], g0 + 1.05, q[1]), [-Math.sin(gx / R), Math.cos(gx / R), 0]);`],
+  ['lake-shore-eye', `d.setView(5350, 106, 1.7, 180, -8); d.setSky(d.skyFor(5350, 0.4));`],
+  ['river-bank-eye', `d.setView(3236, 661, 1.7, 180, -10); d.setSky(d.skyFor(3236, 0.3));`],
+  ['beach-eye', `d.setView(500, 72, 1.7, -90, -6); d.setSky(d.skyFor(500, 0.5));`],
   ['village-green-night', `d.setView(6172, 40, 1.7, 22, -3); d.setSky(d.skyFor(6160, Math.PI));`],
   ['saltgate-lane-night', `d.setView(3070, 236, 1.7, 0, -2); d.setSky(d.skyFor(3100, Math.PI * 0.9));`],
   ['village-saltgate-dusk', `d.setView(3010, 330, 14, -40, -6); d.setSky(d.skyFor(3010, 1.45));`],
