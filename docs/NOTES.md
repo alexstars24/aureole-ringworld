@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-16 · The painted look gone from the ground, all round the ring
+
+- Found by switching parts off one at a time in views from 20 to 60 m up. The grass photograph, the meadow tint and the grass blades were not the cause. Four things were:
+  - The distant flower colour mixed white and blue into the ground; from afar they read as grey stains. Only yellow, poppy red and pink stay, and weaker.
+  - A noise layer that repeats every 18 m lined up into a grid a couple of hundred metres out. It now fades with distance.
+  - The meadow's hue and clump patterns repeated every 26 m and 7.5 m. Each is now two layers at incommensurate scales, one turned, and both fade past about 250 m.
+  - The ground photographs and their bumps lasted to 450 to 700 m, where their repeats line up; they now fade from about 300 m (rock keeps its own).
+- Colour follows the land a little more. The packed texture carries the height over the mean within 16 m and within 120 m (hollow or knoll, valley or ridge). Ridges are a little more tawny and lit, hollows greener and in shade, and bare dry soil shows on steep exposed ground instead of random spots.
+- Up close nothing changes.
+- Interleaved frame rate (3 rounds, warm machine): old 31.2 / 38.5 / 24.7, new 24.4 / 35.6 / 39.6 fps, no difference beyond the noise. Work per frame unchanged.
+
 ## 2026-11-16 · Places to go in the canyon; embers and outposts; a less painted floor
 
 - **Places** (`src/ring/places.ts`, baked offline by `tools/bake/places.ts` into `src/assets/places.json`, because they cost 1.5 s at load). Each kind is chosen from the terrain by its own rule:

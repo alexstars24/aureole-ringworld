@@ -118,17 +118,27 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     gradData[i * 2] = THREE.DataUtils.toHalfFloat(gxv); gradData[i * 2 + 1] = THREE.DataUtils.toHalfFloat(gzv);
   }
   const gradTex = tex(gradData as any, NX, NZ, THREE.RGFormat, THREE.HalfFloatType);
-  // drainage and forest density in one texture
-  const packData = new Uint8Array(NX * NZ * 2);
+  // drainage, forest density and the lie of the land in one texture: B the height over the mean
+  // within 16 m (hollow or knoll), A over the mean within 120 m (valley floor or ridge)
+  const boxMean = (src: Float32Array, r: number) => {   // separable box mean, wrapping along the ring
+    const tmp = new Float32Array(NX * NZ), out = new Float32Array(NX * NZ);
+    for (let y = 0; y < NZ; y++) { const o = y * NX; let acc = 0; for (let k = -r; k <= r; k++) acc += src[o + ((k + NX) % NX)]; for (let x = 0; x < NX; x++) { tmp[o + x] = acc / (2 * r + 1); acc += src[o + (x + r + 1) % NX] - src[o + (x - r + NX) % NX]; } }
+    for (let x = 0; x < NX; x++) { let acc = 0, n = 0; for (let k = 0; k <= r && k < NZ; k++) { acc += tmp[k * NX + x]; n++; } for (let y = 0; y < NZ; y++) { out[y * NX + x] = acc / n; const a = y + r + 1, b = y - r; if (a < NZ) { acc += tmp[a * NX + x]; n++; } if (b >= 0) { acc -= tmp[b * NX + x]; n--; } } }
+    return out;
+  };
+  const meanS = boxMean(world.height, 4), meanL = boxMean(world.height, 30);
+  const packData = new Uint8Array(NX * NZ * 4);
   for (let y = 0; y < NZ; y++) for (let x = 0; x < NX; x++) {
     const i = y * NX + x;
-    packData[i * 2] = world.flow[i];
+    packData[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(128 + (world.height[i] - meanS[i]) * 8)));
+    packData[i * 4 + 3] = Math.max(0, Math.min(255, Math.round(128 + (world.height[i] - meanL[i]) * 2)));
+    packData[i * 4] = world.flow[i];
     // the forest map has 16 m cells: interpolate, or the forest floor shows as squares
     const u = (x + 0.5) / 4 - 0.5, v = Math.min(FZ - 1.001, Math.max(0, (y + 0.5) / 4 - 0.5));
     const x0 = Math.floor(u), y0 = Math.floor(v), ax = u - x0, ay = v - y0, xa = (x0 + FX) % FX, xb = (x0 + 1) % FX;
-    packData[i * 2 + 1] = Math.round((forest[y0 * FX + xa] * (1 - ax) + forest[y0 * FX + xb] * ax) * (1 - ay) + (forest[(y0 + 1) * FX + xa] * (1 - ax) + forest[(y0 + 1) * FX + xb] * ax) * ay);
+    packData[i * 4 + 1] = Math.round((forest[y0 * FX + xa] * (1 - ax) + forest[y0 * FX + xb] * ax) * (1 - ay) + (forest[(y0 + 1) * FX + xa] * (1 - ax) + forest[(y0 + 1) * FX + xb] * ax) * ay);
   }
-  const packTex = tex(packData, NX, NZ, THREE.RGFormat, THREE.UnsignedByteType);
+  const packTex = tex(packData, NX, NZ, THREE.RGBAFormat, THREE.UnsignedByteType);
   // tileable noise, four independent channels
   const NS = 256, noiseData = new Uint8Array(NS * NS * 4);
   const vnoise = (x: number, y: number, p: number, seed: number) => {   // value noise, period p in both axes
@@ -214,18 +224,29 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   /** Meadow types across hundreds of metres, as colour on the grass (ground and blades alike):
    *  ripe golden grass where it is drier, purple-brown heather in the cool uplands, deep green
    *  where water gathers; elsewhere the plain summer green. */
-  const meadowTint = (s: any, z: any, arid: any, cold: any, wet: any) => {
+  /** How the land lies at (s, z): ridge (knolls and upper slopes, dry, thin) and hollow (dips and
+   *  valley floors, where water and shade gather), each 0..1, from the packed texture's B and A. */
+  const lieOf = (pk: any) => {
+    const tS = pk.b.sub(0.5).mul(255 / 8), tL = pk.a.sub(0.5).mul(255 / 2);   // metres over the 16 m and 120 m means
+    return { ridge: smoothstep(0.0, 1.0, tS.div(3).add(tL.div(22))), hollow: smoothstep(0.0, 1.0, tS.div(-2.5).sub(tL.div(18))) };
+  };
+  const meadowTint = (s: any, z: any, arid: any, cold: any, wet: any, pk?: any) => {
     const q = vec2(s, z);
     const m1 = texture(noiseTex, q.div(1700).add(0.31)).level(float(0)).r, m2 = texture(noiseTex, q.div(3900).add(0.77)).level(float(0)).g;
     const m3 = texture(noiseTex, q.div(800).add(0.53)).level(float(0)).b;
-    const gold = smoothstep(0.6, 0.72, m1.add(arid.mul(0.2)).sub(wet.mul(0.3)));
-    const heath = smoothstep(0.56, 0.68, m2.add(cold.mul(0.25)).sub(arid.mul(0.2))).mul(float(1).sub(gold));
-    const lush = smoothstep(0.5, 0.66, wet.mul(0.5).add(m3.mul(0.7)).sub(arid.mul(0.3))).mul(float(1).sub(gold)).mul(float(1).sub(heath));
-    const sage = smoothstep(0.62, 0.72, float(1).sub(m3).add(cold.mul(0.1))).mul(float(1).sub(gold)).mul(float(1).sub(lush));
-    let t: any = mix(vec3(1), vec3(1.3, 1.08, 0.72), gold.mul(0.7));          // tawny, dry
-    t = mix(t, vec3(1.0, 0.68, 0.8), heath.mul(0.7));                           // heather
-    t = mix(t, vec3(0.7, 1.0, 0.78), lush.mul(0.6));                            // deep green
-    return mix(t, vec3(0.92, 1.0, 1.02), sage.mul(0.5));                        // grey-green
+    const lie = lieOf(pk ?? texture(packTex, stripUV(s, z)).level(float(0)));
+    // the meadow types follow the land: tawny on ridges and dry upper slopes, deep green in the
+    // hollows and along water; noise only shifts the boundaries, and they are wide
+    const gold = smoothstep(0.5, 0.8, m1.add(arid.mul(0.2)).sub(wet.mul(0.3)).add(lie.ridge.mul(0.22)).sub(lie.hollow.mul(0.2)));
+    const heath = smoothstep(0.5, 0.75, m2.add(cold.mul(0.25)).sub(arid.mul(0.2)).add(lie.ridge.mul(0.08))).mul(float(1).sub(gold));
+    const lush = smoothstep(0.45, 0.75, wet.mul(0.5).add(m3.mul(0.5)).sub(arid.mul(0.3)).add(lie.hollow.mul(0.35))).mul(float(1).sub(gold)).mul(float(1).sub(heath));
+    const sage = smoothstep(0.6, 0.78, float(1).sub(m3).add(cold.mul(0.1))).mul(float(1).sub(gold)).mul(float(1).sub(lush));
+    let t: any = mix(vec3(1), vec3(1.28, 1.08, 0.74), gold.mul(0.65));         // tawny, dry
+    t = mix(t, vec3(1.0, 0.78, 0.84), heath.mul(0.45));                         // heather
+    t = mix(t, vec3(0.74, 1.0, 0.8), lush.mul(0.55));                           // deep green
+    t = mix(t, vec3(0.94, 1.0, 1.0), sage.mul(0.35));                           // grey-green
+    // ridges catch the light and dry out, hollows hold shade
+    return t.mul(vec3(1).add(vec3(0.08, 0.05, -0.02).mul(lie.ridge))).mul(float(1).sub(lie.hollow.mul(0.16)));
   };
   /** Shore character at a strip point of height h: beach (sand), bank (dark wet earth and mud,
    *  along rivers and where no beach forms) and the wet band at the waterline; above is the
@@ -360,7 +381,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const wet = smoothstep(4.0, 11.0, flow);
     const nz4 = (q: any) => texture(noiseTex, q).mul(2).sub(1).mul(1.4);
     const n1 = nz4(pN.mul(0.013 / 8)).r, n2 = nz4(pN.mul(0.07 / 8)).g, n3 = nz4(pN.mul(0.45 / 8)).b;
-    const vari = n1.mul(0.5).add(n2.mul(0.3)).add(n3.mul(0.2));
+    // (n3 repeats every 18 m: past a couple of hundred metres its repeats line up into a grid)
+    const n3f = n3.mul(smoothstep(260.0, 80.0, length(positionWorld.sub(cameraPosition))));
+    const vari = n1.mul(0.5).add(n2.mul(0.3)).add(n3f.mul(0.2));
     // derivatives in uniform control flow, for sampling inside branches
     const dq = vec4(dFdx(pN), dFdy(pN));
     const qZH = vec2(z, h), qSH = vec2(s, h);
@@ -370,6 +393,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const smp = (t: any, k: number, q: any, d: any, scale: number) => texture(t, q.div(scale)).depth(int(k)).grad(d.xy.div(scale), d.zw.div(scale));
     const farFade = smoothstep(450.0, 120.0, dist);
     const detail = (c: any, amount: number) => mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.35).sub(1).mul(farFade.mul(amount)).add(1);
+    // ground photographs fade sooner: a few hundred metres out their repeats line up into a grid
+    const groundFade = smoothstep(300.0, 70.0, dist);
+    const detailG = (c: any, amount: number) => mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.35).sub(1).mul(groundFade.mul(amount)).add(1);
     // detail only: each photograph divided by its mean colour; the albedo is set per biome
     const col1 = (k: number, q: any, d: any, scale: number) => lin(smp(gC, k, q, d, scale).rgb).div(vec3(gMean[k][0], gMean[k][1], gMean[k][2]));
     const nrm1 = (k: number, q: any, d: any, scale: number) => smp(gN, k, q, d, scale).xyz.mul(2).sub(1);
@@ -381,7 +407,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const shoreW = SH.beach;
     const depthBed = texture(wTex, uvS).r.sub(h).max(0);   // only where water actually lies
     const woodW = smoothstep(0.08, 0.5, pk.g).mul(0.85);
-    const dryW = smoothstep(0.45, 0.8, arid.add(vari.mul(0.3)).sub(wet.mul(0.5)));
+    const lieG = lieOf(pk);
+    // bare dry soil where the land is dry and exposed (steep, on ridges), not in random spots
+    const dryW = smoothstep(0.5, 0.85, arid.add(vari.mul(0.12)).add(slope.mul(0.3)).add(lieG.ridge.mul(0.15)).sub(lieG.hollow.mul(0.2)).sub(wet.mul(0.5)));
     const gravelW = max(terr, smoothstep(0.75, 0.95, arid)).mul(smoothstep(0.15, 0.45, slope.add(n2.mul(0.3)))).mul(0.8);
     const nMacro = normalize(vec3(gx.negate(), 1, gz.negate()));
     const sideW = smoothstep(0.55, 0.85, float(1).sub(abs(nMacro.y)));
@@ -399,29 +427,36 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     };
     const VG = villageAt(s, z);
     const albedo = Fn(() => {
-      const grassAlb = mix(mix(vec3(0.085, 0.115, 0.035), vec3(0.045, 0.090, 0.022), wet.add(n2.mul(0.4)).clamp(0, 1)), vec3(0.24, 0.19, 0.09), arid.mul(0.85).add(n2.mul(0.2)).clamp(0, 1)).toVar();
+      const grassAlb = mix(mix(vec3(0.085, 0.115, 0.035), vec3(0.045, 0.090, 0.022), wet.add(n2.mul(0.15)).clamp(0, 1)), vec3(0.24, 0.19, 0.09), arid.mul(0.85).add(n2.mul(0.07)).add(slope.mul(0.25)).clamp(0, 1)).toVar();   // (steep ground drier)
       // mid-scale life in a meadow: drier, yellower patches and lusher ones, a metre to a few
       // metres across (the photograph repeats every 4 m and the height grid is 4 m)
       const tuft = (k: number, off: number) => texture(noiseTex, pN.div(k).add(off)).grad(dq.xy.div(k), dq.zw.div(k));
-      const hue = smoothstep(0.3, 0.7, tuft(26, 0.11).g), clumpN = tuft(7.5, 0.71).b;
+      // each pattern is two noise layers at incommensurate scales, one turned, so it never repeats
+      // in rows across a field; beyond a few hundred metres the small patterns would only shimmer
+      // into a regular mottle, so they fade to their mean
+      const tuftR = (k: number, off: number) => texture(noiseTex, rot(pN).div(k).add(off)).grad(rot(dq.xy).div(k), rot(dq.zw).div(k));
+      const nearP = smoothstep(260.0, 70.0, dist);
+      const hue = mix(float(0.5), smoothstep(0.36, 0.64, tuft(26, 0.11).g.add(tuftR(35.7, 0.47).g).mul(0.5)), nearP);
+      const clumpN = mix(float(0.5), tuft(7.5, 0.71).b.add(tuftR(10.9, 0.23).b).mul(0.5).sub(0.5).mul(1.4).add(0.5), nearP);
       grassAlb.assign(grassAlb.mul(mix(vec3(1.2, 1.05, 0.74), vec3(0.84, 1.05, 0.84), hue)).mul(clumpN.mul(0.5).add(0.75)));
-      grassAlb.assign(grassAlb.mul(meadowTint(s, z, arid, cold, wet)));
+      grassAlb.assign(grassAlb.mul(meadowTint(s, z, arid, cold, wet, pk)));
       const g0 = col1(L.grass, pN, dq, 4.0).toVar();
       If(farFade.greaterThan(ON), () => { g0.assign(mix(g0, col1(L.grass, rot(pN).add(0.37), vec4(rot(dq.xy), rot(dq.zw)), 13.2), 0.38)); });
-      const alb = grassAlb.mul(detail(g0, 1.3)).toVar();
-      // wildflower drifts as colour where single flowers are no longer drawn
+      const alb = grassAlb.mul(detailG(g0, 1.3)).toVar();
+      // wildflower drifts as colour where single flowers are no longer drawn: only the strong
+      // colours (yellow, poppy red, pink); white and blue ones read from afar as grey stains
       const ffT = flowerField(pN, cold, arid, wet, dq);
-      alb.assign(mix(alb, pick(ffT.sp, FLOWER_PETAL).mul(0.55), ffT.dens.mul(smoothstep(14.0, 34.0, dist)).mul(smoothstep(450.0, 120.0, dist)).mul(select(ffT.sp.equal(0).or(ffT.sp.equal(5)), float(0.08), float(0.16)))));
+      alb.assign(mix(alb, pick(ffT.sp, FLOWER_PETAL).mul(0.55), ffT.dens.mul(smoothstep(14.0, 34.0, dist)).mul(smoothstep(280.0, 90.0, dist)).mul(select(ffT.sp.equal(1).or(ffT.sp.equal(3)).or(ffT.sp.equal(4)), float(0.1), float(0)))));
       If(dryW.greaterThan(ON), () => {
-        const dryAlb = vec3(0.34, 0.28, 0.20).mul(detail(col1(L.dry, pN, dq, 4.0), 1.1)).toVar();
+        const dryAlb = vec3(0.34, 0.28, 0.20).mul(detailG(col1(L.dry, pN, dq, 4.0), 1.1)).toVar();
         // canyon country is not one ground: red gravel for the most part, drifts of paler sand,
         // cracked crust only on the flats where water stands after rain, and dark desert varnish
         // in patches tens to hundreds of metres across
         If(terr.greaterThan(ON), () => {
-          const CW = canyonGround(n1, n2, n3, wet, slope);
-          const gravel = vec3(0.36, 0.19, 0.11).mul(detail(col1(L.gravel, rot(pN).add(0.21), vec4(rot(dq.xy), rot(dq.zw)), 3.2), 1.0));
-          const sand = vec3(0.46, 0.29, 0.17).mul(detail(col1(L.sand, pN.add(0.53), dq, 3.6), 0.8));
-          const crust = vec3(0.44, 0.30, 0.20).mul(detail(col1(L.dry, pN, dq, 4.0), 0.9));
+          const CW = canyonGround(n1, n2, n3f, wet, slope);
+          const gravel = vec3(0.36, 0.19, 0.11).mul(detailG(col1(L.gravel, rot(pN).add(0.21), vec4(rot(dq.xy), rot(dq.zw)), 3.2), 1.0));
+          const sand = vec3(0.46, 0.29, 0.17).mul(detailG(col1(L.sand, pN.add(0.53), dq, 3.6), 0.8));
+          const crust = vec3(0.44, 0.30, 0.20).mul(detailG(col1(L.dry, pN, dq, 4.0), 0.9));
           const g0 = mix(mix(gravel, sand, CW.drift), crust, CW.crust).mul(CW.tone);
           dryAlb.assign(mix(dryAlb, g0, terr));
         });
@@ -488,7 +523,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         nd.assign(nrm1(L.grass, pN, dq, 4.0));
         If(dryW.greaterThan(ON), () => {
           const dn = nrm1(L.dry, pN, dq, 4.0).toVar();
-          If(terr.greaterThan(ON), () => { const CW = canyonGround(n1, n2, n3, wet, slope); dn.assign(mix(dn, mix(mix(nrm1(L.gravel, rot(pN).add(0.21), vec4(rot(dq.xy), rot(dq.zw)), 3.2), nrm1(L.sand, pN.add(0.53), dq, 3.6), CW.drift), dn, CW.crust), terr)); });
+          If(terr.greaterThan(ON), () => { const CW = canyonGround(n1, n2, n3f, wet, slope); dn.assign(mix(dn, mix(mix(nrm1(L.gravel, rot(pN).add(0.21), vec4(rot(dq.xy), rot(dq.zw)), 3.2), nrm1(L.sand, pN.add(0.53), dq, 3.6), CW.drift), dn, CW.crust), terr)); });
           nd.assign(mix(nd, dn, dryW));
         });
         If(woodW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.forest, pN, dq, 3.0), woodW)); });
@@ -500,6 +535,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         });
         If(shoreW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.sand, pN, dq, 3.0), shoreW)); });
         If(snowW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.snow, pN, dq, 5.0), snowW)); });
+        // the ground photographs' bumps fade sooner than the rock's, like their colour
+        nd.assign(mix(vec3(0, 0, 1), nd, mix(smoothstep(380.0, 80.0, dist), float(1), rockW)));
       });
       return nd;
     })();
