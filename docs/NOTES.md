@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-16 · Red Canyon: mesas, cliffs, slot canyons, a town that climbs
+
+- **Canyon country** (`tools/bake/world.ts` 3b; region weight `mesa`): shaped after erosion and thermal relaxation, which had rounded the old terraces off (thermal relaxation caps slopes near 48°). The eroded height is remapped monotonically into three strata of 88 m: talus slope, a near-vertical cliff, then flat caprock, so the drainage the erosion carved survives and the cliffs follow its contours. The lift above the top stratum fades out over 400 m, so neighbouring mountains keep their height.
+- **Slot canyons**: narrow clefts along noise lines whose floor climbs from the cliff foot back up through the caprock, so they drain and are walkable ways onto the mesas. Hollows in canyon country drain through slots cut with near-vertical walls instead of filling as lakes.
+- **Ochre Steps** sits at the foot of stepped cliffs and is no longer levelled except for its square. Houses stand on benches at several heights on stone bases, and houses at each rock wall's foot are set into the cliff.
+- **Cliffs read as bedded sandstone**: Poly Haven's Cliff Side photograph on the side projection in canyon country, with broader colour bands; the floors are red sand.
+- **Water**: the hidden water level of dry ground is now 3 m below the lowest dry neighbour, so it never shows on cliff faces (the triangles and the bilinear lookup disagree by up to a quarter of a step). Near-vertical water surfaces are left out; steep chutes are white water; `src/render/falls.ts` hangs curtains between a lip and the pool below (107 lips on the ring, most of them small).
+- Work per frame is unchanged: canyon views about 4.7 M triangles and 64 draw calls (`tools/load.mjs`). Frame rate is not measured.
+- Side effect of the rebake: Cairnhold moved to the far side of its region (s 14262, z −914).
+- Still weak: mesa tops are the same colour as the floor; the faces are stretched height-map triangles (no overhangs); there is no spray at the foot of the falls; the canyon has no places to visit yet.
+
 ## 2026-11-14 · The far side readable, Pillars below the walls, a steadier picture
 
 - **Across the ring** (owner: from one side you should see the far side's shape, towns, forests, hills and water). The air is thinner (Rayleigh 0.6 of Earth's sea level, Mie 0.6, night glow of the air lower): 9.5 km of it had drowned the far side in blue. Beyond the trees (570 to 690 m out, where they fade), forests become a canopy: the ground rises 8 to 17 m in lumpy crowns, coloured as crowns (darker in the cold), so forests keep volume and cast shadows. From 450 m on, the ground under houses takes the village's roof colour, so towns read as roofs.

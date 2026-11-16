@@ -35,7 +35,16 @@ export async function loadWorld(): Promise<WorldData> {
   const height = new Float32Array(N), water = new Float32Array(N), wet = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
     height[i] = H_MIN + qH[i] * H_SCALE;
-    if (qW[i]) { water[i] = H_MIN + qW[i] * H_SCALE; wet[i] = 1; } else water[i] = height[i] - 3;
+    if (qW[i]) { water[i] = H_MIN + qW[i] * H_SCALE; wet[i] = 1; }
+  }
+  // dry ground: the hidden water level lies 3 m below the lowest dry ground around the texel, so
+  // that filtering never lifts it above the surface where heights jump (cliffs: the triangles
+  // and the bilinear lookup disagree by up to a quarter of the step)
+  for (let y = 0; y < NZ; y++) for (let x = 0; x < NX; x++) {
+    const i = y * NX + x; if (wet[i]) continue;
+    let m = height[i];
+    for (let oy = -1; oy <= 1; oy++) { const yy = y + oy; if (yy < 0 || yy >= NZ) continue; for (let ox = -1; ox <= 1; ox++) { const j = yy * NX + (x + ox + NX) % NX; if (!wet[j] && height[j] < m) m = height[j]; } }
+    water[i] = m - 3;
   }
   return { height, water, wet, flow, towns: head.towns ?? [] };
 }

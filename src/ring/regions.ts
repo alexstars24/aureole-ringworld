@@ -8,20 +8,21 @@ export interface Region {
   hills: number;   // amplitude of rolling relief, m
   mount: number;   // amplitude of ridged mountains, m
   terrace: number; // 0..1, mesa-like stepping (canyon country)
+  mesa: number;    // 0..1, cliffed mesas, buttes and slot canyons shaped after erosion
   basins: number;  // 0..1, lake basins
   arid: number;    // 0..1, dryness for vegetation and colour
   cold: number;    // 0..1, snow tendency
 }
 
 export const REGIONS: Region[] = [
-  { name: 'Harbour Coast',   base: -10, hills: 45,  mount: 150, terrace: 0,   basins: 0,   arid: 0.25, cold: 0 },
-  { name: 'River Farmland',  base: 16,  hills: 22,  mount: 70,  terrace: 0,   basins: 0.2, arid: 0.3,  cold: 0 },
-  { name: 'Old Forest',      base: 55,  hills: 110, mount: 220, terrace: 0,   basins: 0.1, arid: 0.1,  cold: 0.1 },
-  { name: 'Highlands',       base: 150, hills: 120, mount: 620, terrace: 0,   basins: 0.2, arid: 0.3,  cold: 0.8 },
-  { name: 'Red Canyon',      base: 105, hills: 50,  mount: 240, terrace: 1,   basins: 0,   arid: 1,    cold: 0 },
-  { name: 'Lake District',   base: 14,  hills: 65,  mount: 150, terrace: 0,   basins: 1,   arid: 0.15, cold: 0.1 },
-  { name: 'Machine Quarter', base: 45,  hills: 70,  mount: 360, terrace: 0.3, basins: 0,   arid: 0.6,  cold: 0.2 },
-  { name: 'Wetland',         base: 2,   hills: 7,   mount: 90,  terrace: 0,   basins: 0.6, arid: 0,    cold: 0 },
+  { name: 'Harbour Coast',   base: -10, hills: 45,  mount: 150, terrace: 0, mesa: 0,   basins: 0,   arid: 0.25, cold: 0 },
+  { name: 'River Farmland',  base: 16,  hills: 22,  mount: 70,  terrace: 0, mesa: 0,   basins: 0.2, arid: 0.3,  cold: 0 },
+  { name: 'Old Forest',      base: 55,  hills: 110, mount: 220, terrace: 0, mesa: 0,   basins: 0.1, arid: 0.1,  cold: 0.1 },
+  { name: 'Highlands',       base: 150, hills: 120, mount: 620, terrace: 0, mesa: 0,   basins: 0.2, arid: 0.3,  cold: 0.8 },
+  { name: 'Red Canyon',      base: 105, hills: 50,  mount: 240, terrace: 1, mesa: 1,   basins: 0,   arid: 1,    cold: 0 },
+  { name: 'Lake District',   base: 14,  hills: 65,  mount: 150, terrace: 0, mesa: 0,   basins: 1,   arid: 0.15, cold: 0.1 },
+  { name: 'Machine Quarter', base: 45,  hills: 70,  mount: 360, terrace: 0.3, mesa: 0, basins: 0,   arid: 0.6,  cold: 0.2 },
+  { name: 'Wetland',         base: 2,   hills: 7,   mount: 90,  terrace: 0, mesa: 0,   basins: 0.6, arid: 0,    cold: 0 },
 ];
 export const REGION_LEN = CIRC / REGIONS.length;   // 3.75 km of circumference each
 
@@ -41,7 +42,7 @@ export function regionAt(s: number): Region & { index: number } {
   const { a, b, t } = regionBlend(s);
   const A = REGIONS[a], B = REGIONS[b];
   const m = (k: keyof Region) => (A[k] as number) * (1 - t) + (B[k] as number) * t;
-  return { name: t < 0.5 ? A.name : B.name, index: t < 0.5 ? a : b, base: m('base'), hills: m('hills'), mount: m('mount'), terrace: m('terrace'), basins: m('basins'), arid: m('arid'), cold: m('cold') };
+  return { name: t < 0.5 ? A.name : B.name, index: t < 0.5 ? a : b, base: m('base'), hills: m('hills'), mount: m('mount'), terrace: m('terrace'), mesa: m('mesa'), basins: m('basins'), arid: m('arid'), cold: m('cold') };
 }
 
 /** Each region's town (docs/WORLD.md) and what kind of ground it wants. */

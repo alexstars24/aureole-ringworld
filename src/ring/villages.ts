@@ -1,4 +1,5 @@
-// Village layout, one per region at the levelled site the bake chose (docs/WORLD.md):
+// Village layout, one per region at the site the bake chose (docs/WORLD.md; levelled, except the
+// canyon town, which climbs its cliffs):
 // a green with a well in the middle, a few winding dirt lanes running out into the country,
 // small houses along them, gardens, and strip fields beyond. Pure data, shared by the
 // renderer (houses, ground mask) and by anything that must keep off paths and roofs.
@@ -19,13 +20,14 @@ export interface Style {
   path: number[];                        // trodden ground colour
   fields: number;                        // how much farmland (0..1)
   crops: number[];                       // weights of wheat, greens, ploughed
+  stepUp?: number;                       // fall of ground a house may stand across, on a stone base (m; default 2.2)
 }
 export const STYLES: Record<SiteKind, Style> = {
   coast:   { wall: [0.48, 0.46, 0.41], wallPat: 1, roof: [0.44, 0.43, 0.40], roofPat: 3, roofKind: 'gable', pitch: 0.55, round: 0,    stilts: 0,   size: [5, 8],   lofts: 0.3, path: [0.33, 0.29, 0.22], fields: 0.35, crops: [0.3, 0.6, 0.1] },
   river:   { wall: [0.45, 0.24, 0.14], wallPat: 2, roof: [0.35, 0.28, 0.16], roofPat: 1, roofKind: 'gable', pitch: 0.85, round: 0,    stilts: 0,   size: [5, 8],   lofts: 0.35, path: [0.24, 0.18, 0.12], fields: 1.0, crops: [0.55, 0.25, 0.2] },
   forest:  { wall: [0.26, 0.18, 0.11], wallPat: 4, roof: [0.11, 0.15, 0.06], roofPat: 2, roofKind: 'gable', pitch: 0.7,  round: 0,    stilts: 2.4, size: [4, 6.5], lofts: 0,   path: [0.16, 0.12, 0.08], fields: 0.1, crops: [0, 1, 0] },
   meadow:  { wall: [0.36, 0.35, 0.32], wallPat: 1, roof: [0.15, 0.19, 0.08], roofPat: 2, roofKind: 'turf',  pitch: 0.45, round: 0,    stilts: 0,   size: [5, 9],   lofts: 0,   path: [0.22, 0.19, 0.14], fields: 0.5, crops: [0.2, 0.3, 0.5] },
-  cliff:   { wall: [0.55, 0.34, 0.19], wallPat: 6, roof: [0.50, 0.31, 0.18], roofPat: 0, roofKind: 'flat',  pitch: 0,    round: 0,    stilts: 0,   size: [4, 7],   lofts: 0.45, path: [0.42, 0.28, 0.17], fields: 0.2, crops: [0.4, 0.3, 0.3] },
+  cliff:   { wall: [0.55, 0.34, 0.19], wallPat: 6, roof: [0.50, 0.31, 0.18], roofPat: 0, roofKind: 'flat',  pitch: 0,    round: 0,    stilts: 0,   size: [4, 7],   lofts: 0.45, path: [0.42, 0.28, 0.17], fields: 0.08, crops: [0.4, 0.3, 0.3], stepUp: 6 },
   lake:    { wall: [0.44, 0.37, 0.28], wallPat: 3, roof: [0.20, 0.22, 0.25], roofPat: 3, roofKind: 'hip',   pitch: 0.6,  round: 0,    stilts: 0,   size: [4.5, 7], lofts: 0.25, path: [0.23, 0.19, 0.14], fields: 0.3, crops: [0.3, 0.5, 0.2] },
   machine: { wall: [0.30, 0.31, 0.32], wallPat: 5, roof: [0.20, 0.17, 0.14], roofPat: 5, roofKind: 'gable', pitch: 0.4,  round: 0,    stilts: 0,   size: [4, 7],   lofts: 0.2, path: [0.21, 0.19, 0.17], fields: 0.25, crops: [0.2, 0.5, 0.3] },
   marsh:   { wall: [0.33, 0.26, 0.18], wallPat: 6, roof: [0.40, 0.33, 0.19], roofPat: 4, roofKind: 'cone',  pitch: 0.9,  round: 0.8,  stilts: 0.6, size: [4, 6],   lofts: 0,   path: [0.20, 0.17, 0.12], fields: 0.15, crops: [0, 0.4, 0.6] },
@@ -112,19 +114,21 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
   // ---- houses: along the lanes and spurs, facing them, and around the green ----
   const houses: House[] = [];
   const free = (s: number, z: number, rad: number) => houses.every(h => Math.hypot(wrapD(h.s - s), h.z - z) > rad + Math.hypot(h.w, h.d) / 2 + 1.5);
-  const tryHouse = (s: number, z: number, face: number, far: number) => {
+  const tryHouse = (s: number, z: number, face: number, far: number, intoRock = false) => {
     const w = st.size[0] + (st.size[1] - st.size[0]) * r(), d = w * (0.7 + 0.35 * r()), rad = Math.hypot(w, d) / 2;
-    if (!inBand(z) || Math.hypot(wrapD(s - site.s), z - site.z) > R * far) return;
+    if (!inBand(z) || Math.hypot(wrapD(s - site.s), z - site.z) > R * far) return false;
     const isRound = r() < st.round;
-    const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2], [0, 0]].map(([X, Z]) => localToStrip(s, z, face, X, Z));
+    // a house built into a rock wall stands on its front half; its back runs into the cliff
+    const corners = (intoRock ? [[-w / 2, 0], [w / 2, 0], [w / 2, d / 2], [-w / 2, d / 2], [0, d / 4]] : [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2], [0, 0]]).map(([X, Z]) => localToStrip(s, z, face, X, Z));
     const gs = corners.map(([cs, cz]) => H(cs, cz));
     const waterAt = corners.some(([cs, cz]) => wet(cs, cz));
-    if (waterAt && site.kind !== 'lake' && site.kind !== 'marsh') return;
-    if (Math.max(...gs) - Math.min(...gs) > 2.2) return;
-    if (distToPath(s, z) < rad * 0.75 || !free(s, z, rad)) return;
+    if (waterAt && site.kind !== 'lake' && site.kind !== 'marsh') return false;
+    if (Math.max(...gs) - Math.min(...gs) > (st.stepUp ?? 2.2)) return false;
+    if (distToPath(s, z) < rad * 0.75 || !free(s, z, rad)) return false;
     let stilts = st.stilts, floor = Math.max(...gs) + 0.2;
     if (waterAt) { const wl = Math.max(...corners.map(([cs, cz]) => Wt(cs, cz))); stilts = Math.max(stilts, wl + 1.1 - floor + 0.2); floor = Math.max(floor, wl + 1.1); }
     houses.push({ s, z, heading: face, w: isRound ? d : w, d, floor: floor + stilts, ground: Math.min(...gs), round: isRound, loft: r() < st.lofts, stilts, seed: r() });
+    return true;
   };
   for (const { p, w } of allPaths) {
     for (let i = 1; i + 1 < p.length; i++) {
@@ -144,6 +148,25 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
   for (let k = 0; k < 9; k++) {
     const a = r() * Math.PI * 2, d = green + 6 + 5 * r();
     tryHouse(site.s + Math.cos(a) * d, site.z + Math.sin(a) * d, a + Math.PI + (r() - 0.5) * 0.3, 1);   // facing the green
+  }
+
+  // ---- a canyon town climbs its cliffs: houses on the ledges and benches above the square, and
+  // houses set into the foot of each rock wall, their backs in the cliff, facing out ----
+  if (site.kind === 'cliff') {
+    const pts: [number, number][] = [];
+    for (let ds = -R * 1.2; ds <= R * 1.2; ds += 8) for (let dz = -R * 1.2; dz <= R * 1.2; dz += 8) pts.push([site.s + ds + (r() - 0.5) * 5, site.z + dz + (r() - 0.5) * 5]);
+    for (let k = pts.length - 1; k > 0; k--) { const j = Math.floor(r() * (k + 1)); [pts[k], pts[j]] = [pts[j], pts[k]]; }
+    let placed = 0;
+    for (const [s, z] of pts) {
+      if (placed >= 46 || Math.hypot(wrapD(s - site.s), z - site.z) > R * 1.2 || wet(s, z)) continue;
+      const gs = (H(s + 3, z) - H(s - 3, z)) / 6, gz = (H(s, z + 3) - H(s, z - 3)) / 6;
+      // the rock rises behind: the steepest way up within 14 m
+      let up = 0, ua = 0;
+      for (let a = 0; a < 16; a++) { const aa = a / 16 * Math.PI * 2, rise = H(s + Math.cos(aa) * 12, z + Math.sin(aa) * 12) - H(s, z); if (rise > up) { up = rise; ua = aa; } }
+      const benchAbove = H(s, z) > site.h + 12;
+      if (up > 9) { if (tryHouse(s, z, ua + Math.PI + (r() - 0.5) * 0.2, 1.2, true)) placed++; }
+      else if (benchAbove && Math.hypot(gs, gz) < 0.25 && r() < 0.5) { if (tryHouse(s, z, Math.atan2(-gz, -gs) + (r() - 0.5) * 0.6, 1.2)) placed++; }
+    }
   }
 
   // ---- lanterns: at the green and now and then along the lanes ----

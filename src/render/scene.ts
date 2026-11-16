@@ -5,7 +5,7 @@ import {
   Fn, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
   normalize, dot, length, abs, select, min, exp, transformNormalToView, wgslFn, wgsl, pass, screenUV, getViewPosition,
   cameraPosition, positionWorldDirection, reflectVector, normalWorld as normalWorldGeo,
-  mx_noise_float, smoothstep, fract, pow, int, instanceIndex, instancedArray, renderOutput, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray, mx_atan2,
+  mx_noise_float, smoothstep, fract, pow, int, instanceIndex, instancedArray, renderOutput, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray, mx_atan2, cross,
 } from 'three/tsl';
 import { ambient, lampLight, LAMPS } from './light.ts';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -25,6 +25,7 @@ import { fbm, hash as ihash } from '../ring/noise.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { COMMON, SKY, ATMO } from './skyWgsl.ts';
 import { shoreField } from '../ring/shore.ts';
+import { createFalls } from './falls.ts';
 import { loadGround, L } from './ground.ts';
 import { forestMap, createTrees, forestSampler, FX, FZ, standTint } from './trees.ts';
 import { createRocks } from './rocks.ts';
@@ -378,7 +379,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const nMacro = normalize(vec3(gx.negate(), 1, gz.negate()));
     const sideW = smoothstep(0.55, 0.85, float(1).sub(abs(nMacro.y)));
     const useZH = abs(nMacro.x).greaterThan(abs(nMacro.z));
-    const band = sin(h.mul(0.9).add(n2.mul(6))).mul(0.12).add(1);
+    // colour bands of the strata, a few metres to tens of metres thick (the photograph carries the fine bedding)
+    const band = sin(h.mul(0.21).add(n1.mul(1.5))).mul(0.09).add(sin(h.mul(0.57).add(n2.mul(1.2))).mul(0.05)).add(1);
     const ON = 0.01;
     const VG = villageAt(s, z);
     const albedo = Fn(() => {
@@ -395,7 +397,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       // wildflower drifts as colour where single flowers are no longer drawn
       const ffT = flowerField(pN, cold, arid, wet, dq);
       alb.assign(mix(alb, pick(ffT.sp, FLOWER_PETAL).mul(0.55), ffT.dens.mul(smoothstep(14.0, 34.0, dist)).mul(smoothstep(450.0, 120.0, dist)).mul(select(ffT.sp.equal(0).or(ffT.sp.equal(5)), float(0.08), float(0.16)))));
-      If(dryW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.34, 0.28, 0.20).mul(detail(col1(L.dry, pN, dq, 4.0), 1.1)), dryW)); });
+      If(dryW.greaterThan(ON), () => { alb.assign(mix(alb, mix(vec3(0.34, 0.28, 0.20), vec3(0.42, 0.22, 0.12).mul(n2.mul(0.12).add(1)), terr).mul(detail(col1(L.dry, pN, dq, 4.0), 1.1)), dryW)); });   // canyon country: red sand
       If(woodW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.055, 0.05, 0.028).mul(detail(col1(L.forest, pN, dq, 3.0), 1.2)), woodW)); });
       // the canopy seen from beyond the trees: crowns in two sizes, darker conifers in the cold
       const cw = smoothstep(570.0, 690.0, stripDist(s, z)).mul(smoothstep(0.08, 0.5, pk.g));   // the forest lookup the ground already made
@@ -408,7 +410,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       If(gravelW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.24, 0.14, 0.09).mul(detail(col1(L.gravel, pN, dq, 2.5), 1.2)), gravelW)); });
       If(rockW.greaterThan(ON), () => {
         // top projection blended with the dominant side projection (two samples, not three)
-        const side = select(useZH, col1(L.rock, qZH, dZH, 8.0), col1(L.rock, qSH, dSH, 8.0));
+        const side = select(useZH, col1(L.rock, qZH, dZH, 8.0), col1(L.rock, qSH, dSH, 8.0)).toVar();
+        // canyon walls: bedded sandstone, its layers level along the cliff
+        If(terr.greaterThan(ON), () => { side.assign(mix(side, select(useZH, col1(L.strata, qZH, dZH, 11.0), col1(L.strata, qSH, dSH, 11.0)), terr)); });
         const raw = mix(col1(L.rock, pN, dq, 8.0), side, sideW);
         const cRock = mix(vec3(0.17, 0.165, 0.155), vec3(0.34, 0.17, 0.09).mul(band), max(arid.sub(0.3).mul(1.4), terr).clamp(0, 1)).mul(detail(raw, 1.4));
         alb.assign(mix(alb, cRock, rockW));
@@ -453,7 +457,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         If(woodW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.forest, pN, dq, 3.0), woodW)); });
         If(gravelW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.gravel, pN, dq, 2.5), gravelW)); });
         If(rockW.greaterThan(ON), () => {
-          const side = select(useZH, nrm1(L.rock, qZH, dZH, 8.0), nrm1(L.rock, qSH, dSH, 8.0));
+          const side = select(useZH, nrm1(L.rock, qZH, dZH, 8.0), nrm1(L.rock, qSH, dSH, 8.0)).toVar();
+          If(terr.greaterThan(ON), () => { side.assign(mix(side, select(useZH, nrm1(L.strata, qZH, dZH, 11.0), nrm1(L.strata, qSH, dSH, 11.0)), terr)); });
           nd.assign(mix(nd, mix(nrm1(L.rock, pN, dq, 8.0), side, sideW), rockW));
         });
         If(shoreW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.sand, pN, dq, 3.0), shoreW)); });
@@ -837,7 +842,14 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const foamN = mx_noise_float(pN.mul(0.8).add(vec2(t.mul(0.13), t.mul(-0.09)))).mul(0.5).add(mx_noise_float(pN.mul(2.7).sub(vec2(t.mul(0.3), 0))).mul(0.3));
     const foam = smoothstep(mix(float(0.12), float(0.32), seaW), float(0.0), depth.add(lap)).mul(smoothstep(-0.35, 0.25, foamN)).mul(smoothstep(250.0, 40.0, wDist))
       .add(streaks.mul(smoothstep(150.0, 30.0, wDist)).mul(smoothstep(0.9, 1.5, flowSpeed)).mul(0.3));
-    waterMat.colorNode = mix(body, vec3(0.75, 0.78, 0.78), foam.clamp(0, 1));
+    // water running down a steep chute (a slot canyon's bed, a cascade) is white: ropes pouring
+    // down, the height being the coordinate along the fall
+    const pWc = positionWorld, upDot = abs(dot(normalize(cross(dFdx(pWc), dFdy(pWc))), fr.up));
+    const steepW = float(1).sub(smoothstep(0.72, 0.92, upDot)).mul(allWet);   // (at the shore the edge triangles slope too)
+    const acrossC = s.add(z).mul(0.7);
+    const rope = mx_noise_float(vec2(acrossC.mul(0.5), vW.y.mul(0.08).add(t.mul(1.8)))).mul(0.6).add(mx_noise_float(vec2(acrossC.mul(1.6), vW.y.mul(0.22).add(t.mul(3.3)))).mul(0.4));
+    const chute = steepW.mul(smoothstep(-0.4, 0.4, rope).mul(0.45).add(0.5));
+    waterMat.colorNode = mix(body, vec3(0.75, 0.78, 0.78), max(foam, chute).clamp(0, 1));
     waterMat.roughnessNode = mix(float(0.13), float(0.3), smoothstep(80.0, 1500.0, length(positionWorld.sub(cameraPosition)))); waterMat.metalnessNode = float(0);   // a softer sun glint
     // reflection of the sky (and the arch, through its air) with Fresnel
     const vdir = normalize(positionWorld.sub(cameraPosition));
@@ -850,9 +862,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // up as it deepens; the reflection stays at grazing angles, the foam is opaque
     waterMat.transparent = true;
     waterMat.side = THREE.DoubleSide;   // the surface seen from below
-    waterMat.opacityNode = max(max(float(1).sub(exp(depth.mul(-1.1))).mul(0.95), fres.mul(1.3)), foam).clamp(0.0, 0.97);
+    // where a river drops over a cliff the height map stands its surface up into a sheet hanging
+    // off the rock; the fall is drawn by falls.ts instead, so a steep surface is not drawn here
+    const level = smoothstep(0.35, 0.6, upDot);
+    waterMat.opacityNode = mix(max(max(float(1).sub(exp(depth.mul(-1.1))).mul(0.95), fres.mul(1.3)), foam), chute, steepW).clamp(0.0, 0.97).mul(level);
   }
   const water = new THREE.Mesh(wGeom, waterMat);
+  createFalls(scene, world, { bend, frame, uTime });
   water.frustumCulled = false; water.receiveShadow = true;
   scene.add(water);
 

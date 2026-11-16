@@ -63,7 +63,7 @@ Under discussion with the owner (2026-11-13). Settled so far:
 - **Residents shallow first, deeper later**: talk, trade and requests first; later they react to what the player builds (farming land the player irrigated, building along a new cable line, moving into places the player made).
 - **The ring's own character must shape play**: gravity falls to zero at the axis; from anywhere you can see the whole world, which should be made playable; flying vehicles or mounts are needed (open: jetpack, glider, creatures).
 - **A real world and story**: the ring's history and lore are essential and large (owner, 2026-11-14: "the world and its lore matter very much").
-- **Combat is a real part of play** (owner, 2026-11-14): moderate, not a small share. The enemies are the dangerous creatures and wakened machines in `docs/WORLD.md` (gnarlbacks, mire-stalkers, Spindle eels, a machine's tenders).
+- **Combat is a real part of play** (owner, 2026-11-14): moderate, not a small share. The enemies are mostly the native creatures in `docs/WORLD.md` (gnarlbacks, mire-stalkers, Spindle eels; owner, 2026-11-16), wakened machines and their tenders only now and then.
 - **Story with a main line** (owner, 2026-11-14): part of the guidance the player may ignore (requests, landmarks, side stories), part the player is meant to follow (the main story). The details are Claude's to design.
 - **Scarce at first, gathered in the wild** (owner, 2026-11-14): early on the player has little; plants and places yield things to collect, as in Genshin (fruit from bushes and trees, mushrooms, herbs, salvage from machines).
 
@@ -83,7 +83,7 @@ Each region's town lives differently because of the ring: sky-watchers who read 
 
 ### Never stranded
 
-From anywhere, something worth reaching lies within a minute or two: an outpost (teleport anchor, supply and save point, about every 600-800 m), a hut, a ruin, a piece of the ring's machinery, a puzzle. Landmark megastructures are always in sight to steer by.
+From anywhere, something worth reaching lies within a minute or two: an outpost (teleport anchor, supply and save point, about every 600-800 m; also where the player turns collected light into flight stamina through the builders' station, proposed 2026-11-16), a hut, a ruin, a piece of the ring's machinery, a puzzle. Landmark megastructures are always in sight to steer by.
 
 ### Progression and guidance
 

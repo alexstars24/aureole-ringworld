@@ -12,7 +12,9 @@ const log = (...a: unknown[]) => console.log(((Date.now() - t0) / 1000).toFixed(
 const N = NX * NZ;
 const idx = (x: number, y: number) => y * NX + (((x % NX) + NX) % NX);
 
-import { mulberry, fbm, ridged, ss } from '../../src/ring/noise.ts';
+import { mulberry, fbm, ridged, ss, gnoise } from '../../src/ring/noise.ts';
+/** |gradient noise| on lines about 600 m apart: near zero along winding lines (slot canyons). */
+const gnoiseAbs = (s: number, z: number) => Math.abs(gnoise(s / CIRC * 50, z / CIRC * 50, 50, 217));
 
 // ---------- 1. landscape evolution on a coarse grid: uplift against river incision ----------
 // Stream-power law dh/dt = U - K sqrt(A) S, solved implicitly along the drainage tree
@@ -115,7 +117,7 @@ function shapeSea() {
       const relief = Math.min(1, Math.abs(cat(ix + 1, iy) - cat(ix, iy)) / 8 + Math.abs(cat(ix, iy + 1) - cat(ix, iy)) / 8);
       h += (1.5 + 10 * relief) * fbm(s, z, 600, 4, 81) + 3 * relief * ridged(s, z, 1500, 3, 83);
       // canyon country: mesas
-      if (R.terrace > 0.01 && h > 15) { const st = 24, q = h / st, fq = q - Math.floor(q); const tq = (Math.floor(q) + ss(0.7, 0.97, fq)) * st; h = h + (tq - h) * R.terrace * 0.85; }
+      if (R.terrace > 0.01 && R.mesa < 0.01 && h > 15) { const st = 24, q = h / st, fq = q - Math.floor(q); const tq = (Math.floor(q) + ss(0.7, 0.97, fq)) * st; h = h + (tq - h) * R.terrace * 0.85; }
       H[y * NX + x] = h;
     }
   }
@@ -228,6 +230,55 @@ function shapeSea() {
   log('thermal, sea shaped');
 }
 
+// ---------- 3b. canyon country: cliffed mesas, buttes and slot canyons ----------
+// Shaped after erosion and thermal relaxation, which would round any cliff off. The eroded
+// height E is remapped monotonically into strata: each band of E becomes a talus slope, a near
+// vertical cliff and a flat cap rock, with the relief amplified. Monotone in E, so the drainage
+// the erosion carved survives: valleys stay valleys and lead out between the mesas. Cliffs follow
+// E's contours, so mesas wind along the old valleys like real dissected plateaus.
+{
+  const S_E = 44, S_H = 88, STEPS = 3;          // band of E (m) -> height of one stratum (m)
+  const F0 = 0.45, F1 = 0.5, TAL = 0.22, CAP = 0.95;
+  const profile = (f: number) => {               // one stratum, f in [0, 1)
+    if (f < F0) return TAL * Math.pow(f / F0, 1.8);               // talus, steepening to the cliff foot
+    if (f < F1) return TAL + (CAP - TAL) * (f - F0) / (F1 - F0);  // the cliff
+    return CAP + (1 - CAP) * (f - F1) / (1 - F1);                 // cap rock, nearly flat
+  };
+  // a slot canyon's floor: from the cliff foot it climbs back up through the cap to its far end,
+  // so it is deepest where it opens onto the stratum below and drains (monotone in E as well);
+  // a walkable way up onto the mesa
+  const slotFloor = (f: number) => TAL + (CAP - TAL) * Math.pow(Math.max(0, f - F0) / (1 - F0), 1.4);
+  let n = 0, eMin = 1e9, eMax = -1e9, eSum = 0, hMax = -1e9;
+  for (let y = 0; y < NZ; y++) for (let x = 0; x < NX; x++) {
+    const i = y * NX + x, s = (x + 0.5) * DX, z = -HW + (y + 0.5) * DX;
+    const w = regionAt(s + 420 * fbm(s, z, 24, 3, 7)).mesa;
+    if (w < 0.01 || SEA_F[i]) continue;
+    const E = H[i];
+    // strata tilt and warp a little, so cliff bands are not one altitude across the region
+    const base = 55 + 18 * fbm(s, z, 10, 2, 201);
+    const q = (E - base) / S_E;
+    let g = E;
+    if (q > 0) {
+      const k = Math.floor(q), f = q - k;
+      // above the top stratum the lift fades out over 400 m (slowly enough to stay monotone), so
+      // mountains at the region's edge keep their own height
+      if (k >= STEPS) { const top = base + STEPS * S_E; g = E + STEPS * (S_H - S_E) * (1 - ss(top, top + 400, E)); }
+      else {
+        g = base + S_H * (k + profile(f));
+        const nl = gnoiseAbs(s, z), wid = 0.02 + 0.014 * (0.5 + 0.5 * fbm(s, z, 140, 2, 211));
+        const on = ss(-0.1, 0.25, fbm(s, z, 30, 2, 213));
+        if (f > F0 && nl < wid * 1.6 && on > 0) {
+          const t = (1 - ss(wid * 0.7, wid * 1.6, nl)) * on;
+          g = g + (base + S_H * (k + slotFloor(f)) - g) * t;
+        }
+      }
+    }
+    H[i] = E + (g - E) * w;
+    n++; eMin = Math.min(eMin, E); eMax = Math.max(eMax, E); eSum += E; hMax = Math.max(hMax, H[i]);
+  }
+  log(`canyon country: ${n} cells, E ${eMin.toFixed(0)}..${eMax.toFixed(0)} mean ${(eSum / n).toFixed(0)}, new max ${hMax.toFixed(0)}`);
+}
+
 // ---------- 4. priority-flood: lakes and the drainage tree ----------
 const FILL = new Float32Array(N), RCV = new Int32Array(N).fill(-1), ORDER = new Int32Array(N), CUT = new Uint8Array(N);
 {
@@ -254,7 +305,8 @@ const FILL = new Float32Array(N), RCV = new Int32Array(N).fill(-1), ORDER = new 
         // j lies in a depression. Breach (cut the outlet down) when the cut is shallow
         // enough for the region; otherwise fill it and let it become a lake.
         const R = regionAt((x + ox + 0.5) * DX);
-        const maxCut = R.basins > 0.5 ? 0 : (R.cold > 0.5 ? 4 : 12);
+        // canyon country drains its hollows through slot canyons cut into the rock (section 5)
+        const maxCut = R.mesa > 0.5 ? 300 : R.basins > 0.5 ? 0 : (R.cold > 0.5 ? 4 : 12);
         if (FILL[i] - H[j] <= maxCut) {
           FILL[j] = H[j];
           let p = i, lvl = H[j] - 1e-3;
@@ -274,13 +326,15 @@ for (let k = N - 1; k >= 0; k--) { const i = ORDER[k]; if (RCV[i] >= 0) ACC[RCV[
 const W = new Float32Array(N);          // water surface; below ground where dry
 const LAKE_MIN = 0.6;
 {
-  // cut outlets become gorges with walls no steeper than about 35 degrees
-  const wall = 0.7 * DX; let cut = 0;
+  // cut outlets become gorges with walls no steeper than about 35 degrees; in canyon country
+  // they are slot canyons, narrow with near-vertical walls
+  let cut = 0;
   const Z = Float32Array.from(H);
   for (let i = 0; i < N; i++) {
     if (!CUT[i] || FILL[i] >= H[i] - 0.2) continue;
     cut++;
-    const x = i % NX, y = (i / NX) | 0, depth = H[i] - FILL[i], r = Math.min(10, Math.ceil(depth / wall));
+    const x = i % NX, y = (i / NX) | 0, depth = H[i] - FILL[i];
+    const wall = (0.7 + 4 * regionAt((x + 0.5) * DX).mesa) * DX, r = Math.min(10, Math.ceil(depth / wall) + 1);
     for (let oy = -r; oy <= r; oy++) for (let ox = -r; ox <= r; ox++) {
       const yy = y + oy; if (yy < 0 || yy >= NZ) continue;
       const j = idx(x + ox, yy), lim = FILL[i] + Math.hypot(ox, oy) * wall;
@@ -316,7 +370,16 @@ const LAKE_MIN = 0.6;
     }
   }
   for (let i = 0; i < N; i++) { if (carve[i] > 0) H[i] -= carve[i]; if (wl[i] > -1e8 && wl[i] > H[i] + 0.05 && wl[i] > W[i]) W[i] = wl[i]; }
-  log('rivers: cells on a stream', rivers);
+  // no stream surface on a cliff face: the river stops at the lip and goes on in the pool below
+  // (the game hangs a waterfall between them); a height map cannot hold a falling sheet
+  let falls = 0;
+  for (let y = 1; y < NZ - 1; y++) for (let x = 0; x < NX; x++) {
+    const i = y * NX + x; if (wl[i] < -1e8 || W[i] <= H[i]) continue;
+    let drop = 0;
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) drop = Math.max(drop, Math.abs(H[idx(x + ox, y + oy)] - H[i]));
+    if (drop > 1.6 * DX && FILL[i] - H[i] < LAKE_MIN) { W[i] = H[i] - 3; falls++; }
+  }
+  log('rivers: cells on a stream', rivers, 'dried on cliff faces', falls);
 }
 
 // ---------- 5b. town sites: chosen from the terrain to suit each culture, then levelled ----------
@@ -346,7 +409,7 @@ const SITES: TownSite[] = [];
         case 'lake': sc += (near(i, 100, j => wet(j) && H[j] > 0 && ACC[j] < 4e4) ? 30 : -80); break;
         case 'marsh': sc += (near(i, 140, j => wet(j)) ? 20 : -40) - Math.abs(h - 2.5) * 3; break;
         case 'meadow': sc += -Math.abs(h - 260) * 0.08 - (sl > 0.12 ? 30 : 0); break;
-        case 'cliff': sc += (near(i, 90, j => slopeAt(j) > 0.8) ? 25 : -40); break;
+        case 'cliff': sc += (near(i, T.radius * 0.45, j => slopeAt(j) > 1.5 && H[j] > h + 30) ? 45 : -40) + (near(i, T.radius * 0.9, j => H[j] > h + 100) ? 15 : 0); break;   // at the foot of stepped cliffs
         case 'forest': sc += -Math.abs(h - 70) * 0.05; break;
         case 'machine': sc += -Math.abs(h - 50) * 0.05; break;
       }
@@ -356,14 +419,16 @@ const SITES: TownSite[] = [];
     // level the plot: the weighted mean height of its core, blended out to the edge
     let sum = 0, wsum = 0;
     const rc = Math.ceil(r / DX);
-    for (let oy = -rc; oy <= rc; oy++) for (let ox = -rc; ox <= rc; ox++) { const yy = y + oy; if (yy < 0 || yy >= NZ) continue; const d = Math.hypot(ox, oy) * DX; if (d > r * 0.6) continue; const j = idx(x + ox, yy); if (wet(j)) continue; sum += H[j]; wsum++; }
+    for (let oy = -rc; oy <= rc; oy++) for (let ox = -rc; ox <= rc; ox++) { const yy = y + oy; if (yy < 0 || yy >= NZ) continue; const d = Math.hypot(ox, oy) * DX; if (d > r * (T.kind === 'cliff' ? 0.2 : 0.6)) continue; const j = idx(x + ox, yy); if (wet(j)) continue; sum += H[j]; wsum++; }
     const level = Math.max(1.5, sum / Math.max(1, wsum));
+    // a canyon town climbs the cliffs on several levels: only its square at the foot is levelled
+    const lr = T.kind === 'cliff' ? 0.3 : 1;
     for (let oy = -Math.ceil(rc * 1.4); oy <= Math.ceil(rc * 1.4); oy++) for (let ox = -Math.ceil(rc * 1.4); ox <= Math.ceil(rc * 1.4); ox++) {
       const yy = y + oy; if (yy < 0 || yy >= NZ) continue;
       const d = Math.hypot(ox, oy) * DX, j = idx(x + ox, yy);
       const wasWet = wet(j);
       if (wasWet && d > r * 0.5) continue;                  // the shore and the lake stay as they are
-      const t = 1 - ss(r * 0.75, r * 1.4, d);
+      const t = 1 - ss(r * 0.75 * lr, r * 1.4 * lr, d);
       H[j] = H[j] + (level - H[j]) * t * (wasWet ? 0.5 : 1);
       // dry ground stays dry (its hidden water level follows the new surface); levelled lake bed dries
       if (!wasWet || (H[j] > W[j] - 0.2 && t > 0.9)) W[j] = H[j] - 3;

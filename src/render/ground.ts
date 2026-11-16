@@ -5,8 +5,8 @@ import * as THREE from 'three/webgpu';
 const urls = import.meta.glob('../assets/ground/*.jpg', { query: '?inline', import: 'default', eager: true }) as Record<string, string>;
 
 /** Layer order used by the terrain shader. */
-export const GROUND = ['grass_ground', 'forest_leaves_02', 'rock_face', 'coast_sand_01', 'snow_02', 'terrain_red_01', 'dry_ground_01'] as const;
-export const L = { grass: 0, forest: 1, rock: 2, sand: 3, snow: 4, gravel: 5, dry: 6 } as const;
+export const GROUND = ['grass_ground', 'forest_leaves_02', 'rock_face', 'coast_sand_01', 'snow_02', 'terrain_red_01', 'dry_ground_01', 'cliff_side'] as const;
+export const L = { grass: 0, forest: 1, rock: 2, sand: 3, snow: 4, gravel: 5, dry: 6, strata: 7 } as const;
 
 async function decode(url: string, size: number) {
   const bmp = await createImageBitmap(await (await fetch(url)).blob(), { resizeWidth: size, resizeHeight: size, colorSpaceConversion: 'none' });

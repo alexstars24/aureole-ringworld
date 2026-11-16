@@ -13,6 +13,10 @@ export const VANTAGES = [
   ['harbour-night', `d.setView(2400, -120, 18, 180, 8); d.setSky(d.skyFor(2400, Math.PI));`],
   ['erebus-through-the-gap', `d.setView(3750, -600, 40, 0, 0); d.setSky(d.skyFor(3750, -1.3)); d.lookAtSun();`],
   ['red-canyon', `d.setView(16625, -300, 120, 60, -12); d.setSky(d.skyFor(16625, 0.6));`],
+  ['canyon-air-400m', `d.setView(15700, -900, 400, 40, -24); d.setSky(d.skyFor(15700, 0.7));`],
+  ['village-ochre-steps', `d.setView(17150, -560, 30, 180, -6); d.setSky(d.skyFor(16930, 0.5));`],
+  ['ochre-steps-cliff-eye', `d.setView(16960, -700, 8, 250, 8); d.setSky(d.skyFor(16930, 0.5));`],
+  ['canyon-floor-eye', `d.setView(16900, 300, 1.7, 80, 6); d.setSky(d.skyFor(16900, 0.4));`],
   ['village-wending', `d.setView(6030, -40, 30, 25, -14); d.setSky(d.skyFor(6030, 0.5));`],
   ['village-green-eye', `d.setView(6172, 40, 1.7, 22, -3); d.setSky(d.skyFor(6160, 0.35));`],
   ['villagers-close', `d.setSky(d.skyFor(6186, 0.3)); d.renderShot && 0; const W = (s, h, z) => [(R - h) * Math.sin(s / R), -(R - h) * Math.cos(s / R), z];
