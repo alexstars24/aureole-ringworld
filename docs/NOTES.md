@@ -2,6 +2,16 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-16 · Meadows that vary with the land
+
+- The meadow colour (ground and blades alike) now follows four real causes instead of noise:
+  - The lie of the land, now sensitive to metre-scale swells, so gentle country varies too: knolls and upper slopes tawny and lit, swales and hollows greener and in shade.
+  - Aspect: the light always comes in from +z (the sun's tilt), so faces turned that way bake dry and warm and the others stay cool green, like south and north faces.
+  - Ground water: lush within tens of metres of a lake or river (the shore field), drier far from any.
+  - Height: the turf thins to grey-green and heath above about 200 m.
+- Found with a false-colour view of the inputs: the signals were strong in hills, but the first strengths were too timid to see. Bare soil stays tied to steep exposed ground and does not follow the swells.
+- One more texture sample per ground pixel and per blade. Frame rate not measured for this step.
+
 ## 2026-11-16 · The painted look gone from the ground, all round the ring
 
 - Found by switching parts off one at a time in views from 20 to 60 m up. The grass photograph, the meadow tint and the grass blades were not the cause. Four things were:
