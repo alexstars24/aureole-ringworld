@@ -341,6 +341,16 @@ export interface TreeCtx {
 }
 
 const MAXT = 24000;
+/** Colour of a stand of trees at strip (s, z): k how strongly it shows (conifers less) */
+export function standTint(s: any, z: any, k: number) {
+  const q = vec2(s, z);
+  const a = mx_noise_float(q.div(170)).mul(0.5).add(0.5), b = mx_noise_float(q.div(260).add(vec2(41, 17))).mul(0.5).add(0.5);
+  const fresh = smoothstep(0.62, 0.78, a), dark = smoothstep(0.38, 0.22, a), copper = smoothstep(0.72, 0.84, b).mul(float(1).sub(fresh));
+  let t: any = mix(vec3(1), vec3(1.3, 1.22, 0.62), fresh.mul(0.8));
+  t = mix(t, vec3(0.72, 0.82, 0.92), dark.mul(0.7));
+  t = mix(t, vec3(2.0, 0.95, 0.5), copper.mul(0.75));
+  return mix(vec3(1), t, k);
+}
 export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: TreeCtx) {
   const fol = foliageTextures();
   const kinds = [conifer(11, 1), conifer(37, 1), conifer(11, 0), broadleaf(23, 1), broadleaf(71, 1), broadleaf(23, 0), bush(5, 1), bush(43, 1, true), bush(5, 0)].map((geo, kind) => {
@@ -365,7 +375,12 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
     m.normalNode = transformNormalToView(varying(nW, 'vNTr' + kind));
     const vc = attribute('vcol', 'vec3');
-    const tint = mix(vec3(0.85, 1.0, 0.8), vec3(1.2, 1.1, 0.85), tj.z);
+    const tint0 = mix(vec3(0.85, 1.0, 0.8), vec3(1.2, 1.1, 0.85), tj.z);
+    // stands of a kind grow together: across a hundred metres or so the broadleaf crowns turn
+    // fresh yellow-green, dark and bluish, or the copper of beeches; conifers stay darker
+    // (per tree, but only from where it stands: the same in every vertex)
+    const standT = (varying as any)(standTint(ti.x, ti.y, kind < 3 ? 0.4 : 1), 'vStand' + kind);
+    const tint = tint0.mul(standT);
     const col = varying(vc.mul(tint), 'vColTr' + kind);
     // leaf-scale shading noise so crowns are not smooth blobs up close
     const leafN = (varying as any)(mx_noise_float(vec2(ti.x, ti.y).add(vec2(p.x.add(p.y), p.z.add(p.y)).mul(ti.w).mul(2.6))).mul(0.4).add(0.95), 'vLeafN' + kind)

@@ -26,7 +26,7 @@ import { sampleField, type WorldData } from '../ring/data.ts';
 import { COMMON, SKY, ATMO } from './skyWgsl.ts';
 import { shoreField } from '../ring/shore.ts';
 import { loadGround, L } from './ground.ts';
-import { forestMap, createTrees, forestSampler, FX, FZ } from './trees.ts';
+import { forestMap, createTrees, forestSampler, FX, FZ, standTint } from './trees.ts';
 import { createRocks } from './rocks.ts';
 import { layoutVillages, villageAllows, villageMaskAt, MASK } from '../ring/villages.ts';
 import { createVillages } from './villages.ts';
@@ -205,6 +205,22 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   // ---- strip helpers in TSL ----
   const stripUV = (s: any, z: any) => vec2(s.div(CIRC), z.add(HW).div(2 * HW));
+  /** Meadow types across hundreds of metres, as colour on the grass (ground and blades alike):
+   *  ripe golden grass where it is drier, purple-brown heather in the cool uplands, deep green
+   *  where water gathers; elsewhere the plain summer green. */
+  const meadowTint = (s: any, z: any, arid: any, cold: any, wet: any) => {
+    const q = vec2(s, z);
+    const m1 = texture(noiseTex, q.div(1700).add(0.31)).level(float(0)).r, m2 = texture(noiseTex, q.div(3900).add(0.77)).level(float(0)).g;
+    const m3 = texture(noiseTex, q.div(800).add(0.53)).level(float(0)).b;
+    const gold = smoothstep(0.6, 0.72, m1.add(arid.mul(0.2)).sub(wet.mul(0.3)));
+    const heath = smoothstep(0.56, 0.68, m2.add(cold.mul(0.25)).sub(arid.mul(0.2))).mul(float(1).sub(gold));
+    const lush = smoothstep(0.5, 0.66, wet.mul(0.5).add(m3.mul(0.7)).sub(arid.mul(0.3))).mul(float(1).sub(gold)).mul(float(1).sub(heath));
+    const sage = smoothstep(0.62, 0.72, float(1).sub(m3).add(cold.mul(0.1))).mul(float(1).sub(gold)).mul(float(1).sub(lush));
+    let t: any = mix(vec3(1), vec3(1.3, 1.08, 0.72), gold.mul(0.7));          // tawny, dry
+    t = mix(t, vec3(1.0, 0.68, 0.8), heath.mul(0.7));                           // heather
+    t = mix(t, vec3(0.7, 1.0, 0.78), lush.mul(0.6));                            // deep green
+    return mix(t, vec3(0.92, 1.0, 1.02), sage.mul(0.5));                        // grey-green
+  };
   /** Shore character at a strip point of height h: beach (sand), bank (dark wet earth and mud,
    *  along rivers and where no beach forms) and the wet band at the waterline; above is the
    *  height over the nearest water surface (negative under water), d the distance to the line.
@@ -372,6 +388,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const tuft = (k: number, off: number) => texture(noiseTex, pN.div(k).add(off)).grad(dq.xy.div(k), dq.zw.div(k));
       const hue = smoothstep(0.3, 0.7, tuft(26, 0.11).g), clumpN = tuft(7.5, 0.71).b;
       grassAlb.assign(grassAlb.mul(mix(vec3(1.2, 1.05, 0.74), vec3(0.84, 1.05, 0.84), hue)).mul(clumpN.mul(0.5).add(0.75)));
+      grassAlb.assign(grassAlb.mul(meadowTint(s, z, arid, cold, wet)));
       const g0 = col1(L.grass, pN, dq, 4.0).toVar();
       If(farFade.greaterThan(ON), () => { g0.assign(mix(g0, col1(L.grass, rot(pN).add(0.37), vec4(rot(dq.xy), rot(dq.zw)), 13.2), 0.38)); });
       const alb = grassAlb.mul(detail(g0, 1.3)).toVar();
@@ -384,7 +401,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const cw = smoothstep(570.0, 690.0, stripDist(s, z)).mul(smoothstep(0.08, 0.5, pk.g));   // the forest lookup the ground already made
       If(cw.greaterThan(ON), () => {
         const crownN = tuft(9, 0.37).r.mul(0.6).add(tuft(31, 0.61).g.mul(0.4));
-        const canopyCol = mix(vec3(0.045, 0.072, 0.022), vec3(0.022, 0.042, 0.026), smoothstep(0.2, 0.6, cold.add(h.div(400)))).mul(crownN.mul(0.9).add(0.55));
+        const conif = smoothstep(0.2, 0.6, cold.add(h.div(400)));
+        const canopyCol = mix(vec3(0.045, 0.072, 0.022), vec3(0.022, 0.042, 0.026), conif).mul(crownN.mul(0.9).add(0.55)).mul(standTint(s, z, 1).mul(float(1).sub(conif.mul(0.6))).add(conif.mul(0.6)));
         alb.assign(mix(alb, canopyCol, cw));
       });
       If(gravelW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.24, 0.14, 0.09).mul(detail(col1(L.gravel, pN, dq, 2.5), 1.2)), gravelW)); });
@@ -552,7 +570,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       let baseCol: any = select(wheat, vec3(0.34, 0.26, 0.09), select(greens, vec3(0.05, 0.10, 0.025), mix(mix(vec3(0.07, 0.11, 0.03), vec3(0.035, 0.085, 0.02), wetG), vec3(0.22, 0.18, 0.08), rgG.r.mul(0.8))));
       // the ground's dry and lush patches (terrain albedo) carry into the blades
       const hueG = smoothstep(0.3, 0.7, texture(noiseTex, vec2(gS, gZ).div(26).add(0.11)).level(float(0)).g);
-      baseCol = baseCol.mul(select(wheat.or(greens), vec3(1), mix(vec3(1.2, 1.05, 0.74), vec3(0.84, 1.05, 0.84), hueG))).mul(float(0.85).add(r3.mul(0.3)));
+      baseCol = baseCol.mul(select(wheat.or(greens), vec3(1), mix(vec3(1.2, 1.05, 0.74), vec3(0.84, 1.05, 0.84), hueG).mul(meadowTint(gS, gZ, rgG.r, rgG.g, wetG)))).mul(float(0.85).add(r3.mul(0.3)));
       const dayG = shadowFn({ P: bend(gS, hG.add(1), gZ), L: uSun });
       gA.element(instanceIndex).assign(vec4(hG, height, width, dayG));
       gB.element(instanceIndex).assign(vec4(baseCol, r2));
