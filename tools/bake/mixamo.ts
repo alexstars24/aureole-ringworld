@@ -1,7 +1,7 @@
 // Bake the Mixamo motion-capture clips the player uses (see ASSETS.md) into one small GLB:
 // Blender merges the FBX files (tools/bake/mixamo.py); here the hips are kept in place across the
 // ground (the game moves the body; only the bob up and down stays, and not even that for the
-// flying clip, which climbs), scale and other translation tracks go, keyframes that interpolation
+// flying clip, which climbs, or the jump, whose leap the game's physics makes), scale and other translation tracks go, keyframes that interpolation
 // reproduces are dropped, and rotations are stored as 16-bit integers.
 // Run: node tools/bake/mixamo.ts <dir of Name.fbx>
 import fs from 'node:fs';
@@ -17,7 +17,7 @@ const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mx-')), 'raw.glb');
 execFileSync('/Applications/Blender.app/Contents/MacOS/Blender', ['-b', '--python', 'tools/bake/mixamo.py', '--', src, tmp], { stdio: 'ignore' });
 const io = new NodeIO();
 const doc = await io.read(tmp);
-const HIPS = 'mixamorig:Hips', NO_BOB = ['Fly'];
+const HIPS = 'mixamorig:Hips', NO_BOB = ['Fly', 'Jump'];   // (the jump clip leaps a metre: the game's physics lifts the body)
 for (const a of doc.getRoot().listAnimations()) for (const ch of a.listChannels()) {
   const bone = ch.getTargetNode()?.getName() ?? '', p = ch.getTargetPath();
   if (p === 'scale' || (p === 'translation' && bone !== HIPS)) { ch.getSampler()?.dispose(); ch.dispose(); continue; }

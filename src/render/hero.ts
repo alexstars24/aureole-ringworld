@@ -232,6 +232,36 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
   // the clips' rest pose (a T-pose: arms out) is the glide pose for the arms
   const armBones = ['LeftShoulder', 'LeftArm', 'LeftForeArm', 'RightShoulder', 'RightArm', 'RightForeArm'].map(n => src.getObjectByName(mx(n))!);
   const restQ = armBones.map(b => b.quaternion.clone());
+  // Toning down: the mocap is athletic (runs pump the arms wide and lean far forward, the jump is a
+  // one-metre leap with flung arms). Each clip's arm swing is pulled toward its own average pose,
+  // the spine toward standing, and a jump is mostly the stride it left the ground in.
+  const SRC = new Map<string, THREE.Object3D>(); src.traverse(o => SRC.set(o.name, o));
+  const meanPose = (clip: THREE.AnimationClip) => {
+    const m = new Map<THREE.Object3D, THREE.Quaternion>(), r = new THREE.Quaternion();
+    for (const tr of clip.tracks) {
+      const [bn, prop] = tr.name.split('.'); const o = SRC.get(bn);
+      if (!o || prop !== 'quaternion') continue;
+      const it = (tr as any).createInterpolant(new Float32Array(4)), acc = new THREE.Quaternion(0, 0, 0, 0);
+      for (let i = 0; i < 24; i++) {
+        r.fromArray(it.evaluate(clip.duration * i / 24));
+        const sgn = acc.dot(r) < 0 ? -1 : 1;
+        acc.set(acc.x + r.x * sgn, acc.y + r.y * sgn, acc.z + r.z * sgn, acc.w + r.w * sgn);
+      }
+      m.set(o, acc.normalize());
+    }
+    return m;
+  };
+  const means = new Map([...clips].map(([n, c]) => [n, meanPose(c)]));
+  const ARMS = ['Shoulder', 'Arm', 'ForeArm', 'Hand'].flatMap(n => [SRC.get(mx('Left' + n))!, SRC.get(mx('Right' + n))!]);
+  const SPINE = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head'].map(n => SRC.get(mx(n))!);
+  // how far each clip's arms are pulled to their average, and its spine to standing
+  const TONE: Record<string, [number, number]> = { Walk: [0.15, 0], Run: [0.5, 0.4], Sprint: [0.4, 0.3], Jog: [0.3, 0.2] };
+  const armTo = new Map(ARMS.map(b => [b, b.quaternion.clone()]));
+  const stand = means.get('Idle')!;
+  const srcBones: THREE.Object3D[] = []; src.traverse(o => { if (o !== src && o.name.startsWith('mixamorig')) srcBones.push(o); });
+  const hipsS = SRC.get(mx('Hips'))!;
+  const snap = new Map(srcBones.map(b => [b, b.quaternion.clone()]));
+  let armK = 0, spineK = 0, jumpK = 0, airT = 0, jumped = false, hipsY0 = NaN;
 
   // ---- per frame ----
   const m4 = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
@@ -242,20 +272,47 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
       const sp = s.speed;
       // clip speeds (measured from the planted foot): walk 1.36 m/s, run 3.45, sprint 5.37; the
       // cadence follows the speed only so far before the foot is allowed to slide a little
+      // a jump: remember the stride it left the ground in
+      if (s.mode === 'air' && prevMode !== 'air') { jumped = s.vh > 0.5; airT = 0; for (const b of srcBones) snap.get(b)!.copy(b.quaternion); }
+      airT = s.mode === 'air' ? airT + dt : 0;
+      const was = current;
       if (s.mode === 'ground') {
         if (s.stagger > 0) play('Land', 0.1, true, 0.7);
-        else if (s.landed < 0.3 && prevMode !== 'ground' && prevMode !== 'climb') play('Land', 0.08, true, sp > 2 ? 1.8 : 1.3);
+        else if (s.landed < 0.3 && prevMode !== 'ground' && prevMode !== 'climb') {
+          // (the clip begins in the air: start where the feet touch)
+          const a = play('Land', 0.08, true, sp > 2 ? 1.6 : 1.2); if (was !== 'Land') a.time = 0.3;
+        }
         else if (sp < 0.3) play('Idle', 0.3);
-        else if (sp < 2.3) play('Walk', 0.25, false, Math.min(1.5, Math.max(0.7, sp / 1.36)));
-        else if (sp < 5.2) play('Run', 0.25, false, Math.min(1.3, Math.max(0.8, sp / 3.45)));
-        else play('Sprint', 0.2, false, Math.min(1.4, Math.max(0.9, sp / 5.37)));
-      } else if (s.mode === 'air') play(s.vh > 0.5 ? 'Jump' : 'Fall', 0.15, s.vh > 0.5, 1.5);
+        else if (sp < 2.3) play('Walk', 0.25, false, Math.min(1.4, Math.max(0.7, sp / 1.47)));
+        else if (sp < 5.2) play('Run', 0.25, false, Math.min(1.15, Math.max(0.8, sp / 3.32)));
+        else play('Sprint', 0.2, false, Math.min(1.15, Math.max(0.9, sp / 5.43)));
+      } else if (s.mode === 'air') {
+        // the clip's flight runs from toe-off (frame 3) to touch-down (frame 20): about the hop's 0.6 s
+        if (jumped && airT < 0.9) { const a = play('Jump', 0.08, true, 0.95); if (was !== 'Jump') a.time = 0.1; }
+        else if (airT > 0.3) play('Fall', 0.3);
+      }
       else if (s.mode === 'glide') play('Fall', 0.3);
       else if (s.mode === 'fly') play('Fly', 0.3);
       else if (s.mode === 'swim') play(sp > 0.5 ? 'Swim' : 'SwimIdle', 0.3, false, sp > 0.5 ? Math.max(0.8, sp / 2.0) : 1);
       else if (s.mode === 'climb') { const a = play('Climb', 0.2); a.paused = true; a.time = (Math.abs(s.climbPhase) * 0.5 % 1) * a.getClip().duration; }
       prevMode = s.mode;
       mixer.update(dt);
+      // tone the clips down (see above)
+      const tone = TONE[current] ?? [0, 0], f = Math.min(1, dt * 8);
+      armK += (tone[0] - armK) * f; spineK += (tone[1] - spineK) * f;
+      const mean = means.get(current);
+      for (const b of ARMS) {
+        const t = armTo.get(b)!; const m = mean?.get(b); if (m) t.slerp(m, f);
+        if (armK > 0.01) b.quaternion.slerp(t, armK);
+      }
+      if (spineK > 0.01) for (const b of SPINE) { const q = stand.get(b); if (q) b.quaternion.slerp(q, spineK); }
+      jumpK += ((s.mode === 'air' ? (jumped ? 0.62 : 0.45) : 0) - jumpK) * Math.min(1, dt * 10);
+      if (jumpK > 0.01) for (const b of srcBones) b.quaternion.slerp(snap.get(b)!, jumpK);
+      // a landing from a hop crouches half as deep as the clip's
+      if (isNaN(hipsY0) && current === 'Idle') hipsY0 = hipsS.position.y;
+      // in the air the hips sit at standing height (the clips' own are crouched)
+      if ((current === 'Jump' || current === 'Fall') && !isNaN(hipsY0)) hipsS.position.y = hipsY0;
+      if (current === 'Land' && !isNaN(hipsY0)) hipsS.position.y = hipsY0 + (hipsS.position.y - hipsY0) * (s.stagger > 0 ? 0.8 : 0.5);
       glideW += ((s.mode === 'glide' ? 1 : 0) - glideW) * Math.min(1, dt * 6);
       if (glideW > 0.01) armBones.forEach((b, i) => b.quaternion.slerp(restQ[i], glideW));
       rt.apply();
