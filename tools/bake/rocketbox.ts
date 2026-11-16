@@ -16,32 +16,26 @@ if (!name) throw new Error('usage: node tools/bake/rocketbox.ts <avatar-dir> <co
 const BLENDER = '/Applications/Blender.app/Contents/MacOS/Blender';
 const KEEP = ['AK_09_EyeBlinkLeft', 'AK_10_EyeBlinkRight', 'AK_44_MouthSmileLeft', 'AK_45_MouthSmileRight', 'AK_21_EyeWideLeft', 'AK_22_EyeWideRight'];
 // per avatar: how much to smooth the face, and the outfit painted over its clothes (linear colours;
-// boxes are u0, v0, u1, v1 of the body texture, v from the top). Everyday casual: 'f' in a light
-// chambray shirt and washed-black trousers, 'm' in a washed white shirt and indigo jeans. `fade` is the
-// colour worn cloth turns where it is raised or rubbed (denim lightens there, black goes grey),
-// `grain` a fine fabric noise, `mottle` broad uneven wear.
-const CHAMBRAY = [0.22, 0.31, 0.43], CHAMBRAY_FADE = [0.34, 0.42, 0.52];
-const WASHED_BLACK = [0.022, 0.022, 0.024], BLACK_FADE = [0.05, 0.049, 0.05];
-const WHITE_SHIRT = [0.62, 0.6, 0.56], INDIGO = [0.026, 0.036, 0.066], INDIGO_FADE = [0.07, 0.088, 0.13];
-const SHOE_WHITE = [0.6, 0.58, 0.54];
-const wear = { grain: 0.05, mottle: 0.06 };
+// boxes are u0, v0, u1, v1 of the body texture, v from the top). Both are the "field explorer" look.
+const OLIVE = [0.107, 0.127, 0.048], BROWN_TROUSERS = [0.054, 0.034, 0.021], LEATHER = [0.102, 0.04, 0.016];
+const KHAKI = [0.445, 0.341, 0.181], DARK_OLIVE = [0.051, 0.054, 0.027];
 const CONFIG: Record<string, object> = {
   f001: { head_smooth: [0.5, 0.7], recolour: [
-    { name: 'shirt', hue: [330, 360], sat: [0.25, 1], val: [0.08, 1], to: CHAMBRAY, fade: CHAMBRAY_FADE, ...wear },
-    { name: 'trousers', hue: [0, 360], val: [0.04, 1], box: [0, 0.58, 0.3, 1], to: WASHED_BLACK, fade: BLACK_FADE, contrast: 0.6, blur: 2, ...wear },
-    { name: 'trousers', hue: [0, 360], val: [0.04, 1], box: [0.7, 0.58, 1, 1], to: WASHED_BLACK, fade: BLACK_FADE, contrast: 0.6, blur: 2, ...wear },
-    { name: 'shoes', hue: [0, 360], val: [0.03, 1], sat: [0, 0.4], box: [0.18, 0, 0.34, 0.27], to: SHOE_WHITE },
-    { name: 'shoes', hue: [0, 360], val: [0.03, 1], sat: [0, 0.4], box: [0.66, 0, 0.82, 0.27], to: SHOE_WHITE },
+    { name: 'shirt', hue: [330, 360], sat: [0.25, 1], val: [0.08, 1], to: OLIVE },
+    { name: 'jeans', hue: [0, 360], val: [0.04, 1], box: [0, 0.58, 0.3, 1], to: BROWN_TROUSERS, contrast: 0.6, blur: 2 },
+    { name: 'jeans', hue: [0, 360], val: [0.04, 1], box: [0.7, 0.58, 1, 1], to: BROWN_TROUSERS, contrast: 0.6, blur: 2 },
+    { name: 'shoes', hue: [0, 360], val: [0.03, 1], sat: [0, 0.4], box: [0.18, 0, 0.34, 0.27], to: LEATHER },
+    { name: 'shoes', hue: [0, 360], val: [0.03, 1], sat: [0, 0.4], box: [0.66, 0, 0.82, 0.27], to: LEATHER },
   ] },
   // (the knit's darkest stripes are nearly black: the shirt boxes take every pixel; the dilation fills them)
   m002: { head_smooth: [0.5, 0.7], flatten_normal: [[0.32, 0, 0.68, 0.87], [0, 0.44, 0.28, 0.62], [0.72, 0.44, 1, 0.62]], recolour: [
-    { name: 'shirt', hue: [0, 360], val: [0, 1], box: [0.32, 0, 0.68, 0.87], to: WHITE_SHIRT, dilate: 12, blur: 4, contrast: 0.55, grain: 0.03, mottle: 0.03 },
-    { name: 'sleeves', hue: [0, 360], val: [0, 1], box: [0, 0.44, 0.28, 0.62], to: WHITE_SHIRT, dilate: 12, blur: 4, contrast: 0.55, grain: 0.03, mottle: 0.03 },
-    { name: 'sleeves', hue: [0, 360], val: [0, 1], box: [0.72, 0.44, 1, 0.62], to: WHITE_SHIRT, dilate: 12, blur: 4, contrast: 0.55, grain: 0.03, mottle: 0.03 },
-    { name: 'jeans and shins', hue: [0, 360], val: [0.04, 1], box: [0, 0, 0.28, 0.44], to: INDIGO, fade: INDIGO_FADE, contrast: 0.6, grain: 0.07, mottle: 0.1 },
-    { name: 'jeans and shins', hue: [0, 360], val: [0.04, 1], box: [0.72, 0, 1, 0.44], to: INDIGO, fade: INDIGO_FADE, contrast: 0.6, grain: 0.07, mottle: 0.1 },
-    { name: 'shoes', hue: [0, 360], val: [0.03, 1], box: [0.24, 0.68, 0.34, 1], to: SHOE_WHITE },
-    { name: 'shoes', hue: [0, 360], val: [0.03, 1], box: [0.66, 0.68, 0.76, 1], to: SHOE_WHITE },
+    { name: 'polo', hue: [0, 360], val: [0, 1], box: [0.32, 0, 0.68, 0.87], to: KHAKI, dilate: 12, blur: 4, contrast: 0.65 },
+    { name: 'sleeves', hue: [0, 360], val: [0, 1], box: [0, 0.44, 0.28, 0.62], to: KHAKI, dilate: 12, blur: 4, contrast: 0.65 },
+    { name: 'sleeves', hue: [0, 360], val: [0, 1], box: [0.72, 0.44, 1, 0.62], to: KHAKI, dilate: 12, blur: 4, contrast: 0.65 },
+    { name: 'shorts and shins', hue: [0, 360], val: [0.04, 1], box: [0, 0, 0.28, 0.44], to: DARK_OLIVE, contrast: 0.6 },
+    { name: 'shorts and shins', hue: [0, 360], val: [0.04, 1], box: [0.72, 0, 1, 0.44], to: DARK_OLIVE, contrast: 0.6 },
+    { name: 'shoes', hue: [0, 360], val: [0.03, 1], box: [0.24, 0.68, 0.34, 1], to: LEATHER },
+    { name: 'shoes', hue: [0, 360], val: [0.03, 1], box: [0.66, 0.68, 0.76, 1], to: LEATHER },
   ] },
 };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rb-'));

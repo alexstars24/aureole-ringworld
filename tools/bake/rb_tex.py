@@ -5,8 +5,7 @@
 # An optional JSON argument recolours the clothes painted into the body texture: each entry picks
 # pixels by hue (degrees), saturation and value, optionally inside a UV box, and paints them a new
 # linear colour that keeps the original's folds and seams (its light and shade relative to the
-# region's median), with optional wear: a lighter `fade` colour on raised folds and in patches,
-# fine `grain` and broad `mottle`.
+# region's median).
 import sys
 import numpy as np
 from PIL import Image
@@ -78,17 +77,7 @@ def recolour(img, rules, touched=None):
                 L = np.maximum(L, np.roll(lum, dy, axis=0))
         if r.get('blur'): L = gauss(L[..., None], r['blur'])[..., 0]
         rel = (L / np.median(L[m])) ** r.get('contrast', 0.8)
-        col = np.broadcast_to(np.array(r['to'], np.float32), (H, W, 3))
-        if r.get('grain') or r.get('mottle') or 'fade' in r:
-            rng = np.random.default_rng(len(r.get('name', '')))
-            n = rng.standard_normal((H, W, 1)).astype(np.float32)
-            fine = gauss(n, 1)[..., 0]; fine /= fine.std()
-            broad = gauss(n, 20)[..., 0]; broad /= broad.std()
-            if 'fade' in r:   # worn where raised (lighter in the source) and in uneven patches
-                t = np.clip((rel - 1) * 1.6 + broad * 0.18 + 0.15, 0, 1)[..., None]
-                col = col * (1 - t) + np.array(r['fade'], np.float32) * t
-            rel = rel * (1 + r.get('grain', 0) * fine + r.get('mottle', 0) * broad)
-        out[m] = col[m] * rel[m][:, None]
+        out[m] = np.array(r['to'], np.float32) * rel[m][:, None]
         if touched is not None: touched |= m
         print('recoloured', r.get('name', ''), int(m.sum()), 'px')
     return (np.clip(out, 0, 1) ** (1 / 2.2) * 255 + 0.5).astype(np.uint8)
