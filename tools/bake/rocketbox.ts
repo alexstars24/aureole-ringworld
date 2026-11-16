@@ -18,7 +18,7 @@ const KEEP = ['AK_09_EyeBlinkLeft', 'AK_10_EyeBlinkRight', 'AK_44_MouthSmileLeft
 // per avatar: how much to smooth the face, and the outfit painted over its clothes (linear colours;
 // boxes are u0, v0, u1, v1 of the body texture, v from the top). Both are the "field explorer" look.
 const OLIVE = [0.107, 0.127, 0.048], BROWN_TROUSERS = [0.054, 0.034, 0.021], LEATHER = [0.102, 0.04, 0.016];
-const KHAKI = [0.445, 0.341, 0.181], DARK_OLIVE = [0.051, 0.054, 0.027];
+const NAVY = [0.034, 0.043, 0.068], DARK_OLIVE = [0.051, 0.054, 0.027];
 const CONFIG: Record<string, object> = {
   f001: { head_smooth: [0.5, 0.7], recolour: [
     { name: 'shirt', hue: [330, 360], sat: [0.25, 1], val: [0.08, 1], to: OLIVE },
@@ -29,9 +29,9 @@ const CONFIG: Record<string, object> = {
   ] },
   // (the knit's darkest stripes are nearly black: the shirt boxes take every pixel; the dilation fills them)
   m002: { head_smooth: [0.5, 0.7], flatten_normal: [[0.32, 0, 0.68, 0.87], [0, 0.44, 0.28, 0.62], [0.72, 0.44, 1, 0.62]], recolour: [
-    { name: 'polo', hue: [0, 360], val: [0, 1], box: [0.32, 0, 0.68, 0.87], to: KHAKI, dilate: 12, blur: 4, contrast: 0.65 },
-    { name: 'sleeves', hue: [0, 360], val: [0, 1], box: [0, 0.44, 0.28, 0.62], to: KHAKI, dilate: 12, blur: 4, contrast: 0.65 },
-    { name: 'sleeves', hue: [0, 360], val: [0, 1], box: [0.72, 0.44, 1, 0.62], to: KHAKI, dilate: 12, blur: 4, contrast: 0.65 },
+    { name: 'polo', hue: [0, 360], val: [0, 1], box: [0.32, 0, 0.68, 0.87], to: NAVY, dilate: 12, blur: 4, contrast: 0.65 },
+    { name: 'sleeves', hue: [0, 360], val: [0, 1], box: [0, 0.44, 0.28, 0.62], to: NAVY, dilate: 12, blur: 4, contrast: 0.65 },
+    { name: 'sleeves', hue: [0, 360], val: [0, 1], box: [0.72, 0.44, 1, 0.62], to: NAVY, dilate: 12, blur: 4, contrast: 0.65 },
     { name: 'shorts and shins', hue: [0, 360], val: [0.04, 1], box: [0, 0, 0.28, 0.44], to: DARK_OLIVE, contrast: 0.6 },
     { name: 'shorts and shins', hue: [0, 360], val: [0.04, 1], box: [0.72, 0, 1, 0.44], to: DARK_OLIVE, contrast: 0.6 },
     { name: 'shoes', hue: [0, 360], val: [0.03, 1], box: [0.24, 0.68, 0.34, 1], to: LEATHER },

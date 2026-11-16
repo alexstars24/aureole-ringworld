@@ -1,7 +1,7 @@
 // The player character: the outsider of docs/WORLD.md, fallen into the Band with no memory. Two
 // bodies from Microsoft Rocketbox (MIT; see ASSETS.md), dressed as field explorers: 'f' (Female
 // Adult 01) in an olive shirt, brown trousers, calf boots, belt and bracers; 'm' (Male Adult 01) in
-// a khaki shirt, dark olive trousers, boots and belt. The bake (tools/bake/rocketbox.ts) smooths the
+// a navy shirt, dark olive trousers, boots and belt. The bake (tools/bake/rocketbox.ts) smooths the
 // faces and paints the new colours over the clothes the models were made with; what changes their
 // shape (boots, belts, bracers, the man's long trouser legs) is drawn here as layers: the body mesh
 // drawn again a little further out along its normals and cut to shape in the shader by signed
