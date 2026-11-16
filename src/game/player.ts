@@ -32,7 +32,7 @@ export interface Input {
 }
 
 export const P = {
-  // people's speeds (a shooter like PUBG moves at about these): a jog of 4.7 m/s, a sprint of 6.5
+  // people's speeds (a shooter like PUBG moves at about these): a run of 4.7 m/s, a sprint of 6.5
   // that opens with a short burst (as in Genshin Impact: a push-off, then the run settles); a jump
   // that clears about 0.6 m and takes 0.6 s, a little steering in the air, and a landing that
   // costs speed (hopping is never faster than running)

@@ -17,7 +17,7 @@ const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mx-')), 'raw.glb');
 execFileSync('/Applications/Blender.app/Contents/MacOS/Blender', ['-b', '--python', 'tools/bake/mixamo.py', '--', src, tmp], { stdio: 'ignore' });
 const io = new NodeIO();
 const doc = await io.read(tmp);
-const HIPS = 'mixamorig:Hips', NO_BOB = ['Fly', 'Jump'];   // (the jump clip leaps a metre: the game's physics lifts the body)
+const HIPS = 'mixamorig:Hips', NO_BOB = ['Fly', 'JumpUp'];   // (the game's physics lifts the body in a jump)
 for (const a of doc.getRoot().listAnimations()) for (const ch of a.listChannels()) {
   const bone = ch.getTargetNode()?.getName() ?? '', p = ch.getTargetPath();
   if (p === 'scale' || (p === 'translation' && bone !== HIPS)) { ch.getSampler()?.dispose(); ch.dispose(); continue; }

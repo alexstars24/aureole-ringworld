@@ -6,8 +6,9 @@
 // shape (boots, belts, bracers, the man's long trouser legs) is drawn here as layers: the body mesh
 // drawn again a little further out along its normals and cut to shape in the shader by signed
 // distances in the rig's rest space, so it bends exactly like the body at no geometry cost.
-// The animation clips are Mixamo motion capture (see ASSETS.md) on Mixamo's skeleton;
-// src/render/retarget.ts carries them over to the Rocketbox one.
+// The animation clips are Mixamo motion capture (see ASSETS.md) on Mixamo's skeleton, chosen for
+// plain everyday movement (an upright jog whose shoulders turn against the hips, not with them);
+// src/render/retarget.ts carries them over to the Rocketbox one unchanged.
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { texture, uv, vec2, vec3, vec4, float, mix, abs, select, positionGeometry, positionLocal, positionWorld, cameraPosition, normalLocal, normalMap, normalView, uniform, sin, min, step, clamp, dot, normalWorld, frontFacing, length, positionView, reflect, normalize, distance } from 'three/tsl';
@@ -16,7 +17,7 @@ import rbF01Url from '../assets/character/rb_f01.glb?inline';
 import rbM01Url from '../assets/character/rb_m01.glb?inline';
 import animsUrl from '../assets/character/mx_anims.glb?inline';
 import { makeRetarget } from './retarget.ts';
-import type { Mode } from '../game/player.ts';
+import { P, type Mode } from '../game/player.ts';
 
 export interface HeroState { s: number; z: number; h: number; yaw: number; mode: Mode; speed: number; vh: number; landed: number; stagger: number; climbPhase: number }
 export type Variant = 'f' | 'm';
@@ -232,36 +233,19 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
   // the clips' rest pose (a T-pose: arms out) is the glide pose for the arms
   const armBones = ['LeftShoulder', 'LeftArm', 'LeftForeArm', 'RightShoulder', 'RightArm', 'RightForeArm'].map(n => src.getObjectByName(mx(n))!);
   const restQ = armBones.map(b => b.quaternion.clone());
-  // Toning down: the mocap is athletic (runs pump the arms wide and lean far forward, the jump is a
-  // one-metre leap with flung arms). Each clip's arm swing is pulled toward its own average pose,
-  // the spine toward standing, and a jump is mostly the stride it left the ground in.
-  const SRC = new Map<string, THREE.Object3D>(); src.traverse(o => SRC.set(o.name, o));
-  const meanPose = (clip: THREE.AnimationClip) => {
-    const m = new Map<THREE.Object3D, THREE.Quaternion>(), r = new THREE.Quaternion();
-    for (const tr of clip.tracks) {
-      const [bn, prop] = tr.name.split('.'); const o = SRC.get(bn);
-      if (!o || prop !== 'quaternion') continue;
-      const it = (tr as any).createInterpolant(new Float32Array(4)), acc = new THREE.Quaternion(0, 0, 0, 0);
-      for (let i = 0; i < 24; i++) {
-        r.fromArray(it.evaluate(clip.duration * i / 24));
-        const sgn = acc.dot(r) < 0 ? -1 : 1;
-        acc.set(acc.x + r.x * sgn, acc.y + r.y * sgn, acc.z + r.z * sgn, acc.w + r.w * sgn);
-      }
-      m.set(o, acc.normalize());
-    }
-    return m;
-  };
-  const means = new Map([...clips].map(([n, c]) => [n, meanPose(c)]));
-  const ARMS = ['Shoulder', 'Arm', 'ForeArm', 'Hand'].flatMap(n => [SRC.get(mx('Left' + n))!, SRC.get(mx('Right' + n))!]);
-  const SPINE = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head'].map(n => SRC.get(mx(n))!);
-  // how far each clip's arms are pulled to their average, and its spine to standing
-  const TONE: Record<string, [number, number]> = { Walk: [0.15, 0], Run: [0.5, 0.4], Sprint: [0.4, 0.3], Jog: [0.3, 0.2] };
-  const armTo = new Map(ARMS.map(b => [b, b.quaternion.clone()]));
-  const stand = means.get('Idle')!;
+  // Jumps. A person hopping on the run does not change their running: it is one stride whose
+  // moment with both feet off the ground lasts longer. So a running jump plays the run (or sprint)
+  // clip's own flight, from push-off to the next foot contact, slowed to fill the hop, and lands
+  // straight back into the stride. Flight phases in clip frames (30 fps), measured from the toes.
+  // A standing jump plays the in-place jump clip's flight (toe-off to touch-down), but that clip is
+  // a gymnast's tuck with flung arms: held 60% to the stance it left the ground in.
+  // In the air the hips stay at standing height: lifting the body is the physics' job.
+  const hipsS = src.getObjectByName(mx('Hips'))!;
+  const STRIDE_FLIGHT: Record<string, [number, number][]> = { Run: [[3, 6.5], [11.5, 14.5]], Sprint: [[3.5, 6], [11, 14]] };
+  const UP_FLIGHT: [number, number] = [24 / 30, 39.5 / 30];
+  let airT = 0, jumped = '', hipsY0 = NaN, flightEnd = 0, upK = 0;
   const srcBones: THREE.Object3D[] = []; src.traverse(o => { if (o !== src && o.name.startsWith('mixamorig')) srcBones.push(o); });
-  const hipsS = SRC.get(mx('Hips'))!;
-  const snap = new Map(srcBones.map(b => [b, b.quaternion.clone()]));
-  let armK = 0, spineK = 0, jumpK = 0, airT = 0, jumped = false, hipsY0 = NaN;
+  const stance = new Map(srcBones.map(b => [b, b.quaternion.clone()]));
 
   // ---- per frame ----
   const m4 = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
@@ -270,25 +254,40 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
     group, mixer, variant,
     update(dt: number, s: HeroState, _time: number) {
       const sp = s.speed;
-      // clip speeds (measured from the planted foot): walk 1.36 m/s, run 3.45, sprint 5.37; the
-      // cadence follows the speed only so far before the foot is allowed to slide a little
-      // a jump: remember the stride it left the ground in
-      if (s.mode === 'air' && prevMode !== 'air') { jumped = s.vh > 0.5; airT = 0; for (const b of srcBones) snap.get(b)!.copy(b.quaternion); }
+      // clip speeds (measured from the planted foot): walk 1.47 m/s, run 4.27, sprint 5.43;
+      // the cadence follows the speed only so far (a quicker step looks frantic), then the foot slides
+      const hop = 2 * P.jumpV / P.gravity;
+      if (s.mode === 'air' && prevMode !== 'air') {
+        airT = 0; jumped = '';
+        if (s.vh > 0.5 && STRIDE_FLIGHT[current]) {
+          // the stride's next flight phase, slowed to last the hop
+          const a = act(current), f = a.time * 30, n = a.getClip().duration * 30;
+          const [w0, w1] = STRIDE_FLIGHT[current].map(([w0, w1]) => (w0 >= f - 0.5 ? [w0, w1] : [w0 + n, w1 + n])).sort((x, y) => x[0] - y[0])[0];
+          a.time = (w0 % n) / 30; flightEnd = a.time + (w1 - w0) / 30; a.timeScale = (w1 - w0) / 30 / hop;
+          jumped = current;
+        } else if (s.vh > 0.5) { jumped = 'JumpUp'; for (const b of srcBones) stance.get(b)!.copy(b.quaternion); }
+      }
       airT = s.mode === 'air' ? airT + dt : 0;
       const was = current;
       if (s.mode === 'ground') {
         if (s.stagger > 0) play('Land', 0.1, true, 0.7);
         else if (s.landed < 0.3 && prevMode !== 'ground' && prevMode !== 'climb') {
           // (the clip begins in the air: start where the feet touch)
-          const a = play('Land', 0.08, true, sp > 2 ? 1.6 : 1.2); if (was !== 'Land') a.time = 0.3;
+          if (was === 'JumpUp' || was === jumped) play(sp < 0.3 ? 'Idle' : sp < 2 ? 'Walk' : sp < 5.2 ? 'Run' : 'Sprint', 0.15);   // a hop lands in stride
+          else { const a = play('Land', 0.08, true, sp > 2 ? 1.6 : 1.2); if (was !== 'Land') a.time = 0.3; }
         }
         else if (sp < 0.3) play('Idle', 0.3);
-        else if (sp < 2.3) play('Walk', 0.25, false, Math.min(1.4, Math.max(0.7, sp / 1.47)));
-        else if (sp < 5.2) play('Run', 0.25, false, Math.min(1.15, Math.max(0.8, sp / 3.32)));
-        else play('Sprint', 0.2, false, Math.min(1.15, Math.max(0.9, sp / 5.43)));
+        else if (sp < 2) play('Walk', 0.25, false, Math.min(1.35, Math.max(0.7, sp / 1.47)));
+        else if (sp < 5.2) play('Run', 0.25, false, Math.min(1.2, Math.max(0.8, sp / 4.27)));
+        else play('Sprint', 0.2, false, Math.min(1.2, Math.max(0.9, sp / 5.43)));
       } else if (s.mode === 'air') {
-        // the clip's flight runs from toe-off (frame 3) to touch-down (frame 20): about the hop's 0.6 s
-        if (jumped && airT < 0.9) { const a = play('Jump', 0.08, true, 0.95); if (was !== 'Jump') a.time = 0.1; }
+        if (jumped === 'JumpUp' && airT < 0.9) {
+          const [t0, t1] = UP_FLIGHT, a = play('JumpUp', 0.08, true, (t1 - t0) / hop);
+          if (was !== 'JumpUp') a.time = t0;
+        } else if (jumped && airT < 0.9) {
+          const a = act(jumped);
+          if (a.time >= flightEnd) a.timeScale = 0;   // a longer fall: hold the stride
+        }
         else if (airT > 0.3) play('Fall', 0.3);
       }
       else if (s.mode === 'glide') play('Fall', 0.3);
@@ -297,21 +296,12 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
       else if (s.mode === 'climb') { const a = play('Climb', 0.2); a.paused = true; a.time = (Math.abs(s.climbPhase) * 0.5 % 1) * a.getClip().duration; }
       prevMode = s.mode;
       mixer.update(dt);
-      // tone the clips down (see above)
-      const tone = TONE[current] ?? [0, 0], f = Math.min(1, dt * 8);
-      armK += (tone[0] - armK) * f; spineK += (tone[1] - spineK) * f;
-      const mean = means.get(current);
-      for (const b of ARMS) {
-        const t = armTo.get(b)!; const m = mean?.get(b); if (m) t.slerp(m, f);
-        if (armK > 0.01) b.quaternion.slerp(t, armK);
-      }
-      if (spineK > 0.01) for (const b of SPINE) { const q = stand.get(b); if (q) b.quaternion.slerp(q, spineK); }
-      jumpK += ((s.mode === 'air' ? (jumped ? 0.62 : 0.45) : 0) - jumpK) * Math.min(1, dt * 10);
-      if (jumpK > 0.01) for (const b of srcBones) b.quaternion.slerp(snap.get(b)!, jumpK);
+      upK += ((current === 'JumpUp' ? 0.6 : 0) - upK) * Math.min(1, dt * 12);
+      if (upK > 0.01) for (const b of srcBones) b.quaternion.slerp(stance.get(b)!, upK);
       // a landing from a hop crouches half as deep as the clip's
       if (isNaN(hipsY0) && current === 'Idle') hipsY0 = hipsS.position.y;
       // in the air the hips sit at standing height (the clips' own are crouched)
-      if ((current === 'Jump' || current === 'Fall') && !isNaN(hipsY0)) hipsS.position.y = hipsY0;
+      if ((s.mode === 'air' || current === 'JumpUp') && !isNaN(hipsY0)) hipsS.position.y = hipsY0;
       if (current === 'Land' && !isNaN(hipsY0)) hipsS.position.y = hipsY0 + (hipsS.position.y - hipsY0) * (s.stagger > 0 ? 0.8 : 0.5);
       glideW += ((s.mode === 'glide' ? 1 : 0) - glideW) * Math.min(1, dt * 6);
       if (glideW > 0.01) armBones.forEach((b, i) => b.quaternion.slerp(restQ[i], glideW));
