@@ -7,8 +7,9 @@
 // on firm ground. No fall death: a hard landing staggers for a moment.
 //
 // Survey flight (free = true, in mode fly) is a way to look over the map, not part of play: no
-// stamina, speed that grows with the height above ground, and it ends when the body comes down
-// onto ground or water (sink with C, or land() to come down by itself); then walking goes on.
+// stamina, speed that grows with the height above ground. As in creative-mode games, Space pressed
+// twice quickly starts it and, in it, stops it (the body falls); it also ends when the body comes
+// down onto ground or water (sink with C, or survey() again to come down by itself).
 
 export type Mode = 'ground' | 'air' | 'glide' | 'fly' | 'swim' | 'climb';
 
@@ -68,6 +69,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
     dash: 0,              // seconds left of the sprint's opening burst
     free: false,          // survey flight (see the top of the file)
     landing: false,       // survey flight coming down by itself
+    sinceJumpKey: 9,      // seconds since Space was last pressed (twice quickly: survey flight)
     events: [] as string[],
   };
   const wrap = (s: number) => ((s % w.circ) + w.circ) % w.circ;
@@ -92,6 +94,17 @@ export function createPlayer(w: World, s0: number, z0: number) {
   function update(dt: number, inp: Input) {
     dt = Math.min(dt, 0.05);
     st.events.length = 0;
+    // Space twice within 0.3 s: survey flight on, or off (not while gliding, where the second
+    // press closes the glider, nor on a wall, where Space leaps)
+    st.sinceJumpKey += dt;
+    if (inp.jumpPressed) {
+      const twice = st.sinceJumpKey < 0.3 && st.mode !== 'glide' && st.mode !== 'climb';
+      st.sinceJumpKey = twice ? 9 : 0;
+      if (twice) {
+        if (st.free) { st.free = st.landing = false; st.vh = Math.min(st.vh, 0); setMode('air'); } else survey();
+        inp = { ...inp, jumpPressed: false };
+      }
+    }
     st.sinceSpend += dt; st.landed += dt;
     if (st.stagger > 0) st.stagger -= dt;
     // wanted direction on the strip, from the camera's heading

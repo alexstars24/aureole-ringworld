@@ -19,7 +19,7 @@ import animsUrl from '../assets/character/mx_anims.glb?inline';
 import { makeRetarget } from './retarget.ts';
 import { P, type Mode } from '../game/player.ts';
 
-export interface HeroState { s: number; z: number; h: number; yaw: number; mode: Mode; speed: number; vh: number; landed: number; stagger: number; climbPhase: number }
+export interface HeroState { s: number; z: number; h: number; yaw: number; mode: Mode; speed: number; vh: number; landed: number; stagger: number; climbPhase: number; free?: boolean }
 export type Variant = 'f' | 'm';
 export interface HeroCtx { uSunE: any; layer: number; sunLit: (P: number[]) => number; sunDir: () => number[]; stripToWorld: (s: number, h: number, z: number) => number[]; R: number }
 
@@ -248,6 +248,25 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
   const srcBones: THREE.Object3D[] = []; src.traverse(o => { if (o !== src && o.name.startsWith('mixamorig')) srcBones.push(o); });
   const stance = new Map(srcBones.map(b => [b, b.quaternion.clone()]));
 
+  // The clips turn the pelvis and the chest against each other far more than people do (chest
+  // swinging 32 degrees peak to peak in the run, 53 in the sprint; people about 15): it read as the
+  // waist twisting. Keep 40% of each spine bone's twist about its own length (from the clips' rest
+  // pose); the thighs keep their own direction, so the feet still point and land where they did.
+  const twistB = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck'].map(n => src.getObjectByName(mx(n))!);
+  const twistRest = twistB.map(b => b.quaternion.clone()), twistRestInv = twistRest.map(q => q.clone().invert());
+  const thighs = ['LeftUpLeg', 'RightUpLeg'].map(n => src.getObjectByName(mx(n))!);
+  const KEEP = 0.4, qRel = new THREE.Quaternion(), qTw = new THREE.Quaternion(), qSw = new THREE.Quaternion(), qHipsOld = new THREE.Quaternion(), qId = new THREE.Quaternion();
+  const untwist = () => {
+    twistB.forEach((b, i) => {
+      if (i === 0) qHipsOld.copy(b.quaternion);
+      qRel.copy(twistRestInv[i]).multiply(b.quaternion);                     // in the rest bone's frame
+      qTw.set(0, qRel.y, 0, qRel.w); if (qTw.lengthSq() < 1e-8) return; qTw.normalize();   // twist about the bone's length (y)
+      qSw.copy(qRel).multiply(qTw.clone().invert());                          // swing = rel * twist^-1
+      b.quaternion.copy(twistRest[i]).multiply(qSw).multiply(qId.clone().slerp(qTw, KEEP));
+      if (i === 0) for (const t of thighs) t.quaternion.premultiply(qHipsOld).premultiply(b.quaternion.clone().invert());
+    });
+  };
+
   // ---- per frame ----
   const m4 = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
   let tilt = 0, glideW = 0, swimLift = 0.05, prevMode: Mode = 'ground';
@@ -294,11 +313,14 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
       // gliding and fast flight: the flying clip lies level (a swimmer's body in the air), arms
       // spread for the glider; hovering treads the air as one treads water
       else if (s.mode === 'glide') play('Fly', 0.35);
+      // survey flight (a way to look over the map): simply standing in the air, as in creative mode
+      else if (s.mode === 'fly' && s.free) play('Idle', 0.4);
       else if (s.mode === 'fly') play(sp > 3 ? 'Fly' : 'SwimIdle', 0.5);
       else if (s.mode === 'swim') play(sp > 0.5 ? 'Swim' : 'SwimIdle', 0.3, false, sp > 0.5 ? Math.max(0.8, sp / 2.0) : 1);
       else if (s.mode === 'climb') { const a = play('Climb', 0.2); a.paused = true; a.time = (Math.abs(s.climbPhase) * 0.5 % 1) * a.getClip().duration; }
       prevMode = s.mode;
       mixer.update(dt);
+      untwist();
       upK += ((current === 'JumpUp' ? 0.6 : current === 'Fall' && s.mode === 'air' ? 0.5 : 0) - upK) * Math.min(1, dt * 12);
       if (upK > 0.01) for (const b of srcBones) b.quaternion.slerp(stance.get(b)!, upK);
       // a landing from a hop crouches half as deep as the clip's
@@ -324,7 +346,8 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
         e.quaternion.copy(eyeRest[i].local).multiply(qd);
       });
       // (the flying clip is level already: gliding raises the head a little)
-      const wantTilt = s.mode === 'glide' ? -0.3 : 0;
+      // survey flight leans a little into fast travel, otherwise stands straight
+      const wantTilt = s.mode === 'glide' ? -0.3 : s.mode === 'fly' && s.free ? 0.14 * Math.min(1, sp / 40) : 0;
       tilt += (wantTilt - tilt) * Math.min(1, dt * 4);
       // place on the ring: up toward the axis, forward along the heading
       const th = s.s / C.R, fw = [Math.cos(th) * Math.cos(s.yaw), Math.sin(th) * Math.cos(s.yaw), Math.sin(s.yaw)];

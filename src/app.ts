@@ -1,6 +1,6 @@
 // Entry: load the baked world, render the ring, play the outsider (src/game/player.ts,
-// src/render/hero.ts) with a third-person camera. G is survey flight, for looking over the map
-// (src/game/player.ts); the capture tools drive a separate free camera through __dbg.
+// src/render/hero.ts) with a third-person camera. Space twice (or G) is survey flight, for looking
+// over the map (src/game/player.ts); the capture tools drive a separate free camera through __dbg.
 import * as THREE from 'three/webgpu';
 import { CIRC, R, HW, WALL_T, DAY_LENGTH, DX, NX, NZ, stripToWorld, sunDir, skyFor } from './ring/const.ts';
 import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
@@ -34,7 +34,7 @@ const heroes: Awaited<ReturnType<typeof createHero>>[] = [];
 let freeCam = /[?&]manual/.test(location.search);
 // third-person camera: orbit angles around the character, distance (wheel)
 const orbit = { yaw: 0, pitch: -0.18, dist: 5.2 };
-let jumpWas = false, flyWas = false;
+let jumpTap = false, flyWas = false;   // Space is latched on keydown: a quick tap can fall between two frames
 /** where "you" are: the character, or the free camera */
 const focus = () => freeCam || !player ? { s: cam.s, z: cam.z, h: cam.h } : player.st;
 const sound = createSound();
@@ -142,10 +142,10 @@ function stepPlayer(dt: number) {
   const inp: Input = {
     moveX: (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0), moveY: (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0),
     camYaw: orbit.yaw, sprint: k('ShiftLeft') || k('ShiftRight'), walk: false,
-    jump: k('Space'), jumpPressed: k('Space') && !jumpWas, down: k('KeyC') || k('ControlLeft'),
+    jump: k('Space'), jumpPressed: playing && jumpTap, down: k('KeyC') || k('ControlLeft'),
     toggleFly: k('KeyV') && !flyWas,
   };
-  jumpWas = k('Space'); flyWas = k('KeyV');
+  jumpTap = false; flyWas = k('KeyV');
   player.update(dt, inp);
   const st = player.st;
   hero.update(dt, st, simTime);
@@ -367,7 +367,7 @@ function attune() {
 function promptFor() {
   const el = $('prompt');
   if (travelOpen) { el.classList.remove('show'); return; }
-  if (player?.st.free) { el.innerHTML = player.st.landing ? '<b>G</b>stay up' : '<b>G</b>come down · Space / C rise and sink · Shift faster'; el.classList.add('show'); }
+  if (player?.st.free) { el.innerHTML = player.st.landing ? '<b>G</b>stay up' : '<b>G</b>come down · Space twice to drop · Space / C rise and sink · Shift faster'; el.classList.add('show'); }
   else if (nearGate >= 0) { el.innerHTML = '<b>F</b>travel by the pillars'; el.classList.add('show'); }
   else if (nearOutpost) { el.innerHTML = prog.held >= ATTUNE ? `<b>E</b>attune ${Math.floor(prog.held / ATTUNE) * ATTUNE} embers` : `${nearOutpost.name} · ${prog.held} of ${ATTUNE} embers`; el.classList.add('show'); }
   else el.classList.remove('show');
@@ -405,7 +405,7 @@ function input() {
     if (e.code === 'KeyF' && nearGate >= 0 && document.body.classList.contains('playing')) { openTravel(); return; }
     if (e.code === 'KeyE' && nearOutpost && document.body.classList.contains('playing')) { attune(); return; }
     keys[e.code] = true;
-    if (e.code === 'Space') e.preventDefault();
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) jumpTap = true; }
     if (e.code === 'KeyT') { timeRate = timeRate === 1 ? 30 : (timeRate === 30 ? 0 : 1); toast(timeRate === 0 ? 'Time held' : 'Time ×' + timeRate); }
     if (e.code === 'KeyP') document.body.classList.toggle('nohud');
     if (e.code === 'KeyH') {

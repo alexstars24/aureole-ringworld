@@ -2,6 +2,12 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-16 · Survey flight by Space twice; upright; less twist in the stride
+
+- Space pressed twice within 0.3 s starts survey flight and, in it, stops it (the body falls), as in creative-mode games; not while gliding (the second press closes the glider) or on a wall. Space is now latched on keydown, so a quick tap between two frames is not lost. G still starts it and brings it down by itself.
+- In survey flight the traveller stands upright (the idle clip), leaning a little into fast travel, instead of the level flying clip or treading air. Ordinary flight (V) is unchanged.
+- The clips turned pelvis and chest against each other far more than people do; it read as the waist twisting. Each spine bone keeps 40% of its twist about its own length, and the thighs keep their direction. Measured peak to peak in the run: pelvis 19.5° to 8.3°, chest 31.6° to 13.6°; sprint chest 52.7° to 22.4°; thigh swing unchanged.
+
 ## 2026-11-16 · Survey flight; the number keys fly to ten places
 
 - G is survey flight, a way to look over the map rather than part of play (the owner: like creative-mode flight, then walk on). The traveller flies with no stamina, at 0.8 m/s per metre above the ground (Shift four times that, at most 1.5 km/s), up to the ring's axis. It ends when the body comes down onto ground (walking) or open water (swimming): sink with C, or press G to come down by itself. Nothing is found or collected while in it. The wheel pulls the camera back to 40 m.
