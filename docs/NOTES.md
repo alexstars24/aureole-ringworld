@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-16 · Survey flight; the number keys fly to ten places
+
+- G is survey flight, a way to look over the map rather than part of play (the owner: like creative-mode flight, then walk on). The traveller flies with no stamina, at 0.8 m/s per metre above the ground (Shift four times that, at most 1.5 km/s), up to the ring's axis. It ends when the body comes down onto ground (walking) or open water (swimming): sink with C, or press G to come down by itself. Nothing is found or collected while in it. The wheel pulls the camera back to 40 m.
+- The detached free camera is no longer on a key; the capture tools still drive it through `__dbg`.
+- 1…0 put the traveller in survey flight at ten places, aimed at what the world data holds (the eight towns, the Span, the Highlands' highest peak) and checked for a clear line of sight, so they follow the terrain after a rebake. Two are fixed: Red Canyon from 400 m, Erebus through the glass.
+- Verified by script on the real GPU: take-off, climb, Shift, landing with C and with G, landing on a lake (swims), all ten places captured. Frame rate not measured; no rendering changed.
+
 ## 2026-11-16 · Meadows that vary with the land
 
 - The meadow colour (ground and blades alike) now follows four real causes instead of noise:

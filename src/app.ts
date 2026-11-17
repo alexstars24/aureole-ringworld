@@ -1,8 +1,8 @@
 // Entry: load the baked world, render the ring, play the outsider (src/game/player.ts,
-// src/render/hero.ts) with a third-person camera. G switches to a free camera (development;
-// the capture tools use it too).
+// src/render/hero.ts) with a third-person camera. G is survey flight, for looking over the map
+// (src/game/player.ts); the capture tools drive a separate free camera through __dbg.
 import * as THREE from 'three/webgpu';
-import { CIRC, R, HW, WALL_T, DAY_LENGTH, stripToWorld, sunDir, skyFor } from './ring/const.ts';
+import { CIRC, R, HW, WALL_T, DAY_LENGTH, DX, NX, NZ, stripToWorld, sunDir, skyFor } from './ring/const.ts';
 import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
 import { regionAt } from './ring/regions.ts';
 import { createScene, type RingScene } from './render/scene.ts';
@@ -245,25 +245,64 @@ function resize() {
   void c;
 }
 
-// number keys jump to the standard views (the same ones tools/vantages.mjs captures)
-const VIEWS: { name: string; go: () => void }[] = [
-  { name: 'The arch from the harbour at dawn', go: () => { setView(1300, -350, 35, 0, 24); phi = skyFor(1300, -1.15); } },
-  { name: 'Wending, on the village green', go: () => { setView(6172, 40, 1.7, 22, -3); phi = skyFor(6172, 0.35); } },
-  { name: 'The far side overhead at noon', go: () => { setView(5625, 0, 2, 0, 82); phi = skyFor(5625, 0); } },
-  { name: 'Under-Bough, the stilt village in the forest', go: () => { setView(8935, 190, 1.7, 30, 2); phi = skyFor(8935, -0.3); } },
-  { name: 'The lake district at sunset', go: () => { setView(20000, -100, 25, 0, -3); phi = skyFor(20000, 1.3); } },
-  { name: 'A meadow at eye level', go: () => { setView(8810, -480, 1.7, 30, 4); phi = skyFor(8810, 0.3); } },
-  { name: 'The snow peak', go: () => { setView(12750, 500, 160, 45, 4); phi = skyFor(12750, -0.4); } },
-  { name: 'Reedmoor at night', go: () => { setView(28780, -470, 40, 35, -12); phi = skyFor(28780, 2.6); } },
-  { name: 'Erebus through the glass', go: () => { setView(3750, -600, 40, 0, 0); phi = skyFor(3750, -1.3); lookAtSun(); } },
-  { name: 'The red canyon', go: () => { setView(16625, -300, 120, 60, -12); phi = skyFor(16625, 0.6); } },
-];
-function setView(s: number, z: number, agl: number, yawDeg: number, pitchDeg: number) { cam.s = wrap(s); cam.z = z; cam.h = ground(cam.s, z) + agl; cam.yaw = yawDeg * Math.PI / 180; cam.pitch = pitchDeg * Math.PI / 180; }
-function lookAtSun() {
-  const L = sunDir(phi), th = cam.s / R, t = [Math.cos(th), Math.sin(th), 0], up = [-Math.sin(th), Math.cos(th), 0];
-  const lt = L[0] * t[0] + L[1] * t[1], lu = L[0] * up[0] + L[1] * up[1], lz = L[2];
-  cam.yaw = Math.atan2(lz, lt); cam.pitch = Math.atan2(lu, Math.hypot(lt, lz));
+// number keys: ten places to look at, each reached in survey flight (G lands, and walking goes on
+// from there). Aimed at what the world data holds (the towns, the Span, the highest peak), so they
+// follow the terrain when it is baked again.
+function surveyAt(s: number, z: number, h: number, yaw: number, pitch: number) {
+  freeCam = false; override = null;
+  const st = player.st;
+  st.s = wrap(s); st.z = z; st.h = h; st.vs = st.vz = st.vh = 0; st.yaw = yaw;
+  if (!st.free) player.survey();
+  st.mode = 'fly'; st.landing = false;
+  orbit.yaw = yaw; orbit.pitch = Math.max(-1.2, Math.min(1.1, pitch));
 }
+/** look at a target from about `dist` metres off and `rise` above it, from the preferred bearing or
+ *  the nearest one with a clear view (no ground in the line of sight) */
+function aim(tS: number, tZ: number, tH: number, bearingDeg: number, dist: number, rise: number) {
+  let best: number[] | null = null;
+  for (const off of [0, 45, -45, 90, -90, 135, -135, 180]) {
+    const b = (bearingDeg + off) * Math.PI / 180;
+    const s = wrap(tS + Math.cos(b) * dist), z = Math.max(-HW + 40, Math.min(HW - 40, tZ + Math.sin(b) * dist));
+    const h = Math.max(tH + rise, ground(s, z) + 15);
+    let clear = h - (tH + rise) < 30;
+    for (let i = 1; i < 10 && clear; i++) { const f = i / 10; if (ground(wrap(s + wrapD(tS - s) * f), z + (tZ - z) * f) > h + (tH - h) * f - 4) clear = false; }
+    if (!best) best = [s, z, h];
+    if (clear) { best = [s, z, h]; break; }
+  }
+  const [s, z, h] = best!, ds = wrapD(tS - s), dz = tZ - z;
+  surveyAt(s, z, h, Math.atan2(dz, ds), Math.atan2(tH - h, Math.hypot(ds, dz)) - 0.06);
+}
+let peak: number[] | null = null;
+/** the highest ground of the Highlands (s 11250..15000) */
+function highest() {
+  if (peak) return peak;
+  let m = -1e9, at = 0;
+  for (let x = Math.floor(11250 / DX); x < 15000 / DX; x++) for (let y = 20; y < NZ - 20; y++) { const v = world.height[y * NX + x]; if (v > m) { m = v; at = y * NX + x; } }
+  return (peak = [(at % NX + 0.5) * DX, (Math.floor(at / NX) + 0.5) * DX - HW, m]);
+}
+const town = (name: string) => RS.villages.find(v => v.site.name === name)!.site;
+const toTown = (name: string, bearing: number, sky: number) => () => { const t = town(name); aim(t.s, t.z, t.h + 8, bearing, t.r * 2.4, 70); phi = skyFor(t.s, sky); };
+const VIEWS: { name: string; go: () => void }[] = [
+  { name: 'Saltgate and the harbour, early morning', go: toTown('Saltgate', -150, -0.9) },
+  { name: 'Wending on the river', go: toTown('Wending', -120, 0.35) },
+  { name: 'Under-Bough in the old forest', go: toTown('Under-Bough', -150, -0.3) },
+  { name: 'The highest peak of the Highlands', go: () => { const [s, z, h] = highest(); aim(s, z, h - 40, 200, 900, -20); phi = skyFor(s, -0.4); } },
+  { name: 'Red Canyon from the air', go: () => { surveyAt(15700, -900, ground(15700, -900) + 400, 40 * Math.PI / 180, -24 * Math.PI / 180); phi = skyFor(15700, 0.7); } },
+  { name: 'The Span between the mesas', go: () => {
+    const b = RS.places.find(p => p.kind === 'bridge'); if (!b) return;
+    const L = b.len ?? 0, ms = b.s + Math.cos(b.heading) * L / 2, mz = b.z + Math.sin(b.heading) * L / 2, mh = (b.h + (b.h2 ?? b.h)) / 2;
+    aim(ms, mz, mh, b.heading * 180 / Math.PI + 65, L * 0.8, 18); phi = skyFor(ms, 0.9);
+  } },
+  { name: 'Mirrormere at sunset', go: toTown('Mirrormere', 160, 1.3) },
+  { name: 'Hollowmark in the Machine Quarter', go: toTown('Hollowmark', -150, 0.4) },
+  { name: 'Reedmoor at night', go: toTown('Reedmoor', -145, 2.6) },
+  { name: 'Erebus through the glass', go: () => {
+    phi = skyFor(3750, -1.3);
+    const L = sunDir(phi), th = 3750 / R, t = [Math.cos(th), Math.sin(th), 0], up = [-Math.sin(th), Math.cos(th), 0];
+    const lt = L[0] * t[0] + L[1] * t[1], lu = L[0] * up[0] + L[1] * up[1], lz = L[2];
+    surveyAt(3750, -600, ground(3750, -600) + 40, Math.atan2(lz, lt), Math.atan2(lu, Math.hypot(lt, lz)));
+  } },
+];
 let toastTimer = 0;
 function toast(text: string) { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => el.classList.remove('show'), 2200); }
 
@@ -295,7 +334,8 @@ function applyProgress() {
 }
 function embersUI() { const el = $('embers'); el.textContent = prog.held ? `${prog.held} ${prog.held === 1 ? 'ember' : 'embers'}` : ''; }
 function explore() {
-  if (freeCam || !player || !document.body.classList.contains('playing')) { nearOutpost = null; return; }
+  // survey flight only looks: nothing is found or collected from it
+  if (freeCam || !player || player.st.free || !document.body.classList.contains('playing')) { nearOutpost = null; return; }
   const st = player.st;
   // embers: touch them (the body from the feet to the head)
   world.embers.forEach((e, i) => {
@@ -327,7 +367,8 @@ function attune() {
 function promptFor() {
   const el = $('prompt');
   if (travelOpen) { el.classList.remove('show'); return; }
-  if (nearGate >= 0) { el.innerHTML = '<b>F</b>travel by the pillars'; el.classList.add('show'); }
+  if (player?.st.free) { el.innerHTML = player.st.landing ? '<b>G</b>stay up' : '<b>G</b>come down · Space / C rise and sink · Shift faster'; el.classList.add('show'); }
+  else if (nearGate >= 0) { el.innerHTML = '<b>F</b>travel by the pillars'; el.classList.add('show'); }
   else if (nearOutpost) { el.innerHTML = prog.held >= ATTUNE ? `<b>E</b>attune ${Math.floor(prog.held / ATTUNE) * ATTUNE} embers` : `${nearOutpost.name} · ${prog.held} of ${ATTUNE} embers`; el.classList.add('show'); }
   else el.classList.remove('show');
 }
@@ -371,9 +412,12 @@ function input() {
       hero.group.visible = false; hero = heroes[(heroes.indexOf(hero) + 1) % heroes.length];
       hero.group.visible = true; hero.update(0, player.st, simTime);
     }
-    if (e.code === 'KeyG') { freeCam = !freeCam; toast(freeCam ? 'Free camera' : 'Back to the outsider'); }
+    if (e.code === 'KeyG' && document.body.classList.contains('playing')) {
+      if (freeCam) { freeCam = false; override = null; }   // the capture tools' camera, if one was left on
+      else { player.survey(); toast(player.st.free ? (player.st.landing ? 'Coming down' : 'Survey flight · G to come down') : 'Walking'); }
+    }
     const dm = /^Digit(\d)$/.exec(e.code);
-    if (dm && document.body.classList.contains('playing')) { const v = VIEWS[(+dm[1] + 9) % 10]; freeCam = true; v.go(); toast(dm[1] + ' · ' + v.name + ' (G: back to the outsider)'); }
+    if (dm && document.body.classList.contains('playing')) { const v = VIEWS[(+dm[1] + 9) % 10]; v.go(); toast(dm[1] + ' · ' + v.name); }
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -386,7 +430,7 @@ function input() {
   cv.addEventListener('wheel', e => {
     e.preventDefault();
     if (freeCam) cam.speedMul = Math.min(8, Math.max(0.125, cam.speedMul * (e.deltaY < 0 ? 1.25 : 0.8)));
-    else orbit.dist = Math.min(14, Math.max(2, orbit.dist * (e.deltaY < 0 ? 0.88 : 1.14)));
+    else orbit.dist = Math.min(player?.st.free ? 40 : 14, Math.max(2, orbit.dist * (e.deltaY < 0 ? 0.88 : 1.14)));
   }, { passive: false });
 }
 
@@ -401,7 +445,7 @@ async function boot() {
   (window as any).__dbgRS = RS; (window as any).__dbgWorld = { world, sampleField, sunDir, getPhi: () => phi };
   resize(); addEventListener('resize', resize);
   // the outsider: at the seaward edge of Saltgate, facing into the village
-  player = createPlayer({ ground: solidGround, water: (s, z) => sampleField(world.water, s, z), circ: CIRC, halfWidth: HW, collide: collideHouses }, 2955, 300);
+  player = createPlayer({ ground: solidGround, water: (s, z) => sampleField(world.water, s, z), circ: CIRC, halfWidth: HW, ceiling: R - 50, collide: collideHouses }, 2955, 300);
   applyProgress();
   $('sub').textContent = 'Dressing the outsider…';
   // both travellers are loaded; H switches between them (the other is hidden and not updated)
