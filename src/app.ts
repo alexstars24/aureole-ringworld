@@ -1,5 +1,5 @@
 // Entry: load the baked world, render the ring, play the outsider (src/game/player.ts,
-// src/render/hero.ts) with a third-person camera. Space twice (or G) is survey flight, for looking
+// src/render/hero.ts) with a third-person camera. Space twice is survey flight, for looking
 // over the map (src/game/player.ts); the capture tools drive a separate free camera through __dbg.
 import * as THREE from 'three/webgpu';
 import { CIRC, R, HW, WALL_T, DAY_LENGTH, DX, NX, NZ, stripToWorld, sunDir, skyFor } from './ring/const.ts';
@@ -63,8 +63,11 @@ function animalVoices(dt: number) {
 function ground(s: number, z: number) { return Math.max(RS.groundAt(s, z), sampleField(world.water, s, z)); }
 
 let override: { pos: number[]; tgt: number[]; up: number[] } | null = null;
+/** the third-person camera, in world space (set by stepPlayer) */
+let follow: { pos: number[]; tgt: number[]; up: number[] } | null = null;
 function placeCamera() {
-  if (override) { const c = RS.camera; c.position.fromArray(override.pos); c.up.fromArray(override.up); c.lookAt(override.tgt[0], override.tgt[1], override.tgt[2]); c.updateMatrixWorld(); return; }
+  const o = override ?? (freeCam ? null : follow);
+  if (o) { const c = RS.camera; c.position.fromArray(o.pos); c.up.fromArray(o.up); c.lookAt(o.tgt[0], o.tgt[1], o.tgt[2]); c.updateMatrixWorld(); return; }
   const p = stripToWorld(cam.s, cam.h, cam.z), th = cam.s / R;
   const t = new THREE.Vector3(Math.cos(th), Math.sin(th), 0), up = new THREE.Vector3(-Math.sin(th), Math.cos(th), 0), zz = new THREE.Vector3(0, 0, 1);
   const f = t.clone().multiplyScalar(Math.cos(cam.pitch) * Math.cos(cam.yaw)).addScaledVector(zz, Math.cos(cam.pitch) * Math.sin(cam.yaw)).addScaledVector(up, Math.sin(cam.pitch));
@@ -149,20 +152,26 @@ function stepPlayer(dt: number) {
   player.update(dt, inp);
   const st = player.st;
   hero.update(dt, st, simTime);
-  // the camera orbits a point at the shoulders, pulled in when the ground is in the way
+  // The camera orbits a point at the shoulders, pulled in when the ground is in the way. The boom is
+  // laid out in the world's own space, in the character's frame (along the ring, toward the axis,
+  // across), not in strip coordinates: high up, a metre of s is far shorter than a metre, and near
+  // the axis the frame turns within the boom's length, so a boom in the strip drifted off the body.
   const tH = st.mode === 'swim' ? st.h + 1.2 : st.h + 1.55;
-  const cp = Math.cos(orbit.pitch), fs = cp * Math.cos(orbit.yaw), fz = cp * Math.sin(orbit.yaw), fh = Math.sin(orbit.pitch);
-  let d = orbit.dist * (st.mode === 'fly' ? 1.5 : st.mode === 'glide' ? 1.3 : 1);
-  let cs = st.s - fs * d, cz = st.z - fz * d, ch = tH - fh * d;
-  const inside = (a: number, b: number, c: number) => { const q = collideHouses(a, b, 0.25, c); return q[0] !== a || q[1] !== b; };
+  const th = st.s / R, cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch), ca = Math.cos(orbit.yaw), sa = Math.sin(orbit.yaw);
+  const U = [-Math.sin(th), Math.cos(th), 0];
+  const F = [Math.cos(th) * cp * ca + U[0] * sp, Math.sin(th) * cp * ca + U[1] * sp, cp * sa];
+  const P = stripToWorld(st.s, tH, st.z);
+  const at = (d: number) => { const x = P[0] - F[0] * d, y = P[1] - F[1] * d, z = P[2] - F[2] * d; return { w: [x, y, z], s: wrap(Math.atan2(x, -y) * R), h: R - Math.hypot(x, y), z }; };
+  let d = orbit.dist * (st.mode === 'fly' ? 1.5 : st.mode === 'glide' ? 1.3 : 1), c = at(d);
+  const inside = (a: number, b: number, h: number) => { const q = collideHouses(a, b, 0.25, h); return q[0] !== a || q[1] !== b; };
   for (let i = 0; i < 8; i++) {   // shorten the boom until the camera is above the ground and outside houses
-    const g = ground(cs, cz) + 0.35; if (ch >= g && !inside(cs, cz, ch)) break;
-    d *= 0.75; cs = st.s - fs * d; cz = st.z - fz * d; ch = tH - fh * d;
+    if (c.h >= ground(c.s, c.z) + 0.35 && !inside(c.s, c.z, c.h)) break;
+    d *= 0.75; c = at(d);
   }
-  ch = Math.max(ch, ground(cs, cz) + 0.35);
-  cam.s = wrap(cs); cam.z = cz; cam.h = ch;
-  let ds = st.s - cs; if (ds > CIRC / 2) ds -= CIRC; if (ds < -CIRC / 2) ds += CIRC;
-  cam.yaw = Math.atan2(st.z - cz, ds); cam.pitch = Math.atan2(tH - ch, Math.hypot(ds, st.z - cz));
+  const gc = ground(c.s, c.z) + 0.35;
+  if (c.h < gc) { c.h = gc; c.w = stripToWorld(c.s, gc, c.z); }
+  follow = { pos: c.w, tgt: P, up: U };
+  cam.s = c.s; cam.z = c.z; cam.h = c.h; cam.yaw = orbit.yaw; cam.pitch = orbit.pitch;
   staminaUI(st.stamina / PLAYER.stamina * 100, st.exhausted);
 }
 let stamShown = 0;
@@ -245,7 +254,7 @@ function resize() {
   void c;
 }
 
-// number keys: ten places to look at, each reached in survey flight (G lands, and walking goes on
+// number keys: ten places to look at, each reached in survey flight (C lands, and walking goes on
 // from there). Aimed at what the world data holds (the towns, the Span, the highest peak), so they
 // follow the terrain when it is baked again.
 function surveyAt(s: number, z: number, h: number, yaw: number, pitch: number) {
@@ -253,7 +262,7 @@ function surveyAt(s: number, z: number, h: number, yaw: number, pitch: number) {
   const st = player.st;
   st.s = wrap(s); st.z = z; st.h = h; st.vs = st.vz = st.vh = 0; st.yaw = yaw;
   if (!st.free) player.survey();
-  st.mode = 'fly'; st.landing = false;
+  st.mode = 'fly';
   orbit.yaw = yaw; orbit.pitch = Math.max(-1.2, Math.min(1.1, pitch));
 }
 /** look at a target from about `dist` metres off and `rise` above it, from the preferred bearing or
@@ -367,7 +376,7 @@ function attune() {
 function promptFor() {
   const el = $('prompt');
   if (travelOpen) { el.classList.remove('show'); return; }
-  if (player?.st.free) { el.innerHTML = player.st.landing ? '<b>G</b>stay up' : '<b>G</b>come down · Space twice to drop · Space / C rise and sink · Shift faster'; el.classList.add('show'); }
+  if (player?.st.free) { el.innerHTML = '<b>Space</b>twice to drop · Space / C rise and sink · Shift faster'; el.classList.add('show'); }
   else if (nearGate >= 0) { el.innerHTML = '<b>F</b>travel by the pillars'; el.classList.add('show'); }
   else if (nearOutpost) { el.innerHTML = prog.held >= ATTUNE ? `<b>E</b>attune ${Math.floor(prog.held / ATTUNE) * ATTUNE} embers` : `${nearOutpost.name} · ${prog.held} of ${ATTUNE} embers`; el.classList.add('show'); }
   else el.classList.remove('show');
@@ -411,10 +420,6 @@ function input() {
     if (e.code === 'KeyH') {
       hero.group.visible = false; hero = heroes[(heroes.indexOf(hero) + 1) % heroes.length];
       hero.group.visible = true; hero.update(0, player.st, simTime);
-    }
-    if (e.code === 'KeyG' && document.body.classList.contains('playing')) {
-      if (freeCam) { freeCam = false; override = null; }   // the capture tools' camera, if one was left on
-      else { player.survey(); toast(player.st.free ? (player.st.landing ? 'Coming down' : 'Survey flight · G to come down') : 'Walking'); }
     }
     const dm = /^Digit(\d)$/.exec(e.code);
     if (dm && document.body.classList.contains('playing')) { const v = VIEWS[(+dm[1] + 9) % 10]; v.go(); toast(dm[1] + ' · ' + v.name); }

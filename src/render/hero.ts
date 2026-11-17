@@ -248,23 +248,36 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
   const srcBones: THREE.Object3D[] = []; src.traverse(o => { if (o !== src && o.name.startsWith('mixamorig')) srcBones.push(o); });
   const stance = new Map(srcBones.map(b => [b, b.quaternion.clone()]));
 
-  // The clips turn the pelvis and the chest against each other far more than people do (chest
-  // swinging 32 degrees peak to peak in the run, 53 in the sprint; people about 15): it read as the
-  // waist twisting. Keep 40% of each spine bone's twist about its own length (from the clips' rest
-  // pose); the thighs keep their own direction, so the feet still point and land where they did.
-  const twistB = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck'].map(n => src.getObjectByName(mx(n))!);
-  const twistRest = twistB.map(b => b.quaternion.clone()), twistRestInv = twistRest.map(q => q.clone().invert());
-  const thighs = ['LeftUpLeg', 'RightUpLeg'].map(n => src.getObjectByName(mx(n))!);
-  const KEEP = 0.4, qRel = new THREE.Quaternion(), qTw = new THREE.Quaternion(), qSw = new THREE.Quaternion(), qHipsOld = new THREE.Quaternion(), qId = new THREE.Quaternion();
-  const untwist = () => {
-    twistB.forEach((b, i) => {
-      if (i === 0) qHipsOld.copy(b.quaternion);
-      qRel.copy(twistRestInv[i]).multiply(b.quaternion);                     // in the rest bone's frame
-      qTw.set(0, qRel.y, 0, qRel.w); if (qTw.lengthSq() < 1e-8) return; qTw.normalize();   // twist about the bone's length (y)
-      qSw.copy(qRel).multiply(qTw.clone().invert());                          // swing = rel * twist^-1
-      b.quaternion.copy(twistRest[i]).multiply(qSw).multiply(qId.clone().slerp(qTw, KEEP));
-      if (i === 0) for (const t of thighs) t.quaternion.premultiply(qHipsOld).premultiply(b.quaternion.clone().invert());
-    });
+  // The run and sprint clips swing the arms far wider than people do (the sprint flung a hand 44 cm
+  // out to the side and 60 cm fore and aft), and it read as the whole body swaying. In the gaits,
+  // keep half of each arm bone's swing about its average over the clip's cycle (measured here at
+  // load), so the hands stay close to the body; the average follows the gait smoothly.
+  const ARM = ['LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'].map(n => src.getObjectByName(mx(n))!);
+  const GAITS = ['Walk', 'Run', 'Sprint'], KEEP_ARM = 0.5;
+  const armMean = new Map<string, THREE.Quaternion[]>();
+  {
+    const m2 = new THREE.AnimationMixer(src);
+    for (const g of GAITS) {
+      const c = clips.get(g); if (!c) continue;
+      const a = m2.clipAction(c); a.play();
+      const sum = ARM.map(() => new THREE.Vector4()), N = 48;
+      for (let i = 0; i < N; i++) {
+        m2.setTime(c.duration * i / N);
+        ARM.forEach((bn, j) => { const q = bn.quaternion, v = sum[j], sg = v.x * q.x + v.y * q.y + v.z * q.z + v.w * q.w < 0 ? -1 : 1; v.x += q.x * sg; v.y += q.y * sg; v.z += q.z * sg; v.w += q.w * sg; });
+      }
+      armMean.set(g, sum.map(v => new THREE.Quaternion(v.x, v.y, v.z, v.w).normalize()));
+      a.stop(); m2.uncacheAction(c);
+    }
+    m2.stopAllAction(); m2.uncacheRoot(src);
+  }
+  const armNow = ARM.map(() => new THREE.Quaternion()), qArm = new THREE.Quaternion();
+  let armW = 0, armSet = false;
+  const calmArms = (dt: number) => {
+    const g = armMean.get(current);
+    armW += ((g ? 1 : 0) - armW) * Math.min(1, dt * 6);
+    if (g) { ARM.forEach((_, j) => armSet ? armNow[j].slerp(g[j], Math.min(1, dt * 6)) : armNow[j].copy(g[j])); armSet = true; }
+    if (armW < 0.01 || !armSet) return;
+    ARM.forEach((bn, j) => { qArm.copy(armNow[j]).slerp(bn.quaternion, KEEP_ARM); bn.quaternion.slerp(qArm, armW); });
   };
 
   // ---- per frame ----
@@ -310,17 +323,15 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
         }
         else if (airT > 0.3) play('Fall', 0.3);
       }
-      // gliding and fast flight: the flying clip lies level (a swimmer's body in the air), arms
-      // spread for the glider; hovering treads the air as one treads water
+      // gliding: the flying clip lies level (a swimmer's body in the air), arms spread for the glider
       else if (s.mode === 'glide') play('Fly', 0.35);
-      // survey flight (a way to look over the map): simply standing in the air, as in creative mode
-      else if (s.mode === 'fly' && s.free) play('Idle', 0.4);
-      else if (s.mode === 'fly') play(sp > 3 ? 'Fly' : 'SwimIdle', 0.5);
+      // flight (ordinary and survey): standing upright in the air, as in creative-mode games
+      else if (s.mode === 'fly') play('Idle', 0.4);
       else if (s.mode === 'swim') play(sp > 0.5 ? 'Swim' : 'SwimIdle', 0.3, false, sp > 0.5 ? Math.max(0.8, sp / 2.0) : 1);
       else if (s.mode === 'climb') { const a = play('Climb', 0.2); a.paused = true; a.time = (Math.abs(s.climbPhase) * 0.5 % 1) * a.getClip().duration; }
       prevMode = s.mode;
       mixer.update(dt);
-      untwist();
+      calmArms(dt);
       upK += ((current === 'JumpUp' ? 0.6 : current === 'Fall' && s.mode === 'air' ? 0.5 : 0) - upK) * Math.min(1, dt * 12);
       if (upK > 0.01) for (const b of srcBones) b.quaternion.slerp(stance.get(b)!, upK);
       // a landing from a hop crouches half as deep as the clip's
@@ -346,8 +357,8 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
         e.quaternion.copy(eyeRest[i].local).multiply(qd);
       });
       // (the flying clip is level already: gliding raises the head a little)
-      // survey flight leans a little into fast travel, otherwise stands straight
-      const wantTilt = s.mode === 'glide' ? -0.3 : s.mode === 'fly' && s.free ? 0.14 * Math.min(1, sp / 40) : 0;
+      // flight leans a little into fast travel, otherwise stands straight
+      const wantTilt = s.mode === 'glide' ? -0.3 : s.mode === 'fly' ? 0.14 * Math.min(1, sp / 40) : 0;
       tilt += (wantTilt - tilt) * Math.min(1, dt * 4);
       // place on the ring: up toward the axis, forward along the heading
       const th = s.s / C.R, fw = [Math.cos(th) * Math.cos(s.yaw), Math.sin(th) * Math.cos(s.yaw), Math.sin(s.yaw)];

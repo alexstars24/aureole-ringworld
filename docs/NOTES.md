@@ -2,11 +2,12 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
-## 2026-11-16 · Survey flight by Space twice; upright; less twist in the stride
+## 2026-11-16 · Survey flight by Space twice; upright flight; calmer arms; a camera that stays on the body
 
-- Space pressed twice within 0.3 s starts survey flight and, in it, stops it (the body falls), as in creative-mode games; not while gliding (the second press closes the glider) or on a wall. Space is now latched on keydown, so a quick tap between two frames is not lost. G still starts it and brings it down by itself.
-- In survey flight the traveller stands upright (the idle clip), leaning a little into fast travel, instead of the level flying clip or treading air. Ordinary flight (V) is unchanged.
-- The clips turned pelvis and chest against each other far more than people do; it read as the waist twisting. Each spine bone keeps 40% of its twist about its own length, and the thighs keep their direction. Measured peak to peak in the run: pelvis 19.5° to 8.3°, chest 31.6° to 13.6°; sprint chest 52.7° to 22.4°; thigh swing unchanged.
+- Survey flight is a development aid for looking over the map (the finished game will not have it): Space pressed twice within 0.35 s starts it in any mode and, in it, drops out of it; C lands. G is gone. Space is latched on keydown, so a quick tap between two frames is not lost.
+- All flight (survey and V) stands upright in the idle clip, leaning a little into fast travel, as in creative-mode games; only the glider lies level.
+- The run and sprint clips flung the arms wide (a hand 44 cm out to the side and 60 cm fore and aft in the sprint), and it read as the whole body swaying. In the gaits each arm bone keeps half its swing about its average over the clip's cycle (measured at load). Hands now: run fore and aft 28 cm (was 44), sprint lateral 33 (was 40) and far less up and down. A first try that damped the spine's twist changed the hands little and was dropped.
+- The third-person camera's boom is laid out in world space in the character's frame instead of strip coordinates. High up, a metre of s is far shorter than a metre and near the axis the frame turns within the boom, so the old boom drifted off the body when looking along the ring. Checked at 1500 and 4600 m in four directions: the body stays at the centre of the frame at the full boom length.
 
 ## 2026-11-16 · Survey flight; the number keys fly to ten places
 

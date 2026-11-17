@@ -6,10 +6,10 @@
 // Stamina (0..100) pays for sprinting, climbing, gliding, flying and fast swimming; it refills
 // on firm ground. No fall death: a hard landing staggers for a moment.
 //
-// Survey flight (free = true, in mode fly) is a way to look over the map, not part of play: no
-// stamina, speed that grows with the height above ground. As in creative-mode games, Space pressed
-// twice quickly starts it and, in it, stops it (the body falls); it also ends when the body comes
-// down onto ground or water (sink with C, or survey() again to come down by itself).
+// Survey flight (free = true, in mode fly) is a development aid for looking over the map, not part
+// of play (the finished game will not have it): no stamina, speed that grows with the height above
+// ground. As in creative-mode games, Space pressed twice quickly starts it, in any mode, and in it
+// stops it (the body falls); it also ends when the body comes down onto ground or water (C).
 
 export type Mode = 'ground' | 'air' | 'glide' | 'fly' | 'swim' | 'climb';
 
@@ -68,7 +68,6 @@ export function createPlayer(w: World, s0: number, z0: number) {
     climbPhase: 0,
     dash: 0,              // seconds left of the sprint's opening burst
     free: false,          // survey flight (see the top of the file)
-    landing: false,       // survey flight coming down by itself
     sinceJumpKey: 9,      // seconds since Space was last pressed (twice quickly: survey flight)
     events: [] as string[],
   };
@@ -94,14 +93,13 @@ export function createPlayer(w: World, s0: number, z0: number) {
   function update(dt: number, inp: Input) {
     dt = Math.min(dt, 0.05);
     st.events.length = 0;
-    // Space twice within 0.3 s: survey flight on, or off (not while gliding, where the second
-    // press closes the glider, nor on a wall, where Space leaps)
+    // Space twice within 0.35 s: survey flight on, or off
     st.sinceJumpKey += dt;
     if (inp.jumpPressed) {
-      const twice = st.sinceJumpKey < 0.3 && st.mode !== 'glide' && st.mode !== 'climb';
+      const twice = st.sinceJumpKey < 0.35;
       st.sinceJumpKey = twice ? 9 : 0;
       if (twice) {
-        if (st.free) { st.free = st.landing = false; st.vh = Math.min(st.vh, 0); setMode('air'); } else survey();
+        if (st.free) { st.free = false; st.vh = Math.min(st.vh, 0); setMode('air'); } else survey();
         inp = { ...inp, jumpPressed: false };
       }
     }
@@ -117,7 +115,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
     const deep = wH - gH > P.swimDepth + 0.2;
 
     if (inp.toggleFly) {
-      if (st.free) { st.free = st.landing = false; }   // on in ordinary flight
+      if (st.free) { st.free = false; }   // on in ordinary flight
       else if (st.mode === 'fly') setMode('air');
       else if (st.stamina > 5) { setMode('fly'); st.vh = Math.max(st.vh, 7); st.h += 0.4; st.events.push('take-off'); }
     }
@@ -250,18 +248,17 @@ export function createPlayer(w: World, s0: number, z0: number) {
       // fast where it is safe to be fast: 0.8 m/s per metre above the ground, Shift four times that
       const v = Math.min(1500, Math.min(700, Math.max(10, agl * 0.8)) * (inp.sprint ? 4 : 1));
       let th = ((inp.jump ? 1 : 0) - (inp.down ? 1 : 0)) * Math.max(8, v * 0.6);
-      if (st.landing) th = -Math.max(12, Math.min(400, agl * 1.5));
       const k = Math.min(1, dt * 4);
       st.vs += (ws * mag * v - st.vs) * k; st.vz += (wz * mag * v - st.vz) * k; st.vh += (th - st.vh) * k;
       if (mag > 0.1) turnToward(Math.atan2(wz, ws), 4, dt);
       st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt; st.h = Math.min(w.ceiling ?? Infinity, st.h + st.vh * dt);
       const g2 = w.ground(st.s, st.z, st.h), s2 = w.water(st.s, st.z);
       // down onto open water: swim; onto ground: walk (only when coming down, not skimming along)
-      const down = inp.down || st.landing || st.vh < -3;
+      const down = inp.down || st.vh < -3;
       if (s2 - g2 > P.swimDepth + 0.2 && st.h < s2 - P.swimDepth + 0.5) {
-        if (down) { st.free = st.landing = false; st.h = s2 - P.swimDepth; st.vs *= 0.2; st.vz *= 0.2; st.vh = 0; setMode('swim'); } else { st.h = s2 - P.swimDepth + 0.5; st.vh = Math.max(st.vh, 0); }
+        if (down) { st.free = false; st.h = s2 - P.swimDepth; st.vs *= 0.2; st.vz *= 0.2; st.vh = 0; setMode('swim'); } else { st.h = s2 - P.swimDepth + 0.5; st.vh = Math.max(st.vh, 0); }
       } else if (st.h < g2 + 0.3) {
-        if (down) { st.free = st.landing = false; st.h = g2; st.vs *= 0.2; st.vz *= 0.2; st.vh = 0; st.landed = 0; setMode('ground'); } else { st.h = Math.max(st.h, g2); st.vh = Math.max(st.vh, 0); }
+        if (down) { st.free = false; st.h = g2; st.vs *= 0.2; st.vz *= 0.2; st.vh = 0; st.landed = 0; setMode('ground'); } else { st.h = Math.max(st.h, g2); st.vh = Math.max(st.vh, 0); }
       }
     }
 
@@ -276,10 +273,10 @@ export function createPlayer(w: World, s0: number, z0: number) {
     }
   }
 
-  /** survey flight on (rising a little off the ground) or, if on, come down by itself */
+  /** survey flight on (rising a little off the ground) */
   function survey() {
-    if (st.free) { st.landing = !st.landing; return; }
-    st.free = true; st.landing = false; st.events.push('take-off');
+    if (st.free) return;
+    st.free = true; st.events.push('take-off');
     if (st.mode !== 'fly') { setMode('fly'); st.vh = 6; st.h += 0.4; }
   }
 
