@@ -4,6 +4,7 @@
 // Run: node tools/bake/world.ts [droplets-per-cell=1]
 import fs from 'node:fs';
 import zlib from 'node:zlib';
+import { surveyAtlas } from './atlas.ts';
 import { CIRC, HW, DX, NX, NZ, H_MIN, H_SCALE } from '../../src/ring/const.ts';
 import { regionAt, REGION_LEN, TOWNS, type TownSite } from '../../src/ring/regions.ts';
 
@@ -324,7 +325,7 @@ const FILL = new Float32Array(N), RCV = new Int32Array(N).fill(-1), ORDER = new 
 const ACC = new Float32Array(N).fill(1);
 for (let k = N - 1; k >= 0; k--) { const i = ORDER[k]; if (RCV[i] >= 0) ACC[RCV[i]] += ACC[i]; }
 const W = new Float32Array(N);          // water surface; below ground where dry
-const LAKE_MIN = 0.6;
+const LAKE_MIN = 0.6, basin = new Uint8Array(N), A0 = 0.35e6 / (DX * DX);
 {
   // cut outlets become gorges with walls no steeper than about 35 degrees; in canyon country
   // they are slot canyons, narrow with near-vertical walls
@@ -345,13 +346,12 @@ const LAKE_MIN = 0.6;
   let lakeCells = 0;
   for (let i = 0; i < N; i++) {
     if (H[i] < 0) W[i] = 0;
-    else if (FILL[i] - H[i] > LAKE_MIN) { W[i] = FILL[i]; lakeCells++; }
+    else if (FILL[i] - H[i] > LAKE_MIN) { W[i] = FILL[i]; basin[i] = 1; lakeCells++; }
     else W[i] = H[i] - 3;
   }
   log('breached cells', cut, 'lakes', (lakeCells * DX * DX / 1e6).toFixed(2) + ' km^2');
 }
 {
-  const A0 = 0.35e6 / (DX * DX);        // cells draining 0.35 km^2 start a stream
   const carve = new Float32Array(N), wl = new Float32Array(N).fill(-1e9);
   let rivers = 0;
   for (let i = 0; i < N; i++) {
@@ -440,6 +440,8 @@ const SITES: TownSite[] = [];
 
 // ---------- 6. write ----------
 fs.mkdirSync('src/assets', { recursive: true });
+const atlas = surveyAtlas(NX, NZ, DX, H, W, basin, RCV, ORDER, ACC, A0);
+fs.writeFileSync('src/assets/atlas.json', JSON.stringify(atlas, null, 2) + '\n');
 // heights: quantised to u16, then planar prediction (left + up - upleft) so the residuals are small;
 // stored as low bytes then high bytes, which deflate compresses much better than interleaved
 const quant = (v: number) => Math.max(1, Math.min(65535, Math.round((v - H_MIN) / H_SCALE)));

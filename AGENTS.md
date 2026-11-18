@@ -16,7 +16,7 @@ Two coding agents work on this project for the owner: **Claude** (Claude Code) a
 - **End of every task:** commit (never leave uncommitted changes behind), `git push`, and add an entry to `docs/NOTES.md`: what changed, how it was verified, what is unverified or left open. The heading ends with who did it, e.g. `## 2026-11-17 · Survey flight · Astra`. That entry is the hand-over to the other agent.
 - **Say who made each commit:** a trailer line `Agent: Claude` or `Agent: Astra` (Claude also adds its `Co-Authored-By` line).
 - **Disagreeing with the other agent's work** is welcome: say why in the NOTES entry and to the owner, then change it; do not quietly undo it.
-- **Baked data is not in git** (`src/assets/world.bin`, `src/assets/places.json`). After changing `tools/bake/` or the world constants, run `npm run bake` and say so in the commit; the other agent then uses the new files from the same folder.
+- **The large terrain and places bake outputs are not in git** (`src/assets/world.bin`, `src/assets/places.json`). After changing `tools/bake/` or the world constants, run `npm run bake` and say so in the commit; the other agent then uses the new files from the same folder. The small survey in `src/assets/atlas.json` **is** tracked; refresh the field atlas illustration with `node tools/atlas-map.mjs` if the geography changes.
 
 ## Working with the owner
 
@@ -32,6 +32,8 @@ Two coding agents work on this project for the owner: **Claude** (Claude Code) a
 
 - One playable world: every place reachable; you are a character, not a free camera; flight early for travel; teleport anchors; Genshin Impact as a reference for what works.
 - The player sets their own goals on the Band: explore to understand the world, survive in it, or change it. Settling down, wandering and helping a town are choices, not required stages. The ring is the setting, not a place to escape.
+- The Band itself is the first wonder. One inhabited architectural **district** is the greatest built sight; the four teleport Pillars come next. Judge the district from the opposite ground, on approach and walking under it. Keep the design and location provisional until the owner chooses.
+- Treat the map as physical geography: name rivers, lakes, ranges and passes from the actual bake. Distinguish a continuous river from a drainage course and a range's mapped span from a hike along its crest. Wildlife should have habitat in all regions, with genuine sparse stretches; towns need real places to enter and use.
 - Landscape and light realistic and visually striking; characters may be stylized.
 - Varied landscapes, swimmable water, towns with residents. Moderate combat, mostly against the ring's native creatures (owner, 2026-11-16).
 - Sound weighs as much as the picture.

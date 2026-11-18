@@ -15,8 +15,20 @@ In Chinese conversation, use English（中文） every time a lore term appears,
 | the Veil | 天幕 | The field that keeps air inside the ring |
 | Wending | 渠镇 | The canal keepers’ town |
 | Mirrormere | 镜湖镇 | The lake town that observes the Over |
+| the Pillars | 四柱 | The four freestanding teleport towers |
+| Highlands | 高地 | Alpine headwaters and the highest summit |
+| Red Canyon | 赤峡 | The mesa country, including the long wall-side range |
+| Lake District | 湖区 | Lake country that includes the largest inland lake |
+| Saltgate | 盐门镇 | The coastal ferry town |
+| Under-Bough | 枝下镇 | The forest town on raised floors |
+| Reedmoor | 苇泽镇 | The marsh town |
+| Woolbacks | 绒背兽 | Six-legged grazers |
+| The Red Selvage | 赤缘山脉 | Longest mapped range above the 300 m saddle line |
+| Needlewater | 针湖 | Largest inland lake |
+| The Longwater | 长水河 | Longest continuous wetted river reach |
+| The White Nail | 白钉峰 | Highest surveyed summit |
 
-Working titles only: The Empty Frame（空窗城）, The Soundings（潮痕城）, The Answering House（应灯院）. These are three alternatives for one site; a translation does not settle the choice.
+Working titles only: The Empty Frame（空窗城）, The Soundings（潮痕城）, The Answering House（应灯院）. The Hanging Sea（悬海城） is the district-scale proposal below. These are alternatives for one site; a translation does not settle the choice.
 
 ## The shape of the place
 
@@ -26,6 +38,23 @@ Nobody living has been outside. The glass is the edge of everything, and through
 
 Above the glass the sides of the Band are open to the stars, yet the air stays. Between the wall tops and the Spindle hangs **the Veil**: nothing you can touch, only a faint slow ripple when you look along it, and a seam of light where it meets the wall top. Birds will not fly into it. The Veil is the builders' work like everything else; nobody knows what keeps it up, and it is one of the things the ring may be forgetting (a flicker, a wind toward the walls, thin air on the high meadows).
 
+
+## A physical atlas, not eight separate maps
+
+Travel round the Band and the banks change their use before the river changes its name. Highland graziers cross the headwater on foot; beneath the forest it is a gap in the canopy; downstream the canal keepers care which bank stands high enough to drain a field. Near the coast a ferryman can describe the same water by the mud it leaves on an oar. These are ways people read their home, not plot objectives or simulated trades.
+
+[Four sheets of the complete strip](concepts/field-atlas.jpg) · [machine-readable survey](../src/assets/atlas.json). Coordinates below are metres: `s` along the ring (0 meets 30,000), `z` across it (−1,500 to +1,500). All records use the current 4 m bake, not landmarks placed to fit a name.
+
+| Feature | Record on this map | What to look for |
+|---|---|---|
+| **The Longwater** | **18.03 km**, the longest continuously wet non-lake reach along the drainage tree. Head `(13210,578)`, last continuous channel cell `(3114,102)`. | Trace it from Highlands through Old Forest and River Farmland to Harbour Coast. A boat may ground in shallows; wet centreline length is not a promise of navigable depth. |
+| **Needlewater** | **0.177 km²** of connected inland lake surface, at about **31 m** above sea level, in Lake District. The extremities lie at `s=20750` and `22158`. | Long but narrow: a household across the water can be close enough to recognise while the walk around its end is long. Distinguish the lake from Mirrormere, the town, and from the larger saltwater bays. |
+| **The Red Selvage** | **2.268 km** along the ring: the widest along-ring span of a connected highland patch above the **300 m** saddle line. `s=15658–17922`, against the negative-z rim in Red Canyon. | A long hem of high ground running beside the glass; the high mark on this range is about **409 m**. This is mapped extent including the end cells, not the winding distance of a ridge walk. |
+| **The White Nail** | **533 m** at `(13386,1034)` in Highlands, the highest ground on the entire Band. | A single summit records height, not length. It is in another region from the longest range. |
+
+Water has **two different records**. The longest head-to-outlet course is **26.36 km** from `(14046,−558)` in Highlands to `(28342,398)` in Wetland. It runs through Red Canyon, Lake District and Machine Quarter, in the other direction from the Longwater. It includes lake passages and gaps at cascades. Do not attach this number to the Longwater or claim a continuous swimming route. Grid distances count diagonal steps; channels start at the bake's 0.35 km² catchment threshold. Lakes use shared-edge cells classified as flooded basins, still wet after town grading and within 0.2 m of their neighbour's surface. Sea seeds and carved river banks are excluded from lake area.
+
+**Rooms on the green.** An ochre cloth with a pale hem marks a door a stranger may enter. The Ferry Room hangs oars; the Water Ledger keeps gauge marks; the Wool Room and Dyers’ Room hang samples; the Sounding Room hangs sounding poles; the Gauge Room keeps a measuring board. A bench and a working table leave a clear central aisle. The sign is a shared custom, not a guild quest. Under-Bough and Reedmoor have different raised thresholds; their public rooms await a stilt or boardwalk pass.
 
 ## The Eye
 
@@ -97,7 +126,7 @@ The builders' garden has gone half wild, and three things about the Band have sh
 | Name | Where | What it is | In play |
 |---|---|---|---|
 | **Driftwings** | Above the fields, nesting on the pillars | Great gliders, wide as a house, with a long ribbon tail; they ride warm air up toward the Spindle and spiral down at the Closing | Can be befriended and ridden: the player's first true flight |
-| **Woolbacks** | High meadows, farmland | Slow six-legged grazers in heavy coats, herded by Cairnhold and Wending | Wool, milk, company; they know the way home in the dark |
+| **Woolbacks** | Dry, gentle ground in all eight regions; common in farmland, scarce in deep forest | Slow six-legged grazers in heavy coats, herded by Cairnhold and Wending | Wool, milk, company; they know the way home in the dark |
 | **Lanterns** | The night side, under the Over | Floating, jellyfish-like drifters that glow and trail threads | Gentle; gather where light is |
 | **Glass-crabs** | Along the walls | Small scavengers that graze the grime off the panes | Follow them to cracks in the glass |
 | **Chimes** | Forests, villages | Small birds whose wing feathers ring | The sound of a living place |
@@ -114,10 +143,18 @@ The builders' garden has gone half wild, and three things about the Band have sh
 
 ## One great work on the Band — design discussion, 2026-11-18
 
-The owner wants one place of exceptional scale. The three ideas below are alternatives for that **one** place. None has a chosen name, site or production slot. Treat the dimensions as sketch proportions, not generation constants. Do not displace a town, connect the four Pillars, or start a city build from this note.
+The hierarchy: the Band itself first; one district as the greatest built sight; the four freestanding Pillars next. The three earlier sketches below and the new district study are alternatives for that **one** place. None has a chosen name, site or production slot. Treat the dimensions as sketch proportions, not generation constants. Do not displace a town, connect the four Pillars, or start a city build from this note.
 
 - **The Empty Frame.** A glass-working yard against the inside of one rim wall, about 1.2 km long and 350 m high. The old grid of equal racks made every bay look like a shelf. Instead, two massive curved pane-turning tracks rise from separate beds, one set back from the other. From the canal they nearly complete a circle; walk along the quay and the near track swings out of line until one dark underside fills the sky. Ochre Steps glass-menders can fit salvaged pane edges to the grooves; none can make a full-sized pane. The houses, stairs and hoists crowd the bases, leaving one opening clear through to the intact rim glass and the sky. At the Opening, light reaches the lower dyers’ street; a mark on the opposite wall settles disputes over an awning that steals it. Keep the street accessible on foot and the space above it open to flight. This could be a yard shared by towns rather than their capital. The [canal-level massing study](concepts/empty-frame-street.jpg) and [editable study model](concepts/empty-frame-study.blend) explore that silhouette, not a final city, site or astronomical alignment.
 - **The Soundings.** In a retired balancing basin near the coast, rings of streets descend from an old high-water mark to a boatyard. At high water, ferrymen tie up at upper-storey doors; all the doors below have removable leaves. The vast bowl belongs to the skyline seen from the Over; on foot it is the tide marks above one's head that give its size away. Use an old basin and the existing coast, not a second working Great Sluice. The big design risk is whether this landmark can be found from ground level.
 - **The Answering House.** A common hall with a roof of enormous independently shuttered lantern bays. From the Over a watcher sees a short row of lit and unlit bays and copies the pattern before walking down from the lookout. Inside, one crew can swing one shutter by hand; a message takes several crews acting together. The first message to design for is mundane: which landing can receive a grain shipment. Keep Mirrormere's Observatory as the reader of the sky; this place is its correspondent. Its day silhouette must work with all the lamps out.
 
 Before choosing a site, compare the impression from a lookout on the opposite side of the ring, an approaching flyer and a person entering on foot. The quiet settlement and star field around the monument matter as much as its footprint. No population count or accessible district promised yet.
+
+### The Hanging Sea — recommended district study, not yet sited
+
+From a ferry at the lower quay a pilot can hear water overhead but cannot see its surface. A boat passes high between two rooflines; for an instant only its sail is visible. Climb through the workers’ galleries to the lip and the sail acquires a hull and a harbour. The upper shore is level **with the local ground underfoot**: because the Band curves, a basin nearly two kilometres long does not have one flat tabletop in space. From the Over those two shores collapse into a single long, dark eye beside a thread of pale streets. The surrounding arch of inhabited land gives it its scale.
+
+The proposed district is an old header basin and the city that has grown around its two water levels. In the study its lip is about 290 m above the quay and 1.7 km long; four unequal vaulted spans carry it out from a flank. Leave the largest opening empty. The upper bank receives water from higher ground; a narrow overflow empties into a receiving pool and then the lower canal. Houses and dry workshops follow the pier terraces, not the centre of the flight passage. From street level an arriving boat's bell and the rumble of moving water should reach the player before they see either harbour. At night the two occupied shores would read as broken rows of windows; leave the mass of the basin dark. The Pillars keep their own vertical signature and still function independently. This is a water district, not a fifth teleport tower or a replacement for Wending's sluice.
+
+[From the air](concepts/hanging-sea-approach.jpg) · [From the lower quay](concepts/hanging-sea-quay.jpg) · [From the Over, at true ring scale](concepts/hanging-sea-over.jpg) · [Editable metre-scale study](concepts/hanging-sea.py). The study uses the Band's true curvature and width, with **illustrative** approach relief, not a selected map site. The opposite-side image tests how small the town should look against the whole ring, not whether it is visible in the game's actual haze. Before a playable build: find a feed above the proposed waterline, a lower outlet, and a flank that carries the weight; check them against the survey, towns and Pillars. If a site cannot feed two working waterfronts, lower the basin or reject the site rather than invent an unseen pump. Keep the Longwater and Needlewater intact. The city should reward arrival by foot, water and air with three genuinely different views; require none of them.

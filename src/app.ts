@@ -4,6 +4,9 @@
 import * as THREE from 'three/webgpu';
 import { CIRC, R, HW, WALL_T, DAY_LENGTH, DX, NX, NZ, stripToWorld, sunDir, skyFor } from './ring/const.ts';
 import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
+import { CEILING, nearRoom, roomLocal, roomFloor, roomRoof, pushRoom, hitBox } from './ring/rooms.ts';
+import { localToStrip, type House } from './ring/villages.ts';
+import { atlasLabel } from './ring/atlas.ts';
 import { regionAt } from './ring/regions.ts';
 import { createScene, type RingScene } from './render/scene.ts';
 import { createSound } from './audio/sound.ts';
@@ -28,6 +31,7 @@ function sunVisible(P: number[], L: number[]) {
 const cam = { s: 900, z: -200, h: 120, yaw: 0, pitch: 0.05, speedMul: 1 };
 const keys: Record<string, boolean> = {};
 let phi = skyFor(cam.s, -0.6), simTime = 0, timeRate = 1, exposure = 1;
+let rooms: House[] = [];
 let world: WorldData, RS: RingScene;
 let player: ReturnType<typeof createPlayer>, hero: Awaited<ReturnType<typeof createHero>>;
 const heroes: Awaited<ReturnType<typeof createHero>>[] = [];
@@ -95,6 +99,9 @@ const wrapD = (a: number) => { let d = ((a % CIRC) + CIRC) % CIRC; if (d > CIRC 
 /** the ground, plus the Pillars' plinths (8 m, an upper tier at 16 m) and the ramps down from their gates */
 function solidGround(s: number, z: number, h?: number) {
   let g = RS.groundAt(s, z);
+  for (const q of rooms) if (nearRoom(q,s,z)) {
+    const [x,d] = roomLocal(q,s,z); g = Math.max(g, roomFloor(q,x,d), roomRoof(q,x,d,h ?? -Infinity));
+  }
   if (h !== undefined) g = Math.max(g, standOn(RS.places, s, z, h));
   for (const a of RS.anchors) {
     const ds = wrapD(s - a.s), dz = z - a.z; if (Math.abs(ds) > 260 || Math.abs(dz) > 260) continue;
@@ -119,14 +126,19 @@ function pushOut(list: { s: number; z: number; heading: number; w: number; d: nu
   return [s, z];
 }
 /** houses are solid: push out of each footprint (a rectangle in the house's own frame) */
-function collideHouses(s: number, z: number, r: number, h: number): [number, number] {
+function collideHouses(s: number, z: number, r: number, h: number, bodyHeight = 1.8): [number, number] {
   [s, z] = pushOut(RS.solids, s, z, r, h);
   [s, z] = keepOnDeck(RS.places, s, z, h, r);
   for (const v of RS.villages) {
     const dv = wrapD(s - v.site.s); if (Math.abs(dv) > v.half + 20 || Math.abs(z - v.site.z) > v.half + 20) continue;
     for (const q of v.houses) {
       const ds = wrapD(s - q.s), dz = z - q.z; if (Math.abs(ds) > 14 || Math.abs(dz) > 14) continue;
-      if (h > q.ground + q.floor + 6) continue;   // above the roofs
+      if (q.room) {
+        const [x,d] = roomLocal(q,s,z), [nx,nd] = pushRoom(q,x,d,r,h-q.floor,bodyHeight);
+        if (nx!==x || nd!==d) [s,z] = localToStrip(q.s,q.z,q.heading,nx,nd);
+        continue;
+      }
+      if (h > q.floor + 6) continue;   // above the roofs
       const f = q.heading, sf = Math.sin(f), cf = Math.cos(f);
       const X = ds * sf - dz * cf, Z = ds * cf + dz * sf, hw = q.w / 2 + r, hd = q.d / 2 + r;
       if (Math.abs(X) >= hw || Math.abs(Z) >= hd) continue;
@@ -149,7 +161,15 @@ function stepPlayer(dt: number) {
     toggleFly: k('KeyV') && !flyWas,
   };
   jumpTap = false; flyWas = k('KeyV');
+  const oldH = player.st.h;
   player.update(dt, inp);
+  // A jump or thrust from the room meets the underside; a flyer above the roof is unaffected.
+  for (const q of rooms) if (nearRoom(q,player.st.s,player.st.z) && oldH < q.floor+CEILING-1) {
+    const [x,z] = roomLocal(q,player.st.s,player.st.z);
+    if (Math.abs(x) < q.w/2 && Math.abs(z) < q.d/2 && player.st.h > q.floor+CEILING-1.9) {
+      player.st.h = q.floor+CEILING-1.9; player.st.vh = Math.min(0,player.st.vh);
+    }
+  }
   const st = player.st;
   hero.update(dt, st, simTime);
   // The camera orbits a point at the shoulders, pulled in when the ground is in the way. The boom is
@@ -167,7 +187,16 @@ function stepPlayer(dt: number) {
   }
   const at = (d: number) => { const x = P[0] - F[0] * d, y = P[1] - F[1] * d, z = P[2] - F[2] * d; return { w: [x, y, z], s: wrap(Math.atan2(x, -y) * R), h: R - Math.hypot(x, y), z }; };
   let d = orbit.dist * (st.mode === 'fly' ? 1.5 : st.mode === 'glide' ? 1.3 : 1), c = at(d);
-  const inside = (a: number, b: number, h: number) => { const q = collideHouses(a, b, 0.25, h); return q[0] !== a || q[1] !== b; };
+  // Clip the entire boom against the room, even if its endpoint is outside on the far side.
+  for (const q of rooms) if (nearRoom(q,st.s,st.z,d+8)) {
+    const [x,z] = roomLocal(q,st.s,st.z), [ex,ez] = roomLocal(q,c.s,c.z);
+    const a = [x,tH-q.floor,z], b = [ex,c.h-q.floor,ez]; let t = 1;
+    for (const boxes of [q.room!.walls,q.room!.furniture]) for (const box of boxes) t = Math.min(t,hitBox(box,a,b,0.15));
+    t = Math.min(t,hitBox([-q.w/2,q.w/2,CEILING-0.1,CEILING+0.1,-q.d/2,q.d/2],a,b,0.15),
+      hitBox([-q.w/2,q.w/2,-0.35,0,-q.d/2,q.d/2],a,b,0.15));
+    if (t<1) { d = Math.max(0.08,d*t-0.04); c = at(d); }
+  }
+  const inside = (a: number, b: number, h: number) => { const q = collideHouses(a, b, 0.12, h, 0.12); return q[0] !== a || q[1] !== b; };
   for (let i = 0; i < 8; i++) {   // shorten the boom until the camera is above the ground and outside houses
     if (c.h >= ground(c.s, c.z) + 0.35 && !inside(c.s, c.z, c.h)) break;
     d *= 0.75; c = at(d);
@@ -189,7 +218,12 @@ function staminaUI(v: number, out: boolean) {
 
 function hud(dt: number) {
   hudAcc += dt; if (hudAcc < 0.15) return; hudAcc = 0;
-  $('place').textContent = regionAt(focus().s).name;
+  const f = focus(); let place = '';
+  for (const q of rooms) if (nearRoom(q,f.s,f.z) && f.h >= q.floor-0.3 && f.h < q.floor+CEILING) {
+    const [x,z] = roomLocal(q,f.s,f.z);
+    if (Math.abs(x)<q.w/2 && Math.abs(z)<q.d/2) { place = q.room!.name; break; }
+  }
+  $('place').textContent = place || (f.h-ground(f.s,f.z)<180 && atlasLabel(f.s,f.z)) || regionAt(f.s).name;
   { const f = focus(); $('alt').textContent = Math.round(f.h - ground(f.s, f.z)) + ' m'; }
   const d = ((phi - skyFor(cam.s, 0)) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;   // 0 at local noon
   const hour = ((12 + d / (2 * Math.PI) * 24) % 24 + 24) % 24, hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
@@ -451,6 +485,7 @@ async function boot() {
   world = await loadWorld();
   const tLoad = performance.now() - t0;
   RS = await createScene($('gl') as HTMLCanvasElement, world);
+  rooms = RS.villages.flatMap(v => v.houses.filter(q => q.room));
   (window as any).__dbgRS = RS; (window as any).__dbgWorld = { world, sampleField, sunDir, getPhi: () => phi };
   resize(); addEventListener('resize', resize);
   // the outsider: at the seaward edge of Saltgate, facing into the village

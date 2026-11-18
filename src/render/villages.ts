@@ -7,6 +7,7 @@ import { attribute, vec3, vec2, float, int, varying, normalize, mix, smoothstep,
 import { ambient } from './light.ts';
 import { R, CIRC } from '../ring/const.ts';
 import { REGION_LEN } from '../ring/regions.ts';
+import { CEILING, DOOR, LINTEL } from '../ring/rooms.ts';
 import { localToStrip, type Village, type House } from '../ring/villages.ts';
 
 // Night light. Every lantern, door lamp and lit window lights the ground around it; the light
@@ -74,7 +75,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
   const tint = 0.88 + 0.24 * rnd(), wallC = st.wall.map(x => x * tint), roofC = st.roof.map(x => x * (0.85 + 0.3 * rnd()));
   const wood = [0.20, 0.14, 0.09], stone = [0.32, 0.31, 0.29];
   const wallCode = (k: number) => k + 8 * st.wallPat, roofCode = ROOF + 8 * st.roofPat;
-  const fl = h.floor, base = h.stilts > 0 ? fl : h.ground - 0.5, wh = h.loft ? 3.9 : 2.35, top = fl + wh;   // cottages: low walls, big roofs
+  const fl = h.floor, base = h.stilts > 0 ? fl : h.ground - 0.5, wh = h.room ? CEILING : h.loft ? 3.9 : 2.35, top = fl + wh;   // cottages: low walls, big roofs
   // a window's light, as the house shader places and lights its windows (rows at 0.9-1.65 m and
   // 2.75-3.4 m up the wall; windows every 2.4 m; none in the door's slot)
   const winLights = (L: number, seed: number, front: boolean, y0: number, at: (u: number) => [number, number, number, number]) => {
@@ -129,13 +130,52 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     B.quad([[x0, base, z0], [x1, base, z1], [x1, top, z1], [x0, top, z0]], [[0, base - fl], [L, base - fl], [L, wh], [0, wh]], n, wallC, code, L, seed);
     winLights(L, seed, code % 8 === FRONT, fl, u => [x0 + (x1 - x0) * u / L, z0 + (z1 - z0) * u / L, n[0], n[2]]);
   };
-  wall(-w / 2, d / 2, w / 2, d / 2, [0, 0, 1], wallCode(FRONT), seedF);
+  if (h.room) {
+    const z = d/2, x = w/2, ochre = [0.52,0.27,0.09], linen = [0.58,0.54,0.39];
+    wall(-x,z,-DOOR,z,[0,0,1],wallCode(WALL),seedF);
+    wall(DOOR,z,x,z,[0,0,1],wallCode(WALL),seedF);
+    B.box(-x,x,fl-0.35,fl,-z,z,wood,WOOD);
+    B.box(-DOOR,DOOR,fl+LINTEL,top,z-0.16,z,wood,WOOD);
+    for (const side of [-1,1]) { const a = side*DOOR; B.box(a-0.07,a+0.07,fl,fl+LINTEL,z-0.18,z+0.09,wood,WOOD); }
+    // A shared sign: a hanging length of rust-coloured cloth with an undyed foot.
+    B.box(DOOR+0.24,DOOR+0.32,fl+2.3,fl+2.39,z,z+0.9,wood,WOOD);
+    B.box(DOOR+0.25,DOOR+0.3,fl+1.77,fl+2.31,z+0.22,z+0.83,ochre,WOOD);
+    B.box(DOOR+0.245,DOOR+0.305,fl+1.72,fl+1.8,z+0.22,z+0.83,linen,WOOD);
+    // Table and bench tops on trestles; chest with two straps. Keep the aisle open.
+    for (const [i,[a,b,,y,c,d1]] of h.room.furniture.entries()) {
+      B.box(a,b,fl+(i===2?0:y-0.1),fl+y,c,d1,wood,WOOD);
+      if (i<2) for (const u of [a+0.08,b-0.18]) for (const v of [c+0.08,d1-0.18]) B.box(u,u+0.09,fl,fl+y-0.1,v,v+0.09,wood,WOOD);
+      if (i===2) for (const v of [c+0.23,d1-0.26]) B.box(a-0.01,b+0.01,fl+0.02,fl+y+0.01,v,v+0.045,stone,STONE);
+    }
+    // A runner gives the door a clear sightline; each keeper has different work on the back wall.
+    B.box(-0.65,0.65,fl+0.005,fl+0.018,-z+1.27,z-0.42,ochre,WOOD);
+    const back = -z+0.10;
+    if (v.site.kind==='river' || v.site.kind==='machine') {
+      B.box(-1.18,1.18,fl+1.16,fl+2.02,back,back+0.06,[0.13,0.15,0.14],WOOD);
+      for(let k=0;k<12;k++) { const u=-0.95+k*0.17; B.box(u,u+0.028,fl+1.33,fl+1.33+(k%3===0?0.49:0.25),back+0.055,back+0.075,linen,WOOD); }
+    } else if (v.site.kind==='meadow' || v.site.kind==='cliff') {
+      B.box(-1.25,1.25,fl+2.05,fl+2.12,back,back+0.2,wood,WOOD);
+      for(let k=0;k<4;k++) { const u=-1.04+k*0.54; B.box(u,u+0.44,fl+1.19+(k%2)*0.17,fl+2.08,back+0.12,back+0.16,[linen,ochre,wallC,[0.20,0.27,0.31]][k],WOOD); }
+    } else {
+      for(let k=0;k<3;k++) { const u=-0.63+k*0.6; B.box(u,u+0.065,fl+1.2,fl+2.55,back,back+0.1,wood,WOOD); B.box(u-0.08,u+0.14,fl+1.22,fl+1.68,back+0.025,back+0.12,ochre,WOOD); }
+    }
+    const shelf = -z+0.68;
+    B.cyl(-0.85,shelf,0.125,fl+0.92,fl+1.14,10,ochre,WOOD);
+    B.cyl(-0.85,shelf,0.068,fl+1.14,fl+1.20,10,ochre,WOOD);
+    B.box(-0.46,0.55,fl+0.92,fl+0.95,shelf-0.23,shelf+0.25,linen,WOOD);
+    B.box(0.88,1.04,fl+0.92,fl+1.18,shelf-0.07,shelf+0.07,linen,GLOW);
+    const [ls,lz] = localToStrip(h.s,h.z,f,0.96,shelf);
+    lights.push({s:ls,z:lz,y:fl+1.15,ns:0,nz:0,I:0.42,win:false});
+    B.quad([[-x,top,-z],[x,top,-z],[x,top,z],[-x,top,z]],[[0,0],[w,0],[w,d],[0,d]],[0,-1,0],wood,WOOD);
+    for (const u of [-w/4,w/4]) B.box(u-0.07,u+0.07,top-0.12,top,-z,z,wood,WOOD);
+  } else wall(-w / 2, d / 2, w / 2, d / 2, [0, 0, 1], wallCode(FRONT), seedF);
   wall(w / 2, -d / 2, -w / 2, -d / 2, [0, 0, -1], wallCode(WALL), seedB);
   wall(w / 2, d / 2, w / 2, -d / 2, [1, 0, 0], wallCode(WALL), seedR);
   wall(-w / 2, -d / 2, -w / 2, d / 2, [-1, 0, 0], wallCode(WALL), seedL);
-  doorLamp(0.85, d / 2);
+  doorLamp(h.room ? DOOR+0.36 : 0.85, d / 2);
   // a front step
-  B.box(-0.7, 0.7, Math.min(base, fl - 0.4), fl - 0.05, d / 2, d / 2 + 0.7, stone, STONE);
+  if (h.room) B.box(-DOOR,DOOR,Math.min(base,fl-0.4),fl-0.1,d/2,d/2+0.85,stone,STONE);
+  else B.box(-0.7, 0.7, Math.min(base, fl - 0.4), fl - 0.05, d / 2, d / 2 + 0.7, stone, STONE);
   if (st.roofKind === 'flat') {
     // flat roof with a low parapet, a cloth awning over the door
     B.box(-w / 2 - 0.1, w / 2 + 0.1, top, top + 0.15, -d / 2 - 0.1, d / 2 + 0.1, roofC, roofCode);

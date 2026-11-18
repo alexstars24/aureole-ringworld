@@ -31,9 +31,9 @@ What the owner would like (suggestions, weighed with judgement):
 | Light | Erebus, a black hole whose accretion disk is the sun | The lensed disk in the sky is the signature image |
 | Day and night | Light enters through the glass sides, 35 degrees above the ring plane; the far side of the ring shades the band as the sky turns | 40-50% daylight with long low-sun hours |
 
-**Scale check.** Walking 5 m/s, running 8 m/s, flying about 25 m/s. Flying all the way round takes about 16 minutes, and the far side is about 9.55 km overhead, close enough to see its lakes and towns in detail. That arch overhead is what makes it unmistakably a ring.
+**Scale check.** Walking 1.7 m/s, running 4.7 m/s, ordinary flight 22 m/s before boosts. At that flight speed a theoretical continuous circuit takes about 23 minutes, and the far side is about 9.55 km overhead, close enough to see its lakes and towns in detail. That arch overhead is what makes it unmistakably a ring.
 
-**Regions** (about 3 km of circumference each, final layout after the terrain is generated):
+**Regions** (3.75 km of circumference each; the measured whole-ring geography is in `WORLD.md`):
 
 1. Harbour coast: the starting town, a bay, cliffs.
 2. River farmland: a market town, fields, mills, a river delta.
@@ -48,8 +48,8 @@ What the owner would like (suggestions, weighed with judgement):
 
 - Third-person camera, stylized character.
 - Walk, run, sprint, jump, climb (stamina), swim (stamina at speed), glide.
-- **Flight** unlocked in the prologue: take off, fly, boost; drains stamina, refills on the ground and in sunlight.
-- **Teleport anchors** in every region; activating one reveals that part of the map.
+- **Flight** available from the start in the playable build: take off, fly and boost. The previously proposed prologue unlock is parked.
+- **Teleport anchors:** four freestanding Pillars, one per quarter-turn. They are the principal long-distance waymarks, subordinate to the one great built district. Travelling to a region on foot needs no activation.
 - No fall death: hard landings stagger; drowning is replaced by being washed back to shore.
 
 ## 4. Game
@@ -144,3 +144,5 @@ World foundations first. Setting design is active alongside these foundations: s
 4. **Sound foundation.** Surface footsteps, movement through water and air, wind and nearby settlement activity. These can ship independently of story.
 
 The eight settlements, four Pillars and the Red Canyon places/embers already exist. The next region does not need a new story to benefit from better generation, navigation and movement.
+
+**Whole-world pass (2026-11-18):** `WORLD.md` now anchors the physical atlas to the actual bake. Six towns have one signposted furnished public room; the forest and marsh need entrances suited to raised floors. All eight regions have habitat-filtered herds. The Hanging Sea is a **study** of the single great district, not a placed city: screen gravity-fed sites and sightlines before changing terrain or gates. Its status, other alternatives and three views are in `WORLD.md`.

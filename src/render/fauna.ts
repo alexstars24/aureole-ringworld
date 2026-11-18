@@ -10,22 +10,25 @@ import { ambient } from './light.ts';
 import { CIRC, HW, DX } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { regionAt } from '../ring/regions.ts';
-import { hash, mulberry } from '../ring/noise.ts';
+import { grazing } from '../ring/grazing.ts';
+import { mulberry } from '../ring/noise.ts';
 import { towerHeight, type Anchor } from '../ring/anchors.ts';
 
 export interface FaunaCtx { bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; uTime: any; uPx: any; layer: number }
 
-type G = { pos: number[]; nrm: number[]; part: number[]; idx: number[] };
-const ICO2 = (() => { const g = mergeVertices(new THREE.IcosahedronGeometry(1, 2).deleteAttribute('normal').deleteAttribute('uv')); const p = g.attributes.position; return { pts: Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i), p.getZ(i)]), idx: Array.from(g.index!.array) }; })();
+type G = { coarse?: boolean; pos: number[]; nrm: number[]; part: number[]; idx: number[] };
+const ico = (detail: number) => { const g = mergeVertices(new THREE.IcosahedronGeometry(1, detail).deleteAttribute('normal').deleteAttribute('uv')); const p = g.attributes.position; return { pts: Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i), p.getZ(i)]), idx: Array.from(g.index!.array) }; };
+const ICO2 = ico(2), ICO0 = ico(0);
 /** ellipsoid, optionally lumpy (wool) */
 function blob(g: G, c: number[], r: number[], part: number, lump = 0, seed = 0) {
   const base = g.pos.length / 3;
-  for (const [x, y, z] of ICO2.pts) {
+  const sphere = g.coarse ? ICO0 : ICO2;
+  for (const [x, y, z] of sphere.pts) {
     const k = 1 + lump * (Math.sin(x * 7 + seed) * Math.sin(y * 6 + seed * 1.7) * Math.sin(z * 8 + seed * 0.3));
     const l = Math.hypot(x / r[0], y / r[1], z / r[2]);
     g.pos.push(c[0] + x * r[0] * k, c[1] + y * r[1] * k, c[2] + z * r[2] * k); g.nrm.push(x / r[0] / l, y / r[1] / l, z / r[2] / l); g.part.push(part);
   }
-  for (const i of ICO2.idx) g.idx.push(base + i);
+  for (const i of sphere.idx) g.idx.push(base + i);
 }
 /** vertical tapered tube from y0 to y1 */
 function leg(g: G, x: number, z: number, y0: number, y1: number, r0: number, r1: number, part: number, n = 7) {
@@ -45,17 +48,17 @@ function build(g: G) {
 }
 
 // parts: 0 wool, 1 face and muzzle, 2-7 legs (pairs front to back, left then right), 8 horn
-function woolbackGeometry() {
-  const g: G = { pos: [], nrm: [], part: [], idx: [] };
+function woolbackGeometry(coarse = false) {
+  const g: G = { coarse, pos: [], nrm: [], part: [], idx: [] };
   blob(g, [0, 1.08, 0], [0.68, 0.58, 1.18], 0, 0.06, 1.3);          // the coat
   blob(g, [0, 1.38, -0.2], [0.5, 0.3, 0.8], 0, 0.08, 4.1);           // a hump of wool over the back
   blob(g, [0, 1.05, 1.08], [0.36, 0.4, 0.34], 0, 0.07, 2.2);          // ruff round the neck
   // a ragged fringe of hanging wool along the belly and flanks, and over the rump
-  for (const sx of [-1, 1]) for (let k = 0; k < 9; k++) {
+  if (!coarse) for (const sx of [-1, 1]) for (let k = 0; k < 9; k++) {
     const z = -0.95 + k * 0.24, sw = Math.sqrt(Math.max(0, 1 - (z / 1.18) ** 2));
     blob(g, [sx * 0.52 * sw, 0.66 + 0.04 * Math.sin(k * 2.3), z], [0.17, 0.16, 0.15], 0, 0.15, k * 1.7 + sx);
   }
-  for (let k = 0; k < 4; k++) blob(g, [(k - 1.5) * 0.25, 0.95 + 0.1 * Math.sin(k * 1.9), -1.12], [0.17, 0.2, 0.14], 0, 0.15, k * 3.1);
+  if (!coarse) for (let k = 0; k < 4; k++) blob(g, [(k - 1.5) * 0.25, 0.95 + 0.1 * Math.sin(k * 1.9), -1.12], [0.17, 0.2, 0.14], 0, 0.15, k * 3.1);
   blob(g, [0, 0.92, 1.42], [0.2, 0.23, 0.32], 1);                    // head
   blob(g, [0, 0.82, 1.7], [0.14, 0.13, 0.12], 1);                    // muzzle
   for (const sx of [-1, 1]) { blob(g, [sx * 0.17, 1.1, 1.38], [0.1, 0.05, 0.05], 8); blob(g, [sx * 0.24, 1.14, 1.3], [0.04, 0.09, 0.04], 8); }
@@ -92,11 +95,13 @@ const MAXW = 400;
 
 export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: number, z: number) => number, groundAt: (s: number, z: number) => number, allow: (s: number, z: number) => boolean, anchors: Anchor[], C: FaunaCtx) {
   // ---------------- woolbacks ----------------
-  const wGeo = woolbackGeometry();
-  const wi = new Float32Array(MAXW * 4), wj = new Float32Array(MAXW * 4);
-  const aW1 = new THREE.InstancedBufferAttribute(wi, 4), aW2 = new THREE.InstancedBufferAttribute(wj, 4);
-  aW1.setUsage(THREE.DynamicDrawUsage); aW2.setUsage(THREE.DynamicDrawUsage);
-  wGeo.setAttribute('wi', aW1); wGeo.setAttribute('wj', aW2); wGeo.instanceCount = 0;
+  // Individual locks of wool are subpixel in a distant herd; keep the gait and whole-body silhouette.
+  const tiers = [false,true].map(coarse => {
+    const geo = woolbackGeometry(coarse), wi = new Float32Array(MAXW*4), wj = new Float32Array(MAXW*4);
+    const a = new THREE.InstancedBufferAttribute(wi,4).setUsage(THREE.DynamicDrawUsage), b = new THREE.InstancedBufferAttribute(wj,4).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('wi',a); geo.setAttribute('wj',b); geo.instanceCount=0;
+    return {geo,wi,wj,attrs:[a,b],count:0};
+  });
   {
     const m = new THREE.MeshLambertNodeMaterial();
     const a1 = attribute('wi', 'vec4'), a2 = attribute('wj', 'vec4');   // s, z, h, heading | walk phase, graze, coat, size
@@ -138,30 +143,16 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
     const day: any = varying(C.shadowFn({ P: C.bend(a1.x, a1.z.add(1.5), a1.y), L: C.uSun }), 'vDayWb');
     m.emissiveNode = colV.mul(ambient(day, dot(nW, fr.up).mul(0.5).add(0.5), C.uSunE));
     void abs; void max; void length; void cameraPosition;
-    const mesh = new THREE.Mesh(wGeo, m);
-    mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
-    mesh.layers.set(C.layer);
-    scene.add(mesh);
+    for (const tier of tiers) {
+      const mesh = new THREE.Mesh(tier.geo,m); mesh.frustumCulled=false; mesh.castShadow=true; mesh.receiveShadow=true;
+      mesh.layers.set(C.layer); scene.add(mesh);
+    }
   }
-  // herd grounds: one candidate per 250 m stretch, on open, gentle, grassy ground in herding country
+  // herd grounds: stable patches across all eight regions, with locally validated members
   type Beast = { s: number; z: number; hd: number; tx: number; tz: number; walk: number; phase: number; graze: number; t: number; coat: number; size: number };
   type Herd = { s: number; z: number; beasts: Beast[] };
-  const grounds: { s: number; z: number; n: number; seed: number }[] = [];
-  const H = world.height;
-  for (let cx = 0; cx < CIRC / 250; cx++) for (let cy = 0; cy < 10; cy++) {
-    const h1 = hash(cx, cy, 1201), h2 = hash(cx, cy, 1202);
-    const s = (cx + (h1 & 0xFFFF) / 65536) * 250, z = -HW + 150 + (cy + (h1 >>> 16) / 65536) * (2 * HW - 300) / 10;
-    const R = regionAt(s);
-    const want = R.name === 'River Farmland' ? 0.35 : R.name === 'Highlands' ? 0.3 : R.name === 'Harbour Coast' || R.name === 'Lake District' ? 0.08 : 0;
-    if ((h2 & 0xFFFF) / 65536 > want) continue;
-    const h = sampleField(H, s, z);
-    if (sampleField(world.water, s, z) > h - 0.5 || h > 360 - R.cold * 150 || forest(s, z) > 0.08) continue;
-    const sl = Math.hypot(sampleField(H, s + 10, z) - sampleField(H, s - 10, z), sampleField(H, s, z + 10) - sampleField(H, s, z - 10)) / 20;
-    if (sl > 0.18 || !allow(s, z)) continue;
-    grounds.push({ s, z, n: 5 + (h2 >>> 28), seed: h2 });
-  }
-  const active = new Map<number, Herd>();
-  const okAt = (s: number, z: number) => Math.abs(z) < HW - 60 && sampleField(world.water, s, z) < sampleField(H, s, z) - 0.3 && allow(s, z);
+  const { grounds, safe: okAt } = grazing(world, forest, allow);
+  const H = world.height, active = new Map<number, Herd>();
   let wN = 0;
   // ---------------- driftwings ----------------
   // circling birds: around each Pillar (high, nesting) and over open country (lower)
@@ -247,14 +238,15 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
         let d = Math.abs(gd.s - camS); d = Math.min(d, CIRC - d);
         if (Math.hypot(d, gd.z - camZ) > 500) return;
         const r = mulberry(gd.seed), beasts: Beast[] = [];
-        for (let i = 0; i < gd.n; i++) {
+        for (let i = 0; beasts.length < gd.n && i < gd.n * 5; i++) {
           const a = r() * 6.283, rr = 3 + 12 * Math.sqrt(r()), s = gd.s + Math.cos(a) * rr, z = gd.z + Math.sin(a) * rr;
+          if (!okAt(s, z)) continue;
           const young = r() < 0.2;
           beasts.push({ s, z, hd: r() * 6.283, tx: s, tz: z, walk: 0, phase: r() * 6, graze: 1, t: r() * 8, coat: r() < 0.08 ? 0.97 : r() * 0.8, size: young ? 0.6 : 0.9 + 0.25 * r() });
         }
         active.set(k, { s: gd.s, z: gd.z, beasts });
       });
-      wN = 0;
+      wN = 0; for (const tier of tiers) tier.count=0;
       for (const hd of active.values()) for (const b of hd.beasts) {
         b.t -= dt;
         if (b.t <= 0) {
@@ -273,19 +265,22 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
           let turn = want - b.hd; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
           b.hd += Math.max(-1, Math.min(1, turn)) * dt * 1.2;
           const v = 0.55 * b.size * Math.max(0, Math.cos(turn));
-          b.s += Math.cos(b.hd) * v * dt; b.z += Math.sin(b.hd) * v * dt;
+          const ns = b.s + Math.cos(b.hd) * v * dt, nz = b.z + Math.sin(b.hd) * v * dt;
+          if (okAt(ns, nz)) { b.s = ns; b.z = nz; } else { b.walk = 0; b.t = 3; }
           b.phase += v * dt * 5.5 / b.size;
         } else b.walk = 0;
         b.graze += ((b.walk ? 0 : 1) - b.graze) * Math.min(1, dt * 1.5);
         if (wN >= MAXW) continue;
-        const o = wN * 4;
+        const dx = Math.abs(b.s-camS), dzCam = b.z-camZ;
+        const tier = tiers[+(Math.min(dx,CIRC-dx)**2+dzCam**2 > 100**2)], {wi,wj}=tier, o=tier.count++*4;
         wi[o] = ((b.s % CIRC) + CIRC) % CIRC; wi[o + 1] = b.z; wi[o + 2] = groundAt(b.s, b.z) - 0.05; wi[o + 3] = b.hd;
         wj[o] = b.phase; wj[o + 1] = b.graze; wj[o + 2] = b.coat; wj[o + 3] = b.size;
         wN++;
       }
-      aW1.needsUpdate = true; aW2.needsUpdate = true;
-      aW1.clearUpdateRanges(); aW1.addUpdateRange(0, wN * 4); aW2.clearUpdateRanges(); aW2.addUpdateRange(0, wN * 4);
-      wGeo.instanceCount = wN;
+      for (const tier of tiers) {
+        tier.geo.instanceCount=tier.count;
+        if (tier.count) for (const a of tier.attrs) { a.clearUpdateRanges(); a.addUpdateRange(0,tier.count*4); a.needsUpdate=true; }
+      }
     },
     count: () => wN,
   };

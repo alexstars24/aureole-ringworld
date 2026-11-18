@@ -6,6 +6,7 @@
 import { CIRC, HW, DX } from './const.ts';
 import { sampleField, type WorldData } from './field.ts';
 import { REGION_LEN, type SiteKind, type TownSite } from './regions.ts';
+import { makeRoom, type Room } from './rooms.ts';
 import { mulberry } from './noise.ts';
 
 export type Roof = 'gable' | 'hip' | 'cone' | 'flat' | 'turf';
@@ -35,7 +36,7 @@ export const STYLES: Record<SiteKind, Style> = {
 
 /** heading: the direction the front door faces, as an angle in the (s, z) plane. Local frame:
  *  X to the right (width w), Z forward (depth d), front wall at Z = +d/2. */
-export interface House { s: number; z: number; heading: number; w: number; d: number; floor: number; ground: number; round: boolean; loft: boolean; stilts: number; seed: number }
+export interface House { room?: Room; s: number; z: number; heading: number; w: number; d: number; floor: number; ground: number; round: boolean; loft: boolean; stilts: number; seed: number }
 export interface Lantern { s: number; z: number; h: number }
 export interface Village {
   site: TownSite; style: Style; index: number;
@@ -167,6 +168,19 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
       if (up > 9) { if (tryHouse(s, z, ua + Math.PI + (r() - 0.5) * 0.2, 1.2, true)) placed++; }
       else if (benchAbove && Math.hypot(gs, gz) < 0.25 && r() < 0.5) { if (tryHouse(s, z, Math.atan2(-gz, -gs) + (r() - 0.5) * 0.6, 1.2)) placed++; }
     }
+  }
+
+  // The public house faces a lane near the green. Keep the seeded private houses and plots intact.
+  const names: Partial<Record<SiteKind,string>> = { coast: 'Ferry Room', river: 'Water Ledger', meadow: 'Wool Room',
+    cliff: 'Dyers’ Room', lake: 'Sounding Room', machine: 'Gauge Room' };
+  const name = names[site.kind];
+  if (name) {
+    const q = houses.filter(q => {
+      if (q.round || q.stilts || q.w < 5 || q.d < 4.2 || q.floor-q.ground > 0.65) return false;
+      const [s,z] = localToStrip(q.s,q.z,q.heading,0,q.d/2+1.6);
+      return !wet(s,z) && Math.abs(H(s,z)-q.floor)<0.65 && H(q.s,q.z)<q.floor;
+    }).sort((a,b) => Math.hypot(a.s-site.s,a.z-site.z)-Math.hypot(b.s-site.s,b.z-site.z))[0];
+    if (q) q.room = makeRoom(q.w,q.d,name,st.pitch*(q.loft?1.1:1),st.roofKind==='hip');
   }
 
   // ---- lanterns: at the green and now and then along the lanes ----
