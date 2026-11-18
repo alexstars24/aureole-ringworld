@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Matrix4, Vector3 } from 'three';
 import { NodeIO } from '@gltf-transform/core';
 import { inPlaceHips } from '../tools/bake/hipMotion.ts';
+import { kneeAt } from '../src/render/footing.ts';
 import { alignedPhase, cycle } from '../src/render/heroMotion.ts';
 import { createPlayer, P, type Input } from '../src/game/player.ts';
 
@@ -24,6 +25,25 @@ describe('traveller motion', () => {
   it('keeps the supporting leg when changing gait, including across the loop seam', () => {
     for (const x of [0.2, 0.63, 0.97]) expect(alignedPhase('Run', 'Walk', alignedPhase('Walk', 'Run', x))).toBeCloseTo(x);
     expect(alignedPhase('Walk', 'Run', 0.20)).toBeCloseTo(0.275); expect(cycle(-0.25)).toBe(0.75);
+  });
+  it('keeps both leg lengths and the captured knee bend when raising a boot', () => {
+    const hip = new Vector3(0, .94, .03), knee = new Vector3(.02, .53, .085), foot = new Vector3(.03, .11, -.01);
+    const target = foot.clone().add(new Vector3(0, .16, 0));
+    const fitted = kneeAt(hip, knee, foot, target, new Vector3(), new Vector3(), new Vector3());
+    expect(fitted.distanceTo(hip)).toBeCloseTo(knee.distanceTo(hip), 6);
+    expect(fitted.distanceTo(target)).toBeCloseTo(knee.distanceTo(foot), 6);
+    expect(fitted.z).toBeGreaterThan(knee.z);
+  });
+  it('keeps a straight leg finite at the reach limit', () => {
+    const hip = new Vector3(0, 1, 0), knee = new Vector3(0, .55, 0), foot = new Vector3(0, .1, 0);
+    const fitted = kneeAt(hip, knee, foot, new Vector3(0, -.25, 0), new Vector3(), new Vector3(), new Vector3());
+    expect(fitted.distanceTo(hip)).toBeCloseTo(.45, 6); expect(fitted.z).toBeGreaterThan(0);
+  });
+  it('exposes the slope of the supporting deck, not the terrain underneath it', () => {
+    const g = (s: number, z: number, h?: number) => h !== undefined && h > 7 ? 8 + .2*s - .3*z : -4;
+    const pl = createPlayer({ ground: g, water: () => -20, circ: 30000, halfWidth: 1500 }, 15, 0);
+    pl.st.h = 11; pl.update(1 / 60, { moveX: 0, moveY: 0, camYaw: 0, walk: false, sprint: false, jump: false, jumpPressed: false, down: false, toggleFly: false });
+    expect(pl.st.groundS).toBeCloseTo(.2); expect(pl.st.groundZ).toBeCloseTo(-.3);
   });
   it('climbs in surface metres, reverses when descending, and holds its pose when stopped', () => {
     const slope = 8, g = (s: number) => s * slope; const pl = createPlayer({ ground: g, water: () => -100, circ: 30000, halfWidth: 1500 }, 10, 0);

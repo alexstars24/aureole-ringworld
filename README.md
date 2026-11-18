@@ -39,6 +39,7 @@ node tools/fps.mjs                # frame rate per view in the real game loop
 node tools/cost.mjs               # what each scene part costs
 node tools/load.mjs Ringworld.html  # triangles and draw calls per frame, by part (heat cannot skew it)
 node tools/ab.mjs old.html new.html # two builds taking turns, so throttling hits both alike
+node tools/footing.mjs Ringworld.html # both travellers: measure skinned soles on actual flat ground, cross-slope, uphill and downhill
 node tools/travellers.mjs /tmp/traveller-poses Ringworld.html --cycles  # both bodies, matched poses and motion strips; staged clear of the ground
 node tools/ab.mjs old.html Ringworld.html traveller-saltgate 3 2 --fresh  # alternate single-browser runs when two WebGPU worlds cannot coexist
 node tools/still.mjs a.html b.html  # how much the picture changes with the camera still (shimmer); HEAT=dir writes heat maps

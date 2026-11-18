@@ -58,21 +58,30 @@ export function bodyDynamics(bone: (n: string) => THREE.Object3D) {
   const spine = joint('Spine1'), neck = joint('Neck'), q = new THREE.Quaternion();
   const bend = (j: ReturnType<typeof joint>, p: number, r = 0) => { j.b.quaternion.multiply(q.setFromAxisAngle(j.pitch, p)); if (r) j.b.quaternion.multiply(q.setFromAxisAngle(j.roll, r)); };
   let fly = 0, flow = 0, rise = 0, bank = 0, swim = 0, climb = 0, prevYaw = NaN, t = 0;
+  // The torso leads when accelerating, then stacks over the hips again. Heels lag the
+  // changing airflow. Use a filtered velocity difference, not a per-frame derivative.
+  let carriedSpeed = 0, impulse = 0, heels = 0, liftLag = 0, grounded = 0;
   return (dt: number, s: { mode: string; speed: number; vh: number; yaw: number }) => {
     const k = settle(6, dt), turn = dt > 0 && Number.isFinite(prevYaw) ? Math.atan2(Math.sin(s.yaw - prevYaw), Math.cos(s.yaw - prevYaw)) / dt : 0; prevYaw = s.yaw; t += dt;
     fly += ((s.mode === 'fly' ? 1 : 0) - fly) * k; flow += (clamp(s.speed / 22, 0, 1) - flow) * k;
     rise += (clamp(s.vh / 9, -1, 1) - rise) * k; bank += (clamp(turn / 3, -1, 1) - bank) * k;
     swim += ((s.mode === 'swim' ? 1 : 0) - swim) * k; climb += ((s.mode === 'climb' ? 1 : 0) - climb) * k;
+    const speed = Math.min(30, s.speed);
+    carriedSpeed += (speed - carriedSpeed) * settle(3.7, dt);
+    impulse += (clamp((speed - carriedSpeed) / (s.mode === 'fly' ? 7 : 2.8), -1, 1) - impulse) * settle(9, dt);
+    heels += (flow - heels) * settle(2.6, dt); liftLag += (rise - liftLag) * settle(3.4, dt);
+    grounded += ((s.mode === 'ground' ? 1 : 0) - grounded) * k;
     if (fly > 0.001) {
       legs.forEach(({ hip, knee, ankle, arm, elbow }, i) => {
         const asym = i ? 1 : -1, breath = Math.sin(t * 1.8 + asym * 0.5);
-        bend(hip, fly * (-0.14 + asym * 0.12 + flow * 0.15 - rise * 0.09 + breath * 0.025));
-        bend(knee, fly * (0.32 - asym * 0.14 + flow * 0.19 + Math.max(0, rise) * 0.14));
-        bend(ankle, fly * (0.14 + flow * 0.11)); bend(arm, fly * (0.06 + flow * 0.17), asym * fly * (0.025 + 0.035 * flow)); bend(elbow, -fly * (0.12 + flow * 0.10));
+        bend(hip, fly * (-0.14 + asym * 0.12 + heels * 0.18 - liftLag * 0.13 - impulse * 0.11 + breath * 0.025));
+        bend(knee, fly * (0.32 - asym * 0.14 + heels * 0.23 + Math.max(0, rise - liftLag) * 0.32 + Math.max(0, impulse) * 0.13));
+        bend(ankle, fly * (0.14 + heels * 0.14)); bend(arm, fly * (0.06 + flow * 0.17), asym * fly * (0.025 + 0.035 * flow)); bend(elbow, -fly * (0.12 + flow * 0.10));
       });
     }
-    const lean = bank * flow * (s.mode === 'ground' ? 0.075 : 0.11 * fly);
-    bend(spine, 0.07 * flow * fly + 0.09 * climb, lean); bend(neck, -0.09 * flow * fly - 0.14 * swim - 0.13 * climb, -lean * 0.65);
-    return { pitch: fly * (0.04 + 0.16 * flow - 0.055 * rise), float: fly * 0.018 * Math.sin(t * 1.8) };
+    const lean = bank * (grounded * clamp(speed / 4.7, 0, 1) * 0.12 + flow * fly * 0.13);
+    const push = impulse * grounded * .10;
+    bend(spine, push + 0.07 * flow * fly + 0.09 * climb, lean); bend(neck, -push*.65 - 0.09 * flow * fly - 0.14 * swim - 0.13 * climb, -lean * 0.65);
+    return { pitch: fly * (0.04 + 0.16 * flow - 0.055 * rise + impulse * 0.14), float: fly * 0.018 * Math.sin(t * 1.8) };
   };
 }

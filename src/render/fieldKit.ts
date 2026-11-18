@@ -49,5 +49,21 @@ export function neckerchief(male: boolean) {
       if (j) { const t = (i + 1) % n, b = (j - 1) * n; idx.push(b + i, b + n + i, b + n + t, b + i, b + n + t, b + t); }
     }
   });
+  // A small offset knot and two unequal folded ends. Keep the scarf on the shoulder
+  // blade, clear of the arm swing. Front and reverse share the original material/draw.
+  const hand = male ? 1 : -1;
+  function tail(rows: number[][]) {
+    const first = pos.length / 3;
+    rows.forEach(([x,y,z,w],j) => {
+      for(let k=0;k<3;k++) {
+        pos.push(hand*(x+(k-1)*w),y+(k-1)*.005,z-(k===1?.010:0));
+        const tint = (k===0?.71:k===1?1.06:.84)*(j===rows.length-2?.65:1);
+        col.push(base.r*tint,base.g*tint,base.b*tint);
+      }
+      if(j)for(let k=0;k<2;k++) {const a=first+(j-1)*3+k;const face=[a,a+3,a+1,a+1,a+3,a+4];idx.push(...(hand>0?face.reverse():face));}
+    });
+  }
+  tail([[.055,-.018,-.073,.020],[.079,-.046,-.105,.027],[.083,-.080,-.125,.026],[.108,-.118,-.143,.022],[.112,-.127,-.144,.021],[.119,-.137,-.143,.003]]);
+  tail([[.054,-.019,-.076,.018],[.046,-.046,-.112,.026],[.040,-.080,-.136,.022],[.027,-.102,-.146,.018],[.024,-.109,-.147,.016],[.016,-.119,-.147,.002]]);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }

@@ -7,12 +7,13 @@ import { ambient, lampLight } from './light.ts';
 import rbF01Url from '../assets/character/rb_f01.glb?inline';
 import rbM01Url from '../assets/character/rb_m01.glb?inline';
 import animsUrl from '../assets/character/mx_anims.glb?inline';
+import { groundLegs } from './footing.ts';
 import { makeRetarget } from './retarget.ts';
 import { clothPattern, makePouch, neckerchief, type Cut } from './fieldKit.ts';
 import { alignedPhase, bodyDynamics, cycle, settle, tailorGaits } from './heroMotion.ts';
 import { P, type Mode } from '../game/player.ts';
 
-export interface HeroState { s: number; z: number; h: number; yaw: number; mode: Mode; speed: number; vh: number; landed: number; stagger: number; climbPhase: number; climbSlope?: number; free?: boolean }
+export interface HeroState { s: number; z: number; h: number; yaw: number; mode: Mode; speed: number; vh: number; landed: number; stagger: number; climbPhase: number; climbSlope?: number; groundS?: number; groundZ?: number; free?: boolean }
 export type Variant = 'f' | 'm';
 export interface HeroCtx { groundAt: (s: number, z: number) => number; uSunE: any; layer: number; sunLit: (P: number[]) => number; sunDir: () => number[]; stripToWorld: (s: number, h: number, z: number) => number[]; R: number }
 
@@ -218,6 +219,7 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
   }
 
   // ---- skeleton: follow the clips' rig; proportions; face ----
+  const fitGround = groundLegs(group, body, bone);
   const rt = makeRetarget(src, root, { map: RB_MAP, align: RB_ALIGN, hips: [mx('Hips'), 'Bip01 Pelvis'] });
   const footY = () => { root.updateMatrixWorld(true); return bone('Bip01 L Foot').getWorldPosition(new THREE.Vector3()).y; };
   const y0 = footY();
@@ -407,6 +409,7 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
       standOff += (gap - standOff) * settle(gap > standOff ? 16 : 7, dt);
       m4.makeBasis(X, Y2, Z2).setPosition(pp[0]-Z.x*standOff, pp[1]-Z.y*standOff, pp[2]-Z.z*standOff);
       group.matrix.copy(m4); group.matrixWorldNeedsUpdate = true;
+      fitGround(dt, s.mode, s.groundS ?? 0, s.groundZ ?? 0, s.yaw, sp);
       uUp.value.copy(Y);
       const Ls = C.sunDir(); uSun.value.set(Ls[0], Ls[1], Ls[2]);
       uDay.value = C.sunLit([pp[0] + Y.x * 1.5, pp[1] + Y.y * 1.5, pp[2]]);

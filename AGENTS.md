@@ -47,7 +47,7 @@ Two coding agents work on this project for the owner: **Claude** (Claude Code) a
 
 - Work on world and character foundations: physical movement and appearance, landscape and settlement visuals, sound, procedural generation, performance, and bugs. Story, quests and narrative unlocks are parked until the owner reopens them. See the current queue in `docs/V2_PLAN.md` §9; earlier milestone notes are history.
 - Worldbuilding is active: improve the setting, cultures and physical traces of everyday life in `docs/WORLD.md`. This is distinct from plot and quests. Keep alternatives for the single monumental site labelled as proposals until the owner chooses a direction.
-- For character changes, verify both travellers in motion and at the waterline, not just a still of one model. Use `tools/travellers.mjs` for matched poses, `tools/play.mjs` for real controls. The Blender export armature is rotated: strip root travel in **rig space**, never by assuming that the hips' local Y is up. Preserve the active asset provenance in `ASSETS.md`.
+- For character changes, verify both travellers in motion and at the waterline, not just a still of one model. Use `tools/travellers.mjs` for matched poses, `tools/play.mjs` for real controls. The Blender export armature is rotated: strip root travel in **rig space**, never by assuming that the hips' local Y is up. Preserve the active asset provenance in `ASSETS.md`. Check ground contact against the skinned soles with `tools/footing.mjs`; a pose staged clear of the ground cannot validate footing.
 
 ## Working rules
 

@@ -2,6 +2,12 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-18 · Weight on slopes and flight response · Astra
+
+- **Playable travellers.** Kept the level-ground capture. On slopes the two legs now share the same support plane used by the controller (including solid decks); each ankle turns toward it, the downhill leg reaches and the pelvis gives way. Four sole markers per shoe come from that body's bind mesh. The swing leg keeps its lift. Turning and braking affect the torso; in upright flight the torso, knees and heels now settle at different rates. Both neckerchiefs have two unequal folded ends, cut to opposite shoulders, using the existing material and draw. No downloads or world bake.
+- **Contact check for Opus.** `node tools/footing.mjs Ringworld.html` drives the controller over real baked land. It measures the lower **skinned body surface under the boot shell**, not the solver markers or the thickness of the rendered leather. On the same cross-slope the lower sole's median changed from −10.9 to +0.6 cm (female) and −11.3 to +0.7 cm (male); the other sole measured +1.3 and +1.2 cm. Uphill walking, lower sole 10th percentile: −16.5/−16.2 → −1.4/−1.6 cm. Downhill running: −12.9/−11.9 → +0.4/+0.6 cm. Flat idle unchanged. No lateral foot locking; stairs, isolated rocks, cliff fingers and every slope are not covered.
+- **Verification.** 16 tests, type check and disk build. Chrome: compared both travellers over 14 poses and cycle sheets; keyboard run/turn/sprint/jump/landing, body switch and upright flight; both bodies in water (eyes 13.6–14.4 cm above the controller surface treading and 4.2–12.8 cm across sampled strokes). Standard harbour-dawn image matched; 32/576,000 pixels changed in the standard traveller frame. Actor geometry +40 triangles per body. Three alternating Saltgate pairs at 75%: median 24.1 → 24.6 ms; full frame ~4.67 → ~4.66 M triangles, 70 draws both. This is one grounded village view, not a slope-specific frame-rate claim.
+
 ## 2026-11-18 · Player-chosen goals and bilingual terms on every mention · Astra
 
 - **For Opus:** In Chinese conversation, keep the English term and its Chinese gloss together on every mention, including repeats. This replaces the first-mention convention in the entry below. The shared rule is in `AGENTS.md`; the setting glossary stays in `WORLD.md`. The game remains in English.

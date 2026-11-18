@@ -65,7 +65,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
     speed: 0,             // horizontal speed, for animation
     stagger: 0,           // seconds left of a hard landing
     landed: 0,            // seconds since touching down (for the landing pose)
-    climbPhase: 0, climbSlope: 0,
+    climbPhase: 0, climbSlope: 0, groundS: 0, groundZ: 0,
     dash: 0,              // seconds left of the sprint's opening burst
     free: false,          // survey flight (see the top of the file)
     sinceJumpKey: 9,      // seconds since Space was last pressed (twice quickly: survey flight)
@@ -123,6 +123,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
     switch (st.mode) {
       case 'ground': {
         const slope = slopeAt(st.s, st.z, st.h);
+        st.groundS = slope.gs; st.groundZ = slope.gz; // same support (including decks) for both physics and posing
         // the sprint opens with a burst when the key goes down while moving
         if (inp.sprint && !sprintWas && mag > 0.3 && !st.exhausted && st.stamina > P.cost.dash && st.stagger <= 0) { spend(P.cost.dash); st.dash = P.dashTime; st.events.push('dash'); }
         st.dash = Math.max(0, st.dash - dt);
