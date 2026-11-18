@@ -34,6 +34,11 @@ Two coding agents work on this project for the owner: **Claude** (Claude Code) a
 - Sound weighs as much as the picture.
 - Visual choices (sky, black hole, aurora, sun, stars) are the agents' to make for the most striking result; they are not player settings.
 - Find and fix flaws yourself: test in a real browser on the real GPU, look critically, refine before reporting.
+- Places come in tiers: villages; the Pillars; about 16 landmarks; about 60 medium places; about 300 small finds. Embers are collected in the world and attuned at outposts for stamina (2026-11-16).
+- Do not box yourself in: villages need not stand on level ground and may climb over several heights (2026-11-16).
+- Changing the look is fine and variety is welcome, as long as it is a meaningful change and never uglier; the meadows were already good, so changes there should remove the painted, tiled look rather than restyle them (2026-11-16).
+- Carefully chosen CC0 assets are welcome: compare candidates before choosing and record each in `ASSETS.md` (2026-11-16).
+- Characters move like ordinary people: upright in flight (as in creative-mode games), arms close to the body without wide swings; the camera always orbits the character, at any height (2026-11-16).
 
 ## Working rules
 
