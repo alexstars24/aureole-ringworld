@@ -6,6 +6,7 @@ Newest first. Each entry: what changed, how it was verified, frame times on the 
 
 - The owner now works with two agents, Claude (Claude Code) and Astra (GPT Astra 6.2), in this same folder. `CLAUDE.md` became `AGENTS.md` (history kept), with new sections on working together (one at a time, clean tree at start, commit and a NOTES entry signed with the agent's name at the end, an `Agent:` trailer on commits, baked data not in git) and on working with the owner (rules that until now lived only in Claude's own settings). `CLAUDE.md` only imports it. More lessons added. Every earlier commit (62, from 2026-11-13) was made by Claude sessions.
 - From here on, NOTES headings end with the agent's name.
+- The private GitHub repository is the backup and meeting point: pull at the start, push after every commit (59 commits pushed on 2026-11-17; it had stopped at the v1 import).
 
 ## 2026-11-16 · Survey flight by Space twice; upright flight; calmer arms; a camera that stays on the body
 
