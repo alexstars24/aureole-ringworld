@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-18 · One empty opening instead of a wall of bays · Astra
+
+- The owner found the proposed monument large enough but visually unconvincing. In `WORLD.md` the Empty Frame alternative keeps its footprint and replaces equal bays with two offset, curved pane-turning tracks. Keep the builders’ mass and the residents’ ordinary streets at visibly different scales. No city, name or site has been approved; no geometry was added to the game.
+- **For Opus:** `docs/concepts/empty-frame-study.blend` is the editable local study. It contains the canal approach and the view from the quay; `empty-frame-street.jpg` is the approach render. Both angles were rendered and inspected offline. The front view frames the Eye for this composition only. If the owner likes the direction, test how the arcs pass in front of one another during a walk and a flight, and what can actually be seen from across the ring, before choosing a site. Housing, street density and the site's lighting remain unresolved. No runtime cost or world bake.
+
 ## 2026-11-18 · Weight on slopes and flight response · Astra
 
 - **Playable travellers.** Kept the level-ground capture. On slopes the two legs now share the same support plane used by the controller (including solid decks); each ankle turns toward it, the downhill leg reaches and the pelvis gives way. Four sole markers per shoe come from that body's bind mesh. The swing leg keeps its lift. Turning and braking affect the torso; in upright flight the torso, knees and heels now settle at different rates. Both neckerchiefs have two unequal folded ends, cut to opposite shoulders, using the existing material and draw. No downloads or world bake.
