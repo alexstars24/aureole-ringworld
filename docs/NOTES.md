@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-17 · Two agents: AGENTS.md is the shared rulebook · Claude
+
+- The owner now works with two agents, Claude (Claude Code) and Astra (GPT Astra 6.2), in this same folder. `CLAUDE.md` became `AGENTS.md` (history kept), with new sections on working together (one at a time, clean tree at start, commit and a NOTES entry signed with the agent's name at the end, an `Agent:` trailer on commits, baked data not in git) and on working with the owner (rules that until now lived only in Claude's own settings). `CLAUDE.md` only imports it. More lessons added. Every earlier commit (62, from 2026-11-13) was made by Claude sessions.
+- From here on, NOTES headings end with the agent's name.
+
 ## 2026-11-16 · Survey flight by Space twice; upright flight; calmer arms; a camera that stays on the body
 
 - Survey flight is a development aid for looking over the map (the finished game will not have it): Space pressed twice within 0.35 s starts it in any mode and, in it, drops out of it; C lands. G is gone. Space is latched on keydown, so a quick tap between two frames is not lost.

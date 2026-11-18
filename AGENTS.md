@@ -1,0 +1,76 @@
+# Ringworld
+
+A browser game set on a small ring world that orbits the black hole Erebus. You play a character who walks, swims, climbs and, early on, gains flight. The whole 24 km ring is one playable world. The plan is in `docs/V2_PLAN.md`, the milestone log with measured frame times in `docs/NOTES.md`, the folder map in `README.md`; read them before writing code.
+
+## How to treat instructions here
+
+The owner said (2026-11-13) that nothing they say is a hard rule: every request is a suggestion to weigh with judgement, and every question is a question to answer and teach, not an instruction to change something. Disagree when there is a better option, and explain why. This file and the plan were written by AI agents (Claude, from 2026-11-13 to 2026-11-17), not by the owner: treat them as proposals too, and replace any part you can do better.
+
+## Two agents, one folder
+
+Two coding agents work on this project for the owner: **Claude** (Claude Code) and **Astra** (GPT Astra 6.2), in this same local folder. This file is the one shared rulebook: `CLAUDE.md` only imports it. Put lasting rules and lessons here or in `docs/`, never only in one agent's private memory or settings, or the other agent will not know them.
+
+- **One at a time.** Both agents edit the same checkout, so never work at the same time. Larger or experimental work goes on its own branch (or a `git worktree`); merge it only when the owner agrees.
+- **Start of every session:** `git status` (it must be clean; uncommitted changes are someone's unfinished work: ask the owner before touching them), `git log --oneline -15`, and the newest entries of `docs/NOTES.md`. Code may have changed since you last looked; read before you assume.
+- **End of every task:** commit (never leave uncommitted changes behind), and add an entry to `docs/NOTES.md`: what changed, how it was verified, what is unverified or left open. The heading ends with who did it, e.g. `## 2026-11-17 · Survey flight · Astra`. That entry is the hand-over to the other agent.
+- **Say who made each commit:** a trailer line `Agent: Claude` or `Agent: Astra` (Claude also adds its `Co-Authored-By` line).
+- **Disagreeing with the other agent's work** is welcome: say why in the NOTES entry and to the owner, then change it; do not quietly undo it.
+- **Baked data is not in git** (`src/assets/world.bin`, `src/assets/places.json`). After changing `tools/bake/` or the world constants, run `npm run bake` and say so in the commit; the other agent then uses the new files from the same folder.
+
+## Working with the owner
+
+- Reply in the owner's language (Chinese when they write Chinese), with English technical terms in parentheses. Code, comments, docs, commit messages and in-game text in English. The owner's computer runs in English: quote UI labels in English.
+- Lead with the conclusion; be concise. After a task report briefly: what changed, how it was verified, what is unverified or left to do. Say plainly what is untested.
+- Answer questions as questions and teach the reasoning; do not read them as hidden requests to change things. Infer the goal, challenge weak assumptions, propose better methods; ask when a decision is genuinely the owner's.
+- Ask before renaming, moving or deleting the owner's files, and before downloading assets (see below). Keep changes to what the task needs.
+- Free resources only. Do not recreate an existing game (its name, characters, art, music, levels or look); originals in a genre are fine.
+- Never send the owner's personal details (name, email, project) to outside services.
+
+## Direction (owner's suggestions)
+
+- One playable world: every place reachable; you are a character, not a free camera; flight early for travel; teleport anchors; Genshin Impact as a reference for what works.
+- Landscape and light realistic and visually striking; characters may be stylized.
+- Varied landscapes, swimmable water, towns with residents. Moderate combat, mostly against the ring's native creatures (owner, 2026-11-16).
+- Sound weighs as much as the picture.
+- Visual choices (sky, black hole, aurora, sun, stars) are the agents' to make for the most striking result; they are not player settings.
+- Find and fix flaws yourself: test in a real browser on the real GPU, look critically, refine before reporting.
+
+## Working rules
+
+- Interface: serif type (the owner's Anthropic Serif, `src/claude-serif.woff2`; Georgia for titles but never for digits); dark `#141413` or ivory `#F0EEE6` backgrounds; Claude orange `#D97757` as the single accent; hairline rules; no rounded cards, pills, gradients or icon decoration.
+- After visual changes, capture the standard views (`tools/shots.mjs`) and compare before and after. After performance-relevant changes, record frame rate in the real game loop (`tools/fps.mjs`) and the work per frame (`tools/load.mjs`: triangles and draw calls by part, which heat cannot distort); compare two builds with `tools/ab.mjs`. Never benchmark while the owner may be playing: both share the GPU.
+- Downloading assets needs the owner's go-ahead per batch; record each in `ASSETS.md`.
+- Commit small and often; run `npm test` first. Old versions live in git history, not in the folder.
+- Rebuild `Ringworld.html` (`npm run build`) after changes: the owner plays that file, opened from disk. `tools/filecheck.mjs` opens it and plays.
+- Survey flight (Space twice) and the number keys are development aids for looking over the map, not part of play.
+- `captures/` is scratch for before/after comparisons: once a pass is committed, delete its captures (the owner asked to keep the folder small; nothing there is kept).
+
+## Build and tools
+
+- `npm run dev` for development (http://localhost:5173). `npm run build` writes one self-contained `Ringworld.html` (git-ignored; the temporary `dist/` is removed); it runs when opened from disk.
+- `tools/` drives the installed Google Chrome, which gets the real Apple GPU even headless: `shots.mjs` (captures), `fps.mjs` (frame rate per view in the real loop at the owner's display density), `cost.mjs` (cost of each scene part), `filecheck.mjs` (opens the build from disk and plays). Headless and a visible window measured the same.
+- Owner's machine: MacBook Air M4, 16 GB, 2560 × 1664, no fan (long runs throttle).
+
+## Lessons that cost time
+
+- Measure performance only in the real requestAnimationFrame loop. Three.js renders a scene pass at most once per animation frame, so calling render() many times in one task measures only post-processing; waiting for the GPU after every frame measures latency and low GPU clocks instead.
+- Three.js data textures are not sRGB-decoded; decode photographs in the shader.
+- Three.js WebGPU: shadow updates are per light (`light.shadow.autoUpdate/needsUpdate`); a shadow camera needs `updateProjectionMatrix()` after its bounds change; materials with a custom `positionNode` need `receivedShadowPositionNode`; inside a post pass the camera nodes refer to the pass's own camera.
+- Run `npm test` before every commit (a constant change once went untested).
+- On Apple GPUs, timestamp queries per pass overlap; attribute time by the gaps between consecutive pass ends.
+- WGSL: derivatives and implicit-LOD sampling must sit in uniform control flow; `target`, `meta` and `fn` are reserved words (also as attribute names); use an own `sstep` because `smoothstep` with reversed edges is undefined on some backends.
+- A page opened from disk cannot load neighbouring files; everything the build needs must be inlined.
+- Ridged noise combined with slope-based erosion needs a smooth absolute value, or heights jump along ridge crests.
+- Level-of-detail distance must be the identical expression on CPU and GPU, or neighbouring tiles disagree.
+- Screen-space derivatives of large or wrapped coordinates are garbage; derive filter widths from the precise coordinate.
+- Pure metering overexposes daylight; cap exposure by whether the camera itself is sunlit.
+- Stars must sit far below the daytime sky's radiance; night emissive averages near 0.05, or cities turn into glowing slabs.
+- For laptop speakers keep less than about 60% of the energy below 150 Hz.
+- The fanless laptop throttles within minutes of benchmarking; frame times drift by 2x. Judge cost by triangles per frame and by interleaved A/B, not by sequential runs.
+- Grids over the ring must divide 30 000 m exactly (a 32 m cell gave a fractional width and silently broke the lookup).
+- Per-instance work belongs in a compute pass (`instancedArray`), not in every vertex: grass did its ground rules in all 42 vertices of each tuft.
+- Compile shaders behind the title (`renderer.compileAsync`), or the first frames freeze.
+- Strip coordinates (s, h, z) are not metric off the ground: a metre of s is (R − h) / R metres in the world, and near the axis the frame turns within a few metres. Lay out anything three-dimensional around a point (the camera boom) in world space.
+- Per-instance geometry needs `InstancedBufferGeometry`; a varying of max(|x|, |z|) is useless (take the absolute values per pixel).
+- To find what causes a visual flaw, switch parts off one at a time and look; guessing from photographs cost hours (the canyon-floor grid was an 18 m noise repeat).
+- Check that an edit landed: a chained shell command (`a && b`) skips `b` when `a` fails, and a type check passes on unchanged code.

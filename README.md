@@ -1,6 +1,6 @@
 # Ringworld
 
-A small ring world, 30 km around, orbiting the black hole Erebus. You play a character who walks, swims, climbs and flies across it. (In development: the current build shows the world itself with a free camera; the playable character comes next. See `docs/V2_PLAN.md`.)
+A small ring world, 30 km around, orbiting the black hole Erebus. You play a character who walks, swims, climbs and flies across it. (In development: the whole ring, eight regions with towns, a playable traveller, places and embers in Red Canyon. See `docs/V2_PLAN.md` and the log in `docs/NOTES.md`.)
 
 ## To play
 
@@ -21,6 +21,7 @@ Everything else in this folder is source code, tools or documentation.
 | `docs/V2_PLAN.md` | The plan for version 2 |
 | `docs/WORLD.md` | The world and its lore (draft) |
 | `docs/NOTES.md` | Milestone log: what was done, measured frame times, what is still weak |
+| `AGENTS.md` | Rules for the AI agents that work on the project (Claude and Astra); `CLAUDE.md` only points to it |
 | `captures/` | Screenshots from the tools, scratch: deleted once a pass is committed (not in git) |
 
 ## For development
