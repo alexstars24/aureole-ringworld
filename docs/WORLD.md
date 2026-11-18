@@ -4,7 +4,7 @@ Working setting, revised 2026-11-18. The final design discussion lists alternati
 
 ## Shared glossary for Chinese discussion
 
-Use the English term first. These glosses keep Astra and Opus consistent when discussing the setting with the owner; the game text stays in English.
+In Chinese conversation, use English（中文） every time a lore term appears, including later mentions in the same sentence. These glosses keep Astra and Opus consistent when discussing the setting with the owner; the game text stays in English.
 
 | English term | Chinese gloss | Meaning |
 |---|---|---|
@@ -56,7 +56,7 @@ The player does not have to fix anything. But every machine they wake, every slu
 
 ## The player
 
-The Band is home. The player may leave a town and return to it many times; they stay on the ring and make a life here. A repaired sluice matters because they will cross that canal again and share the next dry season with the people who depend on it. The mystery of the traveller’s arrival is separate from any question of where they should go.
+The Band is the whole playable world; the player chooses what to do in it. At a canal they might read old flood marks to learn what happened here, look for a dry crossing, or repair the sluice to change where the water goes. They can also just follow the bank to see what lies downstream. The mystery of their arrival gives them no obligation to solve it.
 
 A newcomer to the towns. They arrived through the Spindle, falling into the Band from the weightless middle, and remember nothing before the fall. They carry one builder-made object that responds to the machines. The towns find this curious, not threatening: strangers are rare but not unheard of, and every town has a story about the last one.
 

@@ -56,7 +56,7 @@ What the owner would like (suggestions, weighed with judgement):
 
 Under discussion with the owner (2026-11-13). Settled so far:
 
-- **The core is freedom on the ring**: explore, change the world, deal with its people, in whatever order the player likes. The ideas below are things the player *can* do, not a fixed loop. (Minecraft was named as a comparison for this freedom, not as a model to copy.)
+- **The core is freedom on the ring** (reaffirmed 2026-11-18): players choose where to go and what to pursue. Exploring to understand the world is worthwhile in itself; surviving in it and changing it are equally valid aims. None is a prerequisite for the others. The ideas below are things the player *can* do, not a fixed loop. (Minecraft was named as a comparison for this freedom, not as a model to copy.)
 - **Guidance is detailed but never forced**: the world keeps offering reasons (a town short of water, a failing section, an unvisited landmark, a resident asking for help); the player may ignore all of it.
 - **Building means placing structures and objects** (houses, bridges, lighthouses, farms, fences, stations). Reshaping terrain is possible but secondary. No voxel-style building: it would fight the realistic, eroded land.
 - **Resources**: scarce at first; salvage from the ring's machinery, timber, stone, gathered food and herbs, trade with residents. No survival pressure (no hunger, no harsh death penalty).
@@ -64,7 +64,7 @@ Under discussion with the owner (2026-11-13). Settled so far:
 - **The ring's own character must shape play**: gravity falls to zero at the axis; from anywhere you can see the whole world, which should be made playable; flying vehicles or mounts are needed (open: jetpack, glider, creatures).
 - **A real world and story**: the ring's history and lore are essential and large (owner, 2026-11-14: "the world and its lore matter very much").
 - **Combat is a real part of play** (owner, 2026-11-14): moderate, not a small share. The enemies are mostly the native creatures in `docs/WORLD.md` (gnarlbacks, mire-stalkers, Spindle eels; owner, 2026-11-16), wakened machines and their tenders only now and then.
-- **Story with a main line** (owner, 2026-11-14): part of the guidance the player may ignore (requests, landmarks, side stories), part the player is meant to follow (the main story). The details are Claude's to design.
+- **Story with a main line** (proposed 2026-11-14): a connected thread for players who want guidance. Following it is not a prerequisite for ordinary exploration, survival or building. Story production remains parked (§9).
 - **Scarce at first, gathered in the wild** (owner, 2026-11-14): early on the player has little; plants and places yield things to collect, as in Genshin (fruit from bushes and trees, mushrooms, herbs, salvage from machines).
 
 ### Ideas within the sandbox (from the earlier proposal)

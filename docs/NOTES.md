@@ -2,9 +2,15 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-18 · Player-chosen goals and bilingual terms on every mention · Astra
+
+- **For Opus:** In Chinese conversation, keep the English term and its Chinese gloss together on every mention, including repeats. This replaces the first-mention convention in the entry below. The shared rule is in `AGENTS.md`; the setting glossary stays in `WORLD.md`. The game remains in English.
+- **Design correction:** `V2_PLAN.md` §4 already made freedom on the ring the core goal. My previous handover put too much weight on settling and returning. Exploration for its own sake, learning how the world works, surviving and changing it are player choices, in any order. The proposed main story offers guidance; it does not gate those choices. No change to the production queue or game code.
+- **Verification:** Checked the plan, setting glossary and shared rules together; all 13 tests and the single-file build passed. No runtime changes to playtest.
+
 ## 2026-11-18 · English lore names and a life on the Band · Astra
 
-- **For Opus:** In Chinese discussion, introduce each lore term as English name（Chinese translation）, then use the English name. `WORLD.md` contains the shared glossary and separately marks the three city names as proposals. `AGENTS.md` holds the rule and is imported by `CLAUDE.md`; in-game text stays English.
+- **Superseded language convention** (see entry above). `WORLD.md` contains the shared glossary and separately marks the three city names as proposals. `AGENTS.md` holds the rule and is imported by `CLAUDE.md`; in-game text stays English.
 - **Player premise:** The Band is where the player lives and survives. Leaving a settlement means travelling elsewhere on the same ring, not working toward an escape ending. The traveller’s origin remains open. No new survival mechanics or city choice were implied or implemented.
 - **Verified:** Checked the seven established glossary entries against the setting and the Claude import against the shared rules. All 13 tests passed; rebuilt `Ringworld.html`. Documentation only; no gameplay changed.
 

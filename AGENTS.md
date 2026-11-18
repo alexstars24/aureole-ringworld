@@ -20,8 +20,8 @@ Two coding agents work on this project for the owner: **Claude** (Claude Code) a
 
 ## Working with the owner
 
-- Reply in the owner's language (Chinese when they write Chinese), with English technical terms in parentheses. Code, comments, docs, commit messages and in-game text in English. The owner's computer runs in English: quote UI labels in English.
-- In Chinese discussions of the setting, give each in-world term in English first, followed by its Chinese translation in full-width parentheses on first mention. Keep using the English name thereafter. Use the shared glossary in `docs/WORLD.md`; add new translations there as they come up, keeping proposed names distinct from established ones. This convention is for lore terms, not a change of in-game language.
+- Reply in the owner's language (Chinese when they write Chinese). Code, comments, docs, commit messages and in-game text in English. The owner's computer runs in English: quote UI labels in English.
+- In Chinese conversation, write every in-world name and specialist term as English（中文） on **every occurrence**, even twice in the same paragraph. Ordinary prose stays Chinese. Use the shared glossary in `docs/WORLD.md`; add new translations there as they come up, keeping proposed names distinct from established ones. This is a conversation convention; in-game text stays English.
 - Lead with the conclusion; be concise. After a task report briefly: what changed, how it was verified, what is unverified or left to do. Say plainly what is untested.
 - Answer questions as questions and teach the reasoning; do not read them as hidden requests to change things. Infer the goal, challenge weak assumptions, propose better methods; ask when a decision is genuinely the owner's.
 - Ask before renaming, moving or deleting the owner's files, and before downloading assets (see below). Keep changes to what the task needs.
@@ -31,7 +31,7 @@ Two coding agents work on this project for the owner: **Claude** (Claude Code) a
 ## Direction (owner's suggestions)
 
 - One playable world: every place reachable; you are a character, not a free camera; flight early for travel; teleport anchors; Genshin Impact as a reference for what works.
-- The Band is the player’s long-term home. Design for living and surviving on the ring, travelling among its settlements and returning to them. Leaving the ring is not a player goal.
+- The player sets their own goals on the Band: explore to understand the world, survive in it, or change it. Settling down, wandering and helping a town are choices, not required stages. The ring is the setting, not a place to escape.
 - Landscape and light realistic and visually striking; characters may be stylized.
 - Varied landscapes, swimmable water, towns with residents. Moderate combat, mostly against the ring's native creatures (owner, 2026-11-16).
 - Sound weighs as much as the picture.
