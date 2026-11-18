@@ -2,6 +2,12 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-17 · First playthrough review: Saltgate, Wending and the Span · Astra
+
+- Reviewed the current build without editing game code. The playable band is 30 km by 3 km; movement uses a strip-space character controller and the 4 m terrain grid is baked offline. The older plan's Rapier and load-time terrain generation describe proposals, not this build.
+- Chrome smoke test on the existing local Vite server: started at Saltgate, moved about 7 m on foot, then used the survey shortcuts to inspect Wending and the Span. All 9 unit tests passed. Rebuilt the single HTML and separately started it from disk in Chrome; neither run reported console or page errors. The shortcuts bypass travel and collection, so this did not test a whole player journey. No frame-time benchmark or listening test.
+- Priorities suggested for discussion, in order: (1) connect one resident request, a visible destination and earned flight on the Wending–Field Pillar route; (2) add footsteps, local ambience and ember feedback on that same route (only the two animal calls are wired today); (3) give one street a recognizable purpose at walking height. Saltgate's opening house fills the view with identical masonry and dark windows; Wending's river bend and fields already read clearly from above. Test a single street before changing all eight settlements.
+
 ## 2026-11-17 · Two agents: AGENTS.md is the shared rulebook · Claude
 
 - The owner now works with two agents, Claude (Claude Code) and Astra (GPT Astra 6.2), in this same folder. `CLAUDE.md` became `AGENTS.md` (history kept), with new sections on working together (one at a time, clean tree at start, commit and a NOTES entry signed with the agent's name at the end, an `Agent:` trailer on commits, baked data not in git) and on working with the owner (rules that until now lived only in Claude's own settings). `CLAUDE.md` only imports it. More lessons added. Every earlier commit (62, from 2026-11-13) was made by Claude sessions.
