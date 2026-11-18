@@ -1,7 +1,4 @@
-// Drives one skeleton from another at run time. The animation clips are made for the UE-style
-// skeleton of the Quaternius library (pelvis, spine_01, thigh_l, ...); other bodies (Rocketbox:
-// Bip01 Pelvis, Bip01 L Thigh, ...) have other bone names, axes, hierarchy and a different rest pose
-// (an A-pose with the arms down). Both rigs face +Z with Y up, in metres.
+// Mixamo motion capture -> Rocketbox, both expressed in metres in rig space.
 // Setup: the target's limbs are turned so each bone points along its source bone in the source's
 // rest pose (a T-pose), then each mapped pair keeps the fixed rotation between them. Per frame:
 // the target bone's rotation relative to the rig = the source bone's times that offset. Only
@@ -69,17 +66,19 @@ export function makeRetarget(src: THREE.Object3D, dst: THREE.Object3D, spec: Ret
   const hipParentRig = () => { dst.updateMatrixWorld(true); toHipParent.copy(dst.matrixWorld).invert().multiply(HT.parent!.matrixWorld).invert(); };
   hipParentRig();
   const hp = new THREE.Vector3();
+  // The clips animate the hips and descendants; the export armature above them is static.
+  const hipsParentInRig = src.matrixWorld.clone().invert().multiply(HS.parent!.matrixWorld);
 
   return {
     /** after changing bone lengths of the target (proportions), measure the hips again; `lift` raises
      *  the hips by what the longer legs lowered the feet */
     remeasure(lift = 0) { const h = rigP(dst, HT); h.y += lift; ratio = h.y / hs0.y; ht0.copy(h); hipParentRig(); },
-    apply() {
+    apply(holdStandingHeight = 0) {
       // source rotations relative to its root, top-down
       for (const o of srcOrder) {
         const r = srcQ.get(o)!;
         if (o === src || !o.parent) r.identity();
-        else r.copy(srcQ.get(o.parent) ?? new THREE.Quaternion()).multiply(o.quaternion);
+        else r.copy(srcQ.get(o.parent)!).multiply(o.quaternion);
       }
       for (const o of order) {
         const parentQ = o.parent && rq.has(o.parent) ? rq.get(o.parent)! : rigQ(dst, o.parent!, qp);
@@ -90,9 +89,9 @@ export function makeRetarget(src: THREE.Object3D, dst: THREE.Object3D, spec: Ret
         } else r.copy(parentQ).multiply(o.quaternion);
       }
       // hips: the source's offset from its rest position, scaled
-      src.updateMatrixWorld(true);
-      hp.copy(rigP(src, HS)).sub(hs0).multiplyScalar(ratio).add(ht0).applyMatrix4(toHipParent);
-      HT.position.copy(hp);
+      hp.copy(HS.position).applyMatrix4(hipsParentInRig).sub(hs0).multiplyScalar(ratio).add(ht0);
+      hp.y += (ht0.y - hp.y) * holdStandingHeight;
+      HT.position.copy(hp.applyMatrix4(toHipParent));
     },
   };
 }

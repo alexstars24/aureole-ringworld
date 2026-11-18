@@ -46,7 +46,7 @@ export const P = {
   // costs speed (hopping is never faster than running)
   walk: 1.7, run: 4.7, sprint: 6.5, dash: 8.6, dashTime: 0.35, accel: 14, airAccel: 3, airTurn: 2.2, landKeep: 0.75,
   jumpV: 4.0, gravity: 13, waterJumpV: 5.0,
-  swim: 2.4, swimFast: 4.2, swimDepth: 1.25,
+  swim: 1.7, swimFast: 2.7, swimDepth: 1.25,
   climb: 1.6, climbSlope: 1.0, climbExit: 0.65,
   glideFwd: 9.5, glideSink: 2.2,
   fly: 22, flyFast: 48,
@@ -65,7 +65,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
     speed: 0,             // horizontal speed, for animation
     stagger: 0,           // seconds left of a hard landing
     landed: 0,            // seconds since touching down (for the landing pose)
-    climbPhase: 0,
+    climbPhase: 0, climbSlope: 0,
     dash: 0,              // seconds left of the sprint's opening burst
     free: false,          // survey flight (see the top of the file)
     sinceJumpKey: 9,      // seconds since Space was last pressed (twice quickly: survey flight)
@@ -214,17 +214,20 @@ export function createPlayer(w: World, s0: number, z0: number) {
         if (slope.m < P.climbExit) { setMode('ground'); st.events.push('climb-top'); break; }
         // up the face is uphill; sideways along it; the body faces the rock
         const us = slope.gs / slope.m, uz = slope.gz / slope.m, ls = -uz, lz = us;
-        const camFwd = my, camSide = mx;
-        const up = camFwd, side = camSide;
-        const moving = Math.hypot(up, side) > 0.1;
+        // P.climb is speed along the face, not on the map: a steep cliff must not
+        // multiply vertical speed (or a 1.2 m climbing reach) by its gradient.
+        const norm = Math.max(1, Math.hypot(my, mx)), up = my / norm, side = mx / norm;
+        st.climbSlope = slope.m;
+        const along = Math.hypot(1, slope.m), moving = Math.hypot(up, side) > 0.1;
         if (moving && !spend(P.cost.climb * dt)) { setMode('air'); st.vh = 0; st.vs = -us * 1.5; st.vz = -uz * 1.5; break; }
-        if (inp.jumpPressed) { if (spend(P.cost.climbJump)) { st.s = wrap(st.s + us * 1.2); st.z += uz * 1.2; st.events.push('climb-jump'); } }
-        const v = P.climb;
-        st.s = wrap(st.s + (us * up + ls * side) * v * dt); st.z += (uz * up + lz * side) * v * dt;
+        const reach = inp.jumpPressed && spend(P.cost.climbJump) ? 1.2 : 0;
+        if (reach) st.events.push('climb-jump');
+        const forward = (P.climb * dt * up + reach) / along, lateral = P.climb * dt * side;
+        st.s = wrap(st.s + us * forward + ls * lateral); st.z += uz * forward + lz * lateral;
         st.h = w.ground(st.s, st.z, st.h);
         st.vs = st.vz = st.vh = 0;
         st.yaw = Math.atan2(uz, us);
-        if (moving) st.climbPhase += dt * 3.2;
+        if (moving) st.climbPhase += P.climb * dt * Math.hypot(up, side) * Math.sign(Math.abs(up) >= Math.abs(side) ? up : side) * 1.28;
         if (inp.down && !moving) { setMode('air'); st.vs = -us * 2; st.vz = -uz * 2; }
         break;
       }

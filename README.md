@@ -6,6 +6,8 @@ A small ring world, 30 km around, orbiting the black hole Erebus. You play a cha
 
 Double-click **`Ringworld.html`**. It is the whole game in one file and needs a browser with WebGPU (current Chrome, Edge or Safari). It is produced by `npm run build` and is not stored in git.
 
+Hold **Alt / Option** while moving to walk, use **WASD** to run, **Shift** to sprint, **V** for upright flight and **H** to switch traveller. Double Space and digit shortcuts are development survey aids.
+
 Everything else in this folder is source code, tools or documentation.
 
 ## Folder
@@ -37,6 +39,8 @@ node tools/fps.mjs                # frame rate per view in the real game loop
 node tools/cost.mjs               # what each scene part costs
 node tools/load.mjs Ringworld.html  # triangles and draw calls per frame, by part (heat cannot skew it)
 node tools/ab.mjs old.html new.html # two builds taking turns, so throttling hits both alike
+node tools/travellers.mjs /tmp/traveller-poses Ringworld.html --cycles  # both bodies, matched poses and motion strips; staged clear of the ground
+node tools/ab.mjs old.html Ringworld.html traveller-saltgate 3 2 --fresh  # alternate single-browser runs when two WebGPU worlds cannot coexist
 node tools/still.mjs a.html b.html  # how much the picture changes with the camera still (shimmer); HEAT=dir writes heat maps
 ```
 

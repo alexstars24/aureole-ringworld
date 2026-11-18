@@ -3,6 +3,11 @@
 // setHeight(h), lookAtSun(), setWorldCam(pos, target, up).
 const P = `const d = __dbg; const R = 30000 / (2 * Math.PI);`;
 export const VANTAGES = [
+  // Unlike free-camera landscape views, this exercises the active hero and retargeter in the
+  // real loop. The manual capture harness has no controller tick, so give it a matching portrait.
+  ['traveller-saltgate', `const st=d.player().st; d.sky(-0.5);
+    if(new URLSearchParams(location.search).has('manual')) { const W=(s,h,z)=>[(R-h)*Math.sin(s/R),-(R-h)*Math.cos(s/R),z];
+    d.setView(st.s,st.z,2,0,0); d.setWorldCam(W(st.s+2.6,st.h+1.3,st.z+1.6),W(st.s,st.h+0.93,st.z),[-Math.sin(st.s/R),Math.cos(st.s/R),0]); } else d.setFree(false);`],
   ['arch-from-harbour-dawn', `d.setView(1300, -350, 35, 0, 24); d.setSky(d.skyFor(1300, -1.15));`],
   ['along-the-rim-wall', `d.setView(7500, 1490, 0, -12, -10); d.setHeight(1030); d.setSky(d.skyFor(7500, -0.5));`],
   ['far-side-overhead-noon', `d.setView(5625, 0, 2, 0, 82); d.setSky(d.skyFor(5625, 0));`],

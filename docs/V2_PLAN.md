@@ -31,7 +31,7 @@ What the owner would like (suggestions, weighed with judgement):
 | Light | Erebus, a black hole whose accretion disk is the sun | The lensed disk in the sky is the signature image |
 | Day and night | Light enters through the glass sides, 35 degrees above the ring plane; the far side of the ring shades the band as the sky turns | 40-50% daylight with long low-sun hours |
 
-**Scale check.** Walking 5 m/s, running 8 m/s, flying about 25 m/s. Flying all the way round takes about 16 minutes, and the far side is 7.6 km overhead, close enough to see its lakes and towns in detail. That arch overhead is what makes it unmistakably a ring.
+**Scale check.** Walking 5 m/s, running 8 m/s, flying about 25 m/s. Flying all the way round takes about 16 minutes, and the far side is about 9.55 km overhead, close enough to see its lakes and towns in detail. That arch overhead is what makes it unmistakably a ring.
 
 **Regions** (about 3 km of circumference each, final layout after the terrain is generated):
 
@@ -97,16 +97,16 @@ From anywhere, something worth reaching lies within a minute or two: an outpost 
 | Choice | Reason |
 |---|---|
 | **Three.js WebGPURenderer with TSL**, TypeScript, Vite | Mature glTF loading, skinned animation, cascaded shadows, PBR, post (TRAA, ambient occlusion, bloom, reflections). Custom WGSL where needed. Writing all of this by hand would cost months. |
-| **Rapier** physics | Character controller, swimming volumes, collisions with terrain and buildings |
+| **Character controller** | A custom strip-space controller queries terrain, water, bridge decks and building footprints. |
 | **Physics in the unrolled strip** | Spin gravity points straight out from the axis, so unrolled into (along, height, across) the world is a flat, periodic strip with ordinary downward gravity. Simulate there; bend positions onto the cylinder only for rendering. At character scale the error is under 0.3%. |
-| **Terrain generated on the GPU at load** | Noise base, then hydraulic erosion and flow accumulation on a 2 m heightfield (12 000 × 1 500 texels, wraps around the ring). Rivers run downhill, lakes fill basins. Deterministic, so every load is the same world. |
+| **Offline world generation** | The world baker computes erosion, drainage, lakes and rivers on a periodic 4 m grid (7 500 × 750). The client loads the compressed terrain and baked places. |
 | Terrain rendering | Level-of-detail patches that sample the heightfield plus fine procedural detail near the camera; materials from photographed texture sets |
 | Vegetation | GPU-instanced grass and plants; trees from real meshes or a careful procedural generator, with impostors in the distance |
 | Water | Sea level and lakes with reflections, refraction, shore foam; swimming |
 | Sky and air | Erebus and the lensed disk (shader carried over from milestone 1), physically based atmosphere, volumetric clouds |
 | Build | One self-contained HTML (`dist/index.html`, copied to `Ringworld.html`) while assets stay a reasonable size; revisit above about 40 MB |
 
-**Assets.** Landscape materials, plants and the character come from CC0 sources (ambientCG, Poly Haven, Quaternius, KayKit). The owner is asked before each download batch; every asset is recorded in `ASSETS.md` with source, author, licence and date.
+**Assets.** See `ASSETS.md` for actual sources and licences, including Poly Haven ground, Rocketbox bodies and Mixamo motion capture. The owner is asked before each download batch; every asset is recorded in `ASSETS.md` with source, author, licence and date.
 
 **Performance target.** 60 fps on the owner's MacBook Air M4 at about 0.75 render scale with temporal upscaling; never below 30. Measured at the standard captures after every performance-relevant change.
 
@@ -116,7 +116,7 @@ Each ends with captures, frame times and a short note of what is still weak (`do
 
 | | Milestone | Done when |
 |---|---|---|
-| A | **World** | Eroded terrain with rivers and lakes on the 24 km ring; bent rendering; sky, Erebus, light and the ring's own shadow; free camera to inspect it |
+| A | **World** | Eroded terrain with rivers and lakes on the 30 km ring; bent rendering; sky, Erebus, light and the ring's own shadow; free camera to inspect it |
 | B | **Character** | Walk, run, jump, climb, swim, glide and fly on that terrain with a good third-person camera |
 | C | **Landscape quality** | Materials, grass, trees, water, shadows, atmosphere and clouds at the realistic bar |
 | D | **Towns and built land** | Eight settlements with buildings, streets and residents; roads; huts, farmsteads and waystations scattered where they make sense |
@@ -134,25 +134,13 @@ Defined in `tools/vantages.mjs` once milestone A exists: the arch from the harbo
 
 The sky and black-hole shader, the analytic ring shadow, the cloud and atmosphere ideas, the capture and timing tools, the single-file build. Dropped: the 10 240 km world, its 20-octave lattice noise and the v1 town and relic placement; the new world is generated for the new scale.
 
-## 9. Agreed next steps (owner, 2026-11-14)
+## 9. Current production queue (owner, 2026-11-17)
 
-The owner agreed to all of the following and asked that none of it be forgotten. Order: the player character first (milestone B), then a sound foundation, then one playable slice, then landmarks, then polish.
+World foundations first. The narrative proposals above remain design background, not active tasks. Do not add dialogue, quests or a story-gated flight unlock during this pass.
 
-**Next**
-1. **Player character** (milestone B): third-person character and camera; walk, run, jump, climb, swim, glide, then flight. From then on, judge the picture at walking height.
-2. **Sound foundation**: wind (stronger toward the walls), rivers and shores, villages, footsteps by surface (grass, earth, stone, water), day and night beds, a simple music layer. Today there are only animal voices.
-3. **One playable slice**: Wending and the Field Pillar. Talk to villagers, take a small request, find and befriend a driftwing (the first true flight, as in WORLD.md), travel on through a gate. This tells whether the game is fun.
-4. **Landmarks and ruins**: the Great Sluice, the Observatory, the Waking Engine, outposts about every 700 m, shrines, ruins, light-wells. Today the only destinations are villages and Pillars.
-5. **Polish**, below.
+1. **Traveller quality.** Start at walking height. Review both bodies from behind and in profile; compare weight transfer, soles, take-off, landing, upright flight, treading, strokes and climbing. The current pair and verification commands are in `README.md`; distinguish driven pose samples from actual controller runs. Next contact problem: feet on uneven ground and hands on irregular cliffs.
+2. **World generation and visuals.** Audit a continuous ground route through a town, riverbank and cliff. Prioritize defects visible during movement: terrain/tree LOD transitions, settlement materials up close, cliff stretching, and river/terrain contacts. Rivers already flow, with foam and waterfalls; inspect their edges before adding more effects.
+3. **Performance and stability.** Establish real-loop cost in the active traveller view as well as forest and village views. Compare interleaved builds and work submitted, watch low-percentile frame times and cold load on the fanless M4. Historical FPS figures are baselines, not a guarantee for the current build.
+4. **Sound foundation.** Surface footsteps, movement through water and air, wind and nearby settlement activity. These can ship independently of story.
 
-**Picture**
-- Popping with distance: terrain tiles (geomorphing) and trees (impostors or dithered fade); the canopy edge at 570 to 690 m rising and falling with the camera.
-- One style: land and light are realistic, trees, houses and villagers lean toy-like. Houses look like blocks (bricks too regular, no wear, little detail); trees and houses should move toward the realistic side.
-- Dawn and dusk close-ups too dark; Saltgate glare at dusk.
-- Water: flat rivers, no waterfalls, no flow direction, no shore foam.
-
-**Sound**: everything under "Sound foundation" above; it is the largest gap against "sound weighs as much as the picture".
-
-**Performance**
-- The cost of the last pass (canopy, FXAA, faster low-sun shadows) is not measured: measure on a cool machine with `tools/ab.mjs` and `tools/load.mjs`.
-- About 50 to 60 fps in the standard views now; watch it with every feature (target: 60 fps at 0.75 scale, never below 30).
+The eight settlements, four Pillars and the Red Canyon places/embers already exist. The next region does not need a new story to benefit from better generation, navigation and movement.

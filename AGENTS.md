@@ -1,6 +1,6 @@
 # Ringworld
 
-A browser game set on a small ring world that orbits the black hole Erebus. You play a character who walks, swims, climbs and, early on, gains flight. The whole 24 km ring is one playable world. The plan is in `docs/V2_PLAN.md`, the milestone log with measured frame times in `docs/NOTES.md`, the folder map in `README.md`; read them before writing code.
+A browser game set on a small ring world that orbits the black hole Erebus. You play a character who walks, swims, climbs and, early on, gains flight. The whole 30 km ring is one playable world. The plan is in `docs/V2_PLAN.md`, the milestone log with measured frame times in `docs/NOTES.md`, the folder map in `README.md`; read them before writing code.
 
 ## How to treat instructions here
 
@@ -40,6 +40,11 @@ Two coding agents work on this project for the owner: **Claude** (Claude Code) a
 - Changing the look is fine and variety is welcome, as long as it is a meaningful change and never uglier; the meadows were already good, so changes there should remove the painted, tiled look rather than restyle them (2026-11-16).
 - Carefully chosen CC0 assets are welcome: compare candidates before choosing and record each in `ASSETS.md` (2026-11-16).
 - Characters move like ordinary people: upright in flight (as in creative-mode games), arms close to the body without wide swings; the camera always orbits the character, at any height (2026-11-16).
+
+## Current focus (owner, 2026-11-17)
+
+- Work on world and character foundations: physical movement and appearance, landscape and settlement visuals, sound, procedural generation, performance, and bugs. Story, quests and narrative unlocks are parked until the owner reopens them. See the current queue in `docs/V2_PLAN.md` §9; earlier milestone notes are history.
+- For character changes, verify both travellers in motion and at the waterline, not just a still of one model. Use `tools/travellers.mjs` for matched poses, `tools/play.mjs` for real controls. The Blender export armature is rotated: strip root travel in **rig space**, never by assuming that the hips' local Y is up. Preserve the active asset provenance in `ASSETS.md`.
 
 ## Working rules
 

@@ -144,7 +144,7 @@ function stepPlayer(dt: number) {
   const k = (c: string) => playing && !!keys[c];
   const inp: Input = {
     moveX: (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0), moveY: (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0),
-    camYaw: orbit.yaw, sprint: k('ShiftLeft') || k('ShiftRight'), walk: false,
+    camYaw: orbit.yaw, sprint: k('ShiftLeft') || k('ShiftRight'), walk: k('AltLeft') || k('AltRight'),
     jump: k('Space'), jumpPressed: playing && jumpTap, down: k('KeyC') || k('ControlLeft'),
     toggleFly: k('KeyV') && !flyWas,
   };
@@ -161,6 +161,10 @@ function stepPlayer(dt: number) {
   const U = [-Math.sin(th), Math.cos(th), 0];
   const F = [Math.cos(th) * cp * ca + U[0] * sp, Math.sin(th) * cp * ca + U[1] * sp, cp * sa];
   const P = stripToWorld(st.s, tH, st.z);
+  if (st.mode === 'climb') { // follow the body on the exposed face of the cliff
+    const m = hero.group.matrix.elements;
+    for (let i = 0; i < 3; i++) P[i] = m[12+i] + U[i]*1.45;
+  }
   const at = (d: number) => { const x = P[0] - F[0] * d, y = P[1] - F[1] * d, z = P[2] - F[2] * d; return { w: [x, y, z], s: wrap(Math.atan2(x, -y) * R), h: R - Math.hypot(x, y), z }; };
   let d = orbit.dist * (st.mode === 'fly' ? 1.5 : st.mode === 'glide' ? 1.3 : 1), c = at(d);
   const inside = (a: number, b: number, h: number) => { const q = collideHouses(a, b, 0.25, h); return q[0] !== a || q[1] !== b; };
@@ -454,7 +458,7 @@ async function boot() {
   applyProgress();
   $('sub').textContent = 'Dressing the outsider…';
   // both travellers are loaded; H switches between them (the other is hidden and not updated)
-  const heroC = { uSunE: RS.uSunE, layer: NEAR_CASTER, sunLit: (P: number[]) => sunVisible(P, sunDir(phi)), sunDir: () => sunDir(phi), stripToWorld, R };
+  const heroC = { groundAt: RS.groundAt, uSunE: RS.uSunE, layer: NEAR_CASTER, sunLit: (P: number[]) => sunVisible(P, sunDir(phi)), sunDir: () => sunDir(phi), stripToWorld, R };
   heroes.push(...await Promise.all([createHero(RS.scene, heroC, 'f'), createHero(RS.scene, heroC, 'm')]));
   hero = heroes[/[?&]hero=m/.test(location.search) ? 1 : 0];
   for (const h of heroes) h.update(0, player.st, 0);
