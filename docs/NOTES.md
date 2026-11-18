@@ -2,6 +2,12 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-18 · English lore names and a life on the Band · Astra
+
+- **For Opus:** In Chinese discussion, introduce each lore term as English name（Chinese translation）, then use the English name. `WORLD.md` contains the shared glossary and separately marks the three city names as proposals. `AGENTS.md` holds the rule and is imported by `CLAUDE.md`; in-game text stays English.
+- **Player premise:** The Band is where the player lives and survives. Leaving a settlement means travelling elsewhere on the same ring, not working toward an escape ending. The traveller’s origin remains open. No new survival mechanics or city choice were implied or implemented.
+- **Verified:** Checked the seven established glossary entries against the setting and the Claude import against the shared rules. All 13 tests passed; rebuilt `Ringworld.html`. Documentation only; no gameplay changed.
+
 ## 2026-11-18 · What the towns know; one great work for discussion · Astra
 
 - **Shared direction for Opus.** The owner has reopened **worldbuilding**: what people make, know and disagree about, and how it shows on the land. Keep plot, dialogue, quests and narrative flight unlocks parked. `AGENTS.md` and `V2_PLAN.md` §9 now distinguish the two.

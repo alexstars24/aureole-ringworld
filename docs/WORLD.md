@@ -2,6 +2,22 @@
 
 Working setting, revised 2026-11-18. The final design discussion lists alternatives, not settled places. Written to be changed: the owner decides what stays. Direction from the owner: a forgotten place; the people know they live on a ring but have lost the builders' craft and do not know why they are here, or whether their ancestors built it; every town has its own culture; the player is an outsider who knows no more than they do; townsfolk are not hostile; combat is against wild creatures.
 
+## Shared glossary for Chinese discussion
+
+Use the English term first. These glosses keep Astra and Opus consistent when discussing the setting with the owner; the game text stays in English.
+
+| English term | Chinese gloss | Meaning |
+|---|---|---|
+| the Band | 环带 | The residents’ name for their ring world |
+| the Over | 天顶彼岸 | The inhabited ground on the far side, visible overhead |
+| the Eye | 天眼 | The residents’ name for the black hole |
+| the Spindle | 天轴 | The ring’s weightless central axis |
+| the Veil | 天幕 | The field that keeps air inside the ring |
+| Wending | 渠镇 | The canal keepers’ town |
+| Mirrormere | 镜湖镇 | The lake town that observes the Over |
+
+Working titles only: The Empty Frame（空窗城）, The Soundings（潮痕城）, The Answering House（应灯院）. These are three alternatives for one site; a translation does not settle the choice.
+
 ## The shape of the place
 
 A ring 30 km round and 3 km wide, walled with glass a kilometre high, turning slowly in the light of a black hole. The people call it **the Band**. They call the black hole **the Eye**, the far side of the ring overhead **the Over**, and the empty line along the middle of the sky where things lose their weight **the Spindle**. Day comes when the Eye looks in through the glass; night when the Over turns between them.
@@ -40,7 +56,9 @@ The player does not have to fix anything. But every machine they wake, every slu
 
 ## The player
 
-An outsider. They arrived through the Spindle, falling into the Band from the weightless middle, and remember nothing before the fall. They carry one builder-made object that responds to the machines. The towns find this curious, not threatening: strangers are rare but not unheard of, and every town has a story about the last one.
+The Band is home. The player may leave a town and return to it many times; they stay on the ring and make a life here. A repaired sluice matters because they will cross that canal again and share the next dry season with the people who depend on it. The mystery of the traveller’s arrival is separate from any question of where they should go.
+
+A newcomer to the towns. They arrived through the Spindle, falling into the Band from the weightless middle, and remember nothing before the fall. They carry one builder-made object that responds to the machines. The towns find this curious, not threatening: strangers are rare but not unheard of, and every town has a story about the last one.
 
 ## Regions and their towns
 
