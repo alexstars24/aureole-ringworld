@@ -136,7 +136,7 @@ The sky and black-hole shader, the analytic ring shadow, the cloud and atmospher
 
 ## 9. Current production queue (owner, 2026-11-17)
 
-World foundations first. The narrative proposals above remain design background, not active tasks. Do not add dialogue, quests or a story-gated flight unlock during this pass.
+World foundations first. Setting design is active alongside these foundations: see `WORLD.md` for the monumental-site discussion. The narrative proposals above remain design background, not active tasks. Do not add dialogue, quests or a story-gated flight unlock during this pass.
 
 1. **Traveller quality.** Start at walking height. Review both bodies from behind and in profile; compare weight transfer, soles, take-off, landing, upright flight, treading, strokes and climbing. The current pair and verification commands are in `README.md`; distinguish driven pose samples from actual controller runs. Next contact problem: feet on uneven ground and hands on irregular cliffs.
 2. **World generation and visuals.** Audit a continuous ground route through a town, riverbank and cliff. Prioritize defects visible during movement: terrain/tree LOD transitions, settlement materials up close, cliff stretching, and river/terrain contacts. Rivers already flow, with foam and waterfalls; inspect their edges before adding more effects.

@@ -1,6 +1,6 @@
 # The world of the ring
 
-Draft 1, 2026-11-13. Written to be changed: the owner decides what stays. Direction from the owner: a forgotten place; the people know they live on a ring but have lost the builders' craft and do not know why they are here, or whether their ancestors built it; every town has its own culture; the player is an outsider who knows no more than they do; townsfolk are not hostile; combat is against wild creatures.
+Working setting, revised 2026-11-18. The final design discussion lists alternatives, not settled places. Written to be changed: the owner decides what stays. Direction from the owner: a forgotten place; the people know they live on a ring but have lost the builders' craft and do not know why they are here, or whether their ancestors built it; every town has its own culture; the player is an outsider who knows no more than they do; townsfolk are not hostile; combat is against wild creatures.
 
 ## The shape of the place
 
@@ -34,7 +34,7 @@ The builders left no pictures of themselves. Their things are large, patient and
 
 ## Why things are going wrong (the player discovers this slowly)
 
-The ring is not dying all at once; it is forgetting, like its people. Sluices have stuck, so some regions are drying and others flooding. Some glass panes have clouded, so a few districts get too little light. The standing machines wake for minutes at a time and then fall silent. The towns treat this as weather. The player, coming from outside, notices the pattern.
+The ring is not dying all at once; it is forgetting, like its people. Sluices have stuck, so some regions are drying and others flooding. Some glass panes have clouded, so a few districts get too little light. The standing machines wake for minutes at a time and then fall silent. The canal keepers at Wending have cut a notch in the same lock pier at each bad flood. Across the Band, Mirrormere has drawings of the dark patch spreading across those fields. A keeper can date a flood to the morning and still mistake its cause; a watcher can see where the darkness ends but cannot tell a fallow field from a drowned one. Lay the drawings beside the notches and two neighbours can learn something neither could see alone. The traveller brings no special knowledge to that conversation.
 
 The player does not have to fix anything. But every machine they wake, every sluice they free, changes the land around it and the lives of the people there, and slowly tells them what the ring was for.
 
@@ -61,7 +61,7 @@ Between towns: **outposts** (abandoned builders' stations re-used by travellers,
 
 ## Living things
 
-The builders' garden has gone half wild, and three things about the Band have shaped what lives in it: the light comes from one place in the sky and never moves far; weight fades with height, so anything light enough drifts up toward the Spindle; and the Veil keeps the air but not the wind, which pours along the walls. Most life is harmless. A few creatures are dangerous, and those are what the player fights.
+The builders' garden has gone half wild, and three things about the Band have shaped what lives in it: the light comes from one place in the sky and never moves far; updrafts carry winged seeds and gliders toward the Spindle, where weight fades; and the Veil keeps the air but not the wind, which pours along the walls. Most life is harmless. A few creatures are dangerous, and those are what the player fights.
 
 ### Plants
 
@@ -69,7 +69,7 @@ The builders' garden has gone half wild, and three things about the Band have sh
 |---|---|---|---|
 | **Bellcaps** | Old Forest, wet hollows | Fungi the size of houses: a pale stem, a broad bell of a cap; the gills glow faint green at night | Landmarks in the forest; Under-Bough builds platforms on the oldest |
 | **Lamp-reeds** | Wetland, lake shores | Tall reeds whose seed heads hold a cold amber light after the Closing | Reedmoor's light; whole marshes glow, visible from the far side |
-| **Driftseed** | Meadows everywhere | A thistle whose seeds rise instead of fall, up toward the Spindle; in season the sky is full of them, and the Spindle wears a haze of seed | Shows the falling weight upward; a harvest Cairnhold climbs for |
+| **Driftseed** | Meadows everywhere | A thistle with a broad silk sail on each seed. On a still morning the seeds settle on fence rails; when the slopes warm they lift in columns. In season the Spindle wears a haze of seed | Marks rising air; a harvest Cairnhold climbs for |
 | **Eye-turners** | Field edges, Harbour Coast | Broadleaf trees whose leaves turn all day to face the Eye, silver beneath; a grove flashes when the wind turns it | Read the time by them |
 | **Glassgrass** | High meadows | Stiff, half-clear grass that catches the light like frost | The highlands look rimed at the Opening |
 | **Rustmoss** | Red Canyon | The red of the canyon is partly alive: a crust that blooms orange after rain | Ochre Steps dye cloth with it |
@@ -93,3 +93,13 @@ The builders' garden has gone half wild, and three things about the Band have sh
 1. Names: keep, change, or have the residents use names from a different language family?
 2. How much of the answer should the game ever give? (Who built the ring, and why the Eye.)
 3. Should the player's own origin be a mystery the story resolves, or left open?
+
+## One great work on the Band — design discussion, 2026-11-18
+
+The owner wants one place of exceptional scale. The three ideas below are alternatives for that **one** place. None has a chosen name, site or production slot. Treat the dimensions as sketch proportions, not generation constants. Do not displace a town, connect the four Pillars, or start a city build from this note.
+
+- **The Empty Frame.** Beside the inner face of one glass wall lies a yard of standing racks, about 1.2 km long; its largest frame rises about 350 m from the yard. Grooves in the feet fit the edges of salvaged panes. The glass-menders of Ochre Steps call it a pane yard; even they cannot say who made the last full-sized pane. Generations have built shops, hoists and houses on the ledges. One opening, about 140 m wide, is still bare: at the Opening its light reaches a lower street where cloth is laid out for matching colour. When someone builds into that light, the dyers can point to an old mark on the opposite wall. Someone has to go up and move the awning. The opening is in a rack, **not** in the intact glass wall behind it. Look for the gap in an otherwise occupied frontage from the Over; enter under the frames on foot, or fly through the empty bay. Keep a real stair route between the streets. Candidate relationship: a common yard used by several towns, not their capital.
+- **The Soundings.** In a retired balancing basin near the coast, rings of streets descend from an old high-water mark to a boatyard. At high water, ferrymen tie up at upper-storey doors; all the doors below have removable leaves. The vast bowl belongs to the skyline seen from the Over; on foot it is the tide marks above one's head that give its size away. Use an old basin and the existing coast, not a second working Great Sluice. The big design risk is whether this landmark can be found from ground level.
+- **The Answering House.** A common hall with a roof of enormous independently shuttered lantern bays. From the Over a watcher sees a short row of lit and unlit bays and copies the pattern before walking down from the lookout. Inside, one crew can swing one shutter by hand; a message takes several crews acting together. The first message to design for is mundane: which landing can receive a grain shipment. Keep Mirrormere's Observatory as the reader of the sky; this place is its correspondent. Its day silhouette must work with all the lamps out.
+
+Before choosing a site, compare the impression from a lookout on the opposite side of the ring, an approaching flyer and a person entering on foot. The quiet settlement and star field around the monument matter as much as its footprint. No population count or accessible district promised yet.

@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-11-18 · What the towns know; one great work for discussion · Astra
+
+- **Shared direction for Opus.** The owner has reopened **worldbuilding**: what people make, know and disagree about, and how it shows on the land. Keep plot, dialogue, quests and narrative flight unlocks parked. `AGENTS.md` and `V2_PLAN.md` §9 now distinguish the two.
+- **Setting edits.** The old draft had every town mistake a failing system for weather until an outsider saw the pattern. Wending now keeps flood notches; Mirrormere draws what it can see on the opposite ground. Neither record tells the whole story. Driftseed now settles in still air and lifts on updrafts; decreasing weight alone did not explain why seeds rose. These are setting details, not new in-game props or simulation.
+- **Still the owner's choice.** The final section of `WORLD.md` records three mutually exclusive sketches: a lived-in glass yard (The Empty Frame), a harbour inside a retired balancing basin (The Soundings), and a human-built signal hall (The Answering House). Astra favours the first: its empty bay protects a working street's daylight. All names, sites and dimensions are provisional. Do not generate a city or trade away an existing landmark. Next: pick the desired character of the place, then test massing from across the ring, in flight and on foot before settling a site.
+- **Verification.** Checked the setting against ring constants and the current Chrome views along the rim wall, looking overhead and across the fields at a Pillar. All 13 tests passed; rebuilt `Ringworld.html` and opened it from disk in Chrome with no console errors. No runtime or baked-data changes. The proposed skylines, sightlines and traversal are untested in-game; no frame-rate comparison is warranted.
+
 ## 2026-11-17 · Traveller models, weight-bearing motion and rig-space bake · Astra
 
 **Direction for Opus:** The owner parked story, quests and narrative flight unlocks. Work the foundations queue in `V2_PLAN.md` §9. Keep upright ordinary/survey flight and the orbit camera. This pass covers the two playable travellers; village resident rigs are separate. No downloads, plot changes or changes to world generation parameters.

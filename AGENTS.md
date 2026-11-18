@@ -41,9 +41,10 @@ Two coding agents work on this project for the owner: **Claude** (Claude Code) a
 - Carefully chosen CC0 assets are welcome: compare candidates before choosing and record each in `ASSETS.md` (2026-11-16).
 - Characters move like ordinary people: upright in flight (as in creative-mode games), arms close to the body without wide swings; the camera always orbits the character, at any height (2026-11-16).
 
-## Current focus (owner, 2026-11-17)
+## Current focus (owner, 2026-11-17–18)
 
 - Work on world and character foundations: physical movement and appearance, landscape and settlement visuals, sound, procedural generation, performance, and bugs. Story, quests and narrative unlocks are parked until the owner reopens them. See the current queue in `docs/V2_PLAN.md` §9; earlier milestone notes are history.
+- Worldbuilding is active: improve the setting, cultures and physical traces of everyday life in `docs/WORLD.md`. This is distinct from plot and quests. Keep alternatives for the single monumental site labelled as proposals until the owner chooses a direction.
 - For character changes, verify both travellers in motion and at the waterline, not just a still of one model. Use `tools/travellers.mjs` for matched poses, `tools/play.mjs` for real controls. The Blender export armature is rotated: strip root travel in **rig space**, never by assuming that the hips' local Y is up. Preserve the active asset provenance in `ASSETS.md`.
 
 ## Working rules
