@@ -83,15 +83,29 @@ export function createPlayer(w: World, s0: number, z0: number) {
     if (st.stamina <= 0) { st.exhausted = true; st.events.push('exhausted'); }
     return true;
   };
+  const recover = (dt: number, rate: number) => {
+    if (st.sinceSpend <= P.regenDelay) return;
+    st.stamina = Math.min(P.stamina, st.stamina + rate * dt);
+    if (st.stamina > 25) st.exhausted = false;
+  };
   const turnToward = (target: number, rate: number, dt: number) => {
     let d = target - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     st.yaw += Math.max(-rate * dt, Math.min(rate * dt, d));
   };
   const setMode = (m: Mode) => { if (st.mode !== m) { st.events.push(st.mode + '>' + m); st.mode = m; } };
 
+  const enterWater = (surface: number) => {
+    st.h = surface - P.swimDepth; st.vh = 0; st.free = false;
+    const drag = Math.min(1, P.swimFast / (Math.hypot(st.vs, st.vz) || 1));
+    st.vs *= drag; st.vz *= drag; setMode('swim');
+  };
+
   let sprintWas = false;
   function update(dt: number, inp: Input) {
     dt = Math.min(dt, 0.05);
+    // A descending step can cross a tabletop or a bridge deck in one frame. Query
+    // support from the incoming side rather than from already inside the object.
+    const incomingH = st.h;
     st.events.length = 0;
     // Space twice within 0.35 s: survey flight on, or off
     st.sinceJumpKey += dt;
@@ -111,8 +125,6 @@ export function createPlayer(w: World, s0: number, z0: number) {
     // forward = (cos, sin) in (s, z); right = (-sin, cos)
     let ws = (cy * my - sy * mx), wz = (sy * my + cy * mx);
     const wl = Math.hypot(ws, wz) || 1; ws /= wl; wz /= wl;
-    const gH = w.ground(st.s, st.z, st.h), wH = w.water(st.s, st.z);
-    const deep = wH - gH > P.swimDepth + 0.2;
 
     if (inp.toggleFly) {
       if (st.free) { st.free = false; }   // on in ordinary flight
@@ -141,12 +153,13 @@ export function createPlayer(w: World, s0: number, z0: number) {
         if (mag > 0.1) turnToward(Math.atan2(wz, ws), 10, dt);
         st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt;
         const g2 = w.ground(st.s, st.z, st.h);
-        if (deep) { setMode('swim'); st.vh = 0; break; }
+        const surface = w.water(st.s, st.z);
+        if (surface - g2 > P.swimDepth + 0.2 && st.h <= surface - P.swimDepth + 0.3) { enterWater(surface); break; }
         if (inp.jumpPressed && st.stagger <= 0) { st.vh = P.jumpV; setMode('air'); st.events.push('jump'); break; }
         // walked off an edge?
         if (st.h - g2 > 0.6 && st.h > g2) { setMode('air'); st.vh = 0; break; }
         st.h = g2;
-        if (st.sinceSpend > P.regenDelay) { st.stamina = Math.min(P.stamina, st.stamina + P.regen * dt); if (st.stamina > 25) st.exhausted = false; }
+        recover(dt, P.regen);
         break;
       }
       case 'air': {
@@ -191,7 +204,10 @@ export function createPlayer(w: World, s0: number, z0: number) {
         st.vs += (ts - st.vs) * k; st.vz += (tz - st.vz) * k; st.vh += (th - st.vh) * k;
         if (mag > 0.1) turnToward(Math.atan2(wz, ws), 3, dt);
         st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt; st.h += st.vh * dt;
-        const g = w.ground(st.s, st.z, st.h);
+        const g = w.ground(st.s, st.z, Math.max(incomingH,st.h)), surface = w.water(st.s, st.z);
+        if (surface - g > P.swimDepth + 0.2 && st.h <= surface - P.swimDepth && st.vh <= 0) {
+          enterWater(surface); break;
+        }
         // landing: only when coming down on purpose (C) or fast
         if (st.h < g + 0.3) { st.h = Math.max(st.h, g); if (inp.down || st.vh < -3) { st.h = g; setMode('ground'); st.landed = 0; } else st.vh = Math.max(st.vh, 0); }
         break;
@@ -207,7 +223,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
         st.h += ((surf - P.swimDepth) - st.h) * Math.min(1, dt * 4);   // float with the head out
         if (surf - g < P.swimDepth) { st.h = Math.max(g, st.h); setMode('ground'); }
         else if (inp.jumpPressed && st.stamina > 5) { st.vh = P.waterJumpV; setMode('air'); }   // out onto a bank
-        if (st.sinceSpend > P.regenDelay) st.stamina = Math.min(P.stamina, st.stamina + P.regen * 0.5 * dt);
+        recover(dt, P.regen * 0.5);
         break;
       }
       case 'climb': {
@@ -256,19 +272,19 @@ export function createPlayer(w: World, s0: number, z0: number) {
       st.vs += (ws * mag * v - st.vs) * k; st.vz += (wz * mag * v - st.vz) * k; st.vh += (th - st.vh) * k;
       if (mag > 0.1) turnToward(Math.atan2(wz, ws), 4, dt);
       st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt; st.h = Math.min(w.ceiling ?? Infinity, st.h + st.vh * dt);
-      const g2 = w.ground(st.s, st.z, st.h), s2 = w.water(st.s, st.z);
+      const g2 = w.ground(st.s, st.z, Math.max(incomingH,st.h)), s2 = w.water(st.s, st.z);
       // down onto open water: swim; onto ground: walk (only when coming down, not skimming along)
       const down = inp.down || st.vh < -3;
       if (s2 - g2 > P.swimDepth + 0.2 && st.h < s2 - P.swimDepth + 0.5) {
-        if (down) { st.free = false; st.h = s2 - P.swimDepth; st.vs *= 0.2; st.vz *= 0.2; st.vh = 0; setMode('swim'); } else { st.h = s2 - P.swimDepth + 0.5; st.vh = Math.max(st.vh, 0); }
+        if (down) { enterWater(s2); } else { st.h = s2 - P.swimDepth + 0.5; st.vh = Math.max(st.vh, 0); }
       } else if (st.h < g2 + 0.3) {
         if (down) { st.free = false; st.h = g2; st.vs *= 0.2; st.vz *= 0.2; st.vh = 0; st.landed = 0; setMode('ground'); } else { st.h = Math.max(st.h, g2); st.vh = Math.max(st.vh, 0); }
       }
     }
 
     function land() {
-      const g = w.ground(st.s, st.z, st.h), surf = w.water(st.s, st.z);
-      if (surf - g > P.swimDepth + 0.2 && st.h < surf - P.swimDepth) { setMode('swim'); st.vh = 0; return; }
+      const g = w.ground(st.s, st.z, Math.max(incomingH,st.h)), surf = w.water(st.s, st.z);
+      if (surf - g > P.swimDepth + 0.2 && st.h < surf - P.swimDepth) { enterWater(surf); return; }
       if (st.h <= g) {
         if (st.vh < -P.hardLanding) { st.stagger = 0.9; st.events.push('hard-landing'); }
         st.h = g; st.vh = 0; st.landed = 0; setMode('ground');

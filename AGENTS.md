@@ -73,6 +73,7 @@ Two coding agents work on this project for the owner: **Claude** (Claude Code) a
 - Three.js data textures are not sRGB-decoded; decode photographs in the shader.
 - Three.js WebGPU: shadow updates are per light (`light.shadow.autoUpdate/needsUpdate`); a shadow camera needs `updateProjectionMatrix()` after its bounds change; materials with a custom `positionNode` need `receivedShadowPositionNode`; inside a post pass the camera nodes refer to the pass's own camera.
 - Run `npm test` before every commit (a constant change once went untested).
+- Latch one-shot controls on keydown, consume them once in the simulation, ignore OS repeats, and clear them on blur. A press and release can both happen between frames.
 - On Apple GPUs, timestamp queries per pass overlap; attribute time by the gaps between consecutive pass ends.
 - WGSL: derivatives and implicit-LOD sampling must sit in uniform control flow; `target`, `meta` and `fn` are reserved words (also as attribute names); use an own `sstep` because `smoothstep` with reversed edges is undefined on some backends.
 - A page opened from disk cannot load neighbouring files; everything the build needs must be inlined.

@@ -8,6 +8,11 @@ export const VANTAGES = [
   ['traveller-saltgate', `const st=d.player().st; d.sky(-0.5);
     if(new URLSearchParams(location.search).has('manual')) { const W=(s,h,z)=>[(R-h)*Math.sin(s/R),-(R-h)*Math.cos(s/R),z];
     d.setView(st.s,st.z,2,0,0); d.setWorldCam(W(st.s+2.6,st.h+1.3,st.z+1.6),W(st.s,st.h+0.93,st.z),[-Math.sin(st.s/R),Math.cos(st.s/R),0]); } else d.setFree(false);`],
+  ['wending-room-eye', `const q=__dbgRS.villages.find(v=>v.site.name==='Wending').houses.find(h=>h.room),
+    point=(x,y,z)=>{const th=(q.s+x*Math.sin(q.heading)+z*Math.cos(q.heading))/R, r=R-q.floor-y;
+      return [r*Math.sin(th),-r*Math.cos(th),q.z-x*Math.cos(q.heading)+z*Math.sin(q.heading)];};
+    d.setView(q.s,q.z,1.65,0,0); d.setSky(d.skyFor(q.s,-.35));
+    d.setWorldCam(point(-.68,1.65,q.d/2-.72),point(.64,1.47,-q.d/2+.25),[-Math.sin(q.s/R),Math.cos(q.s/R),0]);`],
   ['arch-from-harbour-dawn', `d.setView(1300, -350, 35, 0, 24); d.setSky(d.skyFor(1300, -1.15));`],
   ['along-the-rim-wall', `d.setView(7500, 1490, 0, -12, -10); d.setHeight(1030); d.setSky(d.skyFor(7500, -0.5));`],
   ['far-side-overhead-noon', `d.setView(5625, 0, 2, 0, 82); d.setSky(d.skyFor(5625, 0));`],

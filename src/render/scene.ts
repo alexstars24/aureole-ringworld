@@ -28,7 +28,8 @@ import { shoreField } from '../ring/shore.ts';
 import { createFalls } from './falls.ts';
 import { buildPlaces, createEmbers, type Solid } from './places.ts';
 import { loadGround, L } from './ground.ts';
-import { forestMap, createTrees, forestSampler, FX, FZ, standTint } from './trees.ts';
+import { forestMap, forestSampler, FX, FZ } from '../ring/forest.ts';
+import { createTrees, standTint } from './trees.ts';
 import { createRocks } from './rocks.ts';
 import { layoutVillages, villageAllows, villageMaskAt, MASK } from '../ring/villages.ts';
 import { createVillages } from './villages.ts';
@@ -107,7 +108,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   }
   const rTex = tex(reg, RW, RH, THREE.RGBAFormat, THREE.UnsignedByteType);
   const { color: gC, normal: gN, means: gMean } = await loadGround();
-  const forest = forestMap(world);
+  const forest = forestMap(world), fSampler = forestSampler(forest);
   const forTex = tex(forest, FX, FZ, THREE.RedFormat, THREE.UnsignedByteType);
   // slope (dh/ds, dh/dz) per texel, as half floats
   const gradData = new Uint16Array(NX * NZ * 2);
@@ -133,10 +134,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     packData[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(128 + (world.height[i] - meanS[i]) * 8)));
     packData[i * 4 + 3] = Math.max(0, Math.min(255, Math.round(128 + (world.height[i] - meanL[i]) * 2)));
     packData[i * 4] = world.flow[i];
-    // the forest map has 16 m cells: interpolate, or the forest floor shows as squares
-    const u = (x + 0.5) / 4 - 0.5, v = Math.min(FZ - 1.001, Math.max(0, (y + 0.5) / 4 - 0.5));
-    const x0 = Math.floor(u), y0 = Math.floor(v), ax = u - x0, ay = v - y0, xa = (x0 + FX) % FX, xb = (x0 + 1) % FX;
-    packData[i * 4 + 1] = Math.round((forest[y0 * FX + xa] * (1 - ax) + forest[y0 * FX + xb] * ax) * (1 - ay) + (forest[(y0 + 1) * FX + xa] * (1 - ax) + forest[(y0 + 1) * FX + xb] * ax) * ay);
+    packData[i * 4 + 1] = Math.round(255 * fSampler((x + 0.5) * DX, (y + 0.5) * DX - HW));
   }
   const packTex = tex(packData, NX, NZ, THREE.RGBAFormat, THREE.UnsignedByteType);
   // tileable noise, four independent channels
@@ -1055,7 +1053,6 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   // ---- trees ----
   // ---- native plants (flora.ts): bellcaps first, so trees keep clear of their stems ----
-  const fSampler = forestSampler(forest);
   const bellcaps = createBellcaps(scene, world, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && !nearAnchor(anchors, ts, tz, 60), { bend, frame, shadowFn, uSun, uSunE, uTime, layer: MID_CASTER });
   const capBuckets = new Map<number, number[][]>();
   for (const b of bellcaps.list) { const k = Math.floor(b[0] / 100); if (!capBuckets.has(k)) capBuckets.set(k, []); capBuckets.get(k)!.push(b); }
@@ -1068,7 +1065,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     return false;
   };
   const trees = createTrees(scene, world, forest, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && !nearAnchor(anchors, ts, tz) && !nearBellcap(ts, tz), { bend, frame, shadowFn, uSun, uSunE, uTime, layers: { near: NEAR_CASTER, far: MID_CASTER } });
-  const rocks = createRocks(scene, world, { color: gC, means: gMean }, forestSampler(forest), detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && !nearAnchor(anchors, ts, tz), { bend, frame, shadowFn, uSun, uSunE, layer: MID_CASTER });
+  const rocks = createRocks(scene, world, { color: gC, means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && !nearAnchor(anchors, ts, tz), { bend, frame, shadowFn, uSun, uSunE, layer: MID_CASTER });
   const residents = createResidents(scene, villages, (ts, tz) => sampleField(world.height, ts, tz) + detailAt(ts, tz), { bend, frame, shadowFn, uSun, uSunE, layer: NEAR_CASTER });
   const groundAt = (ts: number, tz: number) => sampleField(world.height, ts, tz) + detailAt(ts, tz);
   const fauna = createFauna(scene, world, fSampler, groundAt, (ts, tz) => villageAllows(villages, ts, tz, 'rock', 0.99) && !nearAnchor(anchors, ts, tz, 40), anchors, { bend, frame, shadowFn, uSun, uSunE, uTime, uPx, layer: NEAR_CASTER });

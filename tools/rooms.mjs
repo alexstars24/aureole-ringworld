@@ -20,6 +20,17 @@ try {
   await p.waitForFunction(name=>document.querySelector('#place').textContent===name,room,{timeout:4000});
   if(out) { const yaw=await p.evaluate(()=>__dbg.orbit.yaw);await p.evaluate(()=>__dbg.orbit.yaw+=0.5);await p.waitForTimeout(200);await p.screenshot({path:path.join(out,town+'.jpg')});await p.evaluate(y=>__dbg.orbit.yaw=y,yaw); }
   await p.keyboard.down('KeyS'); await p.waitForFunction(()=>__roomDepth()>1.2,null,{timeout:12000});await p.keyboard.up('KeyS');console.log('lane →',room,'→ lane');
+  // Drop from a known point above a fitting. The traveller must keep both their height and
+  // horizontal position after impact, rather than being expelled sideways onto the floor.
+  const seat=await p.evaluate(town=>{
+    const d=__dbg, q=__dbgRS.villages.find(v=>v.site.name===town).houses.find(q=>q.room), st=d.player().st;
+    const [l,r,,top,a,b]=q.room.furniture[0], x=(l+r)/2,z=(a+b)/2,cf=Math.cos(q.heading),sf=Math.sin(q.heading);
+    const s=q.s+x*sf+z*cf,y=q.z-x*cf+z*sf;
+    Object.assign(st,{s,z:y,h:q.floor+top+.48,vs:0,vz:0,vh:-1,mode:'air'}); return {s,z:y,h:q.floor+top};
+  },town);
+  await p.waitForFunction(()=>__dbg.player().st.mode==='ground',null,{timeout:4000});
+  const miss=await p.evaluate(e=>{const st=__dbg.player().st;return Math.hypot(st.s-e.s,st.z-e.z,st.h-e.h);},seat);
+  assert(miss<.02,`${room}: bench landing missed by ${miss.toFixed(2)} m`);
  }
  assert.deepEqual(errors,[]);
 } finally { await b.close(); }

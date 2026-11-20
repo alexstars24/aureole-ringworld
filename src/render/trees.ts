@@ -9,39 +9,7 @@ import { sampleField, type WorldData } from '../ring/data.ts';
 import { regionAt } from '../ring/regions.ts';
 import { fbm, hash, mulberry } from '../ring/noise.ts';
 
-export const FX = NX / 4, FZ = NZ / 4, FD = DX * 4;   // forest map: 1500 x 187, 16 m cells
-
-/** Forest density 0..1 on a 16 m grid: moderate slopes in moist country, broken into stands. */
-export function forestMap(world: WorldData) {
-  const f = new Uint8Array(FX * FZ);
-  for (let y = 0; y < FZ; y++) for (let x = 0; x < FX; x++) {
-    const s = (x + 0.5) * FD, z = -HW + (y + 0.5) * FD;
-    const h = sampleField(world.height, s, z), w = sampleField(world.water, s, z);
-    if (w > h - 0.3 || h < 2.5) continue;
-    const gx = (sampleField(world.height, s + 8, z) - sampleField(world.height, s - 8, z)) / 16;
-    const gz = (sampleField(world.height, s, z + 8) - sampleField(world.height, s, z - 8)) / 16;
-    const slope = Math.hypot(gx, gz);
-    const R = regionAt(s + 420 * fbm(s, z, 24, 3, 7));
-    const flow = world.flow[Math.min(NZ - 1, Math.floor((z + HW) / DX)) * NX + Math.floor(s / DX) % NX] / 12;
-    const wet = Math.min(1, Math.max(0, (flow - 4) / 7));
-    const stands = fbm(s, z, 160, 4, 301) + 0.35 * wet - 0.25 * R.arid + (R.name === 'Old Forest' ? 0.35 : 0);
-    const sl = Math.min(1, Math.max(0, (slope - 0.02) / 0.1)) * Math.min(1, Math.max(0, (0.85 - slope) / 0.3));
-    const snowLine = 400 - R.cold * 150;
-    let d = sl * (1 - R.arid) * Math.min(1, Math.max(0, (stands + 0.05) / 0.25)) * Math.min(1, Math.max(0, (snowLine - 40 - h) / 60));
-    if (R.name === 'Wetland' || R.name === 'Red Canyon') d *= 0.25;
-    f[y * FX + x] = Math.round(Math.min(1, d) * 255);
-  }
-  return f;
-}
-
-/** Bilinear forest density 0..1 at a strip position. */
-export function forestSampler(forest: Uint8Array) {
-  return (s: number, z: number) => {
-    const u = (((s % CIRC) + CIRC) % CIRC) / FD - 0.5, v = Math.min(FZ - 1.001, Math.max(0, (z + HW) / FD - 0.5));
-    const x0 = Math.floor(u), y0 = Math.floor(v), fx = u - x0, fy = v - y0, xa = ((x0 % FX) + FX) % FX, xb = (xa + 1) % FX;
-    return ((forest[y0 * FX + xa] * (1 - fx) + forest[y0 * FX + xb] * fx) * (1 - fy) + (forest[(y0 + 1) * FX + xa] * (1 - fx) + forest[(y0 + 1) * FX + xb] * fx) * fy) / 255;
-  };
-}
+import { forestSampler } from '../ring/forest.ts';
 
 // ---------- geometry ----------
 // Every tree is built 1 unit tall and scaled per instance. Each vertex carries a colour with

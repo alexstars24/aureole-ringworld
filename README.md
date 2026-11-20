@@ -8,7 +8,7 @@ Double-click **`Ringworld.html`**. It is the whole game in one file and needs a 
 
 Hold **Alt / Option** while moving to walk, use **WASD** to run, **Shift** to sprint, **V** for upright flight and **H** to switch traveller. Double Space and digit shortcuts are development survey aids.
 
-In six towns look near the green for a real open doorway and a hanging ochre cloth. Walk straight in. The place readout identifies the room; it also names surveyed terrain near the river and at selected lake and ridge locations. See the [field atlas](docs/concepts/field-atlas.jpg). The proposed monumental district is an offline study, not a location in the build.
+In six towns look near the green for a real open doorway and a hanging ochre cloth. Walk straight in. The place readout identifies the room; it also names surveyed terrain near the river and at selected lake and ridge locations. See the [field atlas](docs/concepts/field-atlas.jpg). The monumental district has no selected design or playable site; older studies are archived in the setting notes.
 
 Everything else in this folder is source code, tools or documentation.
 
@@ -49,4 +49,4 @@ node tools/still.mjs a.html b.html  # how much the picture changes with the came
 
 The tools need the dev server running and use the installed Google Chrome, which gets the real GPU even headless.
 
-**Whole-ring checks:** `npm run bake` regenerates the tracked survey as well as local terrain and places; `node tools/atlas-map.mjs` draws the four sheets from that same run. After `npm run build`, `node tools/rooms.mjs [scratch-dir]` walks into and out of all six public rooms in the disk build and reports herd grounds by region.
+**Whole-ring checks:** `npm run bake` regenerates the tracked survey as well as local terrain and places; `node tools/atlas-map.mjs` draws the four sheets from that same run. After `npm run build`, `node tools/rooms.mjs [scratch-dir]` walks into and out of all six public rooms in the disk build and tests landing on each bench. It also reports herd grounds by region. `node tools/water-entry.mjs` tests descending into a deep lake in normal flight, the swimming readout, and taking off again.

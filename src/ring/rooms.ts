@@ -18,8 +18,14 @@ export function roomLocal(q: House,s: number,z: number) {
   return [ds*sf-dz*cf,ds*cf+dz*sf];
 }
 export function nearRoom(q: House,s: number,z: number,pad = 8) { return Math.abs(delta(s-q.s)) < pad && Math.abs(z-q.z) < pad; }
-export function roomFloor(q: House,x: number,z: number) {
-  if (Math.abs(x) <= q.w/2 && Math.abs(z) <= q.d/2) return q.floor;
+export function roomFloor(q: House,x: number,z: number,foot = -Infinity) {
+  if (Math.abs(x) <= q.w/2 && Math.abs(z) <= q.d/2) {
+    for (const [l,r,,height,a,b] of q.room!.furniture) {
+      const top = q.floor+height;
+      if (foot >= top-1e-5 && x >= l && x <= r && z >= a && z <= b) return top;
+    }
+    return q.floor;
+  }
   if (Math.abs(x) <= DOOR && z > q.d/2 && z < q.d/2+0.85) return q.floor-0.1;
   return -Infinity;
 }
@@ -31,7 +37,7 @@ export function roomRoof(q: House,x: number,z: number,h: number) {
 }
 export function pushRoom(q: House,x: number,z: number,r: number,y: number,bodyHeight: number) {
   const solve = (boxes: Box[]) => { for (const [x0,x1,y0,y1,z0,z1] of boxes) {
-    if (y >= y1 || y + bodyHeight <= y0 || x <= x0-r || x >= x1+r || z <= z0-r || z >= z1+r) continue;
+    if (y >= y1-1e-5 || y + bodyHeight <= y0 || x <= x0-r || x >= x1+r || z <= z0-r || z >= z1+r) continue;
     const dx = x-(x0-r) < x1+r-x ? x0-r-x : x1+r-x, dz = z-(z0-r) < z1+r-z ? z0-r-z : z1+r-z;
     if (Math.abs(dx) < Math.abs(dz)) x += dx; else z += dz;
   } };

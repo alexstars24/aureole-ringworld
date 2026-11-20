@@ -26,6 +26,7 @@ const LM = 256;        // light map texels per side (the village mask's square)
 
 // vertex kinds (meta.z = kind + 8 * pattern)
 export const WALL = 0, FRONT = 1, ROOF = 2, WOOD = 3, GLOW = 4, STONE = 5;
+const JOINERY = 6, CLOTH = 7;
 
 export class Builder {
   pos: number[] = []; nrm: number[] = []; col: number[] = []; meta: number[] = []; meta2: number[] = []; idx: number[] = [];
@@ -65,6 +66,100 @@ export class Builder {
       const a0 = k / n * Math.PI * 2, a1 = (k + 1) / n * Math.PI * 2, am = (a0 + a1) / 2;
       const p0 = [x + Math.cos(a0) * r, z + Math.sin(a0) * r], p1 = [x + Math.cos(a1) * r, z + Math.sin(a1) * r];
       this.quad([[p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], y1, p1[1]], [p0[0], y1, p0[1]]], [[a0 * r, 0], [a1 * r, 0], [a1 * r, y1 - y0], [a0 * r, y1 - y0]], [Math.cos(am), 0, Math.sin(am)], c, code, len, seed);
+    }
+  }
+}
+
+// Public rooms have actual openings and two faces to the masonry. The outside keeps the
+// settlement's material; the inside is limewashed above a darker, washable dado. The
+// mullions keep a body (and the orbit camera) inside the existing solid side-wall plane.
+function publicShell(B: Builder, h: House, wallC: number[], pat: number, base: number) {
+  const x = h.w/2, z = h.d/2, fl = h.floor, top = fl+CEILING, t = .16;
+  const oak = [.21,.135,.077], reveal = [.37,.30,.21];
+  const wash = wallC.map((v,i)=>v*.32+[.47,.43,.34][i]);
+  const dado = wallC.map((v,i)=>v*.20+[.10,.135,.13][i]);
+  // Each run is horizontal in wall space; UVs stay in metres across panel boundaries.
+  function run(cx:number,cz:number,dx:number,dz:number,nx:number,nz:number,a:number,b:number,low:number,high:number) {
+    const face = (inset:number,l:number,u:number,color:number[],code:number) => {
+      if (u<=l) return;
+      const X = cx-nx*inset, Z = cz-nz*inset;
+      // Double-sided material flips back-face normals. Wind each skin toward its own normal.
+      const flip = (dx*nz-dz*nx)*(inset?-1:1)<0, i=flip?b:a, j=flip?a:b;
+      B.quad([[X+dx*i,fl+l,Z+dz*i],[X+dx*j,fl+l,Z+dz*j],[X+dx*j,fl+u,Z+dz*j],[X+dx*i,fl+u,Z+dz*i]],
+        [[i,l],[j,l],[j,u],[i,u]], [inset?-nx:nx,0,inset?-nz:nz],color,code);
+    };
+    face(0,low,high,wallC,WALL+8*pat); // zero facade length: no synthetic windows or light pools
+    face(t,Math.max(0,low),Math.min(.86,high),dado,WALL+8*3);
+    face(t,Math.max(.86,low),high,wash,WALL+8*6);
+    face(t+.012,Math.max(low,.84),Math.min(high,.89),oak,WOOD);
+  }
+  const foot = base-fl, sill=1.05, head=2.50, middle=-.28, a=middle-.96,b=middle+.96;
+  run(0,-z,-1,0,0,-1,-x,x,foot,CEILING);
+  for (const [l,r] of [[-x,-DOOR],[DOOR,x]]) run(0,z,1,0,0,1,l,r,foot,CEILING);
+  for (const side of [-1,1]) {
+    const panel = (l:number,r:number,lo:number,hi:number)=>run(side*x,0,0,1,side,0,l,r,lo,hi);
+    panel(-z,a,foot,CEILING); panel(b,z,foot,CEILING); panel(a,b,foot,sill); panel(a,b,head,CEILING);
+    const box = (inset:number,out:number,lo:number,hi:number,l:number,r:number,c:number[])=>{
+      const u=side*(x-inset),v=side*(x+out);
+      B.box(Math.min(u,v),Math.max(u,v),fl+lo,fl+hi,l,r,c,JOINERY);
+    };
+    box(.29,.09,sill-.09,sill+.04,a-.13,b+.13,reveal);
+    box(.21,.045,head-.02,head+.10,a-.12,b+.12,oak);
+    for(const centre of [a,b]) box(.19,.025,sill,head,centre-.05,centre+.05,oak);
+    for(const centre of [middle-.32,middle+.32]) box(.09,-.05,sill,head,centre-.027,centre+.027,oak);
+    box(.105,-.045,head-.37,head-.33,a,b,oak);
+    for (const end of [-1,1]) {
+      const u=side*(x-t-.085),v=side*(x-t), j=end*(z-t-.10),k=end*(z-t);
+      B.box(Math.min(u,v),Math.max(u,v),fl,top,Math.min(j,k),Math.max(j,k),oak,JOINERY);
+    }
+  }
+}
+
+// A public room should tell you what people do here before the place caption appears.
+function tradeWall(B: Builder, kind: string, fl: number, back: number, wallC: number[]) {
+  const wood=[.22,.145,.086], linen=[.63,.54,.38], red=[.43,.16,.09], ink=[.12,.15,.14];
+  // Flat marks and cut silhouettes in the plane of the work wall; no texture atlas or text.
+  const panel=(points:number[][],depth:number,color:number[])=>{
+    const p=points.map(([x,y])=>[x,fl+y,back+depth]), n=[0,0,1];
+    for(let i=1;i<p.length-1;i++) B.tri([p[0],p[i],p[i+1]],[points[0],points[i],points[i+1]],n,color,STONE);
+  };
+  const line=(x:number,y:number,ex:number,ey:number,width:number,depth:number,color:number[])=>{
+    const d=Math.hypot(ex-x,ey-y), u=(ey-y)*width/(2*d),v=(x-ex)*width/(2*d);
+    panel([[x+u,y+v],[ex+u,ey+v],[ex-u,ey-v],[x-u,y-v]],depth,color);
+  };
+  if(kind==='river' || kind==='machine') {
+    // Staff with high-water witness marks beside a pinned sectional survey. At the gauge
+    // room the profile is stepped: it is the housing of a machine rather than a riverbed.
+    B.box(-1.07,-.84,fl+1.14,fl+2.57,back,back+.065,linen,JOINERY);
+    for(let i=0;i<15;i++) line(-1.055,1.20+i*.09,i%5===0?-.855:-.959,1.20+i*.09,.018,.069,i%5===0?red:ink);
+    B.box(-.67,1.13,fl+1.29,fl+2.34,back,back+.055,wood,JOINERY);
+    panel([[-.57,1.40],[1,1.37],[1.04,2.24],[-.55,2.27]],.064,[.59,.52,.37]);
+    const bed=kind==='river'?[1.99,1.93,1.81,1.65,1.62,1.72,1.84,2.02]:[1.96,1.96,1.72,1.72,1.57,1.57,1.94,1.94];
+    for(let i=0;i<bed.length-1;i++) line(-.45+i*.192,bed[i],-.45+(i+1)*.192,bed[i+1],.022,.068,ink);
+    line(-.43,1.88,.85,1.88,.012,.071,red); line(-.44,2.12,-.09,2.12,.027,.071,ink);
+    for(const u of [-.51,.975]) B.box(u,u+.035,fl+2.18,fl+2.22,back+.066,back+.087,ink,STONE);
+  } else if(kind==='meadow' || kind==='cliff') {
+    B.box(-1.25,1.25,fl+2.15,fl+2.21,back,back+.18,wood,JOINERY);
+    for(let k=0;k<4;k++) {
+      const dye=[linen,red,wallC,[.17,.25,.30]][k], left=-1.05+k*.54, low=1.16+(k%3)*.13;
+      for(let j=0;j<5;j++) {
+        const u=left+j*.084, v=u+.084, y=(i:number)=>low+.024*Math.cos(i*2.2+k), depth=(i:number)=>back+.19+.023*Math.sin(i*2+k);
+        B.quad([[u,fl+y(j),depth(j)],[v,fl+y(j+1),depth(j+1)],[v,fl+2.19,depth(j+1)],[u,fl+2.19,depth(j)]],
+          [[0,0],[.084,0],[.084,1],[0,1]],[0,0,1],dye.map(c=>c*(.86+.12*Math.cos(j*2+k))),STONE);
+      }
+    }
+  } else {
+    B.box(-1.07,1.07,fl+2.12,fl+2.20,back,back+.11,wood,JOINERY);
+    for(let k=0;k<3;k++) {
+      const u=-.69+k*.66, lean=(k-1)*.072;
+      line(u+lean,1.26,u,2.59,.041,.15,wood);
+      if(kind==='coast') { // tapered oar blades, wider at the tip than the throat
+        panel([[u+lean-.085,1.12],[u+lean+.065,1.12],[u+lean+.103,1.23],[u+.067,1.62],[u+.019,1.79],[u-.017,1.78],[u+lean-.095,1.40]],.155,[.39,.245,.116]);
+        line(u+lean,1.19,u,1.76,.014,.158,wood);
+      } else { // graduated poles and their weighted sounding shoes
+        for(let j=0;j<4;j++) line(u+lean-.033,1.39+j*.14,u+lean+.033,1.39+j*.14,.023,.16,j%2?linen:red);
+        B.box(u+lean-.046,u+lean+.046,fl+1.12,fl+1.31,back+.105,back+.179,ink,STONE);
+      }
     }
   }
 }
@@ -132,10 +227,11 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
   };
   if (h.room) {
     const z = d/2, x = w/2, ochre = [0.52,0.27,0.09], linen = [0.58,0.54,0.39];
-    wall(-x,z,-DOOR,z,[0,0,1],wallCode(WALL),seedF);
-    wall(DOOR,z,x,z,[0,0,1],wallCode(WALL),seedF);
-    B.box(-x,x,fl-0.35,fl,-z,z,wood,WOOD);
-    B.box(-DOOR,DOOR,fl+LINTEL,top,z-0.16,z,wood,WOOD);
+    publicShell(B,h,wallC,st.wallPat,base);
+    B.box(-x,x,fl-0.35,fl,-z,z,[.29,.212,.146],JOINERY);
+    B.box(-DOOR,DOOR,fl+LINTEL,top,z-0.17,z,wood,JOINERY);
+    B.quad([[-DOOR,fl+LINTEL,z-.17],[DOOR,fl+LINTEL,z-.17],[DOOR,fl+LINTEL,z],[-DOOR,fl+LINTEL,z]],
+      [[0,0],[2*DOOR,0],[2*DOOR,.17],[0,.17]],[0,-1,0],wood,JOINERY);
     for (const side of [-1,1]) { const a = side*DOOR; B.box(a-0.07,a+0.07,fl,fl+LINTEL,z-0.18,z+0.09,wood,WOOD); }
     // A shared sign: a hanging length of rust-coloured cloth with an undyed foot.
     B.box(DOOR+0.24,DOOR+0.32,fl+2.3,fl+2.39,z,z+0.9,wood,WOOD);
@@ -145,33 +241,47 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     for (const [i,[a,b,,y,c,d1]] of h.room.furniture.entries()) {
       B.box(a,b,fl+(i===2?0:y-0.1),fl+y,c,d1,wood,WOOD);
       if (i<2) for (const u of [a+0.08,b-0.18]) for (const v of [c+0.08,d1-0.18]) B.box(u,u+0.09,fl,fl+y-0.1,v,v+0.09,wood,WOOD);
+      if (i===1) {
+        B.box(a+.12,b-.12,fl+.24,fl+.31,c+.18,d1-.18,[.24,.16,.10],JOINERY);
+        B.box(a+.07,b-.07,fl+y-.17,fl+y-.10,d1-.12,d1-.05,wood,JOINERY);
+      }
+      if (i===2) {
+        B.box(a-.015,b+.015,fl+y-.12,fl+y,c-.015,d1+.015,[.27,.18,.105],JOINERY);
+        B.box(a+.19,b-.19,fl+y-.19,fl+y-.099,d1+.016,d1+.04,[.22,.15,.07],STONE);
+      }
       if (i===2) for (const v of [c+0.23,d1-0.26]) B.box(a-0.01,b+0.01,fl+0.02,fl+y+0.01,v,v+0.045,stone,STONE);
     }
     // A runner gives the door a clear sightline; each keeper has different work on the back wall.
-    B.box(-0.65,0.65,fl+0.005,fl+0.018,-z+1.27,z-0.42,ochre,WOOD);
-    const back = -z+0.10;
-    if (v.site.kind==='river' || v.site.kind==='machine') {
-      B.box(-1.18,1.18,fl+1.16,fl+2.02,back,back+0.06,[0.13,0.15,0.14],WOOD);
-      for(let k=0;k<12;k++) { const u=-0.95+k*0.17; B.box(u,u+0.028,fl+1.33,fl+1.33+(k%3===0?0.49:0.25),back+0.055,back+0.075,linen,WOOD); }
-    } else if (v.site.kind==='meadow' || v.site.kind==='cliff') {
-      B.box(-1.25,1.25,fl+2.05,fl+2.12,back,back+0.2,wood,WOOD);
-      for(let k=0;k<4;k++) { const u=-1.04+k*0.54; B.box(u,u+0.44,fl+1.19+(k%2)*0.17,fl+2.08,back+0.12,back+0.16,[linen,ochre,wallC,[0.20,0.27,0.31]][k],WOOD); }
-    } else {
-      for(let k=0;k<3;k++) { const u=-0.63+k*0.6; B.box(u,u+0.065,fl+1.2,fl+2.55,back,back+0.1,wood,WOOD); B.box(u-0.08,u+0.14,fl+1.22,fl+1.68,back+0.025,back+0.12,ochre,WOOD); }
-    }
+    const rugEnd = z-.42, rugStart = -z+1.27;
+    B.quad([[-.65,fl+.014,rugEnd],[.65,fl+.014,rugEnd],[.65,fl+.014,rugStart],[-.65,fl+.014,rugStart]],
+      [[0,0],[1.30,0],[1.30,rugEnd-rugStart],[0,rugEnd-rugStart]],[0,1,0],[.40,.16,.081],CLOTH,rugEnd-rugStart);
+    tradeWall(B,v.site.kind,fl,-z+.18,wallC);
     const shelf = -z+0.68;
     B.cyl(-0.85,shelf,0.125,fl+0.92,fl+1.14,10,ochre,WOOD);
     B.cyl(-0.85,shelf,0.068,fl+1.14,fl+1.20,10,ochre,WOOD);
-    B.box(-0.46,0.55,fl+0.92,fl+0.95,shelf-0.23,shelf+0.25,linen,WOOD);
-    B.box(0.88,1.04,fl+0.92,fl+1.18,shelf-0.07,shelf+0.07,linen,GLOW);
+    // Two leaves meet at the lower binding. A stripe of leather remains visible below the paper.
+    B.box(-.47,.34,fl+.92,fl+.945,shelf-.21,shelf+.21,[.18,.08,.044],JOINERY);
+    for (const side of [-1,1]) {
+      const spine=-.065, edge=spine+side*.38;
+      B.quad([[spine,fl+.952,shelf-.19],[edge,fl+.979,shelf-.19],[edge,fl+.979,shelf+.19],[spine,fl+.952,shelf+.19]],
+        [[0,0],[.38,0],[.38,.38],[0,.38]],[0,1,0],linen,STONE);
+    }
+    // Lantern foot and pierced cap surround a small light, rather than one luminous block.
+    const brass=[.29,.19,.081];
+    B.box(.84,1.08,fl+.92,fl+.97,shelf-.11,shelf+.11,brass,JOINERY);
+    B.box(.90,1.02,fl+.97,fl+1.18,shelf-.057,shelf+.057,[.83,.68,.40],GLOW);
+    B.box(.86,1.06,fl+1.18,fl+1.225,shelf-.095,shelf+.095,brass,JOINERY);
+    for (const u of [.875,1.025]) B.box(u,u+.018,fl+.96,fl+1.20,shelf+.066,shelf+.084,brass,JOINERY);
     const [ls,lz] = localToStrip(h.s,h.z,f,0.96,shelf);
     lights.push({s:ls,z:lz,y:fl+1.15,ns:0,nz:0,I:0.42,win:false});
     B.quad([[-x,top,-z],[x,top,-z],[x,top,z],[-x,top,z]],[[0,0],[w,0],[w,d],[0,d]],[0,-1,0],wood,WOOD);
     for (const u of [-w/4,w/4]) B.box(u-0.07,u+0.07,top-0.12,top,-z,z,wood,WOOD);
-  } else wall(-w / 2, d / 2, w / 2, d / 2, [0, 0, 1], wallCode(FRONT), seedF);
-  wall(w / 2, -d / 2, -w / 2, -d / 2, [0, 0, -1], wallCode(WALL), seedB);
-  wall(w / 2, d / 2, w / 2, -d / 2, [1, 0, 0], wallCode(WALL), seedR);
-  wall(-w / 2, -d / 2, -w / 2, d / 2, [-1, 0, 0], wallCode(WALL), seedL);
+  } else {
+    wall(-w / 2, d / 2, w / 2, d / 2, [0, 0, 1], wallCode(FRONT), seedF);
+    wall(w / 2, -d / 2, -w / 2, -d / 2, [0, 0, -1], wallCode(WALL), seedB);
+    wall(w / 2, d / 2, w / 2, -d / 2, [1, 0, 0], wallCode(WALL), seedR);
+    wall(-w / 2, -d / 2, -w / 2, d / 2, [-1, 0, 0], wallCode(WALL), seedL);
+  }
   doorLamp(h.room ? DOOR+0.36 : 0.85, d / 2);
   // a front step
   if (h.room) B.box(-DOOR,DOOR,Math.min(base,fl-0.4),fl-0.1,d/2,d/2+0.85,stone,STONE);
@@ -184,7 +294,8 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     B.box(-w / 2, -w / 2 + 0.15, top, top + 0.6, -d / 2, d / 2, wallC, wallCode(WALL));
     B.box(w / 2 - 0.15, w / 2, top, top + 0.6, -d / 2, d / 2, wallC, wallCode(WALL));
     const aw = [[0.55, 0.18, 0.12], [0.62, 0.48, 0.2], [0.22, 0.32, 0.42], [0.5, 0.45, 0.35]][Math.floor(rnd() * 4)];
-    B.quad([[-1.2, fl + 2.3, d / 2], [1.2, fl + 2.3, d / 2], [1.2, fl + 2.0, d / 2 + 1.3], [-1.2, fl + 2.0, d / 2 + 1.3]], [[0, 0], [2.4, 0], [2.4, 1.3], [0, 1.3]], [0, 0.97, 0.23], aw, WOOD);
+    const awning = fl + (h.room ? LINTEL+.38 : 2.3);
+    B.quad([[-1.2, awning, d / 2], [1.2, awning, d / 2], [1.2, awning-.3, d / 2 + 1.3], [-1.2, awning-.3, d / 2 + 1.3]], [[0, 0], [2.4, 0], [2.4, 1.3], [0, 1.3]], [0, 0.97, 0.23], aw, WOOD);
     return;
   }
   // pitched roofs: ridge along X (the house's width), eaves over the front and back
@@ -201,7 +312,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     // gable ends are wall, with a small loft window if there is a loft
     for (const sx of [1, -1]) {
       const seed = rnd();
-      B.tri([[sx * w / 2, top, sx * d / 2], [sx * w / 2, top, -sx * d / 2], [sx * w / 2, ridge, 0]], [[0, wh], [d, wh], [d / 2, wh + ridge - top]], [sx, 0, 0], wallC, wallCode(WALL), d, seed);
+      B.tri([[sx * w / 2, top, sx * d / 2], [sx * w / 2, top, -sx * d / 2], [sx * w / 2, ridge, 0]], [[0, wh], [d, wh], [d / 2, wh + ridge - top]], [sx, 0, 0], wallC, wallCode(WALL), h.room ? 0 : d, seed);
     }
     if (st.roofKind === 'turf' || st.roofPat === 1 || st.roofPat === 4) {
       // turf sits on a timber edge; thatch is a thick bundle at the eaves
@@ -314,6 +425,18 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sha
   alb = select(door, vec3(0.16, 0.10, 0.06).mul(float(0.9).add(step(fract(u.mul(4.0)), float(0.1)).mul(-0.3))), alb);
   // the hidden plank and stone surfaces still need some grain
   alb = select(kind.equal(WOOD), alb.mul(float(0.85).add(h1(floor(vv.mul(3.0)).add(floor(u.mul(0.7)).mul(9.0))).mul(0.3))), alb);
+  // Floorboards run into the room. Staggered end joints and a narrow grain preserve their
+  // direction; the old hash made a continuous floor read as metre-wide patches of cardboard.
+  const board = floor(u.div(.21)), phase = h1(board.add(97)), along = vv.add(phase.mul(2.3));
+  const joint = max(step(fract(u.div(.21)),.019),step(fract(along.div(2.3)),.004));
+  const grain = sin(u.mul(86).add(sin(along.mul(1.8)).mul(1.7)).add(phase.mul(6)));
+  alb = select(kind.equal(JOINERY), bcol.mul(float(.84).add(phase.mul(.23)).add(grain.mul(.018)).sub(joint.mul(.28))), alb);
+  const edge = min(u,float(1.30).sub(u)), end = min(vv,len.sub(vv));
+  const border = min(edge,end);
+  const stripe = border.greaterThan(.046).and(border.lessThan(.066)).or(border.greaterThan(.096).and(border.lessThan(.14)));
+  const lozenge = abs(fract(u.div(.20)).sub(.5)).add(abs(fract(vv.div(.27)).sub(.5)));
+  const hem = end.lessThan(.32).and(end.greaterThan(.16)).and(lozenge.lessThan(.31));
+  alb = select(kind.equal(CLOTH),select(stripe.or(hem),vec3(.63,.47,.28),bcol).mul(float(.97).add(sin(vv.mul(132)).mul(.03))),alb);
   m.colorNode = alb;
   m.roughnessNode = select(win, float(0.3), float(1.0)); m.metalnessNode = select(pat.equal(5).and(kind.lessThan(3)), float(0.3), float(0));
   // ---- light: ambient as everywhere, and at night warm windows and lanterns ----

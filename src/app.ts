@@ -38,7 +38,7 @@ const heroes: Awaited<ReturnType<typeof createHero>>[] = [];
 let freeCam = /[?&]manual/.test(location.search);
 // third-person camera: orbit angles around the character, distance (wheel)
 const orbit = { yaw: 0, pitch: -0.18, dist: 5.2 };
-let jumpTap = false, flyWas = false;   // Space is latched on keydown: a quick tap can fall between two frames
+let jumpTap = false, flyTap = false;   // Preserve discrete actions even when press/release both fall between frames.
 /** where "you" are: the character, or the free camera */
 const focus = () => freeCam || !player ? { s: cam.s, z: cam.z, h: cam.h } : player.st;
 const sound = createSound();
@@ -100,7 +100,7 @@ const wrapD = (a: number) => { let d = ((a % CIRC) + CIRC) % CIRC; if (d > CIRC 
 function solidGround(s: number, z: number, h?: number) {
   let g = RS.groundAt(s, z);
   for (const q of rooms) if (nearRoom(q,s,z)) {
-    const [x,d] = roomLocal(q,s,z); g = Math.max(g, roomFloor(q,x,d), roomRoof(q,x,d,h ?? -Infinity));
+    const [x,d] = roomLocal(q,s,z); g = Math.max(g, roomFloor(q,x,d,h), roomRoof(q,x,d,h ?? -Infinity));
   }
   if (h !== undefined) g = Math.max(g, standOn(RS.places, s, z, h));
   for (const a of RS.anchors) {
@@ -158,9 +158,9 @@ function stepPlayer(dt: number) {
     moveX: (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0), moveY: (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0),
     camYaw: orbit.yaw, sprint: k('ShiftLeft') || k('ShiftRight'), walk: k('AltLeft') || k('AltRight'),
     jump: k('Space'), jumpPressed: playing && jumpTap, down: k('KeyC') || k('ControlLeft'),
-    toggleFly: k('KeyV') && !flyWas,
+    toggleFly: playing && flyTap,
   };
-  jumpTap = false; flyWas = k('KeyV');
+  jumpTap = flyTap = false;
   const oldH = player.st.h;
   player.update(dt, inp);
   // A jump or thrust from the room meets the underside; a flyer above the roof is unaffected.
@@ -224,7 +224,10 @@ function hud(dt: number) {
     if (Math.abs(x)<q.w/2 && Math.abs(z)<q.d/2) { place = q.room!.name; break; }
   }
   $('place').textContent = place || (f.h-ground(f.s,f.z)<180 && atlasLabel(f.s,f.z)) || regionAt(f.s).name;
-  { const f = focus(); $('alt').textContent = Math.round(f.h - ground(f.s, f.z)) + ' m'; }
+  const swimming = !freeCam && player?.st.mode === 'swim';
+  $('heightLabel').textContent = swimming ? 'water depth' : 'above ground';
+  const metres = swimming ? sampleField(world.water, f.s, f.z) - RS.groundAt(f.s, f.z) : f.h - ground(f.s, f.z);
+  $('alt').textContent = Math.round(Math.max(0, metres)) + ' m';
   const d = ((phi - skyFor(cam.s, 0)) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;   // 0 at local noon
   const hour = ((12 + d / (2 * Math.PI) * 24) % 24 + 24) % 24, hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
   $('clock').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + (timeRate !== 1 ? ' · ×' + timeRate : '');
@@ -443,6 +446,7 @@ function travelTo(i: number) {
 function input() {
   const cv = $('gl');
   addEventListener('keydown', e => {
+    if (e.repeat) { if (e.code === 'Space' || travelOpen) e.preventDefault(); return; }
     if (travelOpen) {
       const n = /^Digit([1-9])$/.exec(e.code);
       if (n && +n[1] <= RS.anchors.length) { if (+n[1] - 1 !== nearGate) travelTo(+n[1] - 1); else closeTravel(); }
@@ -452,7 +456,8 @@ function input() {
     if (e.code === 'KeyF' && nearGate >= 0 && document.body.classList.contains('playing')) { openTravel(); return; }
     if (e.code === 'KeyE' && nearOutpost && document.body.classList.contains('playing')) { attune(); return; }
     keys[e.code] = true;
-    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) jumpTap = true; }
+    if (e.code === 'Space') { e.preventDefault(); jumpTap = !freeCam; }
+    if (e.code === 'KeyV') flyTap = !freeCam;
     if (e.code === 'KeyT') { timeRate = timeRate === 1 ? 30 : (timeRate === 30 ? 0 : 1); toast(timeRate === 0 ? 'Time held' : 'Time ×' + timeRate); }
     if (e.code === 'KeyP') document.body.classList.toggle('nohud');
     if (e.code === 'KeyH') {
@@ -463,7 +468,7 @@ function input() {
     if (dm && document.body.classList.contains('playing')) { const v = VIEWS[(+dm[1] + 9) % 10]; v.go(); toast(dm[1] + ' · ' + v.name); }
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
-  addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  addEventListener('blur', () => { jumpTap = flyTap = false; for (const k in keys) keys[k] = false; });
   cv.addEventListener('click', () => { if (document.pointerLockElement !== cv) cv.requestPointerLock(); });
   addEventListener('mousemove', e => {
     if (document.pointerLockElement !== cv) return;

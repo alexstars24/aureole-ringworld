@@ -14,6 +14,7 @@ In Chinese conversation, use English（中文） every time a lore term appears,
 | the Spindle | 天轴 | The ring’s weightless central axis |
 | the Veil | 天幕 | The field that keeps air inside the ring |
 | Wending | 渠镇 | The canal keepers’ town |
+| Water Ledger | 水尺房 | Wending’s public room for gauge readings and river profiles |
 | Mirrormere | 镜湖镇 | The lake town that observes the Over |
 | the Pillars | 四柱 | The four freestanding teleport towers |
 | Highlands | 高地 | Alpine headwaters and the highest summit |
@@ -28,7 +29,7 @@ In Chinese conversation, use English（中文） every time a lore term appears,
 | The Longwater | 长水河 | Longest continuous wetted river reach |
 | The White Nail | 白钉峰 | Highest surveyed summit |
 
-Working titles only: The Empty Frame（空窗城）, The Soundings（潮痕城）, The Answering House（应灯院）. The Hanging Sea（悬海城） and The Underside（地背城） are the later district-scale studies below. These are alternatives for one site; a translation does not settle the choice.
+Working titles only: The Empty Frame（空窗城）, The Soundings（潮痕城）, The Answering House（应灯院）. The Hanging Sea（悬海城） is an unselected study; The Underside（地背城） is an archived, rejected study. No name or design has been chosen for the great district.
 
 ## The shape of the place
 
@@ -54,7 +55,7 @@ Travel round the Band and the banks change their use before the river changes it
 
 Water has **two different records**. The longest head-to-outlet course is **26.36 km** from `(14046,−558)` in Highlands to `(28342,398)` in Wetland. It runs through Red Canyon, Lake District and Machine Quarter, in the other direction from the Longwater. It includes lake passages and gaps at cascades. Do not attach this number to the Longwater or claim a continuous swimming route. Grid distances count diagonal steps; channels start at the bake's 0.35 km² catchment threshold. Lakes use shared-edge cells classified as flooded basins, still wet after town grading and within 0.2 m of their neighbour's surface. Sea seeds and carved river banks are excluded from lake area.
 
-**Rooms on the green.** An ochre cloth with a pale hem marks a door a stranger may enter. The Ferry Room hangs oars; the Water Ledger keeps gauge marks; the Wool Room and Dyers’ Room hang samples; the Sounding Room hangs sounding poles; the Gauge Room keeps a measuring board. A bench and a working table leave a clear central aisle. The sign is a shared custom, not a guild quest. Under-Bough and Reedmoor have different raised thresholds; their public rooms await a stilt or boardwalk pass.
+**Rooms on the green.** An ochre cloth with a pale hem marks a door a stranger may enter. The Ferry Room hangs oars; the Water Ledger keeps a water staff, a river section and an open ledger; the Wool Room and Dyers’ Room hang samples; the Sounding Room hangs sounding poles; the Gauge Room keeps a measuring board. A bench and a working table leave a clear central aisle. The sign is a shared custom, not a guild quest. Under-Bough and Reedmoor have different raised thresholds; their public rooms await a stilt or boardwalk pass.
 
 ## The Eye
 
@@ -143,6 +144,8 @@ The builders' garden has gone half wild, and three things about the Band have sh
 
 ## One great work on the Band — design discussion, 2026-11-18
 
+**Decision, 2026-11-19:** The owner rejected The Underside. Keep the images and model as design history. Do not iterate the lifted-ground idea, survey a site for it, or default to another old study. The district brief is open; work on the playable world takes priority.
+
 The hierarchy: the Band itself first; one district as the greatest built sight; the four freestanding Pillars next. The three earlier sketches below and the subsequent district studies are alternatives for that **one** place. None has a chosen name, site or production slot. Treat the dimensions as sketch proportions, not generation constants. Do not displace a town, connect the four Pillars, or start a city build from this note.
 
 - **The Empty Frame.** A glass-working yard against the inside of one rim wall, about 1.2 km long and 350 m high. The old grid of equal racks made every bay look like a shelf. Instead, two massive curved pane-turning tracks rise from separate beds, one set back from the other. From the canal they nearly complete a circle; walk along the quay and the near track swings out of line until one dark underside fills the sky. Ochre Steps glass-menders can fit salvaged pane edges to the grooves; none can make a full-sized pane. The houses, stairs and hoists crowd the bases, leaving one opening clear through to the intact rim glass and the sky. At the Opening, light reaches the lower dyers’ street; a mark on the opposite wall settles disputes over an awning that steals it. Keep the street accessible on foot and the space above it open to flight. This could be a yard shared by towns rather than their capital. The [canal-level massing study](concepts/empty-frame-street.jpg) and [editable study model](concepts/empty-frame-study.blend) explore that silhouette, not a final city, site or astronomical alignment.
@@ -159,12 +162,12 @@ The proposed district is an old header basin and the city that has grown around 
 
 [From the air](concepts/hanging-sea-approach.jpg) · [From the lower quay](concepts/hanging-sea-quay.jpg) · [From the Over, at true ring scale](concepts/hanging-sea-over.jpg) · [Editable metre-scale study](concepts/hanging-sea.py). The study uses the Band's true curvature and width, with **illustrative** approach relief, not a selected map site. The opposite-side image tests how small the town should look against the whole ring, not whether it is visible in the game's actual haze. Before a playable build: find a feed above the proposed waterline, a lower outlet, and a flank that carries the weight; check them against the survey, towns and Pillars. If a site cannot feed two working waterfronts, lower the basin or reject the site rather than invent an unseen pump. Keep the Longwater and Needlewater intact. The city should reward arrival by foot, water and air with three genuinely different views; require none of them.
 
-### The Underside — an open page of the world, not a chosen site
+### The Underside — rejected study, archived 2026-11-19
 
 Walk the old road to its last pair of boundary stones. The road ends under your boots. Its next pair stands high above you, at the end of a pale line through an orchard. From the side, one step-shaped bite in that skyline fits a shoulder in the excavation below it. The two stretches used to be the same road. This is the image to judge before any name or lore explains it.
 
 The proposed city inhabits the exposed section of a world. A curved panel roughly 1.15 km long has been lifted some 15 degrees and caught on fixed shoes. There is grass, soil and cultivated land on its back, deep ribs underneath, and a continuous lower shell below the cut. The model rotates **one** curved piece about a transverse axis: above and below really do fit together. Only the inner skin is open; the air and the rest of the Band remain intact. The people who live here neither know nor need to know why the builders left it open. Most houses belong on fixed shelves in the cut, where a former service gallery makes a sheltered street. Planned access stays free: an ordinary detour near the hinge, stairs down from the lip, and clear air beneath the unsupported end. None of those routes has been playtested.
 
-**Art decision.** The Hanging Sea made sense as a place to work, but its outline was still a reservoir on a viaduct. Keep the study for comparison; do not proceed to hydraulic siting by default. For this alternative, the decisive feature is the missing ground and its raised counterpart. Lamps and houses should give the eye familiar units, not carry the spectacle. Allow the city to diminish to a single displaced sliver when seen from the Over: the whole Band retains primacy. Keep the four Pillars separate. If the new volume looks like a loose lid, the next test is a moving approach that keeps both edges in sight, not extra storeys, gilding or a larger panel.
+**Former art rationale (archival).** The Hanging Sea made sense as a place to work, but its outline was still a reservoir on a viaduct. Keep the study for comparison; do not proceed to hydraulic siting by default. For this alternative, the decisive feature is the missing ground and its raised counterpart. Lamps and houses should give the eye familiar units, not carry the spectacle. Allow the city to diminish to a single displaced sliver when seen from the Over: the whole Band retains primacy. Keep the four Pillars separate. From some approaches the slab read as a loose lid. The owner did not like the proposal; no further pass is scheduled.
 
 [Walking eye height](concepts/underside-road.jpg) · [The matching cut from flight](concepts/underside-flight.jpg) · [The very same road and panel seated, same camera](concepts/underside-fit.jpg) · [From the opposite ground](concepts/underside-over.jpg) · [Editable metre-scale model source](concepts/underside.py). The seated image tests the geometric fit; it is neither a historical event nor a promised animation. These are offline studies. The far terrain samples the existing bake, translated and blended into an illustrative foreground; the images do not reserve an actual Highlands site. Production would need separate walkable surfaces for the raised land and lower shell, with support-aware collisions, shadows, and a matching terrain cut. One height per map cell cannot represent both floors. No plot, teleport function or moving-platform mechanic is implied.
