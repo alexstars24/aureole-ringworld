@@ -36,6 +36,7 @@ export interface Input {
   jump: boolean;          // held
   jumpPressed: boolean;   // this frame
   down: boolean;          // descend (fly, swim)
+  downPressed?: boolean;  // a fresh descent can follow key-up between simulation frames
   toggleFly: boolean;     // this frame
 }
 
@@ -46,7 +47,7 @@ export const P = {
   // costs speed (hopping is never faster than running)
   walk: 1.7, run: 4.7, sprint: 6.5, dash: 8.6, dashTime: 0.35, accel: 14, airAccel: 3, airTurn: 2.2, landKeep: 0.75,
   jumpV: 4.0, gravity: 13, waterJumpV: 5.0,
-  swim: 1.7, swimFast: 2.7, swimDepth: 1.25,
+  swim: 1.7, swimFast: 2.7, swimDepth: 1.25, diveSpeed: 1.7, bedClearance: .30,
   climb: 1.6, climbSlope: 1.0, climbExit: 0.65,
   glideFwd: 9.5, glideSink: 2.2,
   fly: 22, flyFast: 48,
@@ -66,6 +67,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
     stagger: 0,           // seconds left of a hard landing
     landed: 0,            // seconds since touching down (for the landing pose)
     climbPhase: 0, climbSlope: 0, groundS: 0, groundZ: 0,
+    submerged: 0,         // metres below the ordinary surface-swim position
     dash: 0,              // seconds left of the sprint's opening burst
     free: false,          // survey flight (see the top of the file)
     sinceJumpKey: 9,      // seconds since Space was last pressed (twice quickly: survey flight)
@@ -94,7 +96,9 @@ export function createPlayer(w: World, s0: number, z0: number) {
   };
   const setMode = (m: Mode) => { if (st.mode !== m) { st.events.push(st.mode + '>' + m); st.mode = m; } };
 
-  const enterWater = (surface: number) => {
+  let descentHeldOnArrival = false;
+  const enterWater = (surface: number, down: boolean) => {
+    descentHeldOnArrival = down; st.submerged = 0;
     st.h = surface - P.swimDepth; st.vh = 0; st.free = false;
     const drag = Math.min(1, P.swimFast / (Math.hypot(st.vs, st.vz) || 1));
     st.vs *= drag; st.vz *= drag; setMode('swim');
@@ -109,7 +113,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
     st.events.length = 0;
     // Space twice within 0.35 s: survey flight on, or off
     st.sinceJumpKey += dt;
-    if (inp.jumpPressed) {
+    if (inp.jumpPressed && !(st.mode === 'swim' && st.submerged > .1)) {
       const twice = st.sinceJumpKey < 0.35;
       st.sinceJumpKey = twice ? 9 : 0;
       if (twice) {
@@ -126,7 +130,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
     let ws = (cy * my - sy * mx), wz = (sy * my + cy * mx);
     const wl = Math.hypot(ws, wz) || 1; ws /= wl; wz /= wl;
 
-    if (inp.toggleFly) {
+    if (inp.toggleFly && !(st.mode === 'swim' && st.submerged > .1)) {
       if (st.free) { st.free = false; }   // on in ordinary flight
       else if (st.mode === 'fly') setMode('air');
       else if (st.stamina > 5) { setMode('fly'); st.vh = Math.max(st.vh, 7); st.h += 0.4; st.events.push('take-off'); }
@@ -154,7 +158,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
         st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt;
         const g2 = w.ground(st.s, st.z, st.h);
         const surface = w.water(st.s, st.z);
-        if (surface - g2 > P.swimDepth + 0.2 && st.h <= surface - P.swimDepth + 0.3) { enterWater(surface); break; }
+        if (surface - g2 > P.swimDepth + 0.2 && st.h <= surface - P.swimDepth + 0.3) { enterWater(surface, inp.down); break; }
         if (inp.jumpPressed && st.stagger <= 0) { st.vh = P.jumpV; setMode('air'); st.events.push('jump'); break; }
         // walked off an edge?
         if (st.h - g2 > 0.6 && st.h > g2) { setMode('air'); st.vh = 0; break; }
@@ -206,7 +210,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
         st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt; st.h += st.vh * dt;
         const g = w.ground(st.s, st.z, Math.max(incomingH,st.h)), surface = w.water(st.s, st.z);
         if (surface - g > P.swimDepth + 0.2 && st.h <= surface - P.swimDepth && st.vh <= 0) {
-          enterWater(surface); break;
+          enterWater(surface, inp.down); break;
         }
         // landing: only when coming down on purpose (C) or fast
         if (st.h < g + 0.3) { st.h = Math.max(st.h, g); if (inp.down || st.vh < -3) { st.h = g; setMode('ground'); st.landed = 0; } else st.vh = Math.max(st.vh, 0); }
@@ -220,9 +224,18 @@ export function createPlayer(w: World, s0: number, z0: number) {
         if (mag > 0.1) turnToward(Math.atan2(wz, ws), 4, dt);
         st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt;
         const g = w.ground(st.s, st.z, st.h), surf = w.water(st.s, st.z);
-        st.h += ((surf - P.swimDepth) - st.h) * Math.min(1, dt * 4);   // float with the head out
-        if (surf - g < P.swimDepth) { st.h = Math.max(g, st.h); setMode('ground'); }
-        else if (inp.jumpPressed && st.stamina > 5) { st.vh = P.waterJumpV; setMode('air'); }   // out onto a bank
+        // Landing flight and diving share C. A held landing key stops at the surface;
+        // release it and press again to dive. Neutral input brakes and holds depth.
+        if (!inp.down || inp.downPressed) descentHeldOnArrival = false;
+        const wasBelow = st.submerged > .1;
+        const vertical = Number(inp.jump) - Number(inp.down && !descentHeldOnArrival);
+        st.vh += (vertical * P.diveSpeed - st.vh) * (1 - Math.exp(-6 * dt));
+        const room = Math.max(0, surf - P.swimDepth - g - P.bedClearance);
+        st.submerged = Math.max(0, Math.min(room, st.submerged - st.vh * dt));
+        if ((st.submerged === 0 && st.vh > 0) || (st.submerged === room && st.vh < 0)) st.vh = 0;
+        st.h = Math.max(g, surf - P.swimDepth - st.submerged);
+        if (surf - g < P.swimDepth) { st.h = g; st.submerged = 0; st.vh = 0; setMode('ground'); }
+        else if (inp.jumpPressed && !wasBelow && st.stamina > 5) { st.vh = P.waterJumpV; setMode('air'); }
         recover(dt, P.regen * 0.5);
         break;
       }
@@ -276,7 +289,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
       // down onto open water: swim; onto ground: walk (only when coming down, not skimming along)
       const down = inp.down || st.vh < -3;
       if (s2 - g2 > P.swimDepth + 0.2 && st.h < s2 - P.swimDepth + 0.5) {
-        if (down) { enterWater(s2); } else { st.h = s2 - P.swimDepth + 0.5; st.vh = Math.max(st.vh, 0); }
+        if (down) { enterWater(s2, inp.down); } else { st.h = s2 - P.swimDepth + 0.5; st.vh = Math.max(st.vh, 0); }
       } else if (st.h < g2 + 0.3) {
         if (down) { st.free = false; st.h = g2; st.vs *= 0.2; st.vz *= 0.2; st.vh = 0; st.landed = 0; setMode('ground'); } else { st.h = Math.max(st.h, g2); st.vh = Math.max(st.vh, 0); }
       }
@@ -284,7 +297,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
 
     function land() {
       const g = w.ground(st.s, st.z, Math.max(incomingH,st.h)), surf = w.water(st.s, st.z);
-      if (surf - g > P.swimDepth + 0.2 && st.h < surf - P.swimDepth) { enterWater(surf); return; }
+      if (surf - g > P.swimDepth + 0.2 && st.h < surf - P.swimDepth) { enterWater(surf, inp.down); return; }
       if (st.h <= g) {
         if (st.vh < -P.hardLanding) { st.stagger = 0.9; st.events.push('hard-landing'); }
         st.h = g; st.vh = 0; st.landed = 0; setMode('ground');

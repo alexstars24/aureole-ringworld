@@ -13,6 +13,17 @@ export const VANTAGES = [
       return [r*Math.sin(th),-r*Math.cos(th),q.z-x*Math.cos(q.heading)+z*Math.sin(q.heading)];};
     d.setView(q.s,q.z,1.65,0,0); d.setSky(d.skyFor(q.s,-.35));
     d.setWorldCam(point(-.68,1.65,q.d/2-.72),point(.64,1.47,-q.d/2+.25),[-Math.sin(q.s/R),Math.cos(q.s/R),0]);`],
+  ['sounding-room-eye', `const q=__dbgRS.villages.find(v=>v.site.name==='Mirrormere').houses.find(h=>h.room),
+    point=(x,y,z)=>{const th=(q.s+x*Math.sin(q.heading)+z*Math.cos(q.heading))/R, r=R-q.floor-y;
+      return [r*Math.sin(th),-r*Math.cos(th),q.z-x*Math.cos(q.heading)+z*Math.sin(q.heading)];};
+    d.setView(q.s,q.z,1.65,0,0); d.setSky(d.skyFor(q.s,-.35));
+    d.setWorldCam(point(-.68,1.65,q.d/2-.72),point(.64,1.47,-q.d/2+.25),[-Math.sin(q.s/R),Math.cos(q.s/R),0]);`],
+  ['needlewater-bed', `const s=21694,z=-822, w=__dbgWorld, wl=w.sampleField(w.world.water,s,z), bed=__dbgRS.groundAt(s,z);
+    d.setView(s,z,0,40,-11); d.setHeight(Math.max(bed+.7,wl-3)); d.setSky(d.skyFor(s,-.35));`],
+  ['needlewater-surface-below', `const s=21694,z=-822,w=__dbgWorld; d.setView(s,z,0,30,63); d.setHeight(w.sampleField(w.world.water,s,z)-1.5); d.setSky(d.skyFor(s,-.35));`],
+  ['wending-to-lakes', `const q=__dbgRS.villages.find(v=>v.site.name==='Wending').site, s=q.s+q.r+38,z=q.z,
+    W=(s,h,z)=>[(R-h)*Math.sin(s/R),-(R-h)*Math.cos(s/R),z]; d.setView(s,z,2,0,85); d.setSky(d.skyFor(s+15000,.4));
+    d.setWorldCam(W(s,__dbgRS.groundAt(s,z)+2,z),W(21694,31,-822),[-Math.cos(s/R),-Math.sin(s/R),0]);`],
   ['arch-from-harbour-dawn', `d.setView(1300, -350, 35, 0, 24); d.setSky(d.skyFor(1300, -1.15));`],
   ['along-the-rim-wall', `d.setView(7500, 1490, 0, -12, -10); d.setHeight(1030); d.setSky(d.skyFor(7500, -0.5));`],
   ['far-side-overhead-noon', `d.setView(5625, 0, 2, 0, 82); d.setSky(d.skyFor(5625, 0));`],

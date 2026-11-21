@@ -10,10 +10,10 @@ import animsUrl from '../assets/character/mx_anims.glb?inline';
 import { groundLegs } from './footing.ts';
 import { makeRetarget } from './retarget.ts';
 import { clothPattern, makePouch, neckerchief, type Cut } from './fieldKit.ts';
-import { alignedPhase, bodyDynamics, cycle, settle, tailorGaits } from './heroMotion.ts';
+import { alignedPhase, bodyDynamics, cycle, groundGait, settle, tailorGaits } from './heroMotion.ts';
 import { P, type Mode } from '../game/player.ts';
 
-export interface HeroState { s: number; z: number; h: number; yaw: number; mode: Mode; speed: number; vh: number; landed: number; stagger: number; climbPhase: number; climbSlope?: number; groundS?: number; groundZ?: number; free?: boolean }
+export interface HeroState { s: number; z: number; h: number; yaw: number; mode: Mode; speed: number; vh: number; landed: number; stagger: number; climbPhase: number; submerged?: number; climbSlope?: number; groundS?: number; groundZ?: number; free?: boolean }
 export type Variant = 'f' | 'm';
 export interface HeroCtx { groundAt: (s: number, z: number) => number; uSunE: any; layer: number; sunLit: (P: number[]) => number; sunDir: () => number[]; stripToWorld: (s: number, h: number, z: number) => number[]; R: number }
 
@@ -326,10 +326,13 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
         else if (recover > 0) {
           const a = play('Land', 0.09, true, sp > 2 ? 1.5 : 1.15); if (was !== 'Land') a.time = 0.3;
         }
-        else if (sp < 0.3) play('Idle', 0.3);
-        else if (sp < 2) play('Walk', 0.25, false, Math.min(1.35, Math.max(0.7, sp / 1.47)));
-        else if (sp < 5.2) play('Run', 0.25, false, Math.min(1.2, Math.max(0.8, sp / 4.27)));
-        else play('Sprint', 0.2, false, Math.min(1.2, Math.max(0.9, sp / 5.43)));
+        else {
+          const gait = groundGait(current, sp);
+          if (gait === 'Idle') play('Idle', 0.3);
+          else if (gait === 'Walk') play('Walk', 0.25, false, Math.min(1.35, Math.max(0.7, sp / 1.47)));
+          else if (gait === 'Run') play('Run', 0.25, false, Math.min(1.2, Math.max(0.8, sp / 4.27)));
+          else play('Sprint', 0.2, false, Math.min(1.2, Math.max(0.9, sp / 5.43)));
+        }
       } else if (s.mode === 'air') {
         if (jumped === 'JumpUp' && airT < 0.9) {
           const [t0, t1] = UP_FLIGHT, a = play('JumpUp', 0.08, true, (t1 - t0) / hop);
@@ -345,7 +348,8 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
       // flight (ordinary and survey): standing upright in the air, as in creative-mode games
       else if (s.mode === 'fly') play('Idle', 0.4);
       else if (s.mode === 'swim') {
-        swimFast = sp > (swimFast ? 0.4 : 0.8); play(swimFast ? 'Swim' : 'SwimIdle', 0.48, false, swimFast ? Math.min(1.55, 0.82 + 0.16 * sp) : 0.90);
+        const strokeSpeed = Math.hypot(sp, (s.submerged ?? 0) > .10 ? s.vh : 0);
+        swimFast = strokeSpeed > (swimFast ? 0.4 : 0.8); play(swimFast ? 'Swim' : 'SwimIdle', 0.48, false, swimFast ? Math.min(1.55, 0.82 + 0.16 * strokeSpeed) : 0.90);
       }
       else if (s.mode === 'climb') { const a = play('Climb', 0.2); a.paused = true; a.time = cycle(s.climbPhase * 0.5) * a.getClip().duration; }
       prevMode = s.mode;
@@ -373,7 +377,7 @@ export async function createHero(scene: THREE.Scene, C: HeroCtx, variant: Varian
       });
       // (the flying clip is level already: gliding raises the head a little)
       // flight leans a little into fast travel, otherwise stands straight
-      const wantTilt = s.mode === 'glide' ? -0.13 : s.mode === 'climb' ? Math.min(0.42, Math.atan2(1, s.climbSlope || 3) * 0.7) : airPose.pitch;
+      const wantTilt = s.mode === 'glide' ? -0.13 : s.mode === 'climb' ? Math.min(0.42, Math.atan2(1, s.climbSlope || 3) * 0.7) : s.mode === 'swim' ? THREE.MathUtils.clamp(-s.vh / (sp + 1.1), -.72, .72) * Math.min(1,(s.submerged ?? 0)*2) : airPose.pitch;
       tilt += (wantTilt - tilt) * Math.min(1, dt * 4);
       // place on the ring: up toward the axis, forward along the heading
       const th = s.s / C.R, fw = [Math.cos(th) * Math.cos(s.yaw), Math.sin(th) * Math.cos(s.yaw), Math.sin(s.yaw)];

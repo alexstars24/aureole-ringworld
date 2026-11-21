@@ -84,6 +84,7 @@ Two coding agents work on this project for the owner: **Claude** (Claude Code) a
 - Stars must sit far below the daytime sky's radiance; night emissive averages near 0.05, or cities turn into glowing slabs.
 - For laptop speakers keep less than about 60% of the energy below 150 Hz.
 - The fanless laptop throttles within minutes of benchmarking; frame times drift by 2x. Judge cost by triangles per frame and by interleaved A/B, not by sequential runs.
+- For distant scenery, cull the **curved** bounds of non-shadow-casting water against the actual camera, never against along-strip distance. The land overhead is kilometres away by road and can still be in the centre of a walking view. Check directly overhead as well as along the arch.
 - Grids over the ring must divide 30 000 m exactly (a 32 m cell gave a fractional width and silently broke the lookup).
 - Per-instance work belongs in a compute pass (`instancedArray`), not in every vertex: grass did its ground rules in all 42 vertices of each tuft.
 - Compile shaders behind the title (`renderer.compileAsync`), or the first frames freeze.

@@ -303,12 +303,14 @@ function bush(seed: number, detail: number, twig = false) {
 
 export interface TreeCtx {
   bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any };
-  shadowFn: any; uSun: any; uSunE: any; uTime: any;
+  shadowFn: any; uSun: any; uSunE: any; uTime: any; uCamS: any;
   /** render layers: detailed near models, cheap distance models (see shadows.ts) */
   layers: { near: number; far: number };
 }
 
 const MAXT = 24000;
+const COLS = Math.round(CIRC/9), ROWS = Math.round(2*HW/9), CELL_S = CIRC/COLS, CELL_Z = 2*HW/ROWS;
+const RAD = 720, RB = 150, REFRESH = 40;
 /** Colour of a stand of trees at strip (s, z): k how strongly it shows (conifers less) */
 export function standTint(s: any, z: any, k: number) {
   const q = vec2(s, z);
@@ -329,13 +331,20 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const cards = (geo as any).cards as boolean;
     // Lambert: leaves and bark are diffuse; a specular lobe turns sun-facing cards white at grazing angles
     const m = new THREE.MeshLambertNodeMaterial({ side: cards ? THREE.DoubleSide : THREE.FrontSide });
-    const ti = attribute('ti', 'vec4'), tj = attribute('tj', 'vec4');   // ti: s, z, h, height | tj: heading, width, tint, fade
+    const ti = attribute('ti', 'vec4'), tj = attribute('tj', 'vec4');   // ti: s, z, h, height | tj: heading, width, tint, padding
     const p = positionGeometry, n = normalGeometry;
     const ca = cos(tj.x), sa = sin(tj.x);
     // sway: the crown moves, the base stays
     const sway = sin(C.uTime.mul(0.9).add(ti.x.mul(0.05)).add(ti.y.mul(0.07))).mul(p.y.mul(p.y)).mul(0.012);
     const lx = p.x.mul(tj.y).add(sway), lz = p.z.mul(tj.y), ly = p.y;
-    const dS = ca.mul(lx).sub(sa.mul(lz)).mul(ti.w), dZ = sa.mul(lx).add(ca.mul(lz)).mul(ti.w), dH = ly.mul(ti.w).mul(tj.w);
+    // Only the cheap outer models change scale. Use the player camera even in the shadow pass.
+    let scale: any = ti.w;
+    if (kind % 3 === 2) {
+      const ds = ti.x.sub(C.uCamS.x).abs(), dist = length(vec2(ds.min(float(CIRC).sub(ds)), ti.y.sub(C.uCamS.y)));
+      const end = (kind === 8 ? RB : RAD) - REFRESH;
+      scale = ti.w.mul(float(1).sub(smoothstep(end - (kind === 8 ? 38 : 100), end, dist)));
+    }
+    const dS = ca.mul(lx).sub(sa.mul(lz)).mul(scale), dZ = sa.mul(lx).add(ca.mul(lz)).mul(scale), dH = ly.mul(scale);
     m.positionNode = C.bend(ti.x.add(dS), ti.z.add(dH), ti.y.add(dZ));
     (m as any).receivedShadowPositionNode = varying(C.bend(ti.x.add(dS), ti.z.add(dH), ti.y.add(dZ)), 'vWorldTr' + kind);
     const fr = C.frame(ti.x);
@@ -375,22 +384,22 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
   });
   void smoothstep; void length;
 
-  // deterministic candidates on a 9 m grid; refreshed when the camera has moved 60 m
-  const CELL = 9, RAD = 720, NEAR_T = 170, CB = 4, RB = 150, NEAR_B = 55;
-  let lastS = 1e9, lastZ = 1e9;
+  // Integer cell counts close the grid exactly at the wrap and both rims.
+  const NEAR_T = 170, CB = 4, NEAR_B = 45;
+  let lastS = NaN, lastZ = NaN;
   const fAt = forestSampler(forest);
   return {
     update(camS: number, camZ: number) {
       let ds = Math.abs(camS - lastS); ds = Math.min(ds, CIRC - ds);
-      if (ds < 60 && Math.abs(camZ - lastZ) < 60) return;
+      if (Math.hypot(ds, camZ - lastZ) < REFRESH) return;
       lastS = camS; lastZ = camZ;
       for (const k of kinds) k.n = 0;
-      const c0 = Math.floor((camS - RAD) / CELL), c1 = Math.floor((camS + RAD) / CELL);
-      const r0 = Math.max(0, Math.floor((camZ - RAD + HW) / CELL)), r1 = Math.min(Math.floor(2 * HW / CELL) - 1, Math.floor((camZ + RAD + HW) / CELL));
+      const c0 = Math.floor((camS - RAD) / CELL_S), c1 = Math.floor((camS + RAD) / CELL_S);
+      const r0 = Math.max(0, Math.floor((camZ - RAD + HW) / CELL_Z)), r1 = Math.min(ROWS - 1, Math.floor((camZ + RAD + HW) / CELL_Z));
       for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
-        const wcx = ((cx % (CIRC / CELL)) + CIRC / CELL) % (CIRC / CELL);
+        const wcx = ((cx % COLS) + COLS) % COLS;
         const h1 = hash(wcx, cy, 501), h2 = hash(wcx, cy, 502), h3 = hash(wcx, cy, 503);
-        const s = (wcx + (h1 & 0xFFFF) / 65536) * CELL, z = -HW + (cy + (h1 >>> 16) / 65536) * CELL;
+        const s = (wcx + (h1 & 0xFFFF) / 65536) * CELL_S, z = -HW + (cy + (h1 >>> 16) / 65536) * CELL_Z;
         let dS = Math.abs(s - camS); dS = Math.min(dS, CIRC - dS);
         const d = Math.hypot(dS, z - camZ); if (d > RAD) continue;
         const f = fAt(s, z);
@@ -408,13 +417,12 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const K = kinds[kind * 3 + (d < NEAR_T ? (h2 >>> 31) : 2)]; if (K.n >= MAXT) continue;
         const r4 = ((h3 >>> 8) & 0xFFFF) / 65536, r5 = (h3 >>> 24) / 255;
         const height = (kind === 0 ? 14 : 11) * (0.65 + 0.7 * r4) * (0.75 + 0.35 * f);
-        const fade = Math.min(1, Math.max(0, (RAD - d) / 120));
         const o = K.n * 4;
         // the ground carries fine relief only within about 230 m (full-detail terrain tiles);
         // beyond, sink trees into would-be dips rather than float them over smoothed ground
         const dh = detailAt(s, z), base = h + (d < 230 ? dh : Math.min(0, dh)) - 0.35;
         K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = base; K.inst[o + 3] = height;
-        K.inst2[o] = r5 * 6.283; K.inst2[o + 1] = kind === 0 ? 0.85 + 0.3 * r4 : 0.9 + 0.5 * r5; K.inst2[o + 2] = (h2 >>> 16) / 65536; K.inst2[o + 3] = fade;
+        K.inst2[o] = r5 * 6.283; K.inst2[o + 1] = kind === 0 ? 0.85 + 0.3 * r4 : 0.9 + 0.5 * r5; K.inst2[o + 2] = (h2 >>> 16) / 65536;
         K.n++;
       }
       // bushes: forest edges, understory, stream banks, scattered thickets on open ground
@@ -448,7 +456,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const height = (0.9 + 1.7 * r4 * r4) * (1 + 0.4 * f) * (scrub ? 0.8 : 1);
         const o = K.n * 4;
         K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = h + detailAt(s, z) - 0.12 - sl * height * 0.3; K.inst[o + 3] = height;
-        K.inst2[o] = r5 * 6.283; K.inst2[o + 1] = 1.0 + 0.5 * r5; K.inst2[o + 2] = Math.min(1, (h2 >>> 16) / 65536 * 0.7 + R.arid * 0.6); K.inst2[o + 3] = Math.min(1, Math.max(0, (RB - d) / 40));
+        K.inst2[o] = r5 * 6.283; K.inst2[o + 1] = 1.0 + 0.5 * r5; K.inst2[o + 2] = Math.min(1, (h2 >>> 16) / 65536 * 0.7 + R.arid * 0.6);
         K.n++;
       }
       for (const k of kinds) {

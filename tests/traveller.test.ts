@@ -3,7 +3,7 @@ import { Matrix4, Vector3 } from 'three';
 import { NodeIO } from '@gltf-transform/core';
 import { inPlaceHips } from '../tools/bake/hipMotion.ts';
 import { kneeAt } from '../src/render/footing.ts';
-import { alignedPhase, cycle } from '../src/render/heroMotion.ts';
+import { alignedPhase, cycle, groundGait } from '../src/render/heroMotion.ts';
 import { createPlayer, P, type Input } from '../src/game/player.ts';
 
 const armature = new Matrix4().makeRotationX(Math.PI / 2).scale(new Vector3(0.01, 0.01, 0.01));
@@ -21,6 +21,12 @@ describe('traveller motion', () => {
     const pts = rigPoints(ch.getSampler()!.getOutput()!.getArray()! as Float32Array, new Matrix4().fromArray(ch.getTargetNode()!.getParentNode()!.getWorldMatrix()));
     const range = (f: (p: Vector3) => number) => Math.max(...pts.map(f)) - Math.min(...pts.map(f));
     expect(range(p => p.y)).toBeGreaterThan(0.06); expect(range(p => p.z)).toBeLessThan(0.001);
+  });
+  it('lets small speed fluctuations pass without restarting a gait crossfade',()=>{
+    let gait='Walk';
+    for(const sp of [2.02,1.96,2.09]) { gait=groundGait(gait,sp); expect(gait).toBe('Walk'); }
+    gait=groundGait(gait,2.3); expect(gait).toBe('Run'); expect(groundGait(gait,1.97)).toBe('Run');
+    expect(groundGait('Sprint',5.15)).toBe('Sprint'); expect(groundGait('Run',5.15)).toBe('Run');
   });
   it('keeps the supporting leg when changing gait, including across the loop seam', () => {
     for (const x of [0.2, 0.63, 0.97]) expect(alignedPhase('Run', 'Walk', alignedPhase('Walk', 'Run', x))).toBeCloseTo(x);

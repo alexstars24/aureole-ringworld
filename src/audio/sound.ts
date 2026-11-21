@@ -7,11 +7,14 @@ export interface Voice { kind: 'woolback' | 'driftwing'; dist: number; pan: numb
 
 /** make: for tests, an OfflineAudioContext to render into */
 export function createSound(make?: () => BaseAudioContext) {
-  let ctx: any = null, master: GainNode, wet: GainNode;
+  let ctx: any = null, master: GainNode, wet: GainNode, surface: BiquadFilterNode;
+  let immersed = false;
   const start = () => {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     ctx = make ? make() : new AudioContext();
-    master = ctx.createGain(); master.gain.value = 0.7; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = 0.7;
+    surface = ctx.createBiquadFilter(); surface.type = 'lowpass'; surface.Q.value = .6;
+    surface.frequency.value = Math.min(20000,ctx.sampleRate*.47); master.connect(surface); surface.connect(ctx.destination);
     // a short feedback echo for open country: a hint of space without a reverb impulse
     const dl = ctx.createDelay(1); dl.delayTime.value = 0.23;
     const fb = ctx.createGain(); fb.gain.value = 0.28;
@@ -75,6 +78,16 @@ export function createSound(make?: () => BaseAudioContext) {
 
   return {
     start,
+    // These sources and their hillside echoes are in the air. Ease them together
+    // across the interface, with a little hysteresis for a bobbing listener.
+    listenerDepth(metres: number) {
+      if (!ctx) return;
+      const next = metres > (immersed ? .025 : .12);
+      if (next === immersed) return;
+      immersed = next;
+      surface.frequency.setTargetAtTime(next ? 530 : Math.min(20000,ctx.sampleRate*.47),ctx.currentTime,.07);
+      master.gain.setTargetAtTime(next ? .22 : .7,ctx.currentTime,.09);
+    },
     context: () => ctx as BaseAudioContext,
     get running() { return !!ctx && ctx.state === 'running'; },
     play(v: Voice) { if (!ctx || (!make && ctx.state !== 'running')) return; (v.kind === 'woolback' ? woolback : driftwing)(v); },

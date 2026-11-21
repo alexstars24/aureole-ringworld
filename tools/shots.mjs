@@ -3,20 +3,22 @@
 import { chromium } from 'playwright-core';
 import sharp from 'sharp';
 import fs from 'fs';
+import { pathToFileURL } from 'node:url';
+import path from 'node:path';
 import { VANTAGES } from './vantages.mjs';
 const args = Object.fromEntries(process.argv.slice(4).map(a => a.split('=')));
 const which = process.argv[2] || 'v2';
 const out = process.argv[3] || `captures/${which}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '')}`;
 const W = +(args.w || 1280), H = +(args.h || 800);
 const only = args.only ? args.only.split(',') : null;
-const url = 'http://localhost:5173/?manual';
+const url = new URL(args.build ? pathToFileURL(path.resolve(args.build)) : 'http://localhost:5173/'); url.searchParams.set('manual','');
 fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: W, height: H } });
 const logs = [];
 p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') logs.push(m.type() + ': ' + m.text().slice(0, 800)); });
 p.on('pageerror', e => logs.push('PAGEERROR ' + e.message));
-await p.goto(url);
+await p.goto(url.href);
 await p.waitForFunction('window.__dbg && (window.__dbg.ready === undefined || window.__dbg.ready)', null, { timeout: 60000 });
 if (!args.ui) await p.addStyleTag({ content: '#title,#keys,#hud,#markers,#help,#codex,.ui{display:none!important}' });
 const files = [];
@@ -26,6 +28,15 @@ for (const v of VANTAGES) {
   const r = await p.evaluate(`(async () => { ${v.code}; const dd = __dbg;
     if (dd.renderFull) { const x = dd.renderFull(10); return x; }
     return await dd.renderShot(); })()`).catch(e => 'EVAL ERR ' + e.message);
+  if (typeof r === 'string' && r.startsWith('EVAL ERR')) throw Error(r);
+  if(args.meshes) { // A single staged frame: geometry counts, not a timing benchmark.
+    const sample = await p.evaluate(()=>{ let waterTiles=0,waterTris=0,rocks=0,zeroSized=0;
+      __dbgRS.scene.traverse(o=>{const g=o.geometry;if(!g?.isInstancedBufferGeometry) return;
+        if(g.attributes.tile && o.material.transparent){waterTiles=g.instanceCount;waterTris=waterTiles*g.index.count/3;}
+        const a=g.attributes.ri;if(a) { rocks+=g.instanceCount;for(let i=0;i<g.instanceCount;i++)if(!(a.getW(i)>0))zeroSized++; }
+      });return {waterTiles,waterTris,rocks,zeroSized};});
+    console.log(v.name,JSON.stringify(sample)); if(args.meshes==='check' && sample.zeroSized)throw Error('Collapsed rock instance');
+  }
   const f = `${out}/${v.name}.png`;
   await p.screenshot({ path: f });
   files.push([v.name, f]);

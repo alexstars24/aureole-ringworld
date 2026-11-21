@@ -24,6 +24,7 @@ import { regionAt } from '../ring/regions.ts';
 import { fbm, hash as ihash } from '../ring/noise.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { COMMON, SKY, ATMO } from './skyWgsl.ts';
+import { patchBounds } from '../ring/tile-bounds.ts';
 import { shoreField } from '../ring/shore.ts';
 import { createFalls } from './falls.ts';
 import { buildPlaces, createEmbers, type Solid } from './places.ts';
@@ -267,7 +268,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const nb = smoothstep(0.35, 0.75, texture(noiseTex, vec2(s, z).mul(0.0021)).level(float(0)).r);
     const width = mix(mix(float(-1.5), float(6.5), nb), mix(float(5.0), float(16.0), nb), sea).mul(float(1).sub(flowWet.mul(0.8)));
     const gentle = smoothstep(0.42, 0.2, slope);
-    const beach = smoothstep(width, width.mul(0.45), d).mul(smoothstep(1.7, 0.6, above)).mul(gentle).mul(step(0.0, width));
+    const safeWidth = max(width, 0.01);
+    const beach = float(1).sub(smoothstep(safeWidth.mul(0.45), safeWidth, d)).mul(smoothstep(1.7, 0.6, above)).mul(gentle).mul(smoothstep(0.0, 0.2, width));
     const bank = smoothstep(3.5, 0.8, d).mul(smoothstep(1.0, 0.15, above)).mul(gentle.mul(0.6).add(0.4)).mul(float(1).sub(beach));
     const wetBand = smoothstep(0.45, 0.04, above).mul(smoothstep(5.0, 0.0, d));
     return { d, above, beach, bank, wetBand, sea };
@@ -317,7 +319,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // ---- terrain ----
   const tileData = new Float32Array(MAX_TILES * 4);
   const tileAttr = new THREE.InstancedBufferAttribute(tileData, 4); tileAttr.setUsage(THREE.DynamicDrawUsage);
-  const makeTileGeom = () => {
+  const makeTileGeom = (skirts = true) => {
     const V = GRID + 1, gp: number[] = [], idx: number[] = [];
     for (let y = 0; y < V; y++) for (let x = 0; x < V; x++) gp.push(x / GRID, y / GRID, 0);
     for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) { const a = y * V + x; idx.push(a, a + V, a + 1, a + 1, a + V, a + V + 1); }
@@ -329,7 +331,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         if (flip) idx.push(a, b, base + i, b, base + i + 1, base + i); else idx.push(a, base + i, b, b, base + i, base + i + 1);
       }
     };
-    edge(i => [i, 0], true); edge(i => [i, GRID], false); edge(i => [0, i], false); edge(i => [GRID, i], true);
+    if (skirts) { edge(i => [i, 0], true); edge(i => [i, GRID], false); edge(i => [0, i], false); edge(i => [GRID, i], true); }
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(gp.length), 3));
     g.setAttribute('gp', new THREE.Float32BufferAttribute(gp, 3));
@@ -497,8 +499,12 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       If(SH.bank.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.085, 0.07, 0.05).mul(detail(col1(L.dry, pN, dq, 3.0), 1.2)), SH.bank.mul(0.85))); });
       // the bed under shallow water: silt, and light lost with depth (red first)
       If(depthBed.greaterThan(ON), () => {
-        alb.assign(mix(alb, vec3(0.16, 0.15, 0.11).mul(detail(col1(L.sand, pN, dq, 3.0), 0.8)), smoothstep(0.0, 0.8, depthBed).mul(0.7)));
-        alb.assign(alb.mul(exp(depthBed.mul(vec3(-0.45, -0.2, -0.14)))));
+        // Fine silt settles in sheltered hollows; coarse shingle shows on sloping or scoured beds.
+        const scour = smoothstep(0.15, 0.65, slope.add(wet.mul(0.38)).add(n2.mul(0.14)));
+        const silt = vec3(0.21, 0.18, 0.115).mul(detailG(col1(L.sand, pN, dq, 2.8), 0.9));
+        const shingle = vec3(0.15, 0.145, 0.117).mul(detailG(col1(L.gravel, pN, dq, 1.8), 1.3));
+        alb.assign(mix(alb, mix(silt, shingle, scour), smoothstep(0.0, 0.8, depthBed)));
+        alb.assign(alb.mul(exp(min(depthBed, 24).mul(vec3(-0.13, -0.069, -0.045)))));
       });
       // the wet band at the waterline: darker
       alb.assign(alb.mul(float(1).sub(SH.wetBand.mul(0.42))));
@@ -853,7 +859,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   }
 
   // ---- water: same tiles, displaced to the water surface ----
-  const wGeom = makeTileGeom();
+  const wGeom = makeTileGeom(false); // water never displaced the skirt duplicates: their triangles had zero area
   // water is drawn only on tiles that hold some: a 30 m map of cells with water in or next to
   // them, as a summed-area table so any tile is answered with four lookups
   const wTileData = new Float32Array(MAX_TILES * 4);
@@ -861,12 +867,14 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   wGeom.setAttribute('tile', wTileAttr);
   const WC = 30, WCX = CIRC / WC, WCZ = Math.ceil(2 * HW / WC);   // 1000 x 100 cells (must divide the ring)
   const wetSAT = new Int32Array((WCX + 1) * (WCZ + 1));
+  const floors = new Float32Array(WCX * WCZ).fill(Infinity), tops = new Float32Array(WCX * WCZ).fill(-Infinity);
   {
     const wet = new Uint8Array(WCX * WCZ);
     for (let y = 0; y < NZ; y++) for (let x = 0; x < NX; x++) {
       const i = y * NX + x;
+      const cx = Math.floor(x * DX / WC), cy = Math.floor(y * DX / WC), cell = cy * WCX + cx;
+      floors[cell] = Math.min(floors[cell], world.water[i]); tops[cell] = Math.max(tops[cell], world.water[i]);
       if (world.water[i] > world.height[i] - 1.5) {
-        const cx = Math.floor(x * DX / WC), cy = Math.floor(y * DX / WC);
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = cy + dy; if (yy >= 0 && yy < WCZ) wet[yy * WCX + (cx + dx + WCX) % WCX] = 1; }
       }
     }
@@ -879,6 +887,26 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const W = WCX + 1;
     return wetSAT[y1 * W + x1] - wetSAT[y0 * W + x1] - wetSAT[y1 * W + x0] + wetSAT[y0 * W + x0] > 0;
   };
+  // Cache bounds per quadtree patch, padding by one coarse cell for bilinear texture samples.
+  // Only water is culled against the eye: terrain off screen still casts shadows.
+  const wetBounds = new Map<number, THREE.Sphere | null>();
+  const waterBound = (s: number, z: number, size: number) => {
+    const subdivisions = ROOT/size, depth = Math.round(Math.log2(subdivisions));
+    const key = (Math.round(s/size)*subdivisions + Math.round((z+HW)/size))*16 + depth;
+    const cached = wetBounds.get(key); if (cached !== undefined) return cached;
+    let sphere: THREE.Sphere | null = null;
+    if (tileHasWater(s,z,size)) {
+      let lo = Infinity, hi = -Infinity;
+      for (let y=Math.max(0,Math.floor((z+HW)/WC)-1); y<=Math.min(WCZ-1,Math.floor((z+HW+size)/WC)+1); y++)
+        for (let x=Math.floor(s/WC)-1; x<=Math.floor((s+size)/WC)+1; x++) {
+          const i=y*WCX+(x+WCX)%WCX; lo=Math.min(lo,floors[i]); hi=Math.max(hi,tops[i]);
+        }
+      const b = patchBounds(s,z,size,lo,hi);
+      sphere = new THREE.Sphere(new THREE.Vector3(...b.centre), b.radius);
+    }
+    wetBounds.set(key,sphere); return sphere;
+  };
+  const waterFrustum = new THREE.Frustum(), clipMatrix = new THREE.Matrix4();
   const waterMat = new THREE.MeshStandardNodeMaterial();
   {
     const wV = texture(wTex, stripUV(sV, zV)).level(float(0)).r;
@@ -934,7 +962,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     waterMat.roughnessNode = mix(float(0.13), float(0.3), smoothstep(80.0, 1500.0, length(positionWorld.sub(cameraPosition)))); waterMat.metalnessNode = float(0);   // a softer sun glint
     // reflection of the sky (and the arch, through its air) with Fresnel
     const vdir = normalize(positionWorld.sub(cameraPosition));
-    const cosv = max(dot(nW, vdir.negate()), 0.02);
+    const face = dot(nW, vdir.negate()), cosv = abs(face).clamp(0.02, 1);
     const fres = float(0.02).add(pow(float(1).sub(cosv), 5).mul(0.98));
     const day = shadowFn({ P: bend(s, vW.y.add(1), z), L: uSun });
     const skyRefl = skyCheapFn({ dir: reflectVector, sun: uSun, sunE: uSunE }).add(vec3(0.22, 0.32, 0.42).mul(uSunE).mul(day.mul(0.022).add(0.003)));   // (the lit arch and its air; space itself is dark)
@@ -946,7 +974,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // where a river drops over a cliff the height map stands its surface up into a sheet hanging
     // off the rock; the fall is drawn by falls.ts instead, so a steep surface is not drawn here
     const level = smoothstep(0.35, 0.6, upDot);
-    waterMat.opacityNode = mix(max(max(float(1).sub(exp(depth.mul(-1.1))).mul(0.95), fres.mul(1.3)), foam), chute, steepW).clamp(0.0, 0.97).mul(level);
+    const topOpacity = mix(max(max(float(1).sub(exp(depth.mul(-1.1))).mul(0.95), fres.mul(1.3)), foam), chute, steepW).clamp(0.0, 0.97).mul(level);
+    // From below, bottom depth no longer measures the optical path. Leave the overhead
+    // window clear and close it at grazing incidence, where the underside reflects.
+    const underside = max(foam, mix(float(0.84), float(0.045), smoothstep(0.62, 0.76, cosv))).mul(level);
+    waterMat.opacityNode = select(face.lessThan(0), underside, topOpacity);
   }
   const water = new THREE.Mesh(wGeom, waterMat);
   createFalls(scene, world, { bend, frame, uTime });
@@ -1064,8 +1096,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     }
     return false;
   };
-  const trees = createTrees(scene, world, forest, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && !nearAnchor(anchors, ts, tz) && !nearBellcap(ts, tz), { bend, frame, shadowFn, uSun, uSunE, uTime, layers: { near: NEAR_CASTER, far: MID_CASTER } });
-  const rocks = createRocks(scene, world, { color: gC, means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && !nearAnchor(anchors, ts, tz), { bend, frame, shadowFn, uSun, uSunE, layer: MID_CASTER });
+  const trees = createTrees(scene, world, forest, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && !nearAnchor(anchors, ts, tz) && !nearBellcap(ts, tz), { bend, frame, shadowFn, uSun, uSunE, uTime, uCamS, layers: { near: NEAR_CASTER, far: MID_CASTER } });
+  const rocks = createRocks(scene, world, { color: gC, means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && !nearAnchor(anchors, ts, tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, layer: MID_CASTER });
   const residents = createResidents(scene, villages, (ts, tz) => sampleField(world.height, ts, tz) + detailAt(ts, tz), { bend, frame, shadowFn, uSun, uSunE, layer: NEAR_CASTER });
   const groundAt = (ts: number, tz: number) => sampleField(world.height, ts, tz) + detailAt(ts, tz);
   const fauna = createFauna(scene, world, fSampler, groundAt, (ts, tz) => villageAllows(villages, ts, tz, 'rock', 0.99) && !nearAnchor(anchors, ts, tz, 40), anchors, { bend, frame, shadowFn, uSun, uSunE, uTime, uPx, layer: NEAR_CASTER });
@@ -1098,12 +1130,25 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const jit = fract(sin(dot(screenUV, vec2(12.9898, 78.233))).mul(43758.5453));   // fixed per pixel: per-frame noise shimmered
     const a = atmoFn({ ro: uCamPos, rd, tmax, sun: uSun, sunE: uSunE, jit });
     const above = col.rgb.mul(a.w).add(a.xyz);
-    // under water: light is absorbed (red first) and scattered into a blue-green haze; it dims with depth
-    const tw = min(tmax, float(400));
-    const absorb = exp(vec3(0.42, 0.11, 0.07).mul(tw).negate().mul(0.25));
-    const haze = vec3(0.012, 0.05, 0.055).mul(uSunE).mul(uUnderLight).mul(exp(uUnderDepth.mul(-0.06)));
-    const below = col.rgb.mul(absorb).add(haze.mul(float(1).sub(exp(tw.mul(-0.045)))));
-    return vec4(mix(above, below, uUnder), 1);
+    const result = above.toVar();
+    If(uUnder.greaterThan(0), () => {
+      // under water: light is absorbed (red first) and scattered into a blue-green haze; it dims with depth
+      const localUp = normalize(vec3(uCamPos.x.negate(), uCamPos.y.negate(), 0));
+      const towardsAir = dot(rd, localUp);
+      const exitDist = uUnderDepth.div(max(.001, towardsAir));
+      const tw = min(min(tmax, 400), select(towardsAir.greaterThan(.001), exitDist, float(400)));
+      const absorb = exp(vec3(0.42, 0.11, 0.07).mul(tw).negate().mul(0.25));
+      const haze = vec3(0.011, 0.036, 0.034).mul(uSunE).mul(uUnderLight).mul(exp(uUnderDepth.mul(-0.06)));
+      // At a grazing exit the real interface would reflect the bed, not transmit
+      // mountains. Approximate the unresolved return with local water light, leaving
+      // nearby swimmers and rocks in front of the interface untouched.
+      const meetsAir = smoothstep(.01,.12,towardsAir).mul(smoothstep(-.15,.15,tmax.sub(exitDist)));
+      const window = smoothstep(.60,.77,towardsAir);
+      const source = mix(above,haze,meetsAir.mul(float(1).sub(window)).mul(.92));
+      const below = source.mul(absorb).add(haze.mul(float(1).sub(exp(tw.mul(-0.045)))));
+      result.assign(mix(above, below, uUnder));
+    });
+    return vec4(result, 1);
   })();
   const bl = bloom(composite, 0.07, 0.3, 3.2);
   // tone map and encode here, then anti-alias the final image (thin edges crawled when moving)
@@ -1114,8 +1159,15 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // ---- level of detail: quadtree over the strip, distances measured on the bent ring ----
   const camW = new THREE.Vector3();
   const sel: number[][] = [];
+  const previousEye = new THREE.Vector3(Infinity, Infinity, Infinity);
+  const previousClip = new THREE.Matrix4();
   const selectTiles = () => {
     camera.getWorldPosition(camW);
+    clipMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    // A stationary view (reading, surveying, pausing) need not traverse/sort/re-upload
+    // the same terrain and water every animation frame. A turn or zoom invalidates the view.
+    if (camW.equals(previousEye) && clipMatrix.equals(previousClip)) return tGeom.instanceCount;
+    previousEye.copy(camW); previousClip.copy(clipMatrix);
     sel.length = 0;
     const visit = (s0: number, z0: number, size: number) => {
       const sc = s0 + size / 2, zc = z0 + size / 2, th = sc / R;
@@ -1135,7 +1187,12 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     tileAttr.needsUpdate = true; tileAttr.clearUpdateRanges(); tileAttr.addUpdateRange(0, n * 4);
     tGeom.instanceCount = n;
     let nw = 0;
-    for (let i = 0; i < n; i++) if (tileHasWater(sel[i][0], sel[i][1], sel[i][2])) { wTileData.set(tileData.subarray(i * 4, i * 4 + 4), nw * 4); nw++; }
+    waterFrustum.setFromProjectionMatrix(clipMatrix, camera.coordinateSystem, camera.reversedDepth);
+    for (let i = 0; i < n; i++) {
+      const [s,z,size] = sel[i], b = waterBound(s,z,size);
+      if (!b || !waterFrustum.intersectsSphere(b)) continue;
+      wTileData[nw*4]=s; wTileData[nw*4+1]=z; wTileData[nw*4+2]=size; nw++;
+    }
     wTileAttr.needsUpdate = true; wTileAttr.clearUpdateRanges(); wTileAttr.addUpdateRange(0, nw * 4);
     wGeom.instanceCount = nw;
     return n;
@@ -1160,7 +1217,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         const thc = Math.atan2(camW.x, -camW.y), sc2 = ((thc * R) % CIRC + CIRC) % CIRC, hc = R - Math.hypot(camW.x, camW.y);
         const wl = sampleField(world.water, sc2, camW.z), gl = sampleField(world.height, sc2, camW.z);
         const under = wl > gl + 0.05 && hc < wl;
-        uUnder.value = under ? 1 : 0; uUnderDepth.value = under ? wl - hc : 0;
+        uUnder.value = under ? THREE.MathUtils.smoothstep(wl - hc, 0, 0.14) : 0; uUnderDepth.value = under ? wl - hc : 0;
         const P = [camW.x, camW.y, camW.z], Ls = sunDir(phi);
         uUnderLight.value = 0.15 + 0.85 * sunLit(P, Ls);
       }

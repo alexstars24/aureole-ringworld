@@ -150,7 +150,22 @@ function tradeWall(B: Builder, kind: string, fl: number, back: number, wallC: nu
     }
   } else {
     B.box(-1.07,1.07,fl+2.12,fl+2.20,back,back+.11,wood,JOINERY);
-    for(let k=0;k<3;k++) {
+    // Beyond pole depth, the boat crew lowers a marked line and plummet instead.
+    // Hang it off the third peg, with a loose end whose bindings can be read at arm's length.
+    if(kind==='lake') {
+      const rope=[.55,.405,.235], x=.61;
+      B.box(x-.04,x+.04,fl+2.18,fl+2.29,back+.06,back+.22,wood,JOINERY);
+      for(let j=0;j<3;j++) {
+        const at=(i:number)=>{const a=i*Math.PI/8; return [x+(.145+j*.029)*Math.sin(a)*(1.0-.28*Math.cos(a))+j*.012,
+          2.24-(.34+j*.031)*(1-Math.cos(a))];};
+        for(let i=0;i<16;i++){const a=at(i),b=at(i+1);line(a[0],a[1],b[0],b[1],.031,.23+j*.006,rope);}
+      }
+      line(x+.17,1.80,x+.24,1.46,.028,.254,rope); line(x+.24,1.46,x+.24,1.22,.028,.254,rope);
+      for(let j=0;j<2;j++) line(x+.22,1.39+j*.06,x+.26,1.39+j*.06,.024,.26,red);
+      panel([[x+.24,1.24],[x+.32,1.12],[x+.285,1.00],[x+.19,1.02],[x+.16,1.12]],.255,ink);
+      panel([[x+.24,1.24],[x+.32,1.12],[x+.285,1.00],[x+.24,1.11]],.258,[.26,.26,.22]);
+    }
+    for(let k=0;k<(kind==='lake'?2:3);k++) {
       const u=-.69+k*.66, lean=(k-1)*.072;
       line(u+lean,1.26,u,2.59,.041,.15,wood);
       if(kind==='coast') { // tapered oar blades, wider at the tip than the throat
@@ -266,6 +281,12 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
       B.quad([[spine,fl+.952,shelf-.19],[edge,fl+.979,shelf-.19],[edge,fl+.979,shelf+.19],[spine,fl+.952,shelf+.19]],
         [[0,0],[.38,0],[.38,.38],[0,.38]],[0,1,0],linen,STONE);
     }
+    // Short ruled entries follow the pitch of each leaf: a ledger rather than a blank block.
+    for(const side of [-1,1]) for(let i=0;i<5;i++) {
+      const x1=.053, x2=.20+.048*((2*i+(side+1))%3), z0=shelf-.142+i*.059;
+      const point=(t:number,z:number)=>[-.065+side*t,fl+.955+t*.027/.38,z];
+      B.quad([point(x1,z0),point(x2,z0),point(x2,z0+.010),point(x1,z0+.010)],[[0,0],[1,0],[1,1],[0,1]],[0,1,0],[.26,.22,.17],STONE);
+    }
     // Lantern foot and pierced cap surround a small light, rather than one luminous block.
     const brass=[.29,.19,.081];
     B.box(.84,1.08,fl+.92,fl+.97,shelf-.11,shelf+.11,brass,JOINERY);
@@ -275,7 +296,12 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     const [ls,lz] = localToStrip(h.s,h.z,f,0.96,shelf);
     lights.push({s:ls,z:lz,y:fl+1.15,ns:0,nz:0,I:0.42,win:false});
     B.quad([[-x,top,-z],[x,top,-z],[x,top,z],[-x,top,z]],[[0,0],[w,0],[w,d],[0,d]],[0,-1,0],wood,WOOD);
-    for (const u of [-w/4,w/4]) B.box(u-0.07,u+0.07,top-0.12,top,-z,z,wood,WOOD);
+    for (const u of [-w/4,w/4]) {
+      B.box(u-.07,u+.07,top-.12,top,-z,z,wood,WOOD);
+      // The standard box omits its bottom; an exposed joist needs its soffit.
+      B.quad([[u-.07,top-.12,-z],[u+.07,top-.12,-z],[u+.07,top-.12,z],[u-.07,top-.12,z]],
+        [[0,0],[.14,0],[.14,d],[0,d]],[0,-1,0],wood,JOINERY);
+    }
   } else {
     wall(-w / 2, d / 2, w / 2, d / 2, [0, 0, 1], wallCode(FRONT), seedF);
     wall(w / 2, -d / 2, -w / 2, -d / 2, [0, 0, -1], wallCode(WALL), seedB);
@@ -322,7 +348,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     }
   }
   // chimney
-  if (rnd() < 0.75) { const cx = (rnd() < 0.5 ? -1 : 1) * w * 0.3, cz = -d * 0.18; B.box(cx - 0.35, cx + 0.35, top - 1, ridge + 0.7, cz - 0.35, cz + 0.35, stone, STONE); }
+  if (rnd() < 0.75) { const cx = (rnd() < 0.5 ? -1 : 1) * w * 0.3, cz = -d * 0.18; B.box(cx - 0.35, cx + 0.35, h.room ? top : top - 1, ridge + 0.7, cz - 0.35, cz + 0.35, stone, STONE); }
 }
 
 /** extra: more buildings in the same mesh and material (the places between the towns) */

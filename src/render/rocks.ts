@@ -2,7 +2,7 @@
 // broken ground, scree below cliffs, river banks, and now and then in a meadow.
 import * as THREE from 'three/webgpu';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { attribute, vec3, vec4, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, positionGeometry, normalGeometry, texture, int, pow, abs, dot, max } from 'three/tsl';
+import { attribute, vec2, vec3, length, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, positionGeometry, normalGeometry, texture, int, pow, abs, dot } from 'three/tsl';
 import { ambient } from './light.ts';
 import { CIRC, HW, DX, NX, NZ } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
@@ -13,7 +13,7 @@ import { L as GL } from './ground.ts';
 /** A stone about 1 unit across: a lumpy ball cut by a few planes into facets, flat underneath. */
 function stone(seed: number) {
   const r = mulberry(seed);
-  const g = mergeVertices(new THREE.IcosahedronGeometry(1, 3).deleteAttribute('normal').deleteAttribute('uv'));
+  const g = mergeVertices(new THREE.IcosahedronGeometry(1, 1).deleteAttribute('normal').deleteAttribute('uv'));
   const p = g.attributes.position;
   const planes: [number[], number][] = [];
   for (let k = 0; k < 7; k++) {
@@ -42,7 +42,7 @@ function stone(seed: number) {
 
 const MAXR = 6000, CELL = 5, RAD = 260;
 
-export interface RockCtx { bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; layer: number }
+export interface RockCtx { bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; uCamS: any; layer: number }
 
 export function createRocks(scene: THREE.Scene, world: WorldData, ground: { color: THREE.DataArrayTexture; means: number[][] }, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: RockCtx) {
   const kinds = [stone(3), stone(17), stone(29)].map((geo, kind) => {
@@ -54,7 +54,9 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
     const ri = attribute('ri', 'vec4'), rj = attribute('rj', 'vec4');   // ri: s, z, h, size | rj: heading, squash, red, moss
     const p = positionGeometry, n = normalGeometry, ca = cos(rj.x), sa = sin(rj.x);
     const lx = p.x, lz = p.z, ly = p.y.mul(rj.y);
-    const dS = ca.mul(lx).sub(sa.mul(lz)).mul(ri.w), dZ = sa.mul(lx).add(ca.mul(lz)).mul(ri.w), dH = ly.mul(ri.w);
+    const ds = ri.x.sub(C.uCamS.x).abs(), d = length(vec2(ds.min(float(CIRC).sub(ds)), ri.y.sub(C.uCamS.y)));
+    const scale = ri.w.mul(float(1).sub(smoothstep(172,220,d))); // reserve the 40 m population refresh band
+    const dS = ca.mul(lx).sub(sa.mul(lz)).mul(scale), dZ = sa.mul(lx).add(ca.mul(lz)).mul(scale), dH = ly.mul(scale);
     m.positionNode = C.bend(ri.x.add(dS), ri.z.add(dH), ri.y.add(dZ));
     (m as any).receivedShadowPositionNode = varying(C.bend(ri.x.add(dS), ri.z.add(dH), ri.y.add(dZ)), 'vWorldRk' + kind);
     const fr = C.frame(ri.x);
@@ -78,7 +80,6 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
     const day = varying(C.shadowFn({ P: C.bend(ri.x, ri.z.add(2), ri.y), L: C.uSun }), 'vDayRk' + kind);
     const up = dot(nW, fr.up).mul(0.5).add(0.5);
     m.emissiveNode = col.mul(ambient(day, up, C.uSunE));
-    void vec4; void max;
     const mesh = new THREE.Mesh(geo, m);
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
     mesh.layers.set(C.layer);
@@ -86,13 +87,13 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
     return { geo, inst, inst2, a1, a2, n: 0 };
   });
 
-  let lastS = 1e9, lastZ = 1e9;
+  let lastS = NaN, lastZ = NaN;
   const H = world.height;
   const slopeAt = (s: number, z: number) => Math.hypot((sampleField(H, s + DX, z) - sampleField(H, s - DX, z)) / (2 * DX), (sampleField(H, s, z + DX) - sampleField(H, s, z - DX)) / (2 * DX));
   return {
     update(camS: number, camZ: number) {
       let ds = Math.abs(camS - lastS); ds = Math.min(ds, CIRC - ds);
-      if (ds < 40 && Math.abs(camZ - lastZ) < 40) return;
+      if (Math.hypot(ds, camZ-lastZ) < 40) return;
       lastS = camS; lastZ = camZ;
       for (const k of kinds) k.n = 0;
       const NC = CIRC / CELL;
@@ -105,26 +106,28 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
         let dS = Math.abs(s - camS); dS = Math.min(dS, CIRC - dS);
         const d = Math.hypot(dS, z - camZ); if (d > RAD) continue;
         const h = sampleField(H, s, z), wl = sampleField(world.water, s, z);
-        if (wl > h - 0.2) continue;
+        const depth = wl - h;
+        if (depth > 12) continue; // silt dominates beyond the littoral shelf
         const sl = slopeAt(s, z), R = regionAt(s);
         const flow = world.flow[Math.min(NZ - 1, Math.floor((z + HW) / DX)) * NX + Math.floor(s / DX) % NX] / 12;
         // where stones lie: broken steep ground, the foot of cliffs (scree), stream banks, and
         // a thin scatter in clusters elsewhere
         const cluster = Math.max(0, fbm(s, z, 60, 2, 711) + 0.2);
         const steep = Math.min(1, Math.max(0, (sl - 0.35) / 0.5));
-        const scree = Math.min(1, Math.max(0, (slopeAt(s, z + 12) + slopeAt(s, z - 12) + slopeAt(s + 12, z) + slopeAt(s - 12, z) - 2.4) / 1.5)) * (sl < 0.9 ? 1 : 0.3);
+        const scree = depth > -.2 ? 0 : Math.min(1, Math.max(0, (slopeAt(s, z + 12) + slopeAt(s, z - 12) + slopeAt(s + 12, z) + slopeAt(s - 12, z) - 2.4) / 1.5)) * (sl < 0.9 ? 1 : 0.3);
         const bank = flow > 7 && h - wl < 3 ? 0.35 : 0;
-        const p = Math.min(0.9, 0.75 * steep + 0.8 * scree + bank + 0.07 * cluster + 0.25 * R.terrace * steep);
+        const p = depth > -.2 ? Math.min(.32, .035 + .16*cluster + .12*steep) : Math.min(0.9, 0.75 * steep + 0.8 * scree + bank + 0.07 * cluster + 0.25 * R.terrace * steep);
         if ((h2 & 0xFFFF) / 65536 > p) continue;
         if (!allow(s, z, (h3 >>> 12) / 1048576)) continue;
         const r4 = ((h2 >>> 16) & 0xFFFF) / 65536, r5 = (h3 & 0xFFFF) / 65536;
-        const big = r4 > 0.93;
-        const size = (big ? 2.5 + 3 * r5 : 0.35 + 1.4 * r5 * r5) * (scree > 0.3 ? 0.8 : 1) * (1 + steep * 0.8);
+        const big = r4 > 0.93 && sl > 0.48; // keep the walkable floor free of person-sized decorative boulders
+        const size = depth > -.2 ? .18 + 1.12*r5*r5 : (big ? 2.5 + 3 * r5 : 0.35 + 1.4 * r5 * r5) * (scree > 0.3 ? 0.8 : 1) * (1 + steep * 0.8);
         const K = kinds[h3 % 3]; if (K.n >= MAXR) continue;
         const o = K.n * 4;
-        K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = h + detailAt(s, z) - size * (0.22 + 0.5 * Math.min(1.2, sl));   // on a slope the downhill side would hang in the air K.inst[o + 3] = size;
+        K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = h + detailAt(s, z) - size * (0.22 + 0.5 * Math.min(1.2, sl));   // on a slope the downhill side would hang in the air
+        K.inst[o + 3] = size;
         const wet = Math.min(1, Math.max(0, (flow - 4) / 6)) * 0.5 + forest(s, z) * 0.6 + (R.name === 'Old Forest' || R.name === 'Wetland' ? 0.3 : 0);
-        K.inst2[o] = r4 * 40; K.inst2[o + 1] = 0.6 + 0.5 * ((h3 >>> 16) & 0xFF) / 255; K.inst2[o + 2] = Math.min(1, Math.max(R.arid * 1.2 - 0.2, R.terrace)); K.inst2[o + 3] = Math.min(1, wet) * (1 - R.arid);
+        K.inst2[o] = r4 * 40; K.inst2[o + 1] = (depth > -.2 ? .41 : .6) + 0.5 * ((h3 >>> 16) & 0xFF) / 255; K.inst2[o + 2] = Math.min(1, Math.max(R.arid * 1.2 - 0.2, R.terrace)); K.inst2[o + 3] = Math.min(1, wet) * (1 - R.arid);
         K.n++;
       }
       for (const k of kinds) {

@@ -1,6 +1,6 @@
 # The world of the ring
 
-Working setting, revised 2026-11-18. The final design discussion lists alternatives, not settled places. Written to be changed: the owner decides what stays. Direction from the owner: a forgotten place; the people know they live on a ring but have lost the builders' craft and do not know why they are here, or whether their ancestors built it; every town has its own culture; the player is an outsider who knows no more than they do; townsfolk are not hostile; combat is against wild creatures.
+Working setting, revised 2026-11-21. The final design discussion lists alternatives, not settled places. Written to be changed: the owner decides what stays. Direction from the owner: a forgotten place; the people know they live on a ring but have lost the builders' craft and do not know why they are here, or whether their ancestors built it; every town has its own culture; the player is an outsider who knows no more than they do; townsfolk are not hostile; combat is against wild creatures.
 
 ## Shared glossary for Chinese discussion
 
@@ -15,6 +15,7 @@ In Chinese conversation, use English（中文） every time a lore term appears,
 | the Veil | 天幕 | The field that keeps air inside the ring |
 | Wending | 渠镇 | The canal keepers’ town |
 | Water Ledger | 水尺房 | Wending’s public room for gauge readings and river profiles |
+| Sounding Room | 测深室 | Mirrormere’s public workroom for measuring the lake bed |
 | Mirrormere | 镜湖镇 | The lake town that observes the Over |
 | the Pillars | 四柱 | The four freestanding teleport towers |
 | Highlands | 高地 | Alpine headwaters and the highest summit |
@@ -55,7 +56,11 @@ Travel round the Band and the banks change their use before the river changes it
 
 Water has **two different records**. The longest head-to-outlet course is **26.36 km** from `(14046,−558)` in Highlands to `(28342,398)` in Wetland. It runs through Red Canyon, Lake District and Machine Quarter, in the other direction from the Longwater. It includes lake passages and gaps at cascades. Do not attach this number to the Longwater or claim a continuous swimming route. Grid distances count diagonal steps; channels start at the bake's 0.35 km² catchment threshold. Lakes use shared-edge cells classified as flooded basins, still wet after town grading and within 0.2 m of their neighbour's surface. Sea seeds and carved river banks are excluded from lake area.
 
-**Rooms on the green.** An ochre cloth with a pale hem marks a door a stranger may enter. The Ferry Room hangs oars; the Water Ledger keeps a water staff, a river section and an open ledger; the Wool Room and Dyers’ Room hang samples; the Sounding Room hangs sounding poles; the Gauge Room keeps a measuring board. A bench and a working table leave a clear central aisle. The sign is a shared custom, not a guild quest. Under-Bough and Reedmoor have different raised thresholds; their public rooms await a stilt or boardwalk pass.
+**Two measurements that look alike from the doorway.** At Wending the number on the water staff is a height against a fixed pier. At Mirrormere the boat crews measure *down* from a moving boat: a pole in the shallows, a weighted line where the pole cannot touch. The bindings can be counted with wet fingers in poor light. A lead that comes up with grit on it and one that sinks silently into silt go in separate columns: the same depth need not mean the same footing. The rig hangs where it can dry. These are tools people use here; the fittings are scenery, not a sounding minigame.
+
+**What someone can see across the sky.** From the fields outside Wending, the ground straight overhead is fifteen kilometres farther along the strip, but only about 9.55 km across the interior at sea level. Look a little across the width and the Lake District is overhead. Lake margins, a ridge catching the light, a broad dark stand of trees: these are plausible marks on a watcher’s sketch. A peg on a pier is not. Looking back later, the same ridge may be a silhouette. What makes two drawings comparable is the shape of the banks, not the colour of the water that day.
+
+**Rooms on the green.** An ochre cloth with a pale hem marks a door a stranger may enter. The Ferry Room hangs oars; the Water Ledger keeps a water staff, a river section and an open ledger; the Wool Room and Dyers’ Room hang samples; the Sounding Room hangs two marked poles and a coiled sounding line with a plummet; the Gauge Room keeps a measuring board. A bench and a working table leave a clear central aisle. The sign is a shared custom, not a guild quest. Under-Bough and Reedmoor have different raised thresholds; their public rooms await a stilt or boardwalk pass.
 
 ## The Eye
 
@@ -78,17 +83,15 @@ The black hole the Band circles. Its light is not its own: a disc of fire turns 
 
 The builders left no pictures of themselves. Their things are large, patient and quiet: the walls, the **standing machines** that break the surface here and there, the **sluices** that once moved water between the regions, the **light-wells** that run down into the floor, and the **Spindle anchors**. Four stand a quarter of the ring apart, each alone (people call them the Pillars: Peak, Field, Mere and Reed). Each rises in three dark blades banded with rings, the tallest some six hundred metres, never as high as the walls; above the tips a few rings and shards hang and turn by themselves, as if the tower had once gone higher. The gate on each plinth still works: step through one, come out at another. Nobody living knows how; everybody uses them.
 
-## Why things are going wrong (the player discovers this slowly)
+## What the keepers know
 
-The ring is not dying all at once; it is forgetting, like its people. Sluices have stuck, so some regions are drying and others flooding. Some glass panes have clouded, so a few districts get too little light. The standing machines wake for minutes at a time and then fall silent. The canal keepers at Wending have cut a notch in the same lock pier at each bad flood. Across the Band, Mirrormere has drawings of the dark patch spreading across those fields. A keeper can date a flood to the morning and still mistake its cause; a watcher can see where the darkness ends but cannot tell a fallow field from a drowned one. Lay the drawings beside the notches and two neighbours can learn something neither could see alone. The traveller brings no special knowledge to that conversation.
+At Wending the canal keepers mark high water against the same lock pier. Across the Band, Mirrormere keeps sketches of a dark patch on those fields. A keeper can date a flood to the morning and still mistake its cause; a watcher can trace the patch and still mistake fallow ground for drowned crops. Lay their records together and the flood is a better explanation for *some* drawings. Neither record tells anyone who built the sluice. A single town's flood is not a countdown for the whole Band.
 
-The player does not have to fix anything. But every machine they wake, every sluice they free, changes the land around it and the lives of the people there, and slowly tells them what the ring was for.
+Keep three things separate: what a traveller can see, what a resident infers, and what the simulation can change. A cloudy pane, a jammed sluice or a machine that occasionally wakes are possible local conditions. Water levels on this map are baked; there is no running tide, flood cycle or repair simulation. If a future sluice can be freed, give it an observable consequence on a particular bank. A repair need not reveal a piece of one universal answer.
 
 ## The player
 
-The Band is the whole playable world; the player chooses what to do in it. At a canal they might read old flood marks to learn what happened here, look for a dry crossing, or repair the sluice to change where the water goes. They can also just follow the bank to see what lies downstream. The mystery of their arrival gives them no obligation to solve it.
-
-A newcomer to the towns. They arrived through the Spindle, falling into the Band from the weightless middle, and remember nothing before the fall. They carry one builder-made object that responds to the machines. The towns find this curious, not threatening: strangers are rare but not unheard of, and every town has a story about the last one.
+A newcomer to the towns, with no privileged understanding of the builders. The Band is home. A traveller may follow the bank, look for a crossing, settle near a town or try to change how a place works. On an ordinary walk nothing demands that they become a keeper. At Hollowmark one account has a stranger falling from the Spindle carrying a builder's object; that is an unconfirmed story told in one town, not a compulsory biography or a key to flight. Stories and quests remain parked.
 
 ## Regions and their towns
 
@@ -96,13 +99,13 @@ Thirty kilometres, eight regions of about 3.75 km. Each region has one town and 
 
 | # | Region | Town | People and custom | Built from | Landmark |
 |---|---|---|---|---|---|
-| 1 | Harbour Coast | **Saltgate** | Ferrymen and net-makers on the bay. They count time by the tides that the Eye raises in the inland sea and are the only people who have sailed under the Over's shadow at night on purpose. Open, loud, curious about strangers. | Pale stone, timber piers, salt-white roofs | A drowned standing machine in the bay that hums at low tide |
+| 1 | Harbour Coast | **Saltgate** | Ferrymen and net-makers on the bay. They call the old high-water marks on the slipway the Eye’s tides and are the only people who have sailed under the Over's shadow at night on purpose. Open, loud, curious about strangers. | Pale stone, timber piers, salt-white roofs | A drowned standing machine in the bay that hums at low tide |
 | 2 | River Farmland | **Wending** | Canal keepers. The whole region is fields fed by builders' channels; the town's guild opens and shuts the old gates by hand and keeps the only working sluice. Practical, wary of change, generous. | Brick, thatch, waterwheels | The Great Sluice, half working |
 | 3 | Old Forest | **Under-Bough** | Foresters who live partly in the trees and believe the forest was the builders' first garden. They speak the old tongue at home. Quiet, polite, keep secrets. | Timber on stilts, rope bridges, moss roofs | A light-well swallowed by roots |
 | 4 | Highlands | **Cairnhold** | Herders of the high meadows and keepers of the Spindle anchor that stands on the snow peak. They are the only ones who climb toward the weightless sky, roped, to bring down what drifts there. Hardy, superstitious about heights. | Dry-stone, turf roofs, cairns | The Spindle anchor on the peak |
 | 5 | Red Canyon | **Ochre Steps** | Miners and glass-mender pilgrims cut into the canyon walls; they salvage builders' metal and trade it round the ring. They say the ring built itself. Blunt, honest, fond of dark humour. | Rooms carved into the cliffs, cloth awnings | A clouded glass section that turns the canyon red at noon |
 | 6 | Lake District | **Mirrormere** | Sky-watchers. The still lakes reflect the Over, and the town reads the far side in them: fires, floods, lights. They keep the longest records on the ring and argue about everything in them. Scholarly, welcoming to anyone with news. | Stilt houses on the water, towers of glass salvage | The Observatory island |
-| 7 | Machine Quarter | **Hollowmark** | Tinkerers living among the standing machines, half-afraid of them, half in love. They are the nearest anyone has come to understanding the builders' craft, and the first to notice the player's object. Eager, reckless. | Builders' panels reused as walls, lamps everywhere | The Waking Engine, a standing machine that stirs at dusk |
+| 7 | Machine Quarter | **Hollowmark** | Tinkerers living among the standing machines, half-afraid of them, half in love. They are the nearest anyone has come to understanding the builders' craft, and argue about which salvaged objects are tools. Eager, reckless. | Builders' panels reused as walls, lamps everywhere | The Waking Engine, a standing machine that stirs at dusk |
 | 8 | Wetland | **Reedmoor** | Reed-cutters and eel-fishers among the marshes where the sea meets the land. Mist-dwellers who distrust the clear sky; they believe the Eye watches and prefer cloud. Gentle, slow to trust. | Reed and mud, boats as houses | Sunken causeways of the builders, visible at low water |
 
 Between towns: **outposts** (abandoned builders' stations re-used by travellers, about every 700 m; each one a waypoint and shelter), **farmsteads** and **huts** near the towns, **shrines** where the old words are carved, **ruins**.

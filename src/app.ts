@@ -38,7 +38,7 @@ const heroes: Awaited<ReturnType<typeof createHero>>[] = [];
 let freeCam = /[?&]manual/.test(location.search);
 // third-person camera: orbit angles around the character, distance (wheel)
 const orbit = { yaw: 0, pitch: -0.18, dist: 5.2 };
-let jumpTap = false, flyTap = false;   // Preserve discrete actions even when press/release both fall between frames.
+let jumpTap = false, flyTap = false, downTap = false;   // Preserve discrete actions even when press/release both fall between frames.
 /** where "you" are: the character, or the free camera */
 const focus = () => freeCam || !player ? { s: cam.s, z: cam.z, h: cam.h } : player.st;
 const sound = createSound();
@@ -48,6 +48,8 @@ let voiceT = 0;
 function animalVoices(dt: number) {
   voiceT += dt; if (voiceT < 0.25 || !sound.running) return;
   const step = voiceT; voiceT = 0;
+  const water = sampleField(world.water,cam.s,cam.z);
+  sound.listenerDepth(water > RS.groundAt(cam.s,cam.z)+.05 ? water-cam.h : 0);
   const rs = Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
   const at = (s: number, z: number, h: number) => {
     let ds = s - cam.s; if (ds > CIRC / 2) ds -= CIRC; if (ds < -CIRC / 2) ds += CIRC;
@@ -158,9 +160,9 @@ function stepPlayer(dt: number) {
     moveX: (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0), moveY: (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0),
     camYaw: orbit.yaw, sprint: k('ShiftLeft') || k('ShiftRight'), walk: k('AltLeft') || k('AltRight'),
     jump: k('Space'), jumpPressed: playing && jumpTap, down: k('KeyC') || k('ControlLeft'),
-    toggleFly: playing && flyTap,
+    toggleFly: playing && flyTap, downPressed: playing && downTap,
   };
-  jumpTap = flyTap = false;
+  jumpTap = flyTap = downTap = false;
   const oldH = player.st.h;
   player.update(dt, inp);
   // A jump or thrust from the room meets the underside; a flyer above the roof is unaffected.
@@ -196,12 +198,14 @@ function stepPlayer(dt: number) {
       hitBox([-q.w/2,q.w/2,-0.35,0,-q.d/2,q.d/2],a,b,0.15));
     if (t<1) { d = Math.max(0.08,d*t-0.04); c = at(d); }
   }
+  // Water is an optical surface, not a wall against the swimmer's camera.
+  const cameraFloor = st.mode === 'swim' ? RS.groundAt : ground;
   const inside = (a: number, b: number, h: number) => { const q = collideHouses(a, b, 0.12, h, 0.12); return q[0] !== a || q[1] !== b; };
   for (let i = 0; i < 8; i++) {   // shorten the boom until the camera is above the ground and outside houses
-    if (c.h >= ground(c.s, c.z) + 0.35 && !inside(c.s, c.z, c.h)) break;
+    if (c.h >= cameraFloor(c.s, c.z) + 0.35 && !inside(c.s, c.z, c.h)) break;
     d *= 0.75; c = at(d);
   }
-  const gc = ground(c.s, c.z) + 0.35;
+  const gc = cameraFloor(c.s, c.z) + 0.35;
   if (c.h < gc) { c.h = gc; c.w = stripToWorld(c.s, gc, c.z); }
   follow = { pos: c.w, tgt: P, up: U };
   cam.s = c.s; cam.z = c.z; cam.h = c.h; cam.yaw = orbit.yaw; cam.pitch = orbit.pitch;
@@ -458,6 +462,7 @@ function input() {
     keys[e.code] = true;
     if (e.code === 'Space') { e.preventDefault(); jumpTap = !freeCam; }
     if (e.code === 'KeyV') flyTap = !freeCam;
+    if (e.code === 'KeyC' || e.code === 'ControlLeft') downTap = !freeCam;
     if (e.code === 'KeyT') { timeRate = timeRate === 1 ? 30 : (timeRate === 30 ? 0 : 1); toast(timeRate === 0 ? 'Time held' : 'Time ×' + timeRate); }
     if (e.code === 'KeyP') document.body.classList.toggle('nohud');
     if (e.code === 'KeyH') {
@@ -468,7 +473,7 @@ function input() {
     if (dm && document.body.classList.contains('playing')) { const v = VIEWS[(+dm[1] + 9) % 10]; v.go(); toast(dm[1] + ' · ' + v.name); }
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
-  addEventListener('blur', () => { jumpTap = flyTap = false; for (const k in keys) keys[k] = false; });
+  addEventListener('blur', () => { jumpTap = flyTap = downTap = false; for (const k in keys) keys[k] = false; });
   cv.addEventListener('click', () => { if (document.pointerLockElement !== cv) cv.requestPointerLock(); });
   addEventListener('mousemove', e => {
     if (document.pointerLockElement !== cv) return;

@@ -3,6 +3,14 @@ import * as THREE from 'three/webgpu';
 const clamp = THREE.MathUtils.clamp;
 export const settle = (rate: number, dt: number) => -Math.expm1(-rate * dt);
 export const cycle = (n: number) => n - Math.floor(n);
+// Separate entry/exit speeds so steering or easing against a slope cannot keep
+// restarting two half-faded actions at the same walk/run boundary.
+export function groundGait(previous: string, speed: number) {
+  if (speed < (previous === 'Idle' ? .32 : .22)) return 'Idle';
+  if (speed < (previous === 'Run' || previous === 'Sprint' ? 1.92 : 2.18)) return 'Walk';
+  if (speed < (previous === 'Sprint' ? 5.0 : 5.32)) return 'Run';
+  return 'Sprint';
+}
 // Phase of maximum left ankle reach, measured on the bundled clips (not a universal rig constant).
 const reach: Record<string, number> = { Walk: 0.20, Run: 0.275, Sprint: 0.275 };
 export function alignedPhase(from: string, to: string, phase: number) {
