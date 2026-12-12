@@ -1,5 +1,6 @@
 # Ringworld changelog
 
+- 2026-12-12 · Astra · Focused the proposal on finding routes, separated personal access from caravan passage and proposed a 24 km × 2.4 km ring. Design only.
 - 2026-12-12 · Astra · Reworked the game proposal around exploration, two journeys and their consequences. The playable 30 km ring is a reference; a modest reduction remains open. Design only.
 - 2026-12-12 · Astra · Consolidated the design discussion into one short game proposal in `docs/PLAN.md` for review before implementation.
 - 2026-12-12 · Astra · Compared two ways for players to recognise a myth through their own travels in `docs/WORLD.md`.

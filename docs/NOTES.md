@@ -2,6 +2,12 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-12-12 · Route finding and proposed map dimensions · Astra
+
+- `PLAN.md` now describes the current proposal directly. The owner wants distinct concepts and clear rules, without worked examples or comparisons. Finding a route is the core activity; movement enables it, and access for other travellers is a separate, persistent outcome.
+- The owner questioned the length of a 30 km circuit. I propose 24 km × 2.4 km, subject to review. Scaling the width with the circumference keeps the apparent width of the opposite strip at the sea-level centreline. The opposite ground is about 7.64 km away. Eight equal regions would average 3 km; at a steady 22 m/s that takes about 136 seconds. Check actual travel times, skyline proportions and roof visibility before settling the size.
+- Documentation only. `git diff --check` passed and `npm test` passed 34 checks in nine files on the existing game. No code, build or terrain changes. The proposed routes, pacing, sightlines and controller use remain untested.
+
 ## 2026-12-12 · Whole-game proposal and travel scale · Astra
 
 - The owner rejected my 4 km sketch and clarified that 30 km is a reference, with a modest reduction welcome if it improves play. At a constant 22 m/s, half a 27 km circuit saves 68 seconds over half of 30 km. Test a real stretch with landings before changing the scale. This is a comparison, not a measured journey.

@@ -1,60 +1,52 @@
-# Ringworld — whole-game proposal
-
-**Draft 02 · 12 December 2026 · For discussion.** The old browser game remains playable. Everything proposed below, including scale, is open for review.
+# Ringworld — game proposal
 
 ## 1. Game overview
 
-A third-person, single-player exploration adventure for desktop browsers. Stand on the shore and look up at a city straddling a red gorge high in the sky. Pick out the gap between its two halves. Travel halfway around the world and walk onto the bridge across that gap. Now the bay you left hangs overhead. From here, the scattered islands beyond the bay form a line you could never see from the shore.
+A third-person, single-player exploration adventure for desktop browsers. The player is a newcomer to an inhabited artificial ring. All eight regions form one continuous world and are open from the start.
 
-**Every place you reach gives you a new view of the world you can explore.** The player chooses where to go, learns how to get there and discovers ways through the country that change how others live in it.
+The central challenge is finding a way through unfamiliar country. The ring lets players study the layout of a distant region in the sky before travelling there. On the ground they discover which routes are passable and which can be opened to others.
 
-## 2. What the player does
+## 2. Core play
 
-Mark a destination directly on the landscape overhead. On approach, trade height for speed and reach, or land to explore an opening in a cliff, a settlement or a flooded ruin. Give the player climbing, swimming, diving and a folding sail early. The sail gains height in rising air and loses it in still air. Reading the land and choosing a good launch matter throughout the game.
+Players mark destinations directly on visible terrain, including the land overhead. The mark stays at the same location as the player travels. The map records discoveries and confirmed routes. Players decide how to connect them.
 
-At a raised mountain bridge, a skilled flyer can bank along the cliff to reach the far winding house. Someone who falls short can catch the gallery beneath the bridge and climb inside. Either can keep travelling alone. Lower the bridge for loaded animals, and carriers start crossing. On the next visit the whole deck is a runway over the gorge.
+A folding wing allows long flights. Launch height determines initial range, and rising air sustains the flight. Staying high preserves range and a broad view. Landing gives access to buildings, underground spaces and waterways. Players combine climbing, swimming and diving to reach entrances and operate local structures. They can avoid territorial animals by choosing their route and timing.
 
-Danger comes from exposed crossings, deep water and territorial animals. Observation, timing and an alternate route can get you through. Mastery means seeing opportunities you once missed. Avoid level gates, equipment grinding and compulsory fights.
+**Personal access and public passage have separate conditions.** The traveller can cross difficult terrain alone. A caravan needs a continuous route suitable for laden animals and carts. Residents resume travel along restored roads, and new connections within settlements stay open.
 
-## 3. The world and its size
+## 3. Setting and geography
 
-Take the inhabited inner surface, towering rim walls and moving shadows of Larry Niven's *Ringworld* as the starting point. The builders have vanished. Small kingdoms of stone, timber and woven cloth have grown over their seamless works. Beneath one monastery a window looks down onto stars.
+The world takes its inhabited inner surface, rim walls and moving shadow squares from Larry Niven's *Ringworld*. The builders have disappeared. Successive waves of settlers founded small kingdoms on the surviving structures. Each kingdom owes shelter to newcomers. Cities communicate across the ring by arranging pale cloth in large patterns across their roofs.
 
-The most public face of a city is its roof. Families spread pale cloth over whole hillside districts to signal across the sky. Close up, each strip carries the name of a family once given shelter. Every kingdom was founded by newcomers. Their present obligation to offer refuge shapes their buildings and the main adventure.
+The proposed ring is **24 km around and 2.4 km wide**. The coast and the royal city face one another, half a circuit apart. Each arc spans 12 km and crosses three intervening regions. Each of the eight regions has a main settlement: one royal city, two fortified towns and five smaller communities in total.
 
-Use the [playable 30 km × 3 km ring](../src/ring/const.ts) for the first travel test. At a steady 22 m/s, reducing the circumference to 27 km saves only 68 seconds over half a circuit. The [old build](DIRECTIONS.md#what-we-learned-by-playing-the-previous-version) concentrated all 18 additional places and 100 collectibles in one region. Distribute meaningful destinations first. If long stretches still feel empty, shorten the routes and consider a modest proportional reduction of the ring. Preserve the distant arch and the sense of a journey.
+## 4. Story and objectives
 
-## 4. The expedition
+The traveller arrives from outside the ring with a group of families. A coastal fort shelters them while the royal city offers permanent homes. A storm has cut both caravan roads. The main objective is to restore passage along either road and arrange the families' move.
 
-You and several families arrive from beyond the ring. The coastal fort offers temporary shelter. The great city across the sky has homes for new arrivals. A storm has broken both caravan roads. Travelling light, you can reach the city well before the families can. Your larger task is to find a route they can use.
+| Route | Intervening regions | Conditions for passage | Arrival |
+|---|---|---|---|
+| Mountain | Farmland, forest, highlands | Find a safe forest route for pack animals and reopen the gorge bridge. | The families settle in the upper city and open the hostel's rooftop launch. |
+| Lake | Wetlands, monastery uplands, lake district | Trace the submerged marsh road and restore the ferry for loaded carts. | The families settle in the lower city and open a stair through the cliff houses. |
 
-- **Mountain road.** Follow the river through farmland and old forest. Find a safe passage for pack animals, then cross the high gorge and lower its bridge. The challenge is reading wind and terrain. The families arrive on the upper street and bring the empty hostel court to life.
-- **Lake road.** Cross the marshes and monastery country. Trace a submerged causeway and explore a flooded landing to get a ferry running. The challenge is piecing together a route from evidence above and below water. Families settle near the lower well and open a stair through the cliff houses.
+Players may enter the city early, work on both roads and switch between them without losing progress. From the city, the player signals which open road the families should take. Their arrival concludes the main story. The other road and all unfinished regional objectives remain available.
 
-Enter the city at any time. Change roads without losing work. Once either road is open, climb the inhabited terraces and help the households send its signal. The coastal roofs answer. Meet the arrivals in the city without escorting carts for fifteen kilometres. The other road remains open to exploration after the ending.
+Each region also has an independent investigation. Together they trace the origins of the kingdoms, the purpose of the surviving structures and the migration of native animals. Evidence can be found in any order. The traveller and the player acquire the same information during play.
 
-## 5. Independent discoveries
+## 5. Progression and pace
 
-A coastal tale describes a *white tide* running uphill through a landlocked castle. Across the sky, gaps in the forest form a long curve. On foot, the curve becomes a trail of hoofprints running beneath the city's widest arch. Find a way around the orchard that blocks the trail and the migrating herds pass under the houses again.
+Players choose a direction from the outset and receive the wing within the first fifteen minutes. A continuous flight across one region should take two to three minutes. Ground objectives occupy most of the first journey, with a target of two to three hours for the main story.
 
-Players can discover the trail before hearing the tale. The traveller knows only what the player can learn. The same approach connects the ancient works, the origins of the kingdoms and the wilderness: give a player a question, enough physical evidence to investigate it, and something worth seeing or doing when they understand.
+Progress comes from mastering movement and opening shortcuts. Previously visited towers allow fast travel. No character level, combat victory or countdown restricts access to a region.
 
-## 6. Scope and pacing
+## 6. Visual and sound direction
 
-Plan for one great city, two small fortified towns and five smaller settlements across eight connected regions. Give each region one substantial adventure and shorter optional discoveries. Build the important crossings, interiors and landing sites by hand. Use generated terrain for the country between them.
+Natural lighting and broad areas of colour make the ring's curve and the moving boundary of daylight readable from ground level. Human settlements use timber, stone and cloth against the seamless surfaces of the ancient structure. The royal city occupies both walls of a gorge. Its bridges and terraced streets retain the same layout at a distance and on foot.
 
-Aim for a first guided journey of two to three hours. Give control immediately and offer the first flight and choice of direction within fifteen minutes. Alternate open travel with concentrated exploration on the ground. Slow down in the city to explore its streets before the final climb. Familiar routes can be skipped between visited towers. No timer pressures a player to leave an interesting place.
+Character animation follows the contact of hands and feet with the terrain and the transfer of weight to the wing. Wind and cloth sounds convey flight conditions. Footsteps and echoes communicate surface and enclosure. Original regional themes give way to environmental sound on long flights.
 
-## 7. Picture, sound and controls
+## 7. Interface and accessibility
 
-Use natural light and a painter's grouping of colour. Let the far city catch morning while the player is still in shade. Preserve its distinctive split silhouette down to the streets and bridges the player can walk. Build one convincing traveller whose feet, hands, clothing and sail carry through a run, a jump, flight and landing.
+Keep the normal travel view clear. An illustrated strip map folds to align opposite regions. Players can turn on guidance and visual cues for essential sounds. Automatic saves retain completed work, and failed attempts resume nearby.
 
-Wind, cloth tension, footfalls and echoes tell the player how movement and surroundings change. Give the travellers and their hosts separate original musical themes, heard together when the families arrive.
-
-The title overlooks the actual shore. A hand-illustrated strip map folds to compare opposite regions. Keep ordinary travel free of permanent panels. Support keyboard and mouse or an Xbox controller throughout, including menus and saves. Provide optional clues, visual alternatives to sound, nearby retries and automatic saves that keep completed work.
-
-## 8. What must be proven
-
-After approval, build one complete journey from a shore to a mountain crossing, with the city visible at its real distance. Can a new player pick a destination, enjoy the flight, recover from a missed landing and notice what changed on returning? Test the character in motion and the controls on a physical gamepad. Set the final travel distances from that experience before expanding to all eight regions.
-
-The old [terrain survey](concepts/field-atlas.jpg) and tools are useful foundations. Rebuild the character, settlements, interactions, art, sound and interface around the new experience. Stage changes at the places the player can see; a whole-world population or water simulation is outside the scope. The proposed pacing, sightlines and controller experience have not been playtested.
+Keyboard and mouse or an Xbox controller independently support all gameplay, settings, map functions and saves.

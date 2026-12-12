@@ -1,6 +1,6 @@
 # Ringworld
 
-**Design for review:** [Ringworld · Whole-game proposal](docs/PLAN.md). The single-player adventure takes the playable world as a reference. Final dimensions are open. The instructions below are for the earlier playable experiment.
+**Design for review:** [Ringworld · Game proposal](docs/PLAN.md). A single-player exploration adventure on a proposed 24 km × 2.4 km ring. The instructions below describe the playable build.
 
 ## Existing browser build
 
