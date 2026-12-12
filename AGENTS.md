@@ -6,7 +6,9 @@
 
 **Current task: agree on the whole game.** Revise `docs/PLAN.md` with the owner before implementation. Describe only the current proposal, in about 1,000–2,000 Chinese characters. Start with the game overview and core play; character motivation belongs in the story section. State player decisions, rules and consequences directly. Keep goals, means and results distinct. Omit examples, scene descriptions, comparisons with older versions and production details from the proposal. The owner wants Xbox controller support, distinctive visuals, considered sound and an interface suited to the game. Wait for confirmation of the plan before writing game code.
 
-**Scale is open.** The current proposal is 24 km × 2.4 km. The owner wants a substantial ring and has questioned the length of a 30 km circuit. Judge distance, sightlines and the quality of travel together. The dimensions, city, story, systems and timing in `docs/PLAN.md` are proposals, not approved features or tested results.
+**Review priorities.** Free exploration must be identifiable as a core activity. Name each distinct activity, the decisions it requires and what counts as success. Ground the world in its geography and scale: identify the landforms, settlements and livelihoods. The owner rejected rooftop signalling as disproportionate to local distances. Give character control, architecture, believable people, sound and smooth performance priority over the main plot. Present the audiovisual direction before that plot.
+
+**Design status.** The proposed 24 km × 2.4 km ring, its watershed, settlements, protagonist, challenges and story are open for review. These are design choices, not approved features or measured results. The playable map has different geography. Judge distance, sightlines and the quality of travel together.
 
 The protagonist should discover an unfamiliar world alongside the player. The owner favours an outsider. `docs/WORLD.md` collects earlier studies of kingdoms, wilderness, myths and refuge. When a discovery relies on a story or clue, check that players can learn it in play, regardless of which route they take.
 

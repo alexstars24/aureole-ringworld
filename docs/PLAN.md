@@ -2,51 +2,76 @@
 
 ## 1. Game overview
 
-A third-person, single-player exploration adventure for desktop browsers. The player is a newcomer to an inhabited artificial ring. All eight regions form one continuous world and are open from the start.
+A third-person, single-player exploration adventure for desktop browsers. Play a visiting surveyor, map a kingdom on the inner surface of an artificial ring and investigate why one valley is drying up as the other floods. All eight regions are open from the start.
 
-The central challenge is finding a way through unfamiliar country. The ring lets players study the layout of a distant region in the sky before travelling there. On the ground they discover which routes are passable and which can be opened to others.
+The opposite land hangs overhead. Study a whole valley from across the sky and mark a feature on the actual terrain. The mark stays on that spot as the player travels. The surveyor's chart shows the original watercourses and service tunnels. The player's map records what centuries of settlement and running water have made of them.
 
-## 2. Core play
+## 2. Core gameplay
 
-Players mark destinations directly on visible terrain, including the land overhead. The mark stays at the same location as the player travels. The map records discoveries and confirmed routes. Players decide how to connect them.
+**Free exploration and mechanical puzzles form the main game.** Exploration determines where to go and how to get in. Puzzles let players change how a place works. Gliding races and wildlife tracking are optional challenges.
 
-A folding wing allows long flights. Launch height determines initial range, and rising air sustains the flight. Staying high preserves range and a broad view. Landing gives access to buildings, underground spaces and waterways. Players combine climbing, swimming and diving to reach entrances and operate local structures. They can avoid territorial animals by choosing their route and timing.
+| Activity | What the player does | Result |
+|---|---|---|
+| Free exploration | Choose a landmark. Compare the old chart with the visible terrain to infer where a lost entrance may be. Choose where to land, climb or dive. | Discover an interior or a usable shortcut. The field map distinguishes distant sightings from places entered and routes personally traversed. |
+| Mechanical puzzles | Trace the links between channels, gates, counterweights and moving platforms. Change water levels and balance loads to move the structure. | Reach the inner chamber or restore a crossing. Reopened passages stay open. |
+| Gliding races (optional) | Choose a line between two stations. Dive for speed, bank into lift and judge the approach to the landing. | Land at the destination without touching down en route. A clean run sets a personal time to beat. Ordinary travel is untimed. |
+| Wildlife tracking (optional) | Judge the direction and freshness of tracks, locate calls by ear and approach from downwind under cover. | Follow the animal to a resting site without alarming it. Record the site and the animal's habits in the journal. |
 
-**Personal access and public passage have separate conditions.** The traveller can cross difficult terrain alone. A caravan needs a continuous route suitable for laden animals and carts. Residents resume travel along restored roads, and new connections within settlements stay open.
+## 3. The world
 
-## 3. Setting and geography
+Inspired by Larry Niven's *Ringworld*, the habitat once supplied passing ships with water and food. Rotation holds inhabitants against the inner surface. Transparent seals above the rim walls retain the atmosphere. A small artificial sun sits at one end of the axis, leaving a clear view between opposite shores. Moving shadow squares create day and night. As shade advances, lift over sun-warmed rock weakens. Ridge winds remain available at night.
 
-The world takes its inhabited inner surface, rim walls and moving shadow squares from Larry Niven's *Ringworld*. The builders have disappeared. Successive waves of settlers founded small kingdoms on the surviving structures. Each kingdom owes shelter to newcomers. Cities communicate across the ring by arranging pale cloth in large patterns across their roofs.
+Regular traffic ended centuries ago, along with the supply of manufactured parts. The surviving machinery still runs on its original cycle. The people left behind build with local stone, timber and iron, and power their mills with water. Couriers travel by road and boat.
 
-The proposed ring is **24 km around and 2.4 km wide**. The coast and the royal city face one another, half a circuit apart. Each arc spans 12 km and crosses three intervening regions. Each of the eight regions has a main settlement: one royal city, two fortified towns and five smaller communities in total.
+Buried pumps raise water from the low lake at Bellhaven to Crownbridge, halfway around the ring. Water returns to the same lake by two downhill routes: a river gorge and a chain of stepped lakes. The settlements formed a kingdom around a water-sharing agreement. The crown divides the water and maintains the bridges. An independent monastery keeps the flow records open to both valleys.
 
-## 4. Story and objectives
+## 4. Geography and scope
 
-The traveller arrives from outside the ring with a group of families. A coastal fort shelters them while the royal city offers permanent homes. A storm has cut both caravan roads. The main objective is to restore passage along either road and arrange the families' move.
+**Proposed dimensions: 24 km in circumference, 2.4 km wide, 57.6 km² including water.** One royal city, two towns, four villages and one monastery. The table follows the continuous ring in order; Reedwick joins Bellhaven.
 
-| Route | Intervening regions | Conditions for passage | Arrival |
-|---|---|---|---|
-| Mountain | Farmland, forest, highlands | Find a safe forest route for pack animals and reopen the gorge bridge. | The families settle in the upper city and open the hostel's rooftop launch. |
-| Lake | Wetlands, monastery uplands, lake district | Trace the submerged marsh road and restore the ferry for loaded carts. | The families settle in the lower city and open a stair through the cliff houses. |
+| Terrain | Settlement | Local life and built form |
+|---|---|---|
+| Sheltered bay beneath white cliffs | Bellhaven | Fortified lake port. The stone quays rise in steps to the ancient landing through which arrivals enter the ring. |
+| Alluvial plain cut by irrigation channels | Barleyford | Grain village with watermills and raised communal granaries. |
+| Cedar forest and a steep river gorge | Cedarholt | Timber village. Sawyers and bridgewrights work along connected ledges. |
+| Open pasture and wind-cut saddles | Highfold | Shepherds' village and launch station on the divide. |
+| A high reservoir, a split escarpment and an isolated rock pillar | Crownbridge | Royal city. Its palace, aqueducts and inhabited bridges span the head of both valleys. |
+| Limestone terraces and stepped falls | Seven Wells | A monastery built around spring courts. Its keepers measure the flow and preserve the water records. |
+| Deep narrow lakes, caves and flooded quarries | Stonequay | Quarry town. Barges carry cut stone to the lakeside road. |
+| Reed beds, shallow islands and winding channels | Reedwick | A village on piles. Boatbuilders and guides know the seasonal channels. |
 
-Players may enter the city early, work on both roads and switch between them without losing progress. From the city, the player signals which open road the families should take. Their arrival concludes the main story. The other road and all unfinished regional objectives remain available.
+Settlements average 3 km apart along the ring. Aim for two to three minutes of uninterrupted gliding between neighbours in favourable conditions. Each stretch has an off-road discovery that reveals a way into a ruin or a shorter return route.
 
-Each region also has an independent investigation. Together they trace the origins of the kingdoms, the purpose of the surviving structures and the migration of native animals. Evidence can be found in any order. The traveller and the player acquire the same information during play.
+The content target includes six playable ruins, four replayable gliding courses and three wildlife studies. Each settlement has at least one public building the player can enter and use. Main-story sites count towards these totals.
 
-## 5. Progression and pace
+## 5. Protagonist and controls
 
-Players choose a direction from the outset and receive the wing within the first fifteen minutes. A continuous flight across one region should take two to three minutes. Ground objectives occupy most of the first journey, with a target of two to three hours for the main story.
+Maren is a young field surveyor. Her slow colony ship left before the route closed. She wakes from suspended passage carrying an engineering chart that predates the kingdom. The player can consult it from the beginning. She has no prior knowledge of the people, their stories or their roads.
 
-Progress comes from mastering movement and opening shortcuts. Previously visited towers allow fast travel. No character level, combat victory or countdown restricts access to a region.
+A compact build, tied hair, a short indigo field coat and a rust-red wing folded close to her back give Maren a readable silhouette. She borrows the unpowered wing at Bellhaven's cliff station at the start. Height and rising air determine her range.
+
+Movement responds to input immediately. Stick travel sets walking and running speed. The body plants a foot to reverse, matches stride to distance and takes weight through the hands on a climb. Climbing and opening the wing require deliberate input. Jumps tolerate a slightly early or late press. Maren shifts her weight in the harness to bank and can run straight out of a landing. The camera can look straight up and stays under the player's control through takeoff and landing.
 
 ## 6. Visual and sound direction
 
-Natural lighting and broad areas of colour make the ring's curve and the moving boundary of daylight readable from ground level. Human settlements use timber, stone and cloth against the seamless surfaces of the ancient structure. The royal city occupies both walls of a gorge. Its bridges and terraced streets retain the same layout at a distance and on foot.
+The palace stands on a stone pillar between two cliffs. From directly across the ring, the two pale bridges and the palace span a dark cleft in the plateau. Approaching along the valley reveals the enormous open arches beneath the city. Water crosses on the upper tier. The lower tier carries a street of workshops and homes. Players can descend from there through galleries to the foot of the piers.
 
-Character animation follows the contact of hands and feet with the terrain and the transfer of weight to the wing. Wind and cloth sounds convey flight conditions. Footsteps and echoes communicate surface and enclosure. Original regional themes give way to environmental sound on long flights.
+Use natural light, atmospheric depth and broad areas of colour to distinguish terrain across the ring. The moving shadow should be visible across complete valleys. Close up, the human kingdom shows fitted stone, worn timber and repaired cloth against the seamless ancient shell.
 
-## 7. Interface and accessibility
+Residents have varied ages, proportions, faces and gaits. Nearby people make eye contact, yield space and handle tools with their hands. Key residents move between home, work and public spaces with the daylight. Their work changes when local facilities return to use.
 
-Keep the normal travel view clear. An illustrated strip map folds to align opposite regions. Players can turn on guidance and visual cues for essential sounds. Automatic saves retain completed work, and failed attempts resume nearby.
+Wind direction, wing tension, animal calls and the resonance of water in stone carry information. The two valleys have different arrangements of one original melody, led by bowed strings and woodwinds. Their parts come together in the royal city when water returns. Leave room for environmental sound during flight and tracking. Provide visual equivalents for important sound cues.
 
-Keyboard and mouse or an Xbox controller independently support all gameplay, settings, map functions and saves.
+## 7. Interface and performance
+
+The illustrated field map folds to compare opposite regions and overlays the historical chart. Keep travel views clear. All play, map functions and menus support keyboard and mouse or an Xbox controller. Include optional hints, automatic saves and nearby retries.
+
+**Performance targets, pending measurement:** on an M4 MacBook Air at default settings, aim for 60 frames per second in normal travel. In dense forest and city streets, aim to deliver at least 95% of frames within 33.3 ms during a 20-minute session. Preserve the skyline at a distance and reserve detailed faces, gestures and contacts for nearby people.
+
+## 8. Main story and pace
+
+The pumps deliver the usual volume of water, but the mills at Barleyford have stopped and Stonequay's lower quays are submerged. Both valleys suspect the crown has changed their shares. Maren can trace the dry river upstream or investigate the flooded lake passages. The monastery keeps copies of the flow records at the head of each valley. Comparing them with the ship's chart reveals where to look for a buried bypass beneath the royal city.
+
+A collapsed channel has diverted water from the river into the lake chain via a spillway. The narrow outlet below Stonequay cannot drain the excess fast enough. Either investigation leads to the chamber where the player can open the bypass. Players who find the chamber independently can operate it immediately. The mills resume work and Stonequay's docks reopen.
+
+Allow two to three hours for a first main journey, pending playtests. The story has no countdown. Exploration, flights, wildlife studies and unfinished ruins remain available after the ending.

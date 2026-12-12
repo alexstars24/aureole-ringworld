@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-12-12 · Exploration, settlements and the two valleys · Astra
+
+- `PLAN.md` separates free exploration and mechanical puzzles from optional gliding races and wildlife tracking. The owner wants named landforms and settlements, convincing architecture and residents, responsive movement and sound before the main plot. The visitor, two valleys, eight communities, shared water supply and targets remain proposals. Wait for agreement before implementation.
+- The old chart identifies original channels, not today's entrances. Check whether players can recognise a distant mark on arrival and infer a way in without a quest trigger. The opposite view looks down on the palace and bridges; test the arch openings from the valley, not from directly overhead. Stonequay floods above a constricted outlet, not on the common lake at Bellhaven.
+- After approval, test one real journey in both directions, one water mechanism with visible states, deliberate wall grabs and landings, and nearby residents' contact with objects before expanding scope. A 3 km leg in two to three minutes needs 16.7–25 m/s of progress on average. Neither the flight time nor the sustained M4 frame targets follow from the short V2 measurements below.
+- Documentation only. `git diff --check` clean; `npm test` passed 34 tests in nine files on the unchanged game. No build, bake, assets or frame measurements changed. The proposal has not been played or tested with a controller.
+
 ## 2026-12-12 · Route finding and proposed map dimensions · Astra
 
 - `PLAN.md` now describes the current proposal directly. The owner wants distinct concepts and clear rules, without worked examples or comparisons. Finding a route is the core activity; movement enables it, and access for other travellers is a separate, persistent outcome.

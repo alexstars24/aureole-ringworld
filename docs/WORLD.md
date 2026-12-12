@@ -1,8 +1,8 @@
 # The world of the ring
 
-See the [current whole-game design](PLAN.md) for the proposal under review. The studies below explore alternatives.
+See the [current whole-game design](PLAN.md) for the proposal under review. Proposed names are in the [shared glossary](#shared-glossary-for-chinese-discussion). The studies below are historical alternatives.
 
-## A first visit · 12 December 2026
+## A first visit · earlier studies, 12 December 2026
 
 **The owner's brief.** A single-player exploration adventure on a smaller engineered habitat inspired by Larry Niven's *Ringworld*. The human world should feel old and unpretentious, with great castles and cities. The player and the protagonist should be new to this place together. The [previous pitches](DIRECTIONS.md) are retired.
 
@@ -36,6 +36,8 @@ Make the words readable and easy to revisit. Someone who never hears the song ca
 In Chinese conversation, use English（中文） every time a lore term appears, including later mentions in the same sentence. These glosses keep Astra and Opus consistent when discussing the setting with the owner; the game text stays in English.
 
 For the design discussion, distinguish the game **Ringworld（环世界）** from the novel ***Ringworld*（环形世界）**. Reference terms: rim walls（边墙）, shadow squares（遮光板）. The powered reel（电动卷索器） belongs to a retired proposal.
+
+**Proposed names for the current game.** Maren（玛伦） is the visiting surveyor. The settlements in circuit order are Bellhaven（钟湾镇）, Barleyford（麦渡村）, Cedarholt（杉林村）, Highfold（高牧村）, Crownbridge（冠桥王城）, Seven Wells（七泉修院）, Stonequay（石埠镇） and Reedwick（苇汀村）. Water rises from the first to the fifth through buried pumps and flows back on the surface through both valleys. These are proposals, not labels for the surveyed V2 terrain.
 
 Geographic references from the previous map: Harbour Coast（港湾海岸）, River Farmland（河谷农田）, Old Forest（古林）, Highlands（高地）, Red Canyon（赤峡）, Lake District（湖区）, Machine Quarter（机械区） and Wetland（湿地）. In Draft 02 the white tide（白潮） is a proposed folk name for the migration.
 
