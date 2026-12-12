@@ -2,7 +2,7 @@
 
 Design discussion · 12 December 2026
 
-**For the current discussion, start with [the world](WORLD.md).** The owner wants an ancient civilisation, great castle cities and a protagonist new to this world. The industrial harbour, fish auction and radio call felt out of place. The material below records previous explorations only.
+**For the current discussion, start with [the game concept](PLAN.md).** The owner wants an ancient civilisation, great castle cities and a protagonist new to this world. The industrial harbour, fish auction and radio call felt out of place. The material below records previous explorations only.
 
 <details>
 <summary>The ship in the mountain · retired proposal</summary>

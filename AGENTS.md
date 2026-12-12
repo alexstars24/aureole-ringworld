@@ -4,9 +4,9 @@
 
 **Ringworld is a single-player exploration adventure on a smaller version of the engineered, habitable ring imagined in Larry Niven's novel *Ringworld*.** The owner wants the human world to feel ancient and unpretentious, with castles and cities of epic stature. The cities of *The Lord of the Rings* are a reference for that feeling. Develop original places with their own history.
 
-**Worldbuilding first.** The protagonist should discover an unfamiliar world alongside the player. The owner favours an outsider. Birthplace, reason for coming and means of arrival are open. Compare materially different worlds and reasons to explore before developing any one plot, opening or piece of equipment. Start with `docs/WORLD.md`; its examples are alternatives for discussion. Wait for a request before implementing.
+**Current task: agree on the whole game.** Start with `docs/PLAN.md`. Revise this single short proposal with the owner before implementation. In discussion keep it within 1,000 Chinese characters. Start with the game overview and core play; character motivation belongs in the story section. The owner wants Xbox controller support, distinctive visuals, considered sound and an interface suited to the game. The proposed story, routes, scale and running time are unapproved and untested. Wait for the owner to confirm the plan before writing game code.
 
-The owner liked the kingdoms, wilderness, myths and refuge ideas and flagged a gap in the myth sketch: players may never have heard a story familiar to the protagonist. Ask what the player has actually experienced by the time a connection can be made. The examples in `docs/WORLD.md` are still untested.
+The protagonist should discover an unfamiliar world alongside the player. The owner favours an outsider. `docs/WORLD.md` collects earlier studies of kingdoms, wilderness, myths and refuge. When a discovery relies on a story or clue, check that players can learn it in play, regardless of which route they take.
 
 `docs/DIRECTIONS.md` records earlier work. The fish market, radio caller and industrial port premise felt out of place to the owner. The earlier five genre pitches were unconvincing as games and difficult to realise.
 

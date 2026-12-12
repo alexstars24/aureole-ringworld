@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-12-12 · First whole-game proposal · Astra
+
+- `PLAN.md` is the one draft to revise with the owner before coding. Use the brevity of the [Level Up! one-sheet](https://cs.slu.edu/~fritts/csci1030/projects/LevelUp_sample_gamedocs_2ndEd.pdf), the player focus of [Cornell's concept document](https://www.cs.cornell.edu/courses/cs3152/2024sp/assignments/a2/) and [one playable challenge](https://www.cs.cornell.edu/courses/cs3152/2024sp/assignments/a1/) to explain the rules. Xbox controller support is requested. The proposed route, story, art direction and scope await review.
+- The design relies on reading real terrain from the other side. At 4 km circumference the opposite ground is about 1.27 km away instead of 9.55 km. A direct run at the old 4.7 m/s takes about 14 minutes before climbing, navigation and stops. Time the full journey before treating 45–60 minutes as plausible. First check both sightlines, including the moving shade, at normal play scale. If new players cannot connect the views, revise the land and roofs before adding guidance.
+- Keep the water puzzle to a local lock with two levels and stage the wagons at the destination. `src/game/player.ts` already has gliding and swimming. The [Gamepad API](https://developer.mozilla.org/en-US/docs/Web/API/Gamepad_API/Using_the_Gamepad_API) is a possible input path; no controller integration or hardware test yet.
+- Documentation only. `git diff --check` clean; `npm test` passed 34 tests in 9 files for the existing game. No new build or frame measurements. The new design has not been playtested.
+
 ## 2026-12-12 · What the player can remember · Astra
 
 - The owner liked the first four possibilities and questioned how a player could know the traveller's childhood myths. `WORLD.md` compares hearing a local song together with learning a familiar verse during play. Check both orders of discovery and the case where the player misses the song. Neither approach is selected.

@@ -1,8 +1,10 @@
 # The world of the ring
 
+See the [current game concept](PLAN.md) for the proposal under review. The studies below explore alternatives.
+
 ## A first visit · 12 December 2026
 
-**The owner's brief.** A single-player exploration adventure on a smaller engineered habitat inspired by Larry Niven's *Ringworld*. The human world should feel old and unpretentious, with great castles and cities. The player and the protagonist should be new to this place together. Compare different worlds before committing to a story. The [previous pitches](DIRECTIONS.md) are retired.
+**The owner's brief.** A single-player exploration adventure on a smaller engineered habitat inspired by Larry Niven's *Ringworld*. The human world should feel old and unpretentious, with great castles and cities. The player and the protagonist should be new to this place together. The [previous pitches](DIRECTIONS.md) are retired.
 
 **Recommendation, open for discussion.** Give the traveller a home they remember beyond the ring. Someone from a distant town here could be ignorant of the local roads but would have seen land curling into the sky since childhood. Let that first sight belong to the player and the traveller equally. Neither the journey here nor the traveller's purpose has been chosen.
 
