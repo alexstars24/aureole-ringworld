@@ -10,9 +10,9 @@
 
 **Review priorities.** Identify the landforms, settlements and livelihoods. The owner rejected rooftop signalling as disproportionate to local distances. Give character control, architecture, believable people, sound and smooth performance priority over the main plot. Present the audiovisual direction before that plot.
 
-**Design status.** The proposed 24 km × 2.4 km ring, watershed, settlements, protagonist and story are open for review. These are design choices, not approved features or measured results. The playable map has different geography. Judge distance, sightlines and the quality of travel together.
+**Design status.** The proposed 24 km × 2.4 km ring, watershed, settlements, character design and personal story are open for review. These are design choices, not approved features or measured results. The playable map has different geography. Judge distance, sightlines and the quality of travel together.
 
-The protagonist should discover an unfamiliar world alongside the player. The owner favours an outsider. `docs/WORLD.md` opens with the proposed history, regional cultures and sites; the older studies below are historical. When a discovery relies on a story or clue, check that players can learn it in play, regardless of which route they take.
+The protagonist belonged to the founding expedition. Her individual sleeping capsule went off course during descent, orbited near the ring for centuries and arrived alone. Her companions recorded her as missing. She knows the founders personally and discovers their descendants’ world alongside the player. Leave the duration open. Elin, the shared survey and the guesthouse map are proposals for review. `docs/WORLD.md` opens with the proposed history, regional cultures and sites; the older studies below are historical. When a discovery relies on a story or clue, check that players can learn it in play, regardless of which route they take.
 
 `docs/DIRECTIONS.md` records earlier work. The fish market, radio caller and industrial port premise felt out of place to the owner. The earlier five genre pitches were unconvincing as games and difficult to realise.
 

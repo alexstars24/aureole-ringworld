@@ -2,6 +2,12 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-12-12 · A late arrival from the founding expedition · Astra
+
+- The owner accepted the lost individual capsule, centuries in orbit near the ring and an unexpected solo arrival. The founders knew the traveller, who is new to their descendants’ country. Keep the interval flexible. The current sections of `PLAN.md` and `WORLD.md` share that chronology.
+- Proposed for review: Elin walked both routes, a surviving well and bend locate the shoreline on her drawing, and the guesthouse map can gain missing households after the personal journey ends. A mill crossing changes one local walk. Check that the chart's two hands are legible, that both landmarks can be recorded before the archive visit, and that the player can find the well from shore. These are design questions, not tested features.
+- Reviewed the chronology, the eight communities and the six historic sites. `git diff --check` clean; `npm test` passed 34 existing tests in nine files. Documentation only. No game changes, measurements or playtest. Await the owner's review before implementation.
+
 ## 2026-12-12 · One exploration game and a country with a past · Astra
 
 - The owner set free exploration as the sole core activity. Gliding, wildlife and operating machinery belong to travel. Build historical depth and a sense of scale in the landscapes and inhabited cities without using a named fantasy work in the pitch. No implementation until approval.

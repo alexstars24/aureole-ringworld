@@ -1,6 +1,6 @@
 # The world of the ring
 
-The [whole-game proposal](PLAN.md) covers play and scope. This companion holds the proposed history behind the landscape. Only free exploration as the sole core activity and the broad creative brief are settled. Names are in the [shared glossary](#shared-glossary-for-chinese-discussion). Earlier studies follow the current design.
+The [whole-game proposal](PLAN.md) covers play and scope. This companion holds the proposed history behind the landscape. The brief includes free exploration and a traveller from the founding expedition who arrives alone centuries late. Names are in the [shared glossary](#shared-glossary-for-chinese-discussion). Earlier studies follow the current design.
 
 ## The inhabited ring
 
@@ -20,22 +20,22 @@ Below the first harbor, a foundation cuts across wide steps. The same worn pavin
 
 Shepherds preserve a verse about a road to a place where the earth disappears from the sky. Their grandparents sometimes brought children there. They know the route better than any visiting scholar. They have no special knowledge of its first users. The cut in the steps establishes that someone walked this way before the harbor was laid out. The empty gallery leaves open what they came to see.
 
-### The ships and the people who arrived out of order
+### One expedition, two lifetimes
 
-The harbor was an automated stop on a route between inhabited systems. Much later a group of families bought passage to settle here. Their first vessel carried the surveyor Maren in suspended passage. She was to measure the upper valley, check the water and leave a chart at the landing for the emigrants.
+The harbor was an automated stop on a route between inhabited systems. Long after it was built, an expedition came to settle the upper valley. Maren and Elin were friends and fellow surveyors. They had drawn the routes they intended to take from the harbor on a shared copy of the expedition chart. Each would follow one watercourse uphill. They would meet at the springs and join their drawings. From the start the player can read the chart, their names and the two notes in their respective hands.
 
-For chronology, count from the survey ship's departure. These are working intervals for the design, not dates shown at the start:
+During descent Maren's individual sleeping capsule went off course. It remained in orbit near the ring for centuries. The landing roll lists her as missing. When the orbit eventually brought the capsule within reach of the old landing system, the harbor machinery brought it inside. The settlement inherited an ordinary record of a loss.
 
-| Year | What happened | What remains |
+| Period | What happened | What remains |
 |---|---|---|
-| 0 | The survey ship set out on a slow crossing. | Its original orders, departure date and valley chart are available to the player immediately. |
-| 86–166 | Faster ships left the same ports and reached the ring centuries ahead of the survey. | Arrival plates at the landing give both dates. Families copied vessel names into the first household register. |
-| 166–310 | The settlers planted the sheltered upper valley and built Linden. Their children moved down both watercourses. Regular dispatches from home ceased. | The oldest boundary walls lie below the reservoir. Families at the low landing still keep a bed for strangers. |
-| 310–370 | The old balancing tanks failed. The valleys built a common reservoir and a new seat of government. | The flooded town, the oldest masonry at Crownbridge and the founding agreement at Seven Wells. |
-| 370–720 | The dam settlement became a city. Stone arches replaced timber crossings. A dispute over tolls sent traffic back to the rim road. | Foundations inside the bridge piers, forest plots, a deserted ridge hospice and empty hinge sockets on the bridge street. |
-| 720–940 | The bridge became a public street. Generations of workshops and homes filled the arches. The survey ship finally arrived. | The player can stand inside a house built against the remains of the old toll gate. |
+| First landing | The rest of the expedition landed and walked to the upper springs. | The landing roll and the routes proposed on the expedition chart. |
+| First generation | The expedition founded Linden. Elin surveyed both valleys and drew the town around its first well. | A working map, later bound into the monastery's oldest volume of land records. |
+| Expansion | Children of the settlers moved down both valleys. Voyages from home ceased. | Early boundary walls, groves and landing stages. |
+| Reservoir works | The old storage tanks failed. Both valleys pooled labor and supplies for a dam. The town moved. | Flooded streets, the oldest masonry at Crownbridge and the founding agreement at Seven Wells. |
+| Bridge city | Stone arches replaced timber crossings. A dispute over tolls brought traffic back to the high road. The bridge eventually became a public street. | Forest plots, a deserted hospice and empty hinge sockets inside a shop. |
+| Present | Maren lands at the harbor. The first valley she meant to survey lies under the lake overhead. | A country her friends helped found and that she has never seen. |
 
-The title of first ship refers to this settlement expedition. The people who equipped the way station were much earlier. Maren knew her destination and the projected settlement, but could not have known which ships overtook her. A player who reads the harbor plates first can discover that before ever seeing the drowned streets.
+Elin's map was a tool. Her earliest drawing shows the first well and a row of houses. She added the second route later, crossing out a proposed ford and moving it upstream. The style of her corrections is visible on the chart Maren carries. Other hands added parcels on the margins over generations. The well, the rise of the upper street and the turn into the square stayed in place as the town grew. These are the reliable points of comparison with the last plan made before the move. The expedition chart, Elin's settlement drawing and the later parcel plan show three different moments.
 
 The dwindling supply of spare parts affected crafts unevenly. The deep pumps run on their own maintenance cycle. Surface valves, boats, mill drives and roofs have been rebuilt many times with materials the settlements can work. Metal from retired tanks passes through successive generations of hinges and tools. The ring's inhabitants know exactly where water comes out and how to share it. They cannot manufacture a replacement for the buried machinery.
 
@@ -59,6 +59,8 @@ The reservoir remains full. The high end of the main street survives above water
 
 ### Lives outside the founding story
 
+**The mill crossing today.** The footbridge from the mill to the granaries lifts to let barges through. Its lowering chain has slipped off the bank-side wheel. The old towpath reaches the winch on the other bank; a swimmer or glider can get there directly. Setting the chain and lowering the deck restores the crossing. The next mill workers bound for the granaries use the short walk across. The boat passage stays clear for small craft; the old tall barges are hauled up at the quarry now. This change needs two authored walks and a persistent bridge state.
+
 **The road that outlasted a gate.** A later ruler charged tolls on the bridge to pay for a new court. Drovers and merchants took the longer ridge route, where the shepherds kept a hospice. Inns left the bridge; workshops followed. The next ruler removed the doors and granted public passage in return for the merchants' return. A hinge socket survives inside a shop. The high road still bypasses the city, and a hearth and a roof survive in the abandoned hospice. The old paving under that road predates both rulers.
 
 **Wood for people not yet born.** The oldest accessible record in Cedarholt is a planting plan. Bridgewrights replanted each grove after cutting the long beams their predecessors had set aside for them. Even after the great bridges went to stone, the timber went into centering for new arches, roof trusses and the smaller crossings. Seen from the other side of the ring, bands of different-aged crowns cross the forest. Under the canopy, plot stones bear carpenters' marks also cut into roof beams in the royal city. The people who planted a grove seldom saw it used.
@@ -77,14 +79,18 @@ These six explorable sites share the open landscape. The table is an authoring r
 
 | Site | Physical discovery | A connection elsewhere |
 |---|---|---|
-| First landing under Bellhaven | Worn steps cut by the harbor foundation; arrival plates | The older pavement leads toward the rim. A ship's launch date can be compared with Maren's. |
+| First landing under Bellhaven | Worn steps cut by the harbor foundation; the expedition roll | The older paving leads to the rim. The same two surveyors appear on the chart and the roll, one listed as missing. |
 | Outer gallery | The end of the steps and a view beyond the ring | The highland verse describes a place a person can reach. |
 | Flooded Linden | Upper street, underwater square and a recognizable order of lanes | Harbor neighbors and two different records at Seven Wells give the houses their history. |
 | Ridge hospice | A sheltered passage above the gorge and a former route for loaded animals | The closed gate in the old road drawing has left marks in an inhabited shop. |
 | Old timber hall | Plot stones and the original grove plan | The pattern visible from across the sky belongs to the people whose marks survive in the city roofs. |
 | Quarry haul house | The route of an old inclined haulway and a side path above the falls | Follow the path to the surviving upper end of Linden or compare the blocks with the earliest dam masonry. |
 
-The player can finish the survey without resolving the ship dates, royal legitimacy or the origin of the gallery. The new chart stays available for further work. Revisiting a place can mean recognising something that was physically present on the first visit. The world never withholds a visible fact because a chapter is incomplete.
+### A map for the guesthouse
+
+The field atlas can keep a sighting from across the ring, a resident's account and a route walked in person distinct. The player can mark the old well and the surviving bend of the upper street from either approach. Each mark remains valid if the drawing turns up later. At Seven Wells the two landmarks let the player set the waterline on a copy of Elin's drawing. The names on the relocation plan connect the lanes to the harbor quarter. In the guesthouse the player can place the two neighborhoods side by side on the wall. The atlas keeps the same comparison. The survey ends here; travel continues.
+
+The first guesthouse drawing shows the streets. Houses from the original town appear once the maps are paired. Later households can be added by comparing the ration rolls with addresses preserved at the harbor. This is one visible consequence of learning whose names the land deed left out. The player may investigate the vote, the high road or the gallery in any order. Every site is accessible before finding the records.
 
 ## A first visit · earlier studies, 12 December 2026
 
@@ -121,7 +127,7 @@ In Chinese conversation, use English（中文） every time a lore term appears,
 
 For the design discussion, distinguish the game **Ringworld（环世界）** from the novel ***Ringworld*（环形世界）**. Reference terms: rim walls（边墙）, shadow squares（遮光板）. The powered reel（电动卷索器） belongs to a retired proposal.
 
-**Proposed names for the current game.** Maren（玛伦） is the visiting surveyor. Linden（椴树镇） is the partly submerged first settlement. The Kingdom of the Two Valleys（双谷王国） grew out of the reservoir compact. Its inhabited settlements in circuit order are Bellhaven（钟湾镇）, Barleyford（麦渡村）, Cedarholt（杉林村）, Highfold（高牧村）, Crownbridge（冠桥王城）, Seven Wells（七泉修院）, Stonequay（石埠镇） and Reedwick（苇汀村）. Water rises from the first to the fifth through buried pumps and flows back on the surface through both valleys. These are proposals, not labels for the surveyed V2 terrain.
+**Proposed names for the current game.** Maren（玛伦） is the surveyor who arrives centuries late. Elin（埃琳） is her friend and fellow surveyor. Linden（椴树镇） is the partly submerged first settlement. The Kingdom of the Two Valleys（双谷王国） grew out of the reservoir compact. Its inhabited settlements in circuit order are Bellhaven（钟湾镇）, Barleyford（麦渡村）, Cedarholt（杉林村）, Highfold（高牧村）, Crownbridge（冠桥王城）, Seven Wells（七泉修院）, Stonequay（石埠镇） and Reedwick（苇汀村）. Water rises from the first to the fifth through buried pumps and flows back on the surface through both valleys. These are proposals, not labels for the surveyed V2 terrain.
 
 Geographic references from the previous map: Harbour Coast（港湾海岸）, River Farmland（河谷农田）, Old Forest（古林）, Highlands（高地）, Red Canyon（赤峡）, Lake District（湖区）, Machine Quarter（机械区） and Wetland（湿地）. In Draft 02 the white tide（白潮） is a proposed folk name for the migration.
 

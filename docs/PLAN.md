@@ -2,81 +2,75 @@
 
 ## 1. Game overview
 
-A third-person, single-player exploration adventure for desktop browsers. A surveyor arrives from outside an inhabited ring with a chart of a valley set aside for future settlers. Overhead, on the far side of the ring, a lake now covers the valley. A city spans the gorge below its outlet.
+A single-player, third-person exploration adventure for desktop browsers. The inhabited ground curves up on either side until the far shore hangs overhead. Every village, pass and castle the player can pick out in that sky belongs to the same continuous, walkable country.
 
-The player can explore the entire inner surface from the outset. The old chart and the land visible overhead offer two different views of a place before the player sets foot there. The map the player makes records what is there today.
+Maren, a surveyor with the founding expedition, lands alone centuries after her companions. Her chart shows a valley where they meant to build their first homes. Looking up from the landing she sees a lake in its place, and a city spanning the gorge below it.
 
 ## 2. Core gameplay: free exploration
 
-**Free exploration is the sole core activity.** The player chooses what to follow, where to go and when to leave. A mark placed on the land overhead stays on the same patch of ground throughout the journey. On arrival, the player can compare the view from across the ring with the streets, slopes and water at eye level.
+**The player chooses a destination, finds a way there and decides what to follow next.** The whole ring is open from the start. Aim at a place overhead to mark the actual ground. The field map shows the two ways around the ring, the rise and fall of the land and the direction of daylight. Distant views reveal the course of a road. Up close the player can find its entrances, judge a crossing or leave it entirely.
 
-Follow roads into inhabited streets, ride rising air beyond a ridge, watch the animals settle for the night or dive beneath an old shoreline. Work the counterweight of a disused ferry if it offers a useful crossing. All of this happens during ordinary travel, at the player's own pace.
+Height is useful. A climb can buy a long glide across a gorge. Sunlit slopes lift the wing, ridge winds carry it after dark and a dive trades height for speed. The valley floor offers shelter, river passages, wildlife and entrances hidden from above. The player can swim beneath a quay, follow animals to a ford or lower a counterweighted footbridge. A lowered bridge stays down. At the mill crossing, villagers on their way to the granaries begin taking the shorter route on their next trip.
 
-The map distinguishes a sighting, a local account and a route personally travelled. A player who recognises the destination of an old road can go there immediately. The reward may be a permanent shortcut, a place worth staying in, or a discovery that changes the meaning of somewhere already visited. No completion percentage dictates when to move on.
+The map distinguishes sightings, local accounts and ground covered in person. At the far shore the player can look up at the starting town and trace roads that were hidden behind its walls. A player can mark a new route home, spend the evening in town or keep going around the ring. Alongside the freedom to wander, there is a personal journey with an ending.
 
 ## 3. The world
 
-The [world design](WORLD.md#the-inhabited-ring) sets out the underlying history, the present-day cultures and what the player can establish in the field. The following is design knowledge, not an opening narration.
+**The habitat.** The ring spins to hold people against its inner surface. Transparent seals at the rims retain the air. An artificial sun near one end of the axis leaves the view across the ring open. Moving shadow squares carry night across the land. As the harbor grows dark, the high lake overhead catches the first light of day. Harbor families face their evening benches toward that shore.
 
-**The habitat.** Inspired by Larry Niven's *Ringworld*, the ring holds people against its inner surface by rotation. Transparent end seals retain the air. An artificial sun near one end of the axis lights the land through moving shadow squares. People can watch morning reach a distant town at their own dusk.
+**Before the settlers.** The ring once served as a way station for long voyages. Even its oldest landing cuts across an earlier paved road. The road climbs to a gallery looking out through the rim into space. Highland singers describe it as the one place where the earth vanishes from the sky. The makers of the ring left no history the settlers could read.
 
-**Before the harbor.** The oldest charts describe a way station for long voyages. Its foundations cut through an even older paved way. The surviving road climbs to an outward-facing gallery in the rim wall. Highland songs call it the place where the land vanishes from the sky. No surviving chart names the builders of that road.
+**The first town.** During the expedition's descent Maren's sleeping capsule went astray and spent centuries in orbit near the ring. Her companions recorded her as missing. Eventually the capsule drifted into range of the old harbor's automatic landing equipment. Maren knows the people who came here with her. Everything they built lies ahead of her.
 
-**Settlement.** The first survey ship departed before the emigrants. Later ships made the crossing much faster and overtook it. Their passengers founded Linden beside the upper springs, then spread down two valleys. New departures eventually ceased. As imported equipment wore out, the settlements relied on local stone, timber, iron and water power. The automated works beneath the land kept running.
+The settlers founded Linden by the upper springs. Later generations moved down both valleys. Voyages from home ceased. Without the industries that made their imported equipment, people built in stone, timber and iron and drove their mills with water. Beneath them the older works continued to run.
 
-**The first crown.** Pumps raise water from a low lake to the high springs. It drains back along both arcs of the ring. Once the old storage tanks failed, pauses in pumping left both valleys short of water. Farming households could supply food, quarry towns stone and forest settlements bridge timber. They agreed to build a reservoir together. Its cost was the oldest town, on the floor of the future lake.
+**The crown.** Buried pumps lift water from the low lake to the springs. Water runs back down both arcs. When the high storage tanks failed, every pause in pumping left the mill channels dry and stranded barges. Farming villages fed the workers, quarry towns supplied stone and foresters raised the scaffolds for a common reservoir. The rising lake covered Linden.
 
-The communities chose the head of the works as their first queen. The Kingdom of the Two Valleys grew out of that agreement. Her successors inherited the duty to divide the water and maintain crossings. The valleys kept the right to inspect the accounts at an independent monastery. The royal city grew on the cliffs above the dam.
+The communities made the head of the works their first queen and entrusted her household with the sluices, water shares and public crossings. The Kingdom of the Two Valleys grew out of that compact. Villages still govern their own pasture and ferry rights. The monastery at Seven Wells keeps the accounts open to both valleys.
 
-**What survived.** The court remembers a queen who gave up her birthplace. Families resettled at the opposite harbor remember losing homes they had no say in surrendering. The landholders voted. Tenants did not. The harbor families kept their old neighbors, street names and cuttings from the lindens. The order of streets by the harbor helps a visitor find the drowned square half a world away.
-
-**Beyond the court.** The old high road carries traces of a later struggle over the right of passage. The cedar groves preserve centuries of work by bridgewrights. Along the advancing edge of daylight, successive colonies of white birds appear from afar to be one flock that never lands. Each history can be followed without pursuing the fate of Linden.
+**Two memories of the move.** The queen surrendered her own home. Only landowners voted to surrender the town. Tenants appear on the lists of people fed during the move and nowhere on the deed. Families who moved to Bellhaven kept their neighbors, street names and cuttings from the old trees. The order of the lanes survives on opposite shores of the sky.
 
 ## 4. Geography and scope
 
-**Proposed dimensions: 24 km around, 2.4 km wide, 57.6 km² including water.** One royal city, two towns, four villages and a monastery. The route climbs from the low lake to the reservoir, then descends through a chain of lakes to the starting point.
+Proposed size: 24 km around and 2.4 km across, 57.6 km² including water. The two routes from harbor to high lake form one circuit. Each community has an accessible public interior and a purpose in the surrounding country.
 
-| Terrain | Settlement | What people have made there |
+| Along the circuit | Settlement | Life and landmarks |
 |---|---|---|
-| White cliffs and a sheltered bay | Bellhaven | The ancient landing, a harbor guesthouse and terraces occupied by families displaced by the dam. |
-| Alluvial plain and irrigation channels | Barleyford | Mills and raised granaries. Farmers keep the grain measures once used to pay the dam crews. |
-| Cedar forest and a steep gorge | Cedarholt | Bridgewrights' ledges and generations of timber groves planted for future repairs. |
-| Open pasture and windy saddles | Highfold | Shepherds' shelters, the old high road and a ridge launch for gliders. |
-| High reservoir and split escarpment | Crownbridge | An inhabited double bridge spans the gorge. Below the reservoir lies the first town. |
-| Limestone terraces and stepped falls | Seven Wells | A monastery around spring courts. Both valleys can consult the water accounts and land deeds. |
-| Narrow lakes, caves and quarries | Stonequay | Barge yards, stonecutters' galleries and the old route used to haul blocks uphill. |
-| Reed islands and braided channels | Reedwick | Boatbuilders' houses on piles, nesting grounds and the inner passages of the low lake. |
+| White cliffs and sheltered bay | Bellhaven | Terraced harbor, guesthouse, cliff keeps and the ancient landing below. |
+| Alluvial plain and irrigation channels | Barleyford | Grain mills, raised granaries and riverside paths. |
+| Cedar forest and gorge | Cedarholt | Bridgewrights' yards and groves planted for future repairs. |
+| Open pasture and windy saddles | Highfold | Sheepfolds, a ridge road and gliding grounds. |
+| High reservoir and split escarpment | Crownbridge | Palace, inhabited bridges, dam and the drowned town upstream. |
+| Limestone terraces and stepped falls | Seven Wells | Spring courts, public records and galleries behind the falls. |
+| Narrow lakes, caves and quarries | Stonequay | Barge yards, stonecutters' halls and a steep haulway. |
+| Reed islands and braided channels | Reedwick | Boatbuilders' houses on piles and nesting grounds on the low lake. |
 
-Each settlement has a usable public interior. Six substantial ruins belong to different periods of occupation. Their approaches cross the same country as the roads, animal paths and gliding routes. Aim for two to three minutes of uninterrupted gliding between neighbouring settlements in favourable conditions. There is no prescribed order or time limit.
+Six substantial historic sites share the country with these settlements. Leave long stretches of wild land between them. Aim for two to three minutes of gliding between neighboring settlements in favorable conditions. A close exploration of either valley takes longer.
 
-## 5. Protagonist and controls
+## 5. Character and control
 
-Maren is the young surveyor aboard the slow first ship. Her assignment was to survey the valley for settlers who were to follow. She wakes knowing the original plan and nothing about the intervening centuries. The player can read her orders and chart from the beginning.
+Maren wears a short indigo field coat, with hair tied up and a rust-red folding wing borrowed at the harbor. She can walk, run, climb, swim, dive and glide early in the journey. Stick travel controls pace. Strides match speed, feet plant through turns, hands take weight on rock and the body banks with the wing. A low landing can flow into a run. Climbing and wing deployment require a deliberate input; jumps allow a little timing error. The camera can look straight up and remains under player control.
 
-Tied hair, a short indigo field coat and a rust-red folding wing give her a distinct outline. She borrows the local wing at the cliff station in Bellhaven. Sunlit slopes generate lift. Winds along the ridges can carry a glider after dark.
+## 6. Picture, people and sound
 
-Movement responds immediately. Stick travel sets speed. Strides match distance, feet plant to turn, hands bear weight on a climb. Climbing and opening the wing require deliberate input. Jumps tolerate a slightly early or late press. Maren banks by shifting her weight and can run out of a landing. The camera can look straight up and stays under player control.
+Use broad natural light, traveling cloud shadows and layers of haze to hold the river in view from its mountain source to the far curve of the world. Alternate the shelter of forest and narrow streets with long views from passes and parapets. At night the far shore is drawn in scattered windows, with the roads between towns largely dark.
 
-## 6. Visual and sound direction
+From across the ring, two pale bridges meet at the palace on an isolated rock at Crownbridge. On approach, the immense arch openings frame the valley. Water crosses on the upper tier, with a street of homes and workshops below and galleries descending to the piers. Bellhaven steps down between cliff keeps. At Seven Wells a dark colonnade opens through sheets of falling water.
 
-Keep long sweeps of open grassland and uninterrupted forest between the settled valleys. The main views follow a river out of the mountains, across a luminous lake and up the far curve of the world. Cloud shadows and small figures on the roads give the eye a measure of distance. The approach alternates enclosed woods, passes and wide prospects. Allow a distant landmark to disappear and return at a different scale.
+People of different ages and builds walk between homes, work and shared meals by local daylight. Up close, they make room, turn to meet a visitor's gaze and put their hands on the tools they use. Worn steps, successive masonry repairs and timbers cut to fit older walls show how places grew.
 
-From directly opposite Crownbridge, two pale stone bridges meet at a palace on an isolated rock in a dark cleft. Approaching along the valley reveals the enormous arches beneath them. The upper tier carries water. The lower tier is a street of homes and workshops. Galleries descend to the foot of the piers. Bellhaven rises in broad tiers between two cliff forts. At Seven Wells a dark colonnade runs behind curtains of falling water.
+An original tune survives as a court processional and a slower harbor song naming the displaced. Bowed strings and woodwinds mark changes in landscape, leaving long stretches to wing cloth, wind, birdsong, river noise and the echoes under the bridges. The sound of a hidden stream or a workshop can lead the player to its source.
 
-Use natural light and atmospheric depth to show the advancing shadow across an entire valley. Close up, dressed stone, worn timber and repaired cloth sit against the smooth, continuous material of the original landing. The age of a place should be visible in the way it was built and altered.
+## 7. Main journey and further discoveries
 
-Residents differ in age, build, face and gait. Nearby people look at the traveller, yield space and handle tools with their hands. Daily journeys between homes, workshops and public rooms follow local daylight.
+Maren and her friend Elin meant to survey opposite ways to the proposed town and join their drawings there. The player has their annotated chart and walking assignments from the start. The landing roll records the loss of Maren. The earliest local map shows that Elin eventually walked both valleys. Her drawing of the first houses survives in the monastery alongside a later plan made just before the move.
 
-An original melody survives as a stately processional at court and a quieter song among the harbor families. Players can hear both without Maren performing or explaining either. Bowed strings and woodwinds give way to wind, wing cloth, birds and water during travel. Important sounds have optional visual cues.
+The player can reach Linden by following the road into the lake, tracing the harbor families back to their old homes or consulting the monastery. The upper street remains above water. The player can mark the well in the submerged square and the bend in the surviving street, then use them to draw the present shoreline over a copy of Elin's plan at the monastery. At the harbor guesthouse the player can hang the paired maps, linking the houses below the lake to the streets in which those families live today. This closes the personal journey, estimated at two to three hours. Comparing the harbor addresses with the relocation rolls can restore the names of missing households to the guesthouse map, even after it goes up.
 
-## 7. Interface and performance
+Other histories cross both valleys. A toll dispute left a deserted hill hospice and traces of a gate inside a working shop. The ages of the cedar groves correspond to successive generations of bridge builders. A white flock said to follow dawn forever resolves into separate colonies taking flight as the sun reaches their ledges. All can be discovered in either direction, before or after the survey. See the [world design](WORLD.md#the-inhabited-ring).
 
-The illustrated field map folds to compare opposite regions and can overlay the original chart. Keep the travel view clear. Support every action, map function and menu with either keyboard and mouse or an Xbox controller. Provide optional guidance, automatic saves and nearby retries.
+## 8. Interface, accessibility and performance
 
-**Targets, pending measurement:** on an M4 MacBook Air at default settings, aim for 60 frames per second in normal travel and at least 95% of frames within 33.3 ms during 20 minutes in dense forest and city streets. Preserve distant silhouettes and concentrate detailed human movement near the player.
+Keep the travel view clear. The illustrated field atlas unfolds the ring or places opposite shores together. Overlay the expedition chart, hide markers or request a direction. Support all controls and menus with a keyboard and mouse or an Xbox controller. Provide remapping, adjustable camera sensitivity, reduced camera motion, captions for important sounds, automatic saves and nearby recovery after a fall.
 
-## 8. Main journey and continuing discovery
-
-What became of the valley on Maren's chart? The player can follow the road that disappears into the reservoir, trace the relocated households from the harbor or compare the old survey with the monastery's records. The surviving upper street can be reached on foot. Its submerged continuation can be explored from the water. Neither approach requires prior conversations.
-
-The player can finish the journey by locating the settlement on the old survey, mapping its present shoreline and depositing a new chart at the landing for the next arrivals. The ship chronology, the terms of the founding vote, the origins of the forest and the fate of individual families can be discovered independently, before or after that return. The target for a first main journey is two to three hours, subject to playtesting.
+On an M4 MacBook Air at default settings, target 60 frames per second in ordinary travel and 95% of frames within 33.3 ms during twenty minutes in dense forest and city streets. Preserve distant silhouettes and concentrate detailed human movement near the player. These are design targets pending measurement.
