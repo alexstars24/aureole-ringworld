@@ -1,14 +1,38 @@
 # The world of the ring
 
-**Status, 2026-12-12:** the setting below belongs to the V2 experiment. The [current brief and proposed adventure](DIRECTIONS.md) concern a smaller inhabited ring inspired by Larry Niven's novel and a single player exploring it. The earlier five pitches have been set aside. The new pitch is provisional.
+## A first visit · 12 December 2026
 
-Working setting, revised 2026-11-21. The final design discussion lists alternatives, not settled places. Written to be changed: the owner decides what stays. Direction from the owner: a forgotten place; the people know they live on a ring but have lost the builders' craft and do not know why they are here, or whether their ancestors built it; every town has its own culture; the player is an outsider who knows no more than they do; townsfolk are not hostile; combat is against wild creatures.
+**The owner's brief.** A single-player exploration adventure on a smaller engineered habitat inspired by Larry Niven's *Ringworld*. The human world should feel old and unpretentious, with great castles and cities. The player and the protagonist should be new to this place together. Compare different worlds before committing to a story. The [previous pitches](DIRECTIONS.md) are retired.
+
+**Recommendation, open for discussion.** Give the traveller a home they remember beyond the ring. Someone from a distant town here could be ignorant of the local roads but would have seen land curling into the sky since childhood. Let that first sight belong to the player and the traveller equally. Neither the journey here nor the traveller's purpose has been chosen.
+
+Curiosity can run both ways. A visitor from a round planet wants to know whether the castle overhead can be reached on foot. A sailor who grew up looking across the ring wants to know whether the visitor really sailed towards a coast they couldn't see, even on a clear day.
+
+### What would draw a stranger farther into this world?
+
+These are separate possibilities. Each gives the inhabitants a life of their own and the visitor a different reason to travel.
+
+- **Kingdoms in full view of one another.** The most public face of a city is its roof. Across the sky, thousands of white roofs make a heron against dark slate. A newer wall cuts one wing short. Instead of heading for the gate, a visitor could follow the missing wing into the orchards and find the old streets. Would a player notice the break from the far side and remember where to look on arrival?
+- **A wilderness older than its kingdoms.** Great herds have made a circuit of the ring for longer than anyone has kept a road. At the narrowest pass the whole citadel stands on arches to leave them room. When the bridge is gone, the tracks lead down to a ford. One pass and a handful of animals could show whether reading the terrain makes for a satisfying journey.
+- **A real country remembered elsewhere as myth.** A song from the traveller's childhood says a child drawing water breaks a city into a thousand lights. Here a bucket disturbs the reflection of an entire hill town overhead. Which other verses describe real places? Let the player recognise them in any order, with the words available to read as well as hear. The geography has to work even for someone who misses the song.
+- **A refuge built by successive arrivals.** Every people came here from somewhere else. The most fiercely guarded place in one citadel is a little orchard grown from the fruit its founders brought with them. A newcomer seeking a home might choose where to return by learning what the different communities have kept alive. That choice would need relationships that change over repeated visits.
+- **A country that grew old in the traveller's absence.** Two friends set out separately for a place neither had seen. For one, the parting was recent. The other founded a city centuries ago. On one side of the pass he is honoured in stone; across it, children sing about the towns he burned. A personal reason to cross the mountains, at the cost of making one person's story central to the journey.
+
+These sketches are untested. Compare what a player would choose to do after the first surprise wears off. Leave the means of arrival, scale, opening and equipment open while comparing them.
 
 ## Shared glossary for Chinese discussion
 
 In Chinese conversation, use English（中文） every time a lore term appears, including later mentions in the same sentence. These glosses keep Astra and Opus consistent when discussing the setting with the owner; the game text stays in English.
 
-For the design discussion, distinguish the game **Ringworld（环世界）** from the novel ***Ringworld*（环形世界）**. Reference terms: rim walls（边墙）, shadow squares（遮光板）. Proposed equipment: powered reel（电动卷索器）. These terms do not establish the new setting or its equipment.
+For the design discussion, distinguish the game **Ringworld（环世界）** from the novel ***Ringworld*（环形世界）**. Reference terms: rim walls（边墙）, shadow squares（遮光板）. The powered reel（电动卷索器） belongs to a retired proposal.
+
+---
+
+## V2 archive · historical reference only
+
+Everything below, including the glossary entries, describes the earlier experiment. In particular, the [old player description](#the-player) left the newcomer's origins open.
+
+Working setting, revised 2026-11-21. The final design discussion lists alternatives, not settled places. Written to be changed: the owner decides what stays. Direction from the owner: a forgotten place; the people know they live on a ring but have lost the builders' craft and do not know why they are here, or whether their ancestors built it; every town has its own culture; the player is an outsider who knows no more than they do; townsfolk are not hostile; combat is against wild creatures.
 
 | English term | Chinese gloss | Meaning |
 |---|---|---|

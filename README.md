@@ -1,6 +1,6 @@
 # Ringworld
 
-**Design discussion:** [A single-player exploration adventure](docs/DIRECTIONS.md) set on a compact, inhabited ring inspired by Larry Niven's *Ringworld*. The new adventure is a proposal. The instructions below are for the earlier playable experiment.
+**Design discussion:** [A stranger's first view of an ancient world](docs/WORLD.md). We are comparing settings for a single-player exploration adventure on a smaller engineered ring inspired by Larry Niven's *Ringworld*. The instructions below are for the earlier playable experiment.
 
 ## Existing browser build
 
@@ -27,7 +27,8 @@ Everything else in this folder is source code, tools or documentation.
 | `tests/` | Automatic checks (the world must not change by accident) |
 | `tools/` | `bake/world.ts` builds the world, `bake/ground.ts` the ground textures; `shots.mjs`, `fps.mjs`, `load.mjs`, `ab.mjs`, `still.mjs`, `cost.mjs`, `filecheck.mjs` drive Chrome on the real GPU |
 | `docs/V2_PLAN.md` | The plan for version 2 |
-| `docs/WORLD.md` | The world and its lore (draft) |
+| `docs/WORLD.md` | Current worldbuilding study, followed by the older V2 setting |
+| `docs/DIRECTIONS.md` | Review of the earlier build and archived design pitches |
 | `docs/NOTES.md` | Milestone log: what was done, measured frame times, what is still weak |
 | `AGENTS.md` | Rules for the AI agents that work on the project (Claude and Astra); `CLAUDE.md` only points to it |
 | `captures/` | Screenshots from the tools, scratch: deleted once a pass is committed (not in git) |

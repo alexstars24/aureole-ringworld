@@ -1,10 +1,11 @@
-# Ringworld — a single-player exploration adventure
+# Ringworld — earlier design discussions
 
 Design discussion · 12 December 2026
 
-**The owner's brief.** The game is called *Ringworld*. Explore a much smaller relative of the engineered, habitable ring in Larry Niven's novel *Ringworld*, on a single-player adventure. It should be fun to play from moment to moment, rewarding to discover and practical to make. The owner set the previous five pitches aside. Everything in the following proposal is open to discussion. No new gameplay has been built or approved.
+**For the current discussion, start with [the world](WORLD.md).** The owner wants an ancient civilisation, great castle cities and a protagonist new to this world. The industrial harbour, fish auction and radio call felt out of place. The material below records previous explorations only.
 
-## A proposal: the ship in the mountain
+<details>
+<summary>The ship in the mountain · retired proposal</summary>
 
 You salvage things for a fishing town. One morning the arrival board over the fish auction changes for the first time in living memory. You climb up to the old dispatch booth and pick up the receiver.
 
@@ -75,6 +76,8 @@ Budget for a compact adventure of a few hours first. One inhabited port, two sub
 Start, if asked, with **one 15–20 minute round trip**. A pier, the broken crossing, the view of the birds, the station and a fast way back over familiar ground. Use fixed attachment points, a carrier on a path, one local water height and a guided cradle. Stage the flock at a few perches. The distant view needs a broad white pattern; individual legs need only read close up. Test the relay from far view to ground first. The exterior can be tested separately under a pier before building a mountain. No simulated orbit, free rope dynamics, town economy or second full map needed.
 
 Watch someone play without directions. Do they notice the odd line and choose to investigate it? Can they explain why the cradle rose and get it onto the rail? On the return, do they try another crossing even after the objective is over? Does taking the slow route preserve the discovery? If only the radio call gets them moving, revisit the terrain and the action before building more of the world.
+
+</details>
 
 ## What we learned by playing the previous version
 

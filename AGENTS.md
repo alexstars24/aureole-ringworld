@@ -2,13 +2,15 @@
 
 ## Current creative brief · 2026-12-12
 
-**Ringworld is a single-player exploration adventure on a smaller version of the kind of engineered, habitable ring imagined in Larry Niven's novel *Ringworld*.** The owner wants a recognisable connection to that world, an original adventure and a credible way to make it fun to play. The scale, story, characters, camera, rules, art, sound and technology remain open. The current task is design discussion only. Wait for a request before implementing.
+**Ringworld is a single-player exploration adventure on a smaller version of the engineered, habitable ring imagined in Larry Niven's novel *Ringworld*.** The owner wants the human world to feel ancient and unpretentious, with castles and cities of epic stature. The cities of *The Lord of the Rings* are a reference for that feeling. Develop original places with their own history.
 
-Read `docs/DIRECTIONS.md` for the current brief and one untested proposal. Keep the distinction clear. The owner found the earlier five pitches unconvincing as games and too difficult to realise. The ray migration was only a traversal idea. Neither those pitches nor the new proposal are approved designs.
+**Worldbuilding first.** The protagonist should discover an unfamiliar world alongside the player. The owner favours an outsider. Birthplace, reason for coming and means of arrival are open. Compare materially different worlds and reasons to explore before developing any one plot, opening or piece of equipment. Start with `docs/WORLD.md`; its examples are alternatives for discussion. Wait for a request before implementing.
+
+`docs/DIRECTIONS.md` records earlier work. The fish market, radio caller and industrial port premise felt out of place to the owner. The earlier five genre pitches were unconvincing as games and difficult to realise.
 
 Evaluate the whole experience: what is enjoyable to do, why people care, narrative and worldbuilding, immersion, flow and pacing, audiovisual identity, legible interaction feedback and humane, accessible design. Judge a design across a first encounter, mastery and a return visit. Show a concrete player decision and a consequence, and identify the smallest playable test of the risky parts. Reuse prior work only on its own merits.
 
-The 30 km browser game is the previous experiment. Its design notes (`docs/V2_PLAN.md`, `docs/WORLD.md`), older creative preferences below, and previous production queue are historical references. They impose no creative requirements on a new game. For work on that build, read the folder map in `README.md`, the plan and the milestone log with measured frame times in `docs/NOTES.md`.
+The 30 km browser game is the previous experiment. Its design notes (`docs/V2_PLAN.md` and the V2 section of `docs/WORLD.md`), older creative preferences below, and previous production queue are historical references. They impose no creative requirements on a new game. For work on that build, read the folder map in `README.md`, the plan and the milestone log with measured frame times in `docs/NOTES.md`.
 
 ## How to treat instructions here
 

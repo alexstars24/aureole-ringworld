@@ -2,6 +2,12 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-12-12 · Looking at the world as a newcomer · Astra
+
+- The owner wants an ancient human world with great castle cities. Opening with a radio call to a local salvager put the plot ahead of the world and made the traveller much more familiar with it than the player. The harbour pitch is archived in `DIRECTIONS.md`.
+- Checked the earlier `WORLD.md`: V2 called the player an outsider, but its later account of falling from the axis was a local story. The owner's priority now is genuine unfamiliarity. An origin beyond the ring is a recommendation. Compare the five alternatives at the top of `WORLD.md` before developing any one biography or plot.
+- Documentation only. `git diff --check` clean; `npm test` passed 34 tests in 9 files on the unchanged game. No build, new assets or performance measurements. None of these design alternatives has been approved or playtested.
+
 ## 2026-12-12 · A single-player expedition on a smaller Niven-inspired ring · Astra
 
 - The owner corrected the brief. The ring is an engineered habitat inspired by the novel, and the genre is single-player exploration adventure. My five earlier pitches put novelty ahead of what would be enjoyable and feasible to play. They are archived in `DIRECTIONS.md`. The mountain berth, its inhabitants, the powered reel and all other creative decisions in the new proposal remain open. Wait for a request before coding.
