@@ -1,5 +1,6 @@
 # Ringworld changelog
 
+- 2026-12-12 · Astra · Compared two ways for players to recognise a myth through their own travels in `docs/WORLD.md`.
 - 2026-12-12 · Astra · Retired the harbour pitch and compared five possible worlds for a newcomer in `docs/WORLD.md`; the protagonist’s origin and the story remain open.
 - 2026-12-12 · Astra · Restored the novel-inspired habitat and single-player exploration brief; archived the five earlier pitches and described one untested expedition in `docs/DIRECTIONS.md`.
 - 2026-12-12 · Astra · Reopened the creative brief around a ring alone and recorded five unselected game directions in `docs/DIRECTIONS.md`; existing play and code unchanged. Earlier milestones: `docs/NOTES.md`.

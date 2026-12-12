@@ -6,6 +6,8 @@
 
 **Worldbuilding first.** The protagonist should discover an unfamiliar world alongside the player. The owner favours an outsider. Birthplace, reason for coming and means of arrival are open. Compare materially different worlds and reasons to explore before developing any one plot, opening or piece of equipment. Start with `docs/WORLD.md`; its examples are alternatives for discussion. Wait for a request before implementing.
 
+The owner liked the kingdoms, wilderness, myths and refuge ideas and flagged a gap in the myth sketch: players may never have heard a story familiar to the protagonist. Ask what the player has actually experienced by the time a connection can be made. The examples in `docs/WORLD.md` are still untested.
+
 `docs/DIRECTIONS.md` records earlier work. The fish market, radio caller and industrial port premise felt out of place to the owner. The earlier five genre pitches were unconvincing as games and difficult to realise.
 
 Evaluate the whole experience: what is enjoyable to do, why people care, narrative and worldbuilding, immersion, flow and pacing, audiovisual identity, legible interaction feedback and humane, accessible design. Judge a design across a first encounter, mastery and a return visit. Show a concrete player decision and a consequence, and identify the smallest playable test of the risky parts. Reuse prior work only on its own merits.

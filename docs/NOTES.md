@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-12-12 · What the player can remember · Astra
+
+- The owner liked the first four possibilities and questioned how a player could know the traveller's childhood myths. `WORLD.md` compares hearing a local song together with learning a familiar verse during play. Check both orders of discovery and the case where the player misses the song. Neither approach is selected.
+- Discussion notes only. `git diff --check` clean; `npm test` passed 34 tests in 9 files on the existing game. The song and the recognition it might prompt remain untested.
+
 ## 2026-12-12 · Looking at the world as a newcomer · Astra
 
 - The owner wants an ancient human world with great castle cities. Opening with a radio call to a local salvager put the plot ahead of the world and made the traveller much more familiar with it than the player. The harbour pitch is archived in `DIRECTIONS.md`.
