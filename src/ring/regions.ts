@@ -19,7 +19,7 @@ export const REGIONS: Region[] = [
   { name: 'The Cornlands',  base: 16,  hills: 22,  mount: 70,  terrace: 0, mesa: 0,   basins: 0.2, arid: 0.3,  cold: 0 },
   { name: 'Cedar Vale',      base: 55,  hills: 110, mount: 220, terrace: 0, mesa: 0,   basins: 0.1, arid: 0.1,  cold: 0.1 },
   { name: 'The High Downs',       base: 150, hills: 120, mount: 620, terrace: 0, mesa: 0,   basins: 0.2, arid: 0.3,  cold: 0.35 },
-  { name: 'Crown Gorge',      base: 105, hills: 50,  mount: 240, terrace: 1, mesa: 1,   basins: 0,   arid: 0.23,    cold: 0 },
+  { name: 'Crown Gorge',      base: 105, hills: 50,  mount: 240, terrace: 0.14, mesa: 0,   basins: 0,   arid: 0.23,    cold: 0 },
   { name: 'The Seven Falls',   base: 14,  hills: 65,  mount: 150, terrace: 0, mesa: 0,   basins: 1,   arid: 0.15, cold: 0.1 },
   { name: 'The Long Lakes', base: 45,  hills: 70,  mount: 360, terrace: 0.3, mesa: 0, basins: 0,   arid: 0.29,  cold: 0.2 },
   { name: 'The Reed Isles',         base: 2,   hills: 7,   mount: 90,  terrace: 0, mesa: 0,   basins: 0.6, arid: 0,    cold: 0 },

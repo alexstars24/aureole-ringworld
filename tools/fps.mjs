@@ -1,13 +1,14 @@
 // Real game-loop frame rate per view: the normal requestAnimationFrame loop at the owner's
 // display density (2x) and the game's own render scale, counted over a few seconds.
 // usage: node tools/fps.mjs [seconds=4]
+import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { VANTAGES } from './vantages.mjs';
 const SEC = +(process.argv[2] || 4);
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 832 }, deviceScaleFactor: 2 });
 p.on('pageerror', e => console.log('PAGEERROR ' + e.message));
-await p.goto('http://localhost:5173/');
+await p.goto(pathToFileURL(process.argv[3]||'Ringworld.html').href);
 await p.waitForFunction('window.__dbg && window.__dbg.ready', null, { timeout: 60000 });
 await p.evaluate(`document.body.classList.add('playing')`);
 const ADAPT = process.env.ADAPT === '1';

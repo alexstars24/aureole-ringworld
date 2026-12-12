@@ -27,7 +27,7 @@ export class Controls {
     this.held.add(code);
     const a=actions.find(a=>this.opts.bind[a]===code);if(a)this.tap.add(a);
   }
-  poll(p?:Gamepad|null){
+  poll(p?:{buttons:readonly Pick<GamepadButton,'pressed'|'value'>[];axes:readonly number[]}|null){
     const b=p?.buttons.map(x=>x.pressed||x.value>.4)??[];
     this.axes=[0,1,2,3].map(i=>axis(p?.axes[i]??0));
     const edges=b.map((v,i)=>v&&!this.buttons[i]);

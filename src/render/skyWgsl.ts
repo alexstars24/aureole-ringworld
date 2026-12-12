@@ -104,14 +104,14 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32, jit: f32) 
   } else if (abs(ro.z) > HW) { return vec4f(0.0, 0.0, 0.0, 1.0); }
   if (t1 <= t0) { return vec4f(0.0, 0.0, 0.0, 1.0); }
   // thinner than Earth's air at sea level (the Veil holds a lower pressure): across the ring,
-  // 9.5 km of air, the far side keeps its shapes instead of drowning in blue
-  let sR = vec3f(5.8e-6, 13.5e-6, 33.1e-6) * 0.6;
-  let sM = 1.8e-6;
+  // 7.6 km of air, the far side keeps its shapes instead of drowning in blue
+  let sR = vec3f(5.8e-6, 13.5e-6, 33.1e-6) * 1.3;
+  let sM = 8.5e-6;
   let mu = dot(rd, sun);
   let phR = 3.0 / (16.0 * PI) * (1.0 + mu * mu);
   let g = 0.78; let phM = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
   let ext = sR + vec3f(sM * 1.1);
-  let n = 8;
+  let n = 6;
   let dt = (t1 - t0) / f32(n);
   var S = vec3f(0.0); var T = vec3f(1.0);
   let Ts = exp(-ext * dt);
@@ -119,7 +119,10 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32, jit: f32) 
     let P = ro + rd * (t0 + (f32(i) + jit) * dt);
     let lit = ringShadow(P, sun);
     // light from the sunlit arch across the ring keeps the night side faintly blue
-    let scat = (sR * phR + vec3f(sM * phM)) * sunE * lit + sR * sunE * 0.014;
+    let valley = sstep(RR-420., RR-40., length(P.xy));
+    let mist = vec3f(.54,.66,.83)*.000061*valley*(.09+lit*.91);
+    let scat = (sR * phR + vec3f(sM * phM)) * sunE * lit + sR * sunE * 0.014 + mist;
+    T *= exp(-.00019 * valley * dt);
     S += T * scat * (1.0 - Ts) / ext;
     T *= Ts;
   }

@@ -252,6 +252,15 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     B.box(DOOR+0.24,DOOR+0.32,fl+2.3,fl+2.39,z,z+0.9,wood,WOOD);
     B.box(DOOR+0.25,DOOR+0.3,fl+1.77,fl+2.31,z+0.22,z+0.83,ochre,WOOD);
     B.box(DOOR+0.245,DOOR+0.305,fl+1.72,fl+1.8,z+0.22,z+0.83,linen,WOOD);
+    // Open folio on the writing desk, clasp and a second register on the chest.
+    for(const [x,y,zz] of [[0,.92,-3.24],[4.36,.8,-2.98]]){
+      B.box(x-.36,x+.36,fl+y,fl+y+.054,zz-.23,zz+.23,[.18,.04,.022],WOOD);
+      for(const sign of [-1,1]){
+        const u=x+sign*.173;
+        B.box(u-.163,u+.163,fl+y+.053,fl+y+.073,zz-.211,zz+.211,[.73,.58,.32],WOOD);
+        for(let j=0;j<6;j++)B.box(u-.12,u+.11,fl+y+.073,fl+y+.075,zz-.14+j*.051,zz-.132+j*.051,[.16,.1,.04],WOOD);
+      }
+    }
     // Table and bench tops on trestles; chest with two straps. Keep the aisle open.
     for (const [i,[a,b,,y,c,d1]] of h.room.furniture.entries()) {
       B.box(a,b,fl+(i===2?0:y-0.1),fl+y,c,d1,wood,WOOD);
@@ -270,7 +279,10 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     const rugEnd = z-.42, rugStart = -z+1.27;
     B.quad([[-.65,fl+.014,rugEnd],[.65,fl+.014,rugEnd],[.65,fl+.014,rugStart],[-.65,fl+.014,rugStart]],
       [[0,0],[1.30,0],[1.30,rugEnd-rugStart],[0,rugEnd-rugStart]],[0,1,0],[.40,.16,.081],CLOTH,rugEnd-rugStart);
-    tradeWall(B,v.site.kind,fl,-z+.18,wallC);
+    if(v.site.kind==='coast'){
+      // Leave the centre of the back wall free for the survey the player hangs.
+      B.at(h.s+3.15,h.z,h.heading);tradeWall(B,v.site.kind,fl,-z+.18,wallC);B.at(h.s,h.z,h.heading);
+    }else tradeWall(B,v.site.kind,fl,-z+.18,wallC);
     const shelf = -z+0.68;
     B.cyl(-0.85,shelf,0.125,fl+0.92,fl+1.14,10,ochre,WOOD);
     B.cyl(-0.85,shelf,0.068,fl+1.14,fl+1.20,10,ochre,WOOD);
@@ -463,6 +475,12 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sha
   const lozenge = abs(fract(u.div(.20)).sub(.5)).add(abs(fract(vv.div(.27)).sub(.5)));
   const hem = end.lessThan(.32).and(end.greaterThan(.16)).and(lozenge.lessThan(.31));
   alb = select(kind.equal(CLOTH),select(stripe.or(hem),vec3(.63,.47,.28),bcol).mul(float(.97).add(sin(vv.mul(132)).mul(.03))),alb);
+  // Warm reflected light at roof level, cool mineral staining where water
+  // gathers under a sill. Broad washes break the uniformity of long walls.
+  const wash = sin(positionWorld.y.mul(.74).add(sin(positionWorld.x.mul(.48)))).mul(.046)
+    .add(sin(positionWorld.z.mul(.54).sub(positionWorld.x.mul(.34))).mul(.048)).add(.951);
+  const footing=smoothstep(.05,1.64,vv).mul(.22).add(.78);
+  alb=select(isWall,alb.mul(wash).mul(footing),alb);
   m.colorNode = alb;
   m.roughnessNode = select(win, float(0.3), float(1.0)); m.metalnessNode = select(pat.equal(5).and(kind.lessThan(3)), float(0.3), float(0));
   // ---- light: ambient as everywhere, and at night warm windows and lanterns ----

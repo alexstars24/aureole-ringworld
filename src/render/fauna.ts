@@ -7,12 +7,12 @@ import * as THREE from 'three/webgpu';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { attribute, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, positionGeometry, normalGeometry, select, dot, abs, smoothstep, max, length, cameraPosition, mx_noise_float, step } from 'three/tsl';
 import { ambient } from './light.ts';
-import { CIRC, HW, DX } from '../ring/const.ts';
+import { CIRC, HW, DX, R } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { regionAt } from '../ring/regions.ts';
 import { grazing } from '../ring/grazing.ts';
 import { mulberry } from '../ring/noise.ts';
-import { towerHeight, type Anchor } from '../ring/anchors.ts';
+
 
 export interface FaunaCtx { bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; uTime: any; uPx: any; layer: number }
 
@@ -93,7 +93,7 @@ function driftwingGeometry() {
 
 const MAXW = 400;
 
-export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: number, z: number) => number, groundAt: (s: number, z: number) => number, allow: (s: number, z: number) => boolean, anchors: Anchor[], C: FaunaCtx) {
+export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: number, z: number) => number, groundAt: (s: number, z: number) => number, allow: (s: number, z: number) => boolean, C: FaunaCtx) {
   // ---------------- woolbacks ----------------
   // Individual locks of wool are subpixel in a distant herd; keep the gait and whole-body silhouette.
   const tiers = [false,true].map(coarse => {
@@ -155,14 +155,18 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
   const H = world.height, active = new Map<number, Herd>();
   let wN = 0;
   // ---------------- driftwings ----------------
-  // circling birds: around each Pillar (high, nesting) and over open country (lower)
+  // Three white colonies in the reed reaches. Each lifts by its own local
+  // dawn: seen upside down from the high lake, morning appears to move.
   const birds: number[][] = [];
   const rb = mulberry(77);
-  for (const a of anchors) { const T = towerHeight(a); for (let k = 0; k < 9; k++) birds.push([a.s, a.z, 90 + 170 * rb(), a.h + 60 + T * (0.2 + 0.85 * rb()), rb() * 6.283, (0.5 + 0.5 * rb()) * (rb() < 0.5 ? -1 : 1), rb()]); }   // nesting: circling the Pillar
+  for(const s of [21930,22230,22690])for(let k=0;k<8;k++){
+    const x=s+(k-4)*5.2,z=-187-18*rb(),h=groundAt(x,z)+.93;
+    birds.push([x,z,29+rb()*22,h,rb()*6.283,.61+.21*rb(),rb(),1]);
+  }
   for (let k = 0; k < 70; k++) {
     for (let tries = 0; tries < 20; tries++) {
       const s = rb() * CIRC, z = (rb() * 2 - 1) * (HW - 300), R = regionAt(s);
-      if (R.name === 'Old Forest' && rb() < 0.7) continue;
+      if (R.name === 'Cedar Vale' && rb() < 0.7) continue;
       const h = Math.max(sampleField(H, s, z), sampleField(world.water, s, z));
       birds.push([s, z, 60 + 160 * rb(), h + 45 + 170 * rb(), rb() * 6.283, (0.6 + 0.5 * rb()) * (rb() < 0.5 ? -1 : 1), rb()]);
       break;
@@ -171,7 +175,7 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
   {
     const geo = driftwingGeometry();
     const nB = birds.length, bi = new Float32Array(nB * 4), bj = new Float32Array(nB * 4);
-    birds.forEach((b, i) => { bi.set([b[0], b[1], b[2], b[3]], i * 4); bj.set([b[4], b[5], b[6], 0], i * 4); });
+    birds.forEach((b, i) => { bi.set([b[0], b[1], b[2], b[3]], i * 4); bj.set([b[4], b[5], b[6], b[7]||0], i * 4); });
     geo.setAttribute('di', new THREE.InstancedBufferAttribute(bi, 4)); geo.setAttribute('dj', new THREE.InstancedBufferAttribute(bj, 4));
     geo.instanceCount = nB;
     const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
@@ -181,8 +185,10 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
     // angular speed for an airspeed of about 9 m/s; turn rate sign sets the direction
     const om = dj.y.mul(9).div(di.z);
     const ang = dj.x.add(t.mul(om));
-    const alt = di.w.add(sin(t.mul(0.05).add(dj.z.mul(20))).mul(25));
-    const cs = di.x.add(cos(ang).mul(di.z)), cz = di.y.add(sin(ang).mul(di.z));
+    const el=dot(C.uSun,C.frame(di.x).up).sub(dj.z.mul(.05));
+    const spread=mix(float(1),smoothstep(.008,.112,el),dj.w);
+    const alt=di.w.add(mix(float(0),spread.mul(54),dj.w)).add(sin(t.mul(.05).add(dj.z.mul(20))).mul(25).mul(spread));
+    const cs=di.x.add(cos(ang).mul(di.z).mul(spread)),cz=di.y.add(sin(ang).mul(di.z).mul(spread));
     // flying tangent to the circle, banked into the turn
     const fwdS = sin(ang).negate().mul(dj.y.sign()), fwdZ = cos(ang).mul(dj.y.sign());
     const bank = dj.y.sign().mul(0.35);
@@ -196,7 +202,7 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
     lx = select(part.equal(2), lx.add(sin(tz.mul(0.45).sub(t.mul(1.9))).mul(tz.mul(0.06))), lx);
     // bank: roll about the forward axis
     const cb = cos(bank), sb = sin(bank);
-    const SC = 1.6;   // a 20 m span: wide as a house
+    const SC = mix(float(1.6),float(.175).add(spread.mul(.222)),dj.w);   // a 20 m span: wide as a house
     const rx = lx.mul(cb).sub(ly.mul(sb)).mul(SC), ry = lx.mul(sb).add(ly.mul(cb)).mul(SC), rz = p.z.mul(SC);
     // local x right = forward x up (in strip coords: forward (fs, fz), right (-fz, fs))
     const dS = fwdS.mul(rz).sub(fwdZ.mul(rx)), dZ = fwdZ.mul(rz).add(fwdS.mul(rx));
@@ -226,7 +232,9 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
     /** where driftwing i is at time t (the same path as the shader): [s, z, h] */
     birdAt(i: number, t: number) {
       const b = birds[i], om = b[5] * 9 / b[2], ang = b[4] + t * om;
-      return [b[0] + Math.cos(ang) * b[2], b[1] + Math.sin(ang) * b[2], b[3] + Math.sin(t * 0.05 + b[6] * 20) * 25];
+      const L=C.uSun.value,el=L.y*Math.cos(b[0]/R)-L.x*Math.sin(b[0]/R)-b[6]*.05;
+      const x=b[7]?THREE.MathUtils.smoothstep(el,.008,.112):1;
+      return [b[0]+Math.cos(ang)*b[2]*x,b[1]+Math.sin(ang)*b[2]*x,b[3]+(b[7]?54*x:0)+Math.sin(t*.05+b[6]*20)*25*x];
     },
     herds: active,
     update(dt: number, camS: number, camZ: number) {

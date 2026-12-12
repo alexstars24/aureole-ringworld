@@ -1,6 +1,8 @@
 // Maren • sewn indigo coat, ochre lining, turned boots, compass satchel and a
 // folding ash wing. All profiles are drawn in metres around the articulated rig.
 import * as T from 'three/webgpu';
+import { attribute, uniform, dot, float, normalWorld, positionWorld, normalize, vec3 } from 'three/tsl';
+import { ambient,lampLight } from './light.ts';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import { R,stripToWorld } from '../ring/const.ts';
 import type { createPlayer } from '../game/player.ts';
@@ -14,7 +16,7 @@ const color={skin:0xd99269, cheek:0xb86550, flush:0xf3bb82, hair:0x311d23, curl:
 const C=color;
 type Row=[number,number,number,number?,number?];
 function joint(parent:T.Group,x:number,y:number,z:number){const o=new T.Group();o.position.set(x,y,z);parent.add(o);return o;}
-function tailoring(material:T.MeshStandardMaterial){
+function tailoring(material:T.Material){
  const batch=new Map<T.Group,T.BufferGeometry[]>();
  function piece(parent:T.Group,g:T.BufferGeometry,c:number){
    const geo=g.index?g.toNonIndexed():g;
@@ -45,10 +47,13 @@ function tailoring(material:T.MeshStandardMaterial){
  function finish(){for(const [j,gs] of batch){const m=new T.Mesh(mergeGeometries(gs),material);j.add(m);m.castShadow=m.receiveShadow=true;m.layers.set(NEAR_CASTER);}}
  return {piece,bead,panel,seam,cloth,finish};
 }
-export function createMaren(scene:T.Scene){
- const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.83,side:T.DoubleSide});
+export function createMaren(scene:T.Scene,energy:any){
+ const mat=new T.MeshStandardNodeMaterial({vertexColors:true,roughness:.83,side:T.DoubleSide});
  // Vertex colours in the indirect light preserve the embroidered silhouette at dusk.
- mat.emissive.setHex(0x090a12);
+ const sunlight=uniform(1);
+ const upright=normalize(vec3(positionWorld.x.negate(),positionWorld.y.negate(),0));
+ const skyView=dot(normalWorld,upright).mul(.4).add(.6);
+ mat.emissiveNode=attribute('color','vec3').mul(ambient(sunlight,skyView,energy).add(lampLight(positionWorld,sunlight,float(.5))).add(.045));
  const {bead,panel,seam,cloth,finish,piece}=tailoring(mat);
  const group=new T.Group();group.name='Maren';group.matrixAutoUpdate=false;scene.add(group);
  const root=joint(group,0,0,0),spine=joint(root,0,.88,0),head=joint(spine,0,.584,.017),eyes=joint(head,0,.086,0),tail=joint(head,0,.145,-.127);
@@ -129,7 +134,8 @@ export function createMaren(scene:T.Scene){
  finish();
  const pitch=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(),fwd=new T.Vector3(),pt=new T.Vector3();
  let phase=0,fast=0,gait=0,lean=0,opened=0,wet=0,bank=0,breath=0;
- return {group,wing,head,limbs,update(dt:number,st:Body,time:number){
+ return {group,wing,head,limbs,root,update(dt:number,st:Body,time:number,day=1){
+   sunlight.value=day;
    const mode=st.mode,ground=mode==='ground',climb=mode==='climb',float=mode==='glide',swim=mode==='swim';
    const lerp=(from:number,to:number,rate:number)=>from+(to-from)*(1-Math.exp(-rate*dt));
    const speed=st.speed;
@@ -144,8 +150,13 @@ export function createMaren(scene:T.Scene){
    fwd.copy(pitch).multiplyScalar(cos(yaw));fwd.z=sin(yaw);right.crossVectors(up,fwd);
    pt.fromArray(stripToWorld(st.s,st.h,st.z));if(climb)pt.addScaledVector(fwd,-.276);
    group.matrix.makeBasis(right,up,fwd).setPosition(pt);group.matrixWorldNeedsUpdate=true;
-   const bob=gait*(.026+.019*fast)*(-.5-.5*cos(phase*2));
-   root.position.y=.874+bob+wet*(-.119+.6*(1-cos(lean))+.024*breath)+opened*.03;
+   // Solve ankle positions in the ground plane. During the support part of a
+   // stride the planted boot travels backwards at the speed of the body.
+   const incline=clamp(st.groundS*cos(yaw)+st.groundZ*sin(yaw),-.64,.64);
+   const lateral=clamp(st.groundS*sin(yaw)-st.groundZ*cos(yaw),-.67,.67);
+   const bob=-gait*(.032+.013*fast+(.029+.032*fast)*cos(phase*2))
+     -(ground?Math.abs(lateral)*.08+Math.abs(incline)*.12*gait+.083*Math.exp(-st.landed*15):0);
+   root.position.y=.863+bob+wet*(-.119+.6*(1-cos(lean))+.024*breath)+opened*.03;
    root.rotation.set(lean,0,bank,'ZXY');
    for(const l of limbs)l.thigh.position.y=0;
    spine.position.y=.006+.004*breath;wing.position.y=.81;
@@ -164,6 +175,21 @@ export function createMaren(scene:T.Scene){
      upper=lerp(thigh.rotation.x,upper*(1-opened)+.23*opened,22);
      thigh.rotation.x=upper;knee.rotation.x=lerp(knee.rotation.x,bend*(1-opened)+.47*opened,24);
      foot.rotation.x=lerp(foot.rotation.x,ground?-upper-knee.rotation.x+lift*.26:.36,24);
+     if(ground&&opened<.12&&wet<.15){
+       const t=q/(2*PI)%1, stride=1.23+Math.min(5,speed)*.335;
+       const hold=.46-.23*fast, u=clamp((t-hold)/(1-hold),0,1);
+       const forward=gait*stride*(t<hold?hold*.5-t:hold*(u*u*(3-2*u)-.5));
+       const arc=sin(PI*u)*gait;
+       const raise=arc*(.096+.164*fast)*(.96+.42*cos(PI*u));
+       const down=root.position.y-.089-raise-lateral*k*.092-forward*incline;
+       const full=clamp(Math.hypot(down,forward),.31,.7839);
+       const flex=Math.acos(clamp((full*full-.396**2-.388**2)/(2*.396*.388),-1,1));
+       thigh.rotation.x=-Math.atan2(forward,down)-Math.atan2(.388*sin(flex),.396+.388*cos(flex))-lean;
+       knee.rotation.x=flex;
+       foot.rotation.x=-lean-thigh.rotation.x-flex-Math.atan(incline)+arc*(.28+.49*fast)*cos(PI*u);
+       foot.rotation.z=Math.atan(lateral);
+       reach=(forward*1.43+gait*.04)+.02;
+     } else foot.rotation.z*=Math.exp(-14*dt);
      arm.rotation.order='ZXY';arm.rotation.x=lerp(arm.rotation.x,reach*(1-opened)-.72*opened,20);
      arm.rotation.z=lerp(arm.rotation.z,k*(out*(1-opened)+1.75*opened),20);elbow.rotation.x=lerp(elbow.rotation.x,fold-.36*opened,19);
    }

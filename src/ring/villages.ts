@@ -246,7 +246,7 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
   // no crops under paths, yards or roofs
   for (let i = 0; i < MASK * MASK; i++) if (mask[i * 4] > 40 || mask[i * 4 + 1] > 60 || mask[i * 4 + 3] > 20) mask[i * 4 + 2] = 0;
 
-  return { site, style: st, index, houses, lanes: allPaths.map(x => x.p), lanterns, well: [site.s, site.z], mask, half };
+  return { site, style: st, index, houses, lanes: allPaths.map(x => x.p), lanterns, well: [site.s-5.8, site.z+2], mask, half };
 }
 
 /** Ground mask at (s, z) as [path, yard, field code, roof], 0..255, or null outside every village. */

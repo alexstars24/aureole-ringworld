@@ -310,7 +310,7 @@ export interface TreeCtx {
 
 const MAXT = 24000;
 const COLS = Math.round(CIRC/9), ROWS = Math.round(2*HW/9), CELL_S = CIRC/COLS, CELL_Z = 2*HW/ROWS;
-const RAD = 720, RB = 150, REFRESH = 40;
+const RAD = 560, RB = 128, REFRESH = 32;
 /** Colour of a stand of trees at strip (s, z): k how strongly it shows (conifers less) */
 export function standTint(s: any, z: any, k: number) {
   const q = vec2(s, z);
@@ -385,7 +385,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
   void smoothstep; void length;
 
   // Integer cell counts close the grid exactly at the wrap and both rims.
-  const NEAR_T = 170, CB = 4, NEAR_B = 45;
+  const NEAR_T = 112, CB = 4, NEAR_B = 43;
   let lastS = NaN, lastZ = NaN;
   const fAt = forestSampler(forest);
   return {

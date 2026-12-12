@@ -43,9 +43,14 @@ try{
  }
  await stage(4500,-47);await read('mill');await frames(130);
  await stage(4500,-56,Math.PI/2);await input('w',100);console.log('on crossing',await pos());await photo('mill');
+ await p.keyboard.down('Shift');await p.keyboard.down('w');try{await p.waitForFunction(()=>__dbg.player().st.z>55,null,{timeout:23000});}finally{await p.keyboard.up('w');await p.keyboard.up('Shift');}
+ assert.equal((await pos())[3],'ground');console.log('opposite bank',await pos());
+ assert(await p.evaluate(()=>__dbg.RS.residents.people.some(w=>w.post==='miller'&&w.crossed&&w.z> -53)));
  await stage(13500,-413,Math.PI/2);await read('bend');
  await stage(13503,-333,Math.PI);await frames(40);await read('well');await input('c',64);await photo('underwater');console.log('water',await pos());
- await stage(1500,-597);await read('bound');await press('j');await photo('hung');await press('j');
+ await press('j');await photo('field-sheet');await press('Enter');await photo('tracing');await press('Enter');
+ assert(await p.evaluate(()=>__dbg.book.ink.includes('traced')));
+ await stage(1500,-597);await read('bound');await photo('wall');await press('j');await photo('hung');await press('j');
  await stage(16502.8,-241);await read('deed');await stage(1503.6,-596);await read('names');await press('j');await photo('complete');await press('j');
  await p.reload();await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:70000});await p.click('#begin');await frames(11);
  const saved=await p.evaluate(()=>({ink:__dbg.book.ink,crossing:__dbg.RS.masonry.bridge,st:__dbg.player().st.mode}));

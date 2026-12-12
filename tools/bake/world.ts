@@ -46,13 +46,26 @@ function relief(s:number,z:number,v:ReturnType<typeof valley>) {
   if(shore<0) h=level-Math.min(-shore*.17,4+width*.056)*(1+.32*n+.2*f);
   if(isles>0 && shore<50) h+=isles*ss(.12,.47,fbm(s,z,99,4,142)+.28*f)*ss(17,85,Math.abs(z-centre))*(4+width*.066);
   if(gorge>0) {
-    const edge=Math.abs(z)-205+28*n+f*17;
-    const ravine=level+Math.max(-12,shore*.19)+ss(6,60,shore)*f*9;
-    const bench=Math.max(272,level+9)+Math.max(0,edge-210)*.073+ss(5,170,edge)*(18*n+10*f);
-    const carved=mix(ravine,bench,ss(-26,14,edge));
-    h=mix(h,carved,gorge*(1-ss(390,840,Math.abs(z))));
-    const core=Math.hypot((s-12800)*.78,z);
-    h=mix(h,272,1-ss(52,84,core+ss(50,80,core)*n*13));
+    // The river divides around the isolated spur. The two channels reunite
+    // before the sluices. Leave both open beneath the masonry spring lines.
+    const fork=at(12800,11,184), axis=Math.abs(z)-(118+14*f)*fork;
+    const bank=Math.abs(axis)-(39+12*n+6*f+12*(1-fork));
+    const toe=ss(22,155,Math.abs(s-12800));
+    const edge=Math.abs(z)-209+(47*n+f*37+14*detail)*(toe*.75+.25);
+    const ravine=level+Math.min(36,Math.max(-11,bank*.32))+ss(3,56,bank)*(f*19+8*r);
+    const bench=Math.max(272,level+9)+Math.max(0,edge-128)*.127+ss(5,140,edge)*(32*n+24*f);
+    const falloff=ss(-52,23,edge+8*Math.sin(.154*z+2*f)+9*r);
+    const carved=mix(ravine,bench,falloff)+falloff*(1-falloff)*(70*f+38*n+55*r);
+    h=mix(h,carved,gorge*(1-ss(290,720,Math.abs(z))));
+    const u=s-12800,angle=Math.atan2(z,u),core=Math.hypot(u*.89,z);
+    const folds=13*Math.sin(3*angle+.37)+8*Math.sin(6*angle)+6*Math.cos(9*angle+.9)+32*f+9*n;
+    const cut=core-ss(48,84,core)*folds;
+    const talus=1-ss(49,105,cut);
+    const spine=ss(0,1,talus)*.72+.28*talus;
+    h=mix(h,272,spine)+spine*(1-spine)*(38*f+27*r);
+    if(core<52)h=272;
+    if(Math.abs(u)<19&&Math.abs(z)<56)h=272;
+    if(Math.abs(u)<22&&Math.abs(z)>196)h=Math.max(h,272*ss(193,214,Math.abs(z)));
     if(Math.abs(s-12800)<42 && Math.abs(z)>202 && Math.abs(z)<355) h=mix(h,272,ss(202,218,Math.abs(z)));
   }
   // Submerged town: a single sloping street links sound foundations to dry land.
@@ -60,7 +73,14 @@ function relief(s:number,z:number,v:ReturnType<typeof valley>) {
   h=mix(h,255-(z+361)*.128,linden);
   if(Math.abs(s-4500)<100) h=mix(h,16+Math.min(5.88,(Math.abs(z)-24)*.22),at(4500,35,90)*(1-ss(65,99,Math.abs(z))));
   // Keep both lips dry in the DEM so the curtain renderer can span the drop.
-  if(s>=16352 && s<16364 && Math.abs(z)<68) h=level+1;
+  if(Math.abs(z)<68 && s>=16346 && s<16386){
+    // A dry passage in the rock behind the falls; the feeding river and
+    // plunge pool are separate horizontal surfaces rather than a steep ramp.
+    if(s<16352) h=196;
+    else if(s<16356)h=199;
+    else if(s<16368)h=149;
+    else h=141+f*2;
+  }
   if(s>=12996 && s<13012 && Math.abs(z)<228) h=263;
   return h;
 }
@@ -103,7 +123,9 @@ for(let x=0;x<NX;x++) {
       h=mix(h,walk,(1-ss(7,27,Math.abs(s-1500)))*ss(-574,-563,z)*(1-ss(-448,-428,z)));
     }
     H[i]=h;
-    if(h<v.level-.025 && Math.abs(z-v.centre)<v.width*1.4+16) W[i]=v.level;
+    if(h<v.level-.025 && (Math.abs(z-v.centre)<v.width*1.4+16 || (s>12500&&s<12996&&Math.abs(z)<198))) W[i]=v.level;
+    if(s>=16352 && s<16368 && Math.abs(z)<68)W[i]=-100;
+    if(s>=16368 && s<16386 && Math.abs(z)<68)W[i]=146;
   }
 }
 const pt=(i:number)=>({s:(i%NX+.5)*DX,z:(Math.floor(i/NX)+.5)*DX-HW});

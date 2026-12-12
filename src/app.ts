@@ -13,10 +13,11 @@ import { createScene, type RingScene } from './render/scene.ts';
 import { createSound } from './audio/sound.ts';
 import { soundscape } from './audio/valleys.ts';
 import { createPlayer,type Input } from './game/player.ts';
+import { keepsakes } from './render/keepsakes.ts';
 import { createMaren } from './render/maren.ts';
 import { settings,resume,store } from './game/shelf.ts';
 import { Controls } from './game/controls.ts';
-import { fieldStops,has,matched,objective,nextLead,nearest,visit,prologue,type Stop } from './game/journey.ts';
+import { fieldStops,has,traced,reflections,objective,nextLead,nearest,visit,prologue,type Stop } from './game/journey.ts';
 import { $,folio,distance } from './game/folio.ts';
 import fontUrl from './claude-serif.woff2?inline';
 const ss=(a:number,b:number,x:number)=>THREE.MathUtils.smoothstep(x,a,b);
@@ -27,6 +28,7 @@ let freeCam=manual;
 const cam={s:12548,z:-48,h:232,yaw:0,pitch:.13};
 const orbit={yaw:opening.yaw,pitch:-.155,dist:4.8};
 let world:WorldData,RS:RingScene,stops:Stop[],rooms:House[]=[],player:ReturnType<typeof createPlayer>,hero:ReturnType<typeof createMaren>;
+let souvenirs:ReturnType<typeof keepsakes>;
 let menus:ReturnType<typeof folio>,soundtrack:ReturnType<typeof soundscape>|null=null;
 const sound=createSound();
 let phi=skyFor(cam.s,-.49),simTime=0,exposure=1,hudAcc=0,saveAcc=0,frameCount=0,last=0,jsAcc=0,fps=60;
@@ -40,13 +42,22 @@ function caption(text:string){if(!options.captions)return;$('subtitle').textCont
 let warned=false;
 function save(){
  if(manual)return;
- if(playing())book.clock=phi;
+ if(playing()&&!freeCam){
+   book.clock=phi;
+   const {s,z,h,yaw,vs,vz,vh,mode}=player.st;
+   book.wingSave=mode==='glide'&&h-ground(s,z)>2?{s,z,h,yaw,vs,vz,vh,cam:orbit.yaw}:undefined;
+ }
  if(!store(book,options)&&!warned){warned=true;toast('Local saves unavailable in this window');}
 }
-function restore(){
- const st=player.st,home=book.rest??opening;
+function restore(recover=false){
+ const st=player.st,home=(recover&&book.rest&&gap(st,book.rest)<4?book.previous:book.rest)??book.rest??opening;
+ if(recover)book.wingSave=undefined;
  Object.assign(st,home,{speed:0,vs:0,vz:0,vh:0,mode:'ground',stamina:100,exhausted:false,submerged:0,bank:0,stagger:0});
  st.h=solidGround(st.s,st.z,st.h);orbit.yaw=st.yaw;orbit.pitch=-.155;
+ const air=book.wingSave;
+ if(!recover&&air&&has(book,'wing')&&air.h>ground(air.s,air.z)+.4){
+   Object.assign(st,air,{mode:'glide',launch:0});orbit.yaw=air.cam;
+ }
  controls.clear();
 }
 function lock(){if(!controls.pad&&playing()&&!menus.active&&document.pointerLockElement!==cv){try{cv.requestPointerLock()?.catch(()=>{});}catch{/* dragging is also supported */}}}
@@ -147,6 +158,10 @@ function stepPlayer(dt:number){
  const slope=air?Math.hypot(RS.groundAt(st.s+7,st.z)-RS.groundAt(st.s-7,st.z),RS.groundAt(st.s,st.z+7)-RS.groundAt(st.s,st.z-7))/14:0;
  const lift=movingAir(st.s,st.z,st.h-ground(st.s,st.z),currentDay(st.s),slope);
  const wing=ctl.take('wing');
+ if(wing&&rooms.some(q=>nearRoom(q,st.s,st.z)&&Math.abs(st.s-q.s)<q.w/2&&Math.abs(st.z-q.z)<q.d/2&&st.h<q.floor+CEILING)){
+   toast('The wing needs open sky');
+   return;
+ }
  if(wing&&!has(book,'wing')){toast('The red wing is on the steps above the landing');book.pin={s:1500,z:-495,name:'The wing stand'};}
  const inp:Input={...ctl.movement(),camYaw:orbit.yaw,sprint:ctl.down('sprint'),walk:ctl.down('walk'),jump:ctl.down('jump'),jumpPressed:ctl.take('jump'),down:ctl.down('down'),downPressed:ctl.take('down'),grab:ctl.down('grab'),wing:wing&&has(book,'wing'),toggleFly:false,lift};
  let remaining=dt;
@@ -155,7 +170,7 @@ function stepPlayer(dt:number){
    for(const e of st.events){
      if(e==='open-wing')soundtrack?.cue('wing');
      if(e.endsWith('>swim'))soundtrack?.cue('water');
-     if(e==='hard-landing')caption('A heavy landing');
+     if(e==='hard-landing'){caption('A heavy landing');soundtrack?.cue('land');}
    }
    inp.jumpPressed=inp.wing=inp.downPressed=false;
  }while(remaining>.00001);
@@ -167,7 +182,8 @@ function stepPlayer(dt:number){
     }
   }
 
-  hero.update(dt, st, simTime);
+  hero.update(dt, st, simTime,currentDay(st.s));
+  RS.residents.visitor=st;souvenirs(st.s);
   // The camera orbits a point at the shoulders, pulled in when the ground is in the way. The boom is
   // laid out in the world's own space, in the character's frame (along the ring, toward the axis,
   // across), not in strip coordinates: high up, a metre of s is far shorter than a metre, and near
@@ -222,7 +238,7 @@ function render(dt: number) {
 
 // dynamic resolution: the render scale follows the frame rate, so a warm, throttled
 // MacBook Air keeps its smoothness and a cool one gets the sharper picture
-let renderScale = 0.66, perfT = 0, perfFrames = 0, calm = 0, slow = 0, failedAt = 9, failedT = 0;
+let renderScale = Math.min(1,1.16/devicePixelRatio), perfT = 0, perfFrames = 0, calm = 0, slow = 0, failedAt = 9, failedT = 0;
 // with hysteresis: every change resamples the whole picture, so flipping up and down every few
 // seconds read as the image shimmering even when standing still. Lower quickly when slow; raise
 // only after 6 calm seconds, and not back to a scale that was too slow within the last minute.
@@ -233,10 +249,10 @@ function adaptResolution(dt: number) {
   const fpsNow = perfFrames / perfT; perfT = 0; perfFrames = 0;
   if (failedT > 60) failedAt = 9;
   let next = renderScale;
-  if (fpsNow < 45) { slow++; calm = 0; } else if (fpsNow >= 57) { calm++; slow = 0; } else { calm = 0; slow = 0; }
+  if (fpsNow < 52) { slow++; calm = 0; } else if (fpsNow >= 57) { calm++; slow = 0; } else { calm = 0; slow = 0; }
   if (slow >= 2 || fpsNow < 30) { failedAt = renderScale; failedT = 0; next = renderScale * (fpsNow < 30 ? 0.85 : 0.92); slow = 0; }
   else if (calm >= 6 && renderScale * 1.06 < failedAt - 0.01) { next = renderScale * 1.06; calm = 0; }
-  next = Math.min(0.9, Math.max(0.5, next));
+  next = Math.min(devicePixelRatio<=1?1.15:.86, Math.max(.46, next));
   if (Math.abs(next - renderScale) > 0.01) { renderScale = next; resize(); }
 }
 function resize() {
@@ -273,11 +289,14 @@ function sight(){
 function interact(){
  const p=nearest(stops,player.st,book);if(!p)return;
  if(p.id==='mill'){RS.masonry.bridge=true;if(!has(book,'mill'))soundtrack?.cue('mill');}
- if(p.id==='wing')soundtrack?.cue('wing');
+ if(p.id==='wing')soundtrack?.cue('wing');else if(!p.id.startsWith('talk'))soundtrack?.cue('paper');
  if(p.id.startsWith('way'))phi=skyFor(player.st.s,-.96);
  if(book.pin&&gap(book.pin,p)<10)book.pin=null;
- const end=!has(book,'bound')&&p.id==='house0'&&matched(book);
- menus.read(visit(book,p));if(end)soundtrack?.cue('bound');
+ const end=!has(book,'bound')&&p.id==='house0'&&traced(book);
+ const existing=reflections(book);
+ const reading={...visit(book,p)},discovery=reflections(book);
+ if(discovery.length>existing.length)reading.aside='In the margin  ·  '+discovery.find(q=>!existing.some(a=>a.title===q.title))!.title;
+ menus.read(reading);if(end)soundtrack?.cue('bound');
  save();
 }
 function hud(dt:number){
@@ -292,16 +311,19 @@ function hud(dt:number){
  const time=(d+24)%24,fmt=(x:number)=>Math.floor(x).toString().padStart(2,'0');
  $('clock').textContent=`${fmt(time)}:${fmt(60*(time%1))}`;
  $('place').textContent=q?.name||t?.name||atlasLabel(f.s,f.z)||regionAt(f.s).name;
- $('alt').textContent=st.mode==='swim'?`${st.submerged.toFixed(1)} m below` : st.mode==='glide'?`${Math.round(st.speed)} m/s  ·  ${st.vh>0?'+':''}${st.vh.toFixed(1)} ↑`:`${Math.round(st.h)} m`;
+ $('alt').textContent=st.mode==='swim'?`${st.submerged.toFixed(1)} m below` : st.mode==='glide'?`${Math.round(st.speed)} m/s  ·  ${st.vh>0?'+':''}${st.vh.toFixed(1)} ${st.vh>=0?'↑':'↓'}`:`${Math.round(st.h)} m`;
  $('guide').innerHTML=options.guided?`<small>${has(book,'bound')?'After the survey':'The two shores'}</small>${objective(book)}`:'';
  const tag=(a:Parameters<Controls['name']>[0])=>`<kbd>${input.name(a)}</kbd>`;
- const act=q?.id==='house0'&&matched(book)?(has(book,'bound')?'Read the paired drawing':'Hang the paired drawing'):q?.id==='mill'&&has(book,'mill')?'Inspect the crossing':q?.verb;
+ const act=q?.id==='house0'&&traced(book)?(has(book,'bound')?'Read the paired drawing':'Hang the paired drawing'):q?.id==='mill'&&has(book,'mill')?'Inspect the crossing':q?.verb;
  $('prompt').innerHTML=aim?'Release to mark this shore':q?`${tag('use')}${act}`:st.mode==='swim'?`${tag('down')}Dive　${tag('jump')}Rise`:st.mode==='climb'?`${tag('down')}Let go`:Math.hypot(st.groundS,st.groundZ)>.9&&st.mode==='ground'?`${tag('grab')}Hold to climb`:'';
- $('shortcuts').innerHTML=options.guided?`${has(book,'wing')?tag('wing')+(st.mode==='glide'?'Fold':'Glide')+'　':''}${tag('atlas')}Atlas　${tag('menu')}Menu` : '';
+ $('shortcuts').innerHTML=options.guided?`${has(book,'wing')?tag('wing')+(st.mode==='glide'?'Fold':'Glide')+'　':''}${tag('atlas')}Atlas　${tag('menu')}${input.pad?'':'Menu'}` : '';
  if(book.pin&&gap(book.pin,st)<5){book.pin=null;toast('Reached the mark');}
  bearing();$('perf').textContent=`${Math.round(fps)} fps`;
  const prev=book.paths.at(-1);if(!prev||gap(st,{s:prev[0],z:prev[1]})>12){book.paths.push([Math.round(st.s),Math.round(st.z)]);if(book.paths.length>8500)book.paths.splice(0,512);}
- if(st.mode==='ground'&&st.stagger<=0&&Math.hypot(st.groundS,st.groundZ)<.58&&st.h>sampleField(world.water,st.s,st.z))book.rest={s:st.s,z:st.z,h:st.h,yaw:orbit.yaw};
+ if(st.mode==='ground'&&st.stagger<=0&&Math.hypot(st.groundS,st.groundZ)<.58&&st.h>sampleField(world.water,st.s,st.z)){
+   if(book.rest&&(!book.previous||gap(book.previous,st)>24))book.previous=book.rest;
+   book.rest={s:st.s,z:st.z,h:st.h,yaw:orbit.yaw};
+ }
 }
 function frame(now:number){
  requestAnimationFrame(frame);frameCount++;
@@ -309,12 +331,17 @@ function frame(now:number){
  const before=performance.now();
  const pad=navigator.getGamepads?.().find(q=>!!q?.connected);
  const c=controls,edges=c.poll(pad);fps+=(1/real-fps)*.05;
- if(menus.active||!playing()){
+ const paused=menus.active||!playing(),mixId=`${+paused}:${options.volume}:${options.music}:${+playing()}`;
+ if(soundtrack&&mixId!==mixMode){
+   mixMode=mixId;soundtrack.mix(paused,playing()?options.volume:0,options.music);
+   sound.volume(playing()?(paused?.16:1)*options.volume:0);
+ }
+ if(paused){
    menus.padFrame(edges,dt);c.tap.clear();
    if(!menus.active&&!playing()){
      // Live establishing shot looks through the river arches, not at a static backdrop.
      simTime+=dt;freeCam=true;hero.group.visible=false;
-     cam.s=12514+Math.sin(simTime*.04)*29;cam.z=-67+Math.cos(simTime*.043)*26;cam.h=226+Math.sin(simTime*.053)*6;cam.yaw=.238;cam.pitch=.205;phi=skyFor(12800,-.955);
+     cam.s=12406+Math.sin(simTime*.04)*21;cam.z=89+Math.cos(simTime*.043)*20;cam.h=222+Math.sin(simTime*.053)*5;cam.yaw=-.429;cam.pitch=.174;phi=skyFor(12800,.74);
      render(dt);
    }
    return;
@@ -331,11 +358,11 @@ function frame(now:number){
  if(!freeCam)stepPlayer(dt);
  render(dt);hud(dt);animalVoices(dt);
  const st=player.st;
- soundtrack?.update(st,orbit.yaw,regionAt(st.s).index,currentDay(st.s),false,options.volume,options.music);
+ soundtrack?.update(st,orbit.yaw,regionAt(st.s).index,currentDay(st.s),false,options.volume,options.music,caption);
  saveAcc+=dt;if(saveAcc>5){saveAcc=0;save();}
  jsAcc+=performance.now()-before;
 }
-let wasMarking=false;
+let wasMarking=false,mixMode='';
 function input(){
  $('begin').onclick=enter;$('options').onclick=()=>menus.open('settings');
  cv.addEventListener('click',lock);
@@ -355,6 +382,7 @@ function input(){
  });
  cv.addEventListener('wheel',e=>{e.preventDefault();orbit.dist=THREE.MathUtils.clamp(orbit.dist*(e.deltaY<0?.89:1.125),1.7,13.5);},{passive:false});
  addEventListener('blur',()=>{controls.clear();if(playing()&&!manual&&!menus.active){menus.open('break');save();}});
+ document.addEventListener('visibilitychange',()=>{sound.visibility(document.hidden);if(document.hidden)save();});
  addEventListener('pagehide',save);
 }
 async function boot(){
@@ -366,9 +394,10 @@ async function boot(){
  (window as any).__dbgRS=RS;(window as any).__dbgWorld={world,sampleField,sunDir,getPhi:()=>phi};
  resize();addEventListener('resize',resize);RS.masonry.bridge=has(book,'mill');
  player=createPlayer({ground:solidGround,water:(s,z)=>sampleField(world.water,s,z),circ:CIRC,halfWidth:HW,ceiling:R-50,collide:collideHouses},opening.s,opening.z);
- hero=createMaren(RS.scene);restore();hero.update(.02,player.st,0);
+ souvenirs=keepsakes(RS.scene,RS.groundAt,book);souvenirs(opening.s);
+ hero=createMaren(RS.scene,RS.uSunE);restore();hero.update(.02,player.st,0);
  stops=fieldStops(world.places,RS.groundAt);
- menus=folio(world,book,controls,player.st,stops,()=>phi,save,restore,lock,toast);
+ menus=folio(world,book,controls,player.st,stops,()=>phi,save,()=>restore(true),lock,toast);
  $('sub').textContent='Lighting the valley…';
  placeCamera();RS.update(phi,0);
  await RS.renderer.compileAsync(RS.scene,RS.camera);

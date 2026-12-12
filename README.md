@@ -33,6 +33,12 @@ npm run build                     # typecheck and write a single self-contained 
 node tools/inspect-game.mjs captures/start start
 node tools/inspect-game.mjs captures/views views
 node tools/validate-journey.mjs captures/journey
+node tools/pad-trip.mjs captures/pad     # continuous trip using a synthetic standard controller
+node tools/score-check.mjs               # three offline audio renders
+node tools/shots.mjs survey captures/world build=Ringworld.html meshes=check
+ADAPT=1 node tools/fps.mjs 4 Ringworld.html
+node tools/load.mjs Ringworld.html forest-floor-eye,bridge-street
+node tools/endurance.mjs 1200             # real-time 20 minute thermal test
 ```
 
 The browser checks use installed Google Chrome. Journey validation stages travel between distant places, then exercises local movement and interaction in the file. It does not measure how long a natural playthrough takes. Older V2 utilities can assume retired coordinates or models.

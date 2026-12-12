@@ -8,6 +8,7 @@ const views = (process.argv[3] || 'forest-floor-eye,ground-meadow-eye,village-gr
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 832 }, deviceScaleFactor: 2 });
 await p.goto(url); await p.waitForFunction('window.__dbg && window.__dbg.ready', null, { timeout: 120000 });
+await p.evaluate(()=>document.body.classList.add('playing'));
 for (const name of views) {
   const v = VANTAGES.find(x => x.name === name);
   const r = await p.evaluate(`(async () => { ${v.code}; const info = __dbgRS.renderer.info;

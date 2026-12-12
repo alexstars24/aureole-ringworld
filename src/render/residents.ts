@@ -78,6 +78,14 @@ function figure(robe: number) {
   // eyes and brows
   for (const sx of [-1, 1]) { blob(g, [sx * 0.034, 1.633, 0.098], [0.013, 0.009, 0.007], 6, 0); blob(g, [sx * 0.036, 1.66, 0.099], [0.022, 0.006, 0.008], 3, 0); }
   if (robe) tube(g, [[1.36, 0.075, 0.03, 0, -0.075], [1.5, 0.085, 0.04, 0, -0.075], [1.62, 0.09, 0.05, 0, -0.06]], 3, 0, 8);
+  // The folded collar and sleeve trim belong to the same pattern as the
+  // traveller. A face needs a lower lip and cheek line at speaking distance.
+  tube(g, [[1.355,.194,.126],[1.396,.18,.121],[1.462,.086,.081]],5,0,12);
+  tube(g, [[1.437,.095,.083],[1.464,.087,.078]],7,0,12);
+  tube(g, [[robe?.122:.748,robe?.232:.207,robe?.201:.157],[robe?.15:.78,robe?.232:.202,robe?.201:.155]],5,0,12);
+  blob(g,[0,1.582,.103],[.022,.004,.006],8,0);
+  blob(g,[.112,.955,.107],[.062,.085,.036],4,0);
+  blob(g,[.072,1.386,.113],[.029,.029,.011],7,0);
   const b = new THREE.InstancedBufferGeometry();
   b.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3));
   b.setAttribute('normal', new THREE.Float32BufferAttribute(g.nrm, 3));
@@ -90,7 +98,7 @@ function figure(robe: number) {
 interface Walker {
   v: Village; path: [number, number][]; cum: number[]; a: number; b: number; t: number; dir: number;
   speed: number; pause: number; idle: boolean; s: number; z: number; f: number; phase: number; home: number; seed: number;
-  robe: number; slotIdx: number; scale: number;
+  post: 'host'|'span'|'miller'|'road'; dodge:number; crossed:boolean; robe: number; slotIdx: number; scale: number;
 }
 
 type Ctx = { bend: any; frame: any; shadowFn: any; uSun: any; uSunE: any; layer: number };
@@ -119,7 +127,7 @@ function material(C: Ctx) {
   const nA = select(isLeg, hipA.add(select(belowKnee, kneeA, float(0))), select(isArm, shA.add(select(forearm, elA, float(0))), float(0)));
   const ny = n.y.mul(cos(nA)).sub(n.z.mul(sin(nA))), nz2 = n.y.mul(sin(nA)).add(n.z.mul(cos(nA)));
   const bob = abs(sin(pj.x)).mul(mv).mul(0.03);
-  const X = p.x.mul(pj.w), Y = y1.add(bob).mul(pj.w), Z = z1.mul(pj.w);
+  const X = p.x.mul(pj.w).mul(hash(pj.z.mul(47)).mul(.31).add(.87)), Y = y1.add(bob).mul(pj.w), Z = z1.mul(pj.w);
   const sf = sin(pi.w), cf = cos(pi.w);
   const sS = pi.x.add(X.mul(sf)).add(Z.mul(cf)), zS = pi.y.sub(X.mul(cf)).add(Z.mul(sf)), hS = pi.z.add(Y);
   m.positionNode = C.bend(sS, hS, zS);
@@ -140,6 +148,7 @@ function material(C: Ctx) {
   let col: any = garment;
   col = select(slot.equal(1), trousers, col); col = select(slot.equal(2), skin, col); col = select(slot.equal(3), hair, col);
   col = select(slot.equal(4), vec3(0.075, 0.055, 0.04), col); col = select(slot.equal(5), trim, col); col = select(slot.equal(6), vec3(0.03, 0.025, 0.02), col);
+  col = select(slot.equal(7), vec3(.75,.49,.14),col);col = select(slot.equal(8), vec3(.22,.047,.035),col);
   // cloth a little darker toward the body's middle and low down, like folds and shade
   const fold = float(0.82).add(abs(p.x).mul(0.9).min(0.18)).mul(select(slot.lessThan(0.5), float(0.9).add(p.y.mul(0.08)), float(1)));
   col = col.mul(fold);
@@ -154,23 +163,31 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
   const r = mulberry(4242), people: Walker[] = [];
   const counts = [0, 0];
   for (const v of villages) {
-    const n = Math.min(34, Math.round(v.houses.length * 0.4) + 6);
+    const n = Math.min(32, Math.round(v.houses.length * 0.44) + 7)+(v.index===4?22:0);
     const lanes = v.lanes.filter(p => p.length > 2);
     const robeShare = v.site.kind === 'marsh' || v.site.kind === 'lake' || v.site.kind === 'forest' ? 0.6 : 0.35;
     for (let k = 0; k < n; k++) {
-      const idle = r() < 0.3 || !lanes.length;
+      const post=v.index===4&&k>0&&k<=22?'span':v.index===1&&k>0&&k<=4?'miller':!k?'host':'road';
+      const idle=post==='host'||(post==='road'&&(r()<.23||!lanes.length));
       let path: [number, number][] = [[v.site.s, v.site.z], [v.site.s + 1, v.site.z]];
-      if (!idle) path = lanes[Math.floor(r() * lanes.length)];
+      if (!idle && lanes.length) path = lanes[Math.floor(r() * lanes.length)];
+      if(post==='span'){
+        const side=k%2?1:-1,x=12796.7+(k%5)*1.41;
+        path=[[x,side*53],[x,side*190]];
+      }
+      if(post==='miller')path=[[4499,-87],[4499,-55]];
       const cum = [0]; for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
       const total = cum[cum.length - 1], reach = Math.min(total, v.site.r * 0.95);
       const a = r() * reach * 0.6, b = a + (reach - a) * (0.4 + 0.6 * r());
       const ang = r() * Math.PI * 2, gr = 6 + 8 * r();
-      const child = r() < 0.12, robe = !child && r() < robeShare ? 1 : 0;
-      people.push({ v, path, cum, a, b, t: a + (b - a) * r(), dir: r() < 0.5 ? 1 : -1, speed: child ? 1.5 + 0.4 * r() : 1.0 + 0.45 * r(), pause: 0, idle,
-        s: v.site.s + Math.cos(ang) * gr, z: v.site.z + Math.sin(ang) * gr, f: ang + Math.PI + (r() - 0.5), phase: r() * 6, home: r(), seed: r(),
+      const child = post!=='host' && r() < 0.12, robe = !child && r() < robeShare ? 1 : 0;
+      people.push({ v, path, cum, post,dodge:0,crossed:false, a:post==='span'?0:a, b:post==='span'?total:b, t:post==='span'?r()*total: a + (b - a) * r(), dir: r() < 0.5 ? 1 : -1, speed: child ? 1.5 + 0.4 * r() : 1.0 + 0.45 * r(), pause: 0, idle,
+        s: v.site.s + (!k?5:Math.cos(ang) * gr), z: v.site.z + (!k?-4:Math.sin(ang) * gr), f: ang + Math.PI + (r() - 0.5), phase: r() * 6, home: !k?1:r(), seed: r(),
         robe, slotIdx: counts[robe]++, scale: child ? 0.62 + 0.1 * r() : 0.93 + 0.13 * r() });
     }
   }
+  // A named resident at each house, plus two independent routes on the
+  // bridges. Their heights must come from the paving, not the river under it.
   const mat = material(C);
   const meshes = [0, 1].map(robe => {
     const geo = figure(robe), N = Math.max(1, counts[robe]);
@@ -192,8 +209,10 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
     return [ax + (bx - ax) * t, az + (bz - az) * t, Math.atan2(bz - az, bx - ax)];
   };
   return {
+    visitor:null as null|{s:number;z:number;h:number},
+    people,
     /** night: 0 by day, 1 at night (most people are indoors then) */
-    update(dt: number, camS: number, night: number, camZ = 0) {
+    update(dt: number, camS: number, night: number, camZ = 0,open=false) {
       dt = Math.min(dt, 0.1);
       // only people outdoors and within 450 m are drawn (packed to the front of the buffers);
       // those within 1.5 km keep walking
@@ -203,6 +222,11 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
         const out = w.home > night * 0.75;
         if (!out || ds > 1500) continue;
         let moving = 0;
+        if(w.post==='miller'&&open&&!w.crossed){
+          // Finish the approach, then continue to the east store on foot.
+          w.path.push([4499,54],[4499,80]);w.cum.push(141,167);w.b=167;w.a=0;w.crossed=true;
+        }
+        const v=this.visitor,close=v?Math.hypot(v.s-w.s,v.z-w.z):Infinity;
         if (!w.idle) {
           if (w.pause > 0) w.pause -= dt;
           else {
@@ -211,16 +235,21 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
             w.phase += dt * w.speed * Math.PI * 2 / (1.3 * w.scale);
           }
           const [s, z, a] = at(w, w.t);
-          const side = 0.6 * w.dir;   // keep to the right of the lane
+          w.dodge+=((close<2.7?.84:0)-w.dodge)*(1-Math.exp(-dt*6));
+          const side=(.6+w.dodge)*w.dir;   // keep to the right of the lane
           w.s = s + Math.sin(a) * side; w.z = z - Math.cos(a) * side;
           const target = a + (w.dir < 0 ? Math.PI : 0);
           const df = ((target - w.f) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
           w.f += df * Math.min(1, dt * 6);
         } else if (Math.random() < dt * 0.05) w.f += (Math.random() - 0.5) * 1.5;
+        if(v&&close<4&&close>.05&&w.idle){
+          const angle=Math.atan2(v.z-w.z,v.s-w.s)-w.f;
+          w.f+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*5));
+        }
         let dw = Math.abs(w.s - camS); dw = Math.min(dw, CIRC - dw);
         if (Math.hypot(dw, w.z - camZ) > 450) continue;
         const M = meshes[w.robe], pa = M.pa, pb = M.pb, o = n[w.robe]++ * 4;
-        pa[o] = w.s; pa[o + 1] = w.z; pa[o + 2] = groundAt(w.s, w.z); pa[o + 3] = w.f;
+        pa[o] = w.s; pa[o + 1] = w.z; pa[o + 2] = w.post==='span'?272.15:w.post==='miller'&&Math.abs(w.z)<53?22.1:groundAt(w.s,w.z); pa[o + 3] = w.f;
         pb[o] = w.phase; pb[o + 1] = moving; pb[o + 2] = w.seed; pb[o + 3] = w.scale;
       }
       meshes.forEach((M, k) => { M.A1.needsUpdate = true; M.A2.needsUpdate = true; M.geo.instanceCount = n[k]; });

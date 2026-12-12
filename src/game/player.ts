@@ -68,7 +68,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
     landed: 0,            // seconds since touching down (for the landing pose)
     climbPhase: 0, climbSlope: 0, groundS: 0, groundZ: 0,
     submerged: 0,         // metres below the ordinary surface-swim position
-    bank:0, lift:0,
+    bank:0, lift:0, launch:0,
     dash: 0,              // seconds left of the sprint's opening burst
     free: false,          // survey flight (see the top of the file)
     sinceJumpKey: 9,      // seconds since Space was last pressed (twice quickly: survey flight)
@@ -120,12 +120,12 @@ export function createPlayer(w: World, s0: number, z0: number) {
       st.vh=P.jumpV;st.events.push('jump');coyote=jumpBuffer=0;
     }
     st.lift=inp.lift??0;
-    if(st.mode!=='glide')st.bank*=Math.exp(-dt*8);
+    if(st.mode!=='glide'){st.bank*=Math.exp(-dt*8);st.launch=0;}
     if(inp.wing && st.mode!=='swim' && !st.free){
       if(st.mode==='glide'){setMode('air');st.vh=Math.min(0,st.vh);}
       else {
         const launch=st.mode==='ground'||st.mode==='climb';
-        if(launch) {st.h+=.36;st.vh=6.6;}
+        if(launch) {st.h+=.27;st.vh=10.6;st.launch=1.58;}
         if(launch && magSquared(inp)>.05)st.yaw=inp.camYaw+Math.atan2(inp.moveX,inp.moveY);
         setMode('glide');st.events.push('open-wing');jumpBuffer=coyote=0;
       }
@@ -204,7 +204,11 @@ export function createPlayer(w: World, s0: number, z0: number) {
         const k=1-Math.exp(-dt*3.65);
         st.vs+=(Math.cos(st.yaw)*target-st.vs)*k;st.vz+=(Math.sin(st.yaw)*target-st.vz)*k;
         const sink=dive?-11:st.lift-P.glideSink-(brake?.65:inp.sprint?.45:0)-Math.abs(st.bank)*1.12;
-        st.vh+=(sink-st.vh)*(1-Math.exp(-dt*(dive?2.68:1.72)));
+        // The spring spar releases once. It can clear the headland or a roof,
+        // but re-opening in mid-air never restores this launch energy.
+        st.launch=dive||brake?0:Math.max(0,st.launch-dt);
+        const impulse=10.6*Math.min(1,st.launch*1.85);
+        st.vh+=(Math.max(sink,st.launch?impulse:-Infinity)-st.vh)*(1-Math.exp(-dt*(dive?2.68:1.72)));
         st.s=wrap(st.s+st.vs*dt);st.z+=st.vz*dt;st.h+=st.vh*dt;
         recover(dt,P.regen*.5);land();
         break;

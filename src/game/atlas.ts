@@ -3,7 +3,7 @@ import { offset, seats, wrap } from '../ring/country.ts';
 import { roadAt } from '../ring/trails.ts';
 import type { WorldData } from '../ring/field.ts';
 import type { RecordBook,Pose,Point,Stop } from './journey.ts';
-import { has,households } from './journey.ts';
+import { has } from './journey.ts';
 
 // Relief is derived from the same quads as the walking surface; the only
 // change on the old sheet is the upper basin, prior to the impoundment.
@@ -49,22 +49,4 @@ export function drawMap(canvas:HTMLCanvasElement,base:HTMLCanvasElement,b:Record
  ctx.save();ctx.translate(X(st.s),Y(st.z));ctx.rotate(st.yaw);ctx.beginPath();ctx.moveTo(23,0);ctx.lineTo(-12,-12);ctx.lineTo(-6,0);ctx.lineTo(-12,12);ctx.closePath();ctx.fillStyle='#fff5d0';ctx.fill();stroke('#19282e',4);ctx.restore();
  ctx.beginPath();ctx.arc(W/2,Y(select.z),20,0,Math.PI*2);stroke('#fbebbf',6);stroke('#1c3233',2.5);
  ctx.fillStyle='#292b27';ctx.fillRect(42,H-55,500/zoom,4);ctx.font='24px Georgia';ctx.fillText('500 m',92,H-66);
-}
-export function pairedPage(c:HTMLCanvasElement,b:RecordBook){
- const a=c.getContext('2d')!;c.width=1260;c.height=500;a.fillStyle='#d8c7a3';a.fillRect(0,0,c.width,c.height);
- for(const side of [0,1]){
-   const x=320+side*630;a.save();a.translate(x,257);a.font='italic 33px Georgia';a.textAlign='center';a.fillStyle='#433c32';
-   a.fillText(side?'Bellhaven, by Maren':'Linden, by Elin',0,-191);
-   a.rotate(side?-.1:.085);a.strokeStyle='#66543d';a.lineWidth=3;
-   for(let i=0;i<6;i++){
-     const y=i*52-128;
-     for(const j of [-1,1]){
-       for(let k=0;k<3;k++){const xx=j*(36+k*63)-(j<0?43:0);a.strokeRect(xx,y-15,44,33);}
-       a.strokeRect(j*266-24,y-15,44,33);
-     }
-     if(households(b)) {a.fillStyle='#772d1b';a.font='19px Georgia';a.fillText(['Wren','Ash','Tam','Fenn','Lowe','Linn'][i],0,y+6);}
-   }
-   a.beginPath();a.arc(225,-51,10,0,Math.PI*2);a.stroke();
-   a.fillStyle='#19565c69';a.beginPath();a.moveTo(-315,side?158:-13);a.bezierCurveTo(-61,side?159:-64,90,side?166:55,310,side?109:1);a.lineTo(310,227);a.lineTo(-315,227);a.fill();a.restore();
- }
 }

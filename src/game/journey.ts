@@ -2,22 +2,22 @@ import { gap, seats, upperBend } from '../ring/country.ts';
 import type { Place } from '../ring/places.ts';
 export type Point={s:number;z:number};
 export type Pin=Point&{name:string};
-export type Reading={by:string;title:string;body:string;aside?:string};
+export type Reading={by:string;title:string;body:string;aside?:string;plate?:'original'|'linden'|'pair'};
 export type Stop=Pin & {id:string;h:number;r:number;verb:string;story:Reading;leads?:string[]};
 export type Pose=Point&{h:number;yaw:number};
 export type RecordBook={
-  ink:string[];heard:string[];towns:number[];paths:[number,number][];pin:Pin|null;rest:Pose|null;
+  ink:string[];heard:string[];towns:number[];paths:[number,number][];pin:Pin|null;rest:Pose|null;previous?:Pose;wingSave?:Pose&{cam:number;vh:number;vs:number;vz:number};
   sightings:Pin[];clock:number;duration:number;edition:number;
 };
 export const blank=():RecordBook=>({ink:[],heard:[],towns:[],paths:[],pin:null,rest:null,sightings:[],clock:0,duration:0,edition:3});
-export const prologue:Reading={by:'First expedition   /   Private chart',title:'A drawing in two hands',body:'Maren — I have the stone-cutters and the boats. I’ll take the lakes. You follow the other river up through the trees. When we meet at the springs we’ll put our sheets together.\n\nLeave room on your half for a town.\n\nElin',aside:'The back of the sheet is still blank. The valley drawn above the two rivers is now a lake.'};
+export const prologue:Reading={plate:'original',by:'First expedition   /   Private chart',title:'A drawing in two hands',body:'Maren — I have the stone-cutters and the boats. I’ll take the lakes. You follow the other river up through the trees. When we meet at the springs we’ll put our sheets together.\n\nLeave room on your half for a town.\n\nElin',aside:'The back of the sheet is still blank. The valley drawn above the two rivers is now a lake.'};
 const papers:[string,string,string][]=[
- ['The Linden Guesthouse','A town in another town','“Baker’s Lane. The well. Then the square and the turn uphill. Mother made us learn them in that order. See that light on the water above the roofs? That’s where those names come from.”\n\nThe wall beside the door still has room for another chart.'],
+ ['The Linden Guesthouse','A town in another town','“Baker’s Lane. The well. Then the square and the turn uphill. Mother made us learn them in that order. See that light on the water above the roofs? That’s where those names come from.”\n\nThere is a place above the desk for a second chart. The librarian at Seven Wells keeps the original.'],
  ['Millers’ Hall','Two marks on the sill','A narrow gauge has been let into the door. Two worn notches show where the water stood when the high tanks first failed.\n\n“We could carry water to the hearth, but nobody could carry enough to turn a mill.”'],
  ['The Timber House','A ledger of trees','The account covers four lifetimes. Beside the last entry a carpenter has drawn a forked branch, the mark used by the old timber hall downriver. The column for the next harvest is in a child’s hand.'],
  ['The Shepherds’ Hearth','The earthless sky','“Walk up between the white keeps, past the last house, where the old stones climb the wall. There the field ends, and all the stars hang down beneath your feet.”\n\nThe singer traces the road with one finger on the table. It starts at the landing.'],
  ['Hall of the Locks','The keys of two rivers','In the hall are two iron keys. The inscription names the woman who gave her own house to the rising water. She was entrusted with both sluices, and the grain to feed their keepers. This was the first crown.'],
- ['The Charter Library','The hand in the margin','A leaf folds out from the first land register. It shows a well, the bend of a street, two wet crossings. The old ford is crossed out in three swift strokes.\n\nBoth valleys are drawn in the same hand. Elin walked them both.'],
+ ['The Charter Library','The hand in the margin','A leaf folds out from the first land register. It shows a well, the bend of a street, two wet crossings. The old ford is crossed out in three swift strokes.\n\nBoth valleys are drawn in the same hand. Elin walked them both. I have a tracing now. Two points in the field will fix it to the shore.'],
  ['Quarry Guild','Downhill, empty','A block from the first dam rests in the yard. Its corners are cut to ride a wooden sledge. An old incline runs up from the quarries to a road above the falls, ending at the upper street of Linden.'],
  ['The Boat House','A wing of white','“One flock has followed morning around the world since our mothers first came here. If you want to know where it rests, take the path along the reeds at dawn.”']
 ];
@@ -31,7 +31,7 @@ const accounts=[
  ['Ruan · Stonecutter','“A century to quarry the bridge? Could be. All I know is that the men who set the last stone could walk home on it. The rest had to take the long road.”'],
  ['Ida · Ferrier','“At first light you can see the next colony lift before the last one settles. The children here know every nest.”']
 ];
-export const placeLeads:Record<string,string[]>={roll:['house0','wing'],house0:['well','bend','house5'],house2:['grove'],house3:['gallery','pass'],house4:['well','deed'],house5:['well','bend','deed'],house6:['haul'],house7:['mews'],deed:['names'],talk1:['mill'],talk2:['grove'],talk3:['pass'],talk4:['hinge'],talk5:['deed'],talk6:['haul'],talk7:['mews'],well:['bend','house5'],bend:['well','house5'],pass:['hinge'],haul:['bend'],grove:['beam']};
+export const placeLeads:Record<string,string[]>={roll:['house0','wing'],house0:['well','bend','house5','ballad'],house2:['grove'],house3:['gallery','pass'],house4:['well','deed','locks'],house5:['well','bend','deed','measure'],house6:['haul'],house7:['mews'],deed:['names'],talk1:['mill'],talk2:['grove'],talk3:['pass'],talk4:['hinge'],talk5:['deed'],talk6:['haul'],talk7:['mews'],well:['bend','house5','queen'],bend:['well','house5'],pass:['hinge'],haul:['bend'],grove:['beam'],queen:['house4'],ballad:['names'],locks:['measure'],measure:['locks']};
 const relics:Record<string,[string,string,string]>={
  roll:['Read the landing roll','One name missing','Elin, surveyor. Arrived.\nMaren, surveyor. Missing on descent.\n\nThe bronze is worn smooth where fingers have followed the lines. My capsule missed the landing and circled the ring for centuries. Today the old cradle finally caught it.'],
  gallery:['Look through the glass','Where the ground ends','The steps run beneath the foundation of the landing. The station was built on an older road. Beyond the last arch even the ground disappears from the sky.\n\nThere is no name here for the people who made this place.'],
@@ -61,18 +61,29 @@ export function fieldStops(places:Place[],ground:(s:number,z:number)=>number){
  add('bend',upperBend.s,upperBend.z,7,'Upper Street','Survey the turn','Linden   /   Upper Street','The surviving bend','The slope carries a line of stone thresholds straight out into the lake. Here it turns away from the water. Two marks will set the old drawing against the new shore.');
  add('deed',16503,-241,2.3,'The kitchen roll','Compare the registers','Seven Wells   /   Kitchen roll','Those who ate here','The land deed bears the seals of the owners. In the kitchen roll there are six more families: three weavers, two boatmen and a woman who kept bees. Each received bread for the journey. None had a vote.',171);
  add('names',1504,-596.3,2.1,'Linden addresses','Copy the street names','Bellhaven   /   Household book','The six doorways','Wren, Ash, Tam, Fenn, Lowe, and Linn. These names are kept in the order of the old lanes. The last family has painted a little bee beside its door.',27);
- add('hinge',12791,-138,4.2,'A gate without doors','Examine the hinge','Crownbridge   /   Lower street','A public crossing','The hinge is big enough to hang the doors of a gate. Above it a later hand has cut the promise of free passage into the stone.',272);
- add('beam',12805,64,5,'The bridgewright’s mark','Inspect the timbers','Crownbridge   /   Lower street','A forest in the rafters','A tiny fork is incised on the end of the beam, following a long fine crack. It came from the same stand as the rafters on the opposite arch.',272);
+ add('hinge',12793.9,-138,4.2,'A gate without doors','Examine the hinge','Crownbridge   /   Lower street','A public crossing','The hinge is big enough to hang the doors of a gate. Above it a later hand has cut the promise of free passage into the stone.',272);
+ add('beam',12803,64,5,'The bridgewright’s mark','Inspect the timbers','Crownbridge   /   Lower street','A forest in the rafters','A tiny fork is incised on the end of the beam, following a long fine crack. It came from the same stand as the rafters on the opposite arch.',272);
+ add('queen',13487,-307,5.9,'The last threshold','Read the lintel','Linden   /   Queen’s house','Not a palace','Three doorposts remain. A child’s height was cut into one each summer. The final stroke is just below my shoulder.\n\nOn the door facing the square: the two keys, stamped over the initials of the carpenter.',248.6);
+ add('measure',16361,-21,6,'The water measure','Read the gauge','Seven Wells   /   Lower gallery','The two notches','A stripe in the stone runs the length of the gallery. Every fourth arch has a second, lower stripe. The notice is cut deep where the spray will not wear it away.\n\n“Below the second line both valleys shall draw alike. The palace shall draw last.”',150);
+ add('ballad',1494.2,-578,3.3,'Evening bench','Read the verse','Bellhaven   /   Well square','The seventh verse','The words are carved into the back of a bench. Six short lines fit the court tune, slower here, with a whole breath between each.\n\n“One for the loom above the bakehouse. One for the oar against the stair.”');
+ add('locks',12988,-48,6,'The west sluice','Read the dedication','Crownbridge   /   Spillway','The first shares','The mason, the herdsman, the forester and the miller each left a seal beside the two keys. The keeper alone signed with the shape of a house. Her payment was a sack of grain for every person who worked the gates.',264);
  return stops;
 }
 export const has=(b:RecordBook,id:string)=>b.ink.includes(id);
 export const matched=(b:RecordBook)=>has(b,'house5')&&has(b,'well')&&has(b,'bend');
+export const traced=(b:RecordBook)=>has(b,'traced')||has(b,'bound');
 export const households=(b:RecordBook)=>has(b,'deed')&&has(b,'names');
-export const nextLead=(b:RecordBook)=>['roll','wing','house0','house5','bend','well'].find(k=>!has(b,k))??(!has(b,'bound')?'house0':'');
+export const nextLead=(b:RecordBook)=>['roll','wing','house0','house5','bend','well'].find(k=>!has(b,k))??(!traced(b)?'':!has(b,'bound')?'house0':'');
 export function nearest(stops:Stop[],pose:Pose,book:RecordBook){
  let closest=Infinity,choice:Stop|undefined;
  for(const st of stops){
    if(st.id==='wing'&&has(book,'wing'))continue;
+   // All writing desks are inside. At the back wall the same book may be
+   // less than a metre away in plan, yet beyond a solid wall.
+   if(st.id.startsWith('house')||st.id==='deed'||st.id==='names'){
+     const town=seats[st.id==='deed'?5:st.id==='names'?0:Number(st.id.slice(5))];
+     if(Math.abs(pose.s-town.s)>4.95||Math.abs(pose.z-town.z+17)>3.95)continue;
+   }
    const d=gap(pose,st), dh=Math.abs(st.h-pose.h);
    if(d>st.r||dh>(st.id==='well'?6:st.r>5?4.9:2.85))continue;
    const score=d/st.r+(has(book,st.id)?.14:0);
@@ -84,14 +95,35 @@ export function visit(book:RecordBook,p:Stop):Reading {
  const mark=(id:string)=>{if(!has(book,id))book.ink.push(id);};
  mark(p.id);
  for(const id of p.leads??[])if(!book.heard.includes(id))book.heard.push(id);
- if(p.id==='house0'&&matched(book)){
-   mark('bound');return {by:'Bellhaven   /   The two shores',title:'A drawing in two hands',body:'My ink is darker than yours. The well is under four metres of water now, and a hundred homes have grown up along the edge of your page.\n\nI have put the two sheets together, Elin. There was room for the town.',aside:households(book)?'Six more names fit along the lower margin.':'The paired chart hangs in the guesthouse. The margins remain open.'};
+ if(p.id==='house5'||p.id==='bend'||p.id==='well'||(p.id==='house0'&&matched(book)&&!traced(book)))return {...p.story,plate:has(book,'house5')?'linden':undefined,aside:matched(book)?'The well and the turn are 82 metres apart. Use the tracing in your journal.':'Mark the well and the turn of Upper Street in either order.'};
+ if(p.id==='house0'&&traced(book)){
+   mark('bound');return {plate:'pair',by:'Bellhaven   /   The two shores',title:'A drawing in two hands',body:'My ink is darker than yours. The well is under four metres of water now, and a hundred homes have grown up along the edge of your page.\n\nI have put the two sheets together, Elin. There was room for the town.',aside:households(book)?'Six more names fit along the lower margin.':'The paired chart hangs in the guesthouse. The margins remain open.'};
  }
  if(p.id==='talk1'&&has(book,'mill'))return {...p.story,body:'“Hear the boards? I never thought I’d be glad of the sound of boots on timber. We’re across in a minute now.”'};
  return p.story;
 }
 export function objective(b:RecordBook){
- if(has(b,'bound'))return households(b)?'The two shores • Continue your travels':'The two shores • Six households are still missing from the deed';
- if(matched(b))return 'Hang the paired chart in the Linden Guesthouse';
+ if(has(b,'bound'))return households(b)?'Continue your travels':'Six families are missing from the deed';
+ if(matched(b)&&!traced(b))return 'Trace the shoreline on Elin’s drawing in the journal';
+ if(traced(b))return 'Hang the paired chart in the Linden Guesthouse';
  return ({roll:'Read the bronze roll beside the cradle',wing:'Borrow a wing on the steps above the landing',house0:'Visit the guesthouse at the head of the green',house5:'Find Elin’s drawing in the library at Seven Wells',bend:'Trace Upper Street to the bend above the water',well:'Find the old well below the waterline'} as Record<string,string>)[nextLead(b)];
+}
+
+// Neither half of a local account is primary. Finding the other one changes
+// how both can be read, without forcing a player through them in quest order.
+const echoes:[string,string,string,string][]=[
+ ['grove','beam','The bridge inside a tree','The fork on the beam is not a flaw. Before the tree was cut, a bridgewright marked it for a place on the arch. The next generation could plant the replacement exactly where it was needed.'],
+ ['pass','hinge','The price of a road','The arches had doors. Charging drovers brought work to the high pass; opening the gates put the hospice out of business. The promise on the hinge explains the empty hearth above the snow.'],
+ ['queen','house4','A child of Linden','The shape beside the keys is the plan of the house with the height marks. Even the person who signed the order to flood the town carried its doorway with her.'],
+ ['measure','locks','The limit of a crown','The dedication says who commands the water. The worn stripe below the falls says when that command ends. Neither valley had to take the keeper at her word.'],
+ ['names','deed','Six names, six addresses','The ledger records bread, not property. All six missing households ate here. The order of the harbor doors tells me exactly where to enter them on Elin’s sheet.'],
+ ['ballad','house4','One tune, two ceremonies','At court the tune gives the keepers time to cross the bridge. At the harbor the space between two notes is long enough for a family name.'],
+ ['mews','talk7','Morning passes from wing to wing','One colony flies as the next stirs. From the opposite shore the white line seems never to land. From the nests you can see the handover.']
+];
+export function reflections(b:RecordBook):Reading[]{
+ return echoes.filter(([a,c])=>has(b,a)&&has(b,c)).map(([, ,title,body])=>({by:'Maren   /   In the margin',title,body}));
+}
+export function trace(book:RecordBook){
+ if(!matched(book)||traced(book))return false;
+ book.ink.push('traced');return true;
 }

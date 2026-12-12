@@ -18,6 +18,8 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallCtx) {
   let lips = 0;
   for (let y = 6; y < NZ - 6; y++) for (let x = 0; x < NX; x++) {
     const i = y * NX + x; if (!wet[i]) continue;
+    const along=(x+.5)*DX;
+    if(Math.abs(along-16356)<44||Math.abs(along-13000)<42)continue;
     // a lip: across dry cliff (one to six texels) the water goes on at least 6 m lower
     let lo = W[i] - 6, dx = 0, dy = 0;
     for (const [ox, oy] of nb) {
@@ -40,6 +42,23 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallCtx) {
     idx.push(b0, b0 + 1, b0 + 2, b0 + 1, b0 + 3, b0 + 2);
     lips++;
   }
+  // Deliberately separate the seven races. A curved lip carries the upper
+  // channel over the walkable gallery, then accelerates into a torn skirt.
+  for(let race=-3;race<=3;race++){
+    for(let strand=0;strand<6;strand++){
+      const base=pos.length/3, z=race*16+strand*2-5;
+      for(let j=0;j<=12;j++){
+        const t=j/12, h=200.15-55.1*t*t;
+        const x=16348+19.8*Math.min(1,t*3)**.75+6.4*t+Math.cos(z*1.29)*t;
+        for(const side of [-1,1]){
+          const d=z+side*(1.08+t*.37);
+          pos.push(x,h,d);uv.push(d,h);nrm.push(1,0,t);
+        }
+        if(j){const k=base+j*2;idx.push(k-2,k-1,k,k-1,k+1,k);}
+      }
+      lips++;
+    }
+  }
   if (!lips) return { lips, mesh: null };
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));   // (s, h, z) on the strip
@@ -61,6 +80,8 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallCtx) {
   const dist = length(positionWorld.sub(cameraPosition));
   const body = smoothstep(-0.5, 0.3, ropes);
   m.colorNode = mix(vec3(0.42, 0.47, 0.47), vec3(0.82, 0.84, 0.84), body);
+  const spray=smoothstep(158,146,h).mul(.13);
+  m.emissiveNode = vec3(.55,.72,.8).mul(body.mul(.32).add(.29).add(spray));
   m.roughnessNode = float(0.55); m.metalnessNode = float(0);
   m.opacityNode = max(body.mul(0.85), smoothstep(400.0, 1500.0, dist).mul(0.6)).mul(0.92);
   const mesh = new THREE.Mesh(g, m);

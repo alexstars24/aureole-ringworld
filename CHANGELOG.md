@@ -1,5 +1,6 @@
 # Ringworld changelog
 
+- 2026-12-12 · Astra · Shaped the bridge city and seven falls, gave Maren a planted gait and hill launch, connected local accounts, illustrated both routes and the survey, remixed the score, saved airborne travel and tested a continuous controller journey and twenty-minute rendering load.
 - 2026-12-12 · Astra · First playable Two Valleys build: rebaked 24 km world, new traveller, wing, survey, eight public houses, persistent crossing, atlas, controller bindings, original score and local saves.
 - 2026-12-12 · Astra · Aligned the proposal with the lost capsule and founding expedition; proposed a shared survey and a guesthouse map that grows with discoveries. Design only.
 - 2026-12-12 · Astra · Made free exploration the sole core activity. Expanded the proposed world history, natural landscapes, monumental cities and discoveries that outlast the survey. Design only.
