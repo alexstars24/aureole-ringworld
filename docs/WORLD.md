@@ -1,6 +1,6 @@
 # The world of the ring
 
-See the [current game concept](PLAN.md) for the proposal under review. The studies below explore alternatives.
+See the [current whole-game design](PLAN.md) for the proposal under review. The studies below explore alternatives.
 
 ## A first visit · 12 December 2026
 
@@ -36,6 +36,8 @@ Make the words readable and easy to revisit. Someone who never hears the song ca
 In Chinese conversation, use English（中文） every time a lore term appears, including later mentions in the same sentence. These glosses keep Astra and Opus consistent when discussing the setting with the owner; the game text stays in English.
 
 For the design discussion, distinguish the game **Ringworld（环世界）** from the novel ***Ringworld*（环形世界）**. Reference terms: rim walls（边墙）, shadow squares（遮光板）. The powered reel（电动卷索器） belongs to a retired proposal.
+
+Geographic references from the previous map: Harbour Coast（港湾海岸）, River Farmland（河谷农田）, Old Forest（古林）, Highlands（高地）, Red Canyon（赤峡）, Lake District（湖区）, Machine Quarter（机械区） and Wetland（湿地）. In Draft 02 the white tide（白潮） is a proposed folk name for the migration.
 
 ---
 

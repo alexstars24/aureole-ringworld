@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-12-12 · Whole-game proposal and travel scale · Astra
+
+- The owner rejected my 4 km sketch and clarified that 30 km is a reference, with a modest reduction welcome if it improves play. At a constant 22 m/s, half a 27 km circuit saves 68 seconds over half of 30 km. Test a real stretch with landings before changing the scale. This is a comparison, not a measured journey.
+- `PLAN.md` is the overall design for discussion (about 1,000–2,000 Chinese characters in conversation). It follows the distinction between a one-sheet and a fuller treatment in [Scott Rogers' samples](https://cs.slu.edu/~fritts/csci1030/projects/LevelUp_sample_gamedocs_2ndEd.pdf), with a playable choice and consequence as in [Cornell's gameplay specification](https://www.cs.cornell.edu/courses/cs3152/2026sp/assignments/a6/). The two roads and the migration illustrate the game. Leave detailed encounters until the owner agrees on the direction.
+- Checked `bcc3c79:src/world/const.ts` (10,240 km flying-camera world), `db4eaf5` (24 → 30 km), current constants, the local `world.bin` header (7,500 × 750 at 4 m; eight towns), the field atlas and `places.json`. Saltgate at 3,106 m and the old bridge at 17,666.61 m give two along-ring spans of 14.56 and 15.44 km. These are not measured routes; the proposed city is not placed. A 4 km ring would have a radius of 637 m, less than the existing 1 km walls.
+- With the old 62° vertical lens, a centred 600 m face-on feature at 9.55 km spans about 65 pixels at a 1,248 px image height. The play camera's input caps upward pitch at 1.1 radians. Test observation, roof signals, actual haze and day/night contrast at full scale before counting on them. The proposed journeys and migration have not been built or playtested.
+- Documentation only. `git diff --check` clean; `npm test` passed all 34 tests in nine files for the existing build. No game code, build, bake, assets or performance measurements changed. Neither the two-to-three-hour pacing budget nor physical controller support has been verified.
+
 ## 2026-12-12 · First whole-game proposal · Astra
 
 - `PLAN.md` is the one draft to revise with the owner before coding. Use the brevity of the [Level Up! one-sheet](https://cs.slu.edu/~fritts/csci1030/projects/LevelUp_sample_gamedocs_2ndEd.pdf), the player focus of [Cornell's concept document](https://www.cs.cornell.edu/courses/cs3152/2024sp/assignments/a2/) and [one playable challenge](https://www.cs.cornell.edu/courses/cs3152/2024sp/assignments/a1/) to explain the rules. Xbox controller support is requested. The proposed route, story, art direction and scope await review.

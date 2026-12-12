@@ -1,6 +1,6 @@
 # Ringworld
 
-**Design for review:** [Ringworld · Game concept](docs/PLAN.md). The proposed single-player adventure takes place on a smaller engineered ring inspired by Larry Niven's *Ringworld*. The instructions below are for the earlier playable experiment.
+**Design for review:** [Ringworld · Whole-game proposal](docs/PLAN.md). The single-player adventure takes the playable world as a reference. Final dimensions are open. The instructions below are for the earlier playable experiment.
 
 ## Existing browser build
 
@@ -26,7 +26,7 @@ Everything else in this folder is source code, tools or documentation.
 | `index.html` | Source page: the skeleton the build fills with code. Opening it directly shows nothing; it works only through `npm run dev`. |
 | `tests/` | Automatic checks (the world must not change by accident) |
 | `tools/` | `bake/world.ts` builds the world, `bake/ground.ts` the ground textures; `shots.mjs`, `fps.mjs`, `load.mjs`, `ab.mjs`, `still.mjs`, `cost.mjs`, `filecheck.mjs` drive Chrome on the real GPU |
-| `docs/PLAN.md` | Current game concept, awaiting review |
+| `docs/PLAN.md` | Current whole-game design, awaiting review |
 | `docs/V2_PLAN.md` | The plan for the earlier playable experiment |
 | `docs/WORLD.md` | Worldbuilding studies, followed by the older V2 setting |
 | `docs/DIRECTIONS.md` | Review of the earlier build and archived design pitches |
