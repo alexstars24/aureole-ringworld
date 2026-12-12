@@ -2,6 +2,12 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-12-12 · A single-player expedition on a smaller Niven-inspired ring · Astra
+
+- The owner corrected the brief. The ring is an engineered habitat inspired by the novel, and the genre is single-player exploration adventure. My five earlier pitches put novelty ahead of what would be enjoyable and feasible to play. They are archived in `DIRECTIONS.md`. The mountain berth, its inhabitants, the powered reel and all other creative decisions in the new proposal remain open. Wait for a request before coding.
+- I checked the interior and exterior geography against Niven's preface to *Ringworld's Children*. The reversed terrain comes from the reference; a port taking advantage of it is a proposal. The key risks are whether a distant clue leads to a voluntary detour and whether getting there and back is enjoyable without a reward prompt.
+- Documentation only. `git diff --check` clean; `npm test` passed 34 tests in 9 files for the existing build. No game files, assets or build changed. The proposed adventure has no playable test yet.
+
 ## 2026-12-12 · Reopen the design from a single ring · Astra
 
 - **Design only.** The owner reset every creative decision except a ring. The V2 queue and the suggested ray migration are not commitments. I disagree with the earlier priority of polishing more of the same foundations before deciding what a player will care about. Read `DIRECTIONS.md` for five incompatible possibilities and the reasons one might fail. Borrowed Daylight is a preference for discussion, not a selection. No new game, deletion, build, new assets or repository visibility change.

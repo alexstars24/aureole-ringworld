@@ -2,9 +2,11 @@
 
 ## Current creative brief · 2026-12-12
 
-**Only a ring is fixed.** The owner reopened the entire design, including what the ring is, what is on or above it, who plays, genre, medium, characters, world rules, art and sound. The current task is design discussion only. Do not implement a pitch until the owner asks. The five alternatives in `docs/DIRECTIONS.md` are proposals, including the author's favourite. The earlier ray-migration idea was a traversal pitch, not an approved game.
+**Ringworld is a single-player exploration adventure on a smaller version of the kind of engineered, habitable ring imagined in Larry Niven's novel *Ringworld*.** The owner wants a recognisable connection to that world, an original adventure and a credible way to make it fun to play. The scale, story, characters, camera, rules, art, sound and technology remain open. The current task is design discussion only. Wait for a request before implementing.
 
-Evaluate the whole experience: what is enjoyable to do, why people care, narrative and worldbuilding, immersion, flow and pacing, audiovisual identity, legible interaction feedback and humane, accessible design. Judge a design across a first encounter, mastery and a return visit. Reuse prior work only on its own merits.
+Read `docs/DIRECTIONS.md` for the current brief and one untested proposal. Keep the distinction clear. The owner found the earlier five pitches unconvincing as games and too difficult to realise. The ray migration was only a traversal idea. Neither those pitches nor the new proposal are approved designs.
+
+Evaluate the whole experience: what is enjoyable to do, why people care, narrative and worldbuilding, immersion, flow and pacing, audiovisual identity, legible interaction feedback and humane, accessible design. Judge a design across a first encounter, mastery and a return visit. Show a concrete player decision and a consequence, and identify the smallest playable test of the risky parts. Reuse prior work only on its own merits.
 
 The 30 km browser game is the previous experiment. Its design notes (`docs/V2_PLAN.md`, `docs/WORLD.md`), older creative preferences below, and previous production queue are historical references. They impose no creative requirements on a new game. For work on that build, read the folder map in `README.md`, the plan and the milestone log with measured frame times in `docs/NOTES.md`.
 

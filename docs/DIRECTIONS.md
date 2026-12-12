@@ -1,8 +1,80 @@
-# Ringworld — five games a ring could sustain
+# Ringworld — a single-player exploration adventure
 
-Design discussion · 12 December 2026 · No production choice yet
+Design discussion · 12 December 2026
 
-**The only fixed premise is a ring.** Even its material, scale and orientation are open. Nobody has selected a sky, a species, a genre, a camera, a player count or a technology. The working names below distinguish alternatives for the same game. They are not five regions or modes.
+**The owner's brief.** The game is called *Ringworld*. Explore a much smaller relative of the engineered, habitable ring in Larry Niven's novel *Ringworld*, on a single-player adventure. It should be fun to play from moment to moment, rewarding to discover and practical to make. The owner set the previous five pitches aside. Everything in the following proposal is open to discussion. No new gameplay has been built or approved.
+
+## A proposal: the ship in the mountain
+
+You salvage things for a fishing town. One morning the arrival board over the fish auction changes for the first time in living memory. You climb up to the old dispatch booth and pick up the receiver.
+
+“We're tied up. Could somebody let us in?”
+
+Every boat in the harbour is familiar. Beside the berth number on the board, an old enamel sign shows two peaks, one with a deep bite out of it. Step onto the balcony. There they are, high in the sky, on the far side of the world. Go there. Find the ship and get its passengers ashore.
+
+The woman on the radio was born on the voyage home. In the time it took one expedition to return, the port closed and a fishing town grew up in its passenger terminal. She knows the way home from the drawings her grandmother made when she left. She can tell you which of the two station roofs used to have a garden. You can tell her that the roof is now covered in drying nets. The ship is safely secured and provisioned. You have time to go off on an expedition of your own.
+
+### What the ring contributes
+
+I would keep the experience of looking along a landscape as it rises into an arch. People inhabit the inner face of a rotating structure, with tall walls along the edges and an inner procession of panels that throw night across the land. At this smaller scale I would use a light along the axis and a transparent pressure enclosure above the walls. These are fictional engineering choices for the game.
+
+One particularly useful detail from Niven is the relief of the shell. From space a mountain is a recess; a sea basin sticks out. In this proposal the builders shaped **some** mountain ranges around berths on the reverse. Residents know perfectly well that they live on a machine. They know how to use it for the lives they lead today.
+
+Reference for the structure: Larry Niven, *Ringworld* (1970), and his preface to *Ringworld's Children* (2004), particularly the description of the outer surface. The port, people and journey here are original design proposals.
+
+### Where to go
+
+From the dispatch roof you can make out a flooded railway at the foot of the mountains and a line of moving specks far up a rim wall. Both routes lead to the ship. The railway reaches the passenger halls from below. The wall puts you above the roofs, near a freight entrance. You can also head straight up the valley and find the old footpath. Reaching the summit early should let a good climber get in.
+
+Through a field glass you can mark a feature on the actual ground above you. Down in the reeds you can recall where the line crossed the water. Later you can look up, recognise the market roof and trace the route you took. Keep the first clear view off the centre of the sky so the light source won't hide the destination. A readable map offers the same bearings for players who cannot pick out details at that distance.
+
+### An action worth doing twice
+
+Alongside walking, climbing and swimming, try one new tool: a salvager's powered reel. Catch a fixed eye and pull yourself up. Catch a loose basket and draw it towards you. Clip to a moving carrier and let it take your weight. Choose when to brake or let go. Each connection has a different visible shape and a distinct sound as it takes the load.
+
+The first crossing is over a broken walkway in the fish market. You can pull a hanging basket to the quay, climb in and let it run to its usual stop. Or ride the passing freight arm and let go above the dispatch balcony. Miss and land in the nets over the stalls. A staircase and a brake lever give a slower approach to the same balcony. Later, the arm is a way to reach the high diving ledge the local kids use. Let the player make that jump again for the pleasure of it.
+
+### A detour with no errand attached
+
+As the moving shade reaches a lake, a great flock of white waders settles far out on the water. Their line makes two right-angle turns. Look closer. They're walking.
+
+Wade out and there is a submerged platform underfoot. At the second bend, fish disappear down a stairwell. Swim after them or follow a handrail to the dry end of the station. Long after the birds leave, reeds along the platform and bubbles at the stairwell give the place away.
+
+Inside, a maintenance cradle with two big floats is stranded below its rail. The low water lets you get down to it and clip on. Open the inlet and ride the rising cradle, reeling it sideways under the broken track. A bad alignment leaves it bobbing against a bumper. Back off and try again, or drain the room to get another look from below. The water stains, floats and travel marks on the wall explain what is possible.
+
+Take the detachable pulley out onto the working span. Now you can ride sloping cables, including the one that skims the lake on the way back to shore. The old fishing town is full of those cables. A player who goes straight to the ship can finish without the pulley.
+
+### Two very different risks
+
+The valley path cuts through a flooded orchard. A heavy fruit falls. Something as long as a fishing boat surges towards the splash. Watch it turn slowly in the shallows. You can climb across the roots, or shake a branch over the far pool and dive in as soon as the fish commits to the wrong direction. A near miss washes you into a quiet backwater with a way up. Try this as one encounter with a visible wake, a few feeding spots and a long turn. It needs to be understandable without the reel or a combat tutorial.
+
+High on the rim, a huge carriage periodically scours salt off a length of wall. A comb of shadows crosses the path before the brushes arrive. Turn into a recess, move between passes, or catch the service eye at the back of the carriage. The very thing you hid from can carry you across the entire ravine. A catch deck below a missed transfer gives a quick way back. The safe route has a good view of the carriage's back.
+
+After the crossing, give the player a quiet ridge walk. A shepherd has built a little shelter in the lee of a decommissioned brush. From here you can see the whole pattern of the lake, the tracks, and the birds coming down again. The woman on the radio wants to know if she will be able to see the sea from the train.
+
+### The other side (ending spoilers)
+
+At the mountain station you find the pilot's chart. Depths where your map gives heights. A crescent lake with one island corresponds to a protruding crescent with one dimple. Pass through a suit lock and pay out the same line you first used over the market. The ground is now overhead. Your feet hang over the stars. Let the player look down in their own time.
+
+The dock is dark. Find the correct recess from the shape of the lake and the saddle between the peaks. A neighbouring recess holds an empty boat workshop and a way back to the surface through the little island. A wrong turn can finish an entirely different small adventure.
+
+At the right berth, tap the hull. Someone taps back. Ride the service arm across and use the reel to guide a passenger bridge along its track until its collars meet. Open the inner door after the lock cycles. The last ride home is in a passenger car with the woman whose voice you know. You have the brake. You can stop the car where the sea first comes into view. From the train the fish auction counter is unmistakably an arrivals desk. Leave the world open after the train stops.
+
+### What to see, hear and feel
+
+Try a first-person view. Give the player room to look up while both feet are planted and to see a gloved hand brake the line. Aim for the scale and colour of a painted science-fiction cover: one great band of green and snow crossing a deep blue sky, the straight edge of night travelling over it, and chipped enamel, wet rope and fish scales within reach. At each overlook check that the eye can follow a possible route even with the labels off.
+
+Build the market out of individual human sounds: a price called across the room, a rolling shutter, the click before the reel takes weight. Let a low string phrase open out into woodwinds when the full curve first comes into view. Save long stretches for the wind and the movement of the gear. Outside the pressure hull, keep the sound close: breathing, the motor through the hand and contact through the hull when somebody answers.
+
+Keep a steady horizon and let the player adjust motion, hold or toggle the reel, slow a transfer, and pause or save on a journey. Pair important sounds with movement or light and optional captions. A backup line catches a slip outside. Keep discoveries after a fall. On return, show the last observation and the player's own pins; let them ask for a more specific lead.
+
+### What can reasonably be tested
+
+Budget for a compact adventure of a few hours first. One inhabited port, two substantial approaches, a mountain terminal and a short exterior route. Decide distances from travel time between interesting choices. The old build shows a real far shore is possible. It tells us little about the feel of a reel or how legible a flock will be from a distant ridge.
+
+Start, if asked, with **one 15–20 minute round trip**. A pier, the broken crossing, the view of the birds, the station and a fast way back over familiar ground. Use fixed attachment points, a carrier on a path, one local water height and a guided cradle. Stage the flock at a few perches. The distant view needs a broad white pattern; individual legs need only read close up. Test the relay from far view to ground first. The exterior can be tested separately under a pier before building a mountain. No simulated orbit, free rope dynamics, town economy or second full map needed.
+
+Watch someone play without directions. Do they notice the odd line and choose to investigate it? Can they explain why the cradle rose and get it onto the rail? On the return, do they try another crossing even after the objective is over? Does taking the slow route preserve the discovery? If only the radio call gets them moving, revisit the terrain and the action before building more of the world.
 
 ## What we learned by playing the previous version
 
@@ -12,7 +84,12 @@ The distribution tells a story. The eight settlements generate 539 houses, six w
 
 The most interesting sight was a piece of country hanging overhead that one could actually visit. The least convincing sight was the first person standing in front of a house. It costs little to imagine a world from a distance. Up close, a player's trust depends on how a body moves, what a person is doing, and whether either can change the situation. Any new direction has to earn both distances.
 
-## Four other games worth taking seriously
+## Earlier alternatives · archived
+
+The owner set these five directions aside. They were written for an earlier, much broader brief. Keep them here to explain the change of direction.
+
+<details>
+<summary>Original pitches, including the earlier preference for Borrowed Daylight</summary>
 
 ### House Seats · an intimate mystery
 
@@ -46,7 +123,7 @@ Race alone against your former lines, together to build a wave high enough to ca
 
 A short, physical, exuberant game. Its sound comes from the hull, the rig and the crowd going quiet as the boat lifts. The entire design depends on a novice seeing the connection between a turn and the returning wave. Losing to an incomprehensible sea would get old quickly.
 
-## My bet: Borrowed Daylight
+### Borrowed Daylight · the previous recommendation
 
 A third-person, single-player adventure about **living in somebody else's sky**. This is one possible Ringworld, with a strong personal story, exhilarating travel and room to make a life. It has the greatest risk of the five: a wonderfully described society could still leave the player with nothing enjoyable to do on an ordinary Tuesday.
 
@@ -128,7 +205,7 @@ Make actions readable at three distances in time. **Now:** the sail fills, the h
 
 A visual cue, sound and optional text should each carry useful information. Provide a stable horizon, adjustable motion, steer and trim assistance, remappable controls and a readable map for anyone who cannot navigate by distant light. Allow pausing, saving mid-journey, waiting for recurring conditions and returning after a long absence without punishment. A returning player should be able to recall whom they promised to meet and why. Trust the player to ignore the reminder.
 
-## How to judge the choice
+### How the previous proposal was to be judged
 
 Before expanding any proposal, ask what a person would enjoy doing with the story muted, what they would care about after the novelty wears off, and what would be lost if the ring were cut open. For Borrowed Daylight in particular:
 
@@ -137,4 +214,6 @@ Before expanding any proposal, ask what a person would enjoy doing with the stor
 3. Can two people leave the same harbour with different stories because of what they did, and recognise the consequences on returning?
 4. Does a missed crossing still make a good evening? Can a player who needs assistance make the same consequential choices?
 
-The strongest reason to reject this direction would be finding that sailing and civic life interrupt each other. If players endure the water to reach the people, or skip the people to get back on the water, reconsider the premise before adding more coastline. All five games remain open for discussion.
+The strongest reason to reject this direction would be finding that sailing and civic life interrupt each other. If players endure the water to reach the people, or skip the people to get back on the water, reconsider the premise before adding more coastline.
+
+</details>
