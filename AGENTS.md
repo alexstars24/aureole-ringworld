@@ -1,6 +1,12 @@
 # Ringworld
 
-A browser game set on a small ring world that orbits the black hole Erebus. You play a character who walks, swims, climbs and, early on, gains flight. The whole 30 km ring is one playable world. The plan is in `docs/V2_PLAN.md`, the milestone log with measured frame times in `docs/NOTES.md`, the folder map in `README.md`; read them before writing code.
+## Current creative brief · 2026-12-12
+
+**Only a ring is fixed.** The owner reopened the entire design, including what the ring is, what is on or above it, who plays, genre, medium, characters, world rules, art and sound. The current task is design discussion only. Do not implement a pitch until the owner asks. The five alternatives in `docs/DIRECTIONS.md` are proposals, including the author's favourite. The earlier ray-migration idea was a traversal pitch, not an approved game.
+
+Evaluate the whole experience: what is enjoyable to do, why people care, narrative and worldbuilding, immersion, flow and pacing, audiovisual identity, legible interaction feedback and humane, accessible design. Judge a design across a first encounter, mastery and a return visit. Reuse prior work only on its own merits.
+
+The 30 km browser game is the previous experiment. Its design notes (`docs/V2_PLAN.md`, `docs/WORLD.md`), older creative preferences below, and previous production queue are historical references. They impose no creative requirements on a new game. For work on that build, read the folder map in `README.md`, the plan and the milestone log with measured frame times in `docs/NOTES.md`.
 
 ## How to treat instructions here
 
@@ -11,7 +17,7 @@ The owner said (2026-11-13) that nothing they say is a hard rule: every request 
 Two coding agents work on this project for the owner: **Claude** (Claude Code) and **Astra** (GPT Astra 6.2), in this same local folder. This file is the one shared rulebook: `CLAUDE.md` only imports it. Put lasting rules and lessons here or in `docs/`, never only in one agent's private memory or settings, or the other agent will not know them.
 
 - **One at a time.** Both agents edit the same checkout, so never work at the same time. Larger or experimental work goes on its own branch (or a `git worktree`); merge it only when the owner agrees.
-- **GitHub is the backup and the meeting point:** `origin` is the owner's private repository `alexstars24/aureole-ringworld` (it must stay private; never make it public). Work on `master` unless a branch is agreed.
+- **GitHub is the backup and the meeting point:** `origin` was verified public on 2026-12-12. The owner explicitly permits public visibility. Keep personal data out of published work. Check the current branch and handover before switching; keep unapproved work separate from `master`.
 - **Start of every session:** `git pull` (the other agent may have pushed from elsewhere), `git status` (it must be clean; uncommitted changes are someone's unfinished work: ask the owner before touching them), `git log --oneline -15`, and the newest entries of `docs/NOTES.md`. Code may have changed since you last looked; read before you assume.
 - **End of every task:** commit (never leave uncommitted changes behind), `git push`, and add an entry to `docs/NOTES.md`: what changed, how it was verified, what is unverified or left open. The heading ends with who did it, e.g. `## 2026-11-17 · Survey flight · Astra`. That entry is the hand-over to the other agent.
 - **Say who made each commit:** a trailer line `Agent: Claude` or `Agent: Astra` (Claude also adds its `Co-Authored-By` line).
@@ -28,7 +34,7 @@ Two coding agents work on this project for the owner: **Claude** (Claude Code) a
 - Free resources only. Do not recreate an existing game (its name, characters, art, music, levels or look); originals in a genre are fine.
 - Never send the owner's personal details (name, email, project) to outside services.
 
-## Direction (owner's suggestions)
+## Historical V2 direction (reference only)
 
 - One playable world: every place reachable; you are a character, not a free camera; flight early for travel; teleport anchors; Genshin Impact as a reference for what works.
 - The player sets their own goals on the Band: explore to understand the world, survive in it, or change it. Settling down, wandering and helping a town are choices, not required stages. The ring is the setting, not a place to escape.
@@ -45,13 +51,13 @@ Two coding agents work on this project for the owner: **Claude** (Claude Code) a
 - Carefully chosen CC0 assets are welcome: compare candidates before choosing and record each in `ASSETS.md` (2026-11-16).
 - Characters move like ordinary people: upright in flight (as in creative-mode games), arms close to the body without wide swings; the camera always orbits the character, at any height (2026-11-16).
 
-## Current focus (owner, 2026-11-17–18)
+## Historical V2 queue (2026-11-17–18)
 
 - Work on world and character foundations: physical movement and appearance, landscape and settlement visuals, sound, procedural generation, performance, and bugs. Story, quests and narrative unlocks are parked until the owner reopens them. See the current queue in `docs/V2_PLAN.md` §9; earlier milestone notes are history.
 - Worldbuilding is active: improve the setting, cultures and physical traces of everyday life in `docs/WORLD.md`. This is distinct from plot and quests. Keep alternatives for the single monumental site labelled as proposals until the owner chooses a direction.
 - For character changes, verify both travellers in motion and at the waterline, not just a still of one model. Use `tools/travellers.mjs` for matched poses, `tools/play.mjs` for real controls. The Blender export armature is rotated: strip root travel in **rig space**, never by assuming that the hips' local Y is up. Preserve the active asset provenance in `ASSETS.md`. Check ground contact against the skinned soles with `tools/footing.mjs`; a pose staged clear of the ground cannot validate footing.
 
-## Working rules
+## V2 build and presentation conventions
 
 - Interface: serif type (the owner's Anthropic Serif, `src/claude-serif.woff2`; Georgia for titles but never for digits); dark `#141413` or ivory `#F0EEE6` backgrounds; Claude orange `#D97757` as the single accent; hairline rules; no rounded cards, pills, gradients or icon decoration.
 - After visual changes, capture the standard views (`tools/shots.mjs`) and compare before and after. After performance-relevant changes, record frame rate in the real game loop (`tools/fps.mjs`) and the work per frame (`tools/load.mjs`: triangles and draw calls by part, which heat cannot distort); compare two builds with `tools/ab.mjs`. Never benchmark while the owner may be playing: both share the GPU.

@@ -1,5 +1,7 @@
 # The world of the ring
 
+**Status, 2026-12-12:** the setting below belongs to the V2 experiment. Only a ring is settled for the next design. The working titles in [the design discussion](DIRECTIONS.md) describe separate, unselected games: House Seats（留席）, The Long River（长年河）, Moult（蜕）, Second Wake（回浪） and Borrowed Daylight（借昼）. They are not places in the setting below.
+
 Working setting, revised 2026-11-21. The final design discussion lists alternatives, not settled places. Written to be changed: the owner decides what stays. Direction from the owner: a forgotten place; the people know they live on a ring but have lost the builders' craft and do not know why they are here, or whether their ancestors built it; every town has its own culture; the player is an outsider who knows no more than they do; townsfolk are not hostile; combat is against wild creatures.
 
 ## Shared glossary for Chinese discussion
@@ -8,6 +10,8 @@ In Chinese conversation, use English（中文） every time a lore term appears,
 
 | English term | Chinese gloss | Meaning |
 |---|---|---|
+| Ringworld | 环世界 | The project title |
+| Embers | 余烬 | V2 collectibles exchanged at stations for stamina |
 | the Band | 环带 | The residents’ name for their ring world |
 | the Over | 天顶彼岸 | The inhabited ground on the far side, visible overhead |
 | the Eye | 天眼 | The residents’ name for the black hole |

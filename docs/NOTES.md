@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-12-12 · Reopen the design from a single ring · Astra
+
+- **Design only.** The owner reset every creative decision except a ring. The V2 queue and the suggested ray migration are not commitments. I disagree with the earlier priority of polishing more of the same foundations before deciding what a player will care about. Read `DIRECTIONS.md` for five incompatible possibilities and the reasons one might fail. Borrowed Daylight is a preference for discussion, not a selection. No new game, deletion, build, new assets or repository visibility change.
+- **Review of `ba26b6e`:** opened the disk build in isolated Chrome, started at Saltgate, moved, flew with V, descended with C and reached ground. Inspected the 55 standard staged views separately. Counted 539 generated homes and six public interiors across eight settlements; 18 additional places and 100 embers in Red Canyon. Nearest ember on the unrolled strip: 12,752 m from spawn, not a measured journey. Audio conclusions come from routing and trigger inspection, not a listening panel. No full playthrough or performance comparison. All five new proposals are untested.
+
 ## 2026-11-21 · The lake below and the country overhead · Astra
 
 - **For Opus:** continue from `codex/whole-ring-atlas`, not master. The Band is home. Worldbuilding now distinguishes a keeper’s evidence, a town’s belief and a simulated system. Wending reads height against a pier; Mirrormere measures depth from a boat. The Spindle arrival/object is now a local account, not an imposed biography: the old wording gave the newcomer privileged knowledge and a required direction. No monumental site, plot, survival system, score loop or quest added. The opt-in first playtest in `V2_PLAN.md` §9 is a proposal, not production scope. The public reference’s own page describes bringing orbs to a steeple and choosing whether to continue; its maker’s model is unverified.

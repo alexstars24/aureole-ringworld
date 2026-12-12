@@ -1,5 +1,7 @@
 # Ringworld
 
+**Design discussion:** [Five games a ring could sustain](docs/DIRECTIONS.md). Only the ring is settled. The playable experiment described below predates those proposals.
+
 A small ring world, 30 km around, orbiting the black hole Erebus. You play a character who walks, swims, climbs and flies across it. (In development: the whole ring, eight regions with towns, a playable traveller, places and embers in Red Canyon. See `docs/V2_PLAN.md` and the log in `docs/NOTES.md`.)
 
 ## To play
