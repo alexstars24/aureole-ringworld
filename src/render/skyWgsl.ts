@@ -1,18 +1,9 @@
-// WGSL for the sky (stars, the lensed black hole Erebus and its accretion disk)
+// A travelling solar aperture and stars seen through the rim.
 // and the ring's air (a cylinder of air held in by the rim walls), used through
 // TSL wgslFn. World frame: ring axis = Z, floor at radius R, up points toward the axis.
 import { R, HW, WALL_H, WALL_T, SUN_TILT } from '../ring/const.ts';
 
 const f = (x: number) => { const s = String(+x.toFixed(7)); return /[.e]/.test(s) ? s : s + '.0'; };
-
-// accretion disk orientation in the sky frame (black hole along +X tilted by SUN_TILT)
-const bh = [Math.cos(SUN_TILT), 0, Math.sin(SUN_TILT)];
-const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const norm = (a: number[]) => { const l = Math.hypot(a[0], a[1], a[2]); return a.map(v => v / l); };
-const e1 = [0, 1, 0], e2 = cross(bh, e1), inc = 81 * Math.PI / 180, tau = 24 * Math.PI / 180;
-const nd = norm(bh.map((v, i) => v * Math.cos(inc) + (e2[i] * Math.cos(tau) + e1[i] * Math.sin(tau)) * Math.sin(inc)));
-const xd = norm(cross(nd, bh)), yd = cross(nd, xd);
-const v3 = (a: number[]) => `vec3f(${a.map(f).join(', ')})`;
 
 export const COMMON = `
 const RR: f32 = ${f(R)};
@@ -42,7 +33,7 @@ fn ringShadow(P: vec3f, L: vec3f) -> f32 {
 }
 `;
 
-const BHD = 60, RIN = 3, ROUT = 11.5;
+
 export const SKY = `
 fn starTint(t: f32) -> vec3f {
   if (t < 0.25) { return mix(vec3f(0.62, 0.74, 1.0), vec3f(0.9, 0.94, 1.0), t * 4.0); }
@@ -80,68 +71,19 @@ fn pvn(q: vec2f, wx: i32) -> f32 {
   return mix(mix(h01(hash2(vec2i(x0, c.y), 5u)), h01(hash2(vec2i(x1, c.y), 5u)), u.x),
              mix(h01(hash2(vec2i(x0, c.y + 1), 5u)), h01(hash2(vec2i(x1, c.y + 1), 5u)), u.x), u.y);
 }
-fn diskTex(r: f32, ang: f32) -> f32 {
-  let a = ang / (2.0 * PI);
-  return pvn(vec2f(a * 14.0, r * 1.7), 14) * 0.5 + pvn(vec2f(a * 40.0, r * 4.3 + 9.0), 40) * 0.3 + pvn(vec2f(a * 96.0, r * 11.0 + 3.0), 96) * 0.2;
-}
-fn diskRamp(t0: f32) -> vec3f {
-  let t = clamp(t0, 0.0, 1.4);
-  if (t < 0.3) { return mix(vec3f(0.45, 0.06, 0.008), vec3f(1.0, 0.33, 0.07), t / 0.3); }
-  if (t < 0.7) { return mix(vec3f(1.0, 0.33, 0.07), vec3f(1.0, 0.70, 0.36), (t - 0.3) / 0.4); }
-  return mix(vec3f(1.0, 0.70, 0.36), vec3f(1.0, 0.95, 0.88), min(1.0, (t - 0.7) / 0.5));
-}
-fn diskSample(hit: vec3f, vel: vec3f, time: f32) -> vec4f {
-  let xl = vec3f(dot(${v3(xd)}, hit), dot(${v3(yd)}, hit), dot(${v3(nd)}, hit));
-  let r = length(xl.xy);
-  if (r < ${f(RIN)} || r > ${f(ROUT)}) { return vec4f(0.0); }
-  let ang = atan2(xl.y, xl.x);
-  let om = 0.55 * pow(r / ${f(RIN)}, -1.5);
-  let T = 46.0;
-  let p1 = fract(time / T); let p2 = fract(time / T + 0.5);
-  let tex = diskTex(r, ang + om * (p1 - 0.5) * T) * (1.0 - abs(2.0 * p1 - 1.0)) + diskTex(r, ang + om * (p2 - 0.5) * T + 2.4) * (1.0 - abs(2.0 * p2 - 1.0));
-  let bands = 0.72 + 0.28 * sin(r * 6.5 + tex * 5.0);
-  let tt = pow(${f(RIN)} / r, 0.75);
-  let I = pow(tt, 3.0) * (0.35 + 1.1 * tex) * bands * sstep(${f(RIN)}, ${f(RIN + 0.35)}, r) * sstep(${f(ROUT)}, ${f(ROUT * 0.62)}, r);
-  let vdir = normalize(cross(${v3(nd)}, hit));
-  let beta = sqrt(0.5 / r);
-  let dop = sqrt(1.0 - beta * beta) / (1.0 - beta * dot(vdir, -normalize(vel)));
-  let shift = dop * sqrt(1.0 - 1.0 / r);
-  let c = diskRamp(tt * shift * 1.15) * I * pow(shift, 3.0) * 8.5;   // was 34: the glare drowned the ring's lit and dark sides
-  let al = clamp(I * 5.0, 0.0, 1.0) * 0.94;
-  return vec4f(c * al, al);
-}
-// Sky radiance along world direction dir at sky angle phi (the sky turns about the ring axis).
 fn skyRadiance(dir: vec3f, phi: f32, time: f32, px: f32) -> vec3f {
-  let cp = cos(phi); let sp = sin(phi);
-  let v = vec3f(cp * dir.x + sp * dir.y, -sp * dir.x + cp * dir.y, dir.z);   // world -> sky frame
-  let BH = ${v3(bh)};
-  let cosp = dot(v, BH);
-  let sinp = sqrt(max(1.0 - cosp * cosp, 0.0));
-  let b = ${f(BHD)} * sinp;
-  let n = normalize(BH - v * cosp + 1e-9);
-  let alpha = (1.0 + cosp) / max(b, 1e-3) * (1.0 + 1.47 * (1.0 + cosp) * 0.5 / max(b, 1e-3));
-  let vWeak = normalize(v * cos(alpha) + n * sin(alpha));
-  if (cosp < 0.0 || b > 15.0) { return stars(vWeak, px); }
-  var x = -BH * ${f(BHD)}; var vel = v;
-  let cx = cross(x, vel); let h2 = dot(cx, cx);
-  var col = vec3f(0.0); var A = 0.0; var captured = false;
-  for (var i = 0; i < 150; i++) {
-    let r2 = dot(x, x);
-    if (r2 < 1.0) { captured = true; break; }
-    if (r2 > ${f((BHD + 1) ** 2)} && dot(x, vel) > 0.0) { break; }
-    let r = sqrt(r2);
-    let dt = select(0.16 * r, 0.07 * r, r < 9.0);
-    vel += -1.5 * h2 * x / (r2 * r2 * r) * dt;
-    let xn = x + vel * dt;
-    let z0 = dot(${v3(nd)}, x); let z1 = dot(${v3(nd)}, xn);
-    if (z0 * z1 < 0.0 && A < 0.99) {
-      let ds = diskSample(mix(x, xn, z0 / (z0 - z1)), vel, time);
-      col += (1.0 - A) * ds.rgb; A += (1.0 - A) * ds.a;
-    }
-    x = xn;
-  }
-  if (!captured) { col += (1.0 - A) * stars(normalize(mix(normalize(vel), vWeak, sstep(12.5, 15.0, b))), px); }
-  return col;
+  let cp=cos(phi); let sp=sin(phi);
+  let d=vec3f(cp*dir.x+sp*dir.y,-sp*dir.x+cp*dir.y,dir.z);
+  let source=vec3f(${f(Math.cos(SUN_TILT))},0.0,${f(Math.sin(SUN_TILT))});
+  let r=distance(source,d);
+  let a=atan2(d.y,d.z-source.z);
+  let disk=1.0-sstep(0.019-px,0.019+px,r);
+  let halo=exp(-r*7.0)*.55+exp(-r*25.0)*1.1+10.0*disk;
+  let corona=pow(max(0.0,cos(a*6.0+time*.007)),40.0)*exp(-27.0*r)*.34;
+  let nebula=pvn(vec2f(atan2(dir.y,dir.x)*2.54648,dir.z*5.0),16);
+  let band=exp(-abs(dot(dir,vec3f(.54,.72,-.435)))*9.0);
+  return stars(dir,px)+vec3f(.003,.006,.017)+vec3f(.025,.05,.073)*nebula*band
+     +vec3f(1.0,.737,.425)*(halo+corona)+vec3f(.22,.39,.66)*exp(-r*3.8);
 }
 `;
 

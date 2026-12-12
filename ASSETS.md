@@ -1,4 +1,8 @@
-# Third-party assets
+# Asset provenance
+
+The current traveller, folding wing, landmarks, heraldry, field atlas and score are original procedural work. The Rocketbox bodies and motion files below belong to the retired two-traveller build and are not loaded by the current game. The terrain still uses the licensed surface photographs listed below. No model or audio download is required to play.
+
+## Third-party assets
 
 Every asset that was not made for this project. Licence checked on the asset's own page at download time.
 

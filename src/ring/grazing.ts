@@ -14,7 +14,7 @@ export function grazing(world: WorldData, forest: (s: number, z: number) => numb
     return true;
   };
   const grounds = [];
-  for (let cx = 0; cx < CIRC / 250; cx++) for (let cy = 0; cy < 12; cy++) {
+  for (let cx = 0; cx < CIRC / 250; cx++) for (let cy = 0; cy < Math.ceil(2*HW/250); cy++) {
     const seed = hash(cx, cy, 1202), r = mulberry(seed), mid = (cx + 0.5) * 250, across = (cy + 0.5) * 250 - HW;
     const { a,b,t } = regionBlend(mid);
     const patch = 0.96 + 0.85 * gnoise(mid / 750, across / 750, CIRC / 750, 912);

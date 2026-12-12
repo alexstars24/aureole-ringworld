@@ -7,6 +7,7 @@ import { CIRC, HW, DX } from './const.ts';
 import { sampleField, type WorldData } from './field.ts';
 import { REGION_LEN, type SiteKind, type TownSite } from './regions.ts';
 import { makeRoom, type Room } from './rooms.ts';
+import { reserved } from './trails.ts';
 import { mulberry } from './noise.ts';
 
 export type Roof = 'gable' | 'hip' | 'cone' | 'flat' | 'turf';
@@ -24,13 +25,13 @@ export interface Style {
   stepUp?: number;                       // fall of ground a house may stand across, on a stone base (m; default 2.2)
 }
 export const STYLES: Record<SiteKind, Style> = {
-  coast:   { wall: [0.48, 0.46, 0.41], wallPat: 1, roof: [0.44, 0.43, 0.40], roofPat: 3, roofKind: 'gable', pitch: 0.55, round: 0,    stilts: 0,   size: [5, 8],   lofts: 0.3, path: [0.33, 0.29, 0.22], fields: 0.35, crops: [0.3, 0.6, 0.1] },
+  coast:   { wall: [0.48, 0.46, 0.41], wallPat: 1, roof: [0.12, 0.18, 0.22], roofPat: 3, roofKind: 'gable', pitch: 0.55, round: 0,    stilts: 0,   size: [5, 8],   lofts: 0.3, path: [0.33, 0.29, 0.22], fields: 0.35, crops: [0.3, 0.6, 0.1] },
   river:   { wall: [0.45, 0.24, 0.14], wallPat: 2, roof: [0.35, 0.28, 0.16], roofPat: 1, roofKind: 'gable', pitch: 0.85, round: 0,    stilts: 0,   size: [5, 8],   lofts: 0.35, path: [0.24, 0.18, 0.12], fields: 1.0, crops: [0.55, 0.25, 0.2] },
-  forest:  { wall: [0.26, 0.18, 0.11], wallPat: 4, roof: [0.11, 0.15, 0.06], roofPat: 2, roofKind: 'gable', pitch: 0.7,  round: 0,    stilts: 2.4, size: [4, 6.5], lofts: 0,   path: [0.16, 0.12, 0.08], fields: 0.1, crops: [0, 1, 0] },
+  forest:  { wall: [0.26, 0.18, 0.11], wallPat: 4, roof: [0.11, 0.15, 0.06], roofPat: 2, roofKind: 'gable', pitch: 0.7,  round: 0,    stilts: 0, size: [4, 6.5], lofts: 0,   path: [0.16, 0.12, 0.08], fields: 0.1, crops: [0, 1, 0] },
   meadow:  { wall: [0.36, 0.35, 0.32], wallPat: 1, roof: [0.15, 0.19, 0.08], roofPat: 2, roofKind: 'turf',  pitch: 0.45, round: 0,    stilts: 0,   size: [5, 9],   lofts: 0,   path: [0.22, 0.19, 0.14], fields: 0.5, crops: [0.2, 0.3, 0.5] },
-  cliff:   { wall: [0.55, 0.34, 0.19], wallPat: 6, roof: [0.50, 0.31, 0.18], roofPat: 0, roofKind: 'flat',  pitch: 0,    round: 0,    stilts: 0,   size: [4, 7],   lofts: 0.45, path: [0.42, 0.28, 0.17], fields: 0.08, crops: [0.4, 0.3, 0.3], stepUp: 6 },
+  cliff:   { wall: [0.59, 0.53, 0.42], wallPat: 1, roof: [0.08, 0.12, 0.16], roofPat: 3, roofKind: 'hip', pitch: 0.87,    round: 0,    stilts: 0,   size: [4, 7],   lofts: 0.45, path: [0.42, 0.28, 0.17], fields: 0.08, crops: [0.4, 0.3, 0.3], stepUp: 6 },
   lake:    { wall: [0.44, 0.37, 0.28], wallPat: 3, roof: [0.20, 0.22, 0.25], roofPat: 3, roofKind: 'hip',   pitch: 0.6,  round: 0,    stilts: 0,   size: [4.5, 7], lofts: 0.25, path: [0.23, 0.19, 0.14], fields: 0.3, crops: [0.3, 0.5, 0.2] },
-  machine: { wall: [0.30, 0.31, 0.32], wallPat: 5, roof: [0.20, 0.17, 0.14], roofPat: 5, roofKind: 'gable', pitch: 0.4,  round: 0,    stilts: 0,   size: [4, 7],   lofts: 0.2, path: [0.21, 0.19, 0.17], fields: 0.25, crops: [0.2, 0.5, 0.3] },
+  machine: { wall: [0.30, 0.31, 0.32], wallPat: 1, roof: [0.28, 0.12, 0.06], roofPat: 0, roofKind: 'gable', pitch: 0.4,  round: 0,    stilts: 0,   size: [4, 7],   lofts: 0.2, path: [0.21, 0.19, 0.17], fields: 0.25, crops: [0.2, 0.5, 0.3] },
   marsh:   { wall: [0.33, 0.26, 0.18], wallPat: 6, roof: [0.40, 0.33, 0.19], roofPat: 4, roofKind: 'cone',  pitch: 0.9,  round: 0.8,  stilts: 0.6, size: [4, 6],   lofts: 0,   path: [0.20, 0.17, 0.12], fields: 0.15, crops: [0, 0.4, 0.6] },
 };
 
@@ -101,6 +102,9 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
     for (let d = 0; d < 25 + 30 * r(); d += 10) { aa += (r() - 0.5) * 0.4; s += Math.cos(aa) * 10; z += Math.sin(aa) * 10; if (wet(s, z) || !inBand(z)) break; pts.push([s, z]); }
     if (pts.length > 1) spurs.push(pts);
   }
+  // The common road enters all eight settlements. The court runs the
+  // other way out of the green, from the public doorway to the water.
+  lanes.push([[site.s,site.z-13],[site.s,site.z+green]]);
   const allPaths = [...lanes.map(p => ({ p, w: 2.6 })), ...spurs.map(p => ({ p, w: 1.7 }))];
   const distToPath = (s: number, z: number) => {
     let best = 1e9;
@@ -117,7 +121,7 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
   const free = (s: number, z: number, rad: number) => houses.every(h => Math.hypot(wrapD(h.s - s), h.z - z) > rad + Math.hypot(h.w, h.d) / 2 + 1.5);
   const tryHouse = (s: number, z: number, face: number, far: number, intoRock = false) => {
     const w = st.size[0] + (st.size[1] - st.size[0]) * r(), d = w * (0.7 + 0.35 * r()), rad = Math.hypot(w, d) / 2;
-    if (!inBand(z) || Math.hypot(wrapD(s - site.s), z - site.z) > R * far) return false;
+    if (reserved(s,z) || !inBand(z) || Math.hypot(wrapD(s - site.s), z - site.z) > R * far) return false;
     const isRound = r() < st.round;
     // a house built into a rock wall stands on its front half; its back runs into the cliff
     const corners = (intoRock ? [[-w / 2, 0], [w / 2, 0], [w / 2, d / 2], [-w / 2, d / 2], [0, d / 4]] : [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2], [0, 0]]).map(([X, Z]) => localToStrip(s, z, face, X, Z));
@@ -170,18 +174,14 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
     }
   }
 
-  // The public house faces a lane near the green. Keep the seeded private houses and plots intact.
-  const names: Partial<Record<SiteKind,string>> = { coast: 'Ferry Room', river: 'Water Ledger', meadow: 'Wool Room',
-    cliff: 'Dyers’ Room', lake: 'Sounding Room', machine: 'Gauge Room' };
-  const name = names[site.kind];
-  if (name) {
-    const q = houses.filter(q => {
-      if (q.round || q.stilts || q.w < 5 || q.d < 4.2 || q.floor-q.ground > 0.65) return false;
-      const [s,z] = localToStrip(q.s,q.z,q.heading,0,q.d/2+1.6);
-      return !wet(s,z) && Math.abs(H(s,z)-q.floor)<0.65 && H(q.s,q.z)<q.floor;
-    }).sort((a,b) => Math.hypot(a.s-site.s,a.z-site.z)-Math.hypot(b.s-site.s,b.z-site.z))[0];
-    if (q) q.room = makeRoom(q.w,q.d,name,st.pitch*(q.loft?1.1:1),st.roofKind==='hip');
-  }
+  // One recognisable public door at the head of every green. The interior is
+  // part of the street, with the same floor in the renderer and controller.
+  const names = ['The Linden Guesthouse','Millers’ Hall','The Timber House','The Shepherds’ Hearth',
+    'Hall of the Locks','The Charter Library','Quarry Guild','The Boat House'];
+  const ps=site.s, pz=site.z-17, floor=H(ps,pz)+0.18;
+  for(let j=houses.length-1;j>=0;j--) if(Math.hypot(houses[j].s-ps,houses[j].z-pz)<14) houses.splice(j,1);
+  houses.push({s:ps,z:pz,heading:Math.PI/2,w:10,d:8,floor,ground:floor-.45,round:false,loft:false,stilts:0,seed:.314,
+    room:makeRoom(10,8,names[index],Math.max(.42,st.pitch),st.roofKind==='hip')});
 
   // ---- lanterns: at the green and now and then along the lanes ----
   const lanterns: Lantern[] = [];

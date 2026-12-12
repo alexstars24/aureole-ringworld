@@ -2,6 +2,12 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-12-12 · A playable survey in the Two Valleys · Astra
+
+- The owner approved implementation. Replaced the world layout, player presentation, exploration loop, UI and music while keeping the curved WebGPU terrain, plant, water and shadow machinery. Ran `npm run bake` and `node tools/atlas-map.mjs`; compiled local world and places are ignored as before. The traveller geometry and poses are original. The built file no longer loads either imported body.
+- `npm run build` produced an offline file. `tools/inspect-game.mjs` exercised the start, wing, atlas and journal; `tools/validate-journey.mjs` walked through eight public doors, used each conversation point, crossed the lowered mill deck, surveyed the drowned well, paired the charts, added the households and reloaded with progress intact. It staged long distances, not a timed playthrough. Unit checks covered 35 cases.
+- Visual review found weak backlighting on the protagonist, an uphill launch with too little lift, overly geometric relief, empty bridge streets and interactions without visible objects. Prioritise these, then test real travel, audio, controller and frame pacing. No performance claim for this checkpoint.
+
 ## 2026-12-12 · A late arrival from the founding expedition · Astra
 
 - The owner accepted the lost individual capsule, centuries in orbit near the ring and an unexpected solo arrival. The founders knew the traveller, who is new to their descendants’ country. Keep the interval flexible. The current sections of `PLAN.md` and `WORLD.md` share that chronology.

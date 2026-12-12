@@ -27,7 +27,9 @@ import { COMMON, SKY, ATMO } from './skyWgsl.ts';
 import { patchBounds } from '../ring/tile-bounds.ts';
 import { shoreField } from '../ring/shore.ts';
 import { createFalls } from './falls.ts';
-import { buildPlaces, createEmbers, type Solid } from './places.ts';
+import { kingdom } from './kingdom.ts';
+import { millWorks } from './works.ts';
+import { Masonry } from '../ring/masonry.ts';
 import { loadGround, L } from './ground.ts';
 import { forestMap, forestSampler, FX, FZ } from '../ring/forest.ts';
 import { createTrees, standTint } from './trees.ts';
@@ -35,8 +37,9 @@ import { createRocks } from './rocks.ts';
 import { layoutVillages, villageAllows, villageMaskAt, MASK } from '../ring/villages.ts';
 import { createVillages } from './villages.ts';
 import { createResidents } from './residents.ts';
-import { layoutAnchors, nearAnchor, type Anchor } from '../ring/anchors.ts';
-import { createAnchors } from './anchors.ts';
+import { type Anchor } from '../ring/anchors.ts';
+import { reserved, towpath } from '../ring/trails.ts';
+
 import { createBellcaps } from './flora.ts';
 import { createFauna } from './fauna.ts';
 import { REGION_LEN } from '../ring/regions.ts';
@@ -44,7 +47,7 @@ import { createSunShadows, NEAR_CASTER, MID_CASTER } from './shadows.ts';
 
 const GRID = 32;              // quads per tile edge
 const MAX_TILES = 1024;
-const ROOT = 3000;            // root tile size: the band is one root tile wide
+const ROOT = 2 * HW;            // root tile size: the band is one root tile wide
 
 export interface RingScene {
   renderer: THREE.WebGPURenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
@@ -61,8 +64,7 @@ export interface RingScene {
   villages: import('../ring/villages.ts').Village[];
   /** the places between the towns, what of them is solid, and the embers (hide one when collected) */
   places: import('../ring/places.ts').Place[];
-  solids: Solid[];
-  embers: { hide(i: number): void };
+  masonry: Masonry;
   /** ground height including the fine relief the shader adds near the camera */
   groundAt(s: number, z: number): number;
   debugShadow(name: 'far' | 'mid' | 'near' | null): void;
@@ -170,7 +172,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   // ---- villages: layout, and their ground as two texture arrays (one layer per region) ----
   const villages = layoutVillages(world);
-  const anchors = layoutAnchors(world, villages);
+  const anchors: Anchor[] = [];
   const NV = Math.max(1, villages.length);
   const vData = new Uint8Array(MASK * MASK * 4 * NV), vCode = new Uint8Array(MASK * MASK * NV);
   villages.forEach((v, k) => {
@@ -192,13 +194,17 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const uRoofC = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(...villages[k].style.roof, 0) : new THREE.Vector4()), 'vec4');
   const uPathC = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(...villages[k].style.path, 0) : new THREE.Vector4()), 'vec4');
   /** village ground at strip (s, z): { m: path, yard, field, roof; code: field code; pc: path colour } */
+  const roadTex = tex(towpath,NX,1,THREE.RedFormat,THREE.FloatType);
   const villageAt = (s: any, z: any, lod = false) => {
     const vi = s.div(REGION_LEN).floor().mod(NV), ii = int(vi);
     const P = (uVill as any).element(ii);
     const uv = vec2(s.sub(P.x), z.sub(P.y)).div(P.z.mul(2)).add(0.5);
     const inside = step(0.0, uv.x).mul(step(uv.x, 1.0)).mul(step(0.0, uv.y)).mul(step(uv.y, 1.0));
     const t = texture(villTex, uv).depth(ii);
-    const m = (lod ? t.level(float(0)) : t).mul(inside);
+    const base = (lod ? t.level(float(0)) : t).mul(inside);
+    const pathZ = texture(roadTex,vec2(s.div(CIRC),.5)).level(float(0)).r;
+    const road = float(1).sub(smoothstep(1.35,2.65,abs(z.sub(pathZ))));
+    const m = vec4(max(base.r,road),base.gba);
     const code = texture(villCode, uv).depth(ii).level(float(0)).r.mul(255).round().mul(inside);
     return { m, code, pc: (uPathC as any).element(ii).xyz, rc: (uRoofC as any).element(ii).xyz, vi };
   };
@@ -276,11 +282,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   };
   const bend = (s: any, h: any, z: any) => { const th = s.div(R), r = float(R).sub(h); return vec3(sin(th).mul(r), cos(th).mul(r).negate(), z); };
   // the houses first: their lamps and windows make the night light the other materials read
-  let solids: Solid[] = [];
-  const vill = createVillages(scene, villages, { shadowFn, uSun, uSunE, layer: MID_CASTER }, (ts, tz) => sampleField(world.height, ts, tz), B => { solids = buildPlaces(B, world.places, (ts, tz) => sampleField(world.height, ts, tz)); });
+  const masonry = new Masonry();
+  const vill = createVillages(scene, villages, { shadowFn, uSun, uSunE, layer: MID_CASTER }, (ts, tz) => sampleField(world.height, ts, tz), B => kingdom(B,(x,z)=>sampleField(world.height,x,z),world.places,masonry));
   LAMPS.atP = vill.lampAtP; LAMPS.uSun = uSun;
   const frame = (s: any) => { const th = s.div(R); return { t: vec3(cos(th), sin(th), 0), up: vec3(sin(th).negate(), cos(th), 0) }; };
-  const embers = createEmbers(scene, world.embers, { bend, uTime });
+  const works = millWorks(scene,masonry);
   // strip-frame vector (tangent, up, across) to world
   const fr2 = (fr: { t: any; up: any }, v: any) => fr.t.mul(v.x).add(fr.up.mul(v.y)).add(vec3(0, 0, v.z));
 
@@ -1085,7 +1091,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   // ---- trees ----
   // ---- native plants (flora.ts): bellcaps first, so trees keep clear of their stems ----
-  const bellcaps = createBellcaps(scene, world, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && !nearAnchor(anchors, ts, tz, 60), { bend, frame, shadowFn, uSun, uSunE, uTime, layer: MID_CASTER });
+  const bellcaps = createBellcaps(scene, world, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && !reserved(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uTime, layer: MID_CASTER });
   const capBuckets = new Map<number, number[][]>();
   for (const b of bellcaps.list) { const k = Math.floor(b[0] / 100); if (!capBuckets.has(k)) capBuckets.set(k, []); capBuckets.get(k)!.push(b); }
   const nearBellcap = (ts: number, tz: number) => {
@@ -1096,13 +1102,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     }
     return false;
   };
-  const trees = createTrees(scene, world, forest, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && !nearAnchor(anchors, ts, tz) && !nearBellcap(ts, tz), { bend, frame, shadowFn, uSun, uSunE, uTime, uCamS, layers: { near: NEAR_CASTER, far: MID_CASTER } });
-  const rocks = createRocks(scene, world, { color: gC, means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && !nearAnchor(anchors, ts, tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, layer: MID_CASTER });
+  const trees = createTrees(scene, world, forest, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && !reserved(ts,tz) && !nearBellcap(ts, tz), { bend, frame, shadowFn, uSun, uSunE, uTime, uCamS, layers: { near: NEAR_CASTER, far: MID_CASTER } });
+  const rocks = createRocks(scene, world, { color: gC, means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && !reserved(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, layer: MID_CASTER });
   const residents = createResidents(scene, villages, (ts, tz) => sampleField(world.height, ts, tz) + detailAt(ts, tz), { bend, frame, shadowFn, uSun, uSunE, layer: NEAR_CASTER });
   const groundAt = (ts: number, tz: number) => sampleField(world.height, ts, tz) + detailAt(ts, tz);
-  const fauna = createFauna(scene, world, fSampler, groundAt, (ts, tz) => villageAllows(villages, ts, tz, 'rock', 0.99) && !nearAnchor(anchors, ts, tz, 40), anchors, { bend, frame, shadowFn, uSun, uSunE, uTime, uPx, layer: NEAR_CASTER });
+  const fauna = createFauna(scene, world, fSampler, groundAt, (ts, tz) => villageAllows(villages, ts, tz, 'rock', 0.99) && !reserved(ts,tz), anchors, { bend, frame, shadowFn, uSun, uSunE, uTime, uPx, layer: NEAR_CASTER });
   let lastT = -1;
-  createAnchors(scene, anchors, { bend, frame, shadowFn, uSun, uSunE, uTime, uPx });
+
 
   // ---- sun; shadows in two layers (whole ring + near the camera), see shadows.ts ----
   const sun = new THREE.DirectionalLight(0xfff1dd, 1);
@@ -1171,11 +1177,12 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     sel.length = 0;
     const visit = (s0: number, z0: number, size: number) => {
       const sc = s0 + size / 2, zc = z0 + size / 2, th = sc / R;
-      const hc = 60;
+      // Height-aware distance: a high pass must receive the same detail as a beach.
+      const hc = sampleField(world.height,sc,zc);
       const cx = (R - hc) * Math.sin(th), cy = -(R - hc) * Math.cos(th);
       // distance to the tile, less its radius (its chord sags by size^2 / 8R on the ring)
       const d = Math.max(0, Math.hypot(camW.x - cx, camW.y - cy, camW.z - zc) - size * 0.72 - size * size / (8 * R));
-      if (size > 50 && d < size * 2.4) {
+      if (size > 40 && d < size * 2.2) {
         const h = size / 2;
         visit(s0, z0, h); visit(s0 + h, z0, h); visit(s0, z0 + h, h); visit(s0 + h, z0 + h, h);
       } else sel.push([s0, z0, size, d]);
@@ -1200,7 +1207,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   const rs: RingScene = {
     renderer, scene, camera, pipeline, tiles: 0, trees: () => trees.count(), shadows: sunShadows,
-    anchors, residents, bellcaps: bellcaps.list, fauna, uSunE, villages, places: world.places, solids, embers,
+    anchors, residents, bellcaps: bellcaps.list, fauna, uSunE, villages, places: world.places, masonry,
     groundAt,
     update(phi, time) {
       const L = sunDir(phi);
@@ -1211,7 +1218,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       rs.tiles = selectTiles();
       camera.getWorldDirection(vFwd);
       sunShadows.update(vL.set(L[0], L[1], L[2]), camW, vFwd);
-      { const th = Math.atan2(camW.x, -camW.y), sCam = ((th * R) % CIRC + CIRC) % CIRC; uGrassCell.value.set(Math.round(sCam / GSP), Math.round(camW.z / GSP)); uCamS.value.set(sCam, camW.z); trees.update(sCam, camW.z); rocks.update(sCam, camW.z); bellcaps.update(sCam, camW.z); { const P = [camW.x, camW.y, camW.z], up = [-Math.sin(sCam / R), Math.cos(sCam / R), 0], el = L[0] * up[0] + L[1] * up[1]; const night = 1 - sunLit(P, L) * THREE.MathUtils.smoothstep(el, -0.04, 0.12); residents.update(lastT < 0 ? 0 : time - lastT, sCam, night, camW.z); fauna.update(lastT < 0 ? 0 : time - lastT, sCam, camW.z); lastT = time; } const agl = (R - Math.hypot(camW.x, camW.y)) - sampleField(world.height, sCam, camW.z); uGrassFade.value = 1 - THREE.MathUtils.smoothstep(agl, 60, 160); for (const g of grassMeshes) g.visible = uGrassFade.value > 0.001; flowerMesh.visible = grassMesh.visible; reedMesh.visible = grassMesh.visible; }
+      { const th = Math.atan2(camW.x, -camW.y), sCam = ((th * R) % CIRC + CIRC) % CIRC; uGrassCell.value.set(Math.round(sCam / GSP), Math.round(camW.z / GSP)); uCamS.value.set(sCam, camW.z); works(lastT<0?0:time-lastT,sCam); trees.update(sCam, camW.z); rocks.update(sCam, camW.z); bellcaps.update(sCam, camW.z); { const P = [camW.x, camW.y, camW.z], up = [-Math.sin(sCam / R), Math.cos(sCam / R), 0], el = L[0] * up[0] + L[1] * up[1]; const night = 1 - sunLit(P, L) * THREE.MathUtils.smoothstep(el, -0.04, 0.12); residents.update(lastT < 0 ? 0 : time - lastT, sCam, night, camW.z); fauna.update(lastT < 0 ? 0 : time - lastT, sCam, camW.z); lastT = time; } const agl = (R - Math.hypot(camW.x, camW.y)) - sampleField(world.height, sCam, camW.z); uGrassFade.value = 1 - THREE.MathUtils.smoothstep(agl, 60, 160); for (const g of grassMeshes) g.visible = uGrassFade.value > 0.001; flowerMesh.visible = grassMesh.visible; reedMesh.visible = grassMesh.visible; }
       uInvProj.value.copy(camera.projectionMatrixInverse); uCamWorld.value.copy(camera.matrixWorld); uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
       {
         const thc = Math.atan2(camW.x, -camW.y), sc2 = ((thc * R) % CIRC + CIRC) % CIRC, hc = R - Math.hypot(camW.x, camW.y);

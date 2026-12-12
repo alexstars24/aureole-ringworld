@@ -2,7 +2,7 @@ import { createPlayer, type Input } from '../src/game/player.ts';
 import { expect, it } from 'vitest';
 import type { House } from '../src/ring/villages.ts';
 import { makeRoom, roomFloor, roomRoof, hitBox, pushRoom, roomLocal, CEILING } from '../src/ring/rooms.ts';
-const q = {s:29999,z:0,w:6,d:6,floor:55,heading:0,room:makeRoom(6,6,'Test',0.5)} as House;
+const q = {s:23999,z:0,w:6,d:6,floor:55,heading:0,room:makeRoom(6,6,'Test',0.5)} as House;
 it('leaves the aisle walkable and keeps the lintel, back wall and worktable solid',()=>{
   expect(roomLocal(q,1,0)).toEqual([0,2]); expect(roomFloor(q,0,3.3)).toBeCloseTo(54.9);
   expect(pushRoom(q,0,3,.35,0,1.8)).toEqual([0,3]);

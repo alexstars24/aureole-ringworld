@@ -21,11 +21,11 @@ export function forestMap(world: WorldData) {
     const R = regionAt(s + 420 * fbm(s, z, 24, 3, 7));
     const flow = world.flow[Math.min(NZ - 1, Math.floor((z + HW) / DX)) * NX + Math.floor(s / DX) % NX] / 12;
     const wet = Math.min(1, Math.max(0, (flow - 4) / 7));
-    const stands = fbm(s, z, 160, 4, 301) + 0.35 * wet - 0.25 * R.arid + (R.name === 'Old Forest' ? 0.35 : 0);
+    const stands = fbm(s, z, 160, 4, 301) + 0.35 * wet - 0.25 * R.arid + (R.index === 2 ? 0.35 : 0);
     const sl = Math.min(1, Math.max(0, (slope - 0.02) / 0.1)) * Math.min(1, Math.max(0, (0.85 - slope) / 0.3));
     const snowLine = 400 - R.cold * 150;
     let d = sl * (1 - R.arid) * Math.min(1, Math.max(0, (stands + 0.05) / 0.25)) * Math.min(1, Math.max(0, (snowLine - 40 - h) / 60));
-    if (R.name === 'Wetland' || R.name === 'Red Canyon') d *= 0.25;
+    if (R.index === 7 || R.index === 4) d *= 0.25;
     f[y * FX + x] = Math.round(Math.min(1, d) * 255);
   }
   return f;

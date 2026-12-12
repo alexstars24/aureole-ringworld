@@ -1,95 +1,18 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ringworld</title>
-<link rel="icon" href="data:,">
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ringworld</title>
 <style>
-:root{--ivory:#F0EEE6;--dim:rgba(240,238,230,.62);--faint:rgba(240,238,230,.28);--accent:#D97757;--dark:#141413;
-  --body:"Anthropic Serif Web Text","Times New Roman",Times,serif;--title:Georgia,"Times New Roman",serif}
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#000;overflow:hidden;color:var(--ivory);font-family:var(--body);-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
-canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
-a{color:var(--accent)}
-.sc{font-variant:small-caps;letter-spacing:.12em;text-transform:lowercase}
-#title{position:fixed;left:7vw;bottom:9vh;max-width:min(560px,86vw);transition:opacity .8s}
-#title h1{font-family:var(--title);font-weight:400;font-size:clamp(44px,7.2vw,104px);letter-spacing:.16em;margin:0 0 0 -.04em;line-height:1}
-#sub{font-size:clamp(16px,1.5vw,21px);color:var(--dim);margin:18px 0 34px;line-height:1.45;max-width:30em}
-#begin{font:inherit;font-size:19px;color:var(--ivory);background:none;border:0;border-top:1px solid var(--accent);padding:12px 2px 0 0;cursor:pointer;letter-spacing:.04em}
-#begin:hover{color:var(--accent)}
-#begin i{font-style:normal;color:var(--accent);margin-right:.6em}
-#keys{position:fixed;right:7vw;bottom:9vh;display:grid;grid-template-columns:auto auto;gap:5px 22px;font-size:15px;color:var(--dim);transition:opacity .8s}
-#keys b,#help b{font-weight:400;color:var(--ivory);text-align:right}
-body.playing #title,body.playing #keys{opacity:0;pointer-events:none}
-body.fail #title{opacity:1!important}
-#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 1.2s .8s}
-body.playing #hud{opacity:1}
-body.nohud #hud{opacity:0!important;transition:opacity .3s}
-#read{position:absolute;left:34px;bottom:30px}
-#place{font-family:var(--title);font-size:22px;letter-spacing:.02em;margin-bottom:10px}
-#read dl{display:grid;grid-template-columns:auto auto;gap:2px 16px;margin:0;border-top:1px solid var(--faint);padding-top:9px;font-size:16px;width:max-content}
-#read dt{color:var(--dim)}#read dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
-#right{position:absolute;right:34px;bottom:30px;text-align:right;font-size:15px;color:var(--dim)}
-#perf{font-variant-numeric:tabular-nums;margin-bottom:6px}
-#toast{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);font-size:15px;color:var(--ivory);opacity:0;transition:opacity .35s;white-space:nowrap}
-#toast.show{opacity:.9}
-#help{position:fixed;right:34px;top:30px;display:none;grid-template-columns:auto auto;gap:5px 20px;font-size:15px;color:var(--dim);background:rgba(20,20,19,.82);border:1px solid var(--faint);padding:18px 20px}
-#help.show{display:grid}
-#prompt{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);font-size:16px;color:var(--ivory);opacity:0;transition:opacity .4s;white-space:nowrap}
-#stamina{position:absolute;left:calc(50% + 70px);top:46%;width:34px;height:34px;opacity:0;transform:rotate(-90deg)}
-#stamina circle{fill:none;stroke-width:3}#stamina .t{stroke:rgba(240,238,230,.18)}#stamina .v{stroke:var(--accent);stroke-dasharray:100;transition:stroke .3s}#stamina.out .v{stroke:#8a3b2a}
-#embers{position:absolute;left:calc(50% + 112px);top:46%;line-height:34px;font-size:14px;color:var(--ivory);opacity:.78;font-variant-numeric:lining-nums}
-#prompt.show{opacity:.92}#prompt b{font-weight:400;color:var(--accent);margin-right:.5em}
-#travel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;background:rgba(20,20,19,.86);border-top:1px solid var(--accent);padding:22px 30px 20px;min-width:380px}
-#travel.show{display:block}
-#travel h2{font-family:var(--title);font-weight:400;font-size:22px;margin:0 0 14px;letter-spacing:.02em}
-#travel ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto 1fr auto;gap:8px 16px;font-size:17px}
-#travel li{display:contents}#travel li i{font-style:normal;color:var(--accent)}#travel li span:last-child{color:var(--dim)}
-#travel li.here span{color:var(--faint)}
-#travel p{margin:16px 0 0;font-size:14px;color:var(--dim);border-top:1px solid var(--faint);padding-top:10px}
-#flash{position:fixed;inset:0;background:#FFF6E6;opacity:0;pointer-events:none;transition:opacity .35s}
-#flash.on{opacity:1}
-@media (max-width:760px){#keys{display:none}#right{display:none}}
-</style>
-</head>
-<body>
-<canvas id="gl"></canvas>
-<div id="title">
-  <h1>RINGWORLD</h1>
-  <div id="sub"></div>
-  <button id="begin" style="display:none"><i>&#9670;</i>Enter the ring</button>
-</div>
-<div id="keys">
-  <b>Mouse</b><span>look (click to capture)</span>
-  <b>W A S D</b><span>move</span>
-  <b>Alt / Option</b><span>walk</span>
-  <b>Shift</b><span>sprint</span>
-  <b>Space</b><span>jump; again in the air to glide</span>
-  <b>V</b><span>fly (Space / C rise and sink)</span>
-  <b>C / Space</b><span>swim down / up; release to hold depth</span>
-  <b>Wheel</b><span>camera distance</span>
-  <b>Space &times; 2</b><span>survey flight, to look over the map (C to land)</span>
-  <b>T</b><span>time: 1&times;, 30&times;, held</span>
-  <b>1 &hellip; 0</b><span>fly to ten places, in survey flight</span>
-  <b>F</b><span>travel, at a pillar&rsquo;s gate</span>
-  <b>E</b><span>attune embers, at an outpost</span>
-  <b>P</b><span>hide readout</span>
-</div>
-<div id="hud">
-  <div id="read">
-    <div id="place"></div>
-    <dl><dt id="heightLabel">above ground</dt><dd id="alt"></dd><dt>local time</dt><dd id="clock"></dd></dl>
-  </div>
-  <div id="toast"></div>
-  <div id="prompt"><b>F</b>travel by the pillars</div>
-  <div id="right"><div id="perf"></div></div>
-  <div id="embers"></div>
-  <svg id="stamina" viewBox="0 0 40 40"><circle class="t" cx="20" cy="20" r="15.9" pathLength="100"/><circle class="v" cx="20" cy="20" r="15.9" pathLength="100"/></svg>
-</div>
-
-<div id="travel"><h2>The pillars</h2><ol id="travel-list"></ol><p>Press a number to go; Esc to stay.</p></div>
-<div id="flash"></div>
-<script type="module" src="/src/app.ts"></script>
-</body>
-</html>
+:root{--ink:#102126;--linen:#f8f0d9;--brass:#ebc78c;--line:#cdb98d66;--serif:'Anthropic Serif Web Text',Georgia,serif;color:var(--linen);font:18px var(--serif);background:#101d21}
+*{box-sizing:border-box}body{margin:0;user-select:none;overflow:hidden}#gl,main,#title,#hud,#panel{position:fixed;inset:0;width:100%;height:100%}#gl{display:block;outline:0}main,#hud{pointer-events:none}#title,#panel{pointer-events:auto}#title{display:flex;align-items:flex-end;padding:8vh 7.3vw 13vh;background:linear-gradient(80deg,#09191bee 1%,#10212b70 40%,transparent 79%),linear-gradient(0deg,#07161a80,transparent 36%)}
+h1,h2,h3,p{margin:0;font-weight:400}#title h1{font:400 clamp(56px,7.7vw,145px)/1.1 Georgia,serif;letter-spacing:.045em;margin:1.4vh 0 3.8vh -.05em;font-variant:small-caps}small,.label,.key,nav,.strap{font:500 clamp(10px,.85vw,14px)/1.5 system-ui,sans-serif;letter-spacing:.185em;text-transform:uppercase;color:var(--brass)}.seal{display:block;width:clamp(74px,8vw,140px);height:auto;stroke:var(--brass);fill:none;stroke-width:1.25}.ornament{display:flex;align-items:center;gap:19px}.ornament:after{content:'';display:block;width:clamp(105px,16vw,360px);height:1px;background:var(--line)}#sub{font-style:italic;font-size:18px;color:#e3d4b8;max-width:30em}button{font:inherit;background:none;border:0;border-bottom:1px solid transparent;color:inherit;cursor:pointer;padding:8px 0;text-align:left;transition:color .15s;position:relative}button:focus{outline:0}button:focus-visible,button.selected,button:hover{color:var(--brass);border-color:var(--brass)}button.selected:before{content:'◇';position:absolute;left:-1.1em;color:var(--brass)}#title button{display:block;min-width:9em;font-size:clamp(18px,1.6vw,28px);letter-spacing:.02em;margin:5px 0}#title footer{position:absolute;left:7.3vw;right:7.3vw;bottom:5vh;display:flex;justify-content:space-between;opacity:.78}.playing #title,body:not(.playing) #hud,[hidden]{display:none!important}
+#hud{font-size:16px;text-shadow:0 1px 4px #000,0 2px 12px #0009}#read{position:absolute;left:3.5vw;bottom:4.1vh;min-width:190px}#place{font:normal clamp(19px,1.8vw,32px) Georgia,serif}#status{display:flex;gap:18px;margin-top:7px;padding-top:8px;border-top:1px solid #f3dda88a;font-size:15px}#guide,#prompt,#toast,#subtitle,#status,#place,#shortcuts,#bearing{filter:drop-shadow(0 1px 4px #07141988)}#guide{position:absolute;left:3.5vw;top:5vh;max-width:43%;font-size:clamp(15px,1.4vw,23px);line-height:1.36}#guide small{display:block;margin-bottom:4px}#prompt,#toast,#subtitle,#bearing{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}#bearing{top:4.5vh;font-size:16px;text-align:center}#bearing i{display:block;font:normal 21px Georgia;color:var(--brass)}#prompt{bottom:15vh;padding:10px 22px;background:linear-gradient(90deg,transparent,#0d1c1fec 13%,#0d1c1feb 87%,transparent);font-size:19px}#prompt:empty,#subtitle:empty,#toast:empty,#bearing:empty{display:none}kbd{font:500 13px system-ui;padding:2px 5px;border:1px solid #f7e6c68f;margin-right:9px;letter-spacing:.04em}#toast{top:23vh;font:italic 24px Georgia;max-width:85%;white-space:normal;text-align:center}#subtitle{bottom:8.8vh;background:#0a1a20c7;color:#eee4cb;padding:4px 12px;font-style:italic}#shortcuts{position:absolute;bottom:4vh;right:3.5vw;text-align:right;line-height:2}#sight{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:41px;color:#fff7d9}#stamina{width:100px;position:absolute;left:3.5vw;bottom:2.5vh;height:3px;background:#cfad78;transform-origin:left}#perf{position:absolute;top:12px;right:18px;color:#eee;font:13px monospace;display:none}
+#panel{background:linear-gradient(90deg,#0b1c20fa,#13272ad9 55%,#0a191e90);display:flex;align-items:center;overflow:auto;padding:6vh 8vw;color:#fcf2d9}.open #hud,.open #title{visibility:hidden}#page{width:min(90vw,1450px);max-height:89vh;margin:auto;display:flex;flex-direction:column;justify-content:flex-start}#page h2{font:normal clamp(28px,3.65vw,69px)/1.11 Georgia,serif;margin:1.8vh 0 2vh;letter-spacing:-.018em}#page p{line-height:1.53;max-width:40em;font-size:clamp(16px,1.48vw,23px);white-space:pre-line}#page article{max-width:40em}#page aside{color:#d5cbb6;font-style:italic;max-width:41em;line-height:1.42;margin:2vh 0}#page footer,#page nav{display:flex;gap:clamp(16px,2.6vw,56px);align-items:center;flex-wrap:wrap}#page footer{margin-top:3vh;border-top:1px solid var(--line);padding-top:1.6vh}#page button{font-size:clamp(15px,1.38vw,22px)}#page nav button{font:inherit;letter-spacing:inherit;text-transform:uppercase}#page nav{border-bottom:1px solid var(--line);color:#d7cfbb}#page nav .active{border-color:var(--brass);color:var(--brass)}.spread{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(210px,1fr);gap:3vw;align-items:start}.ledger{display:flex;flex-direction:column;align-items:stretch;overflow-y:auto;max-height:54vh;padding:0 18px 0 26px;margin-left:-25px;scrollbar-color:#c5a06a55 transparent;scrollbar-width:thin}.ledger button{display:flex;justify-content:space-between;gap:1em;border-bottom:1px solid #eadcb52b;align-items:baseline}.ledger button span{color:var(--brass);font-size:.82em;white-space:nowrap}.map{width:100%;display:block;box-shadow:0 8px 35px #0004;cursor:crosshair}.muted{color:#cfc4ac;font-size:15px;line-height:1.5;margin-top:12px}.spread #paired{max-width:100%}#page .book{display:grid;grid-template-columns:1fr 1fr;gap:5vw}.pageBreak{width:8em;margin:2.4vh 0;background:var(--line);height:1px}.dot{color:var(--brass)}#page .legend{font-size:15px;line-height:1.55;color:#e0d0b3}.controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3vw;align-items:start}#page .controls button{font-size:clamp(14px,1.2vw,18px)}@media(max-height:680px){#page h2{font-size:30px}#page footer{margin-top:1.5vh}#page button{padding:5px 0}#title{padding-bottom:11vh}#page p{font-size:16px}}@media(max-width:800px){#panel{padding:4vh 5vw}.controls{grid-template-columns:1fr 1fr}.spread{grid-template-columns:1fr 220px}#guide{max-width:36%}#shortcuts{font-size:13px}#read{min-width:0}.seal{width:66px}}
+</style></head><body>
+<canvas id="gl" tabindex="-1"></canvas>
+<main>
+<section id="title">
+<div><div class="ornament"><svg class="seal" viewBox="0 0 120 78" aria-hidden="true"><circle cx="60" cy="39" r="30"/><path d="M30 38A30 30 0 0 0 90 38M60 0V15M60 63V78M51 39L60 23 69 39 60 55Z"/><ellipse cx="60" cy="39" rx="58" ry="11" transform="rotate(-18 60 39)"/><ellipse cx="60" cy="39" rx="57" ry="8" transform="rotate(-18 60 39)"/><circle cx="60" cy="39" r="3.5" fill="currentColor"/><path d="M39 17l4 4M81 57l4 4M80 18l-4 4M44 56l-4 4"/></svg><small>The Two Valleys</small></div>
+<h1>Ringworld</h1><div id="sub">Opening the field atlas…</div><div id="entries" hidden><button id="begin" class="selected">Begin journey</button><button id="options">Settings &amp; controls</button></div></div>
+<footer><small>A survey in two hands</small><small id="device">Keyboard &amp; mouse　 /　 Xbox</small></footer></section>
+<section id="hud" class="ui"><div id="guide"></div><div id="bearing"></div><div id="read"><div id="place"></div><div id="status"><span id="clock"></span><span id="alt"></span></div></div><div id="stamina"></div><div id="sight" hidden>⌖</div><div id="prompt"></div><div id="subtitle"></div><div id="shortcuts"></div><div id="toast"></div><div id="perf"></div></section>
+<section id="panel" class="ui" hidden><div id="page"></div></section>
+</main><script type="module" src="/src/app.ts"></script></body></html>

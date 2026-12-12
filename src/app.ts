@@ -1,25 +1,63 @@
-// Entry: load the baked world, render the ring, play the outsider (src/game/player.ts,
-// src/render/hero.ts) with a third-person camera. Space twice is survey flight, for looking
-// over the map (src/game/player.ts); the capture tools drive a separate free camera through __dbg.
+// Thin desktop entry: the simulation, atlas, input, score and land keep
+// separate state. The free camera is reserved for our render checks.
 import * as THREE from 'three/webgpu';
-import { CIRC, R, HW, WALL_T, DAY_LENGTH, DX, NX, NZ, stripToWorld, sunDir, skyFor } from './ring/const.ts';
+import { CIRC, R, HW, WALL_T, DAY_LENGTH, stripToWorld, sunDir, skyFor } from './ring/const.ts';
 import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
 import { CEILING, nearRoom, roomLocal, roomFloor, roomRoof, pushRoom, hitBox } from './ring/rooms.ts';
 import { localToStrip, type House } from './ring/villages.ts';
+import { gap,seats,offset as wrapD,wrap } from './ring/country.ts';
+import { movingAir } from './ring/trails.ts';
 import { atlasLabel } from './ring/atlas.ts';
 import { regionAt } from './ring/regions.ts';
 import { createScene, type RingScene } from './render/scene.ts';
 import { createSound } from './audio/sound.ts';
-import { createPlayer, P as PLAYER, type Input } from './game/player.ts';
-import { standOn, keepOnDeck } from './ring/places.ts';
-import { createHero } from './render/hero.ts';
-import { NEAR_CASTER } from './render/shadows.ts';
+import { soundscape } from './audio/valleys.ts';
+import { createPlayer,type Input } from './game/player.ts';
+import { createMaren } from './render/maren.ts';
+import { settings,resume,store } from './game/shelf.ts';
+import { Controls } from './game/controls.ts';
+import { fieldStops,has,matched,objective,nextLead,nearest,visit,prologue,type Stop } from './game/journey.ts';
+import { $,folio,distance } from './game/folio.ts';
 import fontUrl from './claude-serif.woff2?inline';
-
-const $ = (id: string) => document.getElementById(id)!;
-const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const wrap = (s: number) => ((s % CIRC) + CIRC) % CIRC;
-
+const ss=(a:number,b:number,x:number)=>THREE.MathUtils.smoothstep(x,a,b);
+const options=settings(),controls=new Controls(options),book=resume();
+const opening={s:1500,z:-470.7,yaw:-Math.PI/2,h:6};
+const manual=/[?&]manual/.test(location.search);
+let freeCam=manual;
+const cam={s:12548,z:-48,h:232,yaw:0,pitch:.13};
+const orbit={yaw:opening.yaw,pitch:-.155,dist:4.8};
+let world:WorldData,RS:RingScene,stops:Stop[],rooms:House[]=[],player:ReturnType<typeof createPlayer>,hero:ReturnType<typeof createMaren>;
+let menus:ReturnType<typeof folio>,soundtrack:ReturnType<typeof soundscape>|null=null;
+const sound=createSound();
+let phi=skyFor(cam.s,-.49),simTime=0,exposure=1,hudAcc=0,saveAcc=0,frameCount=0,last=0,jsAcc=0,fps=60;
+const cv=$('gl') as HTMLCanvasElement;
+const playing=()=>document.body.classList.contains('playing');
+const focus=()=>freeCam?cam:player.st;
+const currentDay=(s:number)=>ss(-.14,.32,Math.sin(phi-s/R));
+let toastTimer=0,alertTimer=0;
+function toast(msg:string){if(msg==='turn'){soundtrack?.cue('turn');return;} $('toast').textContent=msg;clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>$('toast').textContent='',3300);}
+function caption(text:string){if(!options.captions)return;$('subtitle').textContent=text;clearTimeout(alertTimer);alertTimer=window.setTimeout(()=>$('subtitle').textContent='',2200);}
+let warned=false;
+function save(){
+ if(manual)return;
+ if(playing())book.clock=phi;
+ if(!store(book,options)&&!warned){warned=true;toast('Local saves unavailable in this window');}
+}
+function restore(){
+ const st=player.st,home=book.rest??opening;
+ Object.assign(st,home,{speed:0,vs:0,vz:0,vh:0,mode:'ground',stamina:100,exhausted:false,submerged:0,bank:0,stagger:0});
+ st.h=solidGround(st.s,st.z,st.h);orbit.yaw=st.yaw;orbit.pitch=-.155;
+ controls.clear();
+}
+function lock(){if(!controls.pad&&playing()&&!menus.active&&document.pointerLockElement!==cv){try{cv.requestPointerLock()?.catch(()=>{});}catch{/* dragging is also supported */}}}
+function enter(){
+ if(menus.active||playing())return;
+ const fresh=book.duration===0&&!book.rest;
+ sound.start();if(!soundtrack)soundtrack=soundscape(sound.context());
+ document.body.classList.add('playing');freeCam=false;override=null;
+ phi=book.clock||skyFor(opening.s,-.78);restore();hero.group.visible=true;
+ stepPlayer(.001);render(.016);if(fresh)menus.read(prologue);else lock();
+}
 /** CPU mirror of ringShadow in skyWgsl.ts: does world point P see the light? */
 function sunVisible(P: number[], L: number[]) {
   let lit = 1;
@@ -27,21 +65,6 @@ function sunVisible(P: number[], L: number[]) {
   if (a > 1e-9 && disc > 0) { const t1 = (-b + Math.sqrt(disc)) / a; if (t1 > -1) { const pw = Math.max(t1, 0) * 0.012 + 2; lit = Math.min(lit, ss(-pw, pw, Math.abs(P[2] + t1 * L[2]) - (HW + WALL_T))); } }
   return lit;
 }
-
-const cam = { s: 900, z: -200, h: 120, yaw: 0, pitch: 0.05, speedMul: 1 };
-const keys: Record<string, boolean> = {};
-let phi = skyFor(cam.s, -0.6), simTime = 0, timeRate = 1, exposure = 1;
-let rooms: House[] = [];
-let world: WorldData, RS: RingScene;
-let player: ReturnType<typeof createPlayer>, hero: Awaited<ReturnType<typeof createHero>>;
-const heroes: Awaited<ReturnType<typeof createHero>>[] = [];
-let freeCam = /[?&]manual/.test(location.search);
-// third-person camera: orbit angles around the character, distance (wheel)
-const orbit = { yaw: 0, pitch: -0.18, dist: 5.2 };
-let jumpTap = false, flyTap = false, downTap = false;   // Preserve discrete actions even when press/release both fall between frames.
-/** where "you" are: the character, or the free camera */
-const focus = () => freeCam || !player ? { s: cam.s, z: cam.z, h: cam.h } : player.st;
-const sound = createSound();
 
 // animal voices: woolbacks within 150 m low now and then, driftwings within 700 m call
 let voiceT = 0;
@@ -83,54 +106,15 @@ function placeCamera() {
   c.updateMatrixWorld();
 }
 
-function fly(dt: number) {
-  const gh = ground(cam.s, cam.z), agl = Math.max(1, cam.h - gh);
-  const v = Math.min(900, Math.max(6, agl * 0.6)) * (keys.ShiftLeft || keys.ShiftRight ? 5 : 1) * cam.speedMul;
-  const fwd = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), side = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), vert = (keys.Space ? 1 : 0) - (keys.KeyC ? 1 : 0);
-  const cp = Math.cos(cam.pitch);
-  cam.s += (Math.cos(cam.yaw) * cp * fwd - Math.sin(cam.yaw) * side) * v * dt;
-  cam.z += (Math.sin(cam.yaw) * cp * fwd + Math.cos(cam.yaw) * side) * v * dt;
-  cam.h += (Math.sin(cam.pitch) * fwd + vert) * v * dt;
-  cam.s = wrap(cam.s);
-  cam.z = Math.max(-HW + 5, Math.min(HW - 5, cam.z));
-  cam.h = Math.max(RS.groundAt(cam.s, cam.z) + 1.2, Math.min(R - 50, cam.h));
-}
-
-// ---- what the outsider stands on and bumps into ----
-const wrapD = (a: number) => { let d = ((a % CIRC) + CIRC) % CIRC; if (d > CIRC / 2) d -= CIRC; return d; };
-/** the ground, plus the Pillars' plinths (8 m, an upper tier at 16 m) and the ramps down from their gates */
 function solidGround(s: number, z: number, h?: number) {
   let g = RS.groundAt(s, z);
   for (const q of rooms) if (nearRoom(q,s,z)) {
     const [x,d] = roomLocal(q,s,z); g = Math.max(g, roomFloor(q,x,d,h), roomRoof(q,x,d,h ?? -Infinity));
   }
-  if (h !== undefined) g = Math.max(g, standOn(RS.places, s, z, h));
-  for (const a of RS.anchors) {
-    const ds = wrapD(s - a.s), dz = z - a.z; if (Math.abs(ds) > 260 || Math.abs(dz) > 260) continue;
-    const sf = Math.sin(a.heading), cf = Math.cos(a.heading), X = ds * sf - dz * cf, Zl = ds * cf + dz * sf, r = Math.hypot(X, Zl);
-    if (r < 110) g = Math.max(g, a.h + 8);
-    if (r < 86) g = Math.max(g, a.h + 16);
-    if (Math.abs(X) < 14 && Zl > 84 && Zl < 234) g = Math.max(g, a.h + 16 - (Zl - 84) / 150 * 58);
-  }
-  return g;
+  return h===undefined?g:Math.max(g,RS.masonry.support(s,z,h));
 }
-/** out of the solid parts of the places between the towns (huts, steles, outpost posts) */
-function pushOut(list: { s: number; z: number; heading: number; w: number; d: number; floor: number }[], s: number, z: number, r: number, h: number): [number, number] {
-  for (const q of list) {
-    const ds = wrapD(s - q.s), dz = z - q.z; if (Math.abs(ds) > 8 || Math.abs(dz) > 8 || h > q.floor) continue;
-    const f = q.heading, sf = Math.sin(f), cf = Math.cos(f);
-    const X = ds * sf - dz * cf, Z = ds * cf + dz * sf, hw = q.w / 2 + r, hd = q.d / 2 + r;
-    if (Math.abs(X) >= hw || Math.abs(Z) >= hd) continue;
-    let nX = X, nZ = Z;
-    if (hw - Math.abs(X) < hd - Math.abs(Z)) nX = Math.sign(X || 1) * hw; else nZ = Math.sign(Z || 1) * hd;
-    s = q.s + nX * sf + nZ * cf; z = q.z - nX * cf + nZ * sf;
-  }
-  return [s, z];
-}
-/** houses are solid: push out of each footprint (a rectangle in the house's own frame) */
 function collideHouses(s: number, z: number, r: number, h: number, bodyHeight = 1.8): [number, number] {
-  [s, z] = pushOut(RS.solids, s, z, r, h);
-  [s, z] = keepOnDeck(RS.places, s, z, h, r);
+  [s,z]=RS.masonry.push(s,z,h,r,bodyHeight);
   for (const v of RS.villages) {
     const dv = wrapD(s - v.site.s); if (Math.abs(dv) > v.half + 20 || Math.abs(z - v.site.z) > v.half + 20) continue;
     for (const q of v.houses) {
@@ -153,18 +137,28 @@ function collideHouses(s: number, z: number, r: number, h: number, bodyHeight = 
   return [s, z];
 }
 
-function stepPlayer(dt: number) {
-  const playing = document.body.classList.contains('playing') && !travelOpen;
-  const k = (c: string) => playing && !!keys[c];
-  const inp: Input = {
-    moveX: (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0), moveY: (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0),
-    camYaw: orbit.yaw, sprint: k('ShiftLeft') || k('ShiftRight'), walk: k('AltLeft') || k('AltRight'),
-    jump: k('Space'), jumpPressed: playing && jumpTap, down: k('KeyC') || k('ControlLeft'),
-    toggleFly: playing && flyTap, downPressed: playing && downTap,
-  };
-  jumpTap = flyTap = downTap = false;
-  const oldH = player.st.h;
-  player.update(dt, inp);
+function stepPlayer(dt:number){
+ const st=player.st,ctl=controls;
+ const axis=ctl.axes;
+ orbit.yaw+=dt*options.sensitivity*axis[2]*2.52;
+ orbit.pitch=THREE.MathUtils.clamp(orbit.pitch-dt*options.sensitivity*axis[3]*1.96,-1.34,1.551);
+ orbit.dist=THREE.MathUtils.clamp(orbit.dist+dt*7*(+ctl.down('out')- +ctl.down('in')),1.7,13.5);
+ const oldH=st.h,air=st.mode==='glide';
+ const slope=air?Math.hypot(RS.groundAt(st.s+7,st.z)-RS.groundAt(st.s-7,st.z),RS.groundAt(st.s,st.z+7)-RS.groundAt(st.s,st.z-7))/14:0;
+ const lift=movingAir(st.s,st.z,st.h-ground(st.s,st.z),currentDay(st.s),slope);
+ const wing=ctl.take('wing');
+ if(wing&&!has(book,'wing')){toast('The red wing is on the steps above the landing');book.pin={s:1500,z:-495,name:'The wing stand'};}
+ const inp:Input={...ctl.movement(),camYaw:orbit.yaw,sprint:ctl.down('sprint'),walk:ctl.down('walk'),jump:ctl.down('jump'),jumpPressed:ctl.take('jump'),down:ctl.down('down'),downPressed:ctl.take('down'),grab:ctl.down('grab'),wing:wing&&has(book,'wing'),toggleFly:false,lift};
+ let remaining=dt;
+ do{
+   const step=Math.min(remaining,1/60);player.update(step,inp);remaining-=step;
+   for(const e of st.events){
+     if(e==='open-wing')soundtrack?.cue('wing');
+     if(e.endsWith('>swim'))soundtrack?.cue('water');
+     if(e==='hard-landing')caption('A heavy landing');
+   }
+   inp.jumpPressed=inp.wing=inp.downPressed=false;
+ }while(remaining>.00001);
   // A jump or thrust from the room meets the underside; a flyer above the roof is unaffected.
   for (const q of rooms) if (nearRoom(q,player.st.s,player.st.z) && oldH < q.floor+CEILING-1) {
     const [x,z] = roomLocal(q,player.st.s,player.st.z);
@@ -172,7 +166,7 @@ function stepPlayer(dt: number) {
       player.st.h = q.floor+CEILING-1.9; player.st.vh = Math.min(0,player.st.vh);
     }
   }
-  const st = player.st;
+
   hero.update(dt, st, simTime);
   // The camera orbits a point at the shoulders, pulled in when the ground is in the way. The boom is
   // laid out in the world's own space, in the character's frame (along the ring, toward the axis,
@@ -188,7 +182,7 @@ function stepPlayer(dt: number) {
     for (let i = 0; i < 3; i++) P[i] = m[12+i] + U[i]*1.45;
   }
   const at = (d: number) => { const x = P[0] - F[0] * d, y = P[1] - F[1] * d, z = P[2] - F[2] * d; return { w: [x, y, z], s: wrap(Math.atan2(x, -y) * R), h: R - Math.hypot(x, y), z }; };
-  let d = orbit.dist * (st.mode === 'fly' ? 1.5 : st.mode === 'glide' ? 1.3 : 1), c = at(d);
+  let d = orbit.dist * (st.mode === 'glide' ? (options.motion?1.52:1.31) : 1), c = at(d);
   // Clip the entire boom against the room, even if its endpoint is outside on the far side.
   for (const q of rooms) if (nearRoom(q,st.s,st.z,d+8)) {
     const [x,z] = roomLocal(q,st.s,st.z), [ex,ez] = roomLocal(q,c.s,c.z);
@@ -209,36 +203,7 @@ function stepPlayer(dt: number) {
   if (c.h < gc) { c.h = gc; c.w = stripToWorld(c.s, gc, c.z); }
   follow = { pos: c.w, tgt: P, up: U };
   cam.s = c.s; cam.z = c.z; cam.h = c.h; cam.yaw = orbit.yaw; cam.pitch = orbit.pitch;
-  staminaUI(st.stamina / PLAYER.stamina * 100, st.exhausted);
 }
-let stamShown = 0;
-function staminaUI(v: number, out: boolean) {
-  const el = $('stamina'), arc = el.querySelector('circle.v') as SVGCircleElement;
-  const show = v < 99.5 ? 1 : 0; stamShown += (show - stamShown) * 0.1;
-  el.style.opacity = String(stamShown);
-  arc.style.strokeDashoffset = String(100 - v);
-  el.classList.toggle('out', out);
-}
-
-function hud(dt: number) {
-  hudAcc += dt; if (hudAcc < 0.15) return; hudAcc = 0;
-  const f = focus(); let place = '';
-  for (const q of rooms) if (nearRoom(q,f.s,f.z) && f.h >= q.floor-0.3 && f.h < q.floor+CEILING) {
-    const [x,z] = roomLocal(q,f.s,f.z);
-    if (Math.abs(x)<q.w/2 && Math.abs(z)<q.d/2) { place = q.room!.name; break; }
-  }
-  $('place').textContent = place || (f.h-ground(f.s,f.z)<180 && atlasLabel(f.s,f.z)) || regionAt(f.s).name;
-  const swimming = !freeCam && player?.st.mode === 'swim';
-  $('heightLabel').textContent = swimming ? 'water depth' : 'above ground';
-  const metres = swimming ? sampleField(world.water, f.s, f.z) - RS.groundAt(f.s, f.z) : f.h - ground(f.s, f.z);
-  $('alt').textContent = Math.round(Math.max(0, metres)) + ' m';
-  const d = ((phi - skyFor(cam.s, 0)) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;   // 0 at local noon
-  const hour = ((12 + d / (2 * Math.PI) * 24) % 24 + 24) % 24, hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
-  $('clock').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + (timeRate !== 1 ? ' · ×' + timeRate : '');
-  $('perf').textContent = `${fps.toFixed(0)} fps · ${Math.round(renderScale * 100)}% resolution`;
-}
-let hudAcc = 0, fps = 60;
-
 function updateExposure(dt: number, instant = false) {
   const L = sunDir(phi), P = stripToWorld(cam.s, cam.h + 2, cam.z), th = cam.s / R;
   const up = [-Math.sin(th), Math.cos(th), 0];
@@ -248,23 +213,6 @@ function updateExposure(dt: number, instant = false) {
   RS.renderer.toneMappingExposure = exposure * 1.15;
 }
 
-let last = 0;
-let frameCount = 0;
-function frame(now: number) {
-  requestAnimationFrame(frame);
-  frameCount++;
-  const dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now;
-  fps += (1 / dt - fps) * 0.05;
-  simTime += dt;
-  phi += dt * 2 * Math.PI / DAY_LENGTH * timeRate;
-  const tj = performance.now();
-  adaptResolution(dt);
-  if (freeCam) fly(dt); else stepPlayer(dt);
-  render(dt);
-  hud(dt); checkGate(); explore(); animalVoices(dt);
-  jsAcc += performance.now() - tj;
-}
-let jsAcc = 0;
 function render(dt: number) {
   placeCamera();
   RS.update(phi, simTime);
@@ -274,7 +222,7 @@ function render(dt: number) {
 
 // dynamic resolution: the render scale follows the frame rate, so a warm, throttled
 // MacBook Air keeps its smoothness and a cool one gets the sharper picture
-let renderScale = 0.75, perfT = 0, perfFrames = 0, calm = 0, slow = 0, failedAt = 9, failedT = 0;
+let renderScale = 0.66, perfT = 0, perfFrames = 0, calm = 0, slow = 0, failedAt = 9, failedT = 0;
 // with hysteresis: every change resamples the whole picture, so flipping up and down every few
 // seconds read as the image shimmering even when standing still. Lower quickly when slow; raise
 // only after 6 calm seconds, and not back to a scale that was too slow within the last minute.
@@ -299,228 +247,136 @@ function resize() {
   void c;
 }
 
-// number keys: ten places to look at, each reached in survey flight (C lands, and walking goes on
-// from there). Aimed at what the world data holds (the towns, the Span, the highest peak), so they
-// follow the terrain when it is baked again.
-function surveyAt(s: number, z: number, h: number, yaw: number, pitch: number) {
-  freeCam = false; override = null;
-  const st = player.st;
-  st.s = wrap(s); st.z = z; st.h = h; st.vs = st.vz = st.vh = 0; st.yaw = yaw;
-  if (!st.free) player.survey();
-  st.mode = 'fly';
-  orbit.yaw = yaw; orbit.pitch = Math.max(-1.2, Math.min(1.1, pitch));
+function bearing(){
+ const target=book.pin??(options.guided?stops.find(p=>p.id===nextLead(book)):null);
+ if(!target||gap(player.st,target)<4){$('bearing').replaceChildren();return;}
+ const p=player.st;const direction=Math.atan2(target.z-p.z,wrapD(target.s-p.s))-orbit.yaw;
+ const el=$('bearing');el.innerHTML=`<i style="transform:rotate(${direction}rad)">↑</i>${target.name} · ${distance(gap(p,target))}`;
 }
-/** look at a target from about `dist` metres off and `rise` above it, from the preferred bearing or
- *  the nearest one with a clear view (no ground in the line of sight) */
-function aim(tS: number, tZ: number, tH: number, bearingDeg: number, dist: number, rise: number) {
-  let best: number[] | null = null;
-  for (const off of [0, 45, -45, 90, -90, 135, -135, 180]) {
-    const b = (bearingDeg + off) * Math.PI / 180;
-    const s = wrap(tS + Math.cos(b) * dist), z = Math.max(-HW + 40, Math.min(HW - 40, tZ + Math.sin(b) * dist));
-    const h = Math.max(tH + rise, ground(s, z) + 15);
-    let clear = h - (tH + rise) < 30;
-    for (let i = 1; i < 10 && clear; i++) { const f = i / 10; if (ground(wrap(s + wrapD(tS - s) * f), z + (tZ - z) * f) > h + (tH - h) * f - 4) clear = false; }
-    if (!best) best = [s, z, h];
-    if (clear) { best = [s, z, h]; break; }
-  }
-  const [s, z, h] = best!, ds = wrapD(tS - s), dz = tZ - z;
-  surveyAt(s, z, h, Math.atan2(dz, ds), Math.atan2(tH - h, Math.hypot(ds, dz)) - 0.06);
+// Trace against the actual curved land. A far shore remains a ground coordinate
+// as the player travels; it is not a direction attached to the camera.
+function sight(){
+ const origin=RS.camera.position,dir=RS.camera.getWorldDirection(new THREE.Vector3());
+ let near=5;
+ function at(t:number){const x=origin.x+t*dir.x,y=origin.y+t*dir.y,z=origin.z+t*dir.z,s=wrap(Math.atan2(x,-y)*R);return {s,z,height:R-Math.hypot(x,y)-ground(s,z)};}
+ for(let t=6;t<R*2+900;t+=Math.min(6,.46+t*.012)){
+   const v=at(t);if(Math.abs(v.z)>HW)break;
+   if(v.height>0){near=t;continue;}
+   let far=t;for(let i=0;i<13;i++){const m=(far+near)/2;if(at(m).height>0)near=m;else far=m;}
+   const q=at(far);const town=seats.find(p=>gap(p,q)<p.r+24);
+   const pin={s:q.s,z:q.z,name:town?.name??(atlasLabel(q.s,q.z)||regionAt(q.s).name)};
+   book.pin=pin;book.sightings=[pin,...book.sightings.filter(p=>gap(p,pin)>20)].slice(0,20);
+   toast('Sighted  ·  '+pin.name);soundtrack?.cue('mark');save();return;
+ }
+ toast('Aim at the land to mark a place');
 }
-let peak: number[] | null = null;
-/** the highest ground of the Highlands (s 11250..15000) */
-function highest() {
-  if (peak) return peak;
-  let m = -1e9, at = 0;
-  for (let x = Math.floor(11250 / DX); x < 15000 / DX; x++) for (let y = 20; y < NZ - 20; y++) { const v = world.height[y * NX + x]; if (v > m) { m = v; at = y * NX + x; } }
-  return (peak = [(at % NX + 0.5) * DX, (Math.floor(at / NX) + 0.5) * DX - HW, m]);
+function interact(){
+ const p=nearest(stops,player.st,book);if(!p)return;
+ if(p.id==='mill'){RS.masonry.bridge=true;if(!has(book,'mill'))soundtrack?.cue('mill');}
+ if(p.id==='wing')soundtrack?.cue('wing');
+ if(p.id.startsWith('way'))phi=skyFor(player.st.s,-.96);
+ if(book.pin&&gap(book.pin,p)<10)book.pin=null;
+ const end=!has(book,'bound')&&p.id==='house0'&&matched(book);
+ menus.read(visit(book,p));if(end)soundtrack?.cue('bound');
+ save();
 }
-const town = (name: string) => RS.villages.find(v => v.site.name === name)!.site;
-const toTown = (name: string, bearing: number, sky: number) => () => { const t = town(name); aim(t.s, t.z, t.h + 8, bearing, t.r * 2.4, 70); phi = skyFor(t.s, sky); };
-const VIEWS: { name: string; go: () => void }[] = [
-  { name: 'Saltgate and the harbour, early morning', go: toTown('Saltgate', -150, -0.9) },
-  { name: 'Wending on the river', go: toTown('Wending', -120, 0.35) },
-  { name: 'Under-Bough in the old forest', go: toTown('Under-Bough', -150, -0.3) },
-  { name: 'The highest peak of the Highlands', go: () => { const [s, z, h] = highest(); aim(s, z, h - 40, 200, 900, -20); phi = skyFor(s, -0.4); } },
-  { name: 'Red Canyon from the air', go: () => { surveyAt(15700, -900, ground(15700, -900) + 400, 40 * Math.PI / 180, -24 * Math.PI / 180); phi = skyFor(15700, 0.7); } },
-  { name: 'The Span between the mesas', go: () => {
-    const b = RS.places.find(p => p.kind === 'bridge'); if (!b) return;
-    const L = b.len ?? 0, ms = b.s + Math.cos(b.heading) * L / 2, mz = b.z + Math.sin(b.heading) * L / 2, mh = (b.h + (b.h2 ?? b.h)) / 2;
-    aim(ms, mz, mh, b.heading * 180 / Math.PI + 65, L * 0.8, 18); phi = skyFor(ms, 0.9);
-  } },
-  { name: 'Mirrormere at sunset', go: toTown('Mirrormere', 160, 1.3) },
-  { name: 'Hollowmark in the Machine Quarter', go: toTown('Hollowmark', -150, 0.4) },
-  { name: 'Reedmoor at night', go: toTown('Reedmoor', -145, 2.6) },
-  { name: 'Erebus through the glass', go: () => {
-    phi = skyFor(3750, -1.3);
-    const L = sunDir(phi), th = 3750 / R, t = [Math.cos(th), Math.sin(th), 0], up = [-Math.sin(th), Math.cos(th), 0];
-    const lt = L[0] * t[0] + L[1] * t[1], lu = L[0] * up[0] + L[1] * up[1], lz = L[2];
-    surveyAt(3750, -600, ground(3750, -600) + 40, Math.atan2(lz, lt), Math.atan2(lu, Math.hypot(lt, lz)));
-  } },
-];
-let toastTimer = 0;
-function toast(text: string) { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => el.classList.remove('show'), 2200); }
-
-
-// ---- travel by the Spindle anchors: stand at a gate, press F, pick a pillar ----
-const GATE_Z = 80;
-let travelOpen = false, nearGate = -1;
-function gateOf(i: number) { const a = RS.anchors[i]; return { s: wrap(a.s + GATE_Z * Math.cos(a.heading)), z: a.z + GATE_Z * Math.sin(a.heading), a }; }
-function checkGate() {
-  nearGate = -1;
-  RS.anchors.forEach((_, i) => {
-    const g = gateOf(i), f = focus(); let ds = Math.abs(g.s - f.s); ds = Math.min(ds, CIRC - ds);
-    if (Math.hypot(ds, g.z - f.z) < 110 && Math.abs(f.h - g.a.h) < 120) nearGate = i;
-  });
-  promptFor();
+function hud(dt:number){
+ if(!playing())return;
+ const input=controls,st=player.st,aim=input.down('mark');
+ $('sight').hidden=!aim;
+ const stamina=$('stamina');stamina.hidden=st.stamina>99.4;stamina.style.transform=`scaleX(${st.stamina/100})`;
+ hudAcc+=dt;if(hudAcc<.104)return;hudAcc=0;
+ const f=focus(),t=seats.find(p=>gap(p,f)<p.r+20),q=nearest(stops,st,book);
+ if(t&&!book.towns.includes(seats.indexOf(t))&&Math.abs(st.h-t.h)<105){book.towns.push(seats.indexOf(t));if(!q&&book.duration>5)toast(t.name);}
+ const d=((phi-skyFor(f.s,0))/(2*Math.PI)*24+12)%24;
+ const time=(d+24)%24,fmt=(x:number)=>Math.floor(x).toString().padStart(2,'0');
+ $('clock').textContent=`${fmt(time)}:${fmt(60*(time%1))}`;
+ $('place').textContent=q?.name||t?.name||atlasLabel(f.s,f.z)||regionAt(f.s).name;
+ $('alt').textContent=st.mode==='swim'?`${st.submerged.toFixed(1)} m below` : st.mode==='glide'?`${Math.round(st.speed)} m/s  ·  ${st.vh>0?'+':''}${st.vh.toFixed(1)} ↑`:`${Math.round(st.h)} m`;
+ $('guide').innerHTML=options.guided?`<small>${has(book,'bound')?'After the survey':'The two shores'}</small>${objective(book)}`:'';
+ const tag=(a:Parameters<Controls['name']>[0])=>`<kbd>${input.name(a)}</kbd>`;
+ const act=q?.id==='house0'&&matched(book)?(has(book,'bound')?'Read the paired drawing':'Hang the paired drawing'):q?.id==='mill'&&has(book,'mill')?'Inspect the crossing':q?.verb;
+ $('prompt').innerHTML=aim?'Release to mark this shore':q?`${tag('use')}${act}`:st.mode==='swim'?`${tag('down')}Dive　${tag('jump')}Rise`:st.mode==='climb'?`${tag('down')}Let go`:Math.hypot(st.groundS,st.groundZ)>.9&&st.mode==='ground'?`${tag('grab')}Hold to climb`:'';
+ $('shortcuts').innerHTML=options.guided?`${has(book,'wing')?tag('wing')+(st.mode==='glide'?'Fold':'Glide')+'　':''}${tag('atlas')}Atlas　${tag('menu')}Menu` : '';
+ if(book.pin&&gap(book.pin,st)<5){book.pin=null;toast('Reached the mark');}
+ bearing();$('perf').textContent=`${Math.round(fps)} fps`;
+ const prev=book.paths.at(-1);if(!prev||gap(st,{s:prev[0],z:prev[1]})>12){book.paths.push([Math.round(st.s),Math.round(st.z)]);if(book.paths.length>8500)book.paths.splice(0,512);}
+ if(st.mode==='ground'&&st.stagger<=0&&Math.hypot(st.groundS,st.groundZ)<.58&&st.h>sampleField(world.water,st.s,st.z))book.rest={s:st.s,z:st.z,h:st.h,yaw:orbit.yaw};
 }
-// ---- exploring: places found, embers collected, attuned at the outposts (saved in this browser) ----
-const SAVE = 'ringworld.progress.v1';
-interface Progress { found: string[]; taken: string[]; held: number; attuned: number }
-const prog: Progress = (() => { try { const p = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (p && Array.isArray(p.found)) return p; } catch { /* no storage */ } return { found: [], taken: [], held: 0, attuned: 0 }; })();
-const saveProg = () => { try { localStorage.setItem(SAVE, JSON.stringify(prog)); } catch { /* no storage */ } };
-const ATTUNE = 10, STAMINA_STEP = 10;
-let nearOutpost: import('./ring/places.ts').Place | null = null;
-function applyProgress() {
-  PLAYER.stamina = 100 + prog.attuned * STAMINA_STEP;
-  const ids = new Set(prog.taken);
-  world.embers.forEach((e, i) => { if (ids.has(e.id)) RS.embers.hide(i); });
-  embersUI();
+function frame(now:number){
+ requestAnimationFrame(frame);frameCount++;
+ const real=Math.max(.001,(now-last)/1000||.016),dt=Math.min(.1,real);last=now;
+ const before=performance.now();
+ const pad=navigator.getGamepads?.().find(q=>!!q?.connected);
+ const c=controls,edges=c.poll(pad);fps+=(1/real-fps)*.05;
+ if(menus.active||!playing()){
+   menus.padFrame(edges,dt);c.tap.clear();
+   if(!menus.active&&!playing()){
+     // Live establishing shot looks through the river arches, not at a static backdrop.
+     simTime+=dt;freeCam=true;hero.group.visible=false;
+     cam.s=12514+Math.sin(simTime*.04)*29;cam.z=-67+Math.cos(simTime*.043)*26;cam.h=226+Math.sin(simTime*.053)*6;cam.yaw=.238;cam.pitch=.205;phi=skyFor(12800,-.955);
+     render(dt);
+   }
+   return;
+ }
+ if(c.take('menu')){menus.open('break');return;}
+ if(c.take('atlas')){menus.open('map');return;}
+ if(c.take('journal')){menus.open('journal');return;}
+ if(c.take('guide')){options.guided=!options.guided;toast(options.guided?'Bearings on':'Bearings off');save();}
+ if(c.take('use')){interact();if(menus.active)return;}
+ const marking=c.down('mark');if((wasMarking&&!marking)||(c.take('mark')&&!marking))sight();wasMarking=marking;
+ simTime+=dt;book.duration+=dt;phi+=dt*2*Math.PI/DAY_LENGTH;
+ if(phi>2*Math.PI)phi-=Math.PI*2;
+ adaptResolution(real);
+ if(!freeCam)stepPlayer(dt);
+ render(dt);hud(dt);animalVoices(dt);
+ const st=player.st;
+ soundtrack?.update(st,orbit.yaw,regionAt(st.s).index,currentDay(st.s),false,options.volume,options.music);
+ saveAcc+=dt;if(saveAcc>5){saveAcc=0;save();}
+ jsAcc+=performance.now()-before;
 }
-function embersUI() { const el = $('embers'); el.textContent = prog.held ? `${prog.held} ${prog.held === 1 ? 'ember' : 'embers'}` : ''; }
-function explore() {
-  // survey flight only looks: nothing is found or collected from it
-  if (freeCam || !player || player.st.free || !document.body.classList.contains('playing')) { nearOutpost = null; return; }
-  const st = player.st;
-  // embers: touch them (the body from the feet to the head)
-  world.embers.forEach((e, i) => {
-    if (prog.taken.includes(e.id)) return;
-    const ds = wrapD(e.s - st.s), dz = e.z - st.z; if (Math.abs(ds) > 3 || Math.abs(dz) > 3) return;
-    if (Math.hypot(ds, dz) < 1.3 && e.h > st.h - 0.6 && e.h < st.h + 2.2) {
-      prog.taken.push(e.id); prog.held++; RS.embers.hide(i); saveProg(); embersUI();
-      toast(prog.held >= ATTUNE ? `${prog.held} embers · attune them at an outpost` : `Ember · ${prog.held}`);
-    }
-  });
-  // places: found on arrival
-  nearOutpost = null;
-  for (const p of RS.places) {
-    const ds = wrapD(p.s - st.s), dz = p.z - st.z;
-    let d = Math.hypot(ds, dz);
-    if (p.kind === 'bridge') { const ux = Math.cos(p.heading), uz = Math.sin(p.heading), tt = Math.max(0, Math.min(p.len!, -ds * ux - dz * uz)); d = Math.hypot(-ds - ux * tt, -dz - uz * tt); }
-    if (d < 40 && Math.abs(st.h - p.h) < 60 && !prog.found.includes(p.id)) { prog.found.push(p.id); saveProg(); toast(p.name); }
-    if (p.kind === 'outpost' && d < 7 && Math.abs(st.h - p.h) < 4) nearOutpost = p;
-  }
+let wasMarking=false;
+function input(){
+ $('begin').onclick=enter;$('options').onclick=()=>menus.open('settings');
+ cv.addEventListener('click',lock);
+ addEventListener('keydown',e=>{
+   if(e.metaKey||e.ctrlKey||e.repeat)return;
+   if(e.code!=='Escape')e.preventDefault();
+   if(menus.active||!playing()){controls.pad=false;menus.key(e.code);return;}
+   if(e.code==='Escape'){menus.open('break');return;}
+   controls.keyboard(e.code,true);
+ });
+ addEventListener('keyup',e=>controls.keyboard(e.code,false));
+ addEventListener('mousemove',e=>{
+   if(!playing()||menus.active||(document.pointerLockElement!==cv&&!(e.buttons&1)))return;
+   controls.pad=false;
+   const k=.00237*options.sensitivity*(controls.down('mark')?.5:1);
+   orbit.yaw+=e.movementX*k;orbit.pitch=THREE.MathUtils.clamp(orbit.pitch-e.movementY*k,-1.34,1.551);
+ });
+ cv.addEventListener('wheel',e=>{e.preventDefault();orbit.dist=THREE.MathUtils.clamp(orbit.dist*(e.deltaY<0?.89:1.125),1.7,13.5);},{passive:false});
+ addEventListener('blur',()=>{controls.clear();if(playing()&&!manual&&!menus.active){menus.open('break');save();}});
+ addEventListener('pagehide',save);
 }
-function attune() {
-  if (!nearOutpost) return;
-  if (prog.held < ATTUNE) { toast(`${prog.held} of ${ATTUNE} embers`); return; }
-  const n = Math.floor(prog.held / ATTUNE);
-  prog.held -= n * ATTUNE; prog.attuned += n; saveProg();
-  PLAYER.stamina = 100 + prog.attuned * STAMINA_STEP; player.st.stamina = PLAYER.stamina;
-  embersUI(); toast(`Attuned · stamina ${PLAYER.stamina}`);
-}
-function promptFor() {
-  const el = $('prompt');
-  if (travelOpen) { el.classList.remove('show'); return; }
-  if (player?.st.free) { el.innerHTML = '<b>Space</b>twice to drop · Space / C rise and sink · Shift faster'; el.classList.add('show'); }
-  else if (nearGate >= 0) { el.innerHTML = '<b>F</b>travel by the pillars'; el.classList.add('show'); }
-  else if (nearOutpost) { el.innerHTML = prog.held >= ATTUNE ? `<b>E</b>attune ${Math.floor(prog.held / ATTUNE) * ATTUNE} embers` : `${nearOutpost.name} · ${prog.held} of ${ATTUNE} embers`; el.classList.add('show'); }
-  else el.classList.remove('show');
-}
-
-function openTravel() {
-  travelOpen = true;
-  $('travel-list').innerHTML = RS.anchors.map((a, i) => `<li class="${i === nearGate ? 'here' : ''}"><i>${i + 1}</i><span>${a.name}</span><span>${i === nearGate ? 'you are here' : a.place}</span></li>`).join('');
-  $('travel').classList.add('show'); $('prompt').classList.remove('show');
-}
-function closeTravel() { travelOpen = false; $('travel').classList.remove('show'); }
-function travelTo(i: number) {
-  closeTravel();
-  const fl = $('flash'); fl.classList.add('on');
-  setTimeout(() => {
-    // step out of the far gate, down its ramp, facing the land
-    const a = RS.anchors[i], f = a.heading, d = GATE_Z + 175;
-    cam.s = wrap(a.s + d * Math.cos(f)); cam.z = a.z + d * Math.sin(f); cam.h = ground(cam.s, cam.z) + 1.7;
-    cam.yaw = f + Math.PI; cam.pitch = 0.22;   // turned back toward the pillar
-    if (player) { const st = player.st; st.s = cam.s; st.z = cam.z; st.h = ground(st.s, st.z); st.vs = st.vz = st.vh = 0; st.mode = 'ground'; st.yaw = f + Math.PI; orbit.yaw = f + Math.PI; orbit.pitch = -0.05; }
-    toast(a.name + ' · ' + a.place);
-    setTimeout(() => fl.classList.remove('on'), 120);
-  }, 380);
-}
-
-function input() {
-  const cv = $('gl');
-  addEventListener('keydown', e => {
-    if (e.repeat) { if (e.code === 'Space' || travelOpen) e.preventDefault(); return; }
-    if (travelOpen) {
-      const n = /^Digit([1-9])$/.exec(e.code);
-      if (n && +n[1] <= RS.anchors.length) { if (+n[1] - 1 !== nearGate) travelTo(+n[1] - 1); else closeTravel(); }
-      else if (e.code === 'Escape' || e.code === 'KeyF') closeTravel();
-      e.preventDefault(); return;
-    }
-    if (e.code === 'KeyF' && nearGate >= 0 && document.body.classList.contains('playing')) { openTravel(); return; }
-    if (e.code === 'KeyE' && nearOutpost && document.body.classList.contains('playing')) { attune(); return; }
-    keys[e.code] = true;
-    if (e.code === 'Space') { e.preventDefault(); jumpTap = !freeCam; }
-    if (e.code === 'KeyV') flyTap = !freeCam;
-    if (e.code === 'KeyC' || e.code === 'ControlLeft') downTap = !freeCam;
-    if (e.code === 'KeyT') { timeRate = timeRate === 1 ? 30 : (timeRate === 30 ? 0 : 1); toast(timeRate === 0 ? 'Time held' : 'Time ×' + timeRate); }
-    if (e.code === 'KeyP') document.body.classList.toggle('nohud');
-    if (e.code === 'KeyH') {
-      hero.group.visible = false; hero = heroes[(heroes.indexOf(hero) + 1) % heroes.length];
-      hero.group.visible = true; hero.update(0, player.st, simTime);
-    }
-    const dm = /^Digit(\d)$/.exec(e.code);
-    if (dm && document.body.classList.contains('playing')) { const v = VIEWS[(+dm[1] + 9) % 10]; v.go(); toast(dm[1] + ' · ' + v.name); }
-  });
-  addEventListener('keyup', e => { keys[e.code] = false; });
-  addEventListener('blur', () => { jumpTap = flyTap = downTap = false; for (const k in keys) keys[k] = false; });
-  cv.addEventListener('click', () => { if (document.pointerLockElement !== cv) cv.requestPointerLock(); });
-  addEventListener('mousemove', e => {
-    if (document.pointerLockElement !== cv) return;
-    if (freeCam) { cam.yaw += e.movementX * 0.0022; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch - e.movementY * 0.0022)); }
-    else { orbit.yaw += e.movementX * 0.0022; orbit.pitch = Math.max(-1.2, Math.min(1.1, orbit.pitch - e.movementY * 0.0022)); }
-  });
-  cv.addEventListener('wheel', e => {
-    e.preventDefault();
-    if (freeCam) cam.speedMul = Math.min(8, Math.max(0.125, cam.speedMul * (e.deltaY < 0 ? 1.25 : 0.8)));
-    else orbit.dist = Math.min(player?.st.free ? 40 : 14, Math.max(2, orbit.dist * (e.deltaY < 0 ? 0.88 : 1.14)));
-  }, { passive: false });
-}
-
-async function boot() {
-  new FontFace('Anthropic Serif Web Text', `url(${fontUrl})`).load().then(f => document.fonts.add(f)).catch(() => {});
-  if (!navigator.gpu) { $('sub').textContent = 'This needs WebGPU: a current Chrome, Edge or Safari.'; return; }
-  $('sub').textContent = 'Loading the ring…';
-  const t0 = performance.now();
-  world = await loadWorld();
-  const tLoad = performance.now() - t0;
-  RS = await createScene($('gl') as HTMLCanvasElement, world);
-  rooms = RS.villages.flatMap(v => v.houses.filter(q => q.room));
-  (window as any).__dbgRS = RS; (window as any).__dbgWorld = { world, sampleField, sunDir, getPhi: () => phi };
-  resize(); addEventListener('resize', resize);
-  // the outsider: at the seaward edge of Saltgate, facing into the village
-  player = createPlayer({ ground: solidGround, water: (s, z) => sampleField(world.water, s, z), circ: CIRC, halfWidth: HW, ceiling: R - 50, collide: collideHouses }, 2955, 300);
-  applyProgress();
-  $('sub').textContent = 'Dressing the outsider…';
-  // both travellers are loaded; H switches between them (the other is hidden and not updated)
-  const heroC = { groundAt: RS.groundAt, uSunE: RS.uSunE, layer: NEAR_CASTER, sunLit: (P: number[]) => sunVisible(P, sunDir(phi)), sunDir: () => sunDir(phi), stripToWorld, R };
-  heroes.push(...await Promise.all([createHero(RS.scene, heroC, 'f'), createHero(RS.scene, heroC, 'm')]));
-  hero = heroes[/[?&]hero=m/.test(location.search) ? 1 : 0];
-  for (const h of heroes) h.update(0, player.st, 0);
-  orbit.yaw = player.st.yaw;
-  input();
-  // compile every material's shaders now, behind the title, instead of in the first frames
-  // (that froze the page for seconds)
-  $('sub').textContent = 'Preparing the light…';
-  placeCamera(); RS.update(phi, simTime);
-  await RS.renderer.compileAsync(RS.scene, RS.camera).catch(() => {});
-  for (const h of heroes) h.group.visible = h === hero;
-  $('sub').textContent = 'A ring thirty kilometres around, turning in the light of the black hole Erebus. Walk, climb, swim and glide; V to fly; H to change traveller.';
-  $('begin').style.display = '';
-  $('begin').addEventListener('click', () => { sound.start(); document.body.classList.add('playing'); ($('gl') as HTMLCanvasElement).requestPointerLock(); });
+async function boot(){
+ new FontFace('Anthropic Serif Web Text',`url(${fontUrl})`).load().then(f=>document.fonts.add(f)).catch(()=>{});
+ if(!navigator.gpu)throw new Error('Please open this file in a WebGPU-enabled browser.');
+ world=await loadWorld();const tLoad=performance.now();
+ $('sub').textContent='Drawing the two shores…';
+ RS=await createScene(cv,world);rooms=RS.villages.flatMap(t=>t.houses.filter(h=>h.room));
+ (window as any).__dbgRS=RS;(window as any).__dbgWorld={world,sampleField,sunDir,getPhi:()=>phi};
+ resize();addEventListener('resize',resize);RS.masonry.bridge=has(book,'mill');
+ player=createPlayer({ground:solidGround,water:(s,z)=>sampleField(world.water,s,z),circ:CIRC,halfWidth:HW,ceiling:R-50,collide:collideHouses},opening.s,opening.z);
+ hero=createMaren(RS.scene);restore();hero.update(.02,player.st,0);
+ stops=fieldStops(world.places,RS.groundAt);
+ menus=folio(world,book,controls,player.st,stops,()=>phi,save,restore,lock,toast);
+ $('sub').textContent='Lighting the valley…';
+ placeCamera();RS.update(phi,0);
+ await RS.renderer.compileAsync(RS.scene,RS.camera);
+ if(book.duration>0)$('begin').textContent='Continue journey';
+ $('entries').hidden=false;$('sub').hidden=true;input();
   // debug hooks for tools/shots.mjs and tools/perf.mjs
   (window as any).__dbg = {
-    ready: true, tLoad, world, RS, cam, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
+    ready: true, book, controls, stops, menus, save, sight, solidGround, collideHouses, stepPlayer, restore, interact, tLoad, world, RS, cam, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
     /** s along the ring, z across, height above ground, yaw/pitch in degrees */
     setView(s: number, z: number, agl: number, yawDeg: number, pitchDeg: number) { freeCam = true; cam.s = wrap(s); cam.z = z; cam.h = ground(cam.s, z) + agl; cam.yaw = yawDeg * Math.PI / 180; cam.pitch = pitchDeg * Math.PI / 180; },
     setSky(p: number) { phi = p; override = null; }, skyFor, ground,
@@ -546,4 +402,4 @@ async function boot() {
   };
   if (!/[?&]manual/.test(location.search)) requestAnimationFrame(frame);
 }
-boot();
+boot().catch(e=>{console.error(e);$('sub').hidden=false;$('sub').textContent='Unable to start. '+e.message;});

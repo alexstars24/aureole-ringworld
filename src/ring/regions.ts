@@ -15,16 +15,16 @@ export interface Region {
 }
 
 export const REGIONS: Region[] = [
-  { name: 'Harbour Coast',   base: -10, hills: 45,  mount: 150, terrace: 0, mesa: 0,   basins: 0,   arid: 0.25, cold: 0 },
-  { name: 'River Farmland',  base: 16,  hills: 22,  mount: 70,  terrace: 0, mesa: 0,   basins: 0.2, arid: 0.3,  cold: 0 },
-  { name: 'Old Forest',      base: 55,  hills: 110, mount: 220, terrace: 0, mesa: 0,   basins: 0.1, arid: 0.1,  cold: 0.1 },
-  { name: 'Highlands',       base: 150, hills: 120, mount: 620, terrace: 0, mesa: 0,   basins: 0.2, arid: 0.3,  cold: 0.8 },
-  { name: 'Red Canyon',      base: 105, hills: 50,  mount: 240, terrace: 1, mesa: 1,   basins: 0,   arid: 1,    cold: 0 },
-  { name: 'Lake District',   base: 14,  hills: 65,  mount: 150, terrace: 0, mesa: 0,   basins: 1,   arid: 0.15, cold: 0.1 },
-  { name: 'Machine Quarter', base: 45,  hills: 70,  mount: 360, terrace: 0.3, mesa: 0, basins: 0,   arid: 0.6,  cold: 0.2 },
-  { name: 'Wetland',         base: 2,   hills: 7,   mount: 90,  terrace: 0, mesa: 0,   basins: 0.6, arid: 0,    cold: 0 },
+  { name: 'Chalkwater Bay',   base: -10, hills: 45,  mount: 150, terrace: 0, mesa: 0,   basins: 0,   arid: 0.25, cold: 0 },
+  { name: 'The Cornlands',  base: 16,  hills: 22,  mount: 70,  terrace: 0, mesa: 0,   basins: 0.2, arid: 0.3,  cold: 0 },
+  { name: 'Cedar Vale',      base: 55,  hills: 110, mount: 220, terrace: 0, mesa: 0,   basins: 0.1, arid: 0.1,  cold: 0.1 },
+  { name: 'The High Downs',       base: 150, hills: 120, mount: 620, terrace: 0, mesa: 0,   basins: 0.2, arid: 0.3,  cold: 0.35 },
+  { name: 'Crown Gorge',      base: 105, hills: 50,  mount: 240, terrace: 1, mesa: 1,   basins: 0,   arid: 0.23,    cold: 0 },
+  { name: 'The Seven Falls',   base: 14,  hills: 65,  mount: 150, terrace: 0, mesa: 0,   basins: 1,   arid: 0.15, cold: 0.1 },
+  { name: 'The Long Lakes', base: 45,  hills: 70,  mount: 360, terrace: 0.3, mesa: 0, basins: 0,   arid: 0.29,  cold: 0.2 },
+  { name: 'The Reed Isles',         base: 2,   hills: 7,   mount: 90,  terrace: 0, mesa: 0,   basins: 0.6, arid: 0,    cold: 0 },
 ];
-export const REGION_LEN = CIRC / REGIONS.length;   // 3.75 km of circumference each
+export const REGION_LEN = CIRC / REGIONS.length;   // 3 km of circumference each
 
 const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -48,13 +48,13 @@ export function regionAt(s: number): Region & { index: number } {
 /** Each region's town (docs/WORLD.md) and what kind of ground it wants. */
 export type SiteKind = 'coast' | 'river' | 'forest' | 'meadow' | 'cliff' | 'lake' | 'machine' | 'marsh';
 export const TOWNS: { name: string; region: number; kind: SiteKind; radius: number }[] = [
-  { name: 'Saltgate', region: 0, kind: 'coast', radius: 190 },
-  { name: 'Wending', region: 1, kind: 'river', radius: 210 },
-  { name: 'Under-Bough', region: 2, kind: 'forest', radius: 150 },
-  { name: 'Cairnhold', region: 3, kind: 'meadow', radius: 150 },
-  { name: 'Ochre Steps', region: 4, kind: 'cliff', radius: 140 },
-  { name: 'Mirrormere', region: 5, kind: 'lake', radius: 170 },
-  { name: 'Hollowmark', region: 6, kind: 'machine', radius: 170 },
-  { name: 'Reedmoor', region: 7, kind: 'marsh', radius: 160 },
+  { name: 'Bellhaven', region: 0, kind: 'coast', radius: 190 },
+  { name: 'Barleyford', region: 1, kind: 'river', radius: 210 },
+  { name: 'Cedarholt', region: 2, kind: 'forest', radius: 150 },
+  { name: 'Highfold', region: 3, kind: 'meadow', radius: 150 },
+  { name: 'Crownbridge', region: 4, kind: 'cliff', radius: 140 },
+  { name: 'Seven Wells', region: 5, kind: 'lake', radius: 170 },
+  { name: 'Stonequay', region: 6, kind: 'machine', radius: 170 },
+  { name: 'Reedwick', region: 7, kind: 'marsh', radius: 160 },
 ];
 export interface TownSite { name: string; s: number; z: number; h: number; r: number; kind: SiteKind }
