@@ -1,5 +1,6 @@
 # Ringworld changelog
 
+- 2026-12-12 · Astra · Made free exploration the sole core activity. Expanded the proposed world history, natural landscapes, monumental cities and discoveries that outlast the survey. Design only.
 - 2026-12-12 · Astra · Defined free exploration and puzzles as the main activities, mapped eight settlements around a common water supply, and set the direction for character control, architecture, sound and performance. Design only.
 - 2026-12-12 · Astra · Focused the proposal on finding routes, separated personal access from caravan passage and proposed a 24 km × 2.4 km ring. Design only.
 - 2026-12-12 · Astra · Reworked the game proposal around exploration, two journeys and their consequences. The playable 30 km ring is a reference; a modest reduction remains open. Design only.

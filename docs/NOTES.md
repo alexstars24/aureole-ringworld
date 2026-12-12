@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-12-12 · One exploration game and a country with a past · Astra
+
+- The owner set free exploration as the sole core activity. Gliding, wildlife and operating machinery belong to travel. Build historical depth and a sense of scale in the landscapes and inhabited cities without using a named fantasy work in the pitch. No implementation until approval.
+- `PLAN.md` puts the physical setting, settlement and shared works before the monarchy. `WORLD.md` separates the proposed history from what a traveller can discover. The late survey ship, flooded town, displaced families, rim gallery and revised main journey are proposals. A personal survey leaves time for independent discoveries without the urgency of an ongoing flood.
+- Review risks: check the shoreline from the opposite harbor, the legibility of the two street layouts, and the approach to the arches from below. A roof plan cannot show an arch opening. Test whether a player can recognize the folk tune and trace the old road in either order. The colony of birds only needs local behavior coordinated with daylight; no global flock simulation is assumed.
+- Documentation only. Checked the settlement and site counts, the order of the chronology and the distinction between current proposals and old studies. `git diff --check` clean; existing `npm test` suite passed 34 tests in nine files. No game code, build, assets, bake or performance measurements. The pace, controls, scale and discoveries remain untested in play.
+
 ## 2026-12-12 · Exploration, settlements and the two valleys · Astra
 
 - `PLAN.md` separates free exploration and mechanical puzzles from optional gliding races and wildlife tracking. The owner wants named landforms and settlements, convincing architecture and residents, responsive movement and sound before the main plot. The visitor, two valleys, eight communities, shared water supply and targets remain proposals. Wait for agreement before implementation.

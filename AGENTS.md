@@ -2,15 +2,17 @@
 
 ## Current creative brief · 2026-12-12
 
-**Ringworld is a single-player exploration adventure on a smaller version of the engineered, habitable ring imagined in Larry Niven's novel *Ringworld*.** The owner wants the human world to feel ancient and unpretentious, with castles and cities of epic stature. The cities of *The Lord of the Rings* are a reference for that feeling. Develop original places with their own history.
+**Ringworld is a single-player exploration adventure on a smaller version of the engineered, habitable ring imagined in Larry Niven's novel *Ringworld*.** Give the human world the historical depth of a place occupied for many generations. The owner wants unpretentious daily life, sweeping wilderness and castles and cities of epic stature. Describe those qualities directly. Develop original places and avoid naming other fantasy works in the pitch.
 
 **Current task: agree on the whole game.** Revise `docs/PLAN.md` with the owner before implementation. Describe only the current proposal, in about 1,000–2,000 Chinese characters. Start with the game overview and core play; character motivation belongs in the story section. State player decisions, rules and consequences directly. Keep goals, means and results distinct. Omit examples, scene descriptions, comparisons with older versions and production details from the proposal. The owner wants Xbox controller support, distinctive visuals, considered sound and an interface suited to the game. Wait for confirmation of the plan before writing game code.
 
-**Review priorities.** Free exploration must be identifiable as a core activity. Name each distinct activity, the decisions it requires and what counts as success. Ground the world in its geography and scale: identify the landforms, settlements and livelihoods. The owner rejected rooftop signalling as disproportionate to local distances. Give character control, architecture, believable people, sound and smooth performance priority over the main plot. Present the audiovisual direction before that plot.
+**Free exploration is the only core activity.** Gliding, observing wildlife and using mechanisms are things travellers can do along the way. Keep them in the landscape, without race times, tracking assignments or separate puzzle stages. Explain how a society arises before referring to its institutions. Let players continue to make discoveries after learning the broad history. Ground different accounts in places, people, music and the natural world, with evidence available in any order.
 
-**Design status.** The proposed 24 km × 2.4 km ring, its watershed, settlements, protagonist, challenges and story are open for review. These are design choices, not approved features or measured results. The playable map has different geography. Judge distance, sightlines and the quality of travel together.
+**Review priorities.** Identify the landforms, settlements and livelihoods. The owner rejected rooftop signalling as disproportionate to local distances. Give character control, architecture, believable people, sound and smooth performance priority over the main plot. Present the audiovisual direction before that plot.
 
-The protagonist should discover an unfamiliar world alongside the player. The owner favours an outsider. `docs/WORLD.md` collects earlier studies of kingdoms, wilderness, myths and refuge. When a discovery relies on a story or clue, check that players can learn it in play, regardless of which route they take.
+**Design status.** The proposed 24 km × 2.4 km ring, watershed, settlements, protagonist and story are open for review. These are design choices, not approved features or measured results. The playable map has different geography. Judge distance, sightlines and the quality of travel together.
+
+The protagonist should discover an unfamiliar world alongside the player. The owner favours an outsider. `docs/WORLD.md` opens with the proposed history, regional cultures and sites; the older studies below are historical. When a discovery relies on a story or clue, check that players can learn it in play, regardless of which route they take.
 
 `docs/DIRECTIONS.md` records earlier work. The fish market, radio caller and industrial port premise felt out of place to the owner. The earlier five genre pitches were unconvincing as games and difficult to realise.
 
