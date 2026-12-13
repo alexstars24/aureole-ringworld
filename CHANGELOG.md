@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-13 · Astra · Added a separate playable block-print art study for the traveller and nine resident casts, isolated its saves and extended the in-game pose checks.
+
 - 2026-12-12 · Astra · Unified the traveller and residents, dressed the inhabited streets and harbors, regraded the circuit, connected eleven shelter boards to local histories and the paired chart, and improved movement, acoustics, lighting and visibility costs.
 
 - 2026-12-12 · Astra · Shaped the bridge city and seven falls, gave Maren a planted gait and hill launch, connected local accounts, illustrated both routes and the survey, remixed the score, saved airborne travel and tested a continuous controller journey and twenty-minute rendering load.

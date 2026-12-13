@@ -8,6 +8,8 @@ A single-player exploration adventure on a continuous 24 km × 2.4 km ring. Mare
 
 Open **Ringworld.html** in a desktop browser with WebGPU enabled. The built file runs offline. It is generated locally, not checked into Git. Progress and controls are saved in the browser for that file. Keep the same browser profile and location to continue.
 
+**Optional art study:** `npm run build:blocks` writes `Ringworld-Blocks.html` alongside the regular game. The entire human cast uses a block-print style in this file. It starts its own journey and keeps separate settings. Use `node tools/poses.mjs captures/blocks Ringworld-Blocks.html` to inspect it. The default build and controls are unchanged.
+
 | Action | Keyboard / mouse | Xbox |
 |---|---|---|
 | Move / look | WASD / mouse | Left / right stick |

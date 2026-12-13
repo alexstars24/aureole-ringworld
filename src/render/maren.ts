@@ -2,6 +2,8 @@
 // folding ash wing. All profiles are drawn in metres around the articulated rig.
 import * as T from 'three/webgpu';
 import { attribute, uniform, dot, float, sin as wave, smoothstep, fwidth, normalWorld, positionWorld, normalize, vec3 } from 'three/tsl';
+import { blockStudy } from '../game/edition.ts';
+import { blockTraveller } from './block-traveller.ts';
 import { face,expression } from './face.ts';
 import { threads } from './surfaces.ts';
 import { ambient,lampLight } from './light.ts';
@@ -62,24 +64,9 @@ function tailoring(material:T.Material){
  function finish(){for(const [j,gs] of batch){const m=new T.Mesh(mergeGeometries(gs),material);j.add(m);m.castShadow=m.receiveShadow=true;m.layers.set(NEAR_CASTER);}}
  return {piece,bead,panel,seam,cloth,finish};
 }
-export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
- const mat=new T.MeshStandardNodeMaterial({vertexColors:true,roughness:.83,side:T.DoubleSide});
- // Vertex colours in the indirect light preserve the embroidered silhouette at dusk.
- const sunlight=uniform(1);
- const upright=normalize(vec3(positionWorld.x.negate(),positionWorld.y.negate(),0));
- const skyView=dot(normalWorld,upright).mul(.4).add(.6);
- const tag=attribute('fabric','vec3'),weave=threads(fabric,tag.x,tag.y,tag.z);
- // Fine, tapered fibres run along the locks. Fade them below pixel size.
- const trim=attribute('trim','vec2'),strand=trim.x;
- const comb=wave(strand).mul(.19).add(wave(strand.mul(.433)).mul(.13));
- const sheen=comb.mul(smoothstep(0,.5,trim.y)).mul(float(1).sub(smoothstep(.9,3.2,fwidth(strand)))).add(1);
- const metal=trim.y.lessThan(0);
- mat.roughnessNode=metal.select(.36,trim.y.greaterThan(0).select(.5,float(.91).sub(tag.y.mul(.23))));
- mat.metalnessNode=metal.select(.57,0);
- mat.colorNode=vec3(weave.mul(sheen));
- mat.emissiveNode=attribute('color','vec3').mul(weave).mul(ambient(sunlight,skyView,energy).add(lampLight(positionWorld,sunlight,float(.5))).add(.045));
- const {bead,panel,seam,cloth,finish,piece}=tailoring(mat);
- const group=new T.Group();group.name='Maren';group.matrixAutoUpdate=false;scene.add(group);
+// The two art studies share only the joint contract, movement and wing.
+function sewnTraveller(group:T.Group,kit:ReturnType<typeof tailoring>){
+ const {bead,panel,seam,cloth,piece}=kit;
  const root=joint(group,0,0,0),spine=joint(root,0,.88,0),head=joint(spine,0,.602,.013),eyes=joint(head,0,.076,0),tail=joint(head,0,.183,-.165);
  head.scale.set(.862,.866,.86);
  cloth(spine,C.lapis,[[-.102,.218,.173,0,-.011],[-.041,.208,.156],[.014,.19,.135],[.033,.16,.117],[.081,.144,.111],[.103,.149,.106],[.12,.14,.109],[.138,.148,.114],[.151,.141,.11],[.19,.152,.111],[.285,.17,.119,0,.009],[.415,.187,.106],[.473,.14,.096],[.493,.074,.07]],36);
@@ -279,6 +266,29 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    bead(hand,C.leather,-k*.024,-.041,.037,.019,.045,.019,-.48);
    return {thigh,knee,foot,arm,elbow,hand,k};
  });
+ return {root,spine,head,eyes,tail,bag,scarf,limbs};
+}
+
+export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
+ const mat=new T.MeshStandardNodeMaterial({vertexColors:true,roughness:.83,side:T.DoubleSide});
+ // Vertex colours in the indirect light preserve the embroidered silhouette at dusk.
+ const sunlight=uniform(1);
+ const upright=normalize(vec3(positionWorld.x.negate(),positionWorld.y.negate(),0));
+ const skyView=dot(normalWorld,upright).mul(.4).add(.6);
+ const tag=attribute('fabric','vec3'),weave=threads(fabric,tag.x,tag.y,tag.z);
+ // Fine, tapered fibres run along the locks. Fade them below pixel size.
+ const trim=attribute('trim','vec2'),strand=trim.x;
+ const comb=wave(strand).mul(.19).add(wave(strand.mul(.433)).mul(.13));
+ const sheen=comb.mul(smoothstep(0,.5,trim.y)).mul(float(1).sub(smoothstep(.9,3.2,fwidth(strand)))).add(1);
+ const metal=trim.y.lessThan(0);
+ mat.roughnessNode=metal.select(.36,trim.y.greaterThan(0).select(.5,float(.91).sub(tag.y.mul(.23))));
+ mat.metalnessNode=metal.select(.57,0);
+ mat.colorNode=vec3(weave.mul(sheen));
+ mat.emissiveNode=attribute('color','vec3').mul(weave).mul(ambient(sunlight,skyView,energy).add(lampLight(positionWorld,sunlight,float(.5))).add(.045));
+ const kit=tailoring(mat),{bead,seam,finish,piece}=kit;
+ const group=new T.Group();group.name='Maren';group.matrixAutoUpdate=false;scene.add(group);
+ const makeFigure=blockStudy?blockTraveller:sewnTraveller;
+ const {root,spine,head,eyes,tail,bag,scarf,limbs}=makeFigure(group,kit);
  // Each rib carries a curved, two-tone silk panel, with ivory edge binding.
  const wing=joint(root,0,1.68,-.13);
  for(const k of [-1,1]){

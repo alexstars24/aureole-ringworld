@@ -1,3 +1,4 @@
+import { clearJourney } from './shelf.ts';
 import { type Pose,type RecordBook,type Stop,type Reading,objective,prologue,has,matched,households,trace,traced,reflections,recollection } from './journey.ts';
 import { Controls,actions,labels,shortKey,defaults } from './controls.ts';
 import { seats,wrap,gap } from '../ring/country.ts';
@@ -52,7 +53,7 @@ export function folio(world:WorldData,book:RecordBook,controls:Controls,pose:Pos
    if(page==='break'){
      html+=`<h2>On the road</h2><p>${objective(book)}</p><div class="pageBreak"></div>`+list(exit()+button('Field atlas',()=>open('map'))+button('Journal',()=>open('journal'))+button('Settings & controls',()=>open('settings'))+button('Return to safe ground',()=>{restore();close();})+button('Save and return to title',()=>{save();document.body.classList.remove('playing');$('begin').textContent='Continue journey';close();})+button('Start over…',()=>open('confirm')));which=4;
    }else if(page==='confirm'){
-     html+=`<small>Start over</small><h2>Clear this journey?</h2><p>This removes the local chart, travel notes and last resting place.</p><footer>${button('Keep my journey',()=>open('break'))}${button('Clear and restart',()=>{localStorage.removeItem('ringworld.two-shores.3');location.reload();})}</footer>`;
+     html+=`<small>Start over</small><h2>Clear this journey?</h2><p>This removes the local chart, travel notes and last resting place.</p><footer>${button('Keep my journey',()=>open('break'))}${button('Clear and restart',()=>{clearJourney();location.reload();})}</footer>`;
    }else if(page==='read'){
      const q=showing!;
      const plate=q.plate,canTrace=plate==='linden'&&matched(book)&&!traced(book);

@@ -1,3 +1,5 @@
+import { blockStudy } from '../game/edition.ts';
+import { blockResident } from './block-residents.ts';
 import { face,expression } from './face.ts';
 import { workday,walkLane } from '../ring/workday.ts';
 // Villagers: stylised but shaped figures (the land is realistic, people may be stylised) who
@@ -238,7 +240,7 @@ function material(C: Ctx) {
   let [y1, z1] = rot(p.y, p.z, float(0.47), select(belowKnee, kneeA, float(0)));
   const forearm = isArm.and(p.y.lessThan(1.11));
   [y1, z1] = rot(y1, z1, float(1.11), select(forearm, elA, float(0)));
-  [y1, z1] = rot(y1, z1, select(isLeg, float(0.88), float(1.4)), select(isLeg, hipA, select(isArm, shA, float(0))));
+  [y1, z1] = rot(y1, z1, select(isLeg, float(0.88), float(blockStudy?1.275:1.4)), select(isLeg, hipA, select(isArm, shA, float(0))));
   // normals turn with them (one combined rotation is close enough)
   const nA = select(isLeg, hipA.add(select(belowKnee, kneeA, float(0))), select(isArm, shA.add(select(forearm, elA, float(0))), float(0)));
   const ny = n.y.mul(cos(nA)).sub(n.z.mul(sin(nA))), nz2 = n.y.mul(sin(nA)).add(n.z.mul(cos(nA)));
@@ -246,10 +248,10 @@ function material(C: Ctx) {
   const hem=limb.equal(0).and(p.y.lessThan(.72));
   const fabric=select(hem,sin(pj.x.mul(2)).mul(mv).mul(float(.71).sub(p.y)).mul(.085),float(0));
   const nod=select(p.y.greaterThan(1.48),sin(pj.x.mul(.64)).mul(.008),float(0));
-  const face=p.y.greaterThan(1.49);
+  const face=p.y.greaterThan(blockStudy?1.405:1.49);
   const breadth=select(face,hash(pj.z.mul(9)).mul(.16).add(.91),hash(pj.z.mul(47)).mul(.25).add(.91));
   const blink=smoothstep(.989,.999,sin(pj.x.mul(.61).add(pj.z.mul(31))));
-  const lid=select(slot.equal(13),blink.mul(float(1.5985).sub(y1)),float(0));
+  const lid=select(slot.equal(13),blink.mul(float(blockStudy?1.52:1.5985).sub(y1)),float(0));
   const X=p.x.mul(pj.w).mul(breadth), Y=y1.add(bob).add(lid).mul(pj.w), Z=z1.add(fabric).add(nod).mul(pj.w);
   const sf = sin(pi.w), cf = cos(pi.w);
   const sS = pi.x.add(X.mul(sf)).add(Z.mul(cf)), zS = pi.y.sub(X.mul(cf)).add(Z.mul(sf)), hS = pi.z.add(Y);
@@ -331,7 +333,7 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
   // bridges. Their heights must come from the paving, not the river under it.
   const mat = material(C);
   const meshes=[0,1,2,3,4,5,6,7,8].map(role=>{
-    const robe=role===6?1:role>3?0:role%2,geo=figure(robe,role),N=people.length;
+    const robe=role===6?1:role>3?0:role%2,geo=(blockStudy?blockResident:figure)(robe,role),N=people.length;
     const pa = new Float32Array(N * 4), pb = new Float32Array(N * 4);
     const A1 = new THREE.InstancedBufferAttribute(pa, 4), A2 = new THREE.InstancedBufferAttribute(pb, 4);
     A1.setUsage(THREE.DynamicDrawUsage); A2.setUsage(THREE.DynamicDrawUsage);

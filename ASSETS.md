@@ -2,6 +2,10 @@
 
 The current traveller, folding wing, landmarks, heraldry, field atlas and score are original procedural work. The Rocketbox bodies and motion files below belong to the retired two-traveller build and are not loaded by the current game. The terrain, architecture and clothing use the licensed surface photographs listed below. The faces are original geometry and vertex colour, with no portrait maps. No model or audio download is required to play.
 
+## Block-print study · 2026-12-13
+
+The block traveller's colour charts, clothes, knot, comb, eyes and satchel were drawn for this project in `src/render/block-traveller.ts`. The nine resident profiles in `src/render/block-residents.ts` use the local dyes and work animations. The study uses the project's existing wing and environment. Neither build includes any pieces, textures or animations from the discarded human-base trials. No reference screenshot or third-party game art is distributed.
+
 ## Masonry and tailoring · 2026-12-12
 
 The following 1k JPEG inputs are from [Poly Haven](https://polyhaven.com/license), CC0. The checked-in derivatives in `src/assets/surfaces/` are all that a fresh build needs.
