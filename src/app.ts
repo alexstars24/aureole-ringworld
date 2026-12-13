@@ -3,8 +3,8 @@
 import * as THREE from 'three/webgpu';
 import { CIRC, R, HW, WALL_T, DAY_LENGTH, stripToWorld, sunDir, skyFor } from './ring/const.ts';
 import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
-import { CEILING, nearRoom, roomLocal, roomFloor, roomRoof, pushRoom, hitBox } from './ring/rooms.ts';
-import { localToStrip, type House } from './ring/villages.ts';
+import { CEILING, nearRoom, roomLocal, roomFloor, roomRoof, roofHeight, pushRoom, hitBox } from './ring/rooms.ts';
+import { localToStrip, villageMaskAt, type House } from './ring/villages.ts';
 import { gap,seats,offset as wrapD,wrap } from './ring/country.ts';
 import { movingAir } from './ring/trails.ts';
 import { atlasLabel } from './ring/atlas.ts';
@@ -66,7 +66,10 @@ function lock(){if(!controls.pad&&playing()&&!menus.active&&document.pointerLock
 function enter(){
  if(menus.active||playing())return;
  const fresh=book.duration===0&&!book.rest;
- sound.start();if(!soundtrack)soundtrack=soundscape(sound.context());
+ sound.start();if(!soundtrack)soundtrack=soundscape(sound.context(),(s,z)=>({
+   ground:RS.groundAt(s,z),canopy:RS.canopyAt(s,z),
+   paved:(villageMaskAt(RS.villages,s,z)?.[0]??0)>101||Math.abs(player.st.h-RS.masonry.support(s,z,player.st.h))<.04,
+ }));
  document.body.classList.add('playing');freeCam=false;override=null;
  phi=book.clock||skyFor(opening.s,-.78);restore();hero.group.visible=true;
  stepPlayer(.001);render(.016);if(fresh)menus.read(prologue);else lock();
@@ -124,7 +127,16 @@ function solidGround(s: number, z: number, h?: number) {
   for (const q of rooms) if (nearRoom(q,s,z)) {
     const [x,d] = roomLocal(q,s,z); g = Math.max(g, roomFloor(q,x,d,h), roomRoof(q,x,d,h ?? -Infinity));
   }
-  return h===undefined?g:Math.max(g,RS.masonry.support(s,z,h));
+  if(h===undefined)return g;
+  for(const v of RS.villages){
+    if(Math.abs(wrapD(s-v.site.s))>v.half+20||Math.abs(z-v.site.z)>v.half+20)continue;
+    for(const q of v.houses){
+      if(q.room||h<q.floor+1||!nearRoom(q,s,z,14))continue;
+      const [x,d]=roomLocal(q,s,z),top=roofHeight(q,v.style,x,d);
+      if(h>=top-.45)g=Math.max(g,top);
+    }
+  }
+  return Math.max(g,RS.masonry.support(s,z,h));
 }
 function collideHouses(s: number, z: number, r: number, h: number, bodyHeight = 1.8): [number, number] {
   [s,z]=RS.masonry.push(s,z,h,r,bodyHeight);
@@ -137,10 +149,16 @@ function collideHouses(s: number, z: number, r: number, h: number, bodyHeight = 
         if (nx!==x || nd!==d) [s,z] = localToStrip(q.s,q.z,q.heading,nx,nd);
         continue;
       }
-      if (h > q.floor + 6) continue;   // above the roofs
       const f = q.heading, sf = Math.sin(f), cf = Math.cos(f);
       const X = ds * sf - dz * cf, Z = ds * cf + dz * sf, hw = q.w / 2 + r, hd = q.d / 2 + r;
       if (Math.abs(X) >= hw || Math.abs(Z) >= hd) continue;
+      const top=roofHeight(q,v.style,X,Z);
+      if(h>=top-.45)continue;
+      if(q.round){
+        const distance=Math.hypot(X,Z);
+        if(distance<hw){s=q.s+(distance?ds/distance:1)*hw;z=q.z+(distance?dz/distance:0)*hw;}
+        continue;
+      }
       // out through the nearest side
       let nX = X, nZ = Z;
       if (hw - Math.abs(X) < hd - Math.abs(Z)) nX = Math.sign(X || 1) * hw; else nZ = Math.sign(Z || 1) * hd;
@@ -449,9 +467,9 @@ async function boot(){
     /** light as `d` radians past local noon where the player stands */
     sky(d: number) { phi = skyFor(player ? player.st.s : cam.s, d); },
     player: () => player, hero: () => hero, orbit, setFree(v: boolean) { freeCam = v; override = null; },
-    async renderShot(n = 6) {
+    async renderShot(n = 6, seconds=simTime) {
       document.body.classList.add('playing');
-      for (let i = 0; i < n; i++) { placeCamera(); RS.update(phi, simTime); updateExposure(0.016, true); RS.render(); }
+      for (let i = 0; i < n; i++) { placeCamera(); RS.update(phi, seconds); updateExposure(0.016, true); RS.render(); }
       await (RS.renderer.backend as any).device.queue.onSubmittedWorkDone();
       return { tiles: RS.tiles, trees: RS.trees() };
     },

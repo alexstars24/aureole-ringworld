@@ -15,10 +15,12 @@ it('keeps the whole study and its reset action out of the regular save slots',as
   });
   vi.stubEnv('VITE_TRAVELLER','');
   const release=await import('../src/game/shelf.ts');
+  expect((await import('../src/game/edition.ts')).blockCast).toBe(true);
   release.store({...blank(),ink:['wing']},{...defaults(),volume:.33});
   expect(data.has('ringworld.two-shores.3')).toBe(true);
   vi.resetModules();vi.stubEnv('VITE_TRAVELLER','blocks');
   const study=await import('../src/game/shelf.ts');
+  expect((await import('../src/game/edition.ts')).blockCast).toBe(true);
   expect(study.resume().ink).toEqual([]);
   study.store({...blank(),ink:['roll']},{...defaults(),volume:.15});
   expect(study.resume().ink).toEqual(['roll']);

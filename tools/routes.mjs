@@ -1,5 +1,7 @@
 // Stage only the start of each footpath. Advance the shipped simulation at 60 Hz
 // with movement held, checking for collisions, surprise water and lost footing.
+import {towpath} from '../src/ring/trails.ts';
+import {CIRC,DX} from '../src/ring/const.ts';
 import {chromium} from 'playwright-core';
 import {pathToFileURL} from 'node:url';
 import sharp from 'sharp';import fs from 'node:fs';import assert from 'node:assert/strict';
@@ -10,25 +12,45 @@ try{
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message.slice(0,300));});
  p.on('console',m=>{if(m.type()==='log')console.log(m.text().slice(-1100));if(m.type()==='error'||m.type()==='warning'){errors.push(m.text());console.error(m.text().slice(0,340));}});
  await p.goto(pathToFileURL(process.argv[3]||'Ringworld.html').href+'?manual');await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:75000});
+ // Check the same polyline the surface shader uses, against actual physical
+ // objects (wells, benches and stall posts are absent from the baked relief).
+ const road=await p.evaluate(({samples,length,dx})=>{
+   const d=__dbg,{sampleField,world}=__dbgWorld;
+   const failures=[];
+   for(let i=0;i<2*length;i++){
+     const s=i*.5,x=s/dx-.5,j=Math.floor(x),a=samples[(j+samples.length)%samples.length];
+     const z=a+(samples[(j+1)%samples.length]-a)*(x-j);
+     const h=d.solidGround(s,z,d.ground(s,z)+.4),[u,v]=d.collideHouses(s,z,.34,h,1.78);
+     if(!Number.isFinite(h+u+v)||Math.hypot(s-u,z-v)>.001||sampleField(world.water,s,z)>h+.1)failures.push([s,z,h]);
+   }
+   return {samples:length*2,blocked:failures.length,first:failures.slice(0,3)};
+ },{samples:Array.from(towpath),length:CIRC,dx:DX});
+ console.log('Towpath',road);assert.equal(road.blocked,0);
  const stats=await p.evaluate(()=>{
    const d=__dbg,{st,update}=d.player();
    const routes=[['both arches',12800,-364,244],['wheel bridge',4500,-138,58],['under the falls',16361,187,-189],['rim',1690,-1147,-1195],['hospice',11418,-447,-484],['cedar green',7500,-241,-142],['haulway',18800,-252,-317],['quay',19500,-342,-178],['reed walk',22500,-286,-66],['reed return',22500,-66,-286,2.82],['west stair',12646.8,0,42,153.12],['east stair',12646.8,0,-42,153.12],['sheepfold',10500,-436,-365],['landing',1500,-471,-586],['after the falls',16361,-189,187],['upper street',13500,-421,-365],['timber hall',6880,-146,-181]];
+   routes.push(['bridge return',12800,244,-364,272.2],['central steps',1500,-586,-473],
+     ['west quay',1447.2,-422,-559,11.62],['east quay',1552.8,-422,-559,11.62],
+     ['west descent',1447.2,-559,-422],['east descent',1552.8,-559,-422],
+     ['west jetty',-421,1500,1462,4.1,true],['east jetty',-421,1500,1539,4.1,true],
+     ['west return',-421,1462,1500,11.62,true],['east return',-421,1539,1500,11.62,true]);
    d.RS.masonry.bridge=true;
-   return routes.map(([name,s,start,end,deck])=>{
-     const sign=Math.sign(end-start),yaw=sign*Math.PI*.5;
-     Object.assign(st,{s,z:start,h:d.solidGround(s,start,deck??d.ground(s,start)+.3),mode:'ground',vs:0,vz:0,vh:0,stagger:0,yaw});
+   return routes.map(([name,fixed,start,end,deck,across])=>{
+     const sign=Math.sign(end-start),yaw=across?(sign>0?0:Math.PI):sign*Math.PI*.5;
+     const s=across?start:fixed,z0=across?fixed:start,progress=()=>across?st.s:st.z;
+     Object.assign(st,{s,z:z0,h:d.solidGround(s,z0,deck??d.ground(s,z0)+.3),mode:'ground',vs:0,vz:0,vh:0,stagger:0,yaw});
      const input={moveX:0,moveY:1,camYaw:yaw,sprint:false,walk:false,jump:false,jumpPressed:false,down:false,toggleFly:false};
      let air=0,wet=0,drop=0,stuck=0,trace=[];
      for(let i=0;i<Math.abs(end-start)*20+100;i++){
-       const h=st.h,z=st.z;update(1/60,input);
+       const h=st.h,z=progress();update(1/60,input);
        if(s===16361&&!wet&&i%20===0)trace.push([st.s,st.z,st.h,st.groundS,st.groundZ].map(x=>x.toFixed(2)));
        if(st.mode==='air')air++;
        if(st.mode==='swim')wet++;
-       drop=Math.max(drop,Math.abs(st.h-h));stuck=Math.abs(st.z-z)<.001?stuck+1:0;
-       if((st.z-end)*sign>=0||stuck>60)break;
+       drop=Math.max(drop,Math.abs(st.h-h));stuck=Math.abs(progress()-z)<.001?stuck+1:0;
+       if((progress()-end)*sign>=0||stuck>60)break;
      }
      if(wet)console.log(JSON.stringify(trace.slice(-12)));
-     return {name,end,s:st.s.toFixed(2),z:+st.z.toFixed(2),h:+st.h.toFixed(2),air,wet,drop:+drop.toFixed(2),ok:(st.z-end)*sign>=0&&drop<1&&!wet&&!air};
+     return {name,end,s:st.s.toFixed(2),z:+st.z.toFixed(2),h:+st.h.toFixed(2),air,wet,drop:+drop.toFixed(2),ok:(progress()-end)*sign>=0&&drop<1&&!wet&&!air};
    });
  });console.table(stats);
  const frames=[];

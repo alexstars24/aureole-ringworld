@@ -3,7 +3,7 @@
 // be seen from a distance, bobbing; a collected one is hidden.
 import * as THREE from 'three/webgpu';
 import { attribute, vec3, float, sin, cos, varying, smoothstep, length, positionWorld, cameraPosition, positionGeometry, abs } from 'three/tsl';
-import { Builder, WALL, WOOD, GLOW, STONE } from './villages.ts';
+import { Builder, WALL, WOOD, GLOW, STONE } from './masonry-kit.ts';
 import { deckY, DECK, TOWER, type Place, type Ember } from '../ring/places.ts';
 
 // patterns (code = kind + 8 * pattern): walls 1 stone, 5 builders' panels, 6 mud

@@ -8,7 +8,7 @@ export function keepsakes(scene:T.Scene,ground:(s:number,z:number)=>number,book:
  function anchor(s:number,z:number,h:number){
    const g=new T.Group();g.position.set(...stripToWorld(s,h,z));g.rotation.z=s/R;scene.add(g);return g;
  }
- const stand=anchor(1502.2,-494.67,ground(1502,-495));
+ const stand=anchor(1502.2,-494.67,ground(1500,-495)+.17);
  const red=new T.MeshStandardMaterial({color:0xbb3318,roughness:.93,emissive:0x6b1b0d});
  const gold=new T.MeshStandardMaterial({color:0xd6a359,emissive:0x624629});
  for(let i=-4;i<=4;i++){

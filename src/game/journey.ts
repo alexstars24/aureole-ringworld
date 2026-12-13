@@ -1,4 +1,5 @@
 import { gap, seats, upperBend } from '../ring/country.ts';
+import { homes } from '../ring/homes.ts';
 import { shelters } from '../ring/wayside.ts';
 import type { Place } from '../ring/places.ts';
 export type Point={s:number;z:number};
@@ -59,7 +60,9 @@ const relics:Record<string,[string,string,string]>={
 export function fieldStops(places:Place[],ground:(s:number,z:number)=>number){
  const stops:Stop[]=[];
  function add(id:string,s:number,z:number,r:number,name:string,verb:string,by:string,title:string,body:string,h=ground(s,z)){
-   stops.push({id,s,z,r,h,name,verb,story:{by,title,body},leads:placeLeads[id]});
+   const story:Reading={by,title,body};
+   stops.push({id,s,z,r,h,name,verb,story,leads:placeLeads[id]});
+   return story;
  }
  for(const p of places){
    if(p.kind==='rest'){
@@ -73,7 +76,10 @@ export function fieldStops(places:Place[],ground:(s:number,z:number)=>number){
  }
  seats.forEach((t,i)=>{
    const [title,heading,body]=papers[i];
-   add(`house${i}`,t.s,t.z-18.5,4.7,title,i===5?'Unfold Elin’s chart':'Read the house book',title,heading,body,t.h+.18);
+   const home=homes[i];
+   add(`home${i}`,home.s,home.z-1,2.31,home.name,'Read the loose page',home.name,home.title,home.body,t.h+.18);
+   const register=add(`house${i}`,t.s,t.z-18.5,4.7,title,i===5?'Unfold Elin’s chart':'Read the house book',title,heading,body,t.h+.18);
+   if(i===0)register.aside='A note for visitors: “Two leaves on ochre for the house books. A diamond on green means you’re welcome at the hearth. The bell keeper has put hers out.”';
    add(`talk${i}`,t.s+5,t.z-4,4.1,accounts[i][0],`Talk to ${accounts[i][0].split(' ')[0]}`,accounts[i][0],t.name,accounts[i][1],t.h);
  });
  add('wing',1500,-495,6.5,'The wing stand','Borrow the red wing','Bellhaven   /   Cliff post','A wing for the road','Ribs of ash. A rust-red sail. There’s a stitched line on the trailing edge: “Bring it home by either road.”\n\nOpen on the ground to launch or in the air to catch a fall. Follow the moving air above the towpath. Dive for speed and brake to settle.');
@@ -152,6 +158,14 @@ export function objective(b:RecordBook){
 // Neither half of a local account is primary. Finding the other one changes
 // how both can be read, without forcing a player through them in quest order.
 const echoes:[string,string,string,string][]=[
+ ['home0','ballad','A sound left out','There are two beats to each line of the harbor song. Two bells to call the boats, too. I kept waiting for the cracked bell. I am glad I did not hear it.'],
+ ['home1','way1','The miller’s other book','Three idle days cost the landlord three days of rent. I know now who paid for the loaves. I wonder when the miller’s sister got her flour back.'],
+ ['home2','beam','The length of a kitchen','I had pictured a store of beams under the arches. The bridgewrights keep their spares dry by lending each one to a family. I stood under one.'],
+ ['home3','deed','A fourth weaver','The clerk counted three weavers old enough to take a loaf for a household. Nobody was counting the small hands that learnt the work beside them.'],
+ ['home4','queen','Two heights','In the drowned doorway a child grew taller each year. Here the iron keys lie on wool so that another can sleep through the changing of the watch.'],
+ ['home5','names','The inside of a book','Six addresses at the harbor. Six portions of bread inside a binding. The binder saved a line the clerk thought fit to cut up.'],
+ ['home6','house6','Whose arch?','The ledger reckons the road downhill in loads. On the mason’s slate the very same stones have names. How many people have had their work carried past them without knowing where it went?'],
+ ['home7','way6','A door afloat','When Elin lost the ford she shifted her line uphill. Here it mattered that one person could not walk up that hill. So the crossing went on floating after the ink was dry.'],
  ['way0','way10','The length of a world','The child at Tern Reach expected the bird to travel all the way round. She flew less than a kilometre. The two marks sit on either side of the join in my chart.'],
  ['way1','house1','A rent measured in water','The notches in the mill door would show a miller when it was safe to grind. Perhaps they also showed the landlord which days he could charge for. I can imagine the two of them bent over the same inch of wood.'],
  ['way2','deed','Who paid for the bread','The kitchen clerk counted six families beyond the deed. Someone on the barley road had already counted them, and had agreed to pay.'],

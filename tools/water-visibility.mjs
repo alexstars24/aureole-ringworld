@@ -4,22 +4,23 @@ import { chromium } from 'playwright-core';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import { R } from '../src/ring/const.ts';
 import { VANTAGES } from './vantages.mjs';
 const chrome=await chromium.launch({channel:'chrome',args:['--enable-unsafe-webgpu']});
 try {
   const p=await chrome.newPage(), url=pathToFileURL(path.resolve(process.argv[2] || 'Ringworld.html'));
   url.searchParams.set('manual',''); await p.goto(url.href); await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});
   let total=0,distant=0;
-  for(const name of ['beach-eye','needlewater-bed','needlewater-surface-below','wending-to-lakes','across-ring-45','across-ring-zoom']) {
+  for(const name of ['waterline','drowned-well','river-arches','long-lakes','arch-from-harbour-dawn','far-side-overhead-noon']) {
     const view=VANTAGES.find(v=>v.name===name);
     await p.evaluate(`(async()=>{${view.code}; await d.renderShot(1);})()`);
-    const r=await p.evaluate(()=>{
+    const r=await p.evaluate(R=>{
       let terrain,water;
       __dbgRS.scene.traverse(o=>{if(o.geometry?.isInstancedBufferGeometry && o.geometry.attributes.tile) { if(o.material.transparent) water=o.geometry; else terrain=o.geometry; }});
       const present=new Set(), keys=g=>g.attributes.tile;
       const key=(a,i)=>[a.getX(i),a.getY(i),a.getZ(i)].join('/');
       for(let i=0;i<water.instanceCount;i++) present.add(key(keys(water),i));
-      let visible=0,far=0,missing=0; const R=30000/(2*Math.PI),{world,sampleField}=__dbgWorld,{camera}=__dbgRS,vec=camera.position.clone(), a=keys(terrain);
+      let visible=0,far=0,missing=0; const {world,sampleField}=__dbgWorld,{camera}=__dbgRS,vec=camera.position.clone(), a=keys(terrain);
       for(let i=0;i<terrain.instanceCount;i++){
         const retained=present.has(key(a,i));
         for(let j=0;j<8;j++)for(let k=0;k<8;k++){
@@ -31,7 +32,7 @@ try {
         }
       }
       return {visible,far,missing};
-    });
+    },R);
     console.log(name,r); assert.equal(r.missing,0); total+=r.visible; distant+=r.far;
   }
   assert(total>100 && distant>0,'Expected wet samples both near the camera and across the ring');

@@ -6,7 +6,9 @@
 import { CIRC, HW, DX } from './const.ts';
 import { sampleField, type WorldData } from './field.ts';
 import { REGION_LEN, type SiteKind, type TownSite } from './regions.ts';
-import { makeRoom, type Room } from './rooms.ts';
+import { homes } from './homes.ts';
+import { furnished, roomLocal, type Room } from './rooms.ts';
+import { quarters, onPlot } from './quarters.ts';
 import { reserved } from './trails.ts';
 import { mulberry } from './noise.ts';
 
@@ -59,6 +61,7 @@ export function layoutVillages(world: WorldData): Village[] {
 }
 
 function layoutVillage(world: WorldData, site: TownSite, index: number): Village {
+  const plots=quarters[index];
   const st = STYLES[site.kind], r = mulberry(1000 + index * 77);
   const half = site.r * 1.6, R = site.r;
   const H = (s: number, z: number) => sampleField(world.height, s, z);
@@ -92,6 +95,21 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
     }
     lanes.push(pts);
   }
+  // A cross street closes each working yard. End stray lanes where they
+  // meet occupied plots, so residents cannot walk through a new range.
+  for (const lane of lanes) {
+    const k=lane.findIndex(([x,z])=>plots.some(p=>onPlot(p,x,z,7)));
+    if(k>0)lane.length=k;
+  }
+  if(index===0){
+    lanes.length=0;
+    for(const sign of [-1,1]){
+      const u=site.s+sign*52.8;
+      lanes.push([[site.s,site.z],[site.s+sign*18,-580],[u,-580],[site.s+sign*113,-580]]);
+      lanes.push([[u,-580],[u,-631],[u,-662],[u,-703]]);
+      lanes.push([[site.s,-631],[u,-631],[site.s+sign*111,-631]]);
+    }
+  }
   // short spurs off the lanes, toward back plots
   const spurs: [number, number][][] = [];
   for (const L of lanes) for (let i = 3; i < L.length - 2; i += 4 + Math.floor(r() * 3)) {
@@ -99,7 +117,7 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
     const [s0, z0] = L[i], [s1, z1] = L[i + 1], a = Math.atan2(z1 - z0, s1 - s0) + (r() < 0.5 ? 1 : -1) * (1.2 + 0.4 * r());
     const pts: [number, number][] = [[s0, z0]];
     let s = s0, z = z0, aa = a;
-    for (let d = 0; d < 25 + 30 * r(); d += 10) { aa += (r() - 0.5) * 0.4; s += Math.cos(aa) * 10; z += Math.sin(aa) * 10; if (wet(s, z) || !inBand(z)) break; pts.push([s, z]); }
+    for (let d = 0; d < 25 + 30 * r(); d += 10) { aa += (r() - 0.5) * 0.4; s += Math.cos(aa) * 10; z += Math.sin(aa) * 10; if (wet(s, z) || !inBand(z) || plots.some(p=>onPlot(p,s,z,6))) break; pts.push([s, z]); }
     if (pts.length > 1) spurs.push(pts);
   }
   // The common road enters all eight settlements. The court runs the
@@ -122,7 +140,7 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
   const free = (s: number, z: number, rad: number) => houses.every(h => Math.hypot(wrapD(h.s - s), h.z - z) > rad + Math.hypot(h.w, h.d) / 2 + 1.5);
   const tryHouse = (s: number, z: number, face: number, far: number, intoRock = false) => {
     const w = st.size[0] + (st.size[1] - st.size[0]) * r(), d = w * (0.7 + 0.35 * r()), rad = Math.hypot(w, d) / 2;
-    if (reserved(s,z) || !inBand(z) || Math.hypot(wrapD(s - site.s), z - site.z) > R * far) return false;
+    if (plots.some(p=>onPlot(p,s,z,rad+1)) || reserved(s,z) || !inBand(z) || Math.hypot(wrapD(s - site.s), z - site.z) > R * far) return false;
     const isRound = r() < st.round;
     // a house built into a rock wall stands on its front half; its back runs into the cliff
     const corners = (intoRock ? [[-w / 2, 0], [w / 2, 0], [w / 2, d / 2], [-w / 2, d / 2], [0, d / 4]] : [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2], [0, 0]]).map(([X, Z]) => localToStrip(s, z, face, X, Z));
@@ -182,7 +200,15 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
   const ps=site.s, pz=site.z-17, floor=H(ps,pz)+0.18;
   for(let j=houses.length-1;j>=0;j--) if(Math.hypot(houses[j].s-ps,houses[j].z-pz)<14) houses.splice(j,1);
   houses.push({s:ps,z:pz,heading:Math.PI/2,w:10,d:8,floor,ground:floor-.45,round:false,loft:false,stilts:0,seed:.314,
-    room:makeRoom(10,8,names[index],Math.max(.42,st.pitch),st.roofKind==='hip')});
+    room:furnished(names[index],st.pitch,st.roofKind==='hip')});
+  const home=homes[index], level=H(home.s,home.z)+.18;
+  for(let j=houses.length-1;j>=0;j--){
+    const h=houses[j],r=Math.hypot(h.w,h.d)*.5;
+    if(Math.abs(h.s-home.s)<5.6+r&&h.z+r>home.z-4.6&&h.z-r<site.z)houses.splice(j,1);
+  }
+  houses.push({s:home.s,z:home.z,heading:Math.PI/2,w:10,d:8,floor:level,ground:level-.45,
+    round:false,loft:false,stilts:0,seed:.782,room:furnished(home.name,st.pitch,st.roofKind==='hip',true,index)});
+  allPaths.push({p:[[home.s,home.z+4],[home.s,site.z]],w:1.95});
 
   // ---- lanterns: at the green and now and then along the lanes ----
   const lanterns: Lantern[] = [];
@@ -243,6 +269,23 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
     const ext = Math.hypot(h.w, h.d) / 2 + 4, ca = Math.cos(h.heading), sa = Math.sin(h.heading);
     paint(3, h.s - ext, h.s + ext, h.z - ext, h.z + ext, (s, z) => { const ds = wrapD(s - h.s), dz = z - h.z, u = ds * ca + dz * sa, v = -ds * sa + dz * ca; return h.round ? soft(Math.hypot(u, v) - h.w / 2, 0.6) : soft(Math.max(Math.abs(u) - h.d / 2, Math.abs(v) - h.w / 2), 0.6); });
     paint(1, h.s - ext, h.s + ext, h.z - ext, h.z + ext, (s, z) => { const ds = wrapD(s - h.s), dz = z - h.z, u = ds * ca + dz * sa, v = -ds * sa + dz * ca; return Math.round(soft(Math.max(Math.abs(u) - h.d / 2 - 2.5, Math.abs(v) - h.w / 2 - 2), 2) * 0.55); });
+  }
+  for(const p of plots){
+    const a=p.w/2,b=p.d/2;
+    for(const c of [1,3])paint(c,p.s-a-4,p.s+a+4,p.z-b-4,p.z+b+4,(s,z)=>{
+      const margin=Math.max(Math.abs(s-p.s)-a,Math.abs(z-p.z)-b);
+      return soft(margin-(c===1?2.2:0),c===1?2:.66);
+    });
+  }
+  // Lane posts predate the final house lots. Reserve room for the arm and
+  // lantern too, including on the oblique streets of the smaller villages.
+  for (let j = lanterns.length - 1; j >= 0; j--) {
+    const { s, z } = lanterns[j];
+    const crossesHouse = houses.some(h => {
+      const [x, y] = roomLocal(h, s, z);
+      return Math.abs(x) < h.w / 2 + 1.2 && Math.abs(y) < h.d / 2 + 1.2;
+    });
+    if (crossesHouse || plots.some(p => onPlot(p, s, z, 1))) lanterns.splice(j, 1);
   }
   // no crops under paths, yards or roofs
   for (let i = 0; i < MASK * MASK; i++) if (mask[i * 4] > 40 || mask[i * 4 + 1] > 60 || mask[i * 4 + 3] > 20) mask[i * 4 + 2] = 0;

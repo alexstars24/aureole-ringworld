@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-13 · Astra · Rebuilt the valleys and settled streets, opened eight households alongside the halls, added their local histories, spatial sound and a third original air, made the block cast standard and checked the roads and roofs.
+
 - 2026-12-13 · Astra · Added a separate playable block-print art study for the traveller and nine resident casts, isolated its saves and extended the in-game pose checks.
 
 - 2026-12-12 · Astra · Unified the traveller and residents, dressed the inhabited streets and harbors, regraded the circuit, connected eleven shelter boards to local histories and the paired chart, and improved movement, acoustics, lighting and visibility costs.

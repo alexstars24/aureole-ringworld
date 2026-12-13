@@ -105,7 +105,7 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32, jit: f32) 
   if (t1 <= t0) { return vec4f(0.0, 0.0, 0.0, 1.0); }
   // thinner than Earth's air at sea level (the Veil holds a lower pressure): across the ring,
   // 7.6 km of air, the far side keeps its shapes instead of drowning in blue
-  let sR = vec3f(5.8e-6, 13.5e-6, 33.1e-6) * 1.3;
+  let sR = vec3f(5.8e-6, 13.5e-6, 33.1e-6) * 1.58;
   let sM = 8.5e-6;
   let mu = dot(rd, sun);
   let phR = 3.0 / (16.0 * PI) * (1.0 + mu * mu);
@@ -114,16 +114,23 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32, jit: f32) 
   let n = 6;
   let dt = (t1 - t0) / f32(n);
   var S = vec3f(0.0); var T = vec3f(1.0);
-  let Ts = exp(-ext * dt);
+  // Integrate the damp valley layer separately from the thin high air.
+  // Only spend a short path in it when looking across the axis. Sample
+  // density at the ends too: a long ray can skip both valley floors.
   for (var i = 0; i < n; i++) {
-    let P = ro + rd * (t0 + (f32(i) + jit) * dt);
-    let lit = ringShadow(P, sun);
-    // light from the sunlit arch across the ring keeps the night side faintly blue
-    let valley = sstep(RR-420., RR-40., length(P.xy));
-    let mist = vec3f(.54,.66,.83)*.000061*valley*(.09+lit*.91);
-    let scat = (sR * phR + vec3f(sM * phM)) * sunE * lit + sR * sunE * 0.014 + mist;
-    T *= exp(-.00019 * valley * dt);
-    S += T * scat * (1.0 - Ts) / ext;
+    let start = ro + rd * (t0 + f32(i) * dt);
+    let P = start + rd * (0.5 * dt);
+    let lit = ringShadow(P + rd * (jit-.5) * dt, sun);
+    let r = vec3f(length(start.xy),length(P.xy),length((start + rd*dt).xy));
+    let air = smoothstep(vec3f(RR-715.),vec3f(RR-55.),r);
+    let valley = dot(air,vec3f(.167,.666,.167));
+    let fog = .000395 * valley;
+    let solar = max(0.,mu)*max(0.,mu);
+    let mist = mix(vec3f(.232,.37,.566),vec3f(.69,.587,.414),solar*.81)*fog*(.083+lit*.917);
+    let scat = (sR * phR + vec3f(sM * phM)) * sunE * lit + sR * sunE * .014 + mist;
+    let extinction = ext + vec3f(fog);
+    let Ts = exp(-extinction * dt);
+    S += T * scat * (1.0 - Ts) / extinction;
     T *= Ts;
   }
   return vec4f(S, dot(T, vec3f(0.3333)));

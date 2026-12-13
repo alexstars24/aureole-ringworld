@@ -2,9 +2,15 @@
 
 The current traveller, folding wing, landmarks, heraldry, field atlas and score are original procedural work. The Rocketbox bodies and motion files below belong to the retired two-traveller build and are not loaded by the current game. The terrain, architecture and clothing use the licensed surface photographs listed below. The faces are original geometry and vertex colour, with no portrait maps. No model or audio download is required to play.
 
-## Block-print study · 2026-12-13
+## Environment and sound · 2026-12-13
 
-The block traveller's colour charts, clothes, knot, comb, eyes and satchel were drawn for this project in `src/render/block-traveller.ts`. The nine resident profiles in `src/render/block-residents.ts` use the local dyes and work animations. The study uses the project's existing wing and environment. Neither build includes any pieces, textures or animations from the discarded human-base trials. No reference screenshot or third-party game art is distributed.
+Three original Sunburst concept images informed the massing and landscape: terraced harbor and boat vaults, inhabited arches with two flanking water courts, and a monastery above a curtain of falls. They were visual references only. No generated picture, traced mesh or background plate is in the game. The geometry, plant cutouts, room fittings and water effects are built locally. `docs/concepts/inhabited-ring.jpg` combines six frames of the offline game, including one from `tools/filecheck.mjs` with the controls visible. The other five use staged views from `tools/vantages.mjs`.
+
+The third air, *Across the Water*, and the bell partials, hearth sounds, footfalls and layered ambience are original Web Audio synthesis. No recordings or external libraries of samples are used. `tools/listen.mjs` renders the same instruments and environmental paths offline.
+
+## Block-print cast · 2026-12-13
+
+The block traveller's colour charts, clothes, knot, comb, eyes and satchel were drawn for this project in `src/render/block-traveller.ts`. The nine resident profiles in `src/render/block-residents.ts` use the local dyes and work animations. Both builds use these figures and the project's existing wing. Neither build includes any pieces, textures or animations from the discarded human-base trials. No reference screenshot or third-party game art is distributed.
 
 ## Masonry and tailoring · 2026-12-12
 

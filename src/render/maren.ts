@@ -2,7 +2,7 @@
 // folding ash wing. All profiles are drawn in metres around the articulated rig.
 import * as T from 'three/webgpu';
 import { attribute, uniform, dot, float, sin as wave, smoothstep, fwidth, normalWorld, positionWorld, normalize, vec3 } from 'three/tsl';
-import { blockStudy } from '../game/edition.ts';
+import { blockCast } from '../game/edition.ts';
 import { blockTraveller } from './block-traveller.ts';
 import { face,expression } from './face.ts';
 import { threads } from './surfaces.ts';
@@ -287,7 +287,7 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
  mat.emissiveNode=attribute('color','vec3').mul(weave).mul(ambient(sunlight,skyView,energy).add(lampLight(positionWorld,sunlight,float(.5))).add(.045));
  const kit=tailoring(mat),{bead,seam,finish,piece}=kit;
  const group=new T.Group();group.name='Maren';group.matrixAutoUpdate=false;scene.add(group);
- const makeFigure=blockStudy?blockTraveller:sewnTraveller;
+ const makeFigure=blockCast?blockTraveller:sewnTraveller;
  const {root,spine,head,eyes,tail,bag,scarf,limbs}=makeFigure(group,kit);
  // Each rib carries a curved, two-tone silk panel, with ivory edge binding.
  const wing=joint(root,0,1.68,-.13);

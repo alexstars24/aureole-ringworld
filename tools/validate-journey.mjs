@@ -1,3 +1,4 @@
+import { homes } from '../src/ring/homes.ts';
 // Use the real offline game loop. Long distances between regions are staged;
 // at the destinations use ordinary inputs for doors, conversations, maps and saves.
 import { chromium } from 'playwright-core';
@@ -39,6 +40,13 @@ try{
    await frames(12);await read(`house${i}`);console.log('entry',t.name,await pos());
    if(i===0||i===5)await photo('interior-'+i);
    await p.keyboard.down('s');try{await p.waitForFunction(z=>__dbg.player().st.z>z-10,t.z,{timeout:4700});}finally{await p.keyboard.up('s');}
+   const q=homes[i];
+   await stage(q.s,q.z+6);await p.keyboard.down('w');
+   try{await p.waitForFunction(z=>__dbg.player().st.z<z+.43,q.z,{timeout:5000});}finally{await p.keyboard.up('w');}
+   await frames(9);await read(`home${i}`);console.log('home',q.name,await pos());
+   if(i===0||i===3)await photo('home-'+i);
+   await p.keyboard.down('s');
+   try{await p.waitForFunction(z=>__dbg.player().st.z>z+5.4,q.z,{timeout:5000});}finally{await p.keyboard.up('s');}
    await stage(t.s+5,t.z-2);await read('talk'+i);
  }
  await stage(4500,-47);await read('mill');await frames(130);
@@ -85,6 +93,6 @@ try{
  }
  await p.reload();await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:70000});await p.click('#begin');await frames(11);
  const saved=await p.evaluate(()=>({ink:__dbg.book.ink,crossing:__dbg.RS.masonry.bridge,st:__dbg.player().st.mode}));
- for(const id of ['well','bend','house5','bound','deed','names',...shelters.map(q=>q.id),...towns.map((_,i)=>'reply:talk'+i)])assert(saved.ink.includes(id));assert(saved.crossing);
+ for(const id of ['well','bend','house5','bound','deed','names',...homes.map((_,i)=>'home'+i),...shelters.map(q=>q.id),...towns.map((_,i)=>'reply:talk'+i)])assert(saved.ink.includes(id));assert(saved.crossing);
  console.log('resumed',saved);assert.deepEqual(errors,[]);
 } catch(e){console.log('failure at',await pos().catch(()=>'?'),errors.slice(0,3));await photo('failure');throw e;} finally{await b.close();}

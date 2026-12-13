@@ -4,6 +4,8 @@
 // from the far side a village reads as a faint cluster of warm points.
 import * as THREE from 'three/webgpu';
 import { dFdx, dFdy, cross, normalViewGeometry, positionView, attribute, vec3, vec2, float, int, varying, normalize, mix, smoothstep, fract, floor, abs, sin, max, min, length, positionWorld, cameraPosition, dot, select, hash, round, clamp, step, texture, uniformArray } from 'three/tsl';
+import { Builder, CLOTH, EMBER, FRONT, GLASS, GLOW, JOINERY, ROOF, STONE, WALL, WOOD } from './masonry-kit.ts';
+import { interior } from './interiors.ts';
 import { ambient } from './light.ts';
 import { R, CIRC } from '../ring/const.ts';
 import { REGION_LEN } from '../ring/regions.ts';
@@ -24,70 +26,13 @@ const WIN_LIT = 0.7;   // share of windows lit at night
 interface Light { s: number; z: number; y: number; ns: number; nz: number; I: number; win: boolean }
 const LM = 256;        // light map texels per side (the village mask's square)
 
-// vertex kinds (meta.z = kind + 8 * pattern)
-export const WALL = 0, FRONT = 1, ROOF = 2, WOOD = 3, GLOW = 4, STONE = 5;
-export const GLASS = GLOW+8;
-const JOINERY = 6, CLOTH = 7;
-
-export class Builder {
-  pos: number[] = []; nrm: number[] = []; col: number[] = []; meta: number[] = []; meta2: number[] = []; idx: number[] = [];
-  // Split batches at frame boundaries, never through a face. Each range gets
-  // bounds in bent world space: opposite-shore silhouettes still cast shadows.
-  ranges:{key:number;start:number;end:number}[]=[];
-  private s0 = 0; private z0 = 0; private f = 0;
-  at(s: number, z: number, f: number) {
-    const key=Math.floor((s+150)/300)*32+Math.floor((z+1250)/250),last=this.ranges.at(-1);
-    if(last?.key!==key){
-      if(last)last.end=this.idx.length;
-      this.ranges.push({key,start:this.idx.length,end:0});
-    }
-    this.s0 = s; this.z0 = z; this.f = f; }
-  /** one vertex in the current local frame: X right, Y absolute height, Z forward */
-  v(X: number, Y: number, Z: number, n: number[], c: number[], u: number, vv: number, code: number, len = 0, seed = 0) {
-    const [s, z] = localToStrip(this.s0, this.z0, this.f, X, Z);
-    const th = s / R, r = R - Y, ct = Math.cos(th), st = Math.sin(th);
-    this.pos.push(r * st, -r * ct, z);
-    const sf = Math.sin(this.f), cf = Math.cos(this.f);
-    const ns = n[0] * sf + n[2] * cf, nz = -n[0] * cf + n[2] * sf, nh = n[1];
-    this.nrm.push(ct * ns - st * nh, st * ns + ct * nh, nz);
-    this.col.push(c[0], c[1], c[2]); this.meta.push(u, vv, code); this.meta2.push(len, seed);
-    return this.pos.length / 3 - 1;
-  }
-  /** quad a-b-c-d (local points), flat normal, uv per corner */
-  quad(p: number[][], uv: number[][], n: number[], c: number[], code: number, len = 0, seed = 0) {
-    const i = p.map((q, k) => this.v(q[0], q[1], q[2], n, c, uv[k][0], uv[k][1], code, len, seed));
-    this.idx.push(i[0], i[1], i[2], i[0], i[2], i[3]);
-  }
-  tri(p: number[][], uv: number[][], n: number[], c: number[], code: number, len = 0, seed = 0) {
-    const i = p.map((q, k) => this.v(q[0], q[1], q[2], n, c, uv[k][0], uv[k][1], code, len, seed));
-    this.idx.push(i[0], i[1], i[2]);
-  }
-  /** Close the soffit of overhanging members. Omit hidden foundation bottoms. */
-  box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: number[], code: number, soffit=false) {
-    const W = x1 - x0, D = z1 - z0, H = y1 - y0;
-    if(soffit)this.quad([[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]],[[0,0],[W,0],[W,D],[0,D]],[0,-1,0],c,code);
-    this.quad([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [[0, 0], [W, 0], [W, H], [0, H]], [0, 0, 1], c, code);
-    this.quad([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [[0, 0], [W, 0], [W, H], [0, H]], [0, 0, -1], c, code);
-    this.quad([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [[0, 0], [D, 0], [D, H], [0, H]], [1, 0, 0], c, code);
-    this.quad([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [[0, 0], [D, 0], [D, H], [0, H]], [-1, 0, 0], c, code);
-    this.quad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [[0, 0], [W, 0], [W, D], [0, D]], [0, 1, 0], c, code);
-  }
-  cyl(x: number, z: number, r: number, y0: number, y1: number, n: number, c: number[], code: number, len = 0, seed = 0) {
-    for (let k = 0; k < n; k++) {
-      const a0 = k / n * Math.PI * 2, a1 = (k + 1) / n * Math.PI * 2, am = (a0 + a1) / 2;
-      const p0 = [x + Math.cos(a0) * r, z + Math.sin(a0) * r], p1 = [x + Math.cos(a1) * r, z + Math.sin(a1) * r];
-      this.quad([[p1[0], y0, p1[1]], [p0[0], y0, p0[1]], [p0[0], y1, p0[1]], [p1[0], y1, p1[1]]], [[a1 * r, 0], [a0 * r, 0], [a0 * r, y1 - y0], [a1 * r, y1 - y0]], [Math.cos(am), 0, Math.sin(am)], c, code, len, seed);
-    }
-  }
-}
-
 // Public rooms have actual openings and two faces to the masonry. The outside keeps the
 // settlement's material; the inside is limewashed above a darker, washable dado. The
 // mullions keep a body (and the orbit camera) inside the existing solid side-wall plane.
 function publicShell(B: Builder, h: House, wallC: number[], pat: number, base: number) {
   const x = h.w/2, z = h.d/2, fl = h.floor, top = fl+CEILING, t = .16;
   const oak = [.21,.135,.077], reveal = [.37,.30,.21];
-  const wash = wallC.map((v,i)=>v*.32+[.47,.43,.34][i]);
+  const wash = wallC.map((v,i)=>v*.43+[.37,.33,.26][i]);
   const dado = wallC.map((v,i)=>v*.20+[.10,.135,.13][i]);
   // Each run is horizontal in wall space; UVs stay in metres across panel boundaries.
   function run(cx:number,cz:number,dx:number,dz:number,nx:number,nz:number,a:number,b:number,low:number,high:number) {
@@ -100,8 +45,8 @@ function publicShell(B: Builder, h: House, wallC: number[], pat: number, base: n
         [[i,l],[j,l],[j,u],[i,u]], [inset?-nx:nx,0,inset?-nz:nz],color,code);
     };
     face(0,low,high,wallC,WALL+8*pat); // zero facade length: no synthetic windows or light pools
-    face(t,Math.max(0,low),Math.min(.86,high),dado,WALL+8*3);
-    face(t,Math.max(.86,low),high,wash,WALL+8*6);
+    face(t,Math.max(0,low),Math.min(.86,high),dado,WALL+8*(pat===1?1:3));
+    face(t,Math.max(.86,low),high,wash,WALL+8*(pat===3||pat===4?pat:pat===2?2:6));
     face(t+.012,Math.max(low,.84),Math.min(high,.89),oak,WOOD);
   }
   const foot = base-fl, sill=1.05, head=2.50, middle=-.28, a=middle-.96,b=middle+.96;
@@ -251,20 +196,22 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     B.quad([[x0, base, z0], [x1, base, z1], [x1, top, z1], [x0, top, z0]], [[0, base - fl], [L, base - fl], [L, wh], [0, wh]], n, wallC, code, L, seed);
     winLights(L, seed, code % 8 === FRONT, fl, u => [x0 + (x1 - x0) * u / L, z0 + (z1 - z0) * u / L, n[0], n[2]]);
   };
+  const welcome = h.room?.domestic ? [.043,.245,.146] : [.57,.259,.051];
   if (h.room) {
-    const z = d/2, x = w/2, ochre = [0.52,0.27,0.09], linen = [0.58,0.54,0.39];
+    const z = d/2, x = w/2, linen = [0.58,0.54,0.39];
+    B.room=h;
     publicShell(B,h,wallC,st.wallPat,base);
     B.box(-x,x,fl-0.35,fl,-z,z,[.29,.212,.146],JOINERY);
     B.box(-DOOR,DOOR,fl+LINTEL,top,z-0.17,z,wood,JOINERY);
     B.quad([[-DOOR,fl+LINTEL,z-.17],[DOOR,fl+LINTEL,z-.17],[DOOR,fl+LINTEL,z],[-DOOR,fl+LINTEL,z]],
       [[0,0],[2*DOOR,0],[2*DOOR,.17],[0,.17]],[0,-1,0],wood,JOINERY);
     for (const side of [-1,1]) { const a = side*DOOR; B.box(a-0.07,a+0.07,fl,fl+LINTEL,z-0.18,z+0.09,wood,WOOD); }
-    // A shared sign: a hanging length of rust-coloured cloth with an undyed foot.
+    // Seen along the street: a green or ochre cloth with an undyed foot.
     B.box(DOOR+0.24,DOOR+0.32,fl+2.3,fl+2.39,z,z+0.9,wood,WOOD);
-    B.box(DOOR+0.25,DOOR+0.3,fl+1.77,fl+2.31,z+0.22,z+0.83,ochre,WOOD);
+    B.box(DOOR+0.25,DOOR+0.3,fl+1.77,fl+2.31,z+0.22,z+0.83,welcome,WOOD);
     B.box(DOOR+0.245,DOOR+0.305,fl+1.72,fl+1.8,z+0.22,z+0.83,linen,WOOD);
     // Open folio on the writing desk, clasp and a second register on the chest.
-    for(const [x,y,zz] of [[0,.92,-3.24],[4.36,.8,-2.98]]){
+    if(!h.room.domestic)for(const [x,y,zz] of [[4.36,.815,-2.98]]){
       B.box(x-.36,x+.36,fl+y,fl+y+.054,zz-.23,zz+.23,[.18,.04,.022],WOOD);
       for(const sign of [-1,1]){
         const u=x+sign*.173;
@@ -274,6 +221,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     }
     // Table and bench tops on trestles; chest with two straps. Keep the aisle open.
     for (const [i,[a,b,,y,c,d1]] of h.room.furniture.entries()) {
+      if(h.room.domestic && i!==1)continue;
       B.box(a,b,fl+(i===2?0:y-0.1),fl+y,c,d1,wood,WOOD);
       if (i<2) for (const u of [a+0.08,b-0.18]) for (const v of [c+0.08,d1-0.18]) B.box(u,u+0.09,fl,fl+y-0.1,v,v+0.09,wood,WOOD);
       if (i===1) {
@@ -288,15 +236,19 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     }
     // A runner gives the door a clear sightline; each keeper has different work on the back wall.
     const rugEnd = z-.42, rugStart = -z+1.27;
+    const rugColor=[[.11,.235,.271],[.384,.081,.038],[.246,.13,.054],[.41,.16,.052],[.063,.123,.23],[.057,.22,.156],[.296,.094,.061],[.282,.216,.094]][v.index];
     B.quad([[-.65,fl+.014,rugEnd],[.65,fl+.014,rugEnd],[.65,fl+.014,rugStart],[-.65,fl+.014,rugStart]],
-      [[0,0],[1.30,0],[1.30,rugEnd-rugStart],[0,rugEnd-rugStart]],[0,1,0],[.40,.16,.081],CLOTH,rugEnd-rugStart);
-    if(v.site.kind==='coast'){
+      [[0,0],[1.30,0],[1.30,rugEnd-rugStart],[0,rugEnd-rugStart]],[0,1,0],rugColor,CLOTH,rugEnd-rugStart);
+    if(h.room.domestic){
+      lights.push({s:h.s-3.5,z:h.z-2.78,y:fl+.65,ns:0,nz:0,I:.084,win:false});
+      // The household pages have a hanging rack instead of a public chart.
+    }else if(v.site.kind==='coast'){
       // Leave the centre of the back wall free for the survey the player hangs.
-      B.at(h.s+3.15,h.z,h.heading);tradeWall(B,v.site.kind,fl,-z+.18,wallC);B.at(h.s,h.z,h.heading);
+      // The bell itself occupies the dresser beside the empty frame.
     }else tradeWall(B,v.site.kind,fl,-z+.18,wallC);
     const shelf = -z+0.68;
-    B.cyl(-0.85,shelf,0.125,fl+0.92,fl+1.14,10,ochre,WOOD);
-    B.cyl(-0.85,shelf,0.068,fl+1.14,fl+1.20,10,ochre,WOOD);
+    B.cyl(-0.85,shelf,0.125,fl+0.92,fl+1.14,10,welcome,WOOD);
+    B.cyl(-0.85,shelf,0.068,fl+1.14,fl+1.20,10,welcome,WOOD);
     // Two leaves meet at the lower binding. A stripe of leather remains visible below the paper.
     B.box(-.47,.34,fl+.92,fl+.945,shelf-.21,shelf+.21,[.18,.08,.044],JOINERY);
     for (const side of [-1,1]) {
@@ -317,7 +269,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     B.box(.86,1.06,fl+1.18,fl+1.225,shelf-.095,shelf+.095,brass,JOINERY);
     for (const u of [.875,1.025]) B.box(u,u+.018,fl+.96,fl+1.20,shelf+.066,shelf+.084,brass,JOINERY);
     const [ls,lz] = localToStrip(h.s,h.z,f,0.96,shelf);
-    lights.push({s:ls,z:lz,y:fl+1.15,ns:0,nz:0,I:0.42,win:false});
+    lights.push({s:ls,z:lz,y:fl+1.15,ns:0,nz:0,I:.094,win:false});
     B.quad([[-x,top,-z],[x,top,-z],[x,top,z],[-x,top,z]],[[0,0],[w,0],[w,d],[0,d]],[0,-1,0],wood,WOOD);
     for (const u of [-w/4,w/4]) {
       B.box(u-.07,u+.07,top-.12,top,-z,z,wood,WOOD);
@@ -325,6 +277,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
       B.quad([[u-.07,top-.12,-z],[u+.07,top-.12,-z],[u+.07,top-.12,z],[u-.07,top-.12,z]],
         [[0,0],[.14,0],[.14,d],[0,d]],[0,-1,0],wood,JOINERY);
     }
+    B.room=undefined;
   } else {
     wall(-w / 2, d / 2, w / 2, d / 2, [0, 0, 1], wallCode(FRONT), seedF);
     wall(w / 2, -d / 2, -w / 2, -d / 2, [0, 0, -1], wallCode(WALL), seedB);
@@ -379,12 +332,26 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
       }
     }
     B.box(-1.86,1.86,fl+2.82,fl+3.02,zz+1.112,zz+1.395,oak,JOINERY);
-    B.box(-.29,.29,fl+3.091,fl+3.65,zz+1.451,zz+1.5,lime,WOOD);
-    B.box(-.185,.185,fl+3.184,fl+3.56,zz+1.505,zz+1.53,paint,WOOD);
-    for(let j=0;j<3;j++)B.box(-.126+j*.095,-.087+j*.095,fl+3.21,fl+3.44+.068*(j%2),zz+1.534,zz+1.57,lime,WOOD);
+    // From across the green, identify an open door by shape as well as dye.
+    // One lozenge for a hearth, two leaves of a book for a public hall.
+    B.box(-.421,.421,fl+3.046,fl+3.739,zz+1.451,zz+1.5,lime,WOOD);
+    B.box(-.361,.361,fl+3.096,fl+3.68,zz+1.5,zz+1.53,welcome,WOOD);
+    if (h.room.domestic) {
+      const z = zz+1.536;
+      B.quad([[0,fl+3.158,z],[.23,fl+3.393,z],[0,fl+3.628,z],[-.23,fl+3.393,z]],
+        [[0,0],[.34,0],[.34,.34],[0,.34]],[0,0,1],lime,WOOD);
+    } else for (const sign of [-1,1]) {
+      const u = sign*.146;
+      B.box(u-.117,u+.117,fl+3.213,fl+3.563,zz+1.53,zz+1.57,lime,WOOD);
+    }
+    // Fine fittings are culled as a group; a distant house keeps its roof,
+    // doorway, glazing, lamp, and shadow regardless of the listener.
+    B.at(h.s,h.z,h.heading,-1-2*v.index-Number(h.room.domestic));
+    B.room=h;
+    interior(B,h,v.index,paint);
     // Eight different workrooms: shelving and stacks of bound ledgers,
     // cloth bolts or wrapped reams. Never occupy the central hanging.
-    for(let k=0;k<4;k++){
+    if(!h.room.domestic)for(let k=0;k<4;k++){
       const y=fl+.53+k*.556;
       B.box(-4.56,-2.26,y,y+.074,-zz+.152,-zz+.476,oak,JOINERY);
       for(let j=0;j<10;j++){
@@ -394,6 +361,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
         B.box(x,x+.187,high-.074,high-.047,-zz+.425,-zz+.437,lime,WOOD);
       }
     }
+    B.room=undefined;B.at(h.s,h.z,h.heading);
   }else{
     const n=Math.max(0,Math.floor((w-1.4)/2.4)+1);
     for(let i=0;i<n;i++){
@@ -469,7 +437,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     }
   }
   // chimney
-  if (rnd() < 0.75) { const cx = (rnd() < 0.5 ? -1 : 1) * w * 0.3, cz = -d * 0.18; B.box(cx - 0.35, cx + 0.35, h.room ? top : top - 1, ridge + 0.7, cz - 0.35, cz + 0.35, stone, WALL+16);
+  if (rnd() < 0.75 || h.room?.domestic) { const cx = h.room?.domestic?-3.51:(rnd() < 0.5 ? -1 : 1) * w * 0.3, cz = h.room?.domestic?-3.49:-d * 0.18; B.box(cx - 0.35, cx + 0.35, h.room ? top : top - 1, ridge + 0.7, cz - 0.35, cz + 0.35, stone, WALL+16);
     B.box(cx-.456,cx+.456,ridge+.427,ridge+.558,cz-.456,cz+.456,stone,STONE,true);
     B.box(cx-.425,cx+.425,ridge+.69,ridge+.798,cz-.425,cz+.425,lintel,STONE,true);
     B.box(cx-.227,cx+.227,ridge+.799,ridge+.816,cz-.227,cz+.227,[.037,.025,.02],WOOD);
@@ -509,6 +477,9 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   g.setAttribute('bcol', new THREE.Float32BufferAttribute(B.col, 3));
   g.setAttribute('bmeta', new THREE.Float32BufferAttribute(B.meta, 3));
   g.setAttribute('bmeta2', new THREE.Float32BufferAttribute(B.meta2, 2));
+  const indoorBytes=new Int8Array(B.pos.length/3*4);
+  for(let k=0;k<B.inside.length;k+=5)for(let j=0;j<4;j++)indoorBytes[B.inside[k]*4+j]=Math.round(127*B.inside[k+j+1]);
+  g.setAttribute('indoor',new THREE.BufferAttribute(indoorBytes,4,true));
   B.ranges.at(-1)!.end=B.idx.length;
   const { lampAt, lampAtP } = lampMaps(villages, lightsOf, groundAt);
 
@@ -517,7 +488,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   const u = meta.x, vv = meta.y, code = meta.z.add(0.5).floor(), kind = code.mod(8), pat = code.div(8).floor();
   const len = meta2.x, seed = meta2.y;
   const dist = length(positionWorld.sub(cameraPosition));
-  const fine = float(1).sub(smoothstep(22,94,dist));
+  const fine = float(1).sub(smoothstep(32,129,dist));
   const h1 = (x: any) => hash(x);
   // ---- wall patterns ----
   const wallPattern = (() => {
@@ -541,9 +512,12 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   const kWin = clamp(round(u.sub(start).div(2.4)), float(0), max(nWin.sub(1), float(0)));
   const cWin = start.add(kWin.mul(2.4));
   const doorSlot = kind.equal(FRONT).and(abs(cWin.sub(len.div(2))).lessThan(1.1));
-  const inRow1 = vv.greaterThan(0.9).and(vv.lessThan(1.65)), inRow2 = vv.greaterThan(2.75).and(vv.lessThan(3.4));
+  // Terrace facades have a separate metric panel for each storey. Never
+  // squeeze a second set of loft windows beneath their cornices.
+  const panel=seed.greaterThan(1), head=select(panel,2.24,1.65);
+  const inRow1 = vv.greaterThan(.9).and(vv.lessThan(head)), inRow2 = panel.not().and(vv.greaterThan(2.75)).and(vv.lessThan(3.4));
   const win = isWall.and(len.greaterThan(1.5)).and(abs(u.sub(cWin)).lessThan(0.32)).and(inRow1.or(inRow2)).and(doorSlot.not()).and(nWin.greaterThan(0.5));
-  const winFrame = isWall.and(len.greaterThan(1.5)).and(abs(u.sub(cWin)).lessThan(0.42)).and(vv.greaterThan(0.8).and(vv.lessThan(1.75)).or(vv.greaterThan(2.65).and(vv.lessThan(3.5)))).and(doorSlot.not()).and(nWin.greaterThan(0.5));
+  const winFrame = isWall.and(len.greaterThan(1.5)).and(abs(u.sub(cWin)).lessThan(0.42)).and(vv.greaterThan(0.8).and(vv.lessThan(head.add(.1))).or(panel.not().and(vv.greaterThan(2.65)).and(vv.lessThan(3.5)))).and(doorSlot.not()).and(nWin.greaterThan(0.5));
   const door = kind.equal(FRONT).and(abs(u.sub(len.div(2))).lessThan(0.5)).and(vv.lessThan(2.0)).and(vv.greaterThan(-0.1));
   // ---- roof patterns: u along the eave, v up the slope ----
   const roofPattern = (() => {
@@ -578,7 +552,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   // gathers under a sill. Broad washes break the uniformity of long walls.
   const wash = sin(positionWorld.y.mul(.74).add(sin(positionWorld.x.mul(.48)))).mul(.046)
     .add(sin(positionWorld.z.mul(.54).sub(positionWorld.x.mul(.34))).mul(.048)).add(.951);
-  const footing=smoothstep(.05,1.64,vv).mul(.22).add(.78);
+  const footing=smoothstep(.05,1.94,vv).mul(.32).add(.68);
   alb=select(isWall,alb.mul(wash).mul(footing),alb);
   const surface=u.add(positionWorld.x.mul(.071)).add(positionWorld.z.mul(.173));
   // Metre UVs on the actual faces. One array fetch supplies grain and
@@ -597,21 +571,33 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   const gain=select(winFrame,0,select(timber,.63,select(stone,.85,select(fired.or(brick),.94,select(roof.or(isWall),.33,0)))));
   const stain=sin(surface.mul(.23).add(vv.mul(.741))).mul(.045).add(sin(surface.mul(1.51).add(vv.mul(1.7))).mul(.036));
   alb=select(isWall.or(kind.equal(ROOF)),alb.mul(stain.add(.97)),alb);
-  alb=alb.mul(photo.b.sub(.5).mul(1.89).mul(gain).add(1).max(.26));
+  // Use the same quarried stone at a completely different scale for
+  // mineral runs. Preserve a common vertical datum through adjacent blocks.
+  const weatherUV=vec2(positionWorld.x.add(positionWorld.y.mul(.73)).add(positionWorld.z.mul(.84)),
+    float(R).sub(length(positionWorld.xy)).add(positionWorld.z.mul(.083)));
+  const rain=texture(C.stone,weatherUV.div(vec2(7.3,17.8))).depth(int(1)).b.sub(.5);
+  const wear=rain.mul(.73).add(.9).clamp(.64,1.12);
+  const chalk=vec3(.745,.718,.699).mul(wear);
+  alb=alb.mul(select(stone,select(flat,vec3(.48,.466,.445),chalk),
+    select(roof,vec3(.79,.69,.61),vec3(.88,.863,.836))));
+  alb=alb.mul(photo.b.sub(.5).mul(2.15).mul(gain).add(1).clamp(.19,1.72));
   // The kit has no tangent stream. Reconstruct a cotangent frame from the
   // view-space triangle, including mirrored sections around circular towers.
   const N=normalViewGeometry,dp=cross(dFdy(positionView),N),dq=cross(N,dFdx(positionView));
   const du=dFdx(uv),dv=dFdy(uv);
   const tangent=dp.mul(du.x).add(dq.mul(dv.x)),bitangent=dp.mul(du.y).add(dq.mul(dv.y));
   const norm=max(dot(tangent,tangent),dot(bitangent,bitangent)).max(1e-13).sqrt();
-  const slope=photo.rg.sub(.5).mul(1.54).mul(gain).mul(fine);
+  const slope=photo.rg.sub(.5).mul(1.94).mul(gain).mul(fine);
   m.normalNode=normalize(N.add(tangent.mul(slope.x).add(bitangent.mul(slope.y)).div(norm)));
   // Leaded lights reflect blue sky by day. At night only the panes glow.
   // Filter the leadwork in metres so narrow bars cannot flicker on approach.
   const glass=code.equal(GLASS),pane=glass.or(win.and(mull.not()));
   const diamond=abs(fract(u.mul(4.05)).sub(.5)).add(abs(fract(vv.mul(2.8)).sub(.5)));
   const lead=float(1).sub(smoothstep(.012,.048,abs(diamond.sub(.5)))).mul(float(1).sub(smoothstep(9,29,dist)));
-  const reflected=vec3(.068,.115,.155).mul(sin(vv.mul(2.6).add(u.mul(.89))).mul(.19).add(.93));
+  const view=normalize(cameraPosition.sub(positionWorld));
+  const sky=dot(view,vertical).negate().add(.2).clamp(0,1);
+  const reflected=mix(vec3(.014,.022,.026),vec3(.089,.136,.158),sky)
+    .mul(sin(vv.mul(2.6).add(u.mul(.89))).mul(.19).add(.93));
   alb=select(pane,mix(reflected,vec3(.023,.027,.028),lead),alb);
   m.colorNode = alb;
   m.roughnessNode = select(pane, float(0.32), float(1.0)); m.metalnessNode = select(pat.equal(5).and(kind.lessThan(3)), float(0.3), float(0));
@@ -627,8 +613,28 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   const glow = select(pane, warm.mul(select(glass,.55,lit)).mul(2.62).mul(lead.mul(-.93).add(1)), select(kind.equal(GLOW), warm.mul(6.1), vec3(0)));
   const wallness = float(1).sub(abs(dot(normalize(attribute('normal', 'vec3')), up)));
   const pool = lampAtP(positionWorld, wallness).mul(night);
-  m.emissiveNode = amb.add(alb.mul(pool)).add(glow.mul(night).mul(smoothstep(0.0, 1.0, night).mul(0.9).add(0.1)));
-  void min; void sin;
+  // A little floor plan per type of room. Occlusion comes from the same
+  // footprints used for walking, not from a decal in front of the camera.
+  const shade=floorShade(villages.flatMap(v=>v.houses.filter(h=>h.room&&(v.index===0||h.room.domestic))));
+  const local=attribute('indoor','vec4'), indoor=step(.05,abs(local.w));
+  const home=local.w.greaterThan(0), q=local.xyz.mul(vec3(6,4,6));
+  const footprint=texture(shade,q.xz.div(vec2(10,8)).add(.5)).depth(round(max(local.w,0).mul(8)).toInt()).level(float(0)).r;
+  const contact=mix(float(1),footprint,float(1).sub(smoothstep(.02,.57,q.y)));
+  const reveal=abs(q.x).sub(4.81).abs().min(abs(q.z).sub(3.8).abs());
+  const coving=smoothstep(.0,.63,reveal).mul(.24).add(.76).mul(smoothstep(0,.46,q.y).mul(.17).add(.83));
+  const hearth=q.sub(vec3(-3.51,.63,-2.64)), oil=q.sub(vec3(.96,1.17,-3.24));
+  const lamp=select(home,float(1.14).div(dot(hearth,hearth).mul(1.82).add(.74)),
+    float(.24).div(length(vec3(abs(q.x).sub(3.34),q.y.sub(2.56),q.z.add(.11))).add(.31)));
+  const table=float(.26).div(dot(oil,oil).mul(2.68).add(.44));
+  const window=vec3(abs(q.x).sub(4.87),q.y.sub(1.77),q.z.add(.28));
+  const skylight=vec3(.42,.62,.88).mul(float(.89).div(dot(window,window).add(1.46))).mul(day);
+  const illumination=warm.mul(lamp.add(table).mul(night.mul(.36).add(.69))).add(skylight);
+  const sheltered=amb.mul(.72).add(alb.mul(pool.min(.27))).add(alb.mul(illumination)).mul(contact).mul(coving);
+  const litSurface=mix(amb.add(alb.mul(pool)),sheltered,indoor);
+  const lamps = litSurface.add(glow.mul(night).mul(smoothstep(0.0, 1.0, night).mul(0.9).add(0.1)));
+  const litInterior=code.equal(EMBER);
+  m.emissiveNode=lamps.add(select(litInterior,warm.mul(bcol.g.mul(1.63).add(.67)),vec3(0)));
+  const fittings:{child:THREE.Mesh;radius2:number}[]=[];
   const mesh=new THREE.Group(),tiles=new Map<number,number[]>();
   for(const {key,start,end} of B.ranges){
     if(end<=start)continue;
@@ -637,7 +643,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
     for(let i=start;i<end;i++)idx.push(B.idx[i]);
   }
   const point=new THREE.Vector3();
-  for(const idx of tiles.values()){
+  for(const [key,idx] of tiles){
     const part=new THREE.BufferGeometry(),box=new THREE.Box3();
     for(const [id,attr] of Object.entries(g.attributes))part.setAttribute(id,attr);
     part.setIndex(idx);
@@ -645,9 +651,13 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
     part.boundingBox=box;part.boundingSphere=box.getBoundingSphere(new THREE.Sphere());
     const child=new THREE.Mesh(part,m);child.castShadow=child.receiveShadow=true;
     child.layers.set(C.layer);mesh.add(child);
+    if(key<0)fittings.push({child,radius2:key<=-1000?(246+part.boundingSphere.radius)**2:65**2});
   }
   scene.add(mesh);
-  return { mesh, vertices: B.pos.length / 3, lampAt, lampAtP };
+  function roomsNear(eye:THREE.Vector3){
+    for(const {child,radius2} of fittings)child.visible=child.geometry.boundingSphere!.center.distanceToSquared(eye)<radius2;
+  }
+  return { mesh, roomsNear, vertices: B.pos.length / 3, lampAt, lampAtP };
 }
 
 /** The night light maps: per village a LM x LM half-float RG map over the village mask's square,
@@ -700,4 +710,24 @@ function lampMaps(villages: Village[], lightsOf: Light[][], groundAt: (s: number
     return lampAt(select(s0.lessThan(0), s0.add(CIRC), s0), Pw.z, wallness);
   };
   return { lampAt, lampAtP };
+}
+
+function floorShade(rooms:House[]){
+  const W=120,H=96,bytes=new Uint8Array(W*H*9);
+  for(const h of rooms){
+    const plan=h.room!,boxes=[...plan.furniture,...plan.walls],layer=(plan.plan??0)*W*H;
+    for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+      const x=(i+.5)*10/W-5,z=(j+.5)*8/H-4;
+      let occlusion=1;
+      for(const [l,r,y,b,s,t] of boxes){
+        if(y>.1)continue;
+        const d=Math.hypot(Math.max(0,l-x,x-r),Math.max(0,s-z,z-t));
+        occlusion*=1-.47*Math.exp(-d*4.2/Math.min(1,b+.42));
+      }
+      bytes[layer+j*W+i]=Math.round(255*Math.max(.29,occlusion));
+    }
+  }
+  const t=new THREE.DataArrayTexture(bytes,W,H,9);
+  t.format=THREE.RedFormat;t.magFilter=t.minFilter=THREE.LinearFilter;t.needsUpdate=true;
+  return t;
 }

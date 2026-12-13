@@ -1,5 +1,6 @@
 import { CIRC, DX, NX } from './const.ts';
 import { valley, wrap, offset } from './country.ts';
+import { onPlot, quarters } from './quarters.ts';
 import { ss } from './noise.ts';
 
 // The same polyline clears the road through vegetation and drives its GPU surface.
@@ -8,8 +9,12 @@ export function roadAt(s:number){
   const f=wrap(s)/DX-.5,i=Math.floor(f),t=f-i;
   return towpath[(i+NX)%NX]*(1-t)+towpath[(i+1)%NX]*t;
 }
+// The far abutment and ends of the slipways lie outside the local yard masks.
+const farBank=quarters[4].filter(p=>p.z>0);
 export function reserved(s:number,z:number){
   return Math.abs(roadAt(s)-z)<6 ||
+    (Math.abs(s-12800)<148&&z>230&&z<320&&farBank.some(p=>onPlot(p,s,z,4))) ||
+    (Math.abs(s-22500)<100&&z> -140&&z< -80&&quarters[7].some(p=>onPlot(p,s,z,4))) ||
     (Math.abs(s-11418)<24&&Math.abs(z+467)<34) || (Math.abs(s-1690)<18&&z< -1143) ||
     (Math.abs(s-6880)<21&&Math.abs(z+166)<26) || (Math.abs(s-18800)<15&&Math.abs(z+290)<52) || (Math.abs(offset(s-12800))<70&&Math.abs(z)<360) ||
     (Math.abs(s-13500)<96&&Math.abs(z+360)<108) || (Math.abs(s-1500)<17&&z>-770&&z<-421) ||

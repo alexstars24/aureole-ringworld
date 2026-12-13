@@ -9,7 +9,7 @@ try{
  const p=await b.newPage();await p.addScriptTag({content:v[0].output[0].code});
  const result=await p.evaluate(async()=>{
    const results=[];
-   for(const answer of [false,true])for(const area of [0,4,5,1,2,3,6,7]){
+   for(const answer of [false,true,'water'])for(const area of [0,4,5,1,2,3,6,7]){
      const rate=44100,c=new OfflineAudioContext(2,rate*28,rate),orchestra=AudioTest.soundscape(c);
      orchestra.mix(false,.8,.65);let end=.1;
      for(let n=0;n<8;n++)end=orchestra.barAt(end,n,area,answer);

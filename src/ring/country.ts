@@ -40,7 +40,11 @@ export function valley(s:number) {
   const bend=Math.sin(s*Math.PI/80)*3+Math.sin(s*Math.PI/31)*1.8;
   const width=read(3);
   const centre=read(2)+bend*(1-ss(120,140,width))*(1-ss(12200,12400,s)+ss(14100,14300,s))*(1-ss(4240,4300,s)+ss(4640,4700,s));
-  return {level:read(1),centre,width,road:read(4)+bend};
+  // On the green the drive runs between the well and the stall posts.
+  // Return to the river bend beyond the last cross street, on both sides.
+  const twn=seats[Math.floor(s/3000)];
+  const road=twn.z+ss(16,43,Math.abs(s-twn.s))*(read(4)+bend-twn.z);
+  return {level:read(1),centre,width,road};
 }
 export const reservoir = {s:13500,z:-332};
 export const upperBend = {s:13500,z:-414};

@@ -1,6 +1,8 @@
 // An original architectural kit. The silhouette is built from the same piers,
 // vaults and stairs that the player can stand on, not a painted distant city.
-import { Builder, STONE, WALL, WOOD, GLOW, GLASS, ROOF } from './villages.ts';
+import { Builder, STONE, WALL, WOOD, GLOW, GLASS, ROOF } from './masonry-kit.ts';
+import { fieldEdges } from './field-edges.ts';
+import { buildQuarters } from './quarters.ts';
 import { Masonry } from '../ring/masonry.ts';
 import { seats } from '../ring/country.ts';
 import type { Place } from '../ring/places.ts';
@@ -10,6 +12,8 @@ const chalk=[.61,.55,.43], base=[.27,.245,.21], trim=[.75,.655,.48], slate=[.052
  ink=[.025,.033,.042], silk=[.48,.048,.027], moss=[.20,.236,.158],blue=[.05,.127,.20];
 const stone=WALL+8;
 export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place[],body:Masonry) {
+ buildQuarters(B,body,floor);
+ fieldEdges(B,body,floor);
  const rand=mulberry(633);
  let s=0,z=0;
  function at(x:number,y:number){s=x;z=y;B.at(x,y,Math.PI/2);}
@@ -220,6 +224,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  }
  function hall(x:number,d:number,w:number,l:number,h:number,e:number,c=chalk,roof=slate){
    const street=s===12800&&Math.abs(x)===11.4;
+   body.add(s+x,z+d,w+1.4,l+1.2,e-.08,e+w*.65,false,true,w*.65);
    block(x,d,.32,l+1.48,e+w*.65-.126,e+w*.65+.166,roof,ROOF+24);
    // Stepped flue and pot over the back hearth. Vary which end is occupied.
    const flue=x+(x>0?1:-1)*w*.216,fd=d+Math.sign(d||1)*l*.276,cap=e+w*.56+1.18;
@@ -609,6 +614,170 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    block(-148.65,k*43.33,13.6,4.32,137,170.31,trim,stone,true,true);
    for(let j=0;j<5;j++)block(-163.8,k*(2+4*j),.53,.54,152.7,155.03,oak,WOOD,true);
  }
+ // Cross vaults use the same voussoirs as the water street. The local
+ // rotation puts their spans parallel to the shore instead of the channel.
+ function crossArch(x:number,d:number,span:number,depth:number,spring:number,rise:number,top:number){
+   B.at(s+x,z+d,0);arch(0,0,span,depth,spring,rise,top,12);B.at(s,z,Math.PI/2);
+   // The soffit is a cut-out, not a solid wall at the waterline. Only
+   // register the shell above the opening, in the rotated strip frame.
+   for(let j=0;j<12;j++){
+     const a=Math.PI*j/12,b=Math.PI*(j+1)/12;
+     const l=-span*.5*Math.cos(a),u=-span*.5*Math.cos(b);
+     body.add(s+x+(l+u)/2,z+d,u-l,depth,spring+rise*(Math.sin(a)+Math.sin(b))*.5,top,false,true);
+   }
+ }
+ // Paired abutments. The dark domes of the two water courts sit above
+ // open colonnades and counterforts, one floor higher on the southern lip.
+ at(12800,0);
+ for(const k of [-1,1]){
+   const x=-54,d=207*k,h=k>0?284:279;
+   block(x,d,43,32,203,h,grey,stone,true,true);
+   block(x,d,44,33,h-.66,h+.53,trim,stone,true,true);
+   for(let j=-2;j<=2;j++){
+     const u=x+j*9.1;
+     block(u,d-16*k,3.05,4.7,195,h,grey,stone,true);
+     block(u,d-17.9*k,3.52,4.8,195,h-16,base,stone,true);
+     block(u,d-17*k,4.35,6.32,h-16,h-14.28,trim);
+     if(j<2){
+       crossArch(u+4.55,d-17*k,6.27,2.29,h-11,7.43,h-.55);
+       block(u+4.55,d-16.1*k,5.95,.25,h-19,h-6,ink,GLASS);
+     }
+   }
+   const roof=h+23;
+   shaft(x,d,11.68,h+.49,roof,chalk,true,24);
+   for(let j=0;j<20;j++){
+     const a=j*Math.PI/10,u=x+13.51*Math.cos(a),v=d+13.51*Math.sin(a);
+     shaft(u,v,.51,h+.49,roof-2.43,trim,true,8);
+     shaft(u,v,.8,roof-3.41,roof-2.39,sand,false,8);
+     shaft(u,v,.94,h+.42,h+2.02,base,false,8);
+     const px=Math.cos(a),pz=Math.sin(a);
+     const edge=(w:number,y:number)=>[x+11.74*px-w*pz,y,d+11.74*pz+w*px];
+     B.quad([edge(-1,h+4),edge(1,h+4),edge(1,roof-5),edge(-1,roof-5)],[[0,0],[2,0],[2,14],[0,14]],[px,0,pz],ink,GLASS);
+   }
+   taper(x,d,15.1,14.48,roof-2.47,roof,base,24);
+   for(let j=0;j<6;j++){
+     const angle=j*Math.PI/12,next=angle+Math.PI/12;
+     taper(x,d,14.6*Math.cos(angle),Math.max(.34,14.6*Math.cos(next)),roof+10.3*Math.sin(angle),roof+10.3*Math.sin(next),patina,24);
+   }
+   shaft(x,d,.66,roof+10,roof+11.9,gold,false,8);
+   // Descending vaulted flank beside the two monumental stairs.
+   for(let j=0;j<3;j++){
+     const f=-120+17*j,width=52-j*4,y=170+j*24;
+     const v=k*(width+.38);
+     for(let i=-1;i<=1;i++){
+       const u=f+i*7.4;
+       block(u,v,1.11,2.44,y-23,y+.43,base);
+       if(i<1){
+         block(u+3.7,v,5.7,.56,y-16.42,y-4.9,ink,GLASS);
+         crossArch(u+3.7,v,6.51,2.04,y-9.6,5.14,y);
+       }
+     }
+   }
+ }
+ // Lake-facing vaults sit on piles in the shallows. A boat can pass under
+ // the arches; there is a separate walk over the roof for the shore cranes.
+ at(1500,-425);
+ for(const k of [-1,1]){
+   const n=k<0?4:3,c=k<0?-55:55;
+   for(let j=0;j<=n;j++){
+     const x=c+(j-n/2)*13;
+     block(x,0,2.42,19,-10,11.06,base,stone,true);
+     block(x,9.48,2.81,1.88,-6,5.07,chalk,stone,true);
+     block(x,9.49,3.23,2.39,4.68,5.23,trim);
+     if(j<n){
+       crossArch(x+6.5,0,10.65,18.98,4.98,5.19,11.12);
+       if(j%2===0)boat(x+6.5,1,0,.84,oak,true);
+     }
+   }
+   const w=n*13+3;
+   block(c,0,w,20,11.04,11.62,trim,stone,true,true);
+   block(c,9.74,w,.5,11.6,12.38,base,stone,true);
+   for(let j=0;j<=n*3;j++)block(c+(j-n*1.5)*4.33,9.75,.78,.74,11.55,12.85,chalk);
+   block(c,-16,w,14,-5,11.61,grey,stone,true,true);
+   for(let j=0;j<n;j++){
+     const x=c+(j-(n-1)*.5)*13;
+     if((j===1&&k>0)||j===2&&k<0)continue;
+     hall(x+(k<0&&j===1?-1.6:0),-12.2,10,18,11.62,16.34+(j%2)*1.5,chalk,j%2?[.311,.124,.058]:slate);
+   }
+   // A pair of stair streets joins the central pier, the vault roofs and
+   // the alleys above the town. Individual risers are also the collision
+   // surfaces. Keep the centre of the pier open for the expedition roll.
+   const run=k<0?15.4:21.8;
+   for(let i=0;i<40;i++){
+     const x=k*(11.44+(i+.5)*run/40),y=4.1+(i+1)*7.52/40;
+     block(x,4,run/40+.008,4.6,-4,y,i%5?chalk:trim,stone,true,true);
+     for(const q of [-1,1]){
+       block(x,4+q*2.14,run/40+.01,.43,y-.1,y+.69,base,stone,true);
+       if(i%8===0)block(x,4+q*2.14,.46,.57,y+.63,y+1.17,trim);
+     }
+   }
+   block(k*(11.4+run+1),4,2.1,4.6,-4,11.62,chalk,stone,true,true);
+   const u=52.8*k;
+   block(u,-33,6.24,20.2,10.91,11.62,trim,stone,true,true);
+   for(let i=0;i<=3;i++){
+     const v=-23-i*6.6;
+     block(u,v,5.95,1.12,-1,11,base,stone,true);
+     if(i<3)arch(u,v-3.3,5.59,5.86,7.04,3.01,10.98,8);
+   }
+   // The banks step up at different rates. Two nearly level sections let
+   // a walker cross the street between flights rather than jump parapets.
+   const flights=[[468,11.62],[491,17.46],[516,19.32],[522,19.32],[543,26.61],[556,26.81]];
+   for(let j=1;j<flights.length;j++){
+     const [lo,h]=flights[j-1], [hi,t]=flights[j], n=Math.max(1,Math.ceil((t-h)/.19));
+     for(let i=0;i<n;i++){
+       const d=425-lo-(i+.5)*(hi-lo)/n,y=h+(t-h)*(i+1)/n;
+       block(u,d,5.17,(hi-lo)/n+.008,Math.min(y-1.4,floor(s+u,z+d)-1),y,i%7?chalk:trim,stone,true,true);
+       if(j===1||j===4)for(const side of [-1,1]){
+         block(u+side*2.55,d,.57,(hi-lo)/n+.008,y-.18,y+.57,base,stone,true);
+         if(i%7===0)block(u+side*2.55,d,.71,.71,y+.49,y+1.12,trim);
+       }
+     }
+   }
+   pier(k*32,14,1.52,33,3.9);boat(k*26.8,19,0,1.61,trim);
+ }
+ // The open belfry deliberately rises on only one side of the guesthouse.
+ // Its neighbour kept the lower arcade and a planted roof. Sunlight and
+ // mountain silhouettes are visible between the bells, even from the boats.
+ at(1500,-619);
+ for(const k of [-1,1]){
+   const x=k*17,y=27;
+   for(const q of [-1,1]){
+     block(x+q*5.25,0,1.65,12.2,23,y+10,base,stone,true);
+     block(x+q*5.25,5.94,2.22,1.91,24,y+4.79,trim,stone,true);
+     block(x+q*5.25,5.99,2.49,2.43,y+4.69,y+5.01,grey);
+   }
+   crossArch(x,0,9.05,12.2,y+4.79,4.51,y+10.1);
+   block(x,0,12.79,13,y+10,y+10.71,trim,stone,true,true);
+   for(const q of [-1,1]){
+     block(x+q*6,.1,.5,12.76,y+10.71,y+11.61,base,stone,true);
+     for(let j=-5;j<=5;j++)block(x+j*1.14,q*6.1,.27,.31,y+10.71,y+11.6,chalk);
+     block(x,q*6.1,12.54,.48,y+11.58,y+11.85,trim);
+   }
+   if(k<0)continue;
+   const h=y+10.7;
+   for(const q of [-1,1]){
+     for(const j of [-1,0,1]){
+       const u=x+j*5.41;
+       block(u,q*5.2,1.22,1.37,h,h+11.3,chalk,stone,true);
+       for(const b of [0,6.64,10.93])block(u,q*5.2,1.56,1.69,h+b,h+b+.46,trim);
+       if(j!==1)crossArch(u+2.705,q*5.2,4.29,1.39,h+7.12,3.53,h+11.49);
+     }
+     arch(x+q*5.41,0,9.13,1.27,h+6.7,4.12,h+11.49,14);
+     const u=x+q*2.71;
+     block(u,0,.37,11,h+7.78,h+8.21,oak,WOOD);
+     shaft(u,0,.123,h+5.91,h+7.86,oak);
+     for(const [bottom,top,r0,r1] of [[3.64,3.88,1.72,1.72],[3.88,4.47,1.72,1.13],[4.47,5.91,1.13,.91],[5.91,6.31,.91,.15]])
+       taper(u,0,r0,r1,h+bottom,h+top,[.319,.181,.06],16);
+     shaft(u,0,.17,h+3.27,h+3.81,base);
+   }
+   block(x,0,13.23,13.1,h+11.49,h+12.24,trim,stone,true,true);
+   // Low hipped copper roof with an octagonal lantern, not a cone.
+   for(const side of [-1,1])for(const across of [true,false]){
+     const p=(v:number,t:number)=>[x+(across?v:side)*t,h+12.21+(7-t)*.48,(across?side:v)*t];
+     B.quad([p(-1,7),p(1,7),p(1,.29),p(-1,.29)],[[0,0],[14,0],[7.29,7.48],[6.71,7.48]],across?[0,.9,side*.43]:[side*.43,.9,0],patina,ROOF+24);
+   }
+   shaft(x,0,.23,h+15,h+17.88,gold,false,8);
+ }
  // Bellhaven. Crowns on the two headlands, quays stepping into the lake,
  // with the remains of the expedition set among later ashlar.
  at(1500,-474);
@@ -618,8 +787,16 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    for(const t of [-1,1])for(const u of [-1,1])spire(cx+t*10,cz+u*18,6.1,h-23,h+35+rand()*18-(h-23),slate,u===1);
    for(let j=0;j<3;j++) {
      const d=22*j-81;const f=floor(s+i*49,z+d);
-     block(i*49,d,73,2,f-15,f+.65,base,stone,true);
-     spire(i*86,d,3.7,f-18,30+4*j,slate,j===1);
+     for(const [centre,w] of [[31,37],[73.6,34.4]]){
+       block(i*centre,d,w,1.73,f-16,f+.58,base,stone,true);
+       block(i*centre,d,w+.18,1.99,f+.55,f+.84,trim);
+       for(let q=-2;q<=2;q++){
+         const x=i*(centre+q*7.25);
+         block(x,d+1.02,1.17,1.38,f-14,f+.55,grey,stone,true);
+         block(x,d+1.02,1.45,1.63,f-.42,f+.26,chalk);
+       }
+     }
+     spire(i*94,d,3.7,f-22,34+4*j,slate,j===1);
    }
    for(let j=0;j<7;j++){
      const d=10*j-2;
@@ -643,7 +820,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  const roll=floor(s+2,z);
  block(2,.65,1.01,.076,roll+.43,roll+1.32,oak,WOOD);
  for(let i=0;i<8;i++)block(2,.702,.83-rand()*.22,.039,roll+.54+i*.092,roll+.565+i*.092,gold,WOOD);
- const rack=floor(s+2,z-21);
+ const rack=floor(s,z-21)+.17;
  for(const post of [1.3,4.9]){
    block(post,-21,.23,.25,rack-1,rack+2.88,oak,WOOD,true);
    block(post,-21,.42,.43,rack+2.58,rack+2.71,gold,WOOD);
@@ -652,6 +829,11 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  block(3.1,-21,4,.29,rack+.31,rack+.54,oak,WOOD);
  block(4.04,-20.89,1.2,.19,rack+.6,rack+2.37,blue,WOOD);
  for(const i of [0,1,2,3])block(3.52+i*.33,-20.75,.054,.09,rack+.6,rack+2.48,trim,WOOD);
+ // The centre steps follow the baked slope, leaving the cradle and rack clear.
+ for(let j=0;j<125;j++){
+   const d=-8.5-j*.5, h=floor(s,z+d)+.17;
+   block(0,d,7.91,.502,h-.52,h,j%8?[.458,.417,.331]:chalk,stone,true,true);
+ }
  for(let j=0;j<53;j++){
    const d=-10-j*1.65,g=floor(s,z+d);
    for(const side of [-1,1]){
@@ -674,11 +856,23 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  at(16348,-121);
  for(let i=0;i<8;i++){
    const d=-62+i*12,h=floor(s,z+d);
-   block(0,d,11,12,h-30,208,base,stone,true,true);
+   block(0,d,11,12,Math.min(145,h-30),208,base,stone,true,true);
+   // Deep buttresses, weather courses and blind arches above the gorge path.
+   const u=5.73;
+   block(u,d,1.51,1.96,143,208,grey,stone,true);
+   block(u+.59,d,1.47,2.43,144,188,base,stone,true);
+   for(const y of [187,195,207])block(u,d,2.61,2.75,y-.36,y+.55,trim);
+   if(i<7){
+     arch(u,d+6,10.25,.86,193,8.84,207.82,12);
+     block(u-.14,d+6,.3,7.52,185,195.6,grey);
+     block(u,d+6,.7,12,183,184,base);
+     block(u,d+6,1.39,12,207,208,trim);
+     for(const q of [-1,0,1])block(u+.34,d+6+q*2,.37,.76,187,194,ink,GLASS);
+   }
    for(const v of [-1,1]){block(v*4.55,d,1.3,1.3,208,222,trim,stone,true);arch(v*4.55,d+6,10.8,1.32,215.2,5.7,222,12);}
  }
  block(0,-17,13,99,222,223.15,trim,stone,true,true);
- for(const v of [-1,1])spire(0,-20+v*49,6,153,88,jade);
+ for(const v of [-1,1])spire(0,-20+v*49,5.4,147,v<0?90:77,slate);
  hall(30,-46,17,60,145,202,trim,slate);
  // The lower gallery opens between the spray and the far wall. Its roof
  // supports the seven spillways and the stair emerges on the dry bank.
@@ -693,6 +887,44 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      block(x,d,.48,.46,153,154,gold,GLOW);
      if(i<4)arch(x,d+8,14,2.15,186,9,198,12);
    }
+ }
+ // Projecting stone lips between the channels. Low parapets define the
+ // seven water races, with projecting corbels over the gallery piers.
+ for(const [d,w] of [[-62,14],[-43.75,4],[-25,6],[-14.5,3],[5,3],[17.5,7],[37,9],[58,10]]){
+   block(0,d,14,w,199.8,201.35,grey,stone,true);
+   block(0,d,14.45,w+.12,201.34,201.66,moss);
+   block(6.64,d,1.3,w*.71,197.25,199.87,base);
+ }
+ // Upper arcade, divided by narrow strip windows behind the spillways.
+ // Keep all the new supports on the outer faces of the original piers.
+ for(let j=-4;j<=4;j++){
+   const d=16*j;
+   for(const f of [-1,1]){
+     const x=f*4.94;
+     block(x,d,2.15,2.74,151,185,grey);
+     block(x,d,2.42,3.26,165.71,166.81,chalk);
+     block(x,d,2.74,3.44,178.62,179.58,sand);
+     if(j<4){
+       arch(x,d+8,13.36,1.88,178.96,6.61,187.19,12);
+       block(x,d+8,1.94,16,166.14,166.75,trim);
+       for(let i=0;i<12;i++)block(x,d+i*1.29,.34,.34,166.72,168.37,chalk);
+       block(x,d+8,.57,16,168.31,168.64,sand);
+     }
+   }
+ }
+ // The monastery steps back up the bank, behind the foot path. Deep
+ // arcades keep the cloister in shade while the high tiled roof catches light.
+ at(16334,-95);
+ for(let j=0;j<3;j++){
+   const d=-j*31,y=212+j*6;
+   block(0,d,20,30,177,y,base,stone,true,true);
+   hall(-3,d,13,29,y,y+8.2,[.664,.551,.38],[.308,.123,.058]);
+   for(let i=0;i<6;i++){
+     const v=d-15+i*6;
+     block(9,v,.85,.87,y,y+7.9,trim,stone,true);
+     if(i<5)arch(9,v+3,5.28,.87,y+4.12,2.86,y+7.9,8);
+   }
+   block(6.71,d,6.52,31,y+7.88,y+8.39,[.296,.118,.055],ROOF+24);
  }
  // First well and the drowned quarter. The ring of homes follows the
  // double bend in the real survey, with paving continuing underwater.

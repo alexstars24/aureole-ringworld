@@ -1,0 +1,72 @@
+// Stereo field recordings of the live synthesiser in controlled conditions.
+// Render the same inputs with and without the mix bus. No microphone, scene
+// capture or network; all suspends are scheduled before the offline render.
+import { chromium } from 'playwright-core';
+import { build } from 'vite';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { homes } from '../src/ring/homes.ts';
+const out=process.argv[2]||'captures/audio';mkdirSync(out,{recursive:true});
+const v=await build({configFile:false,logLevel:'error',build:{write:false,lib:{entry:'src/audio/valleys.ts',name:'AudioTest',formats:['iife']}}});
+const b=await chromium.launch({channel:'chrome',headless:true});
+const rate=44100, sceneTime=10;
+try{
+  const p=await b.newPage();await p.addScriptTag({content:v[0].output[0].code});
+  const raw=await p.evaluate(async({rate,sceneTime,home})=>{
+    const scenes=[['port',0,1500,-432,4.1,'ground'],['fire',0,home.s-1.5,home.z,27.18,'ground'],
+      ['forest',2,7740,-307,140,'ground'],['gallery',5,16361,-30,150,'ground'],
+      ['lake',4,13503,-333,254.8,'swim'],['under',4,13503,-333,252,'swim'],['music',5,16361,-30,150,'ground'],['muted',0,1500,-432,4.1,'ground']];
+    const tracks=[];
+    for(const [name,area,s,z,h,mode] of scenes){
+      let seed=6241;Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+      const music=name==='music', duration=music?24:sceneTime;
+      const c=new OfflineAudioContext(2,rate*duration,rate);
+      const game=AudioTest.soundscape(c,()=>({ground:h,canopy:name==='forest'?.86:0,paved:false}));
+      const pose={s,z,h,mode,speed:0,groundS:0,groundZ:0,submerged:name==='under'?2:0,vh:0};
+      if(music){
+        // Isolate the complete original air for the camera study. Use the
+        // same note scheduling as the game, without the waterfall bed.
+        game.mix(false,.82,.65);
+        let time=.18;
+        for(let bar=0;bar<8;bar++)time=game.barAt(time,bar,area,'water');
+      }else{
+        const adjust=t=>{
+          pose.speed=t<3.3&&mode==='ground'?3.55:0;
+          game.update(pose,-1.47+t*.19,area,.92,false,name==='muted'?0:.82,0,undefined,t,true);
+        };
+        adjust(0);
+        for(let n=1;n<duration*10;n++)c.suspend(n*.1).then(()=>{adjust(n*.1);return c.resume();});
+      }
+      const track=await c.startRendering(),l=track.getChannelData(0),r=track.getChannelData(1);
+      let max=0,energy=0,lr=0,hi=0,lo=0,m=0,prev=0;
+      const pcm=new Int16Array(l.length*2);
+      for(let i=0;i<l.length;i++){
+        const x=(l[i]+r[i])*.5;
+        if(!Number.isFinite(x))throw Error(`invalid sample in ${name}`);
+        if(i>rate){
+          max=Math.max(max,Math.abs(l[i]),Math.abs(r[i]));energy+=x*x;lr+=(l[i]-r[i])**2;
+          hi+=(x-prev)**2;m+=(x-m)*(1-Math.exp(-2*Math.PI*150/rate));lo+=m*m;
+        }
+        prev=x;
+        const k=32766*Math.min(1,i/3000,(l.length-i)/13000);
+        pcm[2*i]=k*l[i];pcm[2*i+1]=k*r[i];
+      }
+      const bytes=new Uint8Array(pcm.buffer);let str='';
+      for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192));
+      tracks.push({name,peak:+max.toFixed(4),dB:+(10*Math.log10(Math.max(1e-16,energy/(rate*(duration-1))))).toFixed(2),
+        diff:+(lr/(energy||1)).toFixed(4),low:+(lo/(energy||1)).toFixed(4),high:+(hi/(energy||1)).toFixed(5),raw:btoa(str)});
+    }
+    return tracks;
+  },{rate,sceneTime,home:homes[0]});
+  console.table(raw.map(({raw,...row})=>row));
+  function wav(tracks,file){
+  const track=Buffer.concat(tracks.map(q=>Buffer.from(q.raw,'base64'))),hdr=Buffer.alloc(44);
+  hdr.write('RIFF');hdr.writeUInt32LE(track.length+36,4);hdr.write('WAVEfmt ',8);hdr.writeUInt32LE(16,16);
+  hdr.writeUInt16LE(1,20);hdr.writeUInt16LE(2,22);hdr.writeUInt32LE(rate,24);hdr.writeUInt32LE(rate*4,28);
+  hdr.writeUInt16LE(4,32);hdr.writeUInt16LE(16,34);hdr.write('data',36);hdr.writeUInt32LE(track.length,40);
+  writeFileSync(`${out}/${file}.wav`,Buffer.concat([hdr,track]));
+  }
+  wav(raw.slice(0,6),'Field-sound'); wav([raw[6]],'Across-the-water');
+  for(const q of raw.slice(0,-1))assert(q.peak<.9&&q.dB> -68&&q.low<.6,JSON.stringify([q.name,q.peak,q.dB,q.low]));
+  assert(raw[3].dB>raw[2].dB);assert(raw[5].high<raw[4].high&&raw[5].dB<raw[4].dB-4);assert.equal(raw[7].peak,0);
+}finally{await b.close();}

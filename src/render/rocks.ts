@@ -107,6 +107,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
         const depth = wl - h;
         if (depth > 12) continue; // silt dominates beyond the littoral shelf
         const sl = slopeAt(s, z), R = regionAt(s);
+        if (sl > 1.27) continue; // loose scree cannot sit on a sheer wall
         const flow = world.flow[Math.min(NZ - 1, Math.floor((z + HW) / DX)) * NX + Math.floor(s / DX) % NX] / 12;
         // where stones lie: broken steep ground, the foot of cliffs (scree), stream banks, and
         // a thin scatter in clusters elsewhere
@@ -128,6 +129,23 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
         const wet = Math.min(1, Math.max(0, (flow - 4) / 6)) * 0.5 + forest(s, z) * 0.6 + (R.index === 2 || R.index === 7 ? 0.3 : 0);
         K.inst2[o] = r4 * 40; K.inst2[o + 1] = (depth > -.2 ? .41 : .6) + 0.5 * ((h3 >>> 16) & 0xFF) / 255; K.inst2[o + 2] = Math.min(1, Math.max(R.arid * 1.2 - 0.2, R.terrace)); K.inst2[o + 3] = Math.min(1, wet) * (1 - R.arid);
         K.n++;
+      }
+      // Blocks torn from the two lips of the plunge pool. Run the toe out
+      // into the lake in fans; keep both walks and the centre channel clear.
+      if(Math.abs(camS-16400)<340&&Math.abs(camZ)<387){
+        const rand=mulberry(3523);
+        for(const side of [-1,1])for(let i=0;i<9;i++){
+          const u=16376+i*7+rand()*4,v=side*(side<0?62:58)+side*rand()*8;
+          for(let j=0;j<17;j++){
+            const s=u+(rand()-.5)*11,z=v+(rand()-.5)*14,size=(j<3?3.8:.39)*(.44+rand()*1.03);
+            const h=sampleField(H,s,z),sl=slopeAt(s,z),q=kinds[j%3];
+            const yaw=rand()*6,moss=rand()*.68;
+            if(sl>.82||q.n>=MAXR||Math.hypot(s-camS,z-camZ)>Math.min(220,size*78+71)+40)continue;
+            const o=q.n++*4;
+            q.inst.set([s,z,h+detailAt(s,z)-size*(.14+.48*sl),size],o);
+            q.inst2.set([yaw,j<3?1.01:.75,.045,moss],o);
+          }
+        }
       }
       for (const k of kinds) {
         k.a1.needsUpdate = true; k.a2.needsUpdate = true;

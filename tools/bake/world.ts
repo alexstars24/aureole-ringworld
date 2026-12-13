@@ -2,6 +2,7 @@
 // Keep all flat water bodies exactly level. Reserve reliable walking grades for the
 // public road and level living space without chopping the mountain into disks.
 import fs from 'node:fs';
+import { escarpments, terraces } from './relief.ts';
 import zlib from 'node:zlib';
 import { NX,NZ,DX,HW,CIRC,H_MIN,H_SCALE } from '../../src/ring/const.ts';
 import { regionAt } from '../../src/ring/regions.ts';
@@ -104,6 +105,7 @@ for(let x=0;x<NX;x++) {
   }
   roads[x]=Math.max(v.level+3,H[idx(x,Math.round((v.road+HW)/DX-.5))]);
 }
+escarpments(H,rivers);
 // Even out the road bed in longitude. Use the same profile on both sides of the seam.
 const grade=roads.slice();
 for(let x=0;x<NX;x++) {
@@ -146,12 +148,16 @@ for(let x=0;x<NX;x++) {
       const d=Math.abs(z), grade=149.85+.36*Math.max(0,d-71)-.0011*Math.max(0,d-135)**2-(z>0?.13:0)*Math.max(0,d-124);
       h=mix(h,grade,(1-ss(5.8,13,Math.abs(s-16361)))*(1-ss(204,258,d))*ss(60,67,d));
     }
+    // Keep the high river inside the headrace. It formerly filled the
+    // walking cut with two vertical strips of water beyond the spillways.
+    if(s>=16346 && s<16352 && Math.abs(z)>63 && Math.abs(z)<132)h=Math.max(h,200.74);
     H[i]=h;
     if(h<v.level-.025 && (Math.abs(z-v.centre)<v.width*1.4+16 || (s>12500&&s<12996&&Math.abs(z)<198))) W[i]=v.level;
     if(s>=16352 && s<16368 && Math.abs(z)<235)W[i]=-100;
     if(s>=16368 && s<16386 && Math.abs(z)<68)W[i]=146;
   }
 }
+terraces(H,W,rivers);
 // Cut the towpath *after* grading the towns. A forward/backward slope limit
 // stops the town pads forming artificial cliffs on the approaches. Two trips
 // through each direction carry any cut over the wrapped end of the strip.

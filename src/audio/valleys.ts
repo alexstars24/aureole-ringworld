@@ -1,8 +1,10 @@
-// Original score: the same eight-bar air is played in two metres. Resonators and
+// Original score: three eight-bar airs, arranged by place and light. Resonators and
 // envelopes are generated locally. Schedule a bar ahead against the audio clock.
 import { valley, gap, offset } from '../ring/country.ts';
 import { workday } from '../ring/workday.ts';
 import { seats } from '../ring/country.ts';
+import { homes } from '../ring/homes.ts';
+import { acoustics, resonances, type GroundProbe } from './landscape.ts';
 import type { createPlayer } from '../game/player.ts';
 const tune=[ [69,2,72,1,74,3],[76,1,77,2,76,1,72,2],[74,2,69,2,67,2],[65,3,64,1,62,2],
  [62,1,65,1,69,1,72,2,74,1],[79,3,77,1,76,2],[72,1,74,2,69,1,67,2],[65,2,64,1,62,3] ];
@@ -10,12 +12,19 @@ const tune=[ [69,2,72,1,74,3],[76,1,77,2,76,1,72,2],[74,2,69,2,67,2],[65,3,64,1,
 // pickup; the two trade the rising fourth, then leave the last beat bare.
 const reply=[[0,1,65,1,69,2,72,2],[74,3,72,1,69,2],[67,2,70,1,74,2,72,1],[69,4,0,2],
  [0,1,72,1,74,1,77,2,76,1],[74,2,69,1,67,2,65,1],[64,2,67,1,69,2,64,1],[62,5,0,1]];
+// Across the water. A descending four-note call floats above a held fifth;
+// the answer arrives on the other bank an eighth note before the downbeat.
+const stillWater=[
+  [50,57,65,76,74,0], [46,53,62,72,69,65], [48,55,64,67,69,72], [43,50,62,70,0,0],
+  [46,53,62,77,76,74], [41,48,60,72,69,0], [45,52,62,64,67,64], [50,57,65,62,0,0],
+];
 const roots=[53,50,43,46,53,43,45,50];
 const bass=[50,53,43,46,50,48,45,50],f=(m:number)=>440*2**((m-69)/12);
 type State=ReturnType<typeof createPlayer>['st'];
-export function soundscape(c:BaseAudioContext){
+export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
+ const immersion=c.createGain();
  const master=c.createGain(),bed=c.createGain(),score=c.createGain(),tone=c.createBiquadFilter(),limiter=c.createDynamicsCompressor();
- bed.connect(tone);tone.type='lowpass';tone.Q.value=.4;tone.frequency.value=16000;tone.connect(master);score.connect(master);
+ bed.connect(tone);tone.type='lowpass';tone.Q.value=.4;tone.frequency.value=16000;tone.connect(immersion).connect(master);score.connect(master);
  master.gain.value=.66;master.connect(limiter).connect(c.destination);limiter.threshold.value=-14;limiter.ratio.value=3.5;
  // Early reflections are much shorter than the hall tail. The wet level
  // follows the listener rather than individual footsteps, so a vaulted road
@@ -30,10 +39,13 @@ export function soundscape(c:BaseAudioContext){
  verb.buffer=ir;const reflected=c.createGain();reflected.gain.value=.18;verb.connect(reflected).connect(master);
  const send=c.createGain();send.gain.value=.52;score.connect(send).connect(verb);
  function noiseLayer(hz:number,q:number){
-   const src=c.createBufferSource(),bp=c.createBiquadFilter(),g=c.createGain(),pan=c.createStereoPanner();src.buffer=buffer;src.loop=true;
+   const src=c.createBufferSource(),bp=c.createBiquadFilter(),g=c.createGain(),pan=c.createStereoPanner();src.buffer=buffer;src.loop=true;src.playbackRate.value=.85+.3*Math.random();
    bp.type='bandpass';bp.frequency.value=hz;bp.Q.value=q;g.gain.value=0;src.connect(bp).connect(g).connect(pan).connect(bed);src.start(0,Math.random()*3);
    return (v:number,p:number,t:number)=>{g.gain.setTargetAtTime(v,t,.39);pan.pan.setTargetAtTime(Math.max(-1,Math.min(1,p)),t,.24);};
  }
+ const ring=resonances(c,bed);
+ const leaves=noiseLayer(3320,1.06),branches=noiseLayer(764,1.77),fire=noiseLayer(546,1.3),surf=noiseLayer(636,.63),thunder=noiseLayer(216,1.22);
+ let nextSpark=0,nextRustle=0,nextBell=5;
  const wind=noiseLayer(386,.83),rush=noiseLayer(1060,.82),river=noiseLayer(2580,.57),cloth=noiseLayer(684,2.02);
  function tick(hz:number,loud:number,duration:number,q=1,delay=0,direction=0){
    const t=c.currentTime+.01+delay,src=c.createBufferSource(),bp=c.createBiquadFilter(),env=c.createGain();
@@ -70,8 +82,8 @@ export function soundscape(c:BaseAudioContext){
    const a=offset(s-at.s),b=z-at.z;
    return (b*Math.cos(yaw)-a*Math.sin(yaw))/(Math.hypot(a,b)||1);
  };
- let answering=false,phrase=0;
- function play(area:number,answer=false){begin=area;answering=answer;bar=0;beat=c.currentTime+.18;}
+ let answering:boolean|'water'=false,phrase=0;
+ function play(area:number,answer:boolean|'water'=false){begin=area;answering=answer;bar=0;beat=c.currentTime+.18;}
  function cue(tag:string){
    if(tag==='wing'){tick(680,.46,.66);tick(2260,.19,.34,.88,.1);}
    if(tag==='water')tick(1136,.65,.84,.55);
@@ -83,7 +95,23 @@ export function soundscape(c:BaseAudioContext){
    if(tag==='dawn'){note(74,c.currentTime,1.9,.034,'bell',.38);note(72,c.currentTime+.51,1.5,.034,'bell',-.34);}
    if(tag==='paper'){tick(2860,.094,.24,.66);tick(1680,.127,.27,.66,.081);}
  }
- function barAt(at:number,index:number,area:number,answer=false){
+ function barAt(at:number,index:number,area:number,answer:boolean|'water'=false){
+    if(answer==='water'){
+      const [bass,fifth,middle,call,reply,tail]=stillWater[index],beat=area===5?.424:area===7?.477:.456;
+      const low=area===2||area===3||area===4;
+      note(bass,at,beat*6.36,.053,'bow',-.35);
+      note(fifth,at+.085,beat*5.84,.031,'bow',.22);
+      note(middle,at+beat*.4,beat*4.2,.032,'reed',-.12);
+      for(const [i,pitch] of [[0,bass+12],[1.5,fifth+12],[2,middle],[4.5,bass+24]]){
+        if(i>2&&(index===3||index===7))break;
+        note(pitch,at+beat*i,beat*2.36,.047-i*.005,'harp',-.56+i*.15);
+      }
+      note(call,at+beat*.52,beat*(reply?2.48:4.7),.061,low?'bow':'reed',.22);
+      if(reply)note(reply,at+beat*3,beat*(tail?1.9:2.7),.055,'bow',.07);
+      if(tail)note(tail,at+beat*5.5,beat*1.38,.049,'harp',-.43);
+      if(index>3&&index<7)note(call-12,at+beat*.57,beat*3.18,.035,'bow',-.26);
+      return at+beat*6;
+    }
     if(answer){
       const beat=[.482,.37,.512,.431,.353,.46,.408,.5][area],base=roots[index],line=reply[index];
       const echo=(area===2||area===6||index>3);
@@ -140,15 +168,55 @@ export function soundscape(c:BaseAudioContext){
    const falls=distance(16356,0,Math.max(150,Math.min(st.h,200)));
    const wheel=distance(4467,-19,20),spring=distance(14480,-76,260);
    const pan=Math.cos(yaw)*Math.sign(v.centre-st.z)*.75;
-   const fallsPan=orient(16368,0,yaw,st),vault=Math.abs(st.s-12800)<24&&Math.abs(st.z)<228&&Math.abs(st.h-272)<8;
+   const fallsPan=orient(16368,0,yaw,st),env=acoustics(st,area,probe);
+   const {room:inRoom,vault,gallery,surface,canopy}=env;
    const town=seats[area],shop=distance(town.s+9.4,town.z-4,town.h+1),workPan=orient(town.s+9.4,town.z-4,yaw,st);
-   const inRoom=distance(town.s,town.z-17,town.h)<5;
-   const str=1/(1+(shop/12)**2);
+   const outside=inRoom?.19:gallery?.65:1;
+   const str=outside/(1+(shop/12)**2);
    const {strike,paddle}=workday(clock);
-   const slate=vault||inRoom||falls<65;
-   echoGain.gain.setTargetAtTime(vault?.32:falls<60?.16:inRoom?.12:.009,now,.22);
-   reflected.gain.setTargetAtTime(slate?.27:.147,now,.47);
-   const message=falls<110?'Water thunders through the seven arches':spring<28?'Water pulses beneath the stone':wheel<26?'The wheel dips into the millrace':shop<21&&working?'A mallet strikes the workbench':vault&&st.mode==='ground'&&st.speed>.65?'Footsteps echo inside the bridge':d<13&&!swim?'Water close by':'';
+   const stoneHall=vault||gallery,under=st.submerged>.32;
+   echo.delayTime.setTargetAtTime(inRoom?.029:gallery?.077:vault?.149:.224,now,.12);
+   echoGain.gain.setTargetAtTime(under?.004:stoneHall?.28:falls<60?.16:inRoom?.074:.02,now,.22);
+   reflected.gain.setTargetAtTime(under?.065:stoneHall?.266:inRoom?.089:.144,now,.47);
+   const air=(.71+.24*sin(clock*.71)+.14*sin(clock*1.91+area));
+   const shelter=1-.56*canopy, high=Math.min(1,env.height/90);
+   const shore=outside/(1+(d/15)**2), hearth=homes[area];
+   const firePan=orient(hearth.s-3.51,hearth.z-3.22,yaw,st);
+   const heat=env.domestic?1/(1+(distance(hearth.s-3.51,hearth.z-3.22,town.h+.5)/3.9)**2):0;
+   leaves(air*outside*canopy*.062,.68*sin(clock*.33),now);
+   branches(air*outside*canopy*.071,-.61*sin(clock*.37+.34),now);
+   surf((.051+.029*sin(clock*1.32))*shore,pan,now);
+   fire(heat*(.102+.036*sin(clock*5.7)),firePan,now);
+   const bell=distance(1517,-619,43), bellPan=orient(1517,-619,yaw,st);
+   if(bell<314&&now>nextBell&&working&&!under){
+     const strength=.073*outside/(1+(bell/89)**1.65);
+     ring(now+.01,293.67,6.8,strength,bellPan,true);
+     ring(now+1.72,220,7.2,strength*.83,bellPan,true);
+     nextBell=now+78;caption?.('Two bells over the water');
+   }
+   if(now>nextSpark&&heat>0){
+     nextSpark=now+.089+Math.random()**2*.61;
+     const flicker=.028+Math.random()*.139;
+     tick(670+Math.random()*1160,flicker*heat,.034+Math.random()*.101,1.55,0,firePan);
+     if(flicker>.14)tick(3430,.083*heat,.049,.97,.046,firePan);
+   }
+   // Lap, then the draw of stones on the ebb. The canopy and open uplands
+   // have quieter, widely spaced transients, never a bird glued to the ear.
+   if(now>nextRustle&&!inRoom&&!swim&&!flying){
+     nextRustle=now+1.24+Math.random()*3.8;
+     const side=(Math.random()-.5)*1.75;
+     if(shore>.19){
+       tick(960,.118*shore,1.28,.76,0,pan);tick(2634,.059*shore,.89,1.02,.43,pan);
+       if(area===0||area===7)ring(now+.27,208+Math.random()*47,.76,.017*shore,side);
+     }else if(canopy>.12){
+       for(let i=0;i<6;i++)tick(1590+Math.random()*1960,.062*canopy,.32,1.4,i*.093,side*(1-.121*i));
+       if(canopy>.52)ring(now+.31,518,.32,.005,side);
+     }else if(day<.44&&area!==3&&env.height<4){
+       const hz=3435+Math.random()*630;
+       for(let i=0;i<4;i++)tick(hz,.047,.135,32,i*.154,side);
+     }
+   }
+   const message=env.domestic?'A fire crackles on the hearth':falls<110?'Water thunders through the seven arches':spring<28?'Water pulses beneath the stone':wheel<26?'The wheel dips into the millrace':shop<21&&working?'A mallet strikes the workbench':vault&&st.mode==='ground'&&st.speed>.65?'Footsteps echo inside the bridge':d<13&&!swim?'Water close by':'';
    if(message!==announced){announced=message;if(message)caption?.(message);}
    if(working&&shop<66&&previousHit>=0&&strike!==previousHit){
      const pitch=[431,321,616,336,572,493,936,316][area],j=(strike+2)%3;
@@ -161,19 +229,34 @@ export function soundscape(c:BaseAudioContext){
      tick(1290,.31*level,.85,.63,.055,wood);tick(2980,.12*level,.59,1.1,.21,wood);
    }
    previousHit=strike;previousPaddle=paddle;
-   wind((.071+.015*Math.sin(now*.64)+(flying?.16:.0))*(.69+.31*day),.18*sin(now*.18),now);
-   rush((flying?.039+Math.max(0,-st.vh)*.006:0)+.19/(1+(falls/72)**2),fallsPan,now);
+   wind((.068*air*shelter+.025*high+(flying?.115:0))*(.69+.31*day)*outside,.18*sin(now*.18),now);
+   const violence=1/(1+(falls/62)**2),sink=under?.29:1;
+   rush((flying?.039+Math.max(0,-st.vh)*.006:0)+.18*violence*outside,fallsPan,now);
+   thunder(.17*violence*outside*(.9+.1*sin(clock*1.61)),fallsPan*.47,now);
    const rising=(.12+.092*Math.cos(clock*2.41))/(1+(spring/12)**2);
-   river(.082/(1+d/21)+.125/(1+(falls/47)**2)+rising,spring<38?orient(14480,-76,yaw,st):falls<90?fallsPan:pan,now);cloth(flying?.058+.024*Math.sin(6*now):0,-.24,now);
-   tone.frequency.setTargetAtTime(st.submerged>.32?580:15000,now,.09);
+   river((.061/(1+d/21)+.104*violence+rising)*outside,spring<38?orient(14480,-76,yaw,st):falls<90?fallsPan:pan,now);
+   cloth(flying?.058+.024*Math.sin(6*now):0,-.24,now);
+   tone.frequency.setTargetAtTime(under?540:inRoom?7960:15900,now,.09);
+   immersion.gain.setTargetAtTime(sink,now,.1);
    if((st.mode==='ground'||swim||st.mode==='climb')&&st.speed>.65&&now>lastStep){
      const step=swim?.48:Math.min(.67,(1.23+Math.min(5,st.speed)*.335)/(2*st.speed));lastStep=now+step;side*=-1;
-     const timber=!swim&&(inRoom||Math.abs(st.s-4500)<3&&Math.abs(st.z)<53||Math.abs(st.s-22500)<24&&Math.abs(st.z+111)<52);
-     if(timber)tick(182+side*16,.13,.38,4.1,.012,side*.1);
-     tick((swim?894:timber?335:slate?482:248)*(1+Math.random()*.096),swim?.162:.227,swim?.48:.214,timber?2.2:.88,0,side*.09);
-     tick(swim?2390:slate?1740:1024,slate?.081:.049,.15,1,.028,side*.16);
+     const gain=Math.min(1.12,.46+st.speed*.135), shoe=side*.13;
+     // Heel, sole, toe. Contact sounds belong to the surface underfoot.
+     const [body,attack,scuff,level]={wood:[336,.189,1024,.052],wool:[247,.113,689,.02],stone:[489,.233,2136,.101],
+       grass:[223,.168,1656,.061],snow:[377,.121,2195,.073],needles:[348,.154,1833,.074],water:[894,.163,2360,.097]}[surface];
+     tick(body*(.96+Math.random()*.096),attack*gain,swim?.48:.193,surface==='wood'?2.2:.92,0,shoe);
+     tick(scuff*(.94+.12*Math.random()),level*gain,swim?.43:.19,1,.039,shoe*1.28);
+     if(surface==='wood')ring(now+.027,173+side*9,.265,.027*gain,shoe);
+     if(surface==='stone')tick(1109,.094*gain,.079,2,.061,shoe);
+     if(surface==='needles'||surface==='snow'||surface==='grass'){
+       for(let i=0;i<3;i++)tick(1200+Math.random()*2000,level*gain*(i===0?.7:.38),.088,1.6,.044+i*.019,shoe);
+     }
    }
-   if(begin<0&&now>nextPhrase)play(area,(phrase++%2===1)!==(area===2||area===3||area===6));
+   if(begin<0&&now>nextPhrase){
+     const order=phrase++%3;
+     const waterside=day<.35||area===5||area===7||d<19&&area!==0;
+     play(area,order===(waterside?0:2)?'water':(order===(waterside?2:1))!==(area===2||area===3||area===6));
+   }
    while(begin>=0&&beat<now+.66){
      beat=barAt(Math.max(beat,now+.02),bar++,begin,answering);
      if(bar>=8){begin=-1;nextPhrase=beat+29+Math.random()*47;}

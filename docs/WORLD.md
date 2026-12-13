@@ -67,6 +67,12 @@ The reservoir remains full. The high end of the main street survives above water
 
 **The birds that never land.** Boatmen tell of one white flock that has followed the morning all the way around the world since the first voyage. Small colonies feed above the reeds, the lakes and the open saddles. The light reaches their ledges in succession. From far away one rising flock seems to take up the path of the last. Close to a ledge, the traveller can watch birds fold their wings among their young while a second flock rises beyond the pass. The sound and motion follow local light whether or not the player is watching. A person may simply sit there.
 
+### An invitation over the door
+
+The two pale leaves on an ochre board mark a house where a stranger may consult the local books. Some households put out a green board with a pale diamond. It offers the use of the hearth. The guesthouse at Bellhaven names the bell keeper as a host. Beside her fire a loose page explains why one cracked bell stayed in use. Two bells call the boats. The third is so unmistakable that the keeper saved it for a fire.
+
+The public ledger and the paper left at home often count different things. At Barleyford, mill rent stops when the wheel stops. Bread still goes out. Only the kitchen account says who advanced the flour. At Cedarholt a numbered roof beam is one of the bridgewrights’ spares. At Highfold a row of uneven stitches preserves the work of a child too young to appear in a list of weavers. The other open doors belong to a lock keeper, a binder, a stone dresser and a reed worker. The eight pages can be read on their own. A second source adds a note in Maren’s hand regardless of which she finds first.
+
 ### A road kept by its users
 
 At each of eleven shelters the same blue standard offers a dry seat to anyone on the road. Local hands replace the boards. A miller, a shepherd and a boatman have very different ideas of what is worth copying from the piece of wood that came before. Official decisions survive beside children's boasts, family instructions and complaints about passengers. The inlay above the seat is the sign a traveller can see from outside.
@@ -138,6 +144,8 @@ In Chinese conversation, use English（中文） every time a lore term appears,
 For the design discussion, distinguish the game **Ringworld（环世界）** from the novel ***Ringworld*（环形世界）**. Reference terms: rim walls（边墙）, shadow squares（遮光板）. The powered reel（电动卷索器） belongs to a retired proposal.
 
 **Current game.** Maren（玛伦） is the surveyor who arrives centuries late. Elin（埃琳） is her friend and fellow surveyor. Linden（椴树镇） is the partly submerged first settlement. The Kingdom of the Two Valleys（双谷王国） grew out of the reservoir compact. Its inhabited settlements in circuit order are Bellhaven（钟湾镇）, Barleyford（麦渡村）, Cedarholt（杉林村）, Highfold（高牧村）, Crownbridge（冠桥王城）, Seven Wells（七泉修院）, Stonequay（石埠镇） and Reedwick（苇汀村）. Water rises from the first to the fifth through buried pumps and flows back on the surface through both valleys. The roadside shelters are Tern Reach（燕鸥湾）, Two Stones（双石亭）, The Barley Mile（麦里亭）, Red Moss（红苔亭）, Ram’s Saddle（羊鞍岭）, The West Approach（西引道）, Water’s End（水尽亭）, Last Light（暮光亭）, The Weir（堰口亭）, The Deep Steps（深阶亭） and The Reed Watch（望苇亭）.
+
+The third air is *Across the Water*（隔水相望）. The Linden Guesthouse（椴树客舍） is in Bellhaven（钟湾镇）.
 
 Geographic references from the previous map: Harbour Coast（港湾海岸）, River Farmland（河谷农田）, Old Forest（古林）, Highlands（高地）, Red Canyon（赤峡）, Lake District（湖区）, Machine Quarter（机械区） and Wetland（湿地）. In Draft 02 the white tide（白潮） is a proposed folk name for the migration.
 
