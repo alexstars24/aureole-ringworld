@@ -1,4 +1,5 @@
 import { gap, seats, upperBend } from '../ring/country.ts';
+import { shelters } from '../ring/wayside.ts';
 import type { Place } from '../ring/places.ts';
 export type Point={s:number;z:number};
 export type Pin=Point&{name:string};
@@ -31,6 +32,18 @@ const accounts=[
  ['Ruan · Stonecutter','“A century to quarry the bridge? Could be. All I know is that the men who set the last stone could walk home on it. The rest had to take the long road.”'],
  ['Ida · Ferrier','“At first light you can see the next colony lift before the last one settles. The children here know every nest.”']
 ];
+// Residents can answer evidence brought back from a walk. The journal only
+// preserves the answer once spoken, even if the evidence predates the meeting.
+const replies:Record<string,{when:string[];answer:string}>={
+ talk0:{when:['bound'],answer:'“A child looking at your drawing asked me how the water got into the well before we made the lake. I took her outside and showed her ours. She came straight back in to find it on the other sheet.”'},
+ talk1:{when:['mill'],answer:'“Hear the boards? I never thought I’d be glad of the sound of boots on timber. We’re across in a minute now.”'},
+ talk2:{when:['way3','grove'],answer:'“The younger brother kept bees. A bare slope in summer would have cooked the wax right out of his hives. He had good reason to watch those saplings.”'},
+ talk3:{when:['way4'],answer:'“They made us pay for the dog, did they? My grandmother said that if a dog had paid his share he’d earned a bowl of stew. That put an end to it.”'},
+ talk4:{when:['way5','hinge'],answer:'“The grocer’s family used to keep that gate. They started selling bread through the bars to people waiting to cross. Bread paid better than the toll ever did.”'},
+ talk5:{when:['deed','names'],answer:'“Wren, Ash, Tam … Please write them in your own hand. Someone ought to be able to tell when those names were put back.”'},
+ talk6:{when:['way9'],answer:'“You know the little seats on the back of a quarry sledge? We still call them the nursery. I thought it was a joke at the expense of the apprentices.”'},
+ talk7:{when:['way0','way10'],answer:'“The boy wanted me to tie a fresh thread on the bird. I told him to learn her call. She won’t let you come near her now she’s well.”'}
+};
 export const placeLeads:Record<string,string[]>={roll:['house0','wing'],house0:['well','bend','house5','ballad'],house2:['grove'],house3:['gallery','pass'],house4:['well','deed','locks'],house5:['well','bend','deed','measure'],house6:['haul'],house7:['mews'],deed:['names'],talk1:['mill'],talk2:['grove'],talk3:['pass'],talk4:['hinge'],talk5:['deed'],talk6:['haul'],talk7:['mews'],well:['bend','house5','queen'],bend:['well','house5'],pass:['hinge'],haul:['bend'],grove:['beam'],queen:['house4'],ballad:['names'],locks:['measure'],measure:['locks']};
 const relics:Record<string,[string,string,string]>={
  roll:['Read the landing roll','One name missing','Elin, surveyor. Arrived.\nMaren, surveyor. Missing on descent.\n\nThe bronze is worn smooth where fingers have followed the lines. My capsule missed the landing and circled the ring for centuries. Today the old cradle finally caught it.'],
@@ -49,8 +62,14 @@ export function fieldStops(places:Place[],ground:(s:number,z:number)=>number){
    stops.push({id,s,z,r,h,name,verb,story:{by,title,body},leads:placeLeads[id]});
  }
  for(const p of places){
-   const [verb,title,text]=relics[p.id]??['Rest until morning',p.name,'The blue pennant marks a shelter on the common road. You can take the next leg of the journey in daylight.'];
-   add(p.id,p.s,p.z,p.id==='well'?9:p.kind==='rest'?6:5.6,p.name,verb,p.name,title,text,p.h);
+   if(p.kind==='rest'){
+     const note=shelters[p.id];
+     stops.push({id:p.id,s:p.s,z:p.z,h:p.h,r:6,name:p.name,verb:'Read the shelter board',
+       story:{by:p.name,title:note.title,body:note.text},leads:note.leads});
+   }else if(relics[p.id]){
+     const [verb,title,text]=relics[p.id];
+     add(p.id,p.s,p.z,p.id==='well'?9:5.6,p.name,verb,p.name,title,text,p.h);
+   }
  }
  seats.forEach((t,i)=>{
    const [title,heading,body]=papers[i];
@@ -93,13 +112,34 @@ export function nearest(stops:Stop[],pose:Pose,book:RecordBook){
 }
 export function visit(book:RecordBook,p:Stop):Reading {
  const mark=(id:string)=>{if(!has(book,id))book.ink.push(id);};
- mark(p.id);
+ const first=!has(book,p.id);mark(p.id);
  for(const id of p.leads??[])if(!book.heard.includes(id))book.heard.push(id);
- if(p.id==='house5'||p.id==='bend'||p.id==='well'||(p.id==='house0'&&matched(book)&&!traced(book)))return {...p.story,plate:has(book,'house5')?'linden':undefined,aside:matched(book)?'The well and the turn are 82 metres apart. Use the tracing in your journal.':'Mark the well and the turn of Upper Street in either order.'};
- if(p.id==='house0'&&traced(book)){
-   mark('bound');return {plate:'pair',by:'Bellhaven   /   The two shores',title:'A drawing in two hands',body:'My ink is darker than yours. The well is under four metres of water now, and a hundred homes have grown up along the edge of your page.\n\nI have put the two sheets together, Elin. There was room for the town.',aside:households(book)?'Six more names fit along the lower margin.':'The paired chart hangs in the guesthouse. The margins remain open.'};
+ if(p.id==='house5'||p.id==='bend'||p.id==='well'||(p.id==='house0'&&matched(book)&&!traced(book))){
+   const aside=has(book,'bound')?'The two sheets hang together at the guesthouse in Bellhaven.':
+     traced(book)?'The shoreline is traced. There is room for both sheets in the guesthouse.':
+     matched(book)?'The well and the turn are 82 metres apart. Use the tracing in your journal.':
+     has(book,'well')&&has(book,'bend')?'Both marks are fixed. Look for the original drawing at Seven Wells.':
+     'Mark the well and the turn of Upper Street in either order.';
+   return {...p.story,plate:has(book,'house5')?'linden':undefined,aside};
  }
- if(p.id==='talk1'&&has(book,'mill'))return {...p.story,body:'“Hear the boards? I never thought I’d be glad of the sound of boots on timber. We’re across in a minute now.”'};
+ if(p.id==='house0'&&traced(book)){
+   mark('bound');return {plate:'pair',by:'Bellhaven   /   The two shores',title:'A drawing in two hands',body:'My ink is darker than yours. The well is under four metres of water now, and a hundred homes have grown up along the edge of your page.\n\nI have put the two sheets together, Elin. There was room for the town.',aside:households(book)?'Six more names fit in the margins.':'The paired chart hangs in the guesthouse. The margins remain open.'};
+ }
+ const reply=replies[p.id];
+ if(reply&&reply.when.every(id=>has(book,id))){
+   mark('reply:'+p.id);
+   return first?recollection(book,p):{...p.story,body:reply.answer};
+ }
+ return p.story;
+}
+export function recollection(book:RecordBook,p:Stop):Reading {
+ const reply=replies[p.id];
+ if(reply&&has(book,'reply:'+p.id)){
+   // Arriving by the far bank can put the crossing down before Nell has
+   // ever met Maren. In that order she never asked for it to be lowered.
+   if(p.id==='talk1'&&book.ink.indexOf('mill')<book.ink.indexOf(p.id))return {...p.story,body:reply.answer};
+   return {...p.story,aside:reply.answer};
+ }
  return p.story;
 }
 export function objective(b:RecordBook){
@@ -112,6 +152,15 @@ export function objective(b:RecordBook){
 // Neither half of a local account is primary. Finding the other one changes
 // how both can be read, without forcing a player through them in quest order.
 const echoes:[string,string,string,string][]=[
+ ['way0','way10','The length of a world','The child at Tern Reach expected the bird to travel all the way round. She flew less than a kilometre. The two marks sit on either side of the join in my chart.'],
+ ['way1','house1','A rent measured in water','The notches in the mill door would show a miller when it was safe to grind. Perhaps they also showed the landlord which days he could charge for. I can imagine the two of them bent over the same inch of wood.'],
+ ['way2','deed','Who paid for the bread','The kitchen clerk counted six families beyond the deed. Someone on the barley road had already counted them, and had agreed to pay.'],
+ ['way3','grove','A forest in two hands','The brothers divided one stand by time. One kept the right to cut it down; the other could delay the felling until the next stand had taken root.'],
+ ['way4','way5','On four feet','On the bridge they counted every sheep. On the ridge a flock of a hundred could go through for the price of a shepherd and his dog.'],
+ ['way6','house5','Three strokes','Elin struck out her ford before there were houses here. The water rose in a few hours even then. The people who built the high tanks inherited the same river she tried to cross.'],
+ ['way7','names','The bee on the door','The last door in the harbor book is Linn’s. The boatman remembered the wait. Her family chose to remember the reason for it.'],
+ ['way8','measure','The garden below the falls','The lower stripe at Seven Wells is the colour on the gardener’s board. I had thought the rule was for the keepers. A long way downriver it decided which vegetables to pull up before they were ripe.'],
+ ['way9','haul','An empty journey','The quarry charged for stone. Its ledgers give the return weight as nothing. There were children small enough to ride between those two grooves.'],
  ['grove','beam','The bridge inside a tree','The fork on the beam is not a flaw. Before the tree was cut, a bridgewright marked it for a place on the arch. The next generation could plant the replacement exactly where it was needed.'],
  ['pass','hinge','The price of a road','The arches had doors. Charging drovers brought work to the high pass; opening the gates put the hospice out of business. The promise on the hinge explains the empty hearth above the snow.'],
  ['queen','house4','A child of Linden','The shape beside the keys is the plan of the house with the height marks. Even the person who signed the order to flood the town carried its doorway with her.'],

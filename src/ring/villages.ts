@@ -104,7 +104,8 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
   }
   // The common road enters all eight settlements. The court runs the
   // other way out of the green, from the public doorway to the water.
-  lanes.push([[site.s,site.z-13],[site.s,site.z+green]]);
+  const end=[-431,-53,-139,-383,-221,-173,-206,-156][index];
+  lanes.push([[site.s,site.z-13],[site.s,site.z+green],[site.s,end]]);
   const allPaths = [...lanes.map(p => ({ p, w: 2.6 })), ...spurs.map(p => ({ p, w: 1.7 }))];
   const distToPath = (s: number, z: number) => {
     let best = 1e9;

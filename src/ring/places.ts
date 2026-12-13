@@ -1,6 +1,7 @@
 import { offset as wrapD } from './country.ts';
 export interface Ember {id:string;s:number;z:number;h:number}
 import { sampleField, type WorldData } from './field.ts';
+import { shelters } from './wayside.ts';
 import { roadAt } from './trails.ts';
 export type SiteKind='bridge'|'lookout'|'outpost'|'camp'|'shrine'|'ruin'|'landing'|'gallery'|'oldtown'|'hospice'|'hall'|'quarry'|'spring'|'rest'|'crossing'|'mews';
 export interface Place { id:string;name:string;kind:SiteKind;s:number;z:number;h:number;heading:number;len?:number;h2?:number }
@@ -17,9 +18,7 @@ export function layoutPlaces(w:WorldData){
   places.push({id,name,kind,s,z,h:sampleField(w.height,s,z),heading:Math.PI/2});
  }
  for(const a of traces)add(...a);
- for(const [i,s] of [370,2950,5540,8510,9590,12030,13990,15300,17700,20900,23790].entries()) {
-   add(`way${i}`,['Tern Reach','Two Stones','The Barley Mile','Red Moss','Ram’s Saddle','The West Approach','Water’s End','Last Light','The Weir','The Deep Steps','The Reed Watch'][i],'rest',s,roadAt(s)-8);
- }
+ for(const [id,{s,name}] of Object.entries(shelters))add(id,name,'rest',s,roadAt(s)-8);
  return {places,embers:[]};
 }
 // Legacy deck helpers remain usable by the renderer until the new buildings are loaded.

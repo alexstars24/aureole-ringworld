@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { attribute, vec2, vec3, length, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, positionGeometry, normalGeometry, texture, int, pow, abs, dot } from 'three/tsl';
+import { visibleInstances } from './visible.ts';
 import { ambient } from './light.ts';
 import { CIRC, HW, DX, NX, NZ } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
@@ -48,14 +49,14 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
   const kinds = [stone(3), stone(17), stone(29)].map((geo, kind) => {
     const inst = new Float32Array(MAXR * 4), inst2 = new Float32Array(MAXR * 4);
     const a1 = new THREE.InstancedBufferAttribute(inst, 4), a2 = new THREE.InstancedBufferAttribute(inst2, 4);
-    a1.setUsage(THREE.DynamicDrawUsage); a2.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('ri', a1); geo.setAttribute('rj', a2); geo.instanceCount = 0;
     const m = new THREE.MeshStandardNodeMaterial();
     const ri = attribute('ri', 'vec4'), rj = attribute('rj', 'vec4');   // ri: s, z, h, size | rj: heading, squash, red, moss
     const p = positionGeometry, n = normalGeometry, ca = cos(rj.x), sa = sin(rj.x);
     const lx = p.x, lz = p.z, ly = p.y.mul(rj.y);
     const ds = ri.x.sub(C.uCamS.x).abs(), d = length(vec2(ds.min(float(CIRC).sub(ds)), ri.y.sub(C.uCamS.y)));
-    const scale = ri.w.mul(float(1).sub(smoothstep(172,220,d))); // reserve the 40 m population refresh band
+    const reach=ri.w.mul(78).add(71).min(220);
+    const scale = ri.w.mul(float(1).sub(smoothstep(reach.sub(42),reach,d))); // reserve the 40 m population refresh band
     const dS = ca.mul(lx).sub(sa.mul(lz)).mul(scale), dZ = sa.mul(lx).add(ca.mul(lz)).mul(scale), dH = ly.mul(scale);
     m.positionNode = C.bend(ri.x.add(dS), ri.z.add(dH), ri.y.add(dZ));
     (m as any).receivedShadowPositionNode = varying(C.bend(ri.x.add(dS), ri.z.add(dH), ri.y.add(dZ)), 'vWorldRk' + kind);
@@ -80,11 +81,8 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
     const day = varying(C.shadowFn({ P: C.bend(ri.x, ri.z.add(2), ri.y), L: C.uSun }), 'vDayRk' + kind);
     const up = dot(nW, fr.up).mul(0.5).add(0.5);
     m.emissiveNode = col.mul(ambient(day, up, C.uSunE));
-    const mesh = new THREE.Mesh(geo, m);
-    mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
-    mesh.layers.set(C.layer);
-    scene.add(mesh);
-    return { geo, inst, inst2, a1, a2, n: 0 };
+    const eye=visibleInstances(scene,geo,m,C.layer,'ri','rj');
+    return { geo, inst, inst2, a1, a2, eye, n: 0 };
   });
 
   let lastS = NaN, lastZ = NaN;
@@ -122,6 +120,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
         const r4 = ((h2 >>> 16) & 0xFFFF) / 65536, r5 = (h3 & 0xFFFF) / 65536;
         const big = r4 > 0.93 && sl > 0.48; // keep the walkable floor free of person-sized decorative boulders
         const size = depth > -.2 ? .18 + 1.12*r5*r5 : (big ? 2.5 + 3 * r5 : 0.35 + 1.4 * r5 * r5) * (scree > 0.3 ? 0.8 : 1) * (1 + steep * 0.8);
+        if (d > Math.min(220,size*78+71)+40) continue;
         const K = kinds[h3 % 3]; if (K.n >= MAXR) continue;
         const o = K.n * 4;
         K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = h + detailAt(s, z) - size * (0.22 + 0.5 * Math.min(1.2, sl));   // on a slope the downhill side would hang in the air
@@ -133,9 +132,10 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
       for (const k of kinds) {
         k.a1.needsUpdate = true; k.a2.needsUpdate = true;
         k.a1.clearUpdateRanges(); k.a1.addUpdateRange(0, k.n * 4); k.a2.clearUpdateRanges(); k.a2.addUpdateRange(0, k.n * 4);
-        k.geo.instanceCount = k.n;
+        k.geo.instanceCount = k.n;k.eye.populate();
       }
     },
+    trim(frustum:THREE.Frustum){for(const k of kinds)k.eye.trim(frustum);},
     count: () => kinds.reduce((a, k) => a + k.n, 0),
   };
 }

@@ -1,6 +1,6 @@
 # The world of the ring
 
-The [whole-game proposal](PLAN.md) covers play and scope. This companion holds the proposed history behind the landscape. The brief includes free exploration and a traveller from the founding expedition who arrives alone centuries late. Names are in the [shared glossary](#shared-glossary-for-chinese-discussion). Earlier studies follow the current design.
+The [whole-game proposal](PLAN.md) covers play and scope. This companion holds the history behind the landscape. The milestone log distinguishes what can be found in play from the broader setting. The brief includes free exploration and a traveller from the founding expedition who arrives alone centuries late. Names are in the [shared glossary](#shared-glossary-for-chinese-discussion). Earlier studies follow the current design.
 
 ## The inhabited ring
 
@@ -67,6 +67,16 @@ The reservoir remains full. The high end of the main street survives above water
 
 **The birds that never land.** Boatmen tell of one white flock that has followed the morning all the way around the world since the first voyage. Small colonies feed above the reeds, the lakes and the open saddles. The light reaches their ledges in succession. From far away one rising flock seems to take up the path of the last. Close to a ledge, the traveller can watch birds fold their wings among their young while a second flock rises beyond the pass. The sound and motion follow local light whether or not the player is watching. A person may simply sit there.
 
+### A road kept by its users
+
+At each of eleven shelters the same blue standard offers a dry seat to anyone on the road. Local hands replace the boards. A miller, a shepherd and a boatman have very different ideas of what is worth copying from the piece of wood that came before. Official decisions survive beside children's boasts, family instructions and complaints about passengers. The inlay above the seat is the sign a traveller can see from outside.
+
+Two Stones preserves a mill lease measured in working days. The water marks at Barleyford now matter to a landlord as well as a miller. A baker on the Barley Mile paid for six unclaimed loaves. The kitchen register at Seven Wells counts the six households the land deed missed. At Last Light a boatman complains about waiting for a beekeeper's swarm. The small bee beside the last address in Bellhaven carries that story onto the paired drawing.
+
+One account depends on the shape of the world. A child at Tern Reach expects a marked bird to make the full circuit. The reply is at the Reed Watch, close by across the arbitrary cut of the map. The child cared about the distance. Ida cared about what the bird could do with a piece of thread. A visitor who has read both boards can ask her about it.
+
+These accounts are independent of the survey. A discovery can lead to another site, a note in Maren's margin, or a different answer from a resident. The journal records the answer only after a conversation. Its copy of a board does not let the traveller sleep at a distance.
+
 ### The country on foot and from the sky
 
 Leave broad areas of grass and forest free of monumental buildings. From the pasture, the near slope hides the gorge until the crest. Beyond it, a road passes into the trees, the river reappears much farther below and the far shore continues up the sky. Haze must separate those distances without erasing the opposite land. The eye should find the same river from a meadow, a high pass and a standing position across the ring.
@@ -127,7 +137,7 @@ In Chinese conversation, use English（中文） every time a lore term appears,
 
 For the design discussion, distinguish the game **Ringworld（环世界）** from the novel ***Ringworld*（环形世界）**. Reference terms: rim walls（边墙）, shadow squares（遮光板）. The powered reel（电动卷索器） belongs to a retired proposal.
 
-**Proposed names for the current game.** Maren（玛伦） is the surveyor who arrives centuries late. Elin（埃琳） is her friend and fellow surveyor. Linden（椴树镇） is the partly submerged first settlement. The Kingdom of the Two Valleys（双谷王国） grew out of the reservoir compact. Its inhabited settlements in circuit order are Bellhaven（钟湾镇）, Barleyford（麦渡村）, Cedarholt（杉林村）, Highfold（高牧村）, Crownbridge（冠桥王城）, Seven Wells（七泉修院）, Stonequay（石埠镇） and Reedwick（苇汀村）. Water rises from the first to the fifth through buried pumps and flows back on the surface through both valleys. These are proposals, not labels for the surveyed V2 terrain.
+**Current game.** Maren（玛伦） is the surveyor who arrives centuries late. Elin（埃琳） is her friend and fellow surveyor. Linden（椴树镇） is the partly submerged first settlement. The Kingdom of the Two Valleys（双谷王国） grew out of the reservoir compact. Its inhabited settlements in circuit order are Bellhaven（钟湾镇）, Barleyford（麦渡村）, Cedarholt（杉林村）, Highfold（高牧村）, Crownbridge（冠桥王城）, Seven Wells（七泉修院）, Stonequay（石埠镇） and Reedwick（苇汀村）. Water rises from the first to the fifth through buried pumps and flows back on the surface through both valleys. The roadside shelters are Tern Reach（燕鸥湾）, Two Stones（双石亭）, The Barley Mile（麦里亭）, Red Moss（红苔亭）, Ram’s Saddle（羊鞍岭）, The West Approach（西引道）, Water’s End（水尽亭）, Last Light（暮光亭）, The Weir（堰口亭）, The Deep Steps（深阶亭） and The Reed Watch（望苇亭）.
 
 Geographic references from the previous map: Harbour Coast（港湾海岸）, River Farmland（河谷农田）, Old Forest（古林）, Highlands（高地）, Red Canyon（赤峡）, Lake District（湖区）, Machine Quarter（机械区） and Wetland（湿地）. In Draft 02 the white tide（白潮） is a proposed folk name for the migration.
 

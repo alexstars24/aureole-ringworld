@@ -7,7 +7,15 @@ export const actions=Object.keys(keys) as Action[];
 export const shortKey=(code:string)=>code.replace(/^Key|^Digit/,'').replace(/(Shift|Alt|Control)(Left|Right)/,'$1').replace('Equal','+').replace('Minus','−');
 export type Options={sensitivity:number;motion:boolean;captions:boolean;volume:number;music:number;guided:boolean;bind:typeof keys};
 export const defaults=():Options=>({sensitivity:1,motion:true,captions:true,volume:.8,music:.65,guided:true,bind:{...keys}});
-const axis=(x:number)=>Math.sign(x)*Math.max(0,(Math.abs(x)-.145)/.855);
+// Circular sticks should deliver the same speed at the rim in every direction.
+// A narrow axial notch helps hold a path, but no square dead zone catches turns.
+function stick(x=0,y=0,notch=0){
+  if(!Number.isFinite(x)||!Number.isFinite(y))return [0,0];
+  const soften=(v:number)=>v*Math.min(1,Math.max(0,(Math.abs(v)-notch)/.07));
+  if(notch){x=soften(x);y=soften(y);}
+  const d=Math.hypot(x,y);if(d<=.145)return [0,0];
+  const k=Math.min(1,(d-.145)/.855)/d;return [x*k,y*k];
+}
 export class Controls {
   held=new Set<string>();tap=new Set<Action>();pad=false;buttons:boolean[]=[];axes=[0,0,0,0];prev:number[]=[];
   opts:Options; capture:Action|null=null;
@@ -29,7 +37,7 @@ export class Controls {
   }
   poll(p?:{buttons:readonly Pick<GamepadButton,'pressed'|'value'>[];axes:readonly number[]}|null){
     const b=p?.buttons.map(x=>x.pressed||x.value>.4)??[];
-    this.axes=[0,1,2,3].map(i=>axis(p?.axes[i]??0));
+    this.axes=p?[...stick(p.axes[0],p.axes[1],.081),...stick(p.axes[2],p.axes[3])]:[0,0,0,0];
     const edges=b.map((v,i)=>v&&!this.buttons[i]);
     if(edges.some(Boolean)||this.axes.some(x=>Math.abs(x)>.05))this.pad=true;
     if(!p)this.pad=false;

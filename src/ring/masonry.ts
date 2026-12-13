@@ -3,11 +3,22 @@
 import { wrap } from './country.ts';
 import { CIRC } from './const.ts';
 export interface Block {x:number;z:number;a:number;b:number;bottom:number;top:number;round:boolean;deck:boolean}
-const cell=32;
+const cell=32,raised=1.17;
 const key=(i:number,j:number)=>(i+CIRC/cell)%(CIRC/cell)*2048+j;
 export class Masonry {
   grid=new Map<number,Block[]>();
   bridge=false;
+  private lowering=false;
+  private angle=raised;
+  get leafAngle(){return this.bridge?0:this.angle;}
+  release(){if(!this.bridge)this.lowering=true;}
+  advance(dt:number){
+    if(this.bridge||!this.lowering||dt<=0)return false;
+    const started=this.angle===raised;
+    this.angle=Math.max(0,this.angle-dt*.61);
+    if(!this.angle)this.bridge=true;
+    return started;
+  }
   add(x:number,z:number,width:number,depth:number,bottom:number,top:number,round=false,deck=false){
     const a=width/2,b=depth/2,box={x,z,a,b,bottom,top,round,deck};
     for(let i=Math.floor((x-a-2)/cell);i<=Math.floor((x+a+2)/cell);i++) for(let j=Math.floor((z-b-2)/cell);j<=Math.floor((z+b+2)/cell);j++){
@@ -16,7 +27,7 @@ export class Masonry {
   }
   local(s:number,z:number){return this.grid.get(key(Math.floor(wrap(s)/cell),Math.floor(z/cell)));}
   support(s:number,z:number,h:number){
-    let y=this.bridge && Math.abs(s-4500)<2.65 && Math.abs(z)<53 && h>20.8 ? 22.1 : -Infinity;
+    let y=(this.bridge||Math.abs(z)>=26) && Math.abs(s-4500)<2.65 && Math.abs(z)<=53 && h>20.8 ? 22.1 : -Infinity;
     const list=this.local(s,z);if(!list)return y;
     for(const q of list){
       if(h<q.top-(q.deck?.76:.29))continue;
@@ -27,6 +38,11 @@ export class Masonry {
     return y;
   }
   push(s:number,z:number,h:number,r:number,height:number):[number,number]{
+    // Permanent approaches end at the two pivots. A raised leaf stops a
+    // walker at the hinge, but leaves the river navigable underneath it.
+    if(!this.bridge&&Math.abs(s-4500)<2.65+r&&Math.abs(Math.abs(z)-26)<r+.5&&h+height>21.7&&h<22.1+26*Math.sin(this.angle)){
+      z=Math.sign(z)*(26+r+.01);
+    }
     const list=this.local(s,z);if(!list)return [s,z];
     for(const q of list){
       if(h+height<q.bottom||h>=q.top-(q.deck?.76:.29))continue;

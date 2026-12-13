@@ -1,4 +1,4 @@
-import { type Pose,type RecordBook,type Stop,type Reading,objective,prologue,has,matched,households,trace,traced,reflections } from './journey.ts';
+import { type Pose,type RecordBook,type Stop,type Reading,objective,prologue,has,matched,households,trace,traced,reflections,recollection } from './journey.ts';
 import { Controls,actions,labels,shortKey,defaults } from './controls.ts';
 import { seats,wrap,gap } from '../ring/country.ts';
 import { HW } from '../ring/const.ts';
@@ -12,16 +12,19 @@ export function folio(world:WorldData,book:RecordBook,controls:Controls,pose:Pos
  getSun:()=>number,save:()=>void,restore:()=>void,lock:()=>void,signal:(s:string)=>void){
  const stage=$('page'),o=controls.opts;
  let page:Sheet|null=null,old=false,wide=false,selection=0,back:Sheet|null=null,showing:Reading|null=null;
+ let returnIndex=0,rest:(()=>void)|undefined;
  const cursor={s:pose.s,z:pose.z},layers:HTMLCanvasElement[]=[];
  function nav(){return Array.from((page?stage:$('entries')).querySelectorAll('button'));}
  function select(n:number){const list=nav();if(!list.length)return;selection=(n+list.length)%list.length;list.forEach((p,i)=>p.classList.toggle('selected',i===selection));list[selection].scrollIntoView({block:'nearest'});}
  function close(){
    if(controls.capture){controls.capture=null;open('settings',selection);return;}
-   if(back&&page==='read'){const last=back;back=null;open(last);return;}
+   if(back&&page==='read'){const last=back;back=null;open(last,returnIndex);return;}
    page=null;back=null;controls.clear();$('panel').hidden=true;document.body.classList.remove('open');
    save();if(document.body.classList.contains('playing'))lock();else select(0);
  }
- function read(r:Reading,from:Sheet|null=null){showing=r;back=from;open('read');}
+ function read(r:Reading,from:Sheet|null=null,onRest?:()=>void){
+   returnIndex=selection;showing=r;back=from;rest=onRest;open('read');
+ }
  function redraw(){
    if(page!=='map')return;
    const canvas=$('field') as HTMLCanvasElement;
@@ -54,7 +57,7 @@ export function folio(world:WorldData,book:RecordBook,controls:Controls,pose:Pos
      const q=showing!;
      const plate=q.plate,canTrace=plate==='linden'&&matched(book)&&!traced(book);
      const art=plate?`<canvas id="evidence" class="map"></canvas>`:'';
-     html+=`<section class="${plate?'illustrated':''}"><article><small>${q.by}</small><h2>${q.title}</h2><div class="pageBreak"></div><p>${q.body}</p><aside>${q.aside??''}</aside></article>${art}</section><footer>${button(back?'Back':'Continue',close)}${canTrace?button('Trace the shoreline',transfer):''}${plate==='pair'?button('Open journal',()=>open('journal')):''}</footer>`;
+     html+=`<section class="${plate?'illustrated':''}"><article><small>${q.by}</small><h2>${q.title}</h2><div class="pageBreak"></div><p>${q.body}</p><aside>${q.aside??''}</aside></article>${art}</section><footer>${button(back?'Back':'Continue',close)}${rest?button('Rest until morning',()=>{rest?.();close();}):''}${canTrace?button('Trace the shoreline',transfer):''}${plate==='pair'?button('Open journal',()=>open('journal')):''}</footer>`;
    }else if(page==='settings'){
      const adjust=(name:string,fn:()=>void,v:string)=>button(name,()=>{fn();open('settings',selection);},v);
      const flag=(k:'captions'|'guided'|'motion',str:string)=>adjust(str,()=>{o[k]=!o[k];},o[k]?'On':'Off');
@@ -77,8 +80,8 @@ export function folio(world:WorldData,book:RecordBook,controls:Controls,pose:Pos
        (bound?button('The last page',()=>read({by:'Bellhaven   /   The two shores',plate:'pair',title:'A drawing in two hands',body:'I have put the two sheets together, Elin. There was room for the town.'},'journal')):'')+
        notes.map(n=>button(n.title,()=>read(n,'journal'),'Margin')).join('')+
        button('Before the descent',()=>read(prologue,'journal'))+
-       rows.map(q=>button(q.story.title,()=>read({...q.story,plate:hasMap&&['house5','well','bend'].includes(q.id)?'linden':undefined},'journal'))).join('');
-     html+=`<h2>${bound?'The two shores':'A drawing in two hands'}</h2><div class="spread"><div>${bound?'<canvas id="paired" class="map"></canvas>':`<small>The survey</small><p>${objective(book)}</p>${hasMap?'<canvas id="tracing" class="map"></canvas>':`<div class="pageBreak"></div><p>${prologue.body}</p>`}`}<aside>${bound?(households(book)?'Six names restored from the kitchen roll.':'The six missing names can still be restored.'):(canTrace?'Two fixed points. Trace the shore on your copy of the register.':'Sightings stay in the atlas. New connections appear in the margin.')}</aside></div>`+list(contents)+`</div><footer>${button('Field atlas',()=>open('map'))}${exit()}</footer>`;which=4;
+       rows.map(q=>button(q.story.title,()=>read({...recollection(book,q),plate:hasMap&&['house5','well','bend'].includes(q.id)?'linden':undefined},'journal'))).join('');
+     html+=`<h2>${bound?'The two shores':'A drawing in two hands'}</h2><div class="spread"><div>${bound?'<canvas id="paired" class="map"></canvas>':`<small>The survey</small><p>${objective(book)}</p>${hasMap?'<canvas id="tracing" class="map"></canvas>':`<div class="pageBreak"></div><p>${prologue.body}</p>`}`}<aside>${bound?(households(book)?'Six names restored from the kitchen roll.':'The six missing names can still be restored.'):(canTrace?'Two fixed points. Trace the shore on your copy of the register.':'Sightings stay in the atlas. New connections appear in the margin.')}</aside></div>`+list(contents)+`</div><footer>${button('Field atlas',()=>open('map'))}${exit()}</footer>`;which=which||4;
    }
    stage.innerHTML=html;
    for(const [id,fn] of action.entries())$(id).onclick=()=>{selection=nav().indexOf($(id) as HTMLButtonElement);signal('turn');fn();};

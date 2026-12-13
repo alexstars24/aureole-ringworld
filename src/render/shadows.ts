@@ -12,6 +12,8 @@ const DEPTH = 4 * R + 2000;            // every caster along a ray through the r
 /** Layers for objects kept out of some maps: detailed casters (near map only) and cheap distant
  *  ones (near and mid maps). Everything on layer 0 casts into all three. */
 export const NEAR_CASTER = 1, MID_CASTER = 3;
+// Full populations, reserved for light cameras, not the eye.
+export const SUN_LAND=2, SUN_NEAR=4, SUN_MID=5;
 
 class Caster extends THREE.Object3D {
   target = new THREE.Object3D();
@@ -60,9 +62,10 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
   const mid = make(4096, 900, -0.00003, 0.5);        // 0.44 m texels, covers every placed tree
   const near = make(4096, 180, -0.000004, 0.12);     // 9 cm texels
   // trees and buildings stay out of the whole-ring map: its texels, stretched by a low sun,
-  // would print them as long blocks. (Layer 2 is set only so Three keeps this mask.)
-  far.s.camera.layers.mask = 1 | (1 << 2);
-  mid.s.camera.layers.mask = 1 | (1 << MID_CASTER);
+  // would print them as long blocks.
+  far.s.camera.layers.mask = 1 | (1<<SUN_LAND);
+  mid.s.camera.layers.mask = far.s.camera.layers.mask | (1<<MID_CASTER) | (1<<SUN_MID);
+  near.s.camera.layers.mask = mid.s.camera.layers.mask | (1<<NEAR_CASTER) | (1<<SUN_NEAR);
   camera.layers.enable(NEAR_CASTER); camera.layers.enable(MID_CASTER);
   sun.castShadow = true;
   (sun.shadow as any).shadowNode = new RingShadowNode(sun, [far, mid, near]);

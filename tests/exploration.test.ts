@@ -1,4 +1,7 @@
-import { it,expect } from 'vitest';
+import { workday,walkLane } from '../src/ring/workday.ts';
+import { resume,settings } from '../src/game/shelf.ts';
+import { blank } from '../src/game/journey.ts';
+import { it,expect,vi } from 'vitest';
 import { Controls,defaults } from '../src/game/controls.ts';
 import { createPlayer,type Input } from '../src/game/player.ts';
 import { movingAir } from '../src/ring/trails.ts';
@@ -17,4 +20,71 @@ it('keeps keyboard edges once, swaps conflicting bindings and releases a disconn
  const pad={buttons:[{pressed:true,value:1}],axes:[.08,-.62,0,0]};
  c.poll(pad);expect(c.name('wing')).toBe('Y');expect(c.take('jump')).toBe(true);expect(c.movement().moveX).toBe(0);expect(c.movement().moveY).toBeCloseTo(.5555,2);
  c.poll(pad);expect(c.take('jump')).toBe(false);c.poll(null);expect(c.down('jump')).toBe(false);expect(c.movement().moveY).toBe(0);
+});
+it('keeps a still traveller planted within a step of a high narrow walkway edge',()=>{
+ const platform=(s:number)=>s<20?115:-Infinity;
+ const pl=createPlayer({ground:s=>Math.max(0,platform(s)),platform,water:()=>-3,circ:24000,halfWidth:1200},19.9,0);
+ for(let i=0;i<100;i++)pl.update(1/60,{...start,moveY:0});
+ expect(pl.st.mode).toBe('ground');expect(pl.st.s).toBeCloseTo(19.9);expect(pl.st.h).toBe(115);
+ for(let i=0;i<8;i++)pl.update(1/60,{...start,camYaw:0});
+ expect(pl.st.mode).toBe('air');pl.update(1/60,{...start,jumpPressed:true});expect(pl.st.vh).toBeGreaterThan(0);
+});
+it('stops in a quarter metre and reverses promptly at normal running pace',()=>{
+ const pl=createPlayer({ground:()=>10,water:()=>0,circ:24000,halfWidth:1200},15,0);
+ for(let i=0;i<60;i++)pl.update(1/60,start);
+ const z=pl.st.z;for(let i=0;i<8;i++)pl.update(1/60,{...start,moveY:0});
+ expect(z-pl.st.z).toBeLessThan(.25);expect(pl.st.speed).toBeCloseTo(0);
+ for(let i=0;i<12;i++)pl.update(1/60,start);
+ for(let i=0;i<7;i++)pl.update(1/60,{...start,moveY:-1});
+ expect(pl.st.vz).toBeGreaterThan(1.4);
+});
+it('blocks climbing through a wall and releases while still pressing forward',()=>{
+ const pl=createPlayer({ground:s=>s*2,water:()=>-100,circ:24000,halfWidth:1200,collide:(s,z)=>[Math.min(10.5,s),z]},10,0);
+ for(let i=0;i<90;i++)pl.update(1/60,{...start,camYaw:0,grab:true});
+ expect(pl.st.s).toBeCloseTo(10.5);expect(pl.st.h).toBeCloseTo(21);expect(pl.st.mode).toBe('climb');
+ pl.update(1/60,{...start,camYaw:0,downPressed:true});expect(pl.st.mode).toBe('air');
+ for(let i=0;i<15;i++){pl.update(1/60,{...start,camYaw:0,grab:true});expect(pl.st.mode).not.toBe('climb');}
+});
+
+it('preserves circular stick travel and fine look diagonals without idle drift',()=>{
+ const c=new Controls(defaults());c.poll({buttons:[],axes:[.1,.1,.1,.1]});expect(c.axes).toEqual([0,0,0,0]);
+ c.poll({buttons:[],axes:[.6,-.8,.09,.71]});expect(c.movement().moveX).toBeCloseTo(.6);expect(c.movement().moveY).toBeCloseTo(.8);expect(c.axes[2]).toBeGreaterThan(0);
+ c.poll({buttons:[],axes:[1,-1,NaN,0]});expect(Math.hypot(...c.axes)).toBeCloseTo(1);
+});
+it('keeps the wheel and mallet in phase across silence and paused time',()=>{
+ expect(workday(.35).raise).toBeCloseTo(1);expect(workday(.54).raise).toBeCloseTo(0);
+ expect(workday(4.99).strike).toBe(3);expect(workday(6.2).strike).toBe(6);
+ expect(workday(24).paddle).toBe(20);expect(workday(48).paddle).toBe(40);
+});
+it('recovers readable progress and usable controls from partial local data',()=>{
+ const book={...blank(),ink:['mill',null],paths:[[0,0],false],pin:{s:4},rest:null,towns:[2,-4,10],sightings:[null]};
+ vi.stubGlobal('localStorage',{getItem:(key:string)=>JSON.stringify(key.includes('settings')?{sensitivity:'fast',bind:{wing:'KeyE'},music:-2,volume:4,guided:false}:book)});
+ try{expect(settings()).toEqual({...defaults(),music:0,volume:1,guided:false});expect(resume()).toEqual({...blank(),ink:['mill'],towns:[2],paths:[[0,0]]});}finally{vi.unstubAllGlobals();}
+});
+
+it('limits unsupported acceleration and carries dive momentum through folding',()=>{
+ const pl=createPlayer({ground:()=>0,water:()=>-20,circ:24000,halfWidth:1200},1500,0);
+ Object.assign(pl.st,{mode:'air',h:180,yaw:-Math.PI/2});
+ for(let i=0;i<85;i++)pl.update(1/60,start);
+ expect(pl.st.mode).toBe('air');expect(pl.st.speed).toBeCloseTo(4.7);
+ for(let i=0;i<45;i++)pl.update(1/60,{...start,wing:i===0,down:true});
+ const v=pl.st.speed;expect(v).toBeGreaterThan(28);
+ pl.update(1/60,{...start,wing:true});expect(pl.st.mode).toBe('air');
+ expect(pl.st.speed).toBeGreaterThan(.98*v);expect(pl.st.speed).toBeLessThan(v);
+});
+it('lets a swimmer brake to inspect submerged objects without rising',()=>{
+ const pl=createPlayer({ground:()=>0,water:()=>12,circ:24000,halfWidth:1200},510,0);
+ Object.assign(pl.st,{mode:'swim',submerged:2,h:8.75});
+ for(let i=0;i<75;i++)pl.update(1/60,start);
+ const z=pl.st.z;for(let i=0;i<30;i++)pl.update(1/60,{...start,moveY:0});
+ expect(z-pl.st.z).toBeLessThan(.24);expect(pl.st.speed).toBeLessThan(.04);
+ expect(pl.st.h).toBeCloseTo(8.75);expect(pl.st.mode).toBe('swim');
+});
+it('detours past the common well and keeps the onward lane intact',()=>{
+ const path=walkLane([[1500,-580],[1484,-576],[1470,-575]],1500,-580);
+ expect(path.length).toBeGreaterThan(3);expect(path.slice(-2)).toEqual([[1484,-576],[1470,-575]]);
+ for(let i=1;i<path.length;i++)for(let j=0;j<20;j++){
+   const [x,z]=path[i].map((v,k)=>v+(path[i-1][k]-v)*j/20);
+   expect(Math.hypot(x-1494.2,z+578)).toBeGreaterThan(2.4);
+ }
 });

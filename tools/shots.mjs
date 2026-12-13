@@ -33,7 +33,7 @@ for (const v of VANTAGES) {
     const sample = await p.evaluate(()=>{ let waterTiles=0,waterTris=0,rocks=0,zeroSized=0;
       __dbgRS.scene.traverse(o=>{const g=o.geometry;if(!g?.isInstancedBufferGeometry) return;
         if(g.attributes.tile && o.material.transparent){waterTiles=g.instanceCount;waterTris=waterTiles*g.index.count/3;}
-        const a=g.attributes.ri;if(a) { rocks+=g.instanceCount;for(let i=0;i<g.instanceCount;i++)if(!(a.getW(i)>0))zeroSized++; }
+        const a=g.attributes.ri;if(a&&o.layers.test(__dbgRS.camera.layers)) { rocks+=g.instanceCount;for(let i=0;i<g.instanceCount;i++)if(!(a.getW(i)>0))zeroSized++; }
       });return {waterTiles,waterTris,rocks,zeroSized};});
     console.log(v.name,JSON.stringify(sample)); if(args.meshes==='check' && sample.zeroSized)throw Error('Collapsed rock instance');
   }

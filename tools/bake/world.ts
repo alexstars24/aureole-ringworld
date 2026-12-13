@@ -7,6 +7,9 @@ import { NX,NZ,DX,HW,CIRC,H_MIN,H_SCALE } from '../../src/ring/const.ts';
 import { regionAt } from '../../src/ring/regions.ts';
 import { seats as SITES, valley, offset } from '../../src/ring/country.ts';
 import { ss, fbm, ridged } from '../../src/ring/noise.ts';
+// The cut stone floors were laid into the slopes. Outside the vaulted rooms
+// the land blends back into the original ridge. The haulway drops to its road.
+const courts=[ [1690,-1170,371.3], [11418,-467,373.4], [6880,-166,88.4], [18800,-305,170.4] ];
 const N=NX*NZ,H=new Float32Array(N),W=new Float32Array(N).fill(-100),ACC=new Float32Array(N);
 const idx=(x:number,y:number)=>y*NX+(x+NX)%NX;
 const log=console.log;
@@ -68,6 +71,14 @@ function relief(s:number,z:number,v:ReturnType<typeof valley>) {
     if(Math.abs(u)<22&&Math.abs(z)>196)h=Math.max(h,272*ss(193,214,Math.abs(z)));
     if(Math.abs(s-12800)<42 && Math.abs(z)>202 && Math.abs(z)<355) h=mix(h,272,ss(202,218,Math.abs(z)));
   }
+  // A hanging pasture opens into a saddle, with branching ridges beyond it.
+  // The former circular pad went straight from the fold to a 300 m scarp.
+  const moorRadius=Math.hypot((s-10500)*.69,z+440);
+  if(moorRadius<760){
+    const shoulder=ss(72,660,moorRadius+39*f+62*n);
+    const bench=202+(.31+.14*n)*Math.max(0,moorRadius-61)+shoulder*(f*68+r*59);
+    h=mix(h,bench,(1-shoulder)*ss(35,124,shore));
+  }
   // Submerged town: a single sloping street links sound foundations to dry land.
   const linden=at(13500,76,128)*(1-ss(112,160,Math.abs(z+361)));
   h=mix(h,255-(z+361)*.128,linden);
@@ -102,7 +113,7 @@ for(let x=0;x<NX;x++) {
 }
 for(let x=0;x<NX;x++) {
   const s=(x+.5)*DX,v=rivers[x];
-  const t=SITES[Math.floor(s/3000)];
+  const t=SITES[Math.floor(s/3000)],court=courts.find(([a])=>Math.abs(s-a)<(a===11418?129:39));
   for(let y=0;y<NZ;y++) {
     const z=(y+.5)*DX-HW,i=idx(x,y);
     const r=Math.hypot(s-t.s,z-t.z);
@@ -122,10 +133,47 @@ for(let x=0;x<NX;x++) {
       const walk=27-24*ss(-552,-448,z);
       h=mix(h,walk,(1-ss(7,27,Math.abs(s-1500)))*ss(-574,-563,z)*(1-ss(-448,-428,z)));
     }
+    if(court){
+      const [a,b,foundation]=court, d=z-b;
+      const length=a===1690&&d<0?33:19;
+      const pad=(1-ss(11,a===11418?129:39,Math.abs(s-a)))*(1-ss(length,length+(a===11418?96:32),Math.abs(d)));
+      h=mix(h,foundation,pad);
+      if(a===18800 && d>17)h=mix(h,foundation-(d-17)*.24,(1-ss(5,19,Math.abs(s-a)))*(1-ss(54,104,d)));
+    }
+    // Two dry approaches at the sides of the waterfall. Cut the path below
+    // the shelf so that a traveller can get out on foot in either direction.
+    if(Math.abs(s-16361)<13 && Math.abs(z)>60 && Math.abs(z)<258){
+      const d=Math.abs(z), grade=149.85+.36*Math.max(0,d-71)-.0011*Math.max(0,d-135)**2-(z>0?.13:0)*Math.max(0,d-124);
+      h=mix(h,grade,(1-ss(5.8,13,Math.abs(s-16361)))*(1-ss(204,258,d))*ss(60,67,d));
+    }
     H[i]=h;
     if(h<v.level-.025 && (Math.abs(z-v.centre)<v.width*1.4+16 || (s>12500&&s<12996&&Math.abs(z)<198))) W[i]=v.level;
-    if(s>=16352 && s<16368 && Math.abs(z)<68)W[i]=-100;
+    if(s>=16352 && s<16368 && Math.abs(z)<235)W[i]=-100;
     if(s>=16368 && s<16386 && Math.abs(z)<68)W[i]=146;
+  }
+}
+// Cut the towpath *after* grading the towns. A forward/backward slope limit
+// stops the town pads forming artificial cliffs on the approaches. Two trips
+// through each direction carry any cut over the wrapped end of the strip.
+const cut=Float32Array.from(rivers,({road},x)=>H[idx(x,Math.round((road+HW)/DX-.5))]);
+for(const dir of [1,-1])for(let j=0;j<2*NX;j++){
+  const i=(NX+dir*(j%NX))%NX,prev=(i-dir+NX)%NX;
+  cut[i]=Math.min(cut[i],cut[prev]+.29*DX);
+}
+for(let x=0;x<NX;x++){
+  const {road}=rivers[x];
+  // Feather to the shoulder. At the falls the road is cut below the distant
+  // upstream waterline, separated from the channel by a ridge of dry rock.
+  const i0=Math.round((road+HW)/DX-.5),height=H[idx(x,i0)],delta=height-cut[x];
+  if(delta<.14)continue;
+  const reach=Math.min(151,26+delta*1.36),spread=Math.ceil(reach/DX)+1;
+  for(let y=i0-spread;y<=i0+spread;y++){
+    const i=idx(x,y),d=Math.abs((y+.5)*DX-HW-road);
+    if(d>=reach||W[i]>H[i])continue;
+    const edge=ss(9,reach,d),rise=H[i]-height;
+    const blend=ss(0,1.8,delta)*(1-edge);
+    const bank=cut[x]+rise*edge;
+    H[i]=mix(H[i],Math.min(H[i],bank),blend);
   }
 }
 const pt=(i:number)=>({s:(i%NX+.5)*DX,z:(Math.floor(i/NX)+.5)*DX-HW});

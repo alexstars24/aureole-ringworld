@@ -22,7 +22,7 @@ function singleFile(): Plugin {
       html.source = src;
     },
     closeBundle() {
-      if (fs.existsSync('dist/index.html')) { fs.copyFileSync('dist/index.html', 'Ringworld.html'); fs.rmSync('dist', { recursive: true, force: true }); }
+      if (fs.existsSync('dist/index.html')) { fs.copyFileSync('dist/index.html', process.env.RINGWORLD_OUTPUT || 'Ringworld.html'); fs.rmSync('dist', { recursive: true, force: true }); }
     },
   };
 }

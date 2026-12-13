@@ -16,6 +16,7 @@ export interface World {
   /** ground height under (s, z), including the fine relief; with the body's height h, also what it
    *  stands on above the ground (a bridge deck) when it is at or above it */
   ground(s: number, z: number, h?: number): number;
+  platform?(s:number,z:number,h:number):number;
   /** water surface height at (s, z) (below the ground where there is no water) */
   water(s: number, z: number): number;
   circ: number;
@@ -41,14 +42,11 @@ export interface Input {
 }
 
 export const P = {
-  // people's speeds (a shooter like PUBG moves at about these): a run of 4.7 m/s, a sprint of 6.5
-  // that opens with a short burst (as in Genshin Impact: a push-off, then the run settles); a jump
-  // that clears about 0.6 m and takes 0.6 s, a little steering in the air, and a landing that
-  // costs speed (hopping is never faster than running)
-  walk: 1.7, run: 4.7, sprint: 6.5, dash: 8.6, dashTime: 0.21, accel: 33, airAccel: 5.8, airTurn: 3.5, landKeep: 0.75,
+  // A short push off, followed by an even stride. Release brakes faster than acceleration.
+  walk: 1.7, run: 4.7, sprint: 6.5, dash: 8.6, dashTime: 0.21, accel: 39, airAccel: 8.8, airTurn: 4.5, landKeep: 0.91,
   jumpV: 4.8, gravity: 13, waterJumpV: 5.0,
   swim: 1.7, swimFast: 2.7, swimDepth: 1.25, diveSpeed: 1.7, bedClearance: .30,
-  climb: 1.6, climbSlope: 1.0, climbExit: 0.65,
+  climb: 2.08, climbSlope: 1.0, climbExit: 0.65,
   glideFwd: 20.5, glideSink: 1.24,
   fly: 22, flyFast: 48,
   stamina: 100, regen: 14, regenDelay: 1.6,
@@ -76,6 +74,9 @@ export function createPlayer(w: World, s0: number, z0: number) {
   };
   const wrap = (s: number) => ((s % w.circ) + w.circ) % w.circ;
   const slopeAt = (s: number, z: number, h?: number) => {
+    // A height probe beyond the edge of a walkway sees the valley below,
+    // not a grade that should slide the traveller off a perfectly flat deck.
+    if(h!==undefined && Math.abs(h-(w.platform?.(s,z,h)??-Infinity))<.033)return {gs:0,gz:0,m:0};
     const e = 0.8;
     const gs = (w.ground(s + e, z, h) - w.ground(s - e, z, h)) / (2 * e), gz = (w.ground(s, z + e, h) - w.ground(s, z - e, h)) / (2 * e);
     return { gs, gz, m: Math.hypot(gs, gz) };
@@ -105,13 +106,14 @@ export function createPlayer(w: World, s0: number, z0: number) {
     st.vs *= drag; st.vz *= drag; setMode('swim');
   };
 
-  let sprintWas = false,jumpBuffer=0,coyote=0;
+  let sprintWas = false,jumpBuffer=0,coyote=0,gripDelay=0;
   const magSquared=(v:Input)=>v.moveX*v.moveX+v.moveY*v.moveY;
   function update(dt: number, inp: Input) {
     dt = Math.min(dt, 0.05);
     // A descending step can cross a tabletop or a bridge deck in one frame. Query
     // support from the incoming side rather than from already inside the object.
     const incomingH = st.h;
+    gripDelay=Math.max(0,gripDelay-dt);
     st.events.length = 0;
     // Buffer jump input and allow a few frames at the edge of a drop.
     jumpBuffer=inp.jumpPressed?.126:Math.max(0,jumpBuffer-dt);
@@ -157,13 +159,15 @@ export function createPlayer(w: World, s0: number, z0: number) {
         if (st.dash > 0) target = Math.max(target, P.dash * mag);
         // walking into a wall of rock: climb it
         const into = ws * slope.gs + wz * slope.gz;
-        if (inp.grab && mag > 0.3 && slope.m > P.climbSlope && into > 0.6 && !st.exhausted) { setMode('climb'); st.vs = st.vz = 0; break; }
+        if (inp.grab && !inp.down && gripDelay<=0 && mag > 0.3 && slope.m > P.climbSlope && into > 0.6 && !st.exhausted) { setMode('climb'); st.vs = st.vz = 0; break; }
         // steep ground you are not climbing slides you down
         let ts = ws * target, tz = wz * target;
         if (slope.m > P.climbSlope * 1.05) { ts -= slope.gs * 5 / slope.m; tz -= slope.gz * 5 / slope.m; }
-        const k = Math.min(1, (st.dash > 0 ? P.accel * 3 : P.accel) * dt / Math.max(0.01, Math.hypot(ts - st.vs, tz - st.vz)));
+        const opposing=st.vs*ts+st.vz*tz<0;
+        const brake=mag<.05?1.65:opposing?1.8:1;
+        const k = Math.min(1, (st.dash > 0 ? P.accel * 3 : P.accel*brake) * dt / Math.max(0.01, Math.hypot(ts - st.vs, tz - st.vz)));
         st.vs += (ts - st.vs) * k; st.vz += (tz - st.vz) * k;
-        if (mag > 0.1) turnToward(Math.atan2(wz, ws), 10, dt);
+        if (mag > 0.1) turnToward(Math.atan2(wz, ws), opposing||st.speed<.9?19:14, dt);
         st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt;
         const g2 = w.ground(st.s, st.z, st.h);
         const surface = w.water(st.s, st.z);
@@ -176,8 +180,11 @@ export function createPlayer(w: World, s0: number, z0: number) {
         break;
       }
       case 'air': {
+        // Air control may redirect take-off momentum, but cannot create a
+        // faster sprint just because a drop is long. Preserve a folded dive.
+        const launchSpeed=Math.hypot(st.vs,st.vz);
         st.vs += ws * mag * P.airAccel * dt; st.vz += wz * mag * P.airAccel * dt;
-        const hv = Math.hypot(st.vs, st.vz), cap = Math.max(P.run, hv > P.sprint ? hv * 0.995 : hv);
+        const hv = Math.hypot(st.vs, st.vz), cap = Math.max(inp.sprint&&!st.exhausted?P.sprint:P.run,launchSpeed*Math.exp(-dt*.31));
         if (hv > cap) { st.vs *= cap / hv; st.vz *= cap / hv; }
         st.vh -= P.gravity * dt;
         // a little steering: the velocity itself turns slowly toward the wanted direction
@@ -196,12 +203,12 @@ export function createPlayer(w: World, s0: number, z0: number) {
       }
       case 'glide': {
         const yaw=st.yaw;
-        if(mag>.13)turnToward(Math.atan2(wz,ws),2.04,dt);
+        if(mag>.05)turnToward(Math.atan2(wz,ws),(inp.walk||inp.jump?3.1:2.38)*Math.min(1,.18+mag),dt);
         const rate=(st.yaw-yaw)/Math.max(.0001,dt);
-        st.bank+=(rate*.298-st.bank)*(1-Math.exp(-5*dt));
+        st.bank+=(rate*.22-st.bank)*(1-Math.exp(-5*dt));
         const dive=inp.down, brake=inp.walk||inp.jump;
         const target=dive?35:brake?9:P.glideFwd+(inp.sprint?4:0);
-        const k=1-Math.exp(-dt*3.65);
+        const k=1-Math.exp(-dt*4.65);
         st.vs+=(Math.cos(st.yaw)*target-st.vs)*k;st.vz+=(Math.sin(st.yaw)*target-st.vz)*k;
         const sink=dive?-11:st.lift-P.glideSink-(brake?.65:inp.sprint?.45:0)-Math.abs(st.bank)*1.12;
         // The spring spar releases once. It can clear the headland or a roof,
@@ -235,9 +242,10 @@ export function createPlayer(w: World, s0: number, z0: number) {
       case 'swim': {
         const fast = inp.sprint && !st.exhausted && mag > 0.1 && spend(P.cost.swimFast * dt);
         const v = (fast ? P.swimFast : P.swim) * mag;
-        const k = Math.min(1, dt * 3);
+        const braking=mag<.05||st.vs*ws+st.vz*wz<0;
+        const k = 1-Math.exp(-dt*(braking?7.9:4.81));
         st.vs += (ws * v - st.vs) * k; st.vz += (wz * v - st.vz) * k;
-        if (mag > 0.1) turnToward(Math.atan2(wz, ws), 4, dt);
+        if (mag > 0.1) turnToward(Math.atan2(wz, ws), 5.8, dt);
         st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt;
         const g = w.ground(st.s, st.z, st.h), surf = w.water(st.s, st.z);
         // Landing flight and diving share C. A held landing key stops at the surface;
@@ -275,19 +283,20 @@ export function createPlayer(w: World, s0: number, z0: number) {
         st.vs = st.vz = st.vh = 0;
         st.yaw = Math.atan2(uz, us);
         if (moving) st.climbPhase += P.climb * dt * Math.hypot(up, side) * Math.sign(Math.abs(up) >= Math.abs(side) ? up : side) * 1.28;
-        if (inp.down && !moving) { setMode('air'); st.vs = -us * 2; st.vz = -uz * 2; }
+        if (inp.down || inp.downPressed) { gripDelay=.28;setMode('air'); st.vs = -us * 2; st.vz = -uz * 2; }
         break;
       }
     }
     sprintWas = inp.sprint;
     st.z = Math.max(-w.halfWidth + 2, Math.min(w.halfWidth - 2, st.z));
-    if (w.collide && st.mode !== 'climb') {
+    if (w.collide) {
       const [ns, nz] = w.collide(st.s, st.z, 0.35, st.h);
       if (ns !== st.s || nz !== st.z) {
         // lose the velocity into the wall, keep the part along it
         const ds = ns - st.s, dz = nz - st.z, l = Math.hypot(ds, dz) || 1, nx = ds / l, ny = dz / l, into = st.vs * nx + st.vz * ny;
         if (into < 0) { st.vs -= into * nx; st.vz -= into * ny; }
         st.s = wrap(ns); st.z = nz;
+        if(st.mode==='climb'||st.mode==='ground')st.h=w.ground(st.s,st.z,st.h);
       }
     }
     st.speed = Math.hypot(st.vs, st.vz);
@@ -318,7 +327,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
       if (st.h <= g) {
         if (st.vh < -P.hardLanding) { st.stagger = 0.9; st.events.push('hard-landing'); }
         st.h = g; st.vh = 0; st.landed = 0; setMode('ground');
-        const keep=Math.min(P.landKeep, P.sprint/(Math.hypot(st.vs,st.vz)||1)); st.vs *= keep; st.vz *= keep;   // the legs take the landing
+        const keep=Math.min(P.landKeep, (mag<.1?2.2:P.sprint)/(Math.hypot(st.vs,st.vz)||1)); st.vs *= keep; st.vz *= keep;   // the legs take the landing
       }
     }
   }

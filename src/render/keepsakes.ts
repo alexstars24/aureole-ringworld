@@ -28,8 +28,9 @@ export function keepsakes(scene:T.Scene,ground:(s:number,z:number)=>number,book:
  return (s:number)=>{
    stand.visible=Math.abs(s-1500)<175&&!has(book,'wing');
    wall.visible=Math.abs(s-1500)<85&&has(book,'bound');
-   if(wall.visible&&ink!==+households(book)){
-     ink=+households(book);pairedPage(canvas,book);map.needsUpdate=true;
+   const detail=households(book)?(has(book,'way7')?2:1):0;
+   if(wall.visible&&ink!==detail){
+     ink=detail;pairedPage(canvas,book);map.needsUpdate=true;
    }
  };
 }

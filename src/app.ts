@@ -27,6 +27,7 @@ const manual=/[?&]manual/.test(location.search);
 let freeCam=manual;
 const cam={s:12548,z:-48,h:232,yaw:0,pitch:.13};
 const orbit={yaw:opening.yaw,pitch:-.155,dist:4.8};
+let boom=orbit.dist,framing=orbit.dist,shoulderLag=0;
 let world:WorldData,RS:RingScene,stops:Stop[],rooms:House[]=[],player:ReturnType<typeof createPlayer>,hero:ReturnType<typeof createMaren>;
 let souvenirs:ReturnType<typeof keepsakes>;
 let menus:ReturnType<typeof folio>,soundtrack:ReturnType<typeof soundscape>|null=null;
@@ -53,6 +54,7 @@ function restore(recover=false){
  const st=player.st,home=(recover&&book.rest&&gap(st,book.rest)<4?book.previous:book.rest)??book.rest??opening;
  if(recover)book.wingSave=undefined;
  Object.assign(st,home,{speed:0,vs:0,vz:0,vh:0,mode:'ground',stamina:100,exhausted:false,submerged:0,bank:0,stagger:0});
+ boom=framing=orbit.dist;shoulderLag=0;
  st.h=solidGround(st.s,st.z,st.h);orbit.yaw=st.yaw;orbit.pitch=-.155;
  const air=book.wingSave;
  if(!recover&&air&&has(book,'wing')&&air.h>ground(air.s,air.z)+.4){
@@ -150,17 +152,18 @@ function collideHouses(s: number, z: number, r: number, h: number, bodyHeight = 
 
 function stepPlayer(dt:number){
  const st=player.st,ctl=controls;
+ if(RS.masonry.advance(dt))soundtrack?.cue('mill');
  const axis=ctl.axes;
- orbit.yaw+=dt*options.sensitivity*axis[2]*2.52;
- orbit.pitch=THREE.MathUtils.clamp(orbit.pitch-dt*options.sensitivity*axis[3]*1.96,-1.34,1.551);
+ const curve=(x:number)=>x*(.47+.53*Math.abs(x)),look=dt*options.sensitivity*(ctl.down('mark')?.42:1);
+ orbit.yaw+=look*curve(axis[2])*3.1;
+ orbit.pitch=THREE.MathUtils.clamp(orbit.pitch-look*curve(axis[3])*2.33,-1.34,1.5706);
  orbit.dist=THREE.MathUtils.clamp(orbit.dist+dt*7*(+ctl.down('out')- +ctl.down('in')),1.7,13.5);
  const oldH=st.h,air=st.mode==='glide';
  const slope=air?Math.hypot(RS.groundAt(st.s+7,st.z)-RS.groundAt(st.s-7,st.z),RS.groundAt(st.s,st.z+7)-RS.groundAt(st.s,st.z-7))/14:0;
  const lift=movingAir(st.s,st.z,st.h-ground(st.s,st.z),currentDay(st.s),slope);
- const wing=ctl.take('wing');
- if(wing&&rooms.some(q=>nearRoom(q,st.s,st.z)&&Math.abs(st.s-q.s)<q.w/2&&Math.abs(st.z-q.z)<q.d/2&&st.h<q.floor+CEILING)){
-   toast('The wing needs open sky');
-   return;
+ let wing=ctl.take('wing');
+ if(wing&&!air&&rooms.some(q=>nearRoom(q,st.s,st.z)&&Math.abs(st.s-q.s)<q.w/2&&Math.abs(st.z-q.z)<q.d/2&&st.h<q.floor+CEILING)){
+   toast('The wing needs open sky');wing=false;
  }
  if(wing&&!has(book,'wing')){toast('The red wing is on the steps above the landing');book.pin={s:1500,z:-495,name:'The wing stand'};}
  const inp:Input={...ctl.movement(),camYaw:orbit.yaw,sprint:ctl.down('sprint'),walk:ctl.down('walk'),jump:ctl.down('jump'),jumpPressed:ctl.take('jump'),down:ctl.down('down'),downPressed:ctl.take('down'),grab:ctl.down('grab'),wing:wing&&has(book,'wing'),toggleFly:false,lift};
@@ -188,7 +191,10 @@ function stepPlayer(dt:number){
   // laid out in the world's own space, in the character's frame (along the ring, toward the axis,
   // across), not in strip coordinates: high up, a metre of s is far shorter than a metre, and near
   // the axis the frame turns within the boom's length, so a boom in the strip drifted off the body.
-  const tH = st.mode === 'swim' ? st.h + 1.2 : st.h + 1.55;
+  // Filter vertical stair and run chatter without delaying yaw or steering.
+  const rise=THREE.MathUtils.clamp(st.h-oldH,-.35,.35);
+  shoulderLag=THREE.MathUtils.clamp((shoulderLag-rise)*Math.exp(-dt*13),-.31,.31);
+  const tH=st.h+(st.mode==='swim'?1.2:1.53)+(st.mode==='ground'?shoulderLag:0);
   const th = st.s / R, cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch), ca = Math.cos(orbit.yaw), sa = Math.sin(orbit.yaw);
   const U = [-Math.sin(th), Math.cos(th), 0];
   const F = [Math.cos(th) * cp * ca + U[0] * sp, Math.sin(th) * cp * ca + U[1] * sp, cp * sa];
@@ -198,7 +204,9 @@ function stepPlayer(dt:number){
     for (let i = 0; i < 3; i++) P[i] = m[12+i] + U[i]*1.45;
   }
   const at = (d: number) => { const x = P[0] - F[0] * d, y = P[1] - F[1] * d, z = P[2] - F[2] * d; return { w: [x, y, z], s: wrap(Math.atan2(x, -y) * R), h: R - Math.hypot(x, y), z }; };
-  let d = orbit.dist * (st.mode === 'glide' ? (options.motion?1.52:1.31) : 1), c = at(d);
+  const reach=orbit.dist*(st.mode==='glide'?(options.motion?1.48:1.23):1);
+  framing+=(reach-framing)*(1-Math.exp(-dt*7.8));
+  let d=Math.min(framing,boom+(framing-boom)*(1-Math.exp(-dt*6.85))),c=at(d);
   // Clip the entire boom against the room, even if its endpoint is outside on the far side.
   for (const q of rooms) if (nearRoom(q,st.s,st.z,d+8)) {
     const [x,z] = roomLocal(q,st.s,st.z), [ex,ez] = roomLocal(q,c.s,c.z);
@@ -211,10 +219,25 @@ function stepPlayer(dt:number){
   // Water is an optical surface, not a wall against the swimmer's camera.
   const cameraFloor = st.mode === 'swim' ? RS.groundAt : ground;
   const inside = (a: number, b: number, h: number) => { const q = collideHouses(a, b, 0.12, h, 0.12); return q[0] !== a || q[1] !== b; };
-  for (let i = 0; i < 8; i++) {   // shorten the boom until the camera is above the ground and outside houses
+  // A camera beyond a thin wall has a clear endpoint but no view of the
+  // player. Walk the boom from the near side, then refine only a hit.
+  for(let k=.32;k<d;k+=.36){
+    const pt=at(k);
+    if(inside(pt.s,pt.z,pt.h)||pt.h<cameraFloor(pt.s,pt.z)+.15){
+      let lo=Math.max(.08,k-.36),hi=k;
+      for(let i=0;i<4;i++){
+        const m=(lo+hi)/2,a=at(m);
+        if(inside(a.s,a.z,a.h)||a.h<cameraFloor(a.s,a.z)+.15)hi=m;else lo=m;
+      }
+      d=lo;c=at(d);break;
+    }
+  }
+  for (let i = 0; i < 8; i++) {
     if (c.h >= cameraFloor(c.s, c.z) + 0.35 && !inside(c.s, c.z, c.h)) break;
     d *= 0.75; c = at(d);
   }
+  boom=d;
+  hero.group.visible=d>.54 && !(orbit.pitch>1.31&&d<1.68);
   const gc = cameraFloor(c.s, c.z) + 0.35;
   if (c.h < gc) { c.h = gc; c.w = stripToWorld(c.s, gc, c.z); }
   follow = { pos: c.w, tgt: P, up: U };
@@ -288,15 +311,19 @@ function sight(){
 }
 function interact(){
  const p=nearest(stops,player.st,book);if(!p)return;
- if(p.id==='mill'){RS.masonry.bridge=true;if(!has(book,'mill'))soundtrack?.cue('mill');}
+ if(p.id==='mill'&&!has(book,'mill'))RS.masonry.release();
  if(p.id==='wing')soundtrack?.cue('wing');else if(!p.id.startsWith('talk'))soundtrack?.cue('paper');
- if(p.id.startsWith('way'))phi=skyFor(player.st.s,-.96);
  if(book.pin&&gap(book.pin,p)<10)book.pin=null;
  const end=!has(book,'bound')&&p.id==='house0'&&traced(book);
  const existing=reflections(book);
  const reading={...visit(book,p)},discovery=reflections(book);
- if(discovery.length>existing.length)reading.aside='In the margin  ·  '+discovery.find(q=>!existing.some(a=>a.title===q.title))!.title;
- menus.read(reading);if(end)soundtrack?.cue('bound');
+ const newNotes=discovery.filter(q=>!existing.some(a=>a.title===q.title));
+ if(newNotes.length){
+   const notice='In the margin  ·  '+newNotes.map(q=>q.title).join('  /  ');
+   reading.aside=reading.aside?reading.aside+'\n'+notice:notice;
+ }
+ const rest=p.id.startsWith('way')&&player.st.mode==='ground'?()=>{phi=skyFor(player.st.s,-.96);}:undefined;
+ menus.read(reading,null,rest);if(end)soundtrack?.cue('bound');
  save();
 }
 function hud(dt:number){
@@ -315,7 +342,7 @@ function hud(dt:number){
  $('guide').innerHTML=options.guided?`<small>${has(book,'bound')?'After the survey':'The two shores'}</small>${objective(book)}`:'';
  const tag=(a:Parameters<Controls['name']>[0])=>`<kbd>${input.name(a)}</kbd>`;
  const act=q?.id==='house0'&&traced(book)?(has(book,'bound')?'Read the paired drawing':'Hang the paired drawing'):q?.id==='mill'&&has(book,'mill')?'Inspect the crossing':q?.verb;
- $('prompt').innerHTML=aim?'Release to mark this shore':q?`${tag('use')}${act}`:st.mode==='swim'?`${tag('down')}Dive　${tag('jump')}Rise`:st.mode==='climb'?`${tag('down')}Let go`:Math.hypot(st.groundS,st.groundZ)>.9&&st.mode==='ground'?`${tag('grab')}Hold to climb`:'';
+ $('prompt').innerHTML=aim?'Release to mark this shore':q?`${tag('use')}${act}`:st.mode==='swim'?`${tag('down')}Dive　${tag('jump')}Rise`:st.mode==='climb'?`${tag('down')}Let go`:Math.hypot(st.groundS,st.groundZ)>.9&&st.mode==='ground'?`${tag('grab')}Grip slope`:'';
  $('shortcuts').innerHTML=options.guided?`${has(book,'wing')?tag('wing')+(st.mode==='glide'?'Fold':'Glide')+'　':''}${tag('atlas')}Atlas　${tag('menu')}${input.pad?'':'Menu'}` : '';
  if(book.pin&&gap(book.pin,st)<5){book.pin=null;toast('Reached the mark');}
  bearing();$('perf').textContent=`${Math.round(fps)} fps`;
@@ -330,7 +357,7 @@ function frame(now:number){
  const real=Math.max(.001,(now-last)/1000||.016),dt=Math.min(.1,real);last=now;
  const before=performance.now();
  const pad=navigator.getGamepads?.().find(q=>!!q?.connected);
- const c=controls,edges=c.poll(pad);fps+=(1/real-fps)*.05;
+ const c=controls,edges=c.poll(document.hidden?null:pad);fps+=(1/real-fps)*.05;
  const paused=menus.active||!playing(),mixId=`${+paused}:${options.volume}:${options.music}:${+playing()}`;
  if(soundtrack&&mixId!==mixMode){
    mixMode=mixId;soundtrack.mix(paused,playing()?options.volume:0,options.music);
@@ -358,7 +385,7 @@ function frame(now:number){
  if(!freeCam)stepPlayer(dt);
  render(dt);hud(dt);animalVoices(dt);
  const st=player.st;
- soundtrack?.update(st,orbit.yaw,regionAt(st.s).index,currentDay(st.s),false,options.volume,options.music,caption);
+ soundtrack?.update(st,orbit.yaw,regionAt(st.s).index,currentDay(st.s),false,options.volume,options.music,caption,simTime,RS.residents.working);
  saveAcc+=dt;if(saveAcc>5){saveAcc=0;save();}
  jsAcc+=performance.now()-before;
 }
@@ -378,7 +405,7 @@ function input(){
    if(!playing()||menus.active||(document.pointerLockElement!==cv&&!(e.buttons&1)))return;
    controls.pad=false;
    const k=.00237*options.sensitivity*(controls.down('mark')?.5:1);
-   orbit.yaw+=e.movementX*k;orbit.pitch=THREE.MathUtils.clamp(orbit.pitch-e.movementY*k,-1.34,1.551);
+   orbit.yaw+=e.movementX*k;orbit.pitch=THREE.MathUtils.clamp(orbit.pitch-e.movementY*k,-1.34,1.5706);
  });
  cv.addEventListener('wheel',e=>{e.preventDefault();orbit.dist=THREE.MathUtils.clamp(orbit.dist*(e.deltaY<0?.89:1.125),1.7,13.5);},{passive:false});
  addEventListener('blur',()=>{controls.clear();if(playing()&&!manual&&!menus.active){menus.open('break');save();}});
@@ -393,9 +420,9 @@ async function boot(){
  RS=await createScene(cv,world);rooms=RS.villages.flatMap(t=>t.houses.filter(h=>h.room));
  (window as any).__dbgRS=RS;(window as any).__dbgWorld={world,sampleField,sunDir,getPhi:()=>phi};
  resize();addEventListener('resize',resize);RS.masonry.bridge=has(book,'mill');
- player=createPlayer({ground:solidGround,water:(s,z)=>sampleField(world.water,s,z),circ:CIRC,halfWidth:HW,ceiling:R-50,collide:collideHouses},opening.s,opening.z);
+ player=createPlayer({ground:solidGround,platform:(s,z,h)=>RS.masonry.support(s,z,h),water:(s,z)=>sampleField(world.water,s,z),circ:CIRC,halfWidth:HW,ceiling:R-50,collide:collideHouses},opening.s,opening.z);
  souvenirs=keepsakes(RS.scene,RS.groundAt,book);souvenirs(opening.s);
- hero=createMaren(RS.scene,RS.uSunE);restore();hero.update(.02,player.st,0);
+ hero=createMaren(RS.scene,RS.uSunE,RS.surfaces.cloth);restore();hero.update(.02,player.st,0);
  stops=fieldStops(world.places,RS.groundAt);
  menus=folio(world,book,controls,player.st,stops,()=>phi,save,()=>restore(true),lock,toast);
  $('sub').textContent='Lighting the valley…';

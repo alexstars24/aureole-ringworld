@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { attribute, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, length, positionGeometry, normalGeometry, mx_noise_float, vec2, dot, texture, select, positionWorld, cameraPosition } from 'three/tsl';
+import { visibleInstances } from './visible.ts';
 import { ambient } from './light.ts';
 import { CIRC, HW, DX, NX, NZ } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
@@ -183,7 +184,12 @@ function broadleaf(seed: number, detail: number) {
     let j = 0;
     for (const [p, w] of tips) if (w === 1 && j++ % 2 === 0) {
       const tint = 0.8 + 0.4 * r(), c = [leaf[0] * tint, leaf[1] * tint * (0.95 + 0.1 * r()), leaf[2] * tint];
-      clump(g, p, 0.22 * (0.85 + 0.3 * r()), c, crownC, crownR, r, 0.7, ICO0);
+      clump(g, p, 0.213 * (0.69 + 0.56 * r()), c, crownC, crownR, r, 0.7, ICO0);
+    }
+    // Uneven tufts break up the outer edge beyond the individual leaf cards.
+    for(let j=0;j<3;j++){
+      const [x,y,z]=tips[2+j*4][0];
+      clump(g,[x,y+.047,z],.127,leaf.map(v=>v*(.87+.09*j)),crownC,crownR,r,.58,ICO0);
     }
     clump(g, crownC, 0.24, leaf.map(v => v * 0.8), crownC, crownR, r, 0.7, ICO0);
     return build(g);
@@ -214,20 +220,20 @@ function broadleaf(seed: number, detail: number) {
 function conifer(seed: number, detail: number) {
   const g = newGeo(), r = mulberry(seed);
   limb(g, [0, -0.05, 0], [0, 0.95, 0], 0.024, 0.006, detail ? 7 : 5);
-  const whorls = detail ? 16 : 5, pts = detail ? 9 : 5;
+  const whorls = detail ? 16 : 7, pts = detail ? 9 : 4;
   const needle = [0.03, 0.06, 0.035];
   for (let t = 0; t < whorls; t++) {
     const f = t / whorls;                                        // 0 at the bottom
-    const y = 0.14 + f * 0.8, rad = 0.29 * Math.pow(1 - f, 1.05) + 0.025;
+    const y = 0.14 + f * 0.8, rad = 0.275 * Math.pow(1 - f, .87) + 0.026;
     const shade = 0.55 + 0.5 * f;                                 // lower whorls sit in shade
     // a saw-edged skirt: on near trees only a dark inner one, the branches are cards
     {
       const base = g.pos.length / 3, rot = r() * 6.28, rr = rad * (detail ? 0.55 : 1), yy = y;
-      const ctr = pushV(g, [0, yy + rr * 0.35, 0], [0, 1, 0], needle.map(v => v * shade * 0.6));
+      const ctr = pushV(g, [0, yy + (detail ? rr * .35 : .158), 0], [0, 1, 0], needle.map(v => v * shade * 0.6));
       for (let k = 0; k <= pts * 2; k++) {
         const tip = k % 2 === 0, a = rot + k / (pts * 2) * Math.PI * 2;
         const rk = tip ? rr * (0.85 + 0.3 * r()) : rr * (0.45 + 0.1 * r());
-        const droop = tip ? rr * (0.35 + 0.25 * r()) : rr * 0.12;
+        const droop = tip ? rr * (0.32 + 0.29 * r()) : rr * 0.12;
         const n = norm([Math.cos(a) * 0.8, 0.75, Math.sin(a) * 0.8]);
         const c = needle.map(v => v * shade * (tip ? 1.15 : 0.75) * (0.85 + 0.3 * r()) * (detail ? 0.6 : 1));
         pushV(g, [Math.cos(a) * rk, yy - droop, Math.sin(a) * rk], n, c);
@@ -326,7 +332,6 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
   const kinds = [conifer(11, 1), conifer(37, 1), conifer(11, 0), broadleaf(23, 1), broadleaf(71, 1), broadleaf(23, 0), bush(5, 1), bush(43, 1, true), bush(5, 0)].map((geo, kind) => {
     const inst = new Float32Array(MAXT * 4), inst2 = new Float32Array(MAXT * 4);
     const a1 = new THREE.InstancedBufferAttribute(inst, 4), a2 = new THREE.InstancedBufferAttribute(inst2, 4);
-    a1.setUsage(THREE.DynamicDrawUsage); a2.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('ti', a1); geo.setAttribute('tj', a2); geo.instanceCount = 0;
     const cards = (geo as any).cards as boolean;
     // Lambert: leaves and bark are diffuse; a specular lobe turns sun-facing cards white at grazing angles
@@ -370,22 +375,23 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
       const ft = texture(fol, uvc.xy).depth(uvc.z.sub(1).max(0).round().toInt());
       const dCam = length(positionWorld.sub(cameraPosition));
       (m as any).maskNode = isCard.not().or(ft.a.greaterThan(mix(float(0.5), float(0.18), smoothstep(30.0, 170.0, dCam))));
-      shadeT = select(isCard, ft.r.mul(1.35), float(1));
+      // Read the trunk in silhouette as well as in direct light. Longitudinal
+      // ridges use tree-local metres so they follow the trunk as it sways.
+      const bark=mx_noise_float(vec2(p.x.add(p.z.mul(.73)).mul(32).add(sin(p.y.mul(7)).mul(.12)),p.y.mul(2.6)).mul(ti.w));
+      const relief=bark.mul(.59).add(1.16).max(.51);
+      shadeT = select(isCard, ft.r.mul(1.35), mix(relief,float(1),smoothstep(7,27,dCam)));
     }
     m.colorNode = col.mul(leafN).mul(shadeT);
     const day: any = varying(C.shadowFn({ P: C.bend(ti.x, ti.z.add(3), ti.y), L: C.uSun }), 'vDayTr' + kind);   // per vertex: constant over a tree
     const up = dot(nW, fr.up).mul(0.5).add(0.5);
-    m.emissiveNode = col.mul(ambient(day, up.mul(0.8).add(0.2), C.uSunE));   // a crown is lit from all round
-    const mesh = new THREE.Mesh(geo, m);
-    mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
-    mesh.layers.set(kind % 3 === 2 ? C.layers.far : C.layers.near);
-    scene.add(mesh);
-    return { geo, inst, inst2, a1, a2, n: 0 };
+    m.emissiveNode = col.mul(mix(float(1),shadeT,.78)).mul(ambient(day, up.mul(0.8).add(0.2), C.uSunE));   // a crown is lit from all round
+    const eye=visibleInstances(scene,geo,m,kind % 3 === 2 ? C.layers.far : C.layers.near,'ti','tj');
+    return { geo, inst, inst2, a1, a2, eye, n: 0 };
   });
   void smoothstep; void length;
 
   // Integer cell counts close the grid exactly at the wrap and both rims.
-  const NEAR_T = 112, CB = 4, NEAR_B = 43;
+  const NEAR_T = 99, CB = 4, NEAR_B = 43;
   let lastS = NaN, lastZ = NaN;
   const fAt = forestSampler(forest);
   return {
@@ -462,9 +468,10 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
       for (const k of kinds) {
         k.a1.needsUpdate = true; k.a2.needsUpdate = true;
         k.a1.clearUpdateRanges(); k.a1.addUpdateRange(0, k.n * 4); k.a2.clearUpdateRanges(); k.a2.addUpdateRange(0, k.n * 4);
-        k.geo.instanceCount = k.n;
+        k.geo.instanceCount = k.n;k.eye.populate();
       }
     },
+    trim(frustum:THREE.Frustum){for(const k of kinds)k.eye.trim(frustum);},
     count: () => kinds.reduce((a, k) => a + k.n, 0),
   };
 }

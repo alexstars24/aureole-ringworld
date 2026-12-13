@@ -4,9 +4,11 @@ import zlib from 'node:zlib';
 import {layoutPlaces} from '../src/ring/places';
 import {parseWorld,sampleField} from '../src/ring/field';
 import {layoutVillages} from '../src/ring/villages';
+import {CIRC} from '../src/ring/const';
+import {roadAt} from '../src/ring/trails';
 import {Masonry} from '../src/ring/masonry';
 import {reservoir,upperBend,seats} from '../src/ring/country';
-import {blank,fieldStops,matched,households,visit,has,trace,reflections} from '../src/game/journey';
+import {blank,fieldStops,matched,households,visit,has,trace,reflections,recollection} from '../src/game/journey';
 const w=parseWorld(zlib.inflateSync(fs.readFileSync('src/assets/world.bin')),JSON.parse(fs.readFileSync('src/assets/places.json','utf8')));
 const ground=(s:number,z:number)=>sampleField(w.height,s,z);
 it('ships the authored sites against the same loaded terrain and keeps both shores of Linden',()=>{
@@ -26,6 +28,19 @@ it('allows a traveller below a bridge and catches one approaching from above',()
  expect(m.push(12800,-170,160,.32,1.8)).toEqual([12800,-170]);expect(m.support(4500,0,23)).toBe(-Infinity);
  m.bridge=true;expect(m.support(4500,0,23)).toBe(22.1);
 });
+it('supports both mill approaches before release and only opens the centre after the leaves meet',()=>{
+ const m=new Masonry();
+ for(const side of [1,-1]){
+   expect(m.support(4500,side*32,22)).toBe(22.1);
+   expect(m.support(4500,side*32,19)).toBe(-Infinity);
+   expect(Math.abs(m.push(4500,side*26.1,22.1,.3,1.7)[1])).toBeGreaterThan(26.3);
+   expect(m.push(4500,side*26,17,.3,1.7)[1]).toBe(side*26);
+ }
+ m.release();expect(m.advance(0)).toBe(false);expect(m.advance(1)).toBe(true);
+ expect(m.support(4500,0,22)).toBe(-Infinity);
+ m.release();expect(m.advance(1)).toBe(false);expect(m.advance(.016)).toBe(false);expect(m.support(4500,0,22)).toBe(22.1);
+ expect(m.push(4500,26,22.1,.3,1.7)[1]).toBe(26);
+});
 it('binds either route and permits restoring the households after the ending',()=>{
  const stops=fieldStops(w.places,ground);
  for(const route of [['well','bend','house5'],['house5','bend','well'],['bend','house5','well']]){
@@ -43,4 +58,44 @@ it('makes the marginal histories independent of route and keeps the evidence loc
    for(const id of ids)visit(book,stops.find(q=>q.id===id)!);
    expect(reflections(book)).toHaveLength(1);expect(has(book,'bound')).toBe(false);
  }
+});
+
+it('keeps the baked road profile dry and graded through all town edges and the seam',()=>{
+ let z=roadAt(0),h=ground(0,z),maxGrade=0,maxDepth=-Infinity;
+ for(let s=2;s<=CIRC;s+=2){
+   const next=roadAt(s),y=ground(s,next);
+   maxGrade=Math.max(maxGrade,Math.abs(y-h)/Math.hypot(2,next-z));
+   maxDepth=Math.max(maxDepth,sampleField(w.water,s,next)-y);
+   z=next;h=y;
+ }
+ expect(maxGrade).toBeLessThan(.45);expect(maxDepth).toBeLessThan(.3);
+});
+it('connects all road boards to local evidence from either direction without advancing the survey',()=>{
+ const stops=fieldStops(w.places,ground),boards=stops.filter(p=>p.id.startsWith('way'));
+ expect(new Set(boards.map(q=>q.story.title)).size).toBe(11);
+ for(const stop of stops)for(const lead of stop.leads??[])expect(stops.some(q=>q.id===lead)).toBe(true);
+ for(const board of boards){
+   // The first lead can be a nearby landmark. Only one of the suggested
+   // destinations has to complete this particular pair of observations.
+   const peer=stops.find(q=>board.leads!.includes(q.id)&&reflections({...blank(),ink:[q.id,board.id]}).length===1);
+   expect(peer,board.id).toBeDefined();
+   const read=(order:typeof stops)=>{
+     const b=blank();for(const stop of order)visit(b,stop);visit(b,board);
+     expect(b.ink).toHaveLength(2);expect(matched(b)).toBe(false);
+     const notes=reflections(b);expect(notes).toHaveLength(1);return notes[0].title;
+   };
+   expect(read([peer!,board])).toBe(read([board,peer!]));
+ }
+});
+
+it('records a reply only when the traveller actually goes back to speak',()=>{
+ const stops=fieldStops(w.places,ground),book=blank();
+ const stop=(id:string)=>stops.find(q=>q.id===id)!;
+ const miller=stop('talk1'),first=visit(book,miller);
+ visit(book,stop('mill'));expect(recollection(book,miller)).toEqual(first);
+ const reply=visit(book,miller);expect(reply.body).not.toBe(first.body);
+ expect(recollection(book,miller)).toMatchObject({body:first.body,aside:reply.body});
+ expect(visit(book,miller)).toEqual(reply);
+ const other=blank();visit(other,stop('mill'));expect(visit(other,miller)).toEqual(reply);
+ expect(recollection(other,miller)).toEqual(reply);
 });

@@ -9,9 +9,13 @@ export function roadAt(s:number){
   return towpath[(i+NX)%NX]*(1-t)+towpath[(i+1)%NX]*t;
 }
 export function reserved(s:number,z:number){
-  return Math.abs(roadAt(s)-z)<6 || (Math.abs(offset(s-12800))<70&&Math.abs(z)<360) ||
+  return Math.abs(roadAt(s)-z)<6 ||
+    (Math.abs(s-11418)<24&&Math.abs(z+467)<34) || (Math.abs(s-1690)<18&&z< -1143) ||
+    (Math.abs(s-6880)<21&&Math.abs(z+166)<26) || (Math.abs(s-18800)<15&&Math.abs(z+290)<52) || (Math.abs(offset(s-12800))<70&&Math.abs(z)<360) ||
     (Math.abs(s-13500)<96&&Math.abs(z+360)<108) || (Math.abs(s-1500)<17&&z>-770&&z<-421) ||
-    (Math.abs(s-4500)<9&&Math.abs(z)<137) || (Math.abs(s-16356)<40&&Math.abs(z)<117);
+    (Math.abs(s-4500)<10&&Math.abs(z)<147) || (Math.abs(s-4467)<18&&Math.abs(z+28)<28) ||
+    (Math.abs(s-7500)<27&&z>-210&&z<-116) || (Math.abs(s-10500)<42&&z>-409&&z<-349) ||
+    (Math.abs(s-19500)<14&&z>-332&&z<-155) || (Math.abs(s-22500)<12&&z>-279&&z<-110) || (Math.abs(s-16356)<40&&Math.abs(z)<117);
 }
 // Warm ground by day, wind deflected up saddles after dark. Long valleys have
 // strung-out lines of lift. The crosswind ribbon is centred over the open road.

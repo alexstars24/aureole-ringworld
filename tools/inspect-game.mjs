@@ -3,6 +3,7 @@
 import { chromium } from 'playwright-core';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
+import assert from 'node:assert/strict';
 import path from 'node:path';
 import sharp from 'sharp';
 const out=process.argv[2]||'captures/inspection',route=process.argv[3]||'start';
@@ -26,8 +27,13 @@ try{
    await snap('cradle');await press('e');await snap('roll');await press('Enter');
    await page.keyboard.down('w');await page.waitForFunction(()=>__dbg.player().st.z<-492,null,{timeout:11000});await page.keyboard.up('w');
    await snap('stand');await press('e');await snap('borrow');await press('Enter');
-   await press('v');await frames(50);await snap('glide');await press('m');await snap('map');await press('m');await press('j');await snap('journal');await press('j');await press('Tab');await snap('pause');
-   console.log('book',await page.evaluate(()=>__dbg.book.ink));
+   assert.deepEqual(await page.evaluate(()=>__dbg.book.ink),['roll','wing']);
+   await press('v');await frames(50);await snap('glide');
+   assert.equal(await page.evaluate(()=>__dbg.player().st.mode),'glide');
+   for(const [key,tag,sheet] of [['m','map','map'],['j','journal','journal'],['Tab','pause','break']]){
+     await press(key);await snap(tag);assert.equal(await page.evaluate(()=>__dbg.menus.page),sheet);
+     await press(key);assert.equal(await page.evaluate(()=>__dbg.menus.page),null);
+   }
  }else{
    for(const [name,s,z,h,yaw,pitch,sky] of [['harbour',1214,-331,165,-.61,-.33,-.5],['green',1499,-568,0,-1.54,-.05,-.65],['bridge',12477,-82,230,.26,.145,-.58],['arc',12710,-57,157,.56,.47,.45],['court',12800,-141,272.2,1.571,-.01,.24],['linden',13500,-396,260,1.57,-.12,.39],['cedars',7472,-221,90,-.67,-.12,-.43],['falls',16489,0,174,3.12,.23,.85],['overhead',1500,-540,30,-1.5,1.48,-1.85],['lake',13511,-317,251,4.1,-.11,0],['green-night',1501,-568,27,-1.57,.05,2.88]]){
      await page.evaluate(([s,z,h,yaw,pitch,sky])=>{const d=__dbg,p=d.player().st;d.setFree(false);Object.assign(p,{s,z,h:h||d.ground(s,z),vs:0,vz:0,vh:0,yaw,mode:'ground'});Object.assign(d.orbit,{pitch,yaw});d.setSky(d.skyFor(s,sky));if(h>d.ground(s,z)+12&&d.solidGround(s,z,h)<h-3)d.setView(s,z,h-d.ground(s,z),yaw*180/Math.PI,pitch*180/Math.PI);},[s,z,h,yaw,pitch,sky]);

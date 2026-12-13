@@ -52,8 +52,39 @@ try{
  assert(await p.evaluate(()=>__dbg.book.ink.includes('traced')));
  await stage(1500,-597);await read('bound');await photo('wall');await press('j');await photo('hung');await press('j');
  await stage(16502.8,-241);await read('deed');await stage(1503.6,-596);await read('names');await press('j');await photo('complete');await press('j');
+ // Check secondary histories at their actual floor/deck heights. Put the
+ // swimmer above the lintel and dive with input rather than setting depth.
+ for(const [s,z,h,id] of [[12796,-138,272.15,'hinge'],[12801,64,272.15,'beam'],[16361,-21,150,'measure'],[12988,-48,264,'locks'],[1496,-578,27,'ballad'],[1690,-1170,371.45,'gallery'],[11418,-467,373.5,'pass'],[6880,-166,88.39,'grove'],[18800,-305,170.55,'haul'],[22220,-196,18.6,'mews'],[14480,-76,260.1,'spring']]){
+   await p.evaluate(([s,z,h])=>{const d=__dbg;Object.assign(d.player().st,{s,z,h,vs:0,vh:0,vz:0,yaw:0,mode:'ground',stagger:0});d.setSky(d.skyFor(s,-.72));},[s,z,h]);
+   await frames(12);console.log(id,await pos());await read(id);
+ }
+ await stage(13487,-309,Math.PI/2);await frames(35);await p.keyboard.down('c');
+ try{await wait(()=>__dbg.player().st.h<251.2);}finally{await p.keyboard.up('c');}
+ await read('queen');await photo('lintel');
+ // Reading a board preserves daylight; resting is a separate choice. A
+ // journal copy may be read anywhere without offering remote time travel.
+ const shelters=await p.evaluate(()=>__dbg.world.places.filter(q=>q.kind==='rest'));
+ assert.equal(shelters.length,11);
+ const clock=()=>p.evaluate(()=>__dbgWorld.getPhi());
+ for(const {s,z,id} of shelters){
+   await stage(s,z+1.2);const before=await clock();await read(id);
+   assert(Math.abs(await clock()-before)<.09,`reading ${id} skipped the day`);
+ }
+ await press('e');assert.match(await p.locator('#page').innerText(),/rest until morning/i);
+ await press('ArrowDown');await press('Enter');
+ // Local morning near the chart seam lies past a full turn of the sky.
+ const drift=await p.evaluate(()=>__dbgWorld.getPhi()-__dbg.skyFor(__dbg.player().st.s,-.96));
+ assert(Math.abs(Math.atan2(Math.sin(drift),Math.cos(drift)))<.07);
+ await press('j');await photo('margins');const entry=p.getByRole('button',{name:/a nest with a red lining/i});await entry.click();await frames(4);
+ assert.doesNotMatch(await p.locator('#page').innerText(),/rest until morning/i);
+ await press('Enter');assert.match(await entry.getAttribute('class'),/selected/);await press('j');
+ // A return trip changes what each resident says. Replies must also
+ // survive the reload without overwriting the original house-book entries.
+ for(const [i,t] of towns.entries()){
+   await stage(t.s+5,t.z-2);await read('reply:talk'+i);
+ }
  await p.reload();await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:70000});await p.click('#begin');await frames(11);
  const saved=await p.evaluate(()=>({ink:__dbg.book.ink,crossing:__dbg.RS.masonry.bridge,st:__dbg.player().st.mode}));
- for(const id of ['well','bend','house5','bound','deed','names'])assert(saved.ink.includes(id));assert(saved.crossing);
+ for(const id of ['well','bend','house5','bound','deed','names',...shelters.map(q=>q.id),...towns.map((_,i)=>'reply:talk'+i)])assert(saved.ink.includes(id));assert(saved.crossing);
  console.log('resumed',saved);assert.deepEqual(errors,[]);
 } catch(e){console.log('failure at',await pos().catch(()=>'?'),errors.slice(0,3));await photo('failure');throw e;} finally{await b.close();}

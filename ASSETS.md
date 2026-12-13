@@ -1,10 +1,28 @@
 # Asset provenance
 
-The current traveller, folding wing, landmarks, heraldry, field atlas and score are original procedural work. The Rocketbox bodies and motion files below belong to the retired two-traveller build and are not loaded by the current game. The terrain still uses the licensed surface photographs listed below. No model or audio download is required to play.
+The current traveller, folding wing, landmarks, heraldry, field atlas and score are original procedural work. The Rocketbox bodies and motion files below belong to the retired two-traveller build and are not loaded by the current game. The terrain, architecture and clothing use the licensed surface photographs listed below. The faces are original geometry and vertex colour, with no portrait maps. No model or audio download is required to play.
+
+## Masonry and tailoring · 2026-12-12
+
+The following 1k JPEG inputs are from [Poly Haven](https://polyhaven.com/license), CC0. The checked-in derivatives in `src/assets/surfaces/` are all that a fresh build needs.
+
+| Source | Credit | Use |
+|---|---|---|
+| [White Sandstone Blocks 02](https://polyhaven.com/a/white_sandstone_blocks_02) | Rob Tuytel | Ashlar |
+| [Castle Wall Slates](https://polyhaven.com/a/castle_wall_slates) | Rob Tuytel | Rough masonry |
+| [Cobblestone Floor 03](https://polyhaven.com/a/cobblestone_floor_03) | Rob Tuytel | Paving |
+| [Rough Wood](https://polyhaven.com/a/rough_wood) | Rob Tuytel | Beams and planks |
+| [Roof Tiles](https://polyhaven.com/a/roof_tiles) | Poly Haven | Roof courses |
+| [Brick Wall 02](https://polyhaven.com/a/brick_wall_02) | Poly Haven | Fired brick |
+| [Poly Wool Herringbone](https://polyhaven.com/a/poly_wool_herringbone) | colormass, Rico Cilliers | Woven cloth |
+| [Brown Leather](https://polyhaven.com/a/brown_leather) | Rob Tuytel | Leather grain |
+| [Rough Linen](https://polyhaven.com/a/rough_linen) | colormass, Rico Cilliers | Linen |
+
+To reprocess, name the colour inputs `<slug>_diff.jpg` (use albedo for leather) and the first six OpenGL normal inputs `<slug>_nor.jpg`, using the slug at the end of each source link. Run `node tools/bake/surfaces.mjs input-directory`. Each 768 px architectural image stores tangent normal XY and normalized value in RGB. The 512 px `tailoring.jpg` stores wool, leather and linen values separately. Surface colour is supplied by the game.
 
 ## Third-party assets
 
-Every asset that was not made for this project. Licence checked on the asset's own page at download time.
+Earlier terrain and character inputs. The two character entries at the end of the table are historical.
 
 | Asset | Files used | Source | Author | Licence | Downloaded | Notes |
 |---|---|---|---|---|---|---|
@@ -21,4 +39,4 @@ Every asset that was not made for this project. Licence checked on the asset's o
 
 Poly Haven publishes all of its assets under CC0 (https://polyhaven.com/license). Individual authors are credited on each asset page.
 
-Retired character trials (provenance retained): Quaternius Universal Base Characters and Universal Animation Library 1/2 (CC0, downloaded 2026-11-14), and Rocketbox Female_Adult_03 (MIT, downloaded 2026-11-15). The old binaries, bake script and source links can be inspected at `1dfcd21`. The current field vest, neckerchief and pouch are project geometry/materials; no new external assets were acquired.
+Retired character trials (provenance retained): Quaternius Universal Base Characters and Universal Animation Library 1/2 (CC0, downloaded 2026-11-14), and Rocketbox Female_Adult_03 (MIT, downloaded 2026-11-15). The old binaries, bake script and source links can be inspected at `1dfcd21`.
