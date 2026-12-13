@@ -1,9 +1,8 @@
 import { blank,type RecordBook,type Pose } from './journey.ts';
 import { actions,defaults,type Options } from './controls.ts';
 import { CIRC,HW } from '../ring/const.ts';
-import { blockStudy } from './edition.ts';
-const suffix=blockStudy?'.blocks':'';
-const BOOK='ringworld.two-shores.3'+suffix,OPT='ringworld.settings.3'+suffix;
+
+const BOOK='ringworld.two-shores.3',OPT='ringworld.settings.3';
 export function clearJourney(){localStorage.removeItem(BOOK);}
 export function resume():RecordBook {
   try {

@@ -8,8 +8,6 @@ A single-player exploration adventure on a continuous 24 km × 2.4 km ring. Mare
 
 Open **Ringworld.html** in a desktop browser with WebGPU enabled. The built file runs offline. It is generated locally, not checked into Git. Progress and controls are saved in the browser for that file. Keep the same browser profile and location to continue.
 
-The traveller and townspeople use the block-print style in both builds. If you started in **Ringworld-Blocks.html**, continue there to keep your save. `npm run build:blocks` updates it alongside the main file. The two files have separate journey and settings keys.
-
 | Action | Keyboard / mouse | Xbox |
 |---|---|---|
 | Move / look | WASD / mouse | Left / right stick |
@@ -38,7 +36,6 @@ node tools/atlas-map.mjs          # regenerate the illustrated survey if geograp
 npm run dev                       # optional, for development
 npm test
 npm run build                     # typecheck and write a single self-contained Ringworld.html
-npm run build:blocks              # optional: keep the original study save slot
 node tools/filecheck.mjs captures/start  # boot, interact, glide, atlas, journal and menu
 node tools/poses.mjs captures/poses      # current traveller and support-plane clearance
 node tools/routes.mjs captures/routes    # road centre every half metre and 27 local approaches

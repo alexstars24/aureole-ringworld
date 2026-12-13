@@ -2,6 +2,12 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-12-13 · One offline release · Astra
+
+- Rebuilt `Ringworld.html` in place and removed the duplicate comparison file and build command. The current traveller and all nine resident profiles are the only cast. Removed the unused alternate models, face generator and edition switch. The landscape, world data, movement, wing and journey content are unchanged.
+- Kept the regular file path and both regular storage keys. The retired study's browser data is neither read nor deleted. No automatic transfer between local files. A regression test covers loading, saving and restarting with both sets of keys present.
+- `npm test`: 62 tests in 13 files. `npm run build` passed with the existing Vite deprecation warning. Confirmed a single game file and the regular keys in the output. Chrome `tools/filecheck.mjs` passed without warnings or errors; inspected the opening, cast, glide and menus. `tools/validate-journey.mjs` checked all 16 doors, the crossing, dive, survey and replies with staged transfers; 64 entries and the lowered bridge persisted across reload. Used fresh browser profiles, not the owner's saves. No new frame-time measurements.
+
 ## 2026-12-13 · The inhabited shore and the open hearths · Astra
 
 - The owner chose the block-print cast for now. Both disk builds use it and retain their own save and settings keys. The terrain and buildings still use natural materials. Three original Sunburst references informed the terraces, bridge abutments and falls. The README shows in-engine frames. No generated scenery plates are in the game.

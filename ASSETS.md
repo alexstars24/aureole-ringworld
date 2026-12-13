@@ -10,7 +10,7 @@ The third air, *Across the Water*, and the bell partials, hearth sounds, footfal
 
 ## Block-print cast · 2026-12-13
 
-The block traveller's colour charts, clothes, knot, comb, eyes and satchel were drawn for this project in `src/render/block-traveller.ts`. The nine resident profiles in `src/render/block-residents.ts` use the local dyes and work animations. Both builds use these figures and the project's existing wing. Neither build includes any pieces, textures or animations from the discarded human-base trials. No reference screenshot or third-party game art is distributed.
+The block traveller's colour charts, clothes, knot, comb, eyes and satchel were drawn for this project in `src/render/block-traveller.ts`. The nine resident profiles in `src/render/block-residents.ts` use the local dyes and work animations. The game uses these figures and the project's original folding wing. It includes no pieces, textures or animations from the discarded human-base trials. No reference screenshot or third-party game art is distributed.
 
 ## Masonry and tailoring · 2026-12-12
 

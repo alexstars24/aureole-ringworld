@@ -1,4 +1,4 @@
-// Block-print costume study. Each drawing is a set of coloured cells with a
+// Block-print traveller. Each drawing is a set of coloured cells with a
 // start depth and a thickness. Adjacent cells share a surface, not a mesh per
 // cube. One indexed mesh per moving part, including its inset details.
 import * as T from 'three/webgpu';

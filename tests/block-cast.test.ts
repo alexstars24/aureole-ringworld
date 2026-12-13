@@ -4,28 +4,29 @@ import { blockTraveller } from '../src/render/block-traveller.ts';
 import { blockResident } from '../src/render/block-residents.ts';
 import { blank } from '../src/game/journey.ts';
 import { defaults } from '../src/game/controls.ts';
+import { clearJourney, resume, settings, store } from '../src/game/shelf.ts';
 
-afterEach(()=>{ vi.unstubAllEnvs();vi.unstubAllGlobals();vi.resetModules(); });
+afterEach(()=>vi.unstubAllGlobals());
 
-it('keeps the whole study and its reset action out of the regular save slots',async()=>{
-  const data=new Map<string,string>();
+it('continues the original journey and leaves retired saves untouched even on restart',()=>{
+  const oldBook=JSON.stringify({...blank(),ink:['roll']});
+  const oldOptions=JSON.stringify({...defaults(),volume:.15});
+  const data=new Map([
+    ['ringworld.two-shores.3',JSON.stringify({...blank(),ink:['wing']})],
+    ['ringworld.settings.3',JSON.stringify({...defaults(),volume:.33})],
+    ['ringworld.two-shores.3.blocks',oldBook],
+    ['ringworld.settings.3.blocks',oldOptions],
+  ]);
   vi.stubGlobal('localStorage',{
     getItem:(k:string)=>data.get(k)??null,
     setItem:(k:string,v:string)=>data.set(k,v),removeItem:(k:string)=>data.delete(k),
   });
-  vi.stubEnv('VITE_TRAVELLER','');
-  const release=await import('../src/game/shelf.ts');
-  expect((await import('../src/game/edition.ts')).blockCast).toBe(true);
-  release.store({...blank(),ink:['wing']},{...defaults(),volume:.33});
-  expect(data.has('ringworld.two-shores.3')).toBe(true);
-  vi.resetModules();vi.stubEnv('VITE_TRAVELLER','blocks');
-  const study=await import('../src/game/shelf.ts');
-  expect((await import('../src/game/edition.ts')).blockCast).toBe(true);
-  expect(study.resume().ink).toEqual([]);
-  study.store({...blank(),ink:['roll']},{...defaults(),volume:.15});
-  expect(study.resume().ink).toEqual(['roll']);
-  study.clearJourney();expect(study.resume().ink).toEqual([]);
-  expect(release.resume().ink).toEqual(['wing']);expect(release.settings().volume).toBe(.33);
+  expect(resume().ink).toEqual(['wing']);expect(settings().volume).toBe(.33);
+  expect(store({...resume(),ink:['wing','mill']},{...settings(),volume:.42})).toBe(true);
+  expect(resume().ink).toEqual(['wing','mill']);
+  clearJourney();expect(resume().ink).toEqual([]);expect(settings().volume).toBe(.42);
+  expect(data.get('ringworld.two-shores.3.blocks')).toBe(oldBook);
+  expect(data.get('ringworld.settings.3.blocks')).toBe(oldOptions);
 });
 
 function check(g:BufferGeometry,attributes:string[]){

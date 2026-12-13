@@ -6,7 +6,6 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:blocks": "VITE_TRAVELLER=blocks RINGWORLD_OUTPUT=Ringworld-Blocks.html npm run build",
     "preview": "vite preview",
     "test": "vitest run",
     "shots": "node tools/shots.mjs",

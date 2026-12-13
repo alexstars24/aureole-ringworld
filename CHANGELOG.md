@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-13 · Astra · Consolidated the block-print cast and inhabited valleys into a single Ringworld.html release, keeping the regular save keys and retiring the comparison build.
+
 - 2026-12-13 · Astra · Rebuilt the valleys and settled streets, opened eight households alongside the halls, added their local histories, spatial sound and a third original air, made the block cast standard and checked the roads and roofs.
 
 - 2026-12-13 · Astra · Added a separate playable block-print art study for the traveller and nine resident casts, isolated its saves and extended the in-game pose checks.
