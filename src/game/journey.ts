@@ -8,7 +8,7 @@ export type Reading={by:string;title:string;body:string;aside?:string;plate?:'or
 export type Stop=Pin & {id:string;h:number;r:number;verb:string;story:Reading;leads?:string[]};
 export type Pose=Point&{h:number;yaw:number};
 export type RecordBook={
-  ink:string[];heard:string[];towns:number[];paths:[number,number][];pin:Pin|null;rest:Pose|null;previous?:Pose;wingSave?:Pose&{cam:number;vh:number;vs:number;vz:number};
+  ink:string[];heard:string[];towns:number[];paths:[number,number][];pin:Pin|null;rest:Pose|null;previous?:Pose;wingSave?:Pose&{mode?:'air'|'swim'|'glide';cam:number;vh:number;vs:number;vz:number};
   sightings:Pin[];clock:number;duration:number;edition:number;
 };
 export const blank=():RecordBook=>({ink:[],heard:[],towns:[],paths:[],pin:null,rest:null,sightings:[],clock:0,duration:0,edition:3});

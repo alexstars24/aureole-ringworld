@@ -20,7 +20,7 @@ it('ships the authored sites against the same loaded terrain and keeps both shor
 });
 it('keeps a public house facing the green of every settlement',()=>{
  const v=layoutVillages(w);expect(v).toHaveLength(8);
- for(const t of v){const q=t.houses.find(h=>h.room)!;expect(q.floor-ground(q.s,q.z+5)).toBeLessThan(.51); expect(t.houses.length).toBeGreaterThan(4);}
+ for(const t of v){const q=t.houses.find(h=>h.room&&!h.room.fit)!;expect(q.floor-ground(q.s,q.z+5)).toBeLessThan(.51); expect(t.houses.length).toBeGreaterThan(4);}
 });
 it('allows a traveller below a bridge and catches one approaching from above',()=>{
  const m=new Masonry();m.add(12800,-140,34,170,269,272,false,true);

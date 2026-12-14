@@ -22,15 +22,22 @@ try{
  await page.waitForFunction(()=>window.__dbg?.ready||document.querySelector('#sub')?.textContent.startsWith('Unable'),null,{timeout:70000});
  if(!await page.evaluate(()=>!!window.__dbg?.ready))throw Error(await page.locator('#sub').innerText());
  await frames(16);if(route==='start')await snap('title');
- await page.locator('#begin').click();await frames();if(route==='start')await snap('letter');await press('Enter');
+ await page.locator('#begin').click();await frames();assert.equal(await page.evaluate(()=>__dbg.menus.page),null);
  if(route==='start'){
-   await snap('cradle');await press('e');await snap('roll');await press('Enter');
+   await snap('landing');await press('e');await press('j');
+   assert.equal(await page.evaluate(()=>__dbg.menus.page),null);
    await page.keyboard.down('w');await page.waitForFunction(()=>__dbg.player().st.z<-492,null,{timeout:11000});await page.keyboard.up('w');
-   await snap('stand');await press('e');await snap('borrow');await press('Enter');
-   assert.deepEqual(await page.evaluate(()=>__dbg.book.ink),['roll','wing']);
-   await press('v');await frames(50);await snap('glide');
+   await snap('path');await press('v');await frames(10);
+   assert.equal(await page.evaluate(()=>__dbg.player().st.mode),'ground');
+   assert.deepEqual(await page.evaluate(()=>__dbg.book.ink),[]);
+   await press('f');await page.keyboard.down('Space');await page.keyboard.down('ShiftLeft');
+   await page.waitForFunction(()=>__dbg.cam.h>100);await page.keyboard.up('ShiftLeft');await page.keyboard.up('Space');
+   const here=await page.evaluate(()=>({...__dbg.cam}));
+   await press('f');await page.keyboard.press('Space');await page.keyboard.press('Space');await frames(4);
    assert.equal(await page.evaluate(()=>__dbg.player().st.mode),'glide');
-   for(const [key,tag,sheet] of [['m','map','map'],['j','journal','journal'],['Tab','pause','break']]){
+   const h=await page.evaluate(()=>__dbg.player().st.h);assert(h<here.h&&h>here.h-14);
+   await frames(28);assert(await page.evaluate(()=>__dbg.player().st.h)<h);await snap('glide');
+   for(const [key,tag,sheet] of [['m','map','map'],['Tab','pause','break']]){
      await press(key);await snap(tag);assert.equal(await page.evaluate(()=>__dbg.menus.page),sheet);
      await press(key);assert.equal(await page.evaluate(()=>__dbg.menus.page),null);
    }

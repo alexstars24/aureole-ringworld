@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-13 · Astra · Open directly into first-person exploration. Restore gravity at the free-flight destination, glide only from height, vault low obstacles, climb onto jetties and sight landmarks through a field glass. Open 418 furnished ground floors, animate streets and herds, add ten rowed skiffs, and correct camera clearance, land generation and save transitions.
+
 - 2026-12-13 · Astra · Consolidated the block-print cast and inhabited valleys into a single Ringworld.html release, keeping the regular save keys and retiring the comparison build.
 
 - 2026-12-13 · Astra · Rebuilt the valleys and settled streets, opened eight households alongside the halls, added their local histories, spatial sound and a third original air, made the block cast standard and checked the roads and roofs.

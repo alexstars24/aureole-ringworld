@@ -9,6 +9,7 @@ import { interior } from './interiors.ts';
 import { ambient } from './light.ts';
 import { R, CIRC } from '../ring/const.ts';
 import { REGION_LEN } from '../ring/regions.ts';
+import { furnish } from './household.ts';
 import { CEILING, DOOR, LINTEL } from '../ring/rooms.ts';
 import { localToStrip, type Village, type House } from '../ring/villages.ts';
 
@@ -141,23 +142,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
   const tint = 0.88 + 0.24 * rnd(), wallC = st.wall.map(x => x * tint), roofC = st.roof.map(x => x * (0.85 + 0.3 * rnd()));
   const wood = [0.20, 0.14, 0.09], stone = [0.32, 0.31, 0.29];
   const wallCode = (k: number) => k + 8 * st.wallPat, roofCode = ROOF + 8 * st.roofPat;
-  const fl = h.floor, base = h.stilts > 0 ? fl : h.ground - 0.5, wh = h.room ? CEILING : h.loft ? 3.9 : 2.35, top = fl + wh;   // cottages: low walls, big roofs
-  // a window's light, as the house shader places and lights its windows (rows at 0.9-1.65 m and
-  // 2.75-3.4 m up the wall; windows every 2.4 m; none in the door's slot)
-  const winLights = (L: number, seed: number, front: boolean, y0: number, at: (u: number) => [number, number, number, number]) => {
-    if (L <= 1.5) return;
-    const n = Math.max(Math.floor((L - 1.4) / 2.4) + 1, 0), start = (L - (n - 1) * 2.4) / 2;
-    for (let k = 0; k < n; k++) {
-      const c = start + k * 2.4;
-      if (front && Math.abs(c - L / 2) < 1.1) continue;
-      for (const [row, vc] of [[0, 1.275], [3, 3.075]]) {
-        if (vc + 0.33 > top - y0) continue;   // the row must fit on the wall
-        if (hashU(seed * 131 + k * 7 + row) > WIN_LIT) continue;
-        const [X, Z, nx, nzl] = at(c), [ls, lz] = localToStrip(h.s, h.z, f, X, Z), [ms, mz] = localToStrip(h.s, h.z, f, X + nx, Z + nzl);
-        lights.push({ s: ls, z: lz, y: y0 + vc, ns: ms - ls, nz: mz - lz, I: 1, win: true });
-      }
-    }
-  };
+  const fl = h.floor, base = h.stilts > 0 ? fl : h.ground - 0.5, wh = CEILING, top = fl + wh;   // cottages: low walls, big roofs
   // a lamp by the door of most houses
   const doorLamp = (X: number, Z: number) => {
     if (hashU(h.seed * 9.7e5) > 0.65) return;
@@ -170,16 +155,14 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
   if (h.stilts > 0) {
     const px = h.round ? h.w / 2 * 0.7 : h.w / 2 - 0.3, pz = h.round ? h.w / 2 * 0.7 : h.d / 2 - 0.3;
     for (const [x, z] of [[-px, -pz], [px, -pz], [px, pz], [-px, pz], [0, -pz], [0, pz]]) B.box(x - 0.13, x + 0.13, h.ground - 1.5, fl, z - 0.13, z + 0.13, wood, WOOD);
-    const e = 0.9;
-    if (!h.round) B.box(-h.w / 2 - e, h.w / 2 + e, fl - 0.25, fl, -h.d / 2 - 0.2, h.d / 2 + e + 0.6, wood, WOOD);
   }
-  if (h.round) {
-    const rr = h.w / 2, seed = rnd();
-    B.cyl(0, 0, rr, base, top, 14, wallC, wallCode(WALL), Math.PI * 2 * rr, seed);
-    winLights(Math.PI * 2 * rr, seed, false, base, u => { const a = u / rr; return [Math.cos(a) * rr, Math.sin(a) * rr, Math.cos(a), Math.sin(a)]; });
-    doorLamp(0.75, rr - 0.1);
-    // door: a dark plank leaf on the front
-    B.quad([[-0.45, fl, rr + 0.03], [0.45, fl, rr + 0.03], [0.45, fl + 1.9, rr + 0.03], [-0.45, fl + 1.9, rr + 0.03]], [[0, 0], [0.9, 0], [0.9, 1.9], [0, 1.9]], [0, 0, 1], wood, WOOD);
+  const simple=h.room!.fit;
+  if(simple){
+    furnish(B,h,wallC,wallCode(WALL));
+    doorLamp(simple.door+.26,simple.front);
+  }
+  if(h.round){
+    const rr=h.w/2;
     // cone roof of reed or thatch
     const ro = rr + 0.6, apex = top + ro * Math.tan(st.pitch), n = 14;
     for (let k = 0; k < n; k++) {
@@ -189,15 +172,9 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     }
     return;
   }
-  const w = h.w, d = h.d, seedF = rnd(), seedB = rnd(), seedL = rnd(), seedR = rnd();
-  // walls: u along the wall from its left end, v up from the floor
-  const wall = (x0: number, z0: number, x1: number, z1: number, n: number[], code: number, seed: number) => {
-    const L = Math.hypot(x1 - x0, z1 - z0);
-    B.quad([[x0, base, z0], [x1, base, z1], [x1, top, z1], [x0, top, z0]], [[0, base - fl], [L, base - fl], [L, wh], [0, wh]], n, wallC, code, L, seed);
-    winLights(L, seed, code % 8 === FRONT, fl, u => [x0 + (x1 - x0) * u / L, z0 + (z1 - z0) * u / L, n[0], n[2]]);
-  };
+  const w=h.w,d=h.d;
   const welcome = h.room?.domestic ? [.043,.245,.146] : [.57,.259,.051];
-  if (h.room) {
+  if (!simple && h.room) {
     const z = d/2, x = w/2, linen = [0.58,0.54,0.39];
     B.room=h;
     publicShell(B,h,wallC,st.wallPat,base);
@@ -278,11 +255,6 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
         [[0,0],[.14,0],[.14,d],[0,d]],[0,-1,0],wood,JOINERY);
     }
     B.room=undefined;
-  } else {
-    wall(-w / 2, d / 2, w / 2, d / 2, [0, 0, 1], wallCode(FRONT), seedF);
-    wall(w / 2, -d / 2, -w / 2, -d / 2, [0, 0, -1], wallCode(WALL), seedB);
-    wall(w / 2, d / 2, w / 2, -d / 2, [1, 0, 0], wallCode(WALL), seedR);
-    wall(-w / 2, -d / 2, -w / 2, d / 2, [-1, 0, 0], wallCode(WALL), seedL);
   }
   // Local builders share a jointing pattern, not a uniformly coloured wall.
   // Give the ground storey a stone footing and a shadow line under the eaves.
@@ -296,7 +268,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     B.box(-xx-.09,xx+.09,top-.18,top,zz*k-.085,zz*k+.085,oak,JOINERY);
     if(!h.room)B.box(-xx-.04,xx+.04,base,fl+.13,k*zz-.043,k*zz+.043,stone,STONE);
   }
-  if(h.room){
+  if(!simple && h.room){
     // The occupied halls have a porch with carved gable, two deep windows,
     // shutter hardware, finials and local colours placed around the same door.
     const gable=(y:number,r:number,depth:number,c:number[])=>{
@@ -362,37 +334,9 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
       }
     }
     B.room=undefined;B.at(h.s,h.z,h.heading);
-  }else{
-    const n=Math.max(0,Math.floor((w-1.4)/2.4)+1);
-    for(let i=0;i<n;i++){
-      const x=(i-(n-1)*.5)*2.4;if(Math.abs(x)<1.1)continue;
-      B.box(x-.51,x+.51,fl+.762,fl+.877,zz,zz+.195,lintel,STONE);
-      B.box(x-.463,x+.463,fl+1.705,fl+1.805,zz,zz+.143,wood,WOOD);
-      for(const k of [-1,1]){const x0=x+.557*k;B.box(x0-.145,x0+.145,fl+.867,fl+1.695,zz+.01,zz+.09,paint,JOINERY);
-        for(const a of [.94,1.54])B.box(x0-.154,x0+.154,fl+a,fl+a+.056,zz+.089,zz+.121,oak,WOOD);}
-    }
-    // Housed door, raised stiles and strap hinges. Keep the projection within
-    // the clearance of the collision wall. Dress side windows to match.
-    for(const y of [.32,1.584])B.box(-.54,-.113,fl+y,fl+y+.058,zz+.013,zz+.051,[.048,.044,.038],WOOD);
-    for(const k of [-1,1]){
-      const post=k*.55;
-      B.box(post-.066,post+.066,fl,fl+2.0,zz-.02,zz+.119,oak,JOINERY);
-      const m=Math.max(0,Math.floor((d-1.4)/2.4)+1);
-      const x=k*(xx+.035);
-      for(let i=0;i<m;i++){
-        const p=(i-(m-1)*.5)*2.4;
-        B.box(x-.113,x+.113,fl+.742,fl+.852,p-.513,p+.513,lintel,STONE,true);
-        B.box(x-.09,x+.09,fl+1.709,fl+1.819,p-.523,p+.523,oak,JOINERY,true);
-      }
-    }
-    B.box(-.646,.646,fl+1.967,fl+2.124,zz,zz+.185,oak,JOINERY,true);
-    B.box(.296,.396,fl+.884,fl+1.026,zz,zz+.083,[.53,.316,.107],WOOD);
-    if(h.loft)B.box(-xx-.116,xx+.116,fl+2.18,fl+2.365,zz-.058,zz+.195,lintel,JOINERY);
+    doorLamp(DOOR+.36,d/2);
+    B.box(-DOOR,DOOR,Math.min(base,fl-.4),fl-.1,d/2,d/2+.85,stone,STONE);
   }
-  doorLamp(h.room ? DOOR+0.36 : 0.85, d / 2);
-  // a front step
-  if (h.room) B.box(-DOOR,DOOR,Math.min(base,fl-0.4),fl-0.1,d/2,d/2+0.85,stone,STONE);
-  else B.box(-0.7, 0.7, Math.min(base, fl - 0.4), fl - 0.05, d / 2, d / 2 + 0.7, stone, STONE);
   if (st.roofKind === 'flat') {
     // flat roof with a low parapet, a cloth awning over the door
     B.box(-w / 2 - 0.1, w / 2 + 0.1, top, top + 0.15, -d / 2 - 0.1, d / 2 + 0.1, roofC, roofCode);
@@ -413,7 +357,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
   if(rx>.09)B.box(-rx-.07,rx+.07,ridge-.09,ridge+.145,-.145,.145,roofC.map(c=>c*.69),roofCode);
   for(const sign of [-1,1]){
     B.box(-ex-.044,ex+.044,eaveY-.128,eaveY+.029,sign*(d/2+o)-.073,sign*(d/2+o)+.073,oak,JOINERY);
-    if(h.room||h.loft)for(let j=0;j<7;j++){
+    if(!simple||h.loft)for(let j=0;j<7;j++){
       const u=(j/6-.5)*(w-.4);
       B.box(u-.065,u+.065,eaveY-.18,eaveY+.02,Math.min(sign*zz,sign*(zz+o)),Math.max(sign*zz,sign*(zz+o)),wood,JOINERY);
     }
@@ -615,7 +559,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   const pool = lampAtP(positionWorld, wallness).mul(night);
   // A little floor plan per type of room. Occlusion comes from the same
   // footprints used for walking, not from a decal in front of the camera.
-  const shade=floorShade(villages.flatMap(v=>v.houses.filter(h=>h.room&&(v.index===0||h.room.domestic))));
+  const shade=floorShade(villages.flatMap(v=>v.houses.filter(h=>h.room&&!h.room.fit&&(v.index===0||h.room.domestic))));
   const local=attribute('indoor','vec4'), indoor=step(.05,abs(local.w));
   const home=local.w.greaterThan(0), q=local.xyz.mul(vec3(6,4,6));
   const footprint=texture(shade,q.xz.div(vec2(10,8)).add(.5)).depth(round(max(local.w,0).mul(8)).toInt()).level(float(0)).r;
@@ -651,7 +595,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
     part.boundingBox=box;part.boundingSphere=box.getBoundingSphere(new THREE.Sphere());
     const child=new THREE.Mesh(part,m);child.castShadow=child.receiveShadow=true;
     child.layers.set(C.layer);mesh.add(child);
-    if(key<0)fittings.push({child,radius2:key<=-1000?(246+part.boundingSphere.radius)**2:65**2});
+    if(key<0)fittings.push({child,radius2:key<=-1000000?(61+part.boundingSphere.radius)**2:key<=-1000?(246+part.boundingSphere.radius)**2:65**2});
   }
   scene.add(mesh);
   function roomsNear(eye:THREE.Vector3){

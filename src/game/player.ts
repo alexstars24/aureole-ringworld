@@ -2,15 +2,11 @@
 // Spin gravity points straight down in the unrolled strip, so movement here is ordinary
 // platformer physics; the renderer bends the result onto the ring. No drawing in this file.
 //
-// Modes: ground (walk, run, sprint), air (jumping, falling), glide, fly, swim, climb.
-// Stamina (0..100) pays for sprinting, climbing, gliding, flying and fast swimming; it refills
-// on firm ground. No fall death: a hard landing staggers for a moment.
-//
-// Survey flight (free = true, in mode fly) is a development aid for looking over the map, not part
-// of play (the finished game will not have it): no stamina, speed that grows with the height above
-// ground. Only the developer camera can activate this mode.
+// Ordinary travel has no powered flight. The live free camera is in camera.ts;
+// the old 'fly' body mode is only exercised by development probes.
+import {findLedge,overLedge,type Ledge} from './ledge.ts';
 
-export type Mode = 'ground' | 'air' | 'glide' | 'fly' | 'swim' | 'climb';
+export type Mode = 'ground' | 'air' | 'glide' | 'fly' | 'swim' | 'climb' | 'mantle';
 
 export interface World {
   /** ground height under (s, z), including the fine relief; with the body's height h, also what it
@@ -37,7 +33,7 @@ export interface Input {
   jumpPressed: boolean;   // this frame
   down: boolean;          // descend (fly, swim)
   downPressed?: boolean;  // a fresh descent can follow key-up between simulation frames
-  wing?: boolean; grab?: boolean; lift?: number;
+  wing?: boolean; grab?: boolean; pitch?: number;
   toggleFly: boolean;     // this frame
 }
 
@@ -66,10 +62,9 @@ export function createPlayer(w: World, s0: number, z0: number) {
     landed: 0,            // seconds since touching down (for the landing pose)
     climbPhase: 0, climbSlope: 0, groundS: 0, groundZ: 0,
     submerged: 0,         // metres below the ordinary surface-swim position
-    bank:0, lift:0, launch:0,
+    bank:0, pull:0,
     dash: 0,              // seconds left of the sprint's opening burst
     free: false,          // survey flight (see the top of the file)
-    sinceJumpKey: 9,      // seconds since Space was last pressed (twice quickly: survey flight)
     events: [] as string[],
   };
   const wrap = (s: number) => ((s % w.circ) + w.circ) % w.circ;
@@ -106,8 +101,14 @@ export function createPlayer(w: World, s0: number, z0: number) {
     st.vs *= drag; st.vz *= drag; setMode('swim');
   };
 
-  let sprintWas = false,jumpBuffer=0,coyote=0,gripDelay=0;
-  const magSquared=(v:Input)=>v.moveX*v.moveX+v.moveY*v.moveY;
+  let sprintWas = false,jumpBuffer=0,coyote=0,gripDelay=0,deploy=0;
+  let ledge:Ledge|null=null;
+  function resetMotion(){
+    ledge=null;st.pull=0;
+    jumpBuffer=coyote=gripDelay=deploy=0;sprintWas=descentHeldOnArrival=false;
+    Object.assign(st,{speed:0,vs:0,vz:0,vh:0,mode:'ground',submerged:0,bank:0,stagger:0,dash:0,
+      free:false,groundS:0,groundZ:0,climbSlope:0,landed:1});st.events.length=0;
+  }
   function update(dt: number, inp: Input) {
     dt = Math.min(dt, 0.05);
     // A descending step can cross a tabletop or a bridge deck in one frame. Query
@@ -115,22 +116,26 @@ export function createPlayer(w: World, s0: number, z0: number) {
     const incomingH = st.h;
     gripDelay=Math.max(0,gripDelay-dt);
     st.events.length = 0;
-    // Buffer jump input and allow a few frames at the edge of a drop.
-    jumpBuffer=inp.jumpPressed?.126:Math.max(0,jumpBuffer-dt);
+    // A wing is available from the start but never supplies take-off energy.
+    // The second tap must not also be a coyote jump or a buffered landing jump.
+    const wing=inp.wing&&(st.mode==='air'||st.mode==='glide')&&!st.free;
+    jumpBuffer=wing?0:inp.jumpPressed?.126:Math.max(0,jumpBuffer-dt);
     coyote=st.mode==='ground'?.114:Math.max(0,coyote-dt);
+    if(st.mode!=='glide')st.bank*=Math.exp(-dt*8);
+    deploy=Math.max(0,deploy-dt);
+    if(wing&&st.mode==='glide'){
+      coyote=deploy=0;setMode('air');
+    }else if(wing||inp.wing&&inp.jumpPressed&&st.mode==='ground'){
+      // A quick second tap at a lip can precede the actual drop. Keep the
+      // request for a fraction of a second, never a vertical impulse.
+      coyote=0;deploy=.32;
+    }
+    if(deploy&&st.mode==='air'&&st.h-Math.max(w.ground(st.s,st.z,st.h),w.water(st.s,st.z))>1.15){
+      st.yaw=inp.camYaw;st.vh=Math.min(-.65,Math.max(-8,st.vh));
+      setMode('glide');st.events.push('open-wing');jumpBuffer=coyote=deploy=0;
+    }
     if(st.mode==='air' && coyote>0 && jumpBuffer>0){
       st.vh=P.jumpV;st.events.push('jump');coyote=jumpBuffer=0;
-    }
-    st.lift=inp.lift??0;
-    if(st.mode!=='glide'){st.bank*=Math.exp(-dt*8);st.launch=0;}
-    if(inp.wing && st.mode!=='swim' && !st.free){
-      if(st.mode==='glide'){setMode('air');st.vh=Math.min(0,st.vh);}
-      else {
-        const launch=st.mode==='ground'||st.mode==='climb';
-        if(launch) {st.h+=.27;st.vh=10.6;st.launch=1.58;}
-        if(launch && magSquared(inp)>.05)st.yaw=inp.camYaw+Math.atan2(inp.moveX,inp.moveY);
-        setMode('glide');st.events.push('open-wing');jumpBuffer=coyote=0;
-      }
     }
     st.sinceSpend += dt; st.landed += dt;
     if (st.stagger > 0) st.stagger -= dt;
@@ -140,6 +145,23 @@ export function createPlayer(w: World, s0: number, z0: number) {
     // forward = (cos, sin) in (s, z); right = (-sin, cos)
     let ws = (cy * my - sy * mx), wz = (sy * my + cy * mx);
     const wl = Math.hypot(ws, wz) || 1; ws /= wl; wz /= wl;
+
+    const surface=st.mode==='swim'&&st.submerged<.06&&!inp.down;
+    if(mag>.35&&st.stagger<=0&&(st.mode==='ground'&&inp.jumpPressed||surface&&(inp.jumpPressed||inp.jump))){
+      ledge=findLedge(w,st,surface,ws,wz);
+      if(ledge){
+        setMode('mantle');st.pull=0;st.yaw=Math.atan2(wz,ws);
+        st.vs=st.vz=st.vh=st.speed=st.submerged=st.dash=0;
+        st.groundS=st.groundZ=0;
+      }
+    }
+    if(st.mode==='mantle'&&ledge){
+      jumpBuffer=coyote=deploy=0;
+      st.pull=Math.min(1,st.pull+dt/ledge.duration);
+      const p=overLedge(ledge,st.pull);st.s=wrap(p.s);st.z=p.z;st.h=p.h;
+      if(st.pull===1){ledge=null;st.landed=0;st.pull=0;setMode('ground');}
+      return;
+    }
 
     if (inp.toggleFly && !(st.mode === 'swim' && st.submerged > .1)) {
       if (st.free) { st.free = false; }   // on in ordinary flight
@@ -186,7 +208,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
         st.vs += ws * mag * P.airAccel * dt; st.vz += wz * mag * P.airAccel * dt;
         const hv = Math.hypot(st.vs, st.vz), cap = Math.max(inp.sprint&&!st.exhausted?P.sprint:P.run,launchSpeed*Math.exp(-dt*.31));
         if (hv > cap) { st.vs *= cap / hv; st.vz *= cap / hv; }
-        st.vh -= P.gravity * dt;
+        st.vh = Math.max(-40, st.vh-P.gravity*dt);
         // a little steering: the velocity itself turns slowly toward the wanted direction
         if (mag > 0.1) {
           turnToward(Math.atan2(wz, ws), 5, dt);
@@ -202,20 +224,17 @@ export function createPlayer(w: World, s0: number, z0: number) {
         break;
       }
       case 'glide': {
-        const yaw=st.yaw;
-        if(mag>.05)turnToward(Math.atan2(wz,ws),(inp.walk||inp.jump?3.1:2.38)*Math.min(1,.18+mag),dt);
+        const yaw=st.yaw,brake=inp.walk||my<-.3;
+        turnToward(inp.camYaw+mx*.91,brake?3.15:2.38,dt);
         const rate=(st.yaw-yaw)/Math.max(.0001,dt);
         st.bank+=(rate*.22-st.bank)*(1-Math.exp(-5*dt));
-        const dive=inp.down, brake=inp.walk||inp.jump;
-        const target=dive?35:brake?9:P.glideFwd+(inp.sprint?4:0);
+        // Pitch trades altitude for speed. A flare arrests a dive, never a climb.
+        const dive=inp.down?1:Math.max(0,Math.min(1,(-(inp.pitch??0)-.18)/1.18));
+        const target=brake?8.5:P.glideFwd+dive*14.5;
         const k=1-Math.exp(-dt*4.65);
         st.vs+=(Math.cos(st.yaw)*target-st.vs)*k;st.vz+=(Math.sin(st.yaw)*target-st.vz)*k;
-        const sink=dive?-11:st.lift-P.glideSink-(brake?.65:inp.sprint?.45:0)-Math.abs(st.bank)*1.12;
-        // The spring spar releases once. It can clear the headland or a roof,
-        // but re-opening in mid-air never restores this launch energy.
-        st.launch=dive||brake?0:Math.max(0,st.launch-dt);
-        const impulse=10.6*Math.min(1,st.launch*1.85);
-        st.vh+=(Math.max(sink,st.launch?impulse:-Infinity)-st.vh)*(1-Math.exp(-dt*(dive?2.68:1.72)));
+        const sink=-P.glideSink-dive*dive*11-(brake?.68:0)-Math.abs(st.bank)*1.12;
+        st.vh=Math.min(-.65,st.vh+(sink-st.vh)*(1-Math.exp(-dt*3.3)));
         st.s=wrap(st.s+st.vs*dt);st.z+=st.vz*dt;st.h+=st.vh*dt;
         recover(dt,P.regen*.5);land();
         break;
@@ -326,7 +345,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
       if (surf - g > P.swimDepth + 0.2 && st.h < surf - P.swimDepth) { enterWater(surf, inp.down); return; }
       if (st.h <= g) {
         if (st.vh < -P.hardLanding) { st.stagger = 0.9; st.events.push('hard-landing'); }
-        st.h = g; st.vh = 0; st.landed = 0; setMode('ground');
+        st.h = g; st.vh = 0; st.landed = 0; deploy=0;setMode('ground');
         const keep=Math.min(P.landKeep, (mag<.1?2.2:P.sprint)/(Math.hypot(st.vs,st.vz)||1)); st.vs *= keep; st.vz *= keep;   // the legs take the landing
       }
     }
@@ -339,5 +358,5 @@ export function createPlayer(w: World, s0: number, z0: number) {
     if (st.mode !== 'fly') { setMode('fly'); st.vh = 6; st.h += 0.4; }
   }
 
-  return { st, update, survey };
+  return { st, update, survey, resetMotion };
 }

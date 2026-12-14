@@ -5,6 +5,12 @@ import { mulberry } from './noise.ts';
 export type Trade='terrace'|'loft'|'bell'|'malt'|'truss'|'byre'|'court'|'cloister'|'stone'|'slip';
 export interface Plot {town:number;s:number;z:number;w:number;d:number;storeys:number;trade:Trade;seed:number}
 export const quarters:Plot[][]=seats.map(()=>[]);
+// One survey line for the cut, the walking surface and the houses above it.
+// Leave room behind each door for the whole building, not just its front wall.
+export function upperLane(s:number){
+  const town=seats[4],x=s-town.s;
+  return {z:town.z-127+4*Math.cos(x*.049),h:town.h+8+.084*(Math.hypot(x,9)-9)+.022*x};
+}
 const random=mulberry(9407);
 function put(town:number,x:number,z:number,w:number,d:number,storeys:number,trade:Trade){
   quarters[town].push({town,s:seats[town].s+x,z:seats[town].z+z,w,d,storeys,trade,seed:random()});

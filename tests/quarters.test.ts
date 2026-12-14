@@ -69,7 +69,7 @@ it('retains walking routes clear of oblique house corners even when stepping asi
 it('fits the two open doors to the ground and protects the aisle and the page inside',()=>{
   const plans=new Set<string>();
   for(const v of villages){
-    const rooms=v.houses.filter(h=>h.room);
+    const rooms=v.houses.filter(h=>h.room&&!h.room.fit);
     expect(rooms).toHaveLength(2);
     for(const h of rooms){
       const room=h.room!;
@@ -105,7 +105,7 @@ it('lands on pitched roofs rather than their wall tops, without closing the boat
   expect(masonry.support(22541,-109,3)).toBe(-Infinity);
   expect(masonry.push(22541,-109,3,.3,1.8)).toEqual([22541,-109]);
   for(const v of villages){
-    const h=v.houses.find(q=>!q.room)!;
+    const h=v.houses.find(q=>q.room?.fit)!;
     expect(roofHeight(h,v.style,0,0)).toBeGreaterThan(roofHeight(h,v.style,0,h.d*.4));
     expect(roofHeight(h,v.style,h.w,0)).toBe(-Infinity);
   }

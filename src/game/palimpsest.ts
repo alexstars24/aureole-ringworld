@@ -35,7 +35,7 @@ export function circuit(c:HTMLCanvasElement,base:HTMLCanvasElement,b:RecordBook,
    p.fillStyle='#0d252d39';
    for(let j=0;j<w;j+=4)if(Math.sin(phi-(1500+dir*j*12000/w)*Math.PI*2/CIRC)<0)p.fillRect(left+j,y,4,188);
    p.lineWidth=2;p.strokeStyle='#8f7446';p.strokeRect(left,y,w,188);
-   text(p,dir>0?'Maren  /  the river through the trees':'Elin  /  the long lakes',left,y-21,30,dir>0?red:lake,'left');
+   text(p,dir>0?'Forest river':'Long lakes',left,y-21,30,dir>0?red:lake,'left');
    text(p,'12 km',left+w,y-21,24,ink,'right');
    const dot=(q:Point,r:number,color:string)=>{const x=X(q.s);if(x<=left+w)mark(p,x,Y(q.z),r,color);};
    if(!old){

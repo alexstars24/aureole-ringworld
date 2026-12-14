@@ -10,6 +10,7 @@ import { ambient } from './light.ts';
 import { CIRC, HW, DX, R } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { regionAt } from '../ring/regions.ts';
+import { offset } from '../ring/country.ts';
 import { grazing } from '../ring/grazing.ts';
 import { mulberry } from '../ring/noise.ts';
 
@@ -237,8 +238,9 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
       return [b[0]+Math.cos(ang)*b[2]*x,b[1]+Math.sin(ang)*b[2]*x,b[3]+(b[7]?54*x:0)+Math.sin(t*.05+b[6]*20)*25*x];
     },
     herds: active,
+    visitor:null as null|{s:number;z:number;h:number},
     update(dt: number, camS: number, camZ: number) {
-      dt = Math.min(dt, 0.1);
+      dt = Math.max(0,Math.min(dt, 0.1));
       // herds within 500 m are alive; their animals keep their state while they stay in range
       for (const [k, hd] of active) { let d = Math.abs(hd.s - camS); d = Math.min(d, CIRC - d); if (Math.hypot(d, hd.z - camZ) > 560) active.delete(k); }
       grounds.forEach((gd, k) => {
@@ -250,34 +252,42 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
           const a = r() * 6.283, rr = 3 + 12 * Math.sqrt(r()), s = gd.s + Math.cos(a) * rr, z = gd.z + Math.sin(a) * rr;
           if (!okAt(s, z)) continue;
           const young = r() < 0.2;
-          beasts.push({ s, z, hd: r() * 6.283, tx: s, tz: z, walk: 0, phase: r() * 6, graze: 1, t: r() * 8, coat: r() < 0.08 ? 0.97 : r() * 0.8, size: young ? 0.6 : 0.9 + 0.25 * r() });
+          beasts.push({ s, z, hd: r() * 6.283, tx: s, tz: z, walk: 0, phase: r() * 6, graze: r(), t: beasts.length%3===2?r()*3:0, coat: r() < 0.08 ? 0.97 : r() * 0.8, size: young ? 0.6 : 0.9 + 0.25 * r() });
         }
         active.set(k, { s: gd.s, z: gd.z, beasts });
       });
       wN = 0; for (const tier of tiers) tier.count=0;
       for (const hd of active.values()) for (const b of hd.beasts) {
         b.t -= dt;
-        if (b.t <= 0) {
-          // mostly graze; now and then amble to a new patch near the herd's middle
-          if (b.walk === 0 && Math.random() < 0.45) {
-            const a = Math.random() * 6.283, rr = 2 + 16 * Math.sqrt(Math.random());
-            const ts = hd.s + Math.cos(a) * rr, tz = hd.z + Math.sin(a) * rr;
-            if (okAt(ts, tz)) { b.tx = ts; b.tz = tz; b.walk = 1; }
-            b.t = 4 + 6 * Math.random();
-          } else { b.walk = 0; b.t = 5 + 10 * Math.random(); }
+        const visitor=this.visitor;
+        const flush=visitor&&Math.abs(visitor.z-b.z)<8&&Math.abs(visitor.h-groundAt(b.s,b.z))<4&&
+          Math.hypot(offset(b.s-visitor.s),b.z-visitor.z)<7;
+        // Regroup between short bouts of grazing. A nearby walker makes them
+        // raise their heads, turn away, then bound towards a clear patch.
+        if(flush&&b.walk!==2){b.walk=0;b.t=0;}
+        if(b.t<=0){
+          const rest=b.walk>0&&!flush;
+          b.walk=0;b.t=rest?1.4+Math.random()*3.4:.65;
+          if(!rest)for(let j=0;j<8;j++){
+            const angle=flush?Math.atan2(b.z-visitor.z,offset(b.s-visitor.s))+(j%2?1:-1)*j*.26:Math.random()*6.283;
+            const radius=flush?8:3+Math.random()*13;
+            const x=(flush?b.s:hd.s)+Math.cos(angle)*radius,z=(flush?b.z:hd.z)+Math.sin(angle)*radius;
+            if(Math.hypot(x-b.s,z-b.z)<2||!okAt(x,z)||!okAt((x+b.s)*.5,(z+b.z)*.5))continue;
+            b.tx=x;b.tz=z;b.walk=flush?2:1;b.t=flush?3.6:4+4*Math.random();break;
+          }
         }
         let ds = b.tx - b.s; if (ds > CIRC / 2) ds -= CIRC; if (ds < -CIRC / 2) ds += CIRC;
         const dz = b.tz - b.z, dist = Math.hypot(ds, dz);
         if (b.walk && dist > 0.4) {
           const want = Math.atan2(dz, ds);
           let turn = want - b.hd; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-          b.hd += Math.max(-1, Math.min(1, turn)) * dt * 1.2;
-          const v = 0.55 * b.size * Math.max(0, Math.cos(turn));
+          b.hd += Math.max(-1, Math.min(1, turn)) * dt * (b.walk===2?4.7:2.1);
+          const v = (b.walk===2?3.25:.92) * b.size * Math.max(0, Math.cos(turn));
           const ns = b.s + Math.cos(b.hd) * v * dt, nz = b.z + Math.sin(b.hd) * v * dt;
-          if (okAt(ns, nz)) { b.s = ns; b.z = nz; } else { b.walk = 0; b.t = 3; }
+          if (okAt(ns, nz)) { b.s = ns; b.z = nz; } else { b.walk = 0; b.t = .45; }
           b.phase += v * dt * 5.5 / b.size;
-        } else b.walk = 0;
-        b.graze += ((b.walk ? 0 : 1) - b.graze) * Math.min(1, dt * 1.5);
+        } else if(b.walk){b.walk=0;b.t=1.5+2*Math.random();}
+        b.graze += ((b.walk||flush ? 0 : .76+.24*Math.sin(C.uTime.value*2.1+b.phase)) - b.graze) * Math.min(1, dt * 1.5);
         if (wN >= MAXW) continue;
         const dx = Math.abs(b.s-camS), dzCam = b.z-camZ;
         const tier = tiers[+(Math.min(dx,CIRC-dx)**2+dzCam**2 > 100**2)], {wi,wj}=tier, o=tier.count++*4;

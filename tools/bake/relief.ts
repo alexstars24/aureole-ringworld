@@ -3,7 +3,7 @@
 // cannot move its own watershed as the bake walks along a row.
 import { DX, HW, NX, NZ } from '../../src/ring/const.ts';
 import { offset, seats, type valley } from '../../src/ring/country.ts';
-import { quarters } from '../../src/ring/quarters.ts';
+import { quarters, upperLane } from '../../src/ring/quarters.ts';
 import { fbm, ridged, ss } from '../../src/ring/noise.ts';
 
 export function escarpments(height:Float32Array, rivers:ReturnType<typeof valley>[]) {
@@ -50,6 +50,9 @@ export function escarpments(height:Float32Array, rivers:ReturnType<typeof valley
 // target height. The slipways deliberately straddle the shallows.
 export function terraces(height:Float32Array,water:Float32Array,rivers:ReturnType<typeof valley>[]) {
   const old=height.slice();
+  // Blend neighbouring shoulders, but never let the last shoulder painted
+  // raise or lower the interior of another building's foundation.
+  const cuts=new Map<number,{sum:number;weight:number;blend:number}>();
   for(const plots of quarters)for(const p of plots){
     if(p.trade==='slip')continue;
     const {s,z,w,d}=p;
@@ -60,7 +63,24 @@ export function terraces(height:Float32Array,water:Float32Array,rivers:ReturnTyp
       const edge=Math.max(Math.abs(u-s)-w/2,Math.abs(v-z)-d/2);
       if(edge>=11||water[i]>-100||old[i]<rivers[x].level+1)continue;
       const wgt=(1-ss(.3,11,edge))*ss(8,20,Math.abs(v-rivers[x].road));
-      height[i]+=wgt*(Math.max(rivers[x].level+1,level)-height[i]);
+      if(!wgt)continue;
+      const weight=wgt/Math.max(.001,edge+1)**2;
+      const cut=cuts.get(i)??{sum:0,weight:0,blend:0};
+      cut.sum+=weight*Math.max(rivers[x].level+1,level);cut.weight+=weight;
+      cut.blend=Math.max(cut.blend,wgt);cuts.set(i,cut);
+    }
+  }
+  for(const [i,c] of cuts)height[i]+=c.blend*(c.sum/c.weight-height[i]);
+  // The uphill street follows a shelf. Taper back into rock beyond the roofs
+  // and down to the square on the outer side of the lane.
+  const town=seats[4];
+  for(let x=Math.floor((town.s-122)/DX);x*DX<town.s+122;x++){
+    const s=(x+.5)*DX,ledge=upperLane(s),end=1-ss(98,122,Math.abs(s-town.s));
+    for(let y=0;y<NZ;y++){
+      const i=y*NX+x,d=(y+.5)*DX-HW-ledge.z;
+      if(d< -36||d>32||water[i]>-100)continue;
+      const weight=end*ss(-36,-15,d)*(1-ss(4,32,d));
+      height[i]+=weight*(ledge.h-height[i]);
     }
   }
 }

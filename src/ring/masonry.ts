@@ -1,11 +1,13 @@
 // Multiple walkable levels in one ground sample. The building kit registers
 // real dimensions here, in metres. Each query only visits the local column.
+import type { House } from './villages.ts';
 import { wrap } from './country.ts';
 import { CIRC } from './const.ts';
 export interface Block {x:number;z:number;a:number;b:number;bottom:number;top:number;round:boolean;deck:boolean;rise:number}
 const cell=32,raised=1.17;
 const key=(i:number,j:number)=>(i+CIRC/cell)%(CIRC/cell)*2048+j;
 export class Masonry {
+  rooms:House[]=[];
   grid=new Map<number,Block[]>();
   bridge=false;
   private lowering=false;
@@ -36,6 +38,28 @@ export class Masonry {
       if(h>=top-(q.deck?.76:.29))y=Math.max(y,top);
     }
     return y;
+  }
+  // Walking tolerates small steps. A camera near plane must clear the actual
+  // deck and roof, including their undersides, without the step allowance.
+  eyeGap(s:number,z:number,h:number,r:number){
+    let gap=Infinity;
+    if(Math.abs(s-4500)<5 && Math.abs(z)<55){
+      const d=26-Math.abs(z),angle=this.leafAngle;
+      const across=(h-22.1)*Math.cos(angle)-d*Math.sin(angle);
+      const lateral=Math.abs(s-4500)-2.65-r;
+      gap=Math.max(lateral,-d-27-r,d-r,(h-22.1-r)*3,(21.7-h-r)*3);
+      gap=Math.min(gap,Math.max(lateral,-d-r,d-26*Math.cos(angle)-r,
+        h-22.1-26*Math.sin(angle)-r,across-r,-.4-r-across));
+    }
+    const list=this.local(s,z);if(!list)return gap;
+    for(const q of list){
+      const x=Math.abs(s-q.x),d=Math.abs(z-q.z);
+      if(x>q.a+2||d>q.b+2||h<q.bottom-1||h>q.top+1)continue;
+      const top=q.top-q.rise*Math.min(1,Math.max(0,x-r)/q.a);
+      const side=q.round?Math.hypot(x,d)-q.a:Math.max(x-q.a,d-q.b);
+      gap=Math.min(gap,Math.max(side-r,(h-top-r)*3,(q.bottom-h-r)*3));
+    }
+    return gap;
   }
   push(s:number,z:number,h:number,r:number,height:number):[number,number]{
     // Permanent approaches end at the two pivots. A raised leaf stops a

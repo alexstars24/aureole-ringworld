@@ -1,6 +1,8 @@
 // An original architectural kit. The silhouette is built from the same piers,
 // vaults and stairs that the player can stand on, not a painted distant city.
 import { Builder, STONE, WALL, WOOD, GLOW, GLASS, ROOF } from './masonry-kit.ts';
+import { shop } from './household.ts';
+import { CEILING } from '../ring/rooms.ts';
 import { fieldEdges } from './field-edges.ts';
 import { buildQuarters } from './quarters.ts';
 import { Masonry } from '../ring/masonry.ts';
@@ -125,21 +127,12 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    }
  }
  function porch(x:number,d:number,y:number,dir:number){
-   const u=x+dir*.1;
-   block(x+dir*.021,d,.093,1.79,y,y+2.29,ink,WOOD);
-   block(u,d,.112,1.566,y+.03,y+2.27,oak,WOOD);
    voussoirs(x,d,y+2.28,.85,dir,.26);
    for(const f of [-1,1]){
      block(x+dir*.126,d+f*.981,.332,.268,y,y+2.28,trim);
      for(const b of [0,2.076])block(x+dir*.16,d+f*.984,.414,.388,y+b,y+b+.216,base);
-     for(const b of [.38,1.84]){
-       block(u+dir*.086,d+f*.45,.073,.68,y+b,y+b+.094,ink,WOOD);
-       for(let j=1;j<=3;j++)block(u+dir*.135,d+f*(.169+j*.168),.044,.046,y+b+.024,y+b+.07,gold,WOOD);
-     }
    }
-   block(x+dir*.153,d,.094,.037,y+.106,y+2.28,ink,WOOD);
    block(x+dir*.177,d,.16,1.73,y+2.19,y+2.32,oak,WOOD);
-   block(x+dir*.193,d-.19,.117,.089,y+1.09,y+1.29,gold,WOOD);
    block(x+dir*.301,d,.74,2.28,y-.14,y+.12,base);
  }
  function lantern(x:number,d:number,b:number){
@@ -222,6 +215,12 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      if(span>32)body.add(s+x,z+(z0+z1)/2,depth,z1-z0,(b+t)/2,top,false,true);
    }
  }
+ // The aqueduct's 16 m bays and the street's 20 m bays coincide at
+ // every fourth shop. Mirror those doors to the clear side of the pier.
+ function bayOffset(x:number,d:number){
+   const fromPier=d+3.84-Math.sign(d)*136+88;
+   return x>0&&Math.abs(fromPier-16*Math.round(fromPier/16))<3?-3.84:3.84;
+ }
  function hall(x:number,d:number,w:number,l:number,h:number,e:number,c=chalk,roof=slate){
    const street=s===12800&&Math.abs(x)===11.4;
    body.add(s+x,z+d,w+1.4,l+1.2,e-.08,e+w*.65,false,true,w*.65);
@@ -234,7 +233,20 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      block(flue,fd,.96,1.06,cap,cap+.16,base);
      for(const q of [-1,1])B.cyl(flue,fd+q*.224,.172,cap+.123,cap+.49,9,oak,WALL+16);
    }
-   block(x,d,w,l,h,e,c,stone,true);block(x,d,w+.55,l+.55,e-.43,e+.08,trim);
+   const quay=s===1500&&z===-425,reed=s===22500,store=s===4500,cloister=s===16334;
+   const inhabited=street||quay||reed||store||cloister;
+   const dir=cloister?1:-Math.sign(x);
+   if(inhabited){
+     const level=h+(store?.125:.047);
+     const approach=store?floor(s+x+dir*(w/2+2),z+d):h;
+     const face=quay?Math.PI/2:dir<0?Math.PI:0;
+     shop(B,body,s+x,z+d,face,quay?w:l,quay?l:w,level,approach,
+       Math.abs(Math.sin(x*161+d*31))*.999,street?'bridge':reed?'boatyard':cloister?'cloister':'warehouse',c,stone,
+       street?-dir*bayOffset(x,d):0);
+     B.at(s,z,Math.PI/2);
+     block(x,d,w,l,level+CEILING,e,c,stone,true);
+   }else block(x,d,w,l,h,e,c,stone,true);
+   block(x,d,w+.55,l+.55,e-.43,e+.08,trim);
    for(const sign of [-1,1]){
      const u=x+sign*(w/2+.7),high=e+w*.65;
      const p=[[u,e,d-l/2-.6],[u,e,d+l/2+.6],[x,high,d+l/2+.6],[x,high,d-l/2-.6]];
@@ -263,7 +275,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
        for(const q of [-4.56,-1.5,1.5,4.56])bay(wall,d+q,row,sign,row-h>4.1);
        // Leave the old gate straps exposed beside the grocer’s door.
        for(const q of [-4.56,-1.5,1.23]){
-         const a=d+q;
+         const a=d+q*Math.sign(bayOffset(x,d));
          if(x<0&&Math.abs(a+138)<2.8)continue;
          block(wall+sign*.042,a,.105,1.53,h+1.03,h+2.4,oak,WOOD);
          block(wall+sign*.099,a,.032,1.314,h+1.16,h+2.27,ink,GLASS);
@@ -282,9 +294,10 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
          block(wall+sign*.115,d+q,.238,.255,row-.29,row+.18,trim);
        }
        block(wall,d,.571,l+.08,row-.41,row-.253,trim);
-       block(wall,d,.38,l+.09,h,h+.574,base);
+       for(const [lo,hi] of [[-l/2,2.73],[4.95,l/2]])block(wall,d+Math.sign(bayOffset(x,d))*(lo+hi)/2,.38,hi-lo,h,h+.574,base);
        continue;
      }
+     if(inhabited&&!quay&&sign===dir)continue;
      block(wall,d,.42,l+.07,h,h+Math.min(1,(e-h)*.15),base);
      for(let j=1;j<=(e-h)/5;j++){
        const y=e-j*4.7;
@@ -451,7 +464,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
        if(k%3!==0)hall(side*11.4,a,7.6,13.85,272.13,279.55+rand()*3.45,side<0?chalk:[.48,.36,.24],k%2?slate:jade);
        else banner(side*7.5,a,272.14,8.4,sign>0?blue:silk);
        if(k%3){
-         porch(side*7.59,a+3.84,272.15,-side);
+         porch(side*7.59,a+bayOffset(side,a),272.15,-side);
          if(side<0)awning(-7.58,a-1.21,272.15,6,1,[silk,jade,blue,gold][(k+(sign>0?1:0))%4]);
          for(const q of [-1,1]){
            block(side*7.5,a+q*6.53,.68,.7,272.08,278.13,base);
@@ -844,7 +857,9 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  // Barleyford: raised timber storehouses at the far end of the shortcut.
  at(4500,0);
  for(const side of [-1,1])for(let i=0;i<3;i++){
-   const x=side*16,d=68+i*18,h=floor(s+x,d);
+   const x=side*16,d=68+i*18;
+   let h=floor(s+x,d);
+   for(const u of [-6,0,6])for(const v of [-7.5,0,7.5])h=Math.max(h,floor(s+x+u,d+v)-1.47);
    hall(x,d,12,15,h+1.65,h+7.8,oak,slate);
    for(const a of [-1,1])for(const b of [-1,0,1])shaft(x+a*5,d+b*6,.51,h-7,h+1.73,base,true);
    block(x,d,13,16,h+1.44,h+1.71,base,WOOD,true,true);
@@ -916,7 +931,10 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  // arcades keep the cloister in shade while the high tiled roof catches light.
  at(16334,-95);
  for(let j=0;j<3;j++){
-   const d=-j*31,y=212+j*6;
+   const d=-j*31;
+   // The three courts step over the bank; the uphill end sets each deck.
+   let y=212+j*6;
+   for(let i=-10;i<=10;i+=2)for(let k=-15;k<=15;k+=2)y=Math.max(y,floor(s+i,z+d+k)+.22);
    block(0,d,20,30,177,y,base,stone,true,true);
    hall(-3,d,13,29,y,y+8.2,[.664,.551,.38],[.308,.123,.058]);
    for(let i=0;i<6;i++){

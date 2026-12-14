@@ -28,7 +28,10 @@ export class Builder {
   v(X: number, Y: number, Z: number, n: number[], c: number[], u: number, vv: number, code: number, len = 0, seed = 0) {
     const [s, z] = localToStrip(this.s0, this.z0, this.f, X, Z);
     const th = s / R, r = R - Y, ct = Math.cos(th), st = Math.sin(th);
-    if(this.room)this.inside.push(this.pos.length/3,X/6,(Y-this.room.floor)/4,Z/6,this.room.room!.domestic?this.room.room!.plan!/8:-1);
+    if(this.room){
+      const q=this.room,plan=q.room!;
+      this.inside.push(this.pos.length/3,X*10/(6*q.w),(Y-q.floor)/4,Z*8/(6*q.d),plan.domestic?plan.plan!/8:-1);
+    }
     this.pos.push(r * st, -r * ct, z);
     const sf = Math.sin(this.f), cf = Math.cos(this.f);
     const ns = n[0] * sf + n[2] * cf, nz = -n[0] * cf + n[2] * sf, nh = n[1];

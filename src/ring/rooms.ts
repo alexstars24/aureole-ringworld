@@ -4,7 +4,11 @@ import type { House,Style } from './villages.ts';
 import { CIRC } from './const.ts';
 export const DOOR = 1.12, LINTEL = 2.65, CEILING = 3.35;
 export type Box = [number, number, number, number, number, number]; // x0,x1,y0,y1,z0,z1
-export interface Room { partition?:boolean; plan?:number; domestic?: boolean; pitch: number; hip: boolean; name: string; walls: Box[]; furniture: Box[] }
+export interface Room {
+  fit?:{trade:string;door:number;doorX:number;front:number;steps:Box[];style?:Style;stove?:Box};
+  partition?:boolean;plan?:number;domestic?:boolean;
+  pitch:number;hip:boolean;name:string;walls:Box[];furniture:Box[];
+}
 export function makeRoom(w: number, d: number, name: string, pitch = 0, hip = false): Room {
   const x = w/2, z = d/2, t = 0.16;
   return { name, pitch, hip, walls: [[-x,-x+t,0,CEILING,-z,z],[x-t,x,0,CEILING,-z,z],[-x,x,0,CEILING,-z,-z+t],
@@ -38,27 +42,90 @@ export function furnished(name:string,pitch:number,hip:boolean,domestic=false,ar
   if(!domestic)room.walls.push([1.65,3.96,0,2.28,-3.84,-3.03]);
   return room;
 }
+// Every lane dwelling and street workshop gets a measured plan. Dimensions
+// below are in the door frame; beds fit crosswise with a clear central aisle.
+export function household(q:House,trade:string,approach:number,style?:Style,doorX=0):Room{
+  const a=q.w/2,b=q.d/2,round=q.round,wide=a>=3.6;
+  const door=wide?1.03:.82,front=round?Math.sqrt(a*a-door*door):b;
+  const plan=makeRoom(q.w,q.d,trade,style?style.pitch*(q.loft?1.1:1):0,style?.roofKind==='hip');
+  const rise=Math.max(.14,q.floor-approach),count=Math.ceil(rise/.235);
+  plan.fit={trade,door,doorX,front,style,steps:Array.from({length:count},(_,i):Box=>
+    [doorX-door-.09,doorX+door+.09,-rise-.34,-rise*(i+1)/(count+1),front+i*.31,front+(i+1)*.31])};
+  const height=CEILING;
+  plan.walls=round?[]:[[-a,-a+.16,0,height,-b,b],[a-.16,a,0,height,-b,b],[-a,a,0,height,-b,-b+.16],
+    [-a,doorX-door,0,height,b-.16,b],[doorX+door,a,0,height,b-.16,b]];
+  plan.walls.push([doorX-door,doorX+door,LINTEL,height,front-.16,front]);
+  const side=q.seed<.5?1:-1;
+  const set=(x:number,z:number,w:number,d:number,h:number):Box=>[side*x-w/2,side*x+w/2,0,h,z-d/2,z+d/2];
+  const pad=round?.55:.26,span=round?Math.min(1.86,(b-pad)*1.52):2.02;
+  const shift=round?0:(b-span/2-.29)*(q.seed*2-1);
+  plan.furniture=[set(-a+pad+.38,shift,.76,span,.57),set(a-pad-.36,-shift,.72,Math.min(1.75,b*.88),.8),
+    set(0,-b+.47,Math.min(a*.87,1.65),.42,1.48)];
+  if(!round&&a>2.61&&b>2.22&&q.seed>.22){
+    const x=-a*.55;
+    const stove:Box=[x-.49,x+.49,0,CEILING,-b+.16,-b+.91];
+    plan.fit.stove=stove;plan.walls.push(stove);
+    // Keep the sleeper and the rack clear of the chimney breast.
+    for(const box of plan.furniture.slice(0,2))if(box[0]<0&&box[4]<-b+1.02){
+      const delta=-b+1.02-box[4];box[4]+=delta;box[5]+=delta;
+    }
+  }
+  if(wide&&trade!=='cottage'){
+    plan.furniture.push(set(a-1.48,-shift,.4,1.55,.44));
+    const rows=Math.floor(b/2.5);
+    for(let j=0;j<rows;j++)for(const k of [-1,1]){
+      const z=(j-(rows-1)*.5)*3.1;
+      if(Math.abs(side*k*a*.48-doorX)<1.25||Math.abs(a*.52-1.48)<.8)continue;
+      if((trade==='terrace'||trade==='loft'||trade==='bridge')&&k<0)continue;
+      plan.furniture.push(set(k*(a*.48),z,.88,2.28,.82));
+    }
+  }
+  return plan;
+}
+
+// Small buckets avoid scanning the entire population of houses for every
+// stair, slope and camera sample. The margin covers the longest camera arm.
+export function roomIndex(rooms:House[]){
+  const grid=new Map<number,House[]>(),size=48,empty:House[]=[];
+  const key=(i:number,j:number)=>((i+CIRC/size)%(CIRC/size))*128+j;
+  for(const q of rooms){
+    const radius=Math.hypot(q.w,q.d)*.5+22;
+    for(let i=Math.floor((q.s-radius)/size);i<=Math.floor((q.s+radius)/size);i++)
+      for(let j=Math.floor((q.z-radius)/size);j<=Math.floor((q.z+radius)/size);j++){
+        const k=key(i,j);if(!grid.has(k))grid.set(k,[]);grid.get(k)!.push(q);
+      }
+  }
+  return (s:number,z:number)=>grid.get(key(Math.floor(s/size),Math.floor(z/size)))??empty;
+}
 export const delta = (a: number) => a > CIRC/2 ? a-CIRC : a < -CIRC/2 ? a+CIRC : a;
 export function roomLocal(q: House,s: number,z: number) {
   const ds = delta(s-q.s), dz = z-q.z, sf = Math.sin(q.heading), cf = Math.cos(q.heading);
   return [ds*sf-dz*cf,ds*cf+dz*sf];
 }
-export function nearRoom(q: House,s: number,z: number,pad = 8) { return Math.abs(delta(s-q.s)) < pad && Math.abs(z-q.z) < pad; }
+export function nearRoom(q: House,s: number,z: number,pad = 8 + Math.max(0,Math.max(q.d,q.w)/2-5)) { return Math.abs(delta(s-q.s)) < pad && Math.abs(z-q.z) < pad; }
 export function roomFloor(q: House,x: number,z: number,foot = -Infinity) {
-  if (Math.abs(x) <= q.w/2 && Math.abs(z) <= q.d/2) {
+  const fit=q.room!.fit;
+  if (q.round?Math.hypot(x,z)<=q.w/2&&z<=fit!.front:Math.abs(x)<=q.w/2&&Math.abs(z)<=q.d/2) {
+    // An elevated bridge shop must never pull a swimmer up from the river.
+    if(fit&&!fit.style&&foot<q.floor-2.2)return -Infinity;
     for (const [l,r,,height,a,b] of q.room!.furniture) {
       const top = q.floor+height;
       if (foot >= top-1e-5 && x >= l && x <= r && z >= a && z <= b) return top;
     }
     return q.floor;
   }
+  if(fit){
+    if(foot<q.floor+fit.steps[0][2]-1||Math.abs(x-fit.doorX)>fit.door+.09||z<fit.front)return -Infinity;
+    const step=fit.steps[Math.floor((z-fit.front)/.31)];
+    return step?q.floor+step[3]:-Infinity;
+  }
   if (Math.abs(x) <= DOOR && z > q.d/2 && z < q.d/2+0.85) return q.floor-0.1;
   return -Infinity;
 }
-// Like the renderer, closed houses have their ridge along local X. The
+// Pitched cottages have their ridge along local X. The
 // circular reed dwellings have a pitched conical cap, not a square collider.
 export function roofHeight(q:House,style:Style,x:number,z:number){
-  const wall=q.floor+(q.loft?3.9:2.35),width=q.w*.5,depth=q.d*.5;
+  const wall=q.floor+CEILING,width=q.w*.5,depth=q.d*.5;
   if(q.round){
     const r=Math.hypot(x,z),e=width+.6;
     return r>e?-Infinity:wall+(e-r)*Math.tan(style.pitch)-.25*r/e;
@@ -73,6 +140,12 @@ export function roofHeight(q:House,style:Style,x:number,z:number){
 }
 // Above the eaves, land on the roof. From inside, the floor remains the support.
 export function roomRoof(q: House,x: number,z: number,h: number) {
+  if(q.room!.fit){
+    const style=q.room!.fit.style;
+    if(!style||h<q.floor+CEILING-.45)return -Infinity;
+    const y=roofHeight(q,style,x,z);
+    return h>=y-.76?y:-Infinity;
+  }
   const side = q.w/2-Math.abs(x), end = q.d/2-Math.abs(z);
   if (side < 0 || end < 0 || h < q.floor+CEILING-0.4) return -Infinity;
   return q.floor+CEILING+(q.room!.pitch ? Math.min(end,q.room!.hip ? side : Infinity)*Math.tan(q.room!.pitch) : 0.15);
@@ -83,7 +156,14 @@ export function pushRoom(q: House,x: number,z: number,r: number,y: number,bodyHe
     const dx = x-(x0-r) < x1+r-x ? x0-r-x : x1+r-x, dz = z-(z0-r) < z1+r-z ? z0-r-z : z1+r-z;
     if (Math.abs(dx) < Math.abs(dz)) x += dx; else z += dz;
   } };
-  solve(q.room!.walls); solve(q.room!.furniture); return [x,z];
+  if(q.round&&y<CEILING&&y+bodyHeight>0){
+    const radius=q.w/2,dist=Math.hypot(x,z),fit=q.room!.fit!;
+    if((z<0||Math.abs(x)>fit.door-r)&&Math.abs(dist-radius)<r+.1){
+      const next=dist<radius-.05?radius-r-.1:radius+r;
+      x*=next/dist;z*=next/dist;
+    }
+  }
+  solve(q.room!.walls); solve(q.room!.furniture);return [x,z];
 }
 // First point at which a shoulder-to-camera segment enters the expanded box, not just its endpoint.
 export function hitBox(box: Box, start: number[], end: number[], pad: number) {

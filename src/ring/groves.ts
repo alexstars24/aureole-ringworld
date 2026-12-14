@@ -96,5 +96,8 @@ export function groves(world:WorldData, villages:Village[]) {
       tree(s+r(),z,5+2.1*r(),1,1.08);
     }
   }
-  return items;
+  // Screen the final planted positions as well as wild vegetation. Filtering
+  // after drawing the seeds preserves unrelated groves when a path moves.
+  return items.filter(t=>Math.abs(roadAt(t.s)-t.z)>3.5 &&
+    !(villageMaskAt(villages,t.s,t.z)?.[0]));
 }

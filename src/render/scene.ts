@@ -42,6 +42,7 @@ import { createResidents } from './residents.ts';
 import { reserved, towpath } from '../ring/trails.ts';
 
 import { createBellcaps } from './flora.ts';
+import { createBoats } from './boats.ts';
 import { createFauna } from './fauna.ts';
 import { REGION_LEN } from '../ring/regions.ts';
 import { createSunShadows, NEAR_CASTER, MID_CASTER, SUN_LAND } from './shadows.ts';
@@ -49,6 +50,8 @@ import { createSunShadows, NEAR_CASTER, MID_CASTER, SUN_LAND } from './shadows.t
 const GRID = 24;              // quads per tile edge
 const MAX_TILES = 1024;
 const ROOT = 2 * HW;            // root tile size: the band is one root tile wide
+const MIN_TILE = 40;
+export const nearSpacing = ROOT / 2**Math.ceil(Math.log2(ROOT/MIN_TILE)) / GRID;
 
 export interface RingScene {
   renderer: THREE.WebGPURenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
@@ -62,6 +65,7 @@ export interface RingScene {
   /** bellcap fungi: [s, z, height, tint, rnd] */
   bellcaps: number[][];
   fauna: ReturnType<typeof createFauna>;
+  boats: ReturnType<typeof createBoats>;
   /** the sun's strength, shared by every material's fill light */
   uSunE: any;
   villages: import('../ring/villages.ts').Village[];
@@ -1197,12 +1201,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const rocks = createRocks(scene, world, { color: gC, means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && !reserved(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, layer: MID_CASTER });
   const groundAt = (ts: number, tz: number) => sampleField(world.height, ts, tz) + detailAt(ts, tz);
   const residents = createResidents(scene, villages, groundAt,
-    { cloth:surfaces.cloth, bend, frame, shadowFn, uSun, uSunE, layer: NEAR_CASTER }, (s,z) => {
+    { cloth:surfaces.cloth, bend, frame, shadowFn, uSun, uSunE, layer: NEAR_CASTER }, masonry, (s,z) => {
       const h = groundAt(s,z);
       if (sampleField(world.water,s,z) > h) return false;
       const [x,d] = masonry.push(s,z,h,1.56,1.8);
       return x === s && d === z;
     });
+  const boats=createBoats(scene,(s,z)=>sampleField(world.water,s,z));
   const fauna = createFauna(scene, world, fSampler, groundAt, (ts, tz) => villageAllows(villages, ts, tz, 'rock', 0.99) && !reserved(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uTime, uPx, layer: NEAR_CASTER });
   let lastT = -1;
 
@@ -1292,7 +1297,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const cx = (R - hc) * Math.sin(th), cy = -(R - hc) * Math.cos(th);
       // distance to the tile, less its radius (its chord sags by size^2 / 8R on the ring)
       const d = Math.max(0, Math.hypot(camW.x - cx, camW.y - cy, camW.z - zc) - size * 0.72 - size * size / (8 * R));
-      if (size > 40 && d < size * 2.2) {
+      if (size > MIN_TILE && d < size * 2.2) {
         const h = size / 2;
         visit(s0, z0, h); visit(s0 + h, z0, h); visit(s0, z0 + h, h); visit(s0 + h, z0 + h, h);
       } else sel.push([s0, z0, size, d]);
@@ -1321,7 +1326,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   const rs: RingScene = {
     renderer, scene, camera, pipeline, tiles: 0, trees: () => trees.count(), shadows: sunShadows,
-    surfaces, residents, canopyAt:fSampler, bellcaps: bellcaps.list, fauna, uSunE, villages, places: world.places, masonry,
+    surfaces, residents, canopyAt:fSampler, bellcaps: bellcaps.list, boats, fauna, uSunE, villages, places: world.places, masonry,
     groundAt,
     update(phi, time) {
       const L = sunDir(phi);
@@ -1335,7 +1340,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const th=Math.atan2(camW.x,-camW.y),sCam=((th*R)%CIRC+CIRC)%CIRC;
       uGrassCell.value.set(Math.round(sCam/GSP),Math.round(camW.z/GSP));uCamS.value.set(sCam,camW.z);
       const dt=lastT<0?0:time-lastT;
-      vill.roomsNear(camW);works(sCam,time);trees.update(sCam,camW.z);rocks.update(sCam,camW.z);
+      boats.update(camW,time);vill.roomsNear(camW);works(sCam,time);trees.update(sCam,camW.z);rocks.update(sCam,camW.z);
       trees.trim(eyeFrustum);rocks.trim(eyeFrustum);bellcaps.update(sCam,camW.z);
       const el=-L[0]*Math.sin(th)+L[1]*Math.cos(th);
       const night=1-sunLit([camW.x,camW.y,camW.z],L)*THREE.MathUtils.smoothstep(el,-.04,.12);

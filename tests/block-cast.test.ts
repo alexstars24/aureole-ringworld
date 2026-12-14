@@ -24,7 +24,8 @@ it('continues the original journey and leaves retired saves untouched even on re
   expect(resume().ink).toEqual(['wing']);expect(settings().volume).toBe(.33);
   expect(store({...resume(),ink:['wing','mill']},{...settings(),volume:.42})).toBe(true);
   expect(resume().ink).toEqual(['wing','mill']);
-  clearJourney();expect(resume().ink).toEqual([]);expect(settings().volume).toBe(.42);
+  const deleted=resume();clearJourney(deleted);store(deleted,defaults());
+  expect(resume().ink).toEqual([]);expect(settings().volume).toBe(.42);
   expect(data.get('ringworld.two-shores.3.blocks')).toBe(oldBook);
   expect(data.get('ringworld.settings.3.blocks')).toBe(oldOptions);
 });

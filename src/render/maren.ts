@@ -103,7 +103,8 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    else phase+=dt*2*PI*(swim?.53+speed*.26:speed/(1.23+Math.min(5,speed)*.335));
    gait=lerp(gait,ground?Math.min(1,speed/1.2):0,18);fast=lerp(fast,clamp((speed-1.9)*.42,0,1),9);
    opened=lerp(opened,float?1:0,10);wet=lerp(wet,swim?1:0,9);
-   lean=lerp(lean,swim?clamp(speed*.69,.08,1.23):float?.59+clamp(-st.vh*.03,-.2,.4):climb?.17:gait*.138*fast,9);
+   const pull=mode==='mantle'?sin(PI*st.pull):0;
+   lean=lerp(lean,pull?.48*pull:swim?clamp(speed*.69,.08,1.23):float?.59+clamp(-st.vh*.03,-.2,.4):climb?.17:gait*.138*fast,9);
    const rotation=Number.isFinite(priorYaw)?st.yaw-priorYaw:0;priorYaw=st.yaw;
    const turning=clamp(Math.atan2(sin(rotation),cos(rotation))/Math.max(.001,dt),-5,5);
    turn=lerp(turn,ground&&speed>.35?turning*.2:0,13);
@@ -143,6 +144,11 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
      let upper=-.09+gait*(-c*(.51+.36*fast)-.08),bend=.16+gait*(lift*(.71+.75*fast)+.04);
      let reach=gait*c*(.33+.29*fast)+.04,fold=-.21-gait*(.21+.63*fast),out=.128;
      if(climb){upper=-.86-.47*c;bend=1.24+.36*c;reach=-2.19+.58*c;fold=-.67+sin(q)*.25;out=.31;}
+     if(mode==='mantle'){
+       // Hands find the lip, elbows flex and the leading knee comes over first.
+       reach=-2.12*(1-st.pull);fold=-.21-.96*pull;out=.23;
+       upper=-.09-pull*(k>0?1.65:.66);bend=.16+pull*(k>0?1.58:1.09);
+     }
      if(swim){
        const stroke=clamp(speed*.85,0,1);
        upper=.28+.28*c;bend=.53-.35*sin(q);

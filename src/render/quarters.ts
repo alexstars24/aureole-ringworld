@@ -2,6 +2,8 @@
 // roof trusses and flood marks all live in the same masonry batches as the
 // streets; there is no distant city model and no scenery behind the glass.
 import { Builder, GLASS, WALL, WOOD, ROOF, STONE } from './masonry-kit.ts';
+import { shop } from './household.ts';
+import { CEILING } from '../ring/rooms.ts';
 import { type Masonry } from '../ring/masonry.ts';
 import { quarters, type Plot } from '../ring/quarters.ts';
 import { mulberry } from '../ring/noise.ts';
@@ -32,7 +34,10 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
     const code=timber?WALL+24:kiln?WALL+16:sandstone;
     const levels=[floor(s,z)];
     for(const u of signs)for(const v of signs)levels.push(floor(s+u*a,z+v*b));
-    const bottom=Math.min(...levels)-1.6, base=shed?3.1:Math.max(levels[0],(Math.max(...levels)+Math.min(...levels))*.5)+.32;
+    // A terrace may cross an earlier retaining cut. Keep the whole floor
+    // above the highest sample, and put the door on the better approach.
+    for(let i=0;i<=8;i++)for(let j=0;j<=8;j++)levels.push(floor(s+w*(i/8-.5),z+d*(j/8-.5)));
+    const bottom=Math.min(...levels)-1.6,base=shed?3.1:Math.max(...levels)+.19;
     const story=frame?4.1:3.48,e=base+story*storeys, rise=w*(trade==='byre'?.18:shed?.36:frame?.61:court?.35+.13*r():.25+.12*r());
     function box(x:number,t:number,w:number,d:number,y:number,end:number,c:Tint,mat=sandstone,solid=false){
       if(y>=end)return;
@@ -92,9 +97,11 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
       }
       trim(false);return;
     }
-    box(0,0,w+.34,d+.34,bottom,base+.57,marl,STONE,true);
-    box(0,0,w,d,base+.53,e,wall,code,true);
-    box(0,0,w+.64,d+.65,base+.51,base+.77,timber?oak:lime,timber?WOOD:sandstone);
+    const entry=floor(s,z+b+1.3)>=floor(s,z-b-1.3)?1:-1;
+    box(0,0,w,d,bottom,base-.06,marl,STONE);
+    shop(B,body,s,z,entry*Math.PI/2,w,d,base,floor(s,z+entry*(b+1.3)),seed,trade,wall,code);
+    B.at(s,z,Math.PI/2);
+    box(0,0,w,d,base+CEILING,e,wall,code,true);
     // Long faces: plaster or boarded storeys separated by exposed sills.
     // Each facade uses the same window definition as the ground-level homes.
     for(const k of signs){
@@ -103,11 +110,12 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         const y=base+j*story, f=front+k*.053;
         const facade=(width:number,X:number,Z:number,side:boolean)=>{
           const p=(q:number,H:number)=>[X+(side?0:q*k),y+H,Z+(side?-q*k:0)];
-          const style=code+(!side&&j===0?1:0);
+          const style=code;
           B.quad([p(-width/2,0),p(width/2,0),p(width/2,story-.21),p(-width/2,story-.21)],
             [[0,0],[width,0],[width,story-.21],[0,story-.21]],side?[k,0,0]:[0,0,k],wall,style,width,2+seed+.036*j);
         };
-        facade(w,0,f,false);facade(d,(a+.053)*k,0,true);
+        if(j||k!==entry)facade(w,0,f,false);
+        if(j)facade(d,(a+.053)*k,0,true);
         box(0,front,w+.23,.43,y+story-.32,y+story-.06,timber?oak:marl,timber?WOOD:sandstone);
         if(j>0)box(k*a,0,.29,d+.2,y-.22,y+.02,timber?oak:marl,timber?WOOD:sandstone);
       }
@@ -130,7 +138,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
           if(j>0&&r()<.28)continue;
           for(let i=0;i<count;i++){
             const u=(i-(count-1)/2)*2.4;
-            if(!j&&Math.abs(u)<1.4)continue;
+            if(!j&&(k===entry||Math.abs(u)<1.4))continue;
             for(const v of signs){
               const x=u+v*.62,Z=front+k*.11;
               B.quad([[x-.18,y+.78,Z],[x+.18,y+.78,Z],[x+.18,y+2.31,Z],[x-.18,y+2.31,Z]],
@@ -140,8 +148,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         }
       }
       // Hooded lintel and the loft door for the hoist above it.
-      box(0,front+k*.097,1.42,.19,base+.18,base+2.44,oak,WOOD);
-      box(0,front+k*.22,2.03,.74,base+2.35,base+2.55,post,timber?WOOD:sandstone);
+      if(k===entry)box(0,front+k*.22,2.7,.81,base+2.76,base+2.96,post,timber?WOOD:sandstone);
       box(0,front+k*.083,1.44,.19,e+.09,e+rise*.63,coal,GLASS);
       box(0,front+k*.23,.153,.22,e+.06,e+rise*.67,oak,WOOD);
       box(0,front+k*.19,1.82,.43,e+.03,e+.21,post,timber?WOOD:sandstone);

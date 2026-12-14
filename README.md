@@ -1,31 +1,31 @@
 # Ringworld
 
-A single-player exploration adventure on a continuous 24 km × 2.4 km ring. Maren arrives centuries after the people she was meant to survey it with. The shores are still there. A town has become a lake.
-
-![In-game views: Bellhaven, Crownbridge, an orchard, the falls at Seven Wells, the first flight and a weaver’s hearth.](docs/concepts/inhabited-ring.jpg)
+Explore the inside of a continuous 24 km × 2.4 km ring. The road overhead is the road underfoot, twelve kilometres farther along. Walk the towns, watch the herds, swim out to the boats or take a wing down from the high passes. No prologue, errands or unlocks.
 
 ## Play
 
-Open **Ringworld.html** in a desktop browser with WebGPU enabled. The built file runs offline. It is generated locally, not checked into Git. Progress and controls are saved in the browser for that file. Keep the same browser profile and location to continue.
+Open **Ringworld.html** in a WebGPU-enabled desktop browser and select **Explore**. The single offline file is generated locally, not checked into Git. Continue in the same browser profile at the same file location. Existing saves and settings are retained. First person is the default; change it in **Settings → Camera view** or while playing.
 
 | Action | Keyboard / mouse | Xbox |
 |---|---|---|
 | Move / look | WASD / mouse | Left / right stick |
-| Read, speak, use | E | X |
-| Jump, surface, brake | Space | A |
-| Open / fold the wing after borrowing it | V | Y |
-| Dive, let go | C | B |
-| Hold a steep slope | R | LB |
-| Hurry / walk | Shift / Alt | RT / LT |
-| Sight the far shore | Hold Q, aim, release | Hold RB, aim, release |
-| Atlas / journal | M / J | View / right stick click |
-| Bearings / pause | G / Tab | Left stick click / Menu |
+| Sprint / walk or brake | Shift / Alt | RT / LT |
+| Jump / vault / rise | Space | A |
+| Open or fold the wing above a drop | Double-tap Space or press V | Double-tap A or press Y |
+| Dive / release grip | C | B |
+| Grip steep terrain | R | LB |
+| Look closer / mark on release | Hold Q | Hold RB |
+| Lower the mill crossing | E | X |
+| Map / pause | M / Tab | View / Menu |
+| Place names and pin / hide display in flight | G | Left stick click |
+| Switch view / third-person zoom | P / wheel or + and − | D-pad left / up and down |
+| Enter or leave free flight here | F | D-pad right |
 
-Both valleys are open. Start at the bronze roll near the cradle. The wing post is uphill, on the way to the guesthouse. Sight the other shore or choose a bearing in the atlas. A route can be followed in either direction. Returning with the two surveys leaves the country open for further exploration.
+**On foot.** Head towards a low wall or rail and jump to climb onto or vault it if there is a clear landing. At the waterline, face a low jetty and press forward and jump to pull up. Underwater, release the rise and dive controls to hold depth. Inside the settlements, walk straight through the open doorways. The 418 furnished ground floors include cottages, raised homes, halls, shops and stores. Towers, upper storeys and ruins are not fully traversable. The passing skiffs have rowers but cannot be boarded.
 
-Each settlement has two doors open to travellers. Look above the porch. Two pale pages on ochre mark a public hall; a diamond on green marks a household. In Bellhaven the bell keeper lives about thirty metres along the street from the guesthouse. Look for the open page at the back of the room. Reading it before or after hearing the harbor song gives the same journal entry.
+**From a height.** Step out and double-tap jump. Look to steer, pitch down or hold dive to gain speed, and ease up or brake for a landing. A wing only spends height. It cannot lift off from level ground. Hold the field glass to check the surface distance to a point and release to mark it on the map. The map retains up to 20 recent sightings.
 
-Blue pennants mark roadside shelters. Read a board and continue in the same light, or choose **Rest until morning**. Related discoveries are paired in the journal in either order. Bring them back to the people who live nearby: a second conversation can change what a journey meant. The house chart and the journal use the same ink, even after the survey ends.
+**Free flight.** Move level, using jump and dive to rise and descend. Sprint goes fast; walk gives fine control. Time, people, boats and herds keep moving. In the detailed map choose **Fly here** to jump above the cursor. In flight, selecting a town takes you above it. Leave flight to continue at the current location, facing the same way. Gravity resumes immediately: glide, fall, land or swim. A solid obstruction can move the traveller just clear of the obstacle. The pause menu offers **Return to safe ground** separately.
 
 ## Build and verify
 
@@ -36,13 +36,14 @@ node tools/atlas-map.mjs          # regenerate the illustrated survey if geograp
 npm run dev                       # optional, for development
 npm test
 npm run build                     # typecheck and write a single self-contained Ringworld.html
-node tools/filecheck.mjs captures/start  # boot, interact, glide, atlas, journal and menu
+node tools/filecheck.mjs captures/start  # start, walk, exit flight, glide, map and menu
+node tools/look-flight.mjs captures/look  # walking turns, sky views, clearances and free flight
 node tools/poses.mjs captures/poses      # current traveller and support-plane clearance
 node tools/routes.mjs captures/routes    # road centre every half metre and 27 local approaches
 node tools/light-study.mjs captures/lighting
 node tools/inspect-game.mjs captures/views views
-node tools/validate-journey.mjs captures/journey
-node tools/pad-trip.mjs captures/pad     # continuous trip using a synthetic standard controller
+node tools/free-roam.mjs captures/roam   # doors, boats, activity, vaults, jetty, field glass and saves
+node tools/pad-trip.mjs captures/pad     # simulated standard controller, including a mid-glide reload
 node tools/score-check.mjs               # three airs in eight regions
 node tools/listen.mjs captures/audio     # six stereo scenes and Across the Water
 node tools/water-visibility.mjs Ringworld.html
@@ -53,11 +54,11 @@ node tools/load.mjs Ringworld.html forest-floor-eye,bridge-street
 node tools/endurance.mjs 1200             # real-time 20 minute thermal test
 ```
 
-The browser checks use installed Google Chrome. Use `RINGWORLD_OUTPUT=captures/review.html npm run build` with an existing output directory to preview without replacing the player's file. Run `npm run build` for the normal disk release. Material photographs are already packed; the optional surface bake is documented in [asset credits](ASSETS.md). Journey validation stages travel between distant places, then exercises local movement and interaction in the file. It does not measure how long a natural playthrough takes. Older V2 utilities can assume retired coordinates or models.
+The browser checks use installed Google Chrome. Use `RINGWORLD_OUTPUT=captures/review.html npm run build` with an existing output directory to preview without replacing the player's file. Run `npm run build` for the normal disk release. Material photographs are already packed; the optional surface bake is documented in [asset credits](ASSETS.md). The doorway check stages each approach before moving through it both ways. It is not a continuous walk around the ring. `tools/validate-journey.mjs` targets the paused narrative build; older V2 utilities can also assume retired coordinates or models.
 
 ## Project map
 
 - [Plan](docs/PLAN.md), [setting](docs/WORLD.md), [milestone log and known limitations](docs/NOTES.md), [asset credits](ASSETS.md).
-- `src/app.ts` owns the real-time loop, camera and orchestration. `src/game/` owns motion, input, story, map, menus and local saves.
+- `src/app.ts` owns the real-time loop, camera and orchestration. `src/game/` owns motion, input, map, menus and local saves.
 - `src/ring/` describes the country and collision. `tools/bake/` compiles relief and sites to local `src/assets/world.bin` and `places.json`.
 - `src/render/` builds the WebGPU scene, articulated traveller, towns, resident population and wildlife. `src/audio/` synthesises the score and environment. `index.html` holds the interface.

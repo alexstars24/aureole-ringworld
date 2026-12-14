@@ -15,7 +15,7 @@ try{
  for(const [i,[name,...params]] of views.entries()){
    await p.evaluate(async([name,s,z,h,ts,tz,th,delta])=>{
      const d=__dbg,R=24000/(2*Math.PI),W=(s,h,z)=>[(R-h)*Math.sin(s/R),-(R-h)*Math.cos(s/R),z];
-     if(s===ts&&z===tz){const q=d.RS.residents.people.find(w=>w.post==='host'&&w.s===s);s+=Math.cos(q.f)*1.33;z+=Math.sin(q.f)*1.33;th=d.ground(ts,tz)+1.46*q.scale;h=th+.17;}
+     if(s===ts&&z===tz){const q=d.RS.residents.people.find(w=>w.post==='host'&&w.v.site.s===s-5);d.RS.residents.update(0,s,0,z);ts=q.s;tz=q.z;s=ts+Math.cos(q.f)*1.33;z=tz+Math.sin(q.f)*1.33;th=d.ground(ts,tz)+1.46*q.scale;h=th+.17;}
      if(!h)th=h=d.ground(s,z)+1.7;
      d.fixScale(1);d.setSky(d.skyFor(s,delta));d.setView(s,z,1,0,0);d.setHeight(h);d.setWorldCam(W(s,h,z),W(ts,th,tz),[-Math.sin(s/R),Math.cos(s/R),0]);
      d.hero().group.visible=false;document.getElementById('hud').style.display='none';await d.renderShot(5);

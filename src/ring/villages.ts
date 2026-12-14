@@ -7,9 +7,9 @@ import { CIRC, HW, DX } from './const.ts';
 import { sampleField, type WorldData } from './field.ts';
 import { REGION_LEN, type SiteKind, type TownSite } from './regions.ts';
 import { homes } from './homes.ts';
-import { furnished, roomLocal, type Room } from './rooms.ts';
-import { quarters, onPlot } from './quarters.ts';
-import { reserved } from './trails.ts';
+import { furnished, household, roomLocal, type Room } from './rooms.ts';
+import { quarters, onPlot, upperLane } from './quarters.ts';
+import { reserved, roadAt } from './trails.ts';
 import { mulberry } from './noise.ts';
 
 export type Roof = 'gable' | 'hip' | 'cone' | 'flat' | 'turf';
@@ -31,7 +31,7 @@ export const STYLES: Record<SiteKind, Style> = {
   river:   { wall: [0.45, 0.24, 0.14], wallPat: 2, roof: [0.35, 0.28, 0.16], roofPat: 1, roofKind: 'gable', pitch: 0.85, round: 0,    stilts: 0,   size: [5, 8],   lofts: 0.35, path: [0.24, 0.18, 0.12], fields: 1.0, crops: [0.55, 0.25, 0.2] },
   forest:  { wall: [0.26, 0.18, 0.11], wallPat: 4, roof: [0.11, 0.15, 0.06], roofPat: 2, roofKind: 'gable', pitch: 0.7,  round: 0,    stilts: 0, size: [4, 6.5], lofts: 0,   path: [0.16, 0.12, 0.08], fields: 0.1, crops: [0, 1, 0] },
   meadow:  { wall: [0.36, 0.35, 0.32], wallPat: 1, roof: [0.15, 0.19, 0.08], roofPat: 2, roofKind: 'turf',  pitch: 0.45, round: 0,    stilts: 0,   size: [5, 9],   lofts: 0,   path: [0.22, 0.19, 0.14], fields: 0.5, crops: [0.2, 0.3, 0.5] },
-  cliff:   { wall: [0.59, 0.53, 0.42], wallPat: 1, roof: [0.08, 0.12, 0.16], roofPat: 3, roofKind: 'hip', pitch: 0.87,    round: 0,    stilts: 0,   size: [4, 7],   lofts: 0.45, path: [0.42, 0.28, 0.17], fields: 0.08, crops: [0.4, 0.3, 0.3], stepUp: 6 },
+  cliff:   { wall: [0.59, 0.53, 0.42], wallPat: 1, roof: [0.08, 0.12, 0.16], roofPat: 3, roofKind: 'hip', pitch: 0.87,    round: 0,    stilts: 0,   size: [4, 7],   lofts: 0.45, path: [0.42, 0.28, 0.17], fields: 0.08, crops: [0.4, 0.3, 0.3], stepUp: 1.5 },
   lake:    { wall: [0.44, 0.37, 0.28], wallPat: 3, roof: [0.20, 0.22, 0.25], roofPat: 3, roofKind: 'hip',   pitch: 0.6,  round: 0,    stilts: 0,   size: [4.5, 7], lofts: 0.25, path: [0.23, 0.19, 0.14], fields: 0.3, crops: [0.3, 0.5, 0.2] },
   machine: { wall: [0.30, 0.31, 0.32], wallPat: 1, roof: [0.28, 0.12, 0.06], roofPat: 0, roofKind: 'gable', pitch: 0.4,  round: 0,    stilts: 0,   size: [4, 7],   lofts: 0.2, path: [0.21, 0.19, 0.17], fields: 0.25, crops: [0.2, 0.5, 0.3] },
   marsh:   { wall: [0.33, 0.26, 0.18], wallPat: 6, roof: [0.40, 0.33, 0.19], roofPat: 4, roofKind: 'cone',  pitch: 0.9,  round: 0.8,  stilts: 0.6, size: [4, 6],   lofts: 0,   path: [0.20, 0.17, 0.12], fields: 0.15, crops: [0, 0.4, 0.6] },
@@ -75,7 +75,7 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
   const lanes: [number, number][][] = [];
   const nl = 3 + (R > 180 ? 1 : 0);
   const a0 = r() * Math.PI * 2;
-  for (let k = 0; k < nl; k++) {
+  for (let k = 0; k < nl && index!==4; k++) {
     let a = a0 + (k + 0.25 * (r() - 0.5)) / nl * Math.PI * 2, s = site.s + Math.cos(a) * green, z = site.z + Math.sin(a) * green;
     const pts: [number, number][] = [[site.s, site.z], [s, z]];
     const len = R * (1.35 + 0.2 * r());
@@ -95,12 +95,34 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
     }
     lanes.push(pts);
   }
-  // A cross street closes each working yard. End stray lanes where they
-  // meet occupied plots, so residents cannot walk through a new range.
-  for (const lane of lanes) {
-    const k=lane.findIndex(([x,z])=>plots.some(p=>onPlot(p,x,z,7)));
-    if(k>0)lane.length=k;
+  // Do not draw an alley through the hall that will occupy the head of the
+  // green. Go around its nearer corner before rejoining the old alignment.
+  for(const lane of lanes){
+    const [s,z]=lane[1];
+    if(z<site.z-9&&Math.abs(s-site.s)<9){
+      const side=Math.sign(s-site.s)||1;
+      lane.splice(1,1,[site.s+side*15,site.z],[site.s+side*15,site.z-10],[site.s+side*9,site.z-23]);
+    }
   }
+  // Sample the whole walk, including the ground between two apparently
+  // suitable endpoints. No steep tail, hidden water or corner of a warehouse.
+  function fit(lane:[number,number][]){
+    for(let i=1;i<lane.length;i++){
+      const [s,z]=lane[i-1],dx=lane[i][0]-s,dz=lane[i][1]-z;
+      const length=Math.hypot(dx,dz),n=Math.ceil(length);
+      let prev=H(s,z);
+      for(let k=1;k<=n;k++){
+        const u=s+dx*k/n,v=z+dz*k/n,y=H(u,v);
+        if(Math.abs(y-prev)>.48*length/n||wet(u,v)||plots.some(p=>onPlot(p,u,v,2.7))){
+          lane.length=i;
+          if(k>4)lane.push([s+dx*(k-2)/n,z+dz*(k-2)/n]);
+          return;
+        }
+        prev=y;
+      }
+    }
+  }
+  for(const lane of lanes)fit(lane);
   if(index===0){
     lanes.length=0;
     for(const sign of [-1,1]){
@@ -110,15 +132,27 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
       lanes.push([[site.s,-631],[u,-631],[site.s+sign*111,-631]]);
     }
   }
+  if(index===4){
+    // A pair of service streets connects the great courts to the common
+    // road. The upper street climbs past the hall to the cut in the rock.
+    const {s,z}=site;
+    for(const sign of [-1,1]){
+      lanes.push([[s,z-49],[s+sign*44,z-52],[s+sign*87,z-49],[s+sign*119,z-51]]);
+      lanes.push([[s,z+60],[s+sign*48,z+59],[s+sign*87,z+61],[s+sign*119,z+61]]);
+      lanes.push([[s+sign*87,z-49],[s+sign*84,z],[s+sign*87,z+61]]);
+    }
+    lanes.push([[s-15,z],[s-15,z-31],[s-11,z-49],[s-12,z-79],[s-8,z-98],[s,upperLane(s).z]]);
+    lanes.push(Array.from({length:25},(_,i)=>{const u=s+(i-12)*8;return [u,upperLane(u).z];}));
+  }
   // short spurs off the lanes, toward back plots
   const spurs: [number, number][][] = [];
-  for (const L of lanes) for (let i = 3; i < L.length - 2; i += 4 + Math.floor(r() * 3)) {
+  if(index!==4)for (const L of lanes) for (let i = 3; i < L.length - 2; i += 4 + Math.floor(r() * 3)) {
     if (r() < 0.4) continue;
     const [s0, z0] = L[i], [s1, z1] = L[i + 1], a = Math.atan2(z1 - z0, s1 - s0) + (r() < 0.5 ? 1 : -1) * (1.2 + 0.4 * r());
     const pts: [number, number][] = [[s0, z0]];
     let s = s0, z = z0, aa = a;
     for (let d = 0; d < 25 + 30 * r(); d += 10) { aa += (r() - 0.5) * 0.4; s += Math.cos(aa) * 10; z += Math.sin(aa) * 10; if (wet(s, z) || !inBand(z) || plots.some(p=>onPlot(p,s,z,6))) break; pts.push([s, z]); }
-    if (pts.length > 1) spurs.push(pts);
+    fit(pts);if (pts.length > 1) spurs.push(pts);
   }
   // The common road enters all eight settlements. The court runs the
   // other way out of the green, from the public doorway to the water.
@@ -138,22 +172,31 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
   // ---- houses: along the lanes and spurs, facing them, and around the green ----
   const houses: House[] = [];
   const free = (s: number, z: number, rad: number) => houses.every(h => Math.hypot(wrapD(h.s - s), h.z - z) > rad + Math.hypot(h.w, h.d) / 2 + 1.5);
-  const tryHouse = (s: number, z: number, face: number, far: number, intoRock = false) => {
+  const tryHouse = (s: number, z: number, face: number, far: number) => {
     const w = st.size[0] + (st.size[1] - st.size[0]) * r(), d = w * (0.7 + 0.35 * r()), rad = Math.hypot(w, d) / 2;
     if (plots.some(p=>onPlot(p,s,z,rad+1)) || reserved(s,z) || !inBand(z) || Math.hypot(wrapD(s - site.s), z - site.z) > R * far) return false;
     const isRound = r() < st.round;
-    // a house built into a rock wall stands on its front half; its back runs into the cliff
-    const corners = (intoRock ? [[-w / 2, 0], [w / 2, 0], [w / 2, d / 2], [-w / 2, d / 2], [0, d / 4]] : [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2], [0, 0]]).map(([X, Z]) => localToStrip(s, z, face, X, Z));
+    const corners = [[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2],[0,0]]
+      .map(([X,Z])=>localToStrip(s,z,face,X,Z));
+    // A centre outside the road reserve is not enough for a rotated cottage.
+    if(corners.some(([u,v])=>Math.abs(roadAt(u)-v)<3.2))return false;
     const gs = corners.map(([cs, cz]) => H(cs, cz));
     const waterAt = corners.some(([cs, cz]) => wet(cs, cz));
     if (waterAt && site.kind !== 'lake' && site.kind !== 'marsh') return false;
     if (Math.max(...gs) - Math.min(...gs) > (st.stepUp ?? 2.2)) return false;
-    if (distToPath(s, z) < rad * 0.75 || !free(s, z, rad)) return false;
+    if (distToPath(s, z) < rad || !free(s, z, rad)) return false;
     let stilts = st.stilts, floor = Math.max(...gs) + 0.2;
     if (waterAt) { const wl = Math.max(...corners.map(([cs, cz]) => Wt(cs, cz))); stilts = Math.max(stilts, wl + 1.1 - floor + 0.2); floor = Math.max(floor, wl + 1.1); }
     houses.push({ s, z, heading: face, w: isRound ? d : w, d, floor: floor + stilts, ground: Math.min(...gs), round: isRound, loft: r() < st.lofts, stilts, seed: r() });
     return true;
   };
+  if(index===4){
+    for(let i=-9;i<=9;i++){
+      const s=site.s+i*10+(r()-.5)*1.4,front=upperLane(s);
+      const tilt=Math.atan2(upperLane(s+1).z-upperLane(s-1).z,2);
+      tryHouse(s,front.z-7.7-r(),Math.PI/2+tilt,1.4);
+    }
+  }
   for (const { p, w } of allPaths) {
     for (let i = 1; i + 1 < p.length; i++) {
       const [ax, az] = p[i], [bx, bz] = p[i + 1], a = Math.atan2(bz - az, bx - ax), seg = Math.hypot(bx - ax, bz - az);
@@ -174,25 +217,14 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
     tryHouse(site.s + Math.cos(a) * d, site.z + Math.sin(a) * d, a + Math.PI + (r() - 0.5) * 0.3, 1);   // facing the green
   }
 
-  // ---- a canyon town climbs its cliffs: houses on the ledges and benches above the square, and
-  // houses set into the foot of each rock wall, their backs in the cliff, facing out ----
-  if (site.kind === 'cliff') {
-    const pts: [number, number][] = [];
-    for (let ds = -R * 1.2; ds <= R * 1.2; ds += 8) for (let dz = -R * 1.2; dz <= R * 1.2; dz += 8) pts.push([site.s + ds + (r() - 0.5) * 5, site.z + dz + (r() - 0.5) * 5]);
-    for (let k = pts.length - 1; k > 0; k--) { const j = Math.floor(r() * (k + 1)); [pts[k], pts[j]] = [pts[j], pts[k]]; }
-    let placed = 0;
-    for (const [s, z] of pts) {
-      if (placed >= 46 || Math.hypot(wrapD(s - site.s), z - site.z) > R * 1.2 || wet(s, z)) continue;
-      const gs = (H(s + 3, z) - H(s - 3, z)) / 6, gz = (H(s, z + 3) - H(s, z - 3)) / 6;
-      // the rock rises behind: the steepest way up within 14 m
-      let up = 0, ua = 0;
-      for (let a = 0; a < 16; a++) { const aa = a / 16 * Math.PI * 2, rise = H(s + Math.cos(aa) * 12, z + Math.sin(aa) * 12) - H(s, z); if (rise > up) { up = rise; ua = aa; } }
-      const benchAbove = H(s, z) > site.h + 12;
-      if (up > 9) { if (tryHouse(s, z, ua + Math.PI + (r() - 0.5) * 0.2, 1.2, true)) placed++; }
-      else if (benchAbove && Math.hypot(gs, gz) < 0.25 && r() < 0.5) { if (tryHouse(s, z, Math.atan2(-gz, -gs) + (r() - 0.5) * 0.6, 1.2)) placed++; }
-    }
+  for(const q of houses){
+    // A stilt house on a steep bank needs its stair on the high side. Round
+    // walls can turn freely without changing the outline or touching a lane.
+    const doorstep=(angle:number)=>localToStrip(q.s,q.z,angle,0,q.d/2+1.35);
+    if(q.round&&q.floor-H(...doorstep(q.heading))>1.55&&H(...doorstep(q.heading+Math.PI))<q.floor-.16)q.heading+=Math.PI;
+    const [x,z]=doorstep(q.heading);
+    q.room=household(q,'cottage',H(x,z),st);
   }
-
   // One recognisable public door at the head of every green. The interior is
   // part of the street, with the same floor in the renderer and controller.
   const names = ['The Linden Guesthouse','Millers’ Hall','The Timber House','The Shepherds’ Hearth',
@@ -246,7 +278,7 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
       const ext = (fw + fl) / 2 + 2, code = type * 64 + (id & 63);
       paint(2, cs - ext, cs + ext, cz - ext, cz + ext, (s, z) => {
         const ds = wrapD(s - cs), dz = z - cz, u = ds * ca + dz * sa, v = -ds * sa + dz * ca;
-        if (Math.abs(u) > fl / 2 || Math.abs(v) > fw / 2 || wet(s, z) || slope(s, z) > 0.2) return 0;
+        if (Math.abs(u) > fl / 2 || Math.abs(v) > fw / 2 || Math.abs(roadAt(s)-z)<3 || wet(s, z) || slope(s, z) > 0.2) return 0;
         return code;
       });
       id++;
