@@ -4,13 +4,12 @@ import { seats, offset } from '../ring/country.ts';
 import { homes } from '../ring/homes.ts';
 import { roadAt } from '../ring/trails.ts';
 import { ss } from '../ring/noise.ts';
-import type { createPlayer } from '../game/player.ts';
+import type { Body } from '../game/player.ts';
 
 import type { roomAt } from '../ring/rooms.ts';
 
-type State=ReturnType<typeof createPlayer>['st'];
 export type GroundProbe=(s:number,z:number,h:number)=>{interior?:ReturnType<typeof roomAt>;canopy:number; ground:number; paved:boolean};
-export function acoustics(st:Pick<State,'s'|'z'|'h'|'mode'|'groundS'|'groundZ'>,area:number,probe?:GroundProbe){
+export function acoustics(st:Pick<Body,'s'|'z'|'h'|'mode'|'groundS'|'groundZ'>,area:number,probe?:GroundProbe){
   const {s,z,h}=st, t=seats[area], cottage=homes[area], land=probe?.(s,z,h),interior=land?.interior;
   const inHouse=(x:number,d:number)=>Math.abs(offset(s-x))<4.88&&Math.abs(z-d)<3.91&&h>t.h-.2&&h<t.h+3.4;
   const hearth=interior===undefined?(inHouse(cottage.s,cottage.z)?{s:cottage.s-3.51,z:cottage.z-3.22,h:t.h+.5}:null):interior?.hearth;

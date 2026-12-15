@@ -1,3 +1,4 @@
+import { blank } from '../src/game/shelf.ts';
 import { expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
@@ -10,7 +11,7 @@ import { footways } from '../src/ring/footways.ts';
 import { homes } from '../src/ring/homes.ts';
 import { Masonry } from '../src/ring/masonry.ts';
 import { pushRoom, roofHeight, roomLocal } from '../src/ring/rooms.ts';
-import { blank, fieldStops, nearest, reflections, visit } from '../src/game/journey.ts';
+import { fieldStops, nearest, reflections, visit } from '../src/game/journey.ts';
 import { acoustics } from '../src/audio/landscape.ts';
 
 const world=parseWorld(inflateSync(readFileSync('src/assets/world.bin')),

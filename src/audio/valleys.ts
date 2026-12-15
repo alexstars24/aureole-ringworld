@@ -4,7 +4,7 @@ import { valley, gap, offset } from '../ring/country.ts';
 import { workday,market } from '../ring/workday.ts';
 import { seats } from '../ring/country.ts';
 import { acoustics, resonances, type GroundProbe } from './landscape.ts';
-import type { createPlayer } from '../game/player.ts';
+import type { Body } from '../game/player.ts';
 const tune=[ [69,2,72,1,74,3],[76,1,77,2,76,1,72,2],[74,2,69,2,67,2],[65,3,64,1,62,2],
  [62,1,65,1,69,1,72,2,74,1],[79,3,77,1,76,2],[72,1,74,2,69,1,67,2],[65,2,64,1,62,3] ];
 // A second air for upland travel. The reed waits through the harp's
@@ -19,7 +19,7 @@ const stillWater=[
 ];
 const roots=[53,50,43,46,53,43,45,50];
 const bass=[50,53,43,46,50,48,45,50],f=(m:number)=>440*2**((m-69)/12);
-type State=ReturnType<typeof createPlayer>['st'];
+type Listener=Pick<Body,'s'|'z'|'h'|'mode'|'speed'|'vh'|'submerged'|'groundS'|'groundZ'>;
 export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  const immersion=c.createGain();
  const master=c.createGain(),bed=c.createGain(),score=c.createGain(),tone=c.createBiquadFilter(),limiter=c.createDynamicsCompressor();
@@ -77,7 +77,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  }
  let beat=0,bar=0,begin=-1,night=false,lastStep=0,lastSound=-1,nextPhrase=0;
  let previousHit=-1,previousPaddle=-1,side=1,announced='',inMenu=false;
- const orient=(s:number,z:number,yaw:number,at:State)=>{
+ const orient=(s:number,z:number,yaw:number,at:Listener)=>{
    const a=offset(s-at.s),b=z-at.z;
    return (b*Math.cos(yaw)-a*Math.sin(yaw))/(Math.hypot(a,b)||1);
  };
@@ -157,7 +157,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    bed.gain.setTargetAtTime(paused?.25:1,c.currentTime,.089);
    score.gain.setTargetAtTime(music*1.64,c.currentTime,.13);
  }
- return {play,cue,barAt,mix,update(st:State,yaw:number,area:number,day:number,muted:boolean,volume:number,music:number,caption?:(s:string)=>void,clock=c.currentTime,working=day>.46){
+ return {play,cue,barAt,mix,update(st:Listener,yaw:number,area:number,day:number,muted:boolean,volume:number,music:number,caption?:(s:string)=>void,clock=c.currentTime,working=day>.46){
    const now=c.currentTime,elapsed=Math.min(.25,now-lastSound);
    if(elapsed<.064)return;lastSound=now;
    mix(muted,volume,music);

@@ -14,6 +14,9 @@ const frames=n=>p.evaluate(n=>new Promise(done=>{function tick(){if(--n<=0)done(
 const shot=async name=>{await frames(4);await p.screenshot({path:`${out}/${name}.png`});};
 const button=re=>p.locator('#page button').filter({hasText:re});
 const press=k=>p.keyboard.press(k);
+const tap=(...keys)=>p.evaluate(keys=>{
+  for(const code of keys)for(const type of ['keydown','keyup'])dispatchEvent(new KeyboardEvent(type,{code}));
+},keys);
 const fits=()=>p.evaluate(()=>{
   const panel=document.querySelector('#panel'),rect=document.querySelector('#page .selected')?.getBoundingClientRect();
   return !!rect&&rect.top>=-1&&rect.bottom<=innerHeight+1&&panel.scrollWidth<=innerWidth+1;
@@ -53,6 +56,29 @@ try{
   console.log('First grounded eye (m)',fall);
   if(mode!=='baseline'){
     assert(Math.abs(fall-1.59)<.005);
+    // A short nudge must update both the actual cursor and its readout.
+    await press('Tab');await p.waitForFunction(()=>__dbg.menus.page==='break');
+    await press('m');await p.waitForFunction(()=>__dbg.menus.page==='map');
+    await tap('KeyW');await frames(6);
+    assert.notEqual(await p.locator('#range').textContent(),'0 m');
+    await button(/^Whole ring/).click();await shot('whole');
+    const canvas=p.locator('#field'),box=await canvas.boundingBox();
+    const pick=(x,y)=>canvas.click({position:{x:box.width*x/1536,y:box.height*y/650}});
+    await pick(768,320);assert.equal(await canvas.evaluate(c=>c.width),1536);
+    await pick(768,224);await button(/^Pin centre/).click();await frames(3);
+    const pin=await p.evaluate(()=>__dbg.book.pin);
+    assert(Math.abs(pin.s-7500)<40&&Math.abs(pin.z-600)<40,JSON.stringify(pin));
+
+    const before=await p.evaluate(()=>__dbg.cam.h);
+    await tap('KeyP','KeyF','Space');await frames(6);
+    assert(await p.evaluate(h=>__dbg.surveying()&&!__dbg.controls.opts.firstPerson&&__dbg.cam.h>h,before));
+    await press('Tab');await p.waitForFunction(()=>__dbg.menus.page==='break');
+    await press('f');await p.waitForFunction(()=>!__dbg.surveying()&&__dbg.player().st.mode==='ground');
+    await press('p');await frames(3);
+    await p.evaluate(()=>{__dbg.orbit.pitch=.52;});
+    await press('Tab');await button(/^Save & quit/).click();await p.click('#begin');await frames(3);
+    assert.equal(await p.evaluate(()=>__dbg.orbit.pitch),.52);
+    console.log('Map nudge, two-axis pick, same-frame switch, rise and restored pitch passed.');
     await p.evaluate(()=>Object.assign(__dbg.player().st,{s:1513.35,z:-376.53,h:-1.25,mode:'swim',vh:0}));
     await p.waitForFunction(()=>document.querySelector('#prompt').textContent.includes('Dive'),null,{timeout:3000});
     await shot('water');await p.waitForFunction(()=>!document.querySelector('#prompt').textContent,null,{timeout:8000});

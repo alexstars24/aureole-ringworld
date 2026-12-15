@@ -2,9 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { Group, type BufferGeometry } from 'three/webgpu';
 import { blockTraveller } from '../src/render/block-traveller.ts';
 import { blockResident } from '../src/render/block-residents.ts';
-import { blank } from '../src/game/journey.ts';
 import { defaults } from '../src/game/controls.ts';
-import { clearJourney, resume, settings, store } from '../src/game/shelf.ts';
+import { blank,clearJourney, resume, settings, store } from '../src/game/shelf.ts';
 
 afterEach(()=>vi.unstubAllGlobals());
 

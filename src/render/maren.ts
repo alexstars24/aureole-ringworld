@@ -7,10 +7,9 @@ import { threads } from './surfaces.ts';
 import { ambient,lampLight } from './light.ts';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import { R,stripToWorld } from '../ring/const.ts';
-import type { createPlayer } from '../game/player.ts';
+import type { Body } from '../game/player.ts';
 import { NEAR_CASTER } from './shadows.ts';
 
-type Body=ReturnType<typeof createPlayer>['st'];
 const PI=Math.PI,sin=Math.sin,cos=Math.cos,clamp=T.MathUtils.clamp;
 const C={brass:0xc89752,rust:0x54261d,leather:0x503328,edge:0x744530};
 function joint(parent:T.Group,x:number,y:number,z:number){const o=new T.Group();o.position.set(x,y,z);parent.add(o);return o;}

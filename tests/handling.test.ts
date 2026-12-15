@@ -1,12 +1,11 @@
 import { expect,it } from 'vitest';
-import { createPlayer, P, type Input } from '../src/game/player.ts';
+import { createPlayer, P, idleInput as idle } from '../src/game/player.ts';
 import { createFollow } from '../src/game/follow.ts';
 import { Controls,defaults } from '../src/game/controls.ts';
 import { travelHints } from '../src/ui/hud.ts';
 import { preferenceRows, type Direction } from '../src/ui/preferences.ts';
 
 const world={ground:()=>0,water:()=>-10,halfWidth:1200,circ:24000};
-const idle:Input={moveX:0,moveY:0,camYaw:0,walk:false,sprint:false,jump:false,jumpPressed:false,down:false,toggleFly:false};
 
 it('responds to a short step between frames and does not repeat it on release',()=>{
   const c=new Controls(defaults());
@@ -80,4 +79,36 @@ it('shows the saved music level and clamps held directional changes at the limit
   for(let i=0;i<15;i++)buttons.get('Music')!(1);
   expect(o.music).toBe(1);
   buttons.get('Music')!(0);expect(o.music).toBe(0);
+});
+
+it('consumes a wing edge once across substeps, keeps its cue and never edits the caller input',()=>{
+  const pl=createPlayer(world,7,0);
+  Object.assign(pl.st,{mode:'air',h:75,vs:26,speed:26,vh:-2});
+  const press=Object.freeze({...idle,wing:true,jumpPressed:true});
+  pl.update(.1,press);
+  expect(pl.st.mode).toBe('glide');
+  expect(pl.st.events.filter(e=>e==='open-wing')).toHaveLength(1);
+  expect(pl.st.events).not.toContain('jump');
+  pl.update(.1,idle);
+  expect(pl.st.events).toEqual([]);
+});
+
+it('applies the same glide and turn over one long frame as six short frames',()=>{
+  const run=(frames:number)=>{
+    const pl=createPlayer(world,10,0);
+    Object.assign(pl.st,{mode:'air',h:70,vs:4.7,speed:4.7});
+    for(let i=0;i<frames;i++)pl.update(.1/frames,{...idle,camYaw:.8,wing:i===0});
+    return pl.st;
+  };
+  const slow=run(1),fast=run(6);
+  for(const k of ['s','z','h','vs','vz','vh','bank'] as const)expect(slow[k]).toBeCloseTo(fast[k],8);
+});
+
+it('keeps the direction of a wall correction even when it crosses the seam',()=>{
+  const pl=createPlayer({...world,collide:(_,z)=>[.01,z]},world.circ-.02,0);
+  Object.assign(pl.st,{mode:'air',h:5,vs:-2,vz:1});
+  pl.update(1/60,idle);
+  expect(pl.st.vs).toBe(0);
+  expect(pl.st.vz).toBeGreaterThan(.9);
+  expect(pl.st.s).toBeCloseTo(.01);
 });

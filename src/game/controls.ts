@@ -1,12 +1,36 @@
-export const keys={north:'KeyW',south:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',wing:'KeyV',grab:'KeyR',down:'KeyC',sprint:'ShiftLeft',walk:'AltLeft',use:'KeyE',mark:'KeyQ',atlas:'KeyM',guide:'KeyG',menu:'Tab',in:'Equal',out:'Minus',perspective:'KeyP',survey:'KeyF'};
-export type Action=keyof typeof keys;
-export const labels:Record<Action,string>={north:'Forward',south:'Back',left:'Left',right:'Right',jump:'Jump / vault / rise',wing:'Glide / fold in air',grab:'Grip a steep slope',down:'Dive / descend / let go',sprint:'Sprint / fast stroke',walk:'Walk / brake',use:'Use crossing',mark:'Look closer / mark',atlas:'Field atlas',guide:'Toggle bearings',menu:'Pause / settings',in:'Zoom in',out:'Zoom out',perspective:'Switch camera view',survey:'Free flight'};
-export const button:Partial<Record<Action,number>>={jump:0,down:1,use:2,wing:3,grab:4,mark:5,walk:6,sprint:7,atlas:8,menu:9,guide:10,in:12,out:13,perspective:14,survey:15};
+import type {Input} from './player.ts';
+
+// One row per action, used for input, settings, help and on-screen hints.
+// Movement uses the stick axes rather than a numbered button.
+export const layout = {
+  north: { key:'KeyW', pad:-1, label:'Forward' },
+  south: { key:'KeyS', pad:-1, label:'Back' },
+  left: { key:'KeyA', pad:-1, label:'Left' },
+  right: { key:'KeyD', pad:-1, label:'Right' },
+  jump: { key:'Space', pad:0, label:'Jump / vault / rise' },
+  wing: { key:'KeyV', pad:3, label:'Glide / fold in air' },
+  grab: { key:'KeyR', pad:4, label:'Grip a steep slope' },
+  down: { key:'KeyC', pad:1, label:'Dive / descend / let go' },
+  sprint: { key:'ShiftLeft', pad:7, label:'Sprint / fast stroke' },
+  walk: { key:'AltLeft', pad:6, label:'Walk / brake' },
+  use: { key:'KeyE', pad:2, label:'Use crossing' },
+  mark: { key:'KeyQ', pad:5, label:'Look closer / mark' },
+  atlas: { key:'KeyM', pad:8, label:'Field atlas' },
+  guide: { key:'KeyG', pad:10, label:'Toggle bearings' },
+  menu: { key:'Tab', pad:9, label:'Pause / settings' },
+  in: { key:'Equal', pad:12, label:'Zoom in' },
+  out: { key:'Minus', pad:13, label:'Zoom out' },
+  perspective: { key:'KeyP', pad:14, label:'Switch camera view' },
+  survey: { key:'KeyF', pad:15, label:'Free flight' },
+} as const;
+export type Action=keyof typeof layout;
 export const padLabels=['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','↑','↓','←','→'];
-export const actions=Object.keys(keys) as Action[];
+export const actions=Object.keys(layout) as Action[];
 export const shortKey=(code:string)=>code.replace(/^Key|^Digit/,'').replace(/(Shift|Alt|Control)(Left|Right)/,'$1').replace('Equal','+').replace('Minus','−');
-export type Options={firstPerson:boolean;sensitivity:number;motion:boolean;captions:boolean;volume:number;music:number;guided:boolean;bind:typeof keys};
-export const defaults=():Options=>({firstPerson:true,sensitivity:1,motion:true,captions:false,volume:.8,music:.65,guided:true,bind:{...keys}});
+export type Options={firstPerson:boolean;sensitivity:number;motion:boolean;captions:boolean;volume:number;music:number;guided:boolean;bind:Record<Action,string>};
+export const defaults=():Options=>({firstPerson:true,sensitivity:1,motion:true,captions:false,volume:.8,music:.65,guided:true,
+  bind:Object.fromEntries(actions.map(a=>[a,layout[a].key])) as Options['bind'],
+});
 // Circular sticks should deliver the same speed at the rim in every direction.
 // A narrow axial notch helps hold a path, but no square dead zone catches turns.
 function stick(x=0,y=0,notch=0){
@@ -16,8 +40,12 @@ function stick(x=0,y=0,notch=0){
   const d=Math.hypot(x,y);if(d<=.145)return [0,0];
   const k=Math.min(1,(d-.145)/.855)/d;return [x*k,y*k];
 }
+type Pad={buttons:readonly Pick<GamepadButton,'pressed'|'value'>[];axes:readonly number[]};
+const pressed=(b:Pad['buttons'][number])=>b.pressed||b.value>.4;
+
 export class Controls {
-  held=new Set<string>();tap=new Set<Action>();pad=false;buttons:boolean[]=[];axes=[0,0,0,0];prev:number[]=[];
+  held=new Set<string>();tap=new Set<Action>();pad=false;buttons:boolean[]=[];axes=[0,0,0,0];
+  private activePad=-1;
   private blocked=new Set<number>();
   private parked:number[]=[];
   private exitKey=false;
@@ -31,10 +59,11 @@ export class Controls {
     }
     this.tap.add(a);
   }
-  opts:Options; capture:Action|null=null;
+  capture:Action|null=null;
+  opts:Options;
   constructor(o:Options){this.opts=o;}
   clear(){this.exitKey=false;this.jumpAt=-Infinity;this.held.clear();this.tap.clear();this.axes.fill(0);}
-  releaseFlight(){
+  releaseHeld(){
     // Only quarantine the inputs crossing the mode boundary. A resting thumb
     // on RT must never lock out looking around, the menu, or another action.
     this.buttons.forEach((held,i)=>{if(held)this.blocked.add(i);});
@@ -59,8 +88,23 @@ export class Controls {
     this.held.add(code);
     const a=actions.find(a=>this.opts.bind[a]===code);if(a)this.press(a);
   }
-  poll(p?:{buttons:readonly Pick<GamepadButton,'pressed'|'value'>[];axes:readonly number[]}|null){
-    const b=p?.buttons.map(x=>x.pressed||x.value>.4)??[];
+  // An idle first controller must not hide the one the player is using.
+  pollPads(pads:readonly (Gamepad|null)[]){
+    const active=(p:Gamepad|null)=>p?.connected&&(p.buttons.some(pressed)||
+      Math.hypot(p.axes[0],p.axes[1])>.145||Math.hypot(p.axes[2],p.axes[3])>.145);
+    const previous=pads[this.activePad];
+    const next=active(previous)?this.activePad:pads.findIndex(active);
+    if(next>=0||!previous?.connected){
+      if(this.activePad!==next){
+        this.buttons=[];this.blocked.clear();this.parked=[];
+        if(this.pad)this.jumpAt=-Infinity;
+      }
+      this.activePad=next;
+    }
+    return this.poll(pads[this.activePad]);
+  }
+  poll(p?:Pad|null){
+    const b=p?.buttons.map(pressed)??[];
     this.axes=p?[...stick(p.axes[0],p.axes[1],.081),...stick(p.axes[2],p.axes[3])]:[0,0,0,0];
     for(const i of this.blocked){
       if(!b[i])this.blocked.delete(i);else b[i]=false;
@@ -73,12 +117,18 @@ export class Controls {
     const edges=b.map((v,i)=>v&&!this.buttons[i]);
     if(edges.some(Boolean)||this.axes.some(x=>Math.abs(x)>.05))this.pad=true;
     if(!p)this.pad=false;
-    for(const a of actions)if(edges[button[a]??-1])this.press(a);
+    for(const a of actions)if(edges[layout[a].pad])this.press(a);
     this.buttons=b;return edges;
   }
-  down(a:Action){return this.held.has(this.opts.bind[a])||!!this.buttons[button[a]??-1];}
-  name(a:Action){return this.pad?padLabels[button[a]??-1]??'Left stick':shortKey(this.opts.bind[a]);}
+  down(a:Action){return this.held.has(this.opts.bind[a])||!!this.buttons[layout[a].pad];}
+  name(a:Action){return this.pad?padLabels[layout[a].pad]??'Left stick':shortKey(this.opts.bind[a]);}
   take(a:Action){return this.tap.delete(a);}
+  travel(look:{yaw:number;pitch:number}):Input{
+    return {...this.movement(),camYaw:look.yaw,pitch:look.pitch,
+      sprint:this.down('sprint'),walk:this.down('walk'),grab:this.down('grab'),
+      jump:this.down('jump'),jumpPressed:this.take('jump'),
+      down:this.down('down'),downPressed:this.take('down'),wing:this.take('wing')};
+  }
   movement(){
     // A deliberate nudge can begin and end between two display frames.
     // Consume directional edges even when held, so they never replay on release.

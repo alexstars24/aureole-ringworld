@@ -1,8 +1,7 @@
 import * as T from 'three/webgpu';
 import type { blockTraveller } from './block-traveller.ts';
-import type { createPlayer } from '../game/player.ts';
+import type { Body } from '../game/player.ts';
 
-type Body=ReturnType<typeof createPlayer>['st'];
 type Limbs=ReturnType<typeof blockTraveller>['limbs'];
 const {clamp}=T.MathUtils;
 

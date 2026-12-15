@@ -10,7 +10,11 @@ const p=await b.newPage({viewport:{width:1280,height:800},deviceScaleFactor:1}),
 p.on('pageerror',e=>errors.push(e.message));p.on('console',e=>{if(e.type()==='error')errors.push(e.text());if(e.text().startsWith('trip '))console.log(e.text());});
 await p.addInitScript(()=>{
  const pad=window.pad={mapping:'standard',id:'Synthetic Xbox',index:0,connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
- Object.defineProperty(navigator,'getGamepads',{value:()=>[pad,null,null,null]});
+ // The idle pad occupies the first slot. Removing it mid-walk must not
+ // interrupt the second one or replay a button pressed on the first.
+ const spare=window.spare=structuredClone(pad);
+ pad.index=1;
+ Object.defineProperty(navigator,'getGamepads',{value:()=>[spare.connected?spare:null,pad,null,null]});
 });
 const wait=(fn,timeout=9000)=>p.waitForFunction(fn,null,{timeout});
 const act=(n,hold=135)=>p.evaluate(async([n,hold])=>{
@@ -22,7 +26,9 @@ const photo=name=>p.screenshot({path:`${out}/${name}.png`});
 try{
  await p.goto(pathToFileURL(process.argv[3]||'Ringworld.html').href);await wait(()=>window.__dbg?.ready,90000);
  await act(0);await wait(()=>document.body.classList.contains('playing'));assert.equal(await p.evaluate(()=>__dbg.menus.page),null);
- await p.evaluate(()=>{pad.axes[1]=-.85;});await wait(()=>__dbg.player().st.z< -492);await p.evaluate(()=>{pad.axes[1]=0;});
+ await p.evaluate(()=>{pad.axes[1]=-.85;});await wait(()=>__dbg.player().st.z< -479);
+ await p.evaluate(()=>{spare.connected=false;});
+ await wait(()=>__dbg.player().st.z< -492);await p.evaluate(()=>{pad.axes[1]=0;});
  await act(3);assert.equal(await p.evaluate(()=>__dbg.player().st.mode),'ground');
  await act(8);await wait(()=>__dbg.menus.page==='map');await act(1);
  await act(9);await wait(()=>__dbg.menus.page==='break');
@@ -43,6 +49,6 @@ try{
  await p.reload();await wait(()=>window.__dbg?.ready,90000);await act(0,50);
  const resumed=await p.evaluate(()=>({...__dbg.player().st}));assert.equal(resumed.mode,'glide');assert(Math.hypot(mid.s-resumed.s,mid.z-resumed.z)<18);
  await act(3);await wait(()=>__dbg.player().st.mode==='air');
- assert.deepEqual(errors,[]);console.log('Standard controller checks passed.');
+ assert.deepEqual(errors,[]);console.log('Standard controller checks passed with an idle first slot and spare disconnect.');
 } catch(e){await photo('failure');console.error(await p.evaluate(()=>[window.__dbg?.player().st,window.__dbg?.menus.page]),errors.slice(0,2));throw e;}
 finally{await b.close();}

@@ -5,36 +5,36 @@ import { CIRC, R, HW, WALL_T, DAY_LENGTH, stripToWorld, sunDir, skyFor } from '.
 import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
 import { CEILING, blocksSight, insideRoom, roomAt, nearRoom, roomLocal, roomFloor, roomRoof, roomIndex, pushRoom } from './ring/rooms.ts';
 import { localToStrip, villageMaskAt } from './ring/villages.ts';
-import { gap,seats,wrap } from './ring/country.ts';
+import { gap,seats,wrap,type Point } from './ring/country.ts';
 import { clearHull } from './ring/boatways.ts';
 import { atlasLabel } from './ring/atlas.ts';
 import { regionAt } from './ring/regions.ts';
 import { createScene, nearSpacing, type RingScene } from './render/scene.ts';
 import { createSound } from './audio/sound.ts';
 import { soundscape } from './audio/valleys.ts';
-import { createPlayer,type Input } from './game/player.ts';
+import { createPlayer,P,type World,type Player } from './game/player.ts';
 import { createMaren } from './render/maren.ts';
-import { settings,resume,store } from './game/shelf.ts';
+import { settings,resume,store,opening,checkpoint,recordTravel,restorePosition } from './game/shelf.ts';
 import { Controls } from './game/controls.ts';
-import { MouseLook, moveSurvey, aerialView } from './game/camera.ts';
+import { MouseLook, moveSurvey, aerialView,type View } from './game/camera.ts';
 import { createFollow } from './game/follow.ts';
-import type { Point } from './game/journey.ts';
 
 import { $,createHud } from './ui/hud.ts';
 import { folio } from './game/folio.ts';
 import fontUrl from './claude-serif.woff2?inline';
 const ss=(a:number,b:number,x:number)=>THREE.MathUtils.smoothstep(x,a,b);
 const options=settings(),controls=new Controls(options),book=resume();
-const opening={s:1500,z:-470.7,yaw:-Math.PI/2,h:6};
 const manual=/[?&]manual/.test(location.search);
-let freeCam=manual;
-const cam={s:12548,z:-48,h:232,yaw:0,pitch:.13};
+// The title and staged shots have a fixed camera. Only a player survey
+// accepts flight controls, and only the body camera can move the traveller.
+let cameraMode:'body'|'survey'|'fixed'='fixed';
+const surveying=()=>cameraMode==='survey';
+const cam:View={s:12548,z:-48,h:232,yaw:0,pitch:.13};
 const mouse=new MouseLook();
-let surveying=false;
 let lastTurn=-Infinity;
 const orbit={yaw:opening.yaw,pitch:-.155,dist:4.8};
 let tracking:ReturnType<typeof createFollow>;
-let world:WorldData,RS:RingScene,rooms:ReturnType<typeof roomIndex>,player:ReturnType<typeof createPlayer>,hero:ReturnType<typeof createMaren>;
+let world:WorldData,RS:RingScene,rooms:ReturnType<typeof roomIndex>,player:Player,hero:ReturnType<typeof createMaren>;
 
 let menus:ReturnType<typeof folio>,soundtrack:ReturnType<typeof soundscape>|null=null;
 const sound=createSound();
@@ -45,39 +45,18 @@ const currentDay=(s:number)=>ss(-.14,.32,Math.sin(phi-s/R));
 const display=createHud(controls),{caption,toast}=display;
 function signal(msg:string){if(msg==='turn')soundtrack?.cue('turn');else toast(msg);}
 let warned=false;
-function rememberGround(){
- const st=player.st;
- if(st.mode!=='ground'||st.stagger>0||Math.hypot(st.groundS,st.groundZ)>=.58||st.h<=sampleField(world.water,st.s,st.z))return false;
- if(book.rest&&(!book.previous||gap(book.previous,st)>24))book.previous=book.rest;
- book.rest={s:st.s,z:st.z,h:st.h,yaw:orbit.yaw};
- return true;
-}
 function save(){
  if(manual)return;
- if(playing())book.clock=phi;
- if(playing()&&!freeCam){
-   const {s,z,h,yaw,vs,vz,vh,mode}=player.st;
-   // The last safe place is a recovery point, not a substitute for the
-   // current location if we quit during a hard landing or on a steep ledge.
-   book.wingSave=rememberGround()?undefined:{s,z,h,yaw,vs,vz,vh,mode:mode==='glide'||mode==='swim'?mode:'air',cam:orbit.yaw};
+ if(playing()){
+   book.clock=phi;
+   if(cameraMode==='body')checkpoint(book,player.st,orbit,water(player.st.s,player.st.z));
  }
  if(!store(book,options)&&!warned){warned=true;toast('Local saves unavailable in this window');}
 }
 function restore(recover=false){
- const st=player.st,home=(recover&&book.rest&&gap(st,book.rest)<4?book.previous:book.rest)??book.rest??opening;
- if(recover)book.wingSave=undefined;
- player.resetMotion();Object.assign(st,home,{stamina:100,exhausted:false});
+ orbit.pitch=options.firstPerson?-.055:-.155;
+ restorePosition(book,player,physics,orbit,recover);
  tracking.reset(orbit.dist);
- st.h=solidGround(st.s,st.z,st.h);orbit.yaw=st.yaw;orbit.pitch=options.firstPerson?-.055:-.155;
- const air=book.wingSave;
- if(!recover&&air){
-   const floor=solidGround(air.s,air.z,air.h),water=sampleField(world.water,air.s,air.z);
-   const mode=air.mode==='swim'&&water>=floor+1.25?'swim':air.mode==='air'||air.mode==='swim'?'air':'glide';
-   if(air.h>=floor-.05){
-     Object.assign(st,air,{mode,vh:mode==='glide'?Math.min(-.65,air.vh):air.vh,
-       submerged:mode==='swim'?Math.max(0,water-air.h-1.25):0});orbit.yaw=air.cam;
-   }
- }
  controls.clear();mouse.reset();wasMarking=false;
 }
 function lock(){if(!controls.pad&&playing()&&!menus.active&&document.pointerLockElement!==cv){try{cv.requestPointerLock()?.catch(()=>{});}catch{/* dragging is also supported */}}}
@@ -89,8 +68,8 @@ function enter(){
    ground:RS.groundAt(s,z),canopy:RS.canopyAt(s,z),
    paved:(villageMaskAt(RS.villages,s,z)?.[0]??0)>101||Math.abs(h-RS.masonry.support(s,z,h))<.04,
  }));
- document.body.classList.add('playing');freeCam=false;override=null;
- phi=book.clock||skyFor(opening.s,-.78);restore();
+ document.body.classList.add('playing');cameraMode='body';override=null;
+ phi=fresh?skyFor(opening.s,-.78):book.clock;restore();
  if(fresh&&options.firstPerson)orbit.pitch=.13;
  stepPlayer(.001);render(.016);lock();
 }
@@ -107,8 +86,8 @@ let voiceT = 0;
 function animalVoices(dt: number) {
   voiceT += dt; if (voiceT < 0.25 || !sound.running) return;
   const step = voiceT; voiceT = 0;
-  const water = sampleField(world.water,cam.s,cam.z);
-  sound.listenerDepth(water > RS.groundAt(cam.s,cam.z)+.05 ? water-cam.h : 0);
+  const surface=water(cam.s,cam.z);
+  sound.listenerDepth(surface>RS.groundAt(cam.s,cam.z)+.05?surface-cam.h:0);
   const rs = Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
   const at = (s: number, z: number, h: number) => {
     let ds = s - cam.s; if (ds > CIRC / 2) ds -= CIRC; if (ds < -CIRC / 2) ds += CIRC;
@@ -125,13 +104,16 @@ function animalVoices(dt: number) {
   }
 }
 
-function ground(s: number, z: number) { return Math.max(RS.groundAt(s, z), sampleField(world.water, s, z)); }
+function water(s:number,z:number){return sampleField(world.water,s,z);}
+function ground(s:number,z:number){return Math.max(RS.groundAt(s,z),water(s,z));}
+const physics:World={ground:solidGround,platform,water,circ:CIRC,halfWidth:HW,collide:collideHouses};
 
-let override: { pos: number[]; tgt: number[]; up: number[] } | null = null;
+type CameraTransform={pos:number[];tgt:number[];up:number[]};
+let override:CameraTransform|null=null;
 /** the third-person camera, in world space (set by stepPlayer) */
-let follow: { pos: number[]; tgt: number[]; up: number[] } | null = null;
+let follow:CameraTransform|null=null;
 function placeCamera() {
-  const o = override ?? (freeCam ? null : follow);
+  const o = override ?? (cameraMode==='body'?follow:null);
   if (o) { const c = RS.camera; c.position.fromArray(o.pos); c.up.fromArray(o.up); c.lookAt(o.tgt[0], o.tgt[1], o.tgt[2]); c.updateMatrixWorld(); return; }
   const p = stripToWorld(cam.s, cam.h, cam.z), th = cam.s / R;
   const t = new THREE.Vector3(Math.cos(th), Math.sin(th), 0), up = new THREE.Vector3(-Math.sin(th), Math.cos(th), 0), zz = new THREE.Vector3(0, 0, 1);
@@ -142,12 +124,17 @@ function placeCamera() {
   c.updateMatrixWorld();
 }
 
-function solidGround(s: number, z: number, h?: number) {
-  let g = RS.groundAt(s, z);
-  for (const q of rooms(s,z)) if (nearRoom(q,s,z)) {
-    const [x,d] = roomLocal(q,s,z); g = Math.max(g, roomFloor(q,x,d,h), roomRoof(q,x,d,h ?? -Infinity));
+function platform(s:number,z:number,h?:number,includeRoof=false){
+  let support=h===undefined?-Infinity:RS.masonry.support(s,z,h);
+  for(const q of rooms(s,z))if(nearRoom(q,s,z)){
+    const [x,d]=roomLocal(q,s,z);
+    support=Math.max(support,roomFloor(q,x,d,h));
+    if(includeRoof&&h!==undefined)support=Math.max(support,roomRoof(q,x,d,h));
   }
-  return h===undefined?g:Math.max(g,RS.masonry.support(s,z,h));
+  return support;
+}
+function solidGround(s:number,z:number,h?:number){
+  return Math.max(RS.groundAt(s,z),platform(s,z,h,true));
 }
 function collideHouses(s:number,z:number,r:number,h:number,bodyHeight=1.8):[number,number]{
   for(const boat of RS.boats.fleet)if(Math.abs(s-boat.s)<3.4)[s,z]=clearHull(s,z,h,r,bodyHeight,boat);
@@ -160,11 +147,11 @@ function collideHouses(s:number,z:number,r:number,h:number,bodyHeight=1.8):[numb
 }
 
 function lookAround(view:{yaw:number;pitch:number},dt:number){
- const axis=controls.axes,lower=surveying||options.firstPerson?-1.5706:-1.34;
+ const axis=controls.axes,lower=surveying()||options.firstPerson?-1.5706:-1.34;
  if(mouse.x||mouse.y||axis[2]||axis[3])lastTurn=performance.now();
  mouse.apply(view,dt,lower);
  const curve=(x:number)=>x*(.47+.53*Math.abs(x));
- const look=dt*options.sensitivity*(!surveying&&controls.down('mark') ? .42 : 1);
+ const look=dt*options.sensitivity*(!surveying()&&controls.down('mark') ? .42 : 1);
  view.yaw+=look*curve(axis[2])*3.1;
  view.pitch=THREE.MathUtils.clamp(view.pitch-look*curve(axis[3])*2.33,lower,1.5706);
 }
@@ -173,21 +160,12 @@ function stepPlayer(dt:number){
  lookAround(orbit,dt);
  if(!options.firstPerson)orbit.dist=THREE.MathUtils.clamp(orbit.dist+dt*7*(+ctl.down('out')- +ctl.down('in')),1.7,13.5);
  const oldH=st.h,oldMode=st.mode;
- const inp:Input={...ctl.movement(),camYaw:orbit.yaw,pitch:orbit.pitch,sprint:ctl.down('sprint'),walk:ctl.down('walk'),
-   jump:ctl.down('jump'),jumpPressed:ctl.take('jump'),down:ctl.down('down'),downPressed:ctl.take('down'),
-   grab:ctl.down('grab'),wing:ctl.take('wing'),toggleFly:false};
- let remaining=dt;
- do{
-   // A fast dive must not cross the mid-plane of a thin wall in one step.
-   const step=Math.min(remaining,1/60,Math.max(1/180,.28/Math.max(1,st.speed)));
-   player.update(step,inp);remaining-=step;
-   for(const e of st.events){
-     if(e==='open-wing')soundtrack?.cue('wing');
-     if(e.endsWith('>swim'))soundtrack?.cue('water');
-     if(e==='hard-landing'){caption('A heavy landing');soundtrack?.cue('land');}
-   }
-   inp.jumpPressed=inp.wing=inp.downPressed=false;
- }while(remaining>.00001);
+ player.update(dt,ctl.travel(orbit));
+ for(const e of st.events){
+   if(e==='open-wing')soundtrack?.cue('wing');
+   if(e==='enter-water')soundtrack?.cue('water');
+   if(e==='hard-landing'){caption('A heavy landing');soundtrack?.cue('land');}
+ }
   // A jump inside a room meets the underside; a glider above the roof is unaffected.
   for (const q of rooms(st.s,st.z)) if (nearRoom(q,st.s,st.z) && oldH < q.floor+CEILING-1) {
     const [x,z] = roomLocal(q,st.s,st.z);
@@ -215,14 +193,14 @@ function updateExposure(dt: number, instant = false) {
 function render(dt: number) {
   // A brass field glass: zoom about the optical centre without moving the eye
   // through the ground or pulling the third-person arm through a wall.
-  const lens=RS.camera,target=!freeCam&&controls.down('mark')?23:62;
+  const lens=RS.camera,target=cameraMode==='body'&&controls.down('mark')?23:62;
   if(lens.fov!==target){
-    lens.fov+= (target-lens.fov)*(options.motion&&!freeCam?1-Math.exp(-dt*18):1);
+    lens.fov+= (target-lens.fov)*(options.motion&&cameraMode==='body'?1-Math.exp(-dt*18):1);
     if(Math.abs(target-lens.fov)<.025)lens.fov=target;
     lens.updateProjectionMatrix();
   }
   placeCamera();
-  hero.eye(lens,!freeCam&&options.firstPerson&&playing()&&!controls.down('mark')&&lens.fov>58,dt,player.st,simTime,options.motion);
+  hero.eye(lens,cameraMode==='body'&&options.firstPerson&&playing()&&!controls.down('mark')&&lens.fov>58,dt,player.st,simTime,options.motion);
   RS.update(phi, simTime);
   updateExposure(dt);
   RS.render();
@@ -255,27 +233,26 @@ function resize() {
 }
 
 function startSurvey(point?:Point){
- if(!surveying)save();
+ if(!surveying())save();
  const st=player.st;
  tracking.clearSamples();
- Object.assign(cam,{drift:undefined});
+ cam.drift=undefined;
  if(point)Object.assign(cam,aerialView(point,-.94,tracking.drySurface));
- else Object.assign(cam,{s:st.s,z:st.z,h:Math.max(st.h+1.59,tracking.drySurface(st.s,st.z)+1.59),yaw:orbit.yaw,pitch:orbit.pitch});
- surveying=freeCam=true;override=null;hero.group.visible=false;
+ else Object.assign(cam,{s:st.s,z:st.z,h:Math.max(st.h+P.eye,tracking.drySurface(st.s,st.z)+P.eye),yaw:orbit.yaw,pitch:orbit.pitch});
+ cameraMode='survey';override=null;hero.group.visible=false;
  RS.residents.visitor=RS.fauna.visitor=null;
- // Entering flight should not swallow a held direction. Consume only
- // one-shot edges; the next frame can still see a held stick or keyboard.
- mouse.reset();controls.tap.clear();wasMarking=false;hudAcc=1;
+ // Preserve fresh movement that arrived after F but before this frame.
+ mouse.reset();wasMarking=false;hudAcc=1;
  display.reset();
  if(point)updateExposure(0,true);
 }
 function leaveSurvey(){
- if(!surveying)return;
+ if(!surveying())return;
  const st=player.st;
  player.resetMotion();
  // Keep the eye and heading. Restore gravity here, not at the take-off point.
  // If the camera passed through solid scenery, resolve only the local overlap.
- let {s,z}=cam,h=cam.h-1.59;
+ let {s,z}=cam,h=cam.h-P.eye;
  for(let i=0;i<4;i++){
    const floor=solidGround(s,z,h);
    h=Math.max(h,floor);
@@ -287,23 +264,16 @@ function leaveSurvey(){
  Object.assign(st,{s,z,h:grounded?floor:h,yaw:cam.yaw,mode:grounded?'ground':'air'});
  orbit.yaw=cam.yaw;orbit.pitch=cam.pitch;
  tracking.reset(orbit.dist);hero.group.visible=!options.firstPerson;
- freeCam=surveying=false;$('hud').hidden=false;$('toast').textContent='';
- controls.releaseFlight();mouse.reset();wasMarking=false;hudAcc=1;
+ cameraMode='body';$('hud').hidden=false;$('toast').textContent='';
+ controls.releaseHeld();mouse.reset();wasMarking=false;hudAcc=1;
  save();
 }
 function fly(dt:number){
- const c=controls;
- if(c.take('guide'))$('hud').hidden=!$('hud').hidden;
+ if(controls.take('guide'))$('hud').hidden=!$('hud').hidden;
  lookAround(cam,dt);tracking.clearSamples();
- moveSurvey(cam,dt,c.movement(),+c.down('jump')- +c.down('down'),c.down('sprint'),c.down('walk'),tracking.drySurface);
- c.tap.clear();
- render(dt);animalVoices(dt);
- soundtrack?.update({...player.st,...cam,mode:'air',speed:0,vh:0,submerged:0},cam.yaw,regionAt(cam.s).index,
-   currentDay(cam.s),false,options.volume,options.music,caption,simTime,RS.residents.working);
- hudAcc+=dt;if(hudAcc<.1)return;hudAcc=0;
- const t=seats.find(p=>gap(p,cam)<p.r+20);
- display.crossing(t?.name||atlasLabel(cam.s,cam.z)||regionAt(cam.s).name);
- $('perf').textContent=`${Math.round(fps)} fps`;
+ const motion=controls.travel(cam);
+ const rise=Number(motion.jump||motion.jumpPressed)-Number(motion.down||motion.downPressed);
+ moveSurvey(cam,dt,motion,rise,motion.sprint,motion.walk,tracking.drySurface);
 }
 // Trace against the actual curved land. A far shore remains a ground coordinate
 // as the player travels; it is not a direction attached to the camera.
@@ -350,63 +320,71 @@ function interact(){
  if(!atCrossing())return;
  RS.masonry.release();book.ink.push('mill');save();hudAcc=1;
 }
-function hud(dt:number){
- if(!playing())return;
- const input=controls,st=player.st,aim=input.down('mark');
- display.meters(st,aim);
- hudAcc+=dt;if(hudAcc<.104)return;hudAcc=0;
- const t=seats.find(p=>gap(p,st)<p.r+20);
- if(t&&!book.towns.includes(seats.indexOf(t))&&Math.abs(st.h-t.h)<105)book.towns.push(seats.indexOf(t));
- display.crossing(t?.name||atlasLabel(st.s,st.z)||regionAt(st.s).name);
+function updateLocation(dt:number){
+ const st=player.st,aim=controls.down('mark');
+ const travelling=cameraMode==='body';
+ if(travelling)display.meters(st,aim);
+ hudAcc+=dt;
+ if(hudAcc<.104)return;
+ hudAcc=0;
+ const here=travelling?st:cam,town=seats.findIndex(p=>gap(p,here)<p.r+20);
+ display.crossing(seats[town]?.name||atlasLabel(here.s,here.z)||regionAt(here.s).name);
+ $('perf').textContent=`${Math.round(fps)} fps`;
+ if(!travelling)return;
+ if(recordTravel(book,st,orbit,water(st.s,st.z),town))toast('Reached the mark');
  display.update(simTime,st,atCrossing(),aim,aim?traceSight():null);
- if(book.pin&&gap(book.pin,st)<5){book.pin=null;toast('Reached the mark');}
- display.direction(st,orbit.yaw,book.pin);$('perf').textContent=`${Math.round(fps)} fps`;
- const prev=book.paths.at(-1);if(!prev||gap(st,{s:prev[0],z:prev[1]})>12){book.paths.push([Math.round(st.s),Math.round(st.z)]);if(book.paths.length>8500)book.paths.splice(0,512);}
- rememberGround();
+ display.direction(st,orbit.yaw,book.pin);
+}
+
+function travel(dt:number){
+ if(controls.take('guide')){options.guided=!options.guided;hudAcc=1;save();}
+ if(controls.take('use'))interact();
+ const marking=controls.down('mark'),tapped=controls.take('mark');
+ if(!marking&&(wasMarking||tapped))sight();
+ wasMarking=marking;
+ stepPlayer(dt);
+ saveAcc+=dt;
+ if(saveAcc>5){saveAcc=0;save();}
 }
 function frame(now:number){
  requestAnimationFrame(frame);frameCount++;
  const real=Math.max(.001,(now-last)/1000||.016),dt=Math.min(.1,real);last=now;
  const before=performance.now();
- const pad=navigator.getGamepads?.().find(q=>!!q?.connected);
- const c=controls,edges=c.poll(document.hidden?null:pad);fps+=(1/real-fps)*.05;
- const paused=menus.active||!playing(),quiet=paused,mixId=`${+quiet}:${options.volume}:${options.music}:${+playing()}`;
+ const c=controls,edges=c.pollPads(document.hidden?[]:navigator.getGamepads?.()??[]);
+ fps+=(1/real-fps)*.05;
+ const paused=menus.active||!playing(),volume=playing()?options.volume:0;
+ const mixId=`${+paused}:${volume}:${options.music}`;
  if(soundtrack&&mixId!==mixMode){
-   mixMode=mixId;soundtrack.mix(quiet,playing()?options.volume:0,options.music);
-   sound.volume(playing()?(quiet?.16:1)*options.volume:0);
+   mixMode=mixId;soundtrack.mix(paused,volume,options.music);
+   sound.volume((paused?.16:1)*volume);
  }
  if(paused){
    mouse.reset();wasMarking=false;menus.padFrame(edges,dt);c.tap.clear();
    if(!menus.active&&!playing()){
      // Live establishing shot looks through the river arches, not at a static backdrop.
-     simTime+=dt;freeCam=true;hero.group.visible=false;
+     simTime+=dt;cameraMode='fixed';hero.group.visible=false;
      cam.s=12406+Math.sin(simTime*.04)*21;cam.z=89+Math.cos(simTime*.043)*20;cam.h=222+Math.sin(simTime*.053)*5;cam.yaw=-.429;cam.pitch=.174;phi=skyFor(12800,.74);
      render(dt);
    }
    return;
  }
+ // A view change and a flight transition can arrive on the same frame.
+ if(c.take('perspective')){options.firstPerson=!options.firstPerson;mouse.reset();save();}
  if(c.take('menu')){menus.open('break');return;}
  if(c.take('atlas')){menus.open('map');return;}
- if(c.take('survey')){if(surveying)leaveSurvey();else startSurvey();}
+ if(c.take('survey')){if(surveying())leaveSurvey();else startSurvey();}
  simTime+=dt;book.duration+=dt;phi+=dt*2*Math.PI/DAY_LENGTH;
  if(phi>2*Math.PI)phi-=Math.PI*2;
  if(RS.masonry.advance(dt))soundtrack?.cue('mill');
  adaptResolution(real);
- if(surveying){fly(dt);jsAcc+=performance.now()-before;return;}
- if(c.take('perspective')){
-   options.firstPerson=!options.firstPerson;mouse.reset();
-   save();
- }
- if(c.take('guide')){options.guided=!options.guided;hudAcc=1;save();}
- if(c.take('use'))interact();
- const marking=c.down('mark'),tapped=c.take('mark');
- if(!marking&&(wasMarking||tapped))sight();
- wasMarking=marking;
- if(!freeCam)stepPlayer(dt);
- render(dt);hud(dt);animalVoices(dt);
- const st=player.st;
- soundtrack?.update(st,orbit.yaw,regionAt(st.s).index,currentDay(st.s),false,options.volume,options.music,caption,simTime,RS.residents.working);
- saveAcc+=dt;if(saveAcc>5){saveAcc=0;save();}
+ if(surveying())fly(dt);
+ else if(cameraMode==='body')travel(dt);
+ c.tap.clear();
+ render(dt);
+ updateLocation(dt);animalVoices(dt);
+ const ear=cameraMode==='body'?player.st:
+   {s:cam.s,z:cam.z,h:cam.h,mode:'air' as const,speed:0,vh:0,submerged:0,groundS:0,groundZ:0};
+ soundtrack?.update(ear,cam.yaw,regionAt(ear.s).index,currentDay(ear.s),false,options.volume,options.music,caption,simTime,RS.residents.working);
  jsAcc+=performance.now()-before;
 }
 let wasMarking=false,mixMode='';
@@ -424,7 +402,7 @@ function input(){
    if(e.code!=='Escape')e.preventDefault();
    if(menus.active||!playing()){controls.pad=false;menus.key(e.code);return;}
    if(e.code==='Escape'){menus.open('break');return;}
-   controls.keyboard(e.code,true,surveying);
+   controls.keyboard(e.code,true,surveying());
  });
  addEventListener('keyup',e=>controls.keyboard(e.code,false));
  addEventListener('mousemove',e=>{
@@ -433,10 +411,10 @@ function input(){
    // Drop a synthetic recenter event on capture; regular deltas are queued
    // for the next frame and applied to the active camera only.
    if(performance.now()-lockTime<80&&Math.hypot(e.movementX,e.movementY)>140)return;
-   mouse.add(e.movementX,e.movementY,options.sensitivity*(!surveying&&controls.down('mark') ? .5 : 1));
+   mouse.add(e.movementX,e.movementY,options.sensitivity*(!surveying()&&controls.down('mark') ? .5 : 1));
  });
  cv.addEventListener('wheel',e=>{
-   e.preventDefault();if(!playing()||menus.active||freeCam||options.firstPerson||!e.deltaY)return;
+   e.preventDefault();if(!playing()||menus.active||cameraMode!=='body'||options.firstPerson||!e.deltaY)return;
    const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);
    orbit.dist=THREE.MathUtils.clamp(orbit.dist*Math.exp(THREE.MathUtils.clamp(pixels*.00145,-.18,.18)),1.7,13.5);
  },{passive:false});
@@ -452,12 +430,13 @@ async function boot(){
  RS=await createScene(cv,world);rooms=roomIndex([...RS.masonry.rooms,...RS.villages.flatMap(t=>t.houses)]);
  (window as any).__dbgRS=RS;(window as any).__dbgWorld={world,sampleField,sunDir,getPhi:()=>phi};
  resize();addEventListener('resize',resize);RS.masonry.bridge=book.ink.includes('mill');
- tracking=createFollow({nearSpacing,rooms,terrain:(s,z)=>RS.groundAt(s,z),water:(s,z)=>sampleField(world.water,s,z),
+ tracking=createFollow({nearSpacing,rooms,terrain:(s,z)=>RS.groundAt(s,z),water,
    eyeGap:(s,z,h,r)=>RS.masonry.eyeGap(s,z,h,r)});
- player=createPlayer({ground:solidGround,platform:(s,z,h)=>RS.masonry.support(s,z,h),water:(s,z)=>sampleField(world.water,s,z),circ:CIRC,halfWidth:HW,ceiling:R-50,collide:collideHouses},opening.s,opening.z);
+ player=createPlayer(physics,opening.s,opening.z);
  hero=createMaren(RS.scene,RS.uSunE,RS.surfaces.cloth);restore();hero.update(.02,player.st,0);
- menus=folio(world,book,controls,player.st,()=>phi,save,()=>restore(true),lock,signal,{
-   eye:()=>surveying?cam:null,fly:startSurvey,leave:leaveSurvey,
+ menus=folio(world,book,controls,{
+   pose:()=>surveying()?cam:{s:player.st.s,z:player.st.z,h:player.st.h,yaw:orbit.yaw},
+   flying:surveying,sun:()=>phi,save,restore:()=>restore(true),lock,signal,fly:startSurvey,leave:leaveSurvey,
  });
  $('sub').textContent='Lighting the valley…';
  placeCamera();RS.update(phi,0);
@@ -466,9 +445,9 @@ async function boot(){
  $('entries').hidden=false;$('sub').hidden=true;input();
   // debug hooks for tools/shots.mjs and tools/perf.mjs
   (window as any).__dbg = {
-    ready: true, book, controls, menus, save, sight, solidGround, collideHouses, stepPlayer, restore, interact, tLoad, world, RS, cam, surveying:()=>!!surveying, arm:tracking.arm, cameraLand:tracking.cameraLand, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
+    ready: true, book, controls, menus, save, sight, solidGround, collideHouses, stepPlayer, restore, interact, tLoad, world, RS, cam, surveying, arm:tracking.arm, cameraLand:tracking.cameraLand, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
     /** s along the ring, z across, height above ground, yaw/pitch in degrees */
-    setView(s: number, z: number, agl: number, yawDeg: number, pitchDeg: number) { freeCam = true; cam.s = wrap(s); cam.z = z; cam.h = ground(cam.s, z) + agl; cam.yaw = yawDeg * Math.PI / 180; cam.pitch = pitchDeg * Math.PI / 180; },
+    setView(s: number, z: number, agl: number, yawDeg: number, pitchDeg: number) { cameraMode='fixed'; cam.s = wrap(s); cam.z = z; cam.h = ground(cam.s, z) + agl; cam.yaw = yawDeg * Math.PI / 180; cam.pitch = pitchDeg * Math.PI / 180; },
     setSky(p: number) { phi = p; override = null; }, skyFor, ground,
     /** absolute height above sea level (after setView) */
     setHeight(h: number) { cam.h = h; },
@@ -479,10 +458,10 @@ async function boot(){
       cam.yaw = Math.atan2(lz, lt); cam.pitch = Math.atan2(lu, Math.hypot(lt, lz));
     },
     /** a camera outside the strip frame (world coordinates) */
-    setWorldCam(pos: number[], tgt: number[], up: number[]) { freeCam = true; override = { pos, tgt, up }; },
+    setWorldCam(pos: number[], tgt: number[], up: number[]) { cameraMode='fixed'; override = { pos, tgt, up }; },
     /** light as `d` radians past local noon where the player stands */
     sky(d: number) { phi = skyFor(player ? player.st.s : cam.s, d); },
-    player: () => player, hero: () => hero, orbit, setFree(v: boolean) { freeCam = v; override = null; },
+    player: () => player, hero: () => hero, orbit, setFree(v: boolean) { cameraMode=v?'fixed':'body'; override = null; },
     async renderShot(n = 6, seconds=simTime) {
       document.body.classList.add('playing');
       for (let i = 0; i < n; i++) { placeCamera(); RS.update(phi, seconds); updateExposure(0.016, true); RS.render(); }
@@ -490,6 +469,6 @@ async function boot(){
       return { tiles: RS.tiles, trees: RS.trees() };
     },
   };
-  if (!/[?&]manual/.test(location.search)) requestAnimationFrame(frame);
+  if (!manual) requestAnimationFrame(frame);
 }
 boot().catch(e=>{console.error(e);$('sub').hidden=false;$('sub').textContent='Unable to start. '+e.message;});

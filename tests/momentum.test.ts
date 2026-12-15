@@ -1,14 +1,13 @@
 import {expect,it} from 'vitest';
-import {createPlayer,type Input} from '../src/game/player.ts';
+import {createPlayer,idleInput as input} from '../src/game/player.ts';
 import {moveSurvey,type View} from '../src/game/camera.ts';
 import {Controls,defaults} from '../src/game/controls.ts';
 
 const world={ground:()=>0,water:()=>-100,circ:24000,halfWidth:1200};
-const input:Input={moveX:0,moveY:0,camYaw:0,sprint:false,walk:false,jump:false,jumpPressed:false,down:false,toggleFly:false};
 const pad=(a:boolean,rt:boolean,x:number,z:number)=>({buttons:Array.from({length:8},(_,i)=>({value:0,pressed:i===0?a:i===7&&rt})),axes:[x,0,z,0]});
 
 it('independently releases held pad controls on leaving a survey or a menu',()=>{
- const c=new Controls(defaults());c.poll(pad(true,true,.8,0));c.releaseFlight();
+ const c=new Controls(defaults());c.poll(pad(true,true,.8,0));c.releaseHeld();
  c.poll(pad(false,true,.8,.91));expect(c.axes[2]).toBeGreaterThan(.7);expect(c.down('sprint')).toBe(false);
  c.poll(pad(true,true,-.8,0));expect(c.take('jump')).toBe(true);expect(c.axes[0]).toBeLessThan(-.5);
 });
@@ -66,7 +65,7 @@ it('retains fresh movement and a quick tap ordered after the flight exit key in 
   const c=new Controls(defaults());
   c.keyboard('KeyW',true,true);c.keyboard('Space',true,true);c.keyboard('KeyF',true,true);
   c.keyboard('KeyF',false);c.keyboard('KeyD',true,true);c.keyboard('KeyV',true,true);c.keyboard('KeyV',false);
-  expect(c.take('survey')).toBe(true);c.releaseFlight();
+  expect(c.take('survey')).toBe(true);c.releaseHeld();
   expect(c.movement()).toEqual({moveX:1,moveY:0});expect(c.take('jump')).toBe(false);
   expect(c.take('wing')).toBe(true);expect(c.take('wing')).toBe(false);
 });

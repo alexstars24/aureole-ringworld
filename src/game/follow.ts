@@ -4,13 +4,12 @@ import { HW, R, stripToWorld } from '../ring/const.ts';
 import { wrap } from '../ring/country.ts';
 import { CEILING, hitBox, nearRoom, roomLocal, roomRoof, type roomIndex } from '../ring/rooms.ts';
 import { armPitch, clearArm, followArm, triangleHeight } from './camera.ts';
-import type { Mode } from './player.ts';
-import type { Point } from './journey.ts';
+import { P, type Body, type Mode } from './player.ts';
 
 type Surface=(s:number,z:number)=>number;
 type Site={terrain:Surface;water:Surface;nearSpacing:number;rooms:ReturnType<typeof roomIndex>;
   eyeGap:(s:number,z:number,h:number,radius:number)=>number};
-type Body=Point&{mode:Mode;h:number;submerged:number};
+type Subject=Pick<Body,'s'|'z'|'h'|'mode'|'submerged'>;
 type Orbit={dist:number;yaw:number;pitch:number};
 const ss=(a:number,b:number,x:number)=>{
   const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);
@@ -35,7 +34,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
   function reset(distance:number){
     boom=framing=distance;lag=0;visible=false;vertices.clear();
   }
-  function frame(dt:number,st:Body,oldH:number,oldMode:Mode,orbit:Orbit,
+  function frame(dt:number,st:Subject,oldH:number,oldMode:Mode,orbit:Orbit,
     options:{motion:boolean;firstPerson:boolean},bodyMatrix:ArrayLike<number>){
     // Only filter changes in the support under our feet. Integrating a fall
     // here used to store 31 cm of hidden lift and apply it all on touchdown.
@@ -49,7 +48,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
       // A stable eye at the body's horizontal centre. Looking straight up or
       // down, banking and running never displace it into a wall or the ground.
       // Keep the eye just above the waterline on the surface, then follow depth.
-      const eye=swimming?1.25+.34*surfaceSwim:1.59+lag;
+      const eye=swimming?P.swimDepth+(P.eye-P.swimDepth)*surfaceSwim:P.eye+lag;
       const h=Math.max(st.h+eye,floor(st.s,st.z)+.4);
       visible=false;
       return {eye:{s:st.s,z:st.z,h,yaw:orbit.yaw,pitch:orbit.pitch},visible,transform:null};
@@ -66,10 +65,10 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
       const cp=Math.cos(pitch),sp=Math.sin(pitch);
       return [U[1]*cp*ca+U[0]*sp,-U[0]*cp*ca+U[1]*sp,cp*sa];
     };
-    const P=stripToWorld(st.s,tH,st.z);
+    const pivot=stripToWorld(st.s,tH,st.z);
     if(st.mode==='climb'){
       const m=bodyMatrix;
-      for(let i=0;i<3;i++)P[i]=m[12+i]+U[i]*1.45;
+      for(let i=0;i<3;i++)pivot[i]=m[12+i]+U[i]*1.45;
     }
     const normalReach=orbit.dist*(st.mode==='glide'?(options.motion?1.48:1.23):1);
     const above=ss(.06,1.02,orbit.pitch);
@@ -79,7 +78,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     const drop=(.74-.58*surfaceSwim)*(1-.81*above);
     const arm=direction(armPitch(orbit.pitch,framing,drop)),aim=direction(orbit.pitch);
     const at=(d:number)=>{
-      const x=P[0]-arm[0]*d,y=P[1]-arm[1]*d,z=P[2]-arm[2]*d;
+      const x=pivot[0]-arm[0]*d,y=pivot[1]-arm[1]*d,z=pivot[2]-arm[2]*d;
       return {x,y,s:wrap(Math.atan2(x,-y)*R),h:R-Math.hypot(x,y),z};
     };
     const tip=at(framing);

@@ -1,55 +1,9 @@
-// Field drawings use the same compass, paper, type and pigments as the atlas.
-// The first sheet is a pair of 12 km transects from the landing to the springs.
-import { offset,seats,wrap } from '../ring/country.ts';
-import { CIRC,HW } from '../ring/const.ts';
-import { has,households,matched,type Point,type RecordBook } from './journey.ts';
-const ink='#3e392d',lake='#245f65',red='#8c361e',paper='#e1d1a9';
-type Pen=CanvasRenderingContext2D;
-function leaf(c:HTMLCanvasElement,w:number,h:number){
- c.width=w;c.height=h;const p=c.getContext('2d')!;
- p.fillStyle=paper;p.fillRect(0,0,w,h);
- let salt=9751;const rand=()=>{salt=salt*16807%2147483647;return salt/2147483647;};
- for(let i=0;i<9000;i++){p.fillStyle=i%2?'#7f59240c':'#fff2c82b';p.fillRect(rand()*w,rand()*h,rand()*6+1,rand()*2+.3);}
- p.strokeStyle='#937c51';p.lineWidth=1.5;p.strokeRect(13,13,w-26,h-26);p.strokeRect(19,19,w-38,h-38);
- return p;
-}
-function text(p:Pen,str:string,x:number,y:number,size=23,color=ink,align:CanvasTextAlign='center'){
- p.textAlign=align;p.fillStyle=color;p.font=`italic ${size}px Georgia,serif`;p.fillText(str,x,y);
-}
-function mark(p:Pen,x:number,y:number,r:number,color=red){
- p.lineWidth=2;p.strokeStyle=color;p.fillStyle=paper;p.beginPath();p.arc(x,y,r,0,Math.PI*2);p.fill();p.stroke();
- p.fillStyle=color;p.beginPath();p.arc(x,y,r*.47,0,Math.PI*2);p.fill();
-}
-export function circuit(c:HTMLCanvasElement,base:HTMLCanvasElement,b:RecordBook,pose:Point,old:boolean,phi:number){
- const p=leaf(c,1536,650),w=1340,left=98;
- for(const dir of [1,-1]){
-   const y=dir===1?83:382,centre=y+94;
-   // At the nominal walking scale both settlements at the fold are drawn
-   // twice. Do not stretch the low lake when an arc crosses the map seam.
-   p.save();p.beginPath();p.rect(left,y,w,188);p.clip();
-   p.translate(left,y);p.scale(dir,1);
-   for(const start of [-CIRC,0,CIRC])p.drawImage(base,(start-1500)/12000*w,0,w*2,188);
-   p.restore();
-   const X=(s:number)=>left+(dir>0?wrap(s-1500):wrap(1500-s))/12000*w;
-   const Y=(z:number)=>centre+z/HW*94;
-   p.fillStyle='#0d252d39';
-   for(let j=0;j<w;j+=4)if(Math.sin(phi-(1500+dir*j*12000/w)*Math.PI*2/CIRC)<0)p.fillRect(left+j,y,4,188);
-   p.lineWidth=2;p.strokeStyle='#8f7446';p.strokeRect(left,y,w,188);
-   text(p,dir>0?'Forest river':'Long lakes',left,y-21,30,dir>0?red:lake,'left');
-   text(p,'12 km',left+w,y-21,24,ink,'right');
-   const dot=(q:Point,r:number,color:string)=>{const x=X(q.s);if(x<=left+w)mark(p,x,Y(q.z),r,color);};
-   if(!old){
-     for(const q of seats){const x=X(q.s);if(x>left+w)continue;dot(q,7,ink);text(p,q.name,x,y+222,24);}
-     for(const [s,z] of b.paths){const x=X(s);if(x>left+w)continue;p.fillStyle=red;p.fillRect(x-1.8,Y(z)-1.8,3.6,3.6);}
-     if(b.pin)dot(b.pin,12,red);dot(pose,10,'#11242b');
-   }else{
-     text(p,'Landing',left,y+222,24);text(p,'Meet here',left+w-12,y+222,24,red);
-     p.setLineDash([6,7]);p.strokeStyle=dir>0?red:lake;p.lineWidth=3;p.beginPath();
-     p.moveTo(left,centre-30);p.bezierCurveTo(422,centre-8,968,centre-52,left+w,centre-24);p.stroke();p.setLineDash([]);
-   }
-   mark(p,left+w,centre-24,8,red);
- }
-}
+// Parked story sheets use the atlas pigments and drawing helpers.
+import { offset } from '../ring/country.ts';
+import { ink,lake,red,paper,leaf,text,mark } from './atlas.ts';
+import { has,households,matched } from './journey.ts';
+import type { RecordBook } from './shelf.ts';
+
 // A town survey lives in metres, not percentages of the quest. One fixed mark
 // pins the paper; two fix its rotation, revealing where the new waterline lies.
 export function surveySheet(c:HTMLCanvasElement,b:RecordBook,shore:boolean){

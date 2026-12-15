@@ -1,4 +1,4 @@
-import { actions, button as padButton, labels, padLabels, shortKey, type Controls, type Options } from '../game/controls.ts';
+import { actions, layout, padLabels, shortKey, type Controls, type Options } from '../game/controls.ts';
 
 // A single adjustment path for mouse, cursor keys and the directional pad.
 // Activation cycles, but directional adjustments stop at the ends of a scale.
@@ -31,14 +31,14 @@ export function bindings(c:Controls,pad:boolean,button:MenuButton,refresh:()=>vo
   const entry=(name:string,key:string)=>`<div class="binding">${name}<span>${key}</span></div>`;
   let rows=pad?entry('Move','Left stick')+entry('Look','Right stick'):entry('Look','Mouse');
   for(const action of actions){
+    const {label,pad:code}=layout[action];
     if(pad){
-      const code=padButton[action];
-      if(code!==undefined)rows+=entry(labels[action],code>=12?'D-pad '+padLabels[code]:padLabels[code]);
+      if(code>=0)rows+=entry(label,code>=12?'D-pad '+padLabels[code]:padLabels[code]);
     }else{
-      rows+=button(labels[action],()=>{c.capture=action;refresh();},
+      rows+=button(label,()=>{c.capture=action;refresh();},
         c.capture===action?'Press a key…':shortKey(c.opts.bind[action]));
     }
   }
-  const jump=pad?padLabels[padButton.jump!]:shortKey(c.opts.bind.jump);
+  const jump=pad?padLabels[layout.jump.pad]:shortKey(c.opts.bind.jump);
   return `<div class="bindings">${rows}</div><aside>Double-tap ${jump} to glide from a height.</aside>`;
 }

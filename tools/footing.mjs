@@ -21,7 +21,7 @@ function measure() {
     if (v.y < .035) vertices.push([i, +(v.x > 0)]);
   }
   if (vertices.length < 8) throw Error('No sole samples');
-  const baseInput = { moveX: 0, sprint: false, jump: false, jumpPressed: false, down: false, toggleFly: false };
+  const baseInput = { moveX: 0, sprint: false, jump: false, jumpPressed: false, down: false };
   const R = 30000 / (2*Math.PI), results = [];
   // Find the same *kind* of dry land after a rebake, without hard-coding a flat test floor.
   function drySite(lo, hi) {

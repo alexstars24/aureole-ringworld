@@ -4,7 +4,7 @@ import { NodeIO } from '@gltf-transform/core';
 import { inPlaceHips } from '../tools/bake/hipMotion.ts';
 import { kneeAt } from '../src/render/footing.ts';
 import { alignedPhase, cycle, groundGait } from '../src/render/heroMotion.ts';
-import { createPlayer, P, type Input } from '../src/game/player.ts';
+import { createPlayer, P, idleInput } from '../src/game/player.ts';
 
 const armature = new Matrix4().makeRotationX(Math.PI / 2).scale(new Vector3(0.01, 0.01, 0.01));
 const raw = [0, 0, -100, 7, 15, -108, 2, 30, -100];
@@ -48,13 +48,13 @@ describe('traveller motion', () => {
   it('exposes the slope of the supporting deck, not the terrain underneath it', () => {
     const g = (s: number, z: number, h?: number) => h !== undefined && h > 7 ? 8 + .2*s - .3*z : -4;
     const pl = createPlayer({ ground: g, water: () => -20, circ: 30000, halfWidth: 1500 }, 15, 0);
-    pl.st.h = 11; pl.update(1 / 60, { moveX: 0, moveY: 0, camYaw: 0, walk: false, sprint: false, jump: false, jumpPressed: false, down: false, toggleFly: false });
+    pl.st.h = 11; pl.update(1 / 60, idleInput);
     expect(pl.st.groundS).toBeCloseTo(.2); expect(pl.st.groundZ).toBeCloseTo(-.3);
   });
   it('climbs in surface metres, reverses when descending, and holds its pose when stopped', () => {
     const slope = 8, g = (s: number) => s * slope; const pl = createPlayer({ ground: g, water: () => -100, circ: 30000, halfWidth: 1500 }, 10, 0);
     const st = pl.st; st.mode = 'climb'; const start = st.h, ss = st.s;
-    const input: Input = { moveX: 0, moveY: 1, camYaw: 0, sprint: false, walk: false, jump: false, jumpPressed: false, down: false, toggleFly: false };
+    const input = {...idleInput,moveY:1};
     for (let i = 0; i < 60; i++)pl.update(1 / 60, input);
     expect(Math.hypot(st.h - start, st.s - ss)).toBeCloseTo(P.climb, 4); const phase = st.climbPhase;
     pl.update(1 / 60, { ...input, moveY: 0 }); expect(st.climbPhase).toBe(phase);

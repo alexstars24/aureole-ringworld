@@ -2,16 +2,10 @@ import { gap, seats, upperBend } from '../ring/country.ts';
 import { homes } from '../ring/homes.ts';
 import { shelters } from '../ring/wayside.ts';
 import type { Place } from '../ring/places.ts';
-export type Point={s:number;z:number};
-export type Pin=Point&{name:string};
+import type { Pose } from '../ring/country.ts';
+import type { Pin, RecordBook } from './shelf.ts';
 export type Reading={by:string;title:string;body:string;aside?:string;plate?:'original'|'linden'|'pair'};
 export type Stop=Pin & {id:string;h:number;r:number;verb:string;story:Reading;leads?:string[]};
-export type Pose=Point&{h:number;yaw:number};
-export type RecordBook={
-  ink:string[];heard:string[];towns:number[];paths:[number,number][];pin:Pin|null;rest:Pose|null;previous?:Pose;wingSave?:Pose&{mode?:'air'|'swim'|'glide';cam:number;vh:number;vs:number;vz:number};
-  sightings:Pin[];clock:number;duration:number;edition:number;
-};
-export const blank=():RecordBook=>({ink:[],heard:[],towns:[],paths:[],pin:null,rest:null,sightings:[],clock:0,duration:0,edition:3});
 export const prologue:Reading={plate:'original',by:'First expedition   /   Private chart',title:'A drawing in two hands',body:'Maren — I have the stone-cutters and the boats. I’ll take the lakes. You follow the other river up through the trees. When we meet at the springs we’ll put our sheets together.\n\nLeave room on your half for a town.\n\nElin',aside:'The back of the sheet is still blank. The valley drawn above the two rivers is now a lake.'};
 const papers:[string,string,string][]=[
  ['The Linden Guesthouse','A town in another town','“Baker’s Lane. The well. Then the square and the turn uphill. Mother made us learn them in that order. See that light on the water above the roofs? That’s where those names come from.”\n\nThere is a place above the desk for a second chart. The librarian at Seven Wells keeps the original.'],

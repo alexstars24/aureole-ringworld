@@ -1,13 +1,12 @@
 import type { Controls, Action } from '../game/controls.ts';
-import type { Mode } from '../game/player.ts';
-import type { Pin, Point } from '../game/journey.ts';
-import { gap, offset } from '../ring/country.ts';
+import type { Body } from '../game/player.ts';
+import type { Pin } from '../game/shelf.ts';
+import { gap, offset, type Point } from '../ring/country.ts';
 
 export const $=(id:string)=>document.getElementById(id)!;
 export const distance=(d:number)=>d>999?`${(d/1000).toFixed(1)} km`:`${Math.round(d)} m`;
 
 type Hint = 'swim'|'climb'|'slope';
-type Body = Point & {mode:Mode;groundS:number;groundZ:number;stamina:number};
 
 // Use play time. A pause cannot eat the hint, nor can a momentary loss of
 // footing restart it over and over on the same bank.

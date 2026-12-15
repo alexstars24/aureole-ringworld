@@ -44,7 +44,7 @@ try{
        let stuck=0;
        for(let i=0;i<apron*25+55&&(goal-along())*sign>.01;i++){
          const before=along(),y=st.h;
-         pl.update(1/60,{moveX:0,moveY:1,camYaw:f+(sign<0?Math.PI:0),sprint:false,walk:false,jump:false,jumpPressed:false,down:false,toggleFly:false});
+         pl.update(1/60,{moveX:0,moveY:1,camYaw:f+(sign<0?Math.PI:0),sprint:false,walk:false,jump:false,jumpPressed:false,down:false});
          maxJump=Math.max(maxJump,Math.abs(st.h-y));
          if(Math.abs(before-along())<1e-5)stuck++;else stuck=0;
          if(stuck>9)break;
@@ -60,7 +60,7 @@ try{
    for(const q of fences){
      const z=q.z+q.b+.43;
      pl.resetMotion();Object.assign(st,{s:q.x,z,h:d.ground(q.x,z),yaw:-Math.PI/2});
-     const input={moveX:0,moveY:1,camYaw:st.yaw,sprint:false,walk:false,jump:true,jumpPressed:true,down:false,toggleFly:false};
+     const input={moveX:0,moveY:1,camYaw:st.yaw,sprint:false,walk:false,jump:true,jumpPressed:true,down:false};
      pl.update(1/60,input);if(st.mode!=='mantle')continue;
      for(let i=0;i<60;i++)pl.update(1/60,{...input,moveY:0,jumpPressed:false});
      if(st.mode==='ground'&&st.z<q.z-q.b-.34)vaulted++;
@@ -74,7 +74,7 @@ try{
        let left=1200;
        while(Math.hypot(12800+x-st.s,z-st.z)>.12&&left-->0){
          const h=st.h;steps++;
-         pl.update(1/60,{moveX:0,moveY:1,camYaw:Math.atan2(z-st.z,12800+x-st.s),sprint:false,walk:false,jump:false,jumpPressed:false,down:false,toggleFly:false});
+         pl.update(1/60,{moveX:0,moveY:1,camYaw:Math.atan2(z-st.z,12800+x-st.s),sprint:false,walk:false,jump:false,jumpPressed:false,down:false});
          largest=Math.max(largest,Math.abs(st.h-h));
          if(st.mode!=='ground'||largest>.6)break;
        }

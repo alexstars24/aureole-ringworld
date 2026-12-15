@@ -4,7 +4,7 @@ Explore the inside of a continuous 24 km × 2.4 km ring. The road overhead is th
 
 ## Play
 
-Open **Ringworld.html** in a WebGPU-enabled desktop browser and select **Explore**. The single offline file is generated locally, not checked into Git. Continue in the same browser profile at the same file location. Existing saves and settings are retained. First person is the default; change it in **Settings → Camera view** or while playing.
+Open **Ringworld.html** in a WebGPU-enabled desktop browser and select **Explore**. The single offline file is generated locally, not checked into Git. Continue in the same browser profile at the same file location. Existing saves and settings are retained. New saves also remember where you were looking. First person is the default; change it in **Settings → Camera view** or while playing.
 
 | Action | Keyboard / mouse | Xbox |
 |---|---|---|
@@ -27,7 +27,7 @@ Open **Ringworld.html** in a WebGPU-enabled desktop browser and select **Explore
 
 **From a height.** Step out and double-tap jump. The wing opens into your direction of travel. Look to steer, pitch down or hold dive to gain speed, and ease up or brake for a landing. Bank early at speed; folding the wing keeps your momentum. A wing only spends height. It cannot lift off from level ground. Hold the field glass to check the surface distance to a point and release to mark it on the map. The map retains up to 20 recent sightings.
 
-**Free flight.** Move level, using jump and dive to rise and descend. Sprint goes fast; walk gives fine control. Let go to coast briefly, or press the opposite direction to brake. Time, people, boats and herds keep moving. In the detailed map choose **Fly here** to jump above the cursor. In flight, selecting a town takes you above it. Leave flight to continue at the current location, facing the same way. Gravity resumes immediately: glide, fall, land or swim. A solid obstruction can move the traveller just clear of the obstacle. The pause menu offers **Return to safe ground** separately.
+**Free flight.** Move level, using jump and dive to rise and descend. Sprint goes fast; walk gives fine control. Let go to coast briefly, or press the opposite direction to brake. Time, people, boats and herds keep moving. In the detailed map choose **Fly here** to jump above the cursor. On **Whole ring**, click inside either strip to open the detailed map at that point. In flight, selecting a town takes you above it. Leave flight to continue at the current location, facing the same way. Gravity resumes immediately: glide, fall, land or swim. A solid obstruction can move the traveller just clear of the obstacle. The pause menu offers **Return to safe ground** separately.
 
 **Across the water.** Beyond the river and reservoir opposite Crownbridge, the woodland gives way to red cliffs and bands of wind-shaped sand. On the map, look for the ochre basin beyond the wet fringe.
 
@@ -41,14 +41,15 @@ npm run dev                       # optional, for development
 npm test
 npm run build                     # typecheck and write a single self-contained Ringworld.html
 node tools/filecheck.mjs captures/start  # start, walk, exit flight, glide, map and menu
-node tools/controls-check.mjs captures/controls  # settings, rebind, small screen, landing and swimming hints
+node tools/controls-check.mjs captures/controls  # bindings, map picks, short taps, landing and restored view
 node tools/look-flight.mjs captures/look  # walking turns, sky views, clearances and free flight
 node tools/poses.mjs captures/poses      # current traveller and support-plane clearance
 node tools/routes.mjs captures/routes    # road centre every half metre and 27 local approaches
 node tools/light-study.mjs captures/lighting
 node tools/inspect-game.mjs captures/views views
 node tools/free-roam.mjs captures/roam   # doors, market stalls, boats, vaults, jetty, field glass and saves
-node tools/pad-trip.mjs captures/pad     # simulated standard controller, including a mid-glide reload
+node tools/water-entry.mjs captures/water # flight, lake entry, depth hold and resurfacing in both views
+node tools/pad-trip.mjs captures/pad     # idle spare controller, disconnect and mid-glide reload
 node tools/score-check.mjs               # three airs in eight regions
 node tools/listen.mjs captures/audio     # six stereo scenes and Across the Water
 node tools/water-visibility.mjs Ringworld.html
@@ -64,7 +65,10 @@ The browser checks use installed Google Chrome. Use `RINGWORLD_OUTPUT=captures/r
 ## Project map
 
 - [Plan](docs/PLAN.md), [setting](docs/WORLD.md), [milestone log and known limitations](docs/NOTES.md), [asset credits](ASSETS.md).
-- `src/app.ts` connects the real-time loop to input, sound and rendering. `src/game/` owns travel, input, map, menus and local saves. `camera.ts` handles the survey and common lens geometry; `follow.ts` resolves the walking eye against rooms, masonry and terrain.
+- `src/app.ts` runs one frame: read input, advance travel or the survey, render, update location and sound. The title and staged shots use a separate fixed view.
+- **Change an action:** edit the row in `src/game/controls.ts`. It supplies the default key, controller button and label. `folio.ts` owns menu navigation.
+- **Change movement:** `src/game/player.ts` owns physics, substeps and travel events. Call `update` once per frame. `camera.ts` moves the survey eye; `follow.ts` resolves the walking eye against the world.
+- **Change a map or save:** `src/game/atlas.ts` draws and picks both map scales. `shelf.ts` owns the edition 3 record, safe positions, settings and migration. The parked story sheets in `journey.ts` and `palimpsest.ts` are outside the active game.
 - `src/ui/` contains settings, bindings, transient feedback and the stylesheet. The release embeds the stylesheet from `index.html` alongside the application.
 - `src/ring/` describes the country and collision. `tools/bake/` compiles relief and sites to local `src/assets/world.bin` and `places.json`.
 - `src/render/` builds the WebGPU scene, articulated traveller, towns, resident population and wildlife. `src/audio/` synthesises the score and environment. `masonry-kit.ts` assembles paged building meshes. `workshop.ts`, `weavings.ts` and `charter-front.ts` supply the merchandise, textiles and council entrance.

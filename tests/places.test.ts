@@ -1,3 +1,4 @@
+import { blank } from '../src/game/shelf.ts';
 import {expect,it} from 'vitest';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
@@ -8,7 +9,7 @@ import {CIRC} from '../src/ring/const';
 import {roadAt} from '../src/ring/trails';
 import {Masonry} from '../src/ring/masonry';
 import {reservoir,upperBend,seats} from '../src/ring/country';
-import {blank,fieldStops,matched,households,visit,has,trace,reflections,recollection} from '../src/game/journey';
+import {fieldStops,matched,households,visit,has,trace,reflections,recollection} from '../src/game/journey';
 const w=parseWorld(zlib.inflateSync(fs.readFileSync('src/assets/world.bin')),JSON.parse(fs.readFileSync('src/assets/places.json','utf8')));
 const ground=(s:number,z:number)=>sampleField(w.height,s,z);
 it('ships the authored sites against the same loaded terrain and keeps both shores of Linden',()=>{

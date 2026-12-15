@@ -39,7 +39,7 @@ try{
      const sign=Math.sign(end-start),yaw=across?(sign>0?0:Math.PI):sign*Math.PI*.5;
      const s=across?start:fixed,z0=across?fixed:start,progress=()=>across?st.s:st.z;
      Object.assign(st,{s,z:z0,h:d.solidGround(s,z0,deck??d.ground(s,z0)+.3),mode:'ground',vs:0,vz:0,vh:0,stagger:0,yaw});
-     const input={moveX:0,moveY:1,camYaw:yaw,sprint:false,walk:false,jump:false,jumpPressed:false,down:false,toggleFly:false};
+     const input={moveX:0,moveY:1,camYaw:yaw,sprint:false,walk:false,jump:false,jumpPressed:false,down:false};
      let air=0,wet=0,drop=0,stuck=0,trace=[];
      for(let i=0;i<Math.abs(end-start)*20+100;i++){
        const h=st.h,z=progress();update(1/60,input);

@@ -1,6 +1,5 @@
 import { HW, R } from '../ring/const.ts';
-import { wrap } from '../ring/country.ts';
-import type { Point, Pose } from './journey.ts';
+import { wrap, type Point, type Pose } from '../ring/country.ts';
 
 export type View = Pose & {pitch:number; drift?:{s:number;z:number;h:number}};
 type Surface = (s:number,z:number)=>number;

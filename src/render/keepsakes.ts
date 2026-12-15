@@ -3,7 +3,8 @@
 import * as T from 'three/webgpu';
 import { stripToWorld,R } from '../ring/const.ts';
 import { pairedPage } from '../game/palimpsest.ts';
-import { has,households,type RecordBook } from '../game/journey.ts';
+import { has,households } from '../game/journey.ts';
+import type { RecordBook } from '../game/shelf.ts';
 export function keepsakes(scene:T.Scene,ground:(s:number,z:number)=>number,book:RecordBook){
  function anchor(s:number,z:number,h:number){
    const g=new T.Group();g.position.set(...stripToWorld(s,h,z));g.rotation.z=s/R;scene.add(g);return g;

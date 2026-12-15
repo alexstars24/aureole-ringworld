@@ -9,7 +9,7 @@ import {rainShadow} from '../src/ring/rain-shadow.ts';
 import {DX,HW,NX,NZ,stripToWorld} from '../src/ring/const.ts';
 import {Scene,Vector3} from 'three/webgpu';
 import {createBoats} from '../src/render/boats.ts';
-import {createPlayer} from '../src/game/player.ts';
+import {createPlayer,idleInput} from '../src/game/player.ts';
 const world=parseWorld(inflateSync(readFileSync('src/assets/world.bin')),JSON.parse(readFileSync('src/assets/places.json','utf8')));
 
 it('keeps moving palms on both handles through a complete stroke',()=>{
@@ -89,13 +89,13 @@ it('catches an early double tap just before clearing a ledge, but never adds alt
   const p=createPlayer({ground:s=>s<1?20:0,water:()=>-4,circ:24000,halfWidth:1200},0,0);
   for(let j=0;j<80;j++){
     const y=p.st.h;
-    p.update(1/60,{moveY:1,moveX:0,camYaw:0,sprint:false,walk:false,toggleFly:false,down:false,jump:false,jumpPressed:j===0||j===8,wing:j===8});
+    p.update(1/60,{...idleInput,moveY:1,jumpPressed:j===0||j===8,wing:j===8});
     if(p.st.mode==='glide')expect(p.st.h).toBeLessThan(y);
   }
   expect(p.st.mode).toBe('glide');
 });
 
-const jump={moveX:0,moveY:1,camYaw:0,sprint:false,walk:false,toggleFly:false,down:false,jump:true,jumpPressed:true};
+const jump={...idleInput,moveY:1,jump:true,jumpPressed:true};
 function atEdge(rise:number,depth:number,wet=false,roof=false){
   const lip=(s:number)=>s>=10&&s<10+depth;
   const ground=(s:number,_:number,h=0)=>lip(s)&&h>=rise-.2?rise:wet?-6:0;

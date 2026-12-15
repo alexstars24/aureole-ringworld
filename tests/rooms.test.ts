@@ -1,4 +1,4 @@
-import { createPlayer, type Input } from '../src/game/player.ts';
+import { createPlayer, idleInput as idle } from '../src/game/player.ts';
 import { expect, it } from 'vitest';
 import type { House } from '../src/ring/villages.ts';
 import { makeRoom, roomFloor, roomRoof, hitBox, pushRoom, roomLocal, CEILING } from '../src/ring/rooms.ts';
@@ -30,7 +30,6 @@ it('catches a falling foot on a bench when a long frame overshoots its top',()=>
   const offset=10;
   const fall=createPlayer({ground:(s,d,h)=>roomFloor(q,s-offset,d,h),water:()=>0,circ:30000,halfWidth:1500,
     collide:(s,d,r,h)=>{const [xx,zz]=pushRoom(q,s-offset,d,r,h-q.floor,1.8);return [xx+offset,zz];}},x+offset,z);
-  const idle:Input={moveX:0,moveY:0,camYaw:0,sprint:false,walk:false,jump:false,jumpPressed:false,down:false,toggleFly:false};
   Object.assign(fall.st,{mode:'air',h:q.floor+height+.1,vh:-8});
   fall.update(.05,idle); expect(fall.st.mode).toBe('ground');
   expect(fall.st.h).toBeCloseTo(q.floor+height); expect(fall.st.z).toBeCloseTo(z); expect(fall.st.s).toBeCloseTo(x+offset);

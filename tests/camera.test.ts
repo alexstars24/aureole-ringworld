@@ -83,7 +83,7 @@ it('defaults to first person and accepts an explicit third-person preference',()
 
 it('does not pass a held stick or climb button through to the traveller on exit',()=>{
   const c=new Controls(defaults()),held={axes:[.9,0,0,0],buttons:[{pressed:true,value:1}]};
-  c.poll(held);c.releaseFlight();c.poll(held);expect(c.down('jump')).toBe(false);
+  c.poll(held);c.releaseHeld();c.poll(held);expect(c.down('jump')).toBe(false);
   expect(c.movement().moveX).toBe(0);expect(c.take('jump')).toBe(false);
   c.poll(null);c.poll(held);expect(c.take('jump')).toBe(true);
 });

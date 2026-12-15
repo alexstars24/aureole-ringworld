@@ -1,6 +1,77 @@
-import { blank,type RecordBook,type Pose } from './journey.ts';
+import { gap, seats, type Pose, type Point } from '../ring/country.ts';
+import { P, type Body, type Player, type World } from './player.ts';
 import { actions,defaults,type Options } from './controls.ts';
 import { CIRC,HW } from '../ring/const.ts';
+
+// Edition 3 also carries the parked journal. Loading a walking save does not
+// require the narrative, and writing one preserves its existing entries.
+export type Pin = Point & {name:string};
+type Checkpoint = Pose & {pitch?:number};
+export type RecordBook = {
+  edition:number; clock:number; duration:number;
+  ink:string[]; heard:string[]; towns:number[]; paths:[number,number][];
+  pin:Pin|null; sightings:Pin[];
+  rest:Checkpoint|null; previous?:Checkpoint;
+  wingSave?:Checkpoint & {mode?:'air'|'swim'|'glide';cam:number;vh:number;vs:number;vz:number};
+};
+export const blank=():RecordBook=>({
+  edition:3, clock:0, duration:0, ink:[], heard:[], towns:[], paths:[], pin:null, sightings:[], rest:null,
+});
+export const opening:Checkpoint={s:1500,z:-470.7,yaw:-Math.PI/2,h:6};
+type Look = {yaw:number;pitch:number};
+
+function rememberGround(book:RecordBook,st:Body,look:Look,water:number){
+  if(st.mode!=='ground'||st.stagger>0||Math.hypot(st.groundS,st.groundZ)>=.58||st.h<=water)return false;
+  if(book.rest&&(!book.previous||gap(book.previous,st)>24))book.previous=book.rest;
+  book.rest={s:st.s,z:st.z,h:st.h,yaw:look.yaw,pitch:look.pitch};
+  return true;
+}
+
+// Sample the actual traveller only. Flying over a town does not visit it,
+// advance the trail, reach a pin, or replace the last safe footing.
+export function recordTravel(book:RecordBook,st:Body,look:Look,water:number,town:number){
+  if(town>=0&&!book.towns.includes(town)&&Math.abs(st.h-seats[town].h)<105)book.towns.push(town);
+  const prev=book.paths.at(-1);
+  if(!prev||gap(st,{s:prev[0],z:prev[1]})>12){
+    book.paths.push([Math.round(st.s),Math.round(st.z)]);
+    if(book.paths.length>8500)book.paths.splice(0,512);
+  }
+  rememberGround(book,st,look,water);
+  if(!book.pin||gap(book.pin,st)>=5)return false;
+  book.pin=null;
+  return true;
+}
+
+export function checkpoint(book:RecordBook,st:Body,look:Look,water:number){
+  // An airborne save must not overwrite the safe return point.
+  const {s,z,h,yaw,vs,vz,vh,mode}=st;
+  book.wingSave=rememberGround(book,st,look,water)?undefined:{
+    s,z,h,yaw,vs,vz,vh,mode:mode==='glide'||mode==='swim'?mode:'air',cam:look.yaw,pitch:look.pitch,
+  };
+}
+
+export function restorePosition(book:RecordBook,player:Player,world:World,look:Look,recover=false){
+  const st=player.st;
+  const rest=book.rest??opening;
+  const home=recover&&book.previous&&gap(st,rest)<4?book.previous:rest;
+  if(recover)book.wingSave=undefined;
+  player.resetMotion();
+  // Copy only travel data. Never assign an entire saved object to the live body.
+  st.s=home.s;st.z=home.z;st.h=world.ground(st.s,st.z,home.h);
+  st.yaw=look.yaw=home.yaw;look.pitch=home.pitch??look.pitch;
+  st.stamina=P.stamina;st.exhausted=false;
+  const air=book.wingSave;
+  if(!air)return;
+  const {s,z,h,yaw,vs,vz,vh}=air, floor=world.ground(s,z,h);
+  if(h<floor-.05)return;
+  const water=world.water(s,z);
+  // Before mode was saved explicitly, wingSave always meant a glide.
+  const mode=air.mode==='swim'&&water>=floor+P.swimDepth?'swim':
+    air.mode==='glide'||air.mode===undefined?'glide':'air';
+  Object.assign(st,{s,z,h,yaw,vs,vz,mode,speed:Math.hypot(vs,vz),
+    vh:mode==='glide'?Math.min(-.65,vh):vh, submerged:mode==='swim'?Math.max(0,water-h-P.swimDepth):0});
+  look.yaw=air.cam;look.pitch=air.pitch??look.pitch;
+}
 
 const BOOK='ringworld.two-shores.3',OPT='ringworld.settings.3';
 // Restart triggers pagehide and sometimes visibilitychange. Do not let either
@@ -15,10 +86,13 @@ export function resume():RecordBook {
     const situated=(p:Pose)=>p&&[p.s,p.z,p.h,p.yaw].every(Number.isFinite)&&p.s>=0&&p.s<CIRC&&Math.abs(p.z)<=HW&&p.h>-100&&p.h<=3700;
     if(!situated(v.rest))v.rest=null;
     if(!situated(v.previous))delete v.previous;
+    for(const p of [v.rest,v.previous,v.wingSave]){
+      if(p&&(!Number.isFinite(p.pitch)||Math.abs(p.pitch)>Math.PI/2))delete p.pitch;
+    }
     const validPin=(p:RecordBook['pin'])=>p&&typeof p.name==='string'&&Number.isFinite(p.s)&&Number.isFinite(p.z)&&Math.abs(p.z)<=HW&&p.s>=0&&p.s<CIRC;
     if(!validPin(v.pin))v.pin=null;
-    v.sightings=v.sightings.filter(validPin);
-    v.towns=v.towns.filter((n:number)=>Number.isInteger(n)&&n>=0&&n<8);
+    v.sightings=v.sightings.filter(validPin).slice(0,20);
+    v.towns=v.towns.filter((n:number)=>Number.isInteger(n)&&n>=0&&n<seats.length);
     v.paths=v.paths.filter((p:number[])=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)).slice(-8500);
     v.ink=v.ink.filter((p:unknown)=>typeof p==='string');v.heard=v.heard.filter((p:unknown)=>typeof p==='string');
     const a=v.wingSave;if(!situated(a)||![a.vs,a.vz,a.vh,a.cam].every(Number.isFinite)||Math.hypot(a.vs,a.vz,a.vh)>100)delete v.wingSave;

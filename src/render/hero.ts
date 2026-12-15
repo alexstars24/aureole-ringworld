@@ -11,7 +11,9 @@ import { groundLegs } from './footing.ts';
 import { makeRetarget } from './retarget.ts';
 import { clothPattern, makePouch, neckerchief, type Cut } from './fieldKit.ts';
 import { alignedPhase, bodyDynamics, cycle, groundGait, settle, tailorGaits } from './heroMotion.ts';
-import { P, type Mode } from '../game/player.ts';
+import { P, type Mode as TravelMode } from '../game/player.ts';
+// Archived clip previews also contain a powered-flight pose.
+type Mode = TravelMode | 'fly';
 
 export interface HeroState { s: number; z: number; h: number; yaw: number; mode: Mode; speed: number; vh: number; landed: number; stagger: number; climbPhase: number; submerged?: number; climbSlope?: number; groundS?: number; groundZ?: number; free?: boolean }
 export type Variant = 'f' | 'm';

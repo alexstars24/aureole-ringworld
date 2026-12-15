@@ -3,9 +3,11 @@
 import { CIRC } from './const.ts';
 import { TOWNS, type TownSite } from './regions.ts';
 import { ss } from './noise.ts';
+export type Point = {s:number;z:number};
+export type Pose = Point & {h:number;yaw:number};
 export const wrap = (s: number) => ((s % CIRC) + CIRC) % CIRC;
 export const offset = (s: number) => wrap(s+CIRC/2)-CIRC/2;
-export const gap = (a: {s:number;z:number}, b: {s:number;z:number}) => Math.hypot(offset(a.s-b.s),a.z-b.z);
+export const gap = (a: Point, b: Point) => Math.hypot(offset(a.s-b.s),a.z-b.z);
 export const seats: TownSite[] = [
   [1500,-580,27,144],[4500,-148,22,128],[7500,-248,90,126],[10500,-440,202,110],
   [12800,-365,272,128],[16500,-225,171,112],[19500,-348,77,132],[22500,-290,6,105]

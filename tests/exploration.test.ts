@@ -1,10 +1,10 @@
+import { circuitPoint,detailPoint } from '../src/game/atlas.ts';
 import { workday,walkLane } from '../src/ring/workday.ts';
-import { resume,settings } from '../src/game/shelf.ts';
-import { blank } from '../src/game/journey.ts';
+import { blank,checkpoint,recordTravel,restorePosition,resume,settings } from '../src/game/shelf.ts';
 import { it,expect,vi } from 'vitest';
 import { Controls,defaults } from '../src/game/controls.ts';
-import { createPlayer,type Input } from '../src/game/player.ts';
-const start:Input={moveX:0,moveY:1,camYaw:-Math.PI/2,walk:false,sprint:false,jump:false,jumpPressed:false,down:false,toggleFly:false};
+import { createPlayer,idleInput } from '../src/game/player.ts';
+const start={...idleInput,moveY:1,camYaw:-Math.PI/2};
 it('requires a drop, steers with the eye and cannot climb even when re-opened',()=>{
  const pl=createPlayer({ground:()=>0,water:()=>-100,circ:24000,halfWidth:1200},1500,0);
  pl.update(1/60,{...start,wing:true});expect(pl.st.mode).toBe('ground');
@@ -28,7 +28,7 @@ it('recognises distinct fast presses of the bound jump or A, not repeats, slow p
    c.keyboard('Space',false);now+=180;c.keyboard('Space',true);expect(c.take('wing')).toBe(true);
    const pad=(pressed:boolean)=>c.poll({buttons:[{pressed,value:+pressed}],axes:[]});
    c.clear();pad(true);pad(false);now+=160;pad(true);expect(c.take('wing')).toBe(true);
-   pad(false);pad(true);c.releaseFlight();pad(false);pad(true);expect(c.take('wing')).toBe(false);
+   pad(false);pad(true);c.releaseHeld();pad(false);pad(true);expect(c.take('wing')).toBe(false);
  }finally{clock.mockRestore();}
 });
 it('keeps keyboard edges once, swaps conflicting bindings and releases a disconnected pad',()=>{
@@ -111,4 +111,50 @@ it('detours past the common well and keeps the onward lane intact',()=>{
    const [x,z]=path[i].map((v,k)=>v+(path[i-1][k]-v)*j/20);
    expect(Math.hypot(x-1494.2,z+578)).toBeGreaterThan(2.4);
  }
+});
+
+it('reads both whole-ring transects and ignores the paper between them',()=>{
+  expect(circuitPoint(768,224)).toEqual({s:7500,z:600});
+  expect(circuitPoint(768,429)).toEqual({s:19500,z:-600});
+  expect(circuitPoint(768,320)).toBeNull();
+  expect(circuitPoint(14,224)).toBeNull();
+  expect(detailPoint(902,400,23999)).toEqual({s:5,z:0});
+});
+
+it('restores the view separately from glide momentum, leaving the safe position intact',()=>{
+  const world={ground:()=>12,water:()=>0,circ:24000,halfWidth:1200};
+  const book=blank(),player=createPlayer(world,8,4),look={yaw:1,pitch:.31};
+  checkpoint(book,player.st,look,0);
+  Object.assign(player.st,{s:120,h:68,yaw:2,mode:'glide',vs:3,vz:4,vh:-2});
+  checkpoint(book,player.st,{yaw:-.9,pitch:-.53},0);
+  restorePosition(book,player,world,look);
+  expect(player.st).toMatchObject({s:120,h:68,yaw:2,mode:'glide',speed:5,vh:-2});
+  expect(look).toEqual({yaw:-.9,pitch:-.53});
+  restorePosition(book,player,world,look,true);
+  expect(player.st).toMatchObject({s:8,h:12,mode:'ground',speed:0});
+  expect(look).toEqual({yaw:1,pitch:.31});
+  expect(book.wingSave).toBeUndefined();
+});
+
+it('reads edition 3 glides without mode or pitch and ignores invalid saved camera angles',()=>{
+  const world={ground:()=>0,water:()=>-1,circ:24000,halfWidth:1200};
+  const book={...blank(),wingSave:{s:20,z:0,h:18,yaw:.3,vs:1,vz:2,vh:-3,cam:.8,pitch:10}};
+  vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify(book)});
+  try{
+    const player=createPlayer(world,5,0),look={yaw:0,pitch:-.1};
+    restorePosition(resume(),player,world,look);
+    expect(player.st.mode).toBe('glide');expect(look).toEqual({yaw:.8,pitch:-.1});
+  }finally{vi.unstubAllGlobals();}
+});
+
+it('records one arrival across the seam and spaces the next trail point in metres',()=>{
+  const world={ground:()=>12,water:()=>0,circ:24000,halfWidth:1200};
+  const book=blank(),{st}=createPlayer(world,23999,0),look={yaw:0,pitch:0};
+  book.pin={s:1,z:0,name:'Map mark'};
+  expect(recordTravel(book,st,look,0,-1)).toBe(true);
+  st.s=1;expect(recordTravel(book,st,look,0,-1)).toBe(false);
+  expect(book.paths).toEqual([[23999,0]]);
+  expect(book.pin).toBeNull();
+  st.s=15;recordTravel(book,st,look,0,-1);
+  expect(book.paths.at(-1)).toEqual([15,0]);
 });
