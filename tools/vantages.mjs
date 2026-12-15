@@ -3,6 +3,16 @@ import { homes } from '../src/ring/homes.ts';
 // Eye level and long views of the same country. Coordinates in metres on the
 // unrolled strip; angles in degrees, light in radians after local noon.
 const routes=[
+ ['dune-sea',12550,720,2,166,6,-.61],
+ ['red-walls',11950,560,2.1,-15,7,.78],
+ ['wind-cut',12610,474,287,131,-28,-.88],
+ ['mesa',14241,880,315,8,-23,-.43],
+ ['rim-south',12311,1197,1.75,52,-24,-.64],
+ ['rim-north',1690,-1197,2,-75,-13,.32],
+ ['palace-stair',12660,-33.8,174.6,90,23,-.65,true],
+ ['west-terraces',12597,19,227,-10,-3,-.56,true],
+ ['upper-return',12700.5,-24,236.1,91,18,-.52,true],
+ ['chamber-walk',12740,-43.5,273.8,90,10,-.55,true],
  ['orchard',4674,-146,1.86,4,1,-.86],
  ['hill-pasture',10863,-415,2.28,27,3,-.58],
  ['high-pasture',10843,-467,39,37,-16,-.86],

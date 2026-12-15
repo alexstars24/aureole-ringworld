@@ -174,7 +174,9 @@ export function blockTraveller(group:T.Group,{piece}:{piece:Piece}){
     cuff.fill('n',-3,-10,-3,6,11,6);cuff.fill('K',-3,-10,-3,6,5,6);
     cuff.fill('k',-3,-9,-3,6,1,6);cuff.fill('g',-3,-6,-3,6,1,6);cuff.finish();
     const glove=carving(piece,hand,.025);
-    glove.fill('k',-2,-5,-2,4,6,4);glove.fill('K',k<0?2:-3,-3,0,1,3,2);glove.finish();
+    glove.fill('k',-2,-5,-2,4,6,4);glove.fill('K',k<0?2:-3,-3,0,1,3,2);
+    glove.fill('K',-2,-4,-2,4,1,4);glove.fill('m',-2,-2,-2,4,1,4);
+    glove.fill('g',k<0?-2:1,-2,-2,1,1,1);glove.finish();
     return {thigh,knee,foot,arm,elbow,hand,k};
   });
   return {root,spine,head,eyes,tail,bag,scarf,limbs};

@@ -1,3 +1,4 @@
+import { rainShadow } from '../ring/rain-shadow.ts';
 import { CIRC,HW,NX,NZ } from '../ring/const.ts';
 import { offset, seats, wrap } from '../ring/country.ts';
 import { roadAt } from '../ring/trails.ts';
@@ -18,7 +19,8 @@ export function relief(w:WorldData,old=false){
    const contour=h%24<Math.abs(H[i-1]-h)*.84?.82:1;
    const pool=wet[i]&&!(old&&x*8>13000&&x*8<14370);
    const shore=pool&&(!wet[i-1]||!wet[i-NX]);
-   const rgb=pool?[45,101,105]:[217-green*74,195-green*26,144-green*17];
+   const dry=rainShadow(x*8+6,y*8+6-HW);
+   const rgb=pool?[45,101,105]:[217-green*74-dry*9,195-green*26-dry*54,144-green*17-dry*57];
    const k=pool?((shore?1.8:1.29)-Math.min(.43,(water[i]-h)*.021)):(1+shade*.61)*contour;
    for(let n=0;n<3;n++)im.data[j+n]=rgb[n]*k+(Math.sin(i*1.781)*3.5);im.data[j+3]=255;
  }

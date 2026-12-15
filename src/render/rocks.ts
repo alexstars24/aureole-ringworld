@@ -1,3 +1,4 @@
+import { rainShadow } from '../ring/rain-shadow.ts';
 // Rocks and boulders: a few procedurally cut stones, instanced around the camera on steep and
 // broken ground, scree below cliffs, river banks, and now and then in a meadow.
 import * as THREE from 'three/webgpu';
@@ -106,7 +107,8 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
         const h = sampleField(H, s, z), wl = sampleField(world.water, s, z);
         const depth = wl - h;
         if (depth > 12) continue; // silt dominates beyond the littoral shelf
-        const sl = slopeAt(s, z), R = regionAt(s);
+        if(Math.abs(z)>HW-2)continue;
+        const sl = slopeAt(s, z), R = regionAt(s), dry=rainShadow(s,z);
         if (sl > 1.27) continue; // loose scree cannot sit on a sheer wall
         const flow = world.flow[Math.min(NZ - 1, Math.floor((z + HW) / DX)) * NX + Math.floor(s / DX) % NX] / 12;
         // where stones lie: broken steep ground, the foot of cliffs (scree), stream banks, and
@@ -127,7 +129,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
         K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = h + detailAt(s, z) - size * (0.22 + 0.5 * Math.min(1.2, sl));   // on a slope the downhill side would hang in the air
         K.inst[o + 3] = size;
         const wet = Math.min(1, Math.max(0, (flow - 4) / 6)) * 0.5 + forest(s, z) * 0.6 + (R.index === 2 || R.index === 7 ? 0.3 : 0);
-        K.inst2[o] = r4 * 40; K.inst2[o + 1] = (depth > -.2 ? .41 : .6) + 0.5 * ((h3 >>> 16) & 0xFF) / 255; K.inst2[o + 2] = Math.min(1, Math.max(R.arid * 1.2 - 0.2, R.terrace)); K.inst2[o + 3] = Math.min(1, wet) * (1 - R.arid);
+        K.inst2[o] = r4 * 40; K.inst2[o + 1] = (depth > -.2 ? .41 : .6) + 0.5 * ((h3 >>> 16) & 0xFF) / 255; K.inst2[o + 2] = Math.min(1, Math.max(R.arid * 1.2 - 0.2, R.terrace,dry)); K.inst2[o + 3] = Math.min(1, wet) * (1 - R.arid);
         K.n++;
       }
       // Blocks torn from the two lips of the plunge pool. Run the toe out

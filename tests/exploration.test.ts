@@ -84,7 +84,14 @@ it('limits unsupported acceleration and carries dive momentum through folding',(
  Object.assign(pl.st,{mode:'air',h:180,yaw:-Math.PI/2});
  for(let i=0;i<85;i++)pl.update(1/60,start);
  expect(pl.st.mode).toBe('air');expect(pl.st.speed).toBeCloseTo(4.7);
- for(let i=0;i<45;i++)pl.update(1/60,{...start,wing:i===0,down:true});
+ // Reaching 28 m/s in 0.75 s from this fall would require a motor.
+ // Check the energy bound on every step, then the eventual dive speed.
+ const energy=()=>13*pl.st.h+.5*(pl.st.vh**2+pl.st.speed**2);
+ for(let i=0;i<135;i++){
+   const before=energy();pl.update(1/60,{...start,wing:i===0,down:true});
+   expect(energy()).toBeLessThanOrEqual(before+.00001);
+   if(i===44)expect(pl.st.speed).toBeGreaterThan(14);
+ }
  const v=pl.st.speed;expect(v).toBeGreaterThan(28);
  pl.update(1/60,{...start,wing:true});expect(pl.st.mode).toBe('air');
  expect(pl.st.speed).toBeGreaterThan(.98*v);expect(pl.st.speed).toBeLessThan(v);

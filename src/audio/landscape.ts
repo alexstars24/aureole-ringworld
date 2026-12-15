@@ -6,12 +6,15 @@ import { roadAt } from '../ring/trails.ts';
 import { ss } from '../ring/noise.ts';
 import type { createPlayer } from '../game/player.ts';
 
+import type { roomAt } from '../ring/rooms.ts';
+
 type State=ReturnType<typeof createPlayer>['st'];
-export type GroundProbe=(s:number,z:number)=>{canopy:number; ground:number; paved:boolean};
+export type GroundProbe=(s:number,z:number,h:number)=>{interior?:ReturnType<typeof roomAt>;canopy:number; ground:number; paved:boolean};
 export function acoustics(st:Pick<State,'s'|'z'|'h'|'mode'|'groundS'|'groundZ'>,area:number,probe?:GroundProbe){
-  const {s,z,h}=st, t=seats[area], cottage=homes[area], land=probe?.(s,z);
+  const {s,z,h}=st, t=seats[area], cottage=homes[area], land=probe?.(s,z,h),interior=land?.interior;
   const inHouse=(x:number,d:number)=>Math.abs(offset(s-x))<4.88&&Math.abs(z-d)<3.91&&h>t.h-.2&&h<t.h+3.4;
-  const domestic=inHouse(cottage.s,cottage.z), room=domestic||inHouse(t.s,t.z-17);
+  const hearth=interior===undefined?(inHouse(cottage.s,cottage.z)?{s:cottage.s-3.51,z:cottage.z-3.22,h:t.h+.5}:null):interior?.hearth;
+  const domestic=!!hearth,room=interior===undefined?domestic||inHouse(t.s,t.z-17):!!interior;
   const vault=Math.abs(s-12800)<23&&Math.abs(z)<228&&Math.abs(h-272)<6;
   const gallery=Math.abs(s-16361)<6&&Math.abs(z)<69&&h>=149&&h<166;
   const pier=Math.abs(s-1500)<13&&z> -477&&z< -410&&Math.abs(h-4.1)<.48;
@@ -19,9 +22,9 @@ export function acoustics(st:Pick<State,'s'|'z'|'h'|'mode'|'groundS'|'groundZ'>,
   const road=Math.abs(roadAt(s)-z)<2.45, steps=Math.abs(s-1500)<4&&z< -481&&z> -548;
   const canopy=land?.canopy??0, ground=land?.ground??h, height=Math.max(0,h-ground);
   const rock=land?.paved||road||steps||vault||gallery||Math.hypot(st.groundS,st.groundZ)>.53;
-  const rug=room&&Math.abs(s-(domestic?cottage.s:t.s))<.65;
+  const rug=interior?.rug??(room&&Math.abs(s-(domestic?cottage.s:t.s))<.65);
   const surface=st.mode==='swim'?'water':rug?'wool':room||boards?'wood':rock?'stone':ground>420?'snow':canopy>.17?'needles':'grass';
-  return {domestic,room,vault,gallery,surface,canopy:canopy*(1-ss(8,63,height)),height} as const;
+  return {domestic,hearth,room,vault,gallery,surface,canopy:canopy*(1-ss(8,63,height)),height} as const;
 }
 
 // Small modal sounds: wood flexing, metal cooling and the two cast bells.

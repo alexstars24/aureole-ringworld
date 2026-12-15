@@ -5,7 +5,7 @@ import { CIRC } from './const.ts';
 export const DOOR = 1.12, LINTEL = 2.65, CEILING = 3.35;
 export type Box = [number, number, number, number, number, number]; // x0,x1,y0,y1,z0,z1
 export interface Room {
-  fit?:{trade:string;door:number;doorX:number;front:number;steps:Box[];style?:Style;stove?:Box};
+  fit?:{trade:string;door:number;doorX:number;front:number;steps:Box[];windows:number[];runner:number;style?:Style;stove?:Box};
   partition?:boolean;plan?:number;domestic?:boolean;
   pitch:number;hip:boolean;name:string;walls:Box[];furniture:Box[];
 }
@@ -33,7 +33,7 @@ export function furnished(name:string,pitch:number,hip:boolean,domestic=false,ar
       set(bx,tableZ,1.46,2.2,.81),set(bx-1.14,tableZ,.41,1.84,.45)];
     if(area===4)room.furniture.push(set(-2.1,2.35,1.18,1.77,.57));
     room.partition=[2,3,5,7].includes(area);
-    if(room.partition)room.walls.push(set(-3.74,.67,1.67,.13,2.44));
+    if(room.partition)room.walls.push(set(-3.74,.49,1.67,.13,2.44));
     room.walls.push([-4.6,-2.39,0,3.35,-3.85,-2.72],[2.53,4.54,0,2.35,-3.84,-3.23]);
   }else{
     room.walls.push([-4.61,-2.20,0,2.77,-3.84,-3.46]);
@@ -44,12 +44,16 @@ export function furnished(name:string,pitch:number,hip:boolean,domestic=false,ar
 }
 // Every lane dwelling and street workshop gets a measured plan. Dimensions
 // below are in the door frame; beds fit crosswise with a clear central aisle.
+export const isStore=(trade:string)=>['malt','byre','truss','stone','warehouse','mill'].includes(trade);
 export function household(q:House,trade:string,approach:number,style?:Style,doorX=0):Room{
   const a=q.w/2,b=q.d/2,round=q.round,wide=a>=3.6;
   const door=wide?1.03:.82,front=round?Math.sqrt(a*a-door*door):b;
   const plan=makeRoom(q.w,q.d,trade,style?style.pitch*(q.loft?1.1:1):0,style?.roofKind==='hip');
   const rise=Math.max(.14,q.floor-approach),count=Math.ceil(rise/.235);
-  plan.fit={trade,door,doorX,front,style,steps:Array.from({length:count},(_,i):Box=>
+  const countBays=Math.max(1,Math.floor(q.d/3.1));
+  const windows=round?[]:Array.from({length:countBays},(_,i)=>(i-(countBays-1)*.5)*q.d/countBays);
+  const runner=Math.min(isStore(trade)?2.3:a>8?q.d*.82:5.3,q.d-1.52);
+  plan.fit={trade,door,doorX,front,style,windows,runner,steps:Array.from({length:count},(_,i):Box=>
     [doorX-door-.09,doorX+door+.09,-rise-.34,-rise*(i+1)/(count+1),front+i*.31,front+(i+1)*.31])};
   const height=CEILING;
   plan.walls=round?[]:[[-a,-a+.16,0,height,-b,b],[a-.16,a,0,height,-b,b],[-a,a,0,height,-b,-b+.16],
@@ -71,16 +75,54 @@ export function household(q:House,trade:string,approach:number,style?:Style,door
     }
   }
   if(wide&&trade!=='cottage'){
-    plan.furniture.push(set(a-1.48,-shift,.4,1.55,.44));
+    plan.furniture.push(set(a-1.48,Math.max(1.84-b,-shift),.4,1.55,.44));
     const rows=Math.floor(b/2.5);
-    for(let j=0;j<rows;j++)for(const k of [-1,1]){
+    // Align work tables with the open bays rather than passing their ends
+    // through the columns. Leave the central aisle and both door jambs free.
+    const lanes=a>8?Array.from({length:Math.floor((a-2.1)/5.2)},(_,i)=>6+i*5.2):[a*.48];
+    for(const lane of lanes)for(let j=0;j<rows;j++)for(const k of [-1,1]){
       const z=(j-(rows-1)*.5)*3.1;
-      if(Math.abs(side*k*a*.48-doorX)<1.25||Math.abs(a*.52-1.48)<.8)continue;
+      if(Math.abs(side*k*lane-doorX)<1.25||a-lane-1.48<.8)continue;
       if((trade==='terrace'||trade==='loft'||trade==='bridge')&&k<0)continue;
-      plan.furniture.push(set(k*(a*.48),z,.88,2.28,.82));
+      plan.furniture.push(set(k*lane,z,.88,2.28,.82));
     }
   }
+  // Arcades carry the long spans of the keeps and chapter house. They
+  // belong to the collision plan, not just to the drawing of the hall.
+  if(a>8)for(let x=3.4;x<a-1.8;x+=5.2)for(const sign of [-1,1]){
+    for(let t=-b+2.65;t<=b-2;t+=4.9)plan.walls.push([x*sign-.28,x*sign+.28,0,CEILING,t-.28,t+.28]);
+  }
   return plan;
+}
+
+// Sight passes through window lights; a walker and the camera boom cannot
+// squeeze between the mullions. The long walls are the first two boxes.
+export function blocksSight(q:House,x:number,z:number,y:number){
+  const plan=q.room!,fit=plan.fit;
+  if(q.round&&y<CEILING&&Math.abs(Math.hypot(x,z)-q.w/2)<.13&&(z<0||Math.abs(x)>fit!.door))return true;
+  return plan.walls.some(([l,r,b,a,k,j],index)=>{
+    if(x<l||x>r||z<k||z>j||y<b||y>a)return false;
+    if(index>1||q.round)return true;
+    if(!fit)return !(y>1.09&&y<2.48&&Math.abs(z+.28)<.91);
+    return !(y>1.06&&y<2.36&&Math.abs(y-2.04)>.034&&fit.windows.some(t=>Math.abs(z-t)<.54&&Math.abs(z-t)>.038));
+  });
+}
+
+export function insideRoom(q:House,x:number,z:number){
+  return q.round?Math.hypot(x,z)<=q.w/2&&z<=q.room!.fit!.front:Math.abs(x)<=q.w/2&&Math.abs(z)<=q.d/2;
+}
+export function roomAt(candidates:House[],s:number,z:number,h:number){
+  for(const q of candidates){
+    if(h<q.floor-.12||h>q.floor+CEILING||!nearRoom(q,s,z))continue;
+    const [x,t]=roomLocal(q,s,z),plan=q.room!,fit=plan.fit;
+    if(!insideRoom(q,x,t))continue;
+    const rug=fit?Math.abs(x)<.52&&Math.abs(t-.23)<fit.runner/2:Math.abs(x)<.65&&t>1.27-q.d/2&&t<q.d/2-.42;
+    const stove=fit?.stove, dx=stove?(stove[0]+stove[1])/2:-3.51,dz=stove?stove[5]-.25:-3.22;
+    const c=Math.cos(q.heading),v=Math.sin(q.heading);
+    const hearth=stove||plan.domestic?{s:q.s+v*dx+c*dz,z:q.z-c*dx+v*dz,h:q.floor+.5}:null;
+    return {rug,hearth};
+  }
+  return null;
 }
 
 // Small buckets avoid scanning the entire population of houses for every
@@ -105,7 +147,7 @@ export function roomLocal(q: House,s: number,z: number) {
 export function nearRoom(q: House,s: number,z: number,pad = 8 + Math.max(0,Math.max(q.d,q.w)/2-5)) { return Math.abs(delta(s-q.s)) < pad && Math.abs(z-q.z) < pad; }
 export function roomFloor(q: House,x: number,z: number,foot = -Infinity) {
   const fit=q.room!.fit;
-  if (q.round?Math.hypot(x,z)<=q.w/2&&z<=fit!.front:Math.abs(x)<=q.w/2&&Math.abs(z)<=q.d/2) {
+  if (insideRoom(q,x,z)) {
     // An elevated bridge shop must never pull a swimmer up from the river.
     if(fit&&!fit.style&&foot<q.floor-2.2)return -Infinity;
     for (const [l,r,,height,a,b] of q.room!.furniture) {

@@ -18,7 +18,9 @@ function stick(x=0,y=0,notch=0){
 }
 export class Controls {
   held=new Set<string>();tap=new Set<Action>();pad=false;buttons:boolean[]=[];axes=[0,0,0,0];prev:number[]=[];
-  private waitForNeutral=false;
+  private blocked=new Set<number>();
+  private parked:number[]=[];
+  private exitKey=false;
   private jumpAt=-Infinity;
   private press(a:Action){
     // Time physical edges, not rendered frames: two quick taps can land in one frame.
@@ -31,13 +33,16 @@ export class Controls {
   }
   opts:Options; capture:Action|null=null;
   constructor(o:Options){this.opts=o;}
-  clear(){this.jumpAt=-Infinity;this.held.clear();this.tap.clear();this.axes.fill(0);}
+  clear(){this.exitKey=false;this.jumpAt=-Infinity;this.held.clear();this.tap.clear();this.axes.fill(0);}
   releaseFlight(){
-    this.clear();
-    // A held climb or forward stick must not jump or walk the player off a ledge.
-    this.buttons=[];this.waitForNeutral=true;
+    // Only quarantine the inputs crossing the mode boundary. A resting thumb
+    // on RT must never lock out looking around, the menu, or another action.
+    this.buttons.forEach((held,i)=>{if(held)this.blocked.add(i);});
+    if(this.axes[0]||this.axes[1])this.parked=this.axes.slice(0,2);
+    if(!this.exitKey)this.clear();
+    this.exitKey=false;this.axes.fill(0);this.buttons=[];
   }
-  keyboard(code:string,pressed:boolean){
+  keyboard(code:string,pressed:boolean,surveying=false){
     if(!pressed){this.held.delete(code);return;}
     this.pad=false;
     if(this.capture){
@@ -48,15 +53,22 @@ export class Controls {
       this.capture=null;return;
     }
     if(this.held.has(code))return;
+    // Key events have an order even when the display misses a frame. Drop
+    // old flight keys at F-down; keep a fresh run or jump pressed after F.
+    if(surveying&&code===this.opts.bind.survey){this.clear();this.exitKey=true;}
     this.held.add(code);
     const a=actions.find(a=>this.opts.bind[a]===code);if(a)this.press(a);
   }
   poll(p?:{buttons:readonly Pick<GamepadButton,'pressed'|'value'>[];axes:readonly number[]}|null){
     const b=p?.buttons.map(x=>x.pressed||x.value>.4)??[];
     this.axes=p?[...stick(p.axes[0],p.axes[1],.081),...stick(p.axes[2],p.axes[3])]:[0,0,0,0];
-    if(this.waitForNeutral){
-      if(this.axes.some(Boolean)||b.some(Boolean)){this.axes.fill(0);this.buttons=[];return [];}
-      this.waitForNeutral=false;
+    for(const i of this.blocked){
+      if(!b[i])this.blocked.delete(i);else b[i]=false;
+    }
+    if(this.parked.length){
+      const [x,y]=this.axes,[a,b]=this.parked;
+      if(Math.hypot(x,y)<.05||x*a+y*b<.7*Math.hypot(x,y)*Math.hypot(a,b))this.parked=[];
+      else this.axes[0]=this.axes[1]=0;
     }
     const edges=b.map((v,i)=>v&&!this.buttons[i]);
     if(edges.some(Boolean)||this.axes.some(x=>Math.abs(x)>.05))this.pad=true;

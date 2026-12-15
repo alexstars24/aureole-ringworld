@@ -1,3 +1,4 @@
+import { rainShadow } from '../ring/rain-shadow.ts';
 // Trees: a forest map shared with the ground shader, two procedurally built species,
 // and deterministic placement refreshed around the camera.
 import * as THREE from 'three/webgpu';
@@ -461,12 +462,13 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const wcx = ((cx % COLS) + COLS) % COLS;
         const h1 = hash(wcx, cy, 501), h2 = hash(wcx, cy, 502), h3 = hash(wcx, cy, 503);
         const s = (wcx + (h1 & 0xFFFF) / 65536) * CELL_S, z = -HW + (cy + (h1 >>> 16) / 65536) * CELL_Z;
+        if(Math.abs(z)>HW-4)continue;
         let dS = Math.abs(s - camS); dS = Math.min(dS, CIRC - dS);
         const d = Math.hypot(dS, z - camZ); if (d > RAD) continue;
         const f = fAt(s, z);
         // forests where the map says so, a scatter of single trees elsewhere
         const p = f * 0.85 + 0.012;
-        if ((h2 & 0xFFFF) / 65536 > p) continue;
+        if ((h2 & 0xFFFF) / 65536 > p||rainShadow(s,z)>.68) continue;
         const h = sampleField(world.height, s, z);
         if (sampleField(world.water, s, z) > h - 0.3 || h < 2) continue;
         const grade=Math.hypot(sampleField(world.height,s+3,z)-sampleField(world.height,s-3,z),
@@ -508,6 +510,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const wcx = ((cx % NCB) + NCB) % NCB;
         const h1 = hash(wcx, cy, 521), h2 = hash(wcx, cy, 522), h3 = hash(wcx, cy, 523);
         const s = (wcx + (h1 & 0xFFFF) / 65536) * CB, z = -HW + (cy + (h1 >>> 16) / 65536) * CB;
+        if(Math.abs(z)>HW-4)continue;
         let dS = Math.abs(s - camS); dS = Math.min(dS, CIRC - dS);
         const d = Math.hypot(dS, z - camZ); if (d > RB) continue;
         const f = fAt(s, z);
@@ -522,7 +525,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const R = regionAt(s);
         if (h > 380 - R.cold * 150) continue;
         const flow = world.flow[Math.min(NZ - 1, Math.floor((z + HW) / DX)) * NX + Math.floor(s / DX) % NX] / 12;
-        p *= (1 - 0.65 * R.arid) * (flow > 6 && h - wl < 4 ? 2.2 : 1);
+        p *= (1-.97*rainShadow(s,z))*(1 - 0.65 * R.arid) * (flow > 6 && h - wl < 4 ? 2.2 : 1);
         if ((h2 & 0xFFFF) / 65536 > p) continue;
         if (!allow(s, z, (h3 >>> 20) / 4096)) continue;
         const scrub = (h3 & 0xFF) / 255 < 0.15 + 0.5 * Math.min(1, R.cold + R.arid);

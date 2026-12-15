@@ -86,13 +86,14 @@ export function interior(B:Builder,house:House,area:number,dye:number[]) {
       part(x,.84,d,1.25,.07,.08);
     }
     if(room.partition){
-      for(const dx of [-.8,.8])part(bx+dx,0,.67,.08,2.44,.12);
-      for(const h of [.08,1.03,2.38])part(bx,h,.67,1.67,.08,.12,ash);
+      const screen=room.walls[6][4]+.065;
+      for(const dx of [-.8,.8])part(bx+dx,0,screen,.08,2.44,.12);
+      for(const h of [.08,1.03,2.38])part(bx,h,screen,1.67,.08,.12,ash);
       for(let j=0;j<14;j++){
         const u=bx-.73+.112*j;
-        part(u,.15,.67,.109,.9,.092,oak);
-        part(u,1.08,.67,.044,1.31,.045,ash);
-        if(area===3||area===5)part(u,1.12,.697+.028*Math.sin(j*2),.113,1.17,.026,j%6===0?bone:dye,WOOD);
+        part(u,.15,screen,.109,.9,.092,oak);
+        part(u,1.08,screen,.044,1.31,.045,ash);
+        if(area===3||area===5)part(u,1.12,screen+.027+.028*Math.sin(j*2),.113,1.17,.026,j%6===0?bone:dye,WOOD);
       }
     }
     // The work table carries food, yarn bobbins or a binder's folded sheets.

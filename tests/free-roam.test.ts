@@ -4,9 +4,54 @@ import {inflateSync} from 'node:zlib';
 import {parseWorld,sampleField} from '../src/ring/field.ts';
 import {boatways,course,clearHull} from '../src/ring/boatways.ts';
 import {layoutVillages,localToStrip} from '../src/ring/villages.ts';
-import {roomFloor,roomIndex,pushRoom,roomLocal} from '../src/ring/rooms.ts';
+import {roomFloor,roomIndex,pushRoom,roomLocal,roomAt,blocksSight,CEILING} from '../src/ring/rooms.ts';
+import {rainShadow} from '../src/ring/rain-shadow.ts';
+import {DX,HW,NX,NZ,stripToWorld} from '../src/ring/const.ts';
+import {Scene,Vector3} from 'three/webgpu';
+import {createBoats} from '../src/render/boats.ts';
 import {createPlayer} from '../src/game/player.ts';
 const world=parseWorld(inflateSync(readFileSync('src/assets/world.bin')),JSON.parse(readFileSync('src/assets/places.json','utf8')));
+
+it('keeps moving palms on both handles through a complete stroke',()=>{
+  const boats=createBoats(new Scene(),()=>2),boat=boats.fleet[0];
+  for(let i=0;i<60;i++){
+    const t=i*.04,{s,z}=course(boat.route,t);
+    boats.update(new Vector3(...stripToWorld(s,2,z)),t);boat.root.updateMatrixWorld(true);
+    for(const [i,{fore,upper}] of boat.arms.entries()){
+      const palm=fore.localToWorld(new Vector3(0,-.312,0));
+      const grip=boat.oars[i].localToWorld(new Vector3(i?-.54:.54,0,0));
+      expect(palm.distanceTo(grip)).toBeLessThan(.001);
+      expect(upper.localToWorld(new Vector3(0,-.235,0)).distanceTo(fore.getWorldPosition(new Vector3()))).toBeLessThan(.001);
+    }
+  }
+});
+it('keeps the last two terrain rows continuous at both glass edges and the dry belt off the town',()=>{
+  let max=0;
+  for(let i=0;i<NX;i++)for(const sign of [-1,1]){
+    const edge=i+(sign>0?0:(NZ-1)*NX);
+    max=Math.max(max,Math.abs(world.height[edge]-world.height[edge+sign*NX]));
+  }
+  expect(max).toBeLessThan(.025);expect(sampleField(world.height,0,HW)).toBeCloseTo(sampleField(world.height,NX*DX,HW));
+  expect(rainShadow(12550,720)).toBeGreaterThan(.9);expect(rainShadow(12800,275)).toBe(0);
+});
+it('uses the same floor outline, hearth and window posts for rooms in any orientation',()=>{
+  const houses=layoutVillages(world).flatMap(v=>v.houses);
+  for(const q of houses){
+    const fit=q.room?.fit;if(!fit)continue;
+    const [s,z]=localToStrip(q.s,q.z,q.heading,0,.23),sound=roomAt([q],s,z,q.floor);
+    expect(sound?.rug).toBe(true);expect(!!sound?.hearth).toBe(!!fit.stove);
+    expect(roomAt([q],s,z,q.floor+CEILING+.1)).toBeNull();
+    if(q.round){
+      const [x,t]=localToStrip(q.s,q.z,q.heading,q.w*.44,q.w*.44);
+      expect(roomAt([q],x,t,q.floor)).toBeNull();
+    }else{
+      const t=fit.windows[0],x=q.w/2-.08;
+      expect(blocksSight(q,x,t,1.52)).toBe(true);
+      expect(blocksSight(q,x,t+.29,1.52)).toBe(false);
+      expect(blocksSight(q,x,t+.29,2.04)).toBe(true);
+    }
+  }
+});
 
 it('keeps whole boat circuits in deep water, without jumps at a turn or the seam',()=>{
   for(const route of boatways){

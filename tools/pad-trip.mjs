@@ -13,7 +13,11 @@ await p.addInitScript(()=>{
  Object.defineProperty(navigator,'getGamepads',{value:()=>[pad,null,null,null]});
 });
 const wait=(fn,timeout=9000)=>p.waitForFunction(fn,null,{timeout});
-const act=(n,hold=135)=>p.evaluate(async([n,hold])=>{const k=pad.buttons[n];k.pressed=true;k.value=1;await new Promise(r=>setTimeout(r,hold));k.pressed=false;k.value=0;await new Promise(r=>setTimeout(r,115));},[n,hold]);
+const act=(n,hold=135)=>p.evaluate(async([n,hold])=>{
+ const k=pad.buttons[n],eye={...__dbg.cam};k.pressed=true;k.value=1;
+ await new Promise(r=>setTimeout(r,hold));k.pressed=false;k.value=0;
+ await new Promise(r=>setTimeout(r,115));return eye;
+},[n,hold]);
 const photo=name=>p.screenshot({path:`${out}/${name}.png`});
 try{
  await p.goto(pathToFileURL(process.argv[3]||'Ringworld.html').href);await wait(()=>window.__dbg?.ready,90000);
@@ -25,8 +29,7 @@ try{
  await act(15);await wait(()=>__dbg.surveying());
  await p.evaluate(()=>{pad.axes[0]=.56;pad.buttons[0].pressed=pad.buttons[7].pressed=true;});
  await wait(()=>__dbg.cam.h>116);await p.evaluate(()=>{pad.axes.fill(0);pad.buttons[0].pressed=pad.buttons[7].pressed=false;});
- await photo('flight');const eye=await p.evaluate(()=>({...__dbg.cam}));
- await act(15,60);await wait(()=>!__dbg.surveying());
+ await photo('flight');const eye=await act(15,60);await wait(()=>!__dbg.surveying());
  const here=await p.evaluate(()=>({...__dbg.player().st}));assert(Math.hypot(here.s-eye.s,here.z-eye.z)<.05);assert.equal(here.mode,'air');
  await act(0,55);await act(0,55);await wait(()=>__dbg.player().st.mode==='glide');await photo('glide');
  await act(9);const mid=await p.evaluate(()=>({...__dbg.player().st}));assert(mid.h<here.h);

@@ -51,9 +51,10 @@ export function parseWorld(raw: Uint8Array, places: { places: Place[]; embers: E
 }
 
 /** Bilinear sample of a NX x NZ field at strip position (s, z). */
-export function sampleField(f: Float32Array, s: number, z: number) {
+export function sampleField(f: Float32Array | Uint8Array, s: number, z: number, stride=1, channel=0) {
   const u = (((s % CIRC) + CIRC) % CIRC) / DX - 0.5, v = Math.min(NZ - 1.001, Math.max(0, (z + HW) / DX - 0.5));
   const x0 = Math.floor(u), y0 = Math.floor(v), fx = u - x0, fy = v - y0;
-  const xa = ((x0 % NX) + NX) % NX, xb = (xa + 1) % NX, r0 = y0 * NX, r1 = r0 + NX;
+  const col = ((x0 % NX) + NX) % NX, xa=col*stride, xb=((col+1)%NX)*stride;
+  const r0 = y0 * NX * stride + channel, r1 = r0 + NX*stride;
   return (f[r0 + xa] * (1 - fx) + f[r0 + xb] * fx) * (1 - fy) + (f[r1 + xa] * (1 - fx) + f[r1 + xb] * fx) * fy;
 }

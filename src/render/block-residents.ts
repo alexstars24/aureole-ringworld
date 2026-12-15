@@ -4,14 +4,16 @@ import * as T from 'three/webgpu';
 // and walking paths. Use broad planes at crowd scale, keeping the same
 // proportions, stepped hairline and eye design as the block-print traveller.
 export function blockResident(robe:number,role:number){
-  const positions:number[]=[],normals:number[]=[],slots:number[]=[],joints:number[]=[],pigment:number[]=[],indices:number[]=[];
+  const positions:number[]=[],normals:number[]=[],slots:number[]=[],hinges:number[]=[],joints:number[]=[],pigment:number[]=[],indices:number[]=[];
   const cube=new T.BoxGeometry(),{position:p,normal:n}=cube.attributes;
   function panel(slot:number,x:number,y:number,z:number,w:number,h:number,d:number,joint=0,tint=0x201c22){
     const base=slots.length,ink=new T.Color(tint);
     for(let i=0;i<p.count;i++){
       positions.push(x+w*p.getX(i),y+h*p.getY(i),z+d*p.getZ(i));
       normals.push(n.getX(i),n.getY(i),n.getZ(i));
-      slots.push(slot);joints.push(joint);pigment.push(ink.r,ink.g,ink.b);
+      // One bone per carved block. Comparing the vertex height to a
+      // joint used to stretch the two halves of a sleeve or boot apart.
+      slots.push(slot);joints.push(joint);hinges.push(+(joint!==0&&y<(joint<3?.475:1.11)));pigment.push(ink.r,ink.g,ink.b);
     }
     for(const i of cube.index!.array)indices.push(base+i);
   }
@@ -69,6 +71,7 @@ export function blockResident(robe:number,role:number){
   g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
   g.setAttribute('pigment',new T.Float32BufferAttribute(pigment,3));
   g.setAttribute('slot',new T.Float32BufferAttribute(slots,1));
+  g.setAttribute('hinge',new T.Float32BufferAttribute(hinges,1));
   g.setAttribute('limb',new T.Float32BufferAttribute(joints,1));
   g.setIndex(indices);return g;
 }

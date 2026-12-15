@@ -21,11 +21,13 @@ Open **Ringworld.html** in a WebGPU-enabled desktop browser and select **Explore
 | Switch view / third-person zoom | P / wheel or + and − | D-pad left / up and down |
 | Enter or leave free flight here | F | D-pad right |
 
-**On foot.** Head towards a low wall or rail and jump to climb onto or vault it if there is a clear landing. At the waterline, face a low jetty and press forward and jump to pull up. Underwater, release the rise and dive controls to hold depth. Inside the settlements, walk straight through the open doorways. The 418 furnished ground floors include cottages, raised homes, halls, shops and stores. Towers, upper storeys and ruins are not fully traversable. The passing skiffs have rowers but cannot be boarded.
+**On foot.** Head towards a low wall or rail and jump to climb onto or vault it if there is a clear landing. At the waterline, face a low jetty and press forward and jump to pull up. Underwater, release the rise and dive controls to hold depth. Inside the settlements, walk straight through the open doorways. The 436 furnished ground floors include cottages, raised homes, shops, stores, keeps, a mill, galleries and a council chamber. At Crownbridge, climb from the water landing to the west galleries or take the south return off the bridge street to the council chamber. Towers, upper storeys and ruins are not fully traversable. The passing skiffs have rowers but cannot be boarded.
 
-**From a height.** Step out and double-tap jump. Look to steer, pitch down or hold dive to gain speed, and ease up or brake for a landing. A wing only spends height. It cannot lift off from level ground. Hold the field glass to check the surface distance to a point and release to mark it on the map. The map retains up to 20 recent sightings.
+**From a height.** Step out and double-tap jump. The wing opens into your direction of travel. Look to steer, pitch down or hold dive to gain speed, and ease up or brake for a landing. Bank early at speed; folding the wing keeps your momentum. A wing only spends height. It cannot lift off from level ground. Hold the field glass to check the surface distance to a point and release to mark it on the map. The map retains up to 20 recent sightings.
 
-**Free flight.** Move level, using jump and dive to rise and descend. Sprint goes fast; walk gives fine control. Time, people, boats and herds keep moving. In the detailed map choose **Fly here** to jump above the cursor. In flight, selecting a town takes you above it. Leave flight to continue at the current location, facing the same way. Gravity resumes immediately: glide, fall, land or swim. A solid obstruction can move the traveller just clear of the obstacle. The pause menu offers **Return to safe ground** separately.
+**Free flight.** Move level, using jump and dive to rise and descend. Sprint goes fast; walk gives fine control. Let go to coast briefly, or press the opposite direction to brake. Time, people, boats and herds keep moving. In the detailed map choose **Fly here** to jump above the cursor. In flight, selecting a town takes you above it. Leave flight to continue at the current location, facing the same way. Gravity resumes immediately: glide, fall, land or swim. A solid obstruction can move the traveller just clear of the obstacle. The pause menu offers **Return to safe ground** separately.
+
+**Across the water.** Beyond the river and reservoir opposite Crownbridge, the woodland gives way to red cliffs and bands of wind-shaped sand. On the map, look for the ochre basin beyond the wet fringe.
 
 ## Build and verify
 
@@ -54,7 +56,7 @@ node tools/load.mjs Ringworld.html forest-floor-eye,bridge-street
 node tools/endurance.mjs 1200             # real-time 20 minute thermal test
 ```
 
-The browser checks use installed Google Chrome. Use `RINGWORLD_OUTPUT=captures/review.html npm run build` with an existing output directory to preview without replacing the player's file. Run `npm run build` for the normal disk release. Material photographs are already packed; the optional surface bake is documented in [asset credits](ASSETS.md). The doorway check stages each approach before moving through it both ways. It is not a continuous walk around the ring. `tools/validate-journey.mjs` targets the paused narrative build; older V2 utilities can also assume retired coordinates or models.
+The browser checks use installed Google Chrome. Use `RINGWORLD_OUTPUT=captures/review.html npm run build` with an existing output directory to preview without replacing the player's file. Run `npm run build` for the normal disk release. Material photographs are already packed; the optional surface bake is documented in [asset credits](ASSETS.md). The doorway check stages each approach before moving through it both ways, samples ground under the floors and checks fittings against walls. Four additional round trips test entire stair and gallery routes, staging only the start of each itinerary. It is not a continuous walk around the ring. `tools/validate-journey.mjs` targets the paused narrative build; older V2 utilities can also assume retired coordinates or models.
 
 ## Project map
 

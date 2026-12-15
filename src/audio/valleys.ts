@@ -3,7 +3,6 @@
 import { valley, gap, offset } from '../ring/country.ts';
 import { workday } from '../ring/workday.ts';
 import { seats } from '../ring/country.ts';
-import { homes } from '../ring/homes.ts';
 import { acoustics, resonances, type GroundProbe } from './landscape.ts';
 import type { createPlayer } from '../game/player.ts';
 const tune=[ [69,2,72,1,74,3],[76,1,77,2,76,1,72,2],[74,2,69,2,67,2],[65,3,64,1,62,2],
@@ -180,9 +179,9 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    reflected.gain.setTargetAtTime(under?.065:stoneHall?.266:inRoom?.089:.144,now,.47);
    const air=(.71+.24*sin(clock*.71)+.14*sin(clock*1.91+area));
    const shelter=1-.56*canopy, high=Math.min(1,env.height/90);
-   const shore=outside/(1+(d/15)**2), hearth=homes[area];
-   const firePan=orient(hearth.s-3.51,hearth.z-3.22,yaw,st);
-   const heat=env.domestic?1/(1+(distance(hearth.s-3.51,hearth.z-3.22,town.h+.5)/3.9)**2):0;
+   const shore=outside/(1+(d/15)**2), hearth=env.hearth;
+   const firePan=hearth?orient(hearth.s,hearth.z,yaw,st):0;
+   const heat=hearth?1/(1+(distance(hearth.s,hearth.z,hearth.h)/3.9)**2):0;
    leaves(air*outside*canopy*.062,.68*sin(clock*.33),now);
    branches(air*outside*canopy*.071,-.61*sin(clock*.37+.34),now);
    surf((.051+.029*sin(clock*1.32))*shore,pan,now);

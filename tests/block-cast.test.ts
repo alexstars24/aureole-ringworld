@@ -55,7 +55,11 @@ it('batches the painted surfaces by moving part, including both soles and the ey
 it('retains limb motion and eye-blink attributes on every street cast',()=>{
   for(let role=0;role<9;role++){
     const g=blockResident(role===6?1:role>3?0:role%2,role);
-    check(g,['slot','limb','pigment']);
+    check(g,['slot','limb','pigment','hinge']);
+    for(let i=0;i<g.index!.count;i+=3){
+      const a=g.index!.array.slice(i,i+3);
+      expect(new Set(Array.from(a,index=>g.attributes.hinge.getX(index))).size).toBe(1);
+    }
     expect(new Set(g.attributes.limb.array)).toEqual(new Set([0,1,2,3,4]));
     expect(g.attributes.slot.array.includes(13)).toBe(true);
   }

@@ -1,0 +1,69 @@
+import * as T from 'three/webgpu';
+import type { blockTraveller } from './block-traveller.ts';
+import type { createPlayer } from '../game/player.ts';
+
+type Body=ReturnType<typeof createPlayer>['st'];
+type Limbs=ReturnType<typeof blockTraveller>['limbs'];
+const {clamp}=T.MathUtils;
+
+// Pose the same carved sleeves, strap, hands and ash grips just inside the
+// collision radius. Keep depth testing and the world's actual sun and lamps.
+// The eye never inherits arm motion, even on a hard landing or a fast turn.
+export function firstPerson(scene:T.Scene,limbs:Limbs){
+  const frame=new T.Group();frame.name='Traveller · near hands';frame.visible=false;
+  frame.matrixAutoUpdate=false;scene.add(frame);
+  const arms=limbs.map(({elbow,k})=>{
+    const arm=elbow.clone(),hand=arm.children[0],grip=hand.children[0];
+    // A visible bridle leads from the end fittings towards the wing.
+    const bridle=new T.Mesh(new T.CylinderGeometry(.003,.006,1,5).translate(0,.5,0),new T.MeshBasicMaterial({color:0x815636}));
+    frame.add(bridle);
+    arm.traverse(m=>{m.castShadow=false;m.layers.set(0);});
+    frame.add(arm);
+    return {k,arm,hand,grip,bridle,tip:new T.Vector3(),target:new T.Vector3()};
+  });
+  let previous='',landing=0;
+  return {frame,update(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,
+      phase:number,now:number,motion:boolean){
+    const reset=!frame.visible;
+    frame.visible=visible;
+    if(!visible)return;
+    frame.matrix.copy(camera.matrixWorld).scale(scale);frame.matrixWorldNeedsUpdate=true;
+    if(st.mode==='ground'&&previous==='air')landing=st.stagger>0?1:.42;
+    previous=st.mode;landing=reset?0:landing*Math.exp(-dt*10);
+    const run=clamp(st.speed/5,0,1.32),bob=motion?run:0;
+    const side=Math.min(.344,.211*camera.aspect),smooth=reset?1:1-Math.exp(-dt*21);
+    for(const {k,arm,hand,grip,bridle,tip,target} of arms){
+      const q=phase+(k<0?Math.PI:0),swing=Math.cos(q),lift=Math.sin(q);
+      let x=side,y=k<0?-.55:-.263,z=.563,tilt=1.81,roll=-.12;
+      const raised=st.mode==='glide';
+      if(raised){
+        x=side*.96;y=-.177+st.bank*k*.075;z=.58;tilt=2.15;roll=-.13;
+      }else if(st.mode==='mantle'){
+        const lift=Math.sin(st.pull*Math.PI);
+        x=side*.85;y=-.28+.19*lift-.23*st.pull;z=.59-.16*st.pull;tilt=1.86+.38*lift;
+      }else if(st.mode==='climb'){
+        y=-.07+.17*swing;z=.5+.04*lift;x=side*.91;tilt=2.22+.24*swing;
+      }else if(st.mode==='swim'){
+        const reach=.5+.5*swing;z=.39+.27*reach;y=-.255+.11*lift;x=side*(1.14-.52*reach);tilt=1.75+.22*lift;
+      }else if(st.mode==='air'){
+        const fall=clamp(-st.vh/10,0,1);y=-.268+.082*fall+.035*k;tilt=2.12;x=side*1.04;
+      }else{
+        y+=motion?.004*Math.sin(now*2.36)+(.034*swing+.013*Math.sin(2*q))*bob-.056*landing:0;
+        if(k<0)y+=.215*bob;
+        x-=.03*lift*bob;z+=.05*swing*bob;tilt+=.11*bob*swing;
+      }
+      tip.lerp(target.set(k*x,y,-z),smooth);
+      arm.rotation.set(T.MathUtils.lerp(arm.rotation.x,tilt,smooth),k*.31,roll*k,'YXZ');
+      arm.position.copy(tip).sub(target.set(0,-.31,0).applyQuaternion(arm.quaternion));
+      hand.rotation.set(.12,0,k*.18);grip.visible=raised;
+      bridle.visible=raised;
+      if(raised){
+        grip.scale.setScalar(1.34);grip.rotation.y=Math.PI*.5;
+        bridle.position.set(0,0,k*.091);
+        for(let o:T.Object3D=grip;o!==frame;o=o.parent!){o.updateMatrix();bridle.position.applyMatrix4(o.matrix);}
+        bridle.rotation.z=-k*(.32+.045*st.bank);
+      }
+    }
+  }};
+}
+const scale=new T.Vector3(.34,.34,.34);

@@ -1,6 +1,7 @@
 // Maren • block-print traveller, articulated rig and folding ash wing.
 import * as T from 'three/webgpu';
 import { attribute, uniform, dot, float, normalWorld, positionWorld, normalize, vec3 } from 'three/tsl';
+import { firstPerson } from './first-person.ts';
 import { blockTraveller } from './block-traveller.ts';
 import { threads } from './surfaces.ts';
 import { ambient,lampLight } from './light.ts';
@@ -94,14 +95,17 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
  finish();
  const pitch=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(),fwd=new T.Vector3(),pt=new T.Vector3();
  let phase=0,fast=0,gait=0,lean=0,opened=0,wet=0,bank=0,breath=0,turn=0,priorYaw=NaN,runPitch=0;
- return {group,wing,head,limbs,root,rig,update(dt:number,st:Body,time:number,day=1){
+ const hands=firstPerson(scene,limbs);
+ return {group,wing,head,limbs,root,rig,hands,eye(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,now:number,motion:boolean){
+   hands.update(camera,visible,dt,st,phase,now,motion);
+ },update(dt:number,st:Body,time:number,day=1){
    sunlight.value=day;
    const mode=st.mode,ground=mode==='ground',climb=mode==='climb',float=mode==='glide',swim=mode==='swim';
    const lerp=(from:number,to:number,rate:number)=>from+(to-from)*(1-Math.exp(-rate*dt));
    const speed=st.speed;
    if(climb)phase=st.climbPhase*2*PI;
-   else phase+=dt*2*PI*(swim?.53+speed*.26:speed/(1.23+Math.min(5,speed)*.335));
-   gait=lerp(gait,ground?Math.min(1,speed/1.2):0,18);fast=lerp(fast,clamp((speed-1.9)*.42,0,1),9);
+   else if(ground||swim)phase+=dt*2*PI*(swim?.53+speed*.26:speed/(1.23+Math.min(5,speed)*.335));
+   gait=lerp(gait,ground?Math.min(1,speed/1.2):0,18);fast=lerp(fast,ground?clamp((speed-1.9)*.42,0,1):0,9);
    opened=lerp(opened,float?1:0,10);wet=lerp(wet,swim?1:0,9);
    const pull=mode==='mantle'?sin(PI*st.pull):0;
    lean=lerp(lean,pull?.48*pull:swim?clamp(speed*.69,.08,1.23):float?.59+clamp(-st.vh*.03,-.2,.4):climb?.17:gait*.138*fast,9);
@@ -120,7 +124,7 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    const incline=clamp(st.groundS*cos(yaw)+st.groundZ*sin(yaw),-.64,.64);
    const lateral=clamp(st.groundS*sin(yaw)-st.groundZ*cos(yaw),-.67,.67);
    const bob=-gait*(.032+.013*fast+(.029+.032*fast)*cos(phase*2))
-     -(ground?Math.abs(lateral)*.08+Math.abs(incline)*.12*gait+.083*Math.exp(-st.landed*15):0);
+     -(ground?Math.abs(lateral)*.08+Math.abs(incline)*.12*gait+(.083+.22*st.stagger)*Math.exp(-st.landed*15):0);
    root.position.y=.863+bob+wet*(-.119+.6*(1-cos(lean))+.024*breath)+opened*.03;
    root.rotation.set(lean,0,bank,'ZXY');
    for(const l of limbs)l.thigh.position.y=0;

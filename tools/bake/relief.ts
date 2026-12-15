@@ -1,6 +1,7 @@
 // A geomorphic pass over the continuous strip. All horizontal noise periods
 // divide the circumference. Work from the unmodified valley so that a ridge
 // cannot move its own watershed as the bake walks along a row.
+import { rainShadow } from '../../src/ring/rain-shadow.ts';
 import { DX, HW, NX, NZ } from '../../src/ring/const.ts';
 import { offset, seats, type valley } from '../../src/ring/country.ts';
 import { quarters, upperLane } from '../../src/ring/quarters.ts';
@@ -82,5 +83,39 @@ export function terraces(height:Float32Array,water:Float32Array,rivers:ReturnTyp
       const weight=end*ss(-36,-15,d)*(1-ss(4,32,d));
       height[i]+=weight*(ledge.h-height[i]);
     }
+  }
+}
+
+// Wind has excavated the soft layer below a hard red cap. The same tilted
+// beds crop out on separate islands of rock. Long dunes run between them;
+// their short lee face is steeper than the upwind side.
+export function badlands(height:Float32Array,rivers:ReturnType<typeof valley>[]){
+  for(let x=0;x<NX;x++){
+    const s=(x+.5)*DX,bed=rivers[x];
+    for(let y=NZ/2;y<NZ;y++){
+      const z=(y+.5)*DX-HW,i=x+y*NX;
+      const dry=rainShadow(s,z,bed)*ss(6,38,height[i]-bed.level);
+      if(!dry)continue;
+      const swale=fbm(s,z,51,3,130),wind=fbm(s,z,133,3,700),grain=fbm(s,z,447,3,88);
+      const wave=(s*.72+z*.48+42*swale+13*wind)/94;
+      const p=wave-Math.floor(wave),dune=ss(0,.73,p)*(1-ss(.73,1,p));
+      const basin=bed.level+27+z*.042+18*swale+4*wind+dune*(9+6*wind)+.88*grain;
+      const cap=fbm(s+swale*64,z+wind*28,79,3,444)+.05*grain;
+      const exposure=cap+(z-740)*.00054+.17*Math.cos((s-12150)/360);
+      const bench=ss(-.16,.13,exposure)*37+ss(.065,.174,exposure)*48+ss(.19,.25,exposure)*52;
+      const crown=bench+ss(.24,.36,exposure)*(16+swale*14)+ss(.34,.41,exposure)*45;
+      const red=basin+crown+(1-dune)*ss(15,60,crown)*6;
+      height[i]+=dry*(red-height[i]);
+    }
+  }
+}
+
+// Erosion deliberately skips border texels. Do not leave that unmodified
+// sample as a cliff behind the glass. A narrow shoulder meets the rim seal.
+export function sealMargins(height:Float32Array){
+  for(let x=0;x<NX;x++)for(const dir of [-1,1]){
+    const edge=x+(dir>0?0:(NZ-1)*NX),inward=dir*NX;
+    const h=height[edge+inward*3];
+    for(let j=2;j>=0;j--)height[edge+j*inward]=h+(height[edge+j*inward]-h)*ss(1,3,j);
   }
 }

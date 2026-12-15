@@ -1,3 +1,4 @@
+import { rainShadow } from '../ring/rain-shadow.ts';
 // Shared canopy density for terrain colour, tree placement and grazing habitat.
 import { CIRC, HW, NX, NZ, DX } from './const.ts';
 import { sampleField, type WorldData } from './field.ts';
@@ -25,6 +26,7 @@ export function forestMap(world: WorldData) {
     const sl = Math.min(1, Math.max(0, (slope - 0.02) / 0.1)) * Math.min(1, Math.max(0, (1.18 - slope) / .51));
     const snowLine = 495 - R.cold * 180;
     let d = sl * (1 - R.arid) * Math.min(1, Math.max(0, (stands + 0.05) / 0.25)) * Math.min(1, Math.max(0, (snowLine - 40 - h) / 60));
+    d*=Math.max(0,1-rainShadow(s,z)*1.45);
     if (R.index === 7) d *= 0.25;
     f[y * FX + x] = Math.round(Math.min(1, d) * 255);
   }

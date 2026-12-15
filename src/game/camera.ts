@@ -2,7 +2,7 @@ import { HW, R } from '../ring/const.ts';
 import { wrap } from '../ring/country.ts';
 import type { Point, Pose } from './journey.ts';
 
-export type View = Pose & {pitch:number};
+export type View = Pose & {pitch:number; drift?:{s:number;z:number;h:number}};
 type Surface = (s:number,z:number)=>number;
 const clamp=(x:number,a:number,b:number)=>Math.min(b,Math.max(a,x));
 
@@ -85,8 +85,27 @@ export function moveSurvey(view:View,dt:number,move:{moveX:number;moveY:number},
   // Level translation even when looking straight down at the map. Compensate
   // for the shorter circumference at altitude without spinning near the axis.
   const {moveX:x,moveY:y}=move,cos=Math.cos(view.yaw),sin=Math.sin(view.yaw);
-  const delta=dt*speed/Math.max(1,Math.hypot(x,y));
-  view.s=wrap(view.s+(cos*y-sin*x)*delta*Math.min(3,R/(R-view.h)));
-  view.z=clamp(view.z+(sin*y+cos*x)*delta,-edge,edge);
-  view.h=clamp(view.h+rise*speed*dt,surface(view.s,view.z)+1.25,ceiling);
+  // A survey is propelled, but the pilot still has mass. Integrate the
+  // damped velocity analytically; the short coast is in strip space, not
+  // screen space. Turning the eye cannot rotate existing momentum.
+  const v=view.drift??={s:0,z:0,h:0};
+  const effort=speed/Math.max(1,Math.hypot(x,y,rise));
+  const steer=(axis:keyof typeof v,goal:number)=>{
+    const initial=v[axis];
+    // Counter-thrust is an active brake. In particular, releasing fast
+    // ascent and pressing descend must overcome the *fast* velocity, not
+    // spend the first few hundred milliseconds fighting it at walking speed.
+    const reverse=goal*initial<0;
+    const rate=reverse?58:slow?23:!goal?11:axis==='h'?18:9;
+    const k=-Math.expm1(-rate*dt);
+    v[axis]=initial+(goal-initial)*k;
+    if(!goal&&Math.abs(v[axis])<.015)v[axis]=0;
+    return goal*dt+(initial-goal)*k/rate;
+  };
+  view.s=wrap(view.s+steer('s',(cos*y-sin*x)*effort)*Math.min(3,R/(R-view.h)));
+  view.z=clamp(view.z+steer('z',(sin*y+cos*x)*effort),-edge,edge);
+  const min=surface(view.s,view.z)+1.25;
+  view.h=clamp(view.h+steer('h',rise*effort),min,ceiling);
+  if(Math.abs(view.z)>=edge&&v.z*view.z>0)v.z=0;
+  if(view.h<=min&&v.h<0||view.h>=ceiling&&v.h>0)v.h=0;
 }

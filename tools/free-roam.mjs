@@ -16,11 +16,23 @@ async function photo(name){await frames(12);const path=`${out}/${name}.png`;awai
 try{
  await p.goto(pathToFileURL(process.argv[3]||'Ringworld.html').href);
  await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});await p.click('#begin');await frames(6);
+ assert(await p.evaluate(()=>__dbg.hero().hands.frame.visible&&!__dbg.hero().group.visible));
  const scan=await p.evaluate(()=>{
    const d=__dbg,pl=d.player(),st=pl.st,old={...st},bad=[],totals={},houses=d.RS.villages.flatMap(v=>v.houses).concat(d.RS.masonry.rooms);
+   const intrusions=[];
    for(const [index,q] of houses.entries()){
      const fit=q.room.fit,kind=fit?.trade??'hearth',f=q.heading,cos=Math.cos(f),sin=Math.sin(f);
      const edge=fit?.front??q.d/2,apron=edge+(fit?fit.steps.length*.31:.85)+.52;
+     // Much of the floor is outside the straight path from the door.
+     let worst=-Infinity;
+     for(let u=-q.w/2+.2;u<q.w/2-.17;u+=.4)for(let v=-q.d/2+.2;v<q.d/2-.17;v+=.4){
+       if(q.round&&(Math.hypot(u,v)>q.w/2-.22||v>edge))continue;
+       worst=Math.max(worst,d.RS.groundAt(q.s+u*sin+v*cos,q.z-u*cos+v*sin)-q.floor);
+     }
+     if(worst>.003)intrusions.push({index,kind,worst});
+     for(const [l,r,b,t,v,u] of q.room.furniture)for(const [L,R,B,T,V,U] of q.room.walls){
+       if(l<R&&r>L&&b<T&&t>B&&v<U&&u>V)intrusions.push({index,kind,overlap:true});
+     }
      totals[kind]=(totals[kind]??0)+1;
      const dx=fit?.doorX??0,s=q.s+cos*apron+sin*dx,z=q.z+sin*apron-cos*dx;
      const h=d.solidGround(s,z,Math.max(q.floor,d.ground(s,z)+.2));
@@ -53,12 +65,41 @@ try{
      for(let i=0;i<60;i++)pl.update(1/60,{...input,moveY:0,jumpPressed:false});
      if(st.mode==='ground'&&st.z<q.z-q.b-.34)vaulted++;
    }
-   pl.resetMotion();Object.assign(st,old);return {bad,totals,count:houses.length,towns:d.RS.villages.length,vaulted,fences:fences.size};
+   // Start once per itinerary. Walk the entire return through the bends,
+   // including the stair landings between storeys; never reset at a turn.
+   const walks=[],route=(name,height,points)=>{
+     const [x,z]=points[0];pl.resetMotion();Object.assign(st,{s:12800+x,z,h:height});
+     let steps=0,largest=0;
+     for(const [x,z] of [...points.slice(1),...points.slice(0,-1).reverse()]){
+       let left=1200;
+       while(Math.hypot(12800+x-st.s,z-st.z)>.12&&left-->0){
+         const h=st.h;steps++;
+         pl.update(1/60,{moveX:0,moveY:1,camYaw:Math.atan2(z-st.z,12800+x-st.s),sprint:false,walk:false,jump:false,jumpPressed:false,down:false,toggleFly:false});
+         largest=Math.max(largest,Math.abs(st.h-h));
+         if(st.mode!=='ground'||largest>.6)break;
+       }
+       if(left<=0||st.mode!=='ground'||largest>.6){
+         walks.push({name,ok:false,x,z,at:st.s-12800,across:st.z,h:st.h,steps,largest});return;
+       }
+     }
+     walks.push({name,ok:Math.abs(st.h-height)<.32,steps,largest});
+   };
+   route('quay to upper galleries',153.12,[[-153.2,-.5],[-153.2,-43.25],[-140,-43.25],[-140,0],[-133.4,0],[-133.4,-21],[-126,-21],[-133.4,-21],[-133.4,21],[-126,21],[-133.4,21],[-133.4,38],[-137.25,38],[-137.25,0],[-116,0],[-116,21],[-109,21],[-116,21],[-116,-21],[-109,-21],[-116,-21],[-116,0],[-101.35,0]]);
+   for(const side of [-1,1]){
+     const path=[[-101.35,0],[-101.35,side*39],[-99.5,side*39]];
+     for(let i=3;i>=0;i--){const z=side*13*i;path.push([-99.5,z],[-90,z],[-99.5,z]);}
+     route('high gallery '+side,227.87,path);
+   }
+   route('council chamber',272.15,[[0,-43.6],[-61,-43.6],[-61,-2]]);
+   pl.resetMotion();Object.assign(st,old);return {bad,walks,intrusions,totals,count:houses.length,towns:d.RS.villages.length,vaulted,fences:fences.size};
  });
  console.log(scan.count,'rooms',scan.totals,'failures:',scan.bad.length);
  fs.writeFileSync(`${out}/doors.json`,JSON.stringify(scan,null,2));
  if(scan.bad.length)console.table(scan.bad.slice(0,14).map(o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,typeof v==='number'?+v.toFixed(2):v]))));
- assert.equal(scan.towns,8);assert.equal(scan.count,418);assert.equal(scan.totals.hearth,16);
+ console.table(scan.walks);console.log('Floor and wall conflicts:',scan.intrusions.length);
+ assert.deepEqual(scan.intrusions,[]);assert(scan.walks.every(r=>r.ok));
+ assert.equal(scan.towns,8);assert.equal(scan.count,436);
+ for(const [trade,n] of Object.entries({mill:1,keep:4,council:1,gallery:11,cloister:12}))assert.equal(scan.totals[trade],n,trade);assert.equal(scan.totals.hearth,16);
  console.log('Field rails crossed:',scan.vaulted,'of',scan.fences);assert(scan.fences>0);assert.equal(scan.vaulted,scan.fences);
  if(!process.argv.includes('--doors')){
    const routes=boatways.map(route=>{
@@ -76,6 +117,7 @@ try{
    }).length),routes);
    console.log('Masonry hits by route',collisions);assert(collisions.every(v=>v===0));
    await p.keyboard.press('f');await frames(4);
+   assert(await p.evaluate(()=>!__dbg.hero().hands.frame.visible));
    const motion=await p.evaluate(async()=>{
      const d=__dbg,{residents,fauna,boats}=d.RS;
      const wait=()=>new Promise(done=>{let n=60;function tick(){if(--n>0)requestAnimationFrame(tick);else done();}tick();});
@@ -88,7 +130,7 @@ try{
      return {walkers,local:crowd.length,oars,grazers,herd:herd.length};
    });console.log('Motion during flight',motion);assert(motion.walkers>0&&motion.oars===10&&motion.grazers>0);
    await photo('pasture');
-   for(const tag of ['cottage','round','terrace','court','truss','bridge','boat']){
+   for(const tag of ['cottage','round','terrace','court','truss','bridge','mill','keep','council','boat']){
      const exists=await p.evaluate(tag=>{
        const d=__dbg,{cam,RS}=d;
        if(tag==='boat'){
@@ -117,9 +159,9 @@ try{
    const point=await p.evaluate(()=>({...__dbg.player().st}));assert(Math.abs(point.h-1.35)<.01&&point.z< -377);
    await p.reload();await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});await p.click('#begin');await frames(4);
    const here=await p.evaluate(()=>({...__dbg.player().st}));assert(Math.hypot(here.s-point.s,here.z-point.z,here.h-point.h)<.05);
-   await p.keyboard.down('q');await frames(27);assert(await p.evaluate(()=>__dbg.RS.camera.fov<25));
+   await p.keyboard.down('q');await frames(27);assert(await p.evaluate(()=>__dbg.RS.camera.fov<25&&!__dbg.hero().hands.frame.visible));
    await photo('glass');await p.keyboard.up('q');await frames(28);
-   assert(await p.evaluate(()=>__dbg.RS.camera.fov>61&&!!__dbg.book.pin));
+   assert(await p.evaluate(()=>__dbg.RS.camera.fov>61&&!!__dbg.book.pin&&__dbg.hero().hands.frame.visible));
    await p.keyboard.press('Tab');await p.getByRole('button',{name:'Start over…'}).click();
    await Promise.all([p.waitForEvent('load'),p.getByRole('button',{name:'Delete & restart'}).click()]);
    await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});

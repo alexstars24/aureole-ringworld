@@ -107,7 +107,9 @@ try{
    await p.keyboard.down('ShiftLeft');await p.keyboard.down('Space');await p.keyboard.down('w');await frames(24);
    await p.keyboard.up('Space');await p.keyboard.up('w');await p.keyboard.up('ShiftLeft');
    const raised=await read();assert(raised.view.h>start.view.h+30);assert(Math.hypot(raised.view.s-start.view.s,raised.view.z-start.view.z)>30);
-   await p.keyboard.down('c');await frames(8);await p.keyboard.up('c');assert((await read()).view.h<raised.view.h);
+   await p.keyboard.down('c');await frames(8);await p.keyboard.up('c');
+   const reversed=await read();console.log('Rise to dive',raised.view.h,raised.view.drift.h,'->',reversed.view.h,reversed.view.drift.h);
+   assert(reversed.view.h<raised.view.h&&reversed.view.drift.h<0);
    await press('e');await press('v');await press('q');await press('j');assert.equal(await p.evaluate(()=>__dbg.menus.page),null);
    await press('m');await until(()=>__dbg.menus.page==='map');await shot('atlas');
    await p.getByRole('button',{name:/^Crownbridge/}).first().click();await frames(14);
@@ -124,8 +126,11 @@ try{
    await padButton(15);await until(()=>__dbg.surveying());const padStart=await read();
    await p.evaluate(()=>{pad.buttons[0].pressed=true;pad.axes=[.6,-.8,.6,.4];});await frames(18);
    const moved=await read();assert(moved.view.h>padStart.view.h+2&&moved.view.yaw>padStart.view.yaw+.05);
-   await padButton(15);await until(()=>!__dbg.surveying());await frames(5);
-   const released=await read();assert.equal(released.hero.mode,'air');assert(Math.hypot(released.hero.s-moved.view.s,released.hero.z-moved.view.z)<.01);
+   // Sample the destination on the button edge itself. A render frame
+   // between two browser calls would include another frame of flight.
+   const dest=await p.evaluate(()=>{pad.buttons[15].pressed=true;return {...__dbg.cam};});
+   await until(()=>!__dbg.surveying());await p.evaluate(()=>pad.buttons[15].pressed=false);await frames(5);
+   const released=await read();assert.equal(released.hero.mode,'air');assert(Math.hypot(released.hero.s-dest.s,released.hero.z-dest.z)<.01);
    await checkView(false);
    await p.evaluate(()=>{pad.axes.fill(0);pad.buttons[0].pressed=false;});await frames(4);
    console.log('Mouse, menu, flight, atlas jumps, gravity at destination and held controller exit passed.');

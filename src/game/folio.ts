@@ -19,7 +19,7 @@ export function folio(world:WorldData,book:RecordBook,controls:Controls,pose:Pos
  function select(n:number){const list=nav();if(!list.length)return;selection=(n+list.length)%list.length;list.forEach((p,i)=>p.classList.toggle('selected',i===selection));list[selection].scrollIntoView({block:'nearest'});}
  function close(){
    if(controls.capture){controls.capture=null;open('settings',selection);return;}
-   page=null;controls.clear();$('panel').hidden=true;document.body.classList.remove('open');
+   page=null;controls.releaseFlight();$('panel').hidden=true;document.body.classList.remove('open');
    save();if(document.body.classList.contains('playing'))lock();else select(0);
  }
  function redraw(){

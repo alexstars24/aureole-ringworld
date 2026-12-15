@@ -1,3 +1,4 @@
+import { rainShadow } from '../ring/rain-shadow.ts';
 // Native plants of the Band (docs/WORLD.md, "Living things"). Bellcaps: fungi the size of
 // houses in the Old Forest and wet hollows, pale stems under broad bell caps whose gills glow
 // green at night. Placed once for the whole ring (they are landmarks, seen from far away).
@@ -39,6 +40,7 @@ export function createBellcaps(scene: THREE.Scene, world: WorldData, forest: (s:
   for (let cy = 1; cy < NR - 1; cy++) for (let cx = 0; cx < NC; cx++) {
     const h1 = hash(cx, cy, 901), h2 = hash(cx, cy, 902);
     const s = (cx + (h1 & 0xFFFF) / 65536) * CELL, z = -HW + (cy + (h1 >>> 16) / 65536) * CELL;
+    if(rainShadow(s,z)>.52)continue;
     const R = regionAt(s + 420 * fbm(s, z, 24, 3, 7));
     const f = forest(s, z), h = sampleField(world.height, s, z), w = sampleField(world.water, s, z);
     if (w > h - 0.5 || h < 3) continue;

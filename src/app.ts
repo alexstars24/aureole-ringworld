@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { CIRC, R, HW, WALL_T, DAY_LENGTH, stripToWorld, sunDir, skyFor } from './ring/const.ts';
 import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
-import { CEILING, nearRoom, roomLocal, roomFloor, roomRoof, roomIndex, pushRoom, hitBox } from './ring/rooms.ts';
+import { CEILING, blocksSight, insideRoom, roomAt, nearRoom, roomLocal, roomFloor, roomRoof, roomIndex, pushRoom, hitBox } from './ring/rooms.ts';
 import { localToStrip, villageMaskAt } from './ring/villages.ts';
 import { gap,seats,offset as wrapD,wrap } from './ring/country.ts';
 import { clearHull } from './ring/boatways.ts';
@@ -83,9 +83,10 @@ function lock(){if(!controls.pad&&playing()&&!menus.active&&document.pointerLock
 function enter(){
  if(menus.active||playing())return;
  const fresh=book.duration===0&&!book.rest;
- sound.start();if(!soundtrack)soundtrack=soundscape(sound.context(),(s,z)=>({
+ sound.start();if(!soundtrack)soundtrack=soundscape(sound.context(),(s,z,h)=>({
+   interior:roomAt(rooms(s,z),s,z,h),
    ground:RS.groundAt(s,z),canopy:RS.canopyAt(s,z),
-   paved:(villageMaskAt(RS.villages,s,z)?.[0]??0)>101||Math.abs(player.st.h-RS.masonry.support(s,z,player.st.h))<.04,
+   paved:(villageMaskAt(RS.villages,s,z)?.[0]??0)>101||Math.abs(h-RS.masonry.support(s,z,h))<.04,
  }));
  document.body.classList.add('playing');freeCam=false;override=null;
  phi=book.clock||skyFor(opening.s,-.78);restore();
@@ -199,10 +200,10 @@ function stepPlayer(dt:number){
    inp.jumpPressed=inp.wing=inp.downPressed=false;
  }while(remaining>.00001);
   // A jump inside a room meets the underside; a glider above the roof is unaffected.
-  for (const q of rooms(st.s,st.z)) if (nearRoom(q,player.st.s,player.st.z) && oldH < q.floor+CEILING-1) {
-    const [x,z] = roomLocal(q,player.st.s,player.st.z);
-    if (Math.abs(x) < q.w/2 && Math.abs(z) < q.d/2 && player.st.h > q.floor+CEILING-1.9) {
-      player.st.h = q.floor+CEILING-1.9; player.st.vh = Math.min(0,player.st.vh);
+  for (const q of rooms(st.s,st.z)) if (nearRoom(q,st.s,st.z) && oldH < q.floor+CEILING-1) {
+    const [x,z] = roomLocal(q,st.s,st.z);
+    if (insideRoom(q,x,z) && st.h > q.floor+CEILING-1.9) {
+      st.h = q.floor+CEILING-1.9; st.vh = Math.min(0,st.vh);
     }
   }
 
@@ -267,7 +268,7 @@ function stepPlayer(dt:number){
   }
   const clearance=(d:number)=>{
     const {s,z,h}=at(d);
-    let gap=Math.min(HW-.35-Math.abs(z),(h-floor(s,z)-.4)*5,RS.masonry.eyeGap(s,z,h,.16));
+    let gap=Math.min(HW-1.72-Math.abs(z),(h-floor(s,z)-.4)*5,RS.masonry.eyeGap(s,z,h,.16));
     if(gap<=0)return gap;
     for(const q of rooms(s,z))if(nearRoom(q,s,z)){
       const [x,k]=roomLocal(q,s,z),y=h-q.floor;
@@ -311,6 +312,7 @@ function render(dt: number) {
     lens.updateProjectionMatrix();
   }
   placeCamera();
+  hero.eye(lens,!freeCam&&options.firstPerson&&playing()&&!controls.down('mark')&&lens.fov>58,dt,player.st,simTime,options.motion);
   RS.update(phi, simTime);
   updateExposure(dt);
   RS.render();
@@ -353,11 +355,14 @@ function startSurvey(point?:Point){
  if(!surveying)save();
  const st=player.st;
  vertices.clear();
+ Object.assign(cam,{drift:undefined});
  if(point)Object.assign(cam,aerialView(point,-.94,drySurface));
  else Object.assign(cam,{s:st.s,z:st.z,h:Math.max(st.h+1.59,drySurface(st.s,st.z)+1.59),yaw:orbit.yaw,pitch:orbit.pitch});
  surveying=freeCam=true;override=null;hero.group.visible=false;
  RS.residents.visitor=RS.fauna.visitor=null;
- mouse.reset();controls.releaseFlight();wasMarking=false;hudAcc=1;
+ // Entering flight should not swallow a held direction. Consume only
+ // one-shot edges; the next frame can still see a held stick or keyboard.
+ mouse.reset();controls.tap.clear();wasMarking=false;hudAcc=1;
  $('sight').hidden=$('stamina').hidden=true;
  $('bearing').replaceChildren();$('subtitle').textContent='';label('prompt','');toast('');
  if(point)updateExposure(0,true);
@@ -432,7 +437,7 @@ function traceSight(){
        const [u,v]=roomLocal(q,s,z);
        const roof=roomRoof(q,u,v,Infinity);
        if(h<=roof&&h>=q.floor+CEILING-.12)height=0;
-       if(h<q.floor+CEILING&&q.room!.walls.some(([l,r,b,a,k,j])=>u>=l&&u<=r&&v>=k&&v<=j&&h>=q.floor+b&&h<=q.floor+a))height=0;
+       if(h<q.floor+CEILING&&blocksSight(q,u,v,h-q.floor))height=0;
      }
    }
    return {s,z,height};
@@ -537,7 +542,7 @@ function input(){
    if(e.code!=='Escape')e.preventDefault();
    if(menus.active||!playing()){controls.pad=false;menus.key(e.code);return;}
    if(e.code==='Escape'){menus.open('break');return;}
-   controls.keyboard(e.code,true);
+   controls.keyboard(e.code,true,surveying);
  });
  addEventListener('keyup',e=>controls.keyboard(e.code,false));
  addEventListener('mousemove',e=>{

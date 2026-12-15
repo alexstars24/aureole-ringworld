@@ -12,14 +12,14 @@ import { threads } from './surfaces.ts';
 import { ambient, lampLight } from './light.ts';
 import { CIRC } from '../ring/const.ts';
 import { localToStrip,type House,type Village } from '../ring/villages.ts';
-import {roomFloor,roomLocal} from '../ring/rooms.ts';
+import {roomFloor,roomLocal,pushRoom} from '../ring/rooms.ts';
 import type {Masonry} from '../ring/masonry.ts';
 import { mulberry } from '../ring/noise.ts';
 
 interface Walker {
   house?:House; v: Village; path: [number, number][]; cum: number[]; a: number; b: number; t: number; dir: number;
   speed: number; pause: number; idle: boolean; s: number; z: number; f: number; phase: number; home: number; seed: number;
-  post: 'host'|'span'|'miller'|'road'|'smith'; dodge:number; crossed:boolean; robe: number; slotIdx: number; scale: number;
+  post: 'host'|'span'|'miller'|'road'|'smith'; dodge:number; pace:number; crossed:boolean; robe: number; slotIdx: number; scale: number;
 }
 
 type Ctx = { cloth: THREE.DataTexture; bend: any; frame: any; shadowFn: any; uSun: any; uSunE: any; layer: number };
@@ -32,7 +32,7 @@ function material(C: Ctx) {
   const work=pj.y.lessThan(0),mv=max(float(0),pj.y);
   // gait: each leg swings from the hip and bends at the knee while it swings forward; arms
   // swing against the legs with a soft elbow
-  const lp = pj.x.add(select(limb.equal(2).or(limb.equal(3)), float(Math.PI), float(0)));
+  const lp = pj.x.add(select(limb.equal(2).or(limb.equal(4)), float(Math.PI), float(0)));
   const hipA = sin(lp).mul(0.42).mul(mv);
   const kneeA = max(float(0), cos(lp).negate()).mul(0.85).mul(mv);
   const striking=limb.equal(4);
@@ -40,9 +40,10 @@ function material(C: Ctx) {
   const elA=select(work,select(striking,float(-.87),float(-.58)),float(-.26).sub(max(float(0),sin(lp.add(Math.PI))).mul(.29).mul(mv)));
   const rot = (y: any, z: any, pivot: any, a: any) => { const c = cos(a), s = sin(a), dy = y.sub(pivot); return [dy.mul(c).sub(z.mul(s)).add(pivot), dy.mul(s).add(z.mul(c))]; };
   // legs: knee first (below 0.47 m), then the hip; arms: elbow, then shoulder
-  const belowKnee = isLeg.and(p.y.lessThan(0.47));
+  const hinged=attribute('hinge','float').greaterThan(.5);
+  const belowKnee = isLeg.and(hinged);
   let [y1, z1] = rot(p.y, p.z, float(0.47), select(belowKnee, kneeA, float(0)));
-  const forearm = isArm.and(p.y.lessThan(1.11));
+  const forearm = isArm.and(hinged);
   [y1, z1] = rot(y1, z1, float(1.11), select(forearm, elA, float(0)));
   [y1, z1] = rot(y1, z1, select(isLeg, float(0.88), float(1.275)), select(isLeg, hipA, select(isArm, shA, float(0))));
   // normals turn with them (one combined rotation is close enough)
@@ -134,7 +135,7 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
       const a = r() * reach * .22, b = reach * (.79 + .21 * r());
       const ang = r() * Math.PI * 2, gr = 6 + 8 * r();
       const child = post==='road' && r() < 0.12, robe = !child&&post!=='smith'&&post!=='miller'&&r() < robeShare ? 1 : 0;
-      people.push({ v, path, cum, post,dodge:0,crossed:false, a:post==='span'?0:a, b:post==='span'?total:b, t:post==='span'?r()*total: a + (b - a) * r(), dir: r() < 0.5 ? 1 : -1, speed: child ? 1.5 + 0.4 * r() : 1.0 + 0.45 * r(), pause: 0, idle,
+      people.push({ v, path, cum, post,dodge:0,pace:0,crossed:false, a:post==='span'?0:a, b:post==='span'?total:b, t:post==='span'?r()*total: a + (b - a) * r(), dir: r() < 0.5 ? 1 : -1, speed: child ? 1.5 + 0.4 * r() : 1.0 + 0.45 * r(), pause: 0, idle,
         s: v.site.s + (post==='smith'?9.976:!k?5:Math.cos(ang) * gr), z: v.site.z + (post==='smith'||!k?-4:Math.sin(ang) * gr), f: ang + Math.PI + (r() - 0.5), phase: r() * 6, home: !k?1:r(), seed: r(),
         robe, slotIdx: counts[robe]++, scale: post==='smith'?1:child ? 0.62 + 0.1 * r() : 0.93 + 0.13 * r() });
       const w=people.at(-1)!;
@@ -172,6 +173,16 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
     const [ax, az] = w.path[i - 1], [bx, bz] = w.path[i];
     return [ax + (bx - ax) * t, az + (bz - az) * t, Math.atan2(bz - az, bx - ax)];
   };
+  function footHeight(w:Walker){
+    if(w.post==='span')return 272.15;
+    if(w.post==='miller'&&Math.abs(w.z)<53)return 22.1;
+    const h=groundAt(w.s,w.z);
+    if(w.house){
+      const [x,z]=roomLocal(w.house,w.s,w.z);
+      return Math.max(h,roomFloor(w.house,x,z,w.house.floor),masonry.support(w.s,w.z,w.house.floor));
+    }
+    return w.v.index===0?Math.max(h,masonry.support(w.s,w.z,h+.22)):h;
+  }
   return {
     visitor:null as null|{s:number;z:number;h:number},
     people,working:false,
@@ -190,26 +201,43 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
           // Finish the approach, then continue to the east store on foot.
           w.path.push([4499,54],[4499,80]);w.cum.push(141,167);w.b=167;w.a=0;w.crossed=true;w.dir=1;w.pause=0;
         }
-        const v=this.visitor,close=v&&Math.abs(v.h-w.v.site.h)<40?Math.hypot(v.s-w.s,v.z-w.z):Infinity;
+        const v=this.visitor,close=v?Math.hypot(v.s-w.s,v.z-w.z):Infinity;
         if(w.post==='smith'){
           w.f=Math.PI;
           moving=-1.112-.82*workday(time).raise;
         }else if (!w.idle) {
-          if (w.pause > 0) w.pause -= dt;
-          else {
-            w.t += w.dir * w.speed * dt; moving = 1;
-            if (w.t > w.b || w.t < w.a) { w.t = Math.max(w.a, Math.min(w.b, w.t)); w.dir *= -1; w.pause = .55 + 2.35 * Math.random(); }
-            w.phase += dt * w.speed * Math.PI * 2 / (1.3 * w.scale);
+          // Yield on the same level before meeting at a door. Walkers use
+          // the aisle normal, never the rotating shoulder, to step aside.
+          const [px,pz,angle]=at(w,w.t),cx=Math.cos(angle),sz=Math.sin(angle);
+          const ahead=v&&close<3.4?((v.s-px)*cx+(v.z-pz)*sz)*w.dir:Infinity;
+          const across=v?(v.s-px)*sz-(v.z-pz)*cx:0;
+          const near=v&&ahead>-.85&&ahead<3.1&&Math.abs(footHeight(w)-v.h)<2;
+          const gap=w.house?Math.min(w.house.room!.fit!.door-.24,.79):1.14;
+          const yieldTo=near?(across>0?-gap:gap):w.house?.06:w.dir*.59;
+          w.dodge+=Math.min(dt*2.9,Math.max(-dt*2.9,yieldTo-w.dodge));
+          const wait=near&&ahead>0&&ahead<1.12&&Math.abs(across-w.dodge)<.59;
+          if(w.pause>0)w.pause-=dt;
+          const braking=Math.min(1,Math.max(0,(w.dir>0?w.b-w.t:w.t-w.a)/.46));
+          const pace=w.pause>0||wait?0:Math.sqrt(braking);
+          w.pace+=(pace-w.pace)*(1-Math.exp(-dt*(pace<w.pace?17:8)));
+          if(w.pause<=0){
+            const step=w.dir*w.speed*dt*w.pace;
+            w.t=Math.max(w.a,Math.min(w.b,w.t+step));
+            if((w.dir>0?w.b-w.t:w.t-w.a)<.005){w.dir*=-1;w.pause=.55+2.35*Math.random();}
           }
-          const [s, z, a] = at(w, w.t);
-          w.dodge+=((close<2.7?.84:0)-w.dodge)*(1-Math.exp(-dt*6));
-          const target = a + (w.dir < 0 ? Math.PI : 0);
-          const df = ((target - w.f) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
-          w.f += df * Math.min(1, dt * 6);
-          const side=w.house?.08+Math.min(.24,w.dodge):.59+Math.min(w.dodge,w.post==='road'?.53:.64);
-          w.s=s+Math.sin(w.f)*side;w.z=z-Math.cos(w.f)*side;
+          moving=w.pace;
+          w.phase+=dt*w.speed*moving*Math.PI*2/(1.3*w.scale);
+          const [s,z,a]=at(w,w.t);
+          const target=a+(w.dir<0?Math.PI:0);
+          const df=Math.atan2(Math.sin(target-w.f),Math.cos(target-w.f));
+          w.f+=df*(1-Math.exp(-dt*6));
+          w.s=s+Math.sin(a)*w.dodge;w.z=z-Math.cos(a)*w.dodge;
+          if(w.house){
+            const q=w.house,[x,t]=roomLocal(q,w.s,w.z),[u,j]=pushRoom(q,x,t,.23,0,1.74);
+            if(x!==u||t!==j)[w.s,w.z]=localToStrip(q.s,q.z,q.heading,u,j);
+          }
         } else if (Math.random() < dt * 0.05) w.f += (Math.random() - 0.5) * 1.5;
-        if(w.idle||w.pause>0)w.phase+=dt*2.2;
+        if(w.idle||moving<.05)w.phase+=dt*2.2;
         if(v&&close<4&&close>.05&&w.idle&&w.post!=='smith'){
           const angle=Math.atan2(v.z-w.z,v.s-w.s)-w.f;
           w.f+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*5));
@@ -219,12 +247,7 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
         const role=distance>46?2+w.robe:w.post==='smith'?4:w.post==='miller'?5:
           w.post==='host'?[6,1,8,7,7,1,8,0][w.v.index]:w.robe?(w.seed<.48?6:1):w.scale<.85?0:w.seed<.33?7:w.seed<.58?8:0;
         const M=meshes[role],pa=M.pa,pb=M.pb,o=n[role]++*4;
-        let h=w.post==='span'?272.15:w.post==='miller'&&Math.abs(w.z)<53?22.1:groundAt(w.s,w.z);
-        if(w.house){
-          const [x,z]=roomLocal(w.house,w.s,w.z);
-          h=Math.max(h,roomFloor(w.house,x,z,w.house.floor),masonry.support(w.s,w.z,w.house.floor));
-        }else if(w.v.index===0)h=Math.max(h,masonry.support(w.s,w.z,h+.22));
-        pa[o]=w.s;pa[o+1]=w.z;pa[o+2]=h;pa[o+3]=w.f;
+        pa[o]=w.s;pa[o+1]=w.z;pa[o+2]=footHeight(w);pa[o+3]=w.f;
         pb[o] = w.phase; pb[o + 1] = moving; pb[o + 2] = w.seed; pb[o + 3] = w.scale;
       }
       meshes.forEach((M,k)=>{

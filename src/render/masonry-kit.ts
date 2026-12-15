@@ -13,6 +13,7 @@ export class Builder {
   // bounds in bent world space: opposite-shore silhouettes still cast shadows.
   ranges:{key:number;start:number;end:number}[]=[];
   room?:House;
+  plans=new Map<House,number>();
   // Only a small fraction of the vertices belong to rooms. Pack signed
   // local space after building so the exterior kit keeps its normal UVs.
   inside:number[]=[];
@@ -30,7 +31,13 @@ export class Builder {
     const th = s / R, r = R - Y, ct = Math.cos(th), st = Math.sin(th);
     if(this.room){
       const q=this.room,plan=q.room!;
-      this.inside.push(this.pos.length/3,X*10/(6*q.w),(Y-q.floor)/4,Z*8/(6*q.d),plan.domestic?plan.plan!/8:-1);
+      // Four small plans share a floor-shade layer. Negative seeds are
+      // reserved for this lookup; no outside wall uses a negative seed.
+      if(plan.fit){
+        if(!this.plans.has(q))this.plans.set(q,this.plans.size);
+        seed=-1-this.plans.get(q)!;
+      }
+      this.inside.push(this.pos.length/3,X*10/(6*q.w),Math.max(-1,(Y-q.floor)/4),Z*8/(6*q.d),plan.fit?(plan.fit.stove?-.5:-.25):plan.domestic?plan.plan!/8:-1);
     }
     this.pos.push(r * st, -r * ct, z);
     const sf = Math.sin(this.f), cf = Math.cos(this.f);

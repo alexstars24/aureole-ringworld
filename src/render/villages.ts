@@ -559,20 +559,29 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   const pool = lampAtP(positionWorld, wallness).mul(night);
   // A little floor plan per type of room. Occlusion comes from the same
   // footprints used for walking, not from a decal in front of the camera.
-  const shade=floorShade(villages.flatMap(v=>v.houses.filter(h=>h.room&&!h.room.fit&&(v.index===0||h.room.domestic))));
+  const shade=floorShade(villages.flatMap(v=>v.houses.filter(h=>h.room&&!h.room.fit&&(v.index===0||h.room.domestic))),[...B.plans.keys()]);
   const local=attribute('indoor','vec4'), indoor=step(.05,abs(local.w));
   const home=local.w.greaterThan(0), q=local.xyz.mul(vec3(6,4,6));
-  const footprint=texture(shade,q.xz.div(vec2(10,8)).add(.5)).depth(round(max(local.w,0).mul(8)).toInt()).level(float(0)).r;
+  const lot=local.w.lessThan(-.1).and(local.w.greaterThan(-.75));
+  const tile=round(seed.negate().sub(1)).max(0),uvRoom=q.xz.div(vec2(10,8)).add(.5);
+  const quadrant=vec2(tile.mod(2),floor(tile.div(2)).mod(2));
+  const floorUV=select(lot,uvRoom.clamp(.012,.988).add(quadrant).mul(.5),uvRoom);
+  const floorLayer=select(lot,floor(tile.div(4)).add(9),round(max(local.w,0).mul(8)));
+  const footprint=texture(shade,floorUV).depth(floorLayer.toInt()).level(float(0)).r;
   const contact=mix(float(1),footprint,float(1).sub(smoothstep(.02,.57,q.y)));
   const reveal=abs(q.x).sub(4.81).abs().min(abs(q.z).sub(3.8).abs());
   const coving=smoothstep(.0,.63,reveal).mul(.24).add(.76).mul(smoothstep(0,.46,q.y).mul(.17).add(.83));
   const hearth=q.sub(vec3(-3.51,.63,-2.64)), oil=q.sub(vec3(.96,1.17,-3.24));
+  const stove=q.sub(vec3(-2.75,.54,-3.33));
+  const fire=select(local.w.lessThan(-.38),float(.83).div(dot(stove,stove).mul(1.4).add(.64)),float(0));
+  const wick=q.sub(vec3(0,1.65,-3.45));
+  const lamplight=float(.48).div(dot(wick,wick).add(.54));
   const lamp=select(home,float(1.14).div(dot(hearth,hearth).mul(1.82).add(.74)),
     float(.24).div(length(vec3(abs(q.x).sub(3.34),q.y.sub(2.56),q.z.add(.11))).add(.31)));
   const table=float(.26).div(dot(oil,oil).mul(2.68).add(.44));
   const window=vec3(abs(q.x).sub(4.87),q.y.sub(1.77),q.z.add(.28));
   const skylight=vec3(.42,.62,.88).mul(float(.89).div(dot(window,window).add(1.46))).mul(day);
-  const illumination=warm.mul(lamp.add(table).mul(night.mul(.36).add(.69))).add(skylight);
+  const illumination=warm.mul(select(lot,fire.add(lamplight),lamp.add(table)).mul(night.mul(.36).add(.69))).add(skylight);
   const sheltered=amb.mul(.72).add(alb.mul(pool.min(.27))).add(alb.mul(illumination)).mul(contact).mul(coving);
   const litSurface=mix(amb.add(alb.mul(pool)),sheltered,indoor);
   const lamps = litSurface.add(glow.mul(night).mul(smoothstep(0.0, 1.0, night).mul(0.9).add(0.1)));
@@ -656,8 +665,23 @@ function lampMaps(villages: Village[], lightsOf: Light[][], groundAt: (s: number
   return { lampAt, lampAtP };
 }
 
-function floorShade(rooms:House[]){
-  const W=120,H=96,bytes=new Uint8Array(W*H*9);
+function floorShade(rooms:House[],lots:House[]){
+  const W=120,H=96,layers=9+Math.ceil(lots.length/4),bytes=new Uint8Array(W*H*layers).fill(255);
+  // Rasterise only the small penumbra around each actual item of furniture.
+  // Long halls cost the same texture space as cottages, not a 60 m lightmap.
+  lots.forEach((q,id)=>{
+    const w=W/2,h=H/2,base=(9+Math.floor(id/4))*W*H+(id%2)*w+((id>>1)%2)*h*W;
+    for(const [l,r,y,top,s,t] of [...q.room!.furniture,...q.room!.walls]){
+      if(y>.1)continue;
+      const from=Math.max(0,Math.floor(w*(.5+(l-1)/q.w))),to=Math.min(w,Math.ceil(w*(.5+(r+1)/q.w)));
+      const first=Math.max(0,Math.floor(h*(.5+(s-1)/q.d))),last=Math.min(h,Math.ceil(h*(.5+(t+1)/q.d)));
+      for(let v=first;v<last;v++)for(let u=from;u<to;u++){
+        const x=((u+.5)/w-.5)*q.w,z=((v+.5)/h-.5)*q.d;
+        const dist=Math.hypot(Math.max(0,l-x,x-r),Math.max(0,s-z,z-t)),i=base+v*W+u;
+        bytes[i]=Math.max(74,bytes[i]*(1-.56*Math.exp(-dist*4.1/Math.min(1,top+.4))));
+      }
+    }
+  });
   for(const h of rooms){
     const plan=h.room!,boxes=[...plan.furniture,...plan.walls],layer=(plan.plan??0)*W*H;
     for(let j=0;j<H;j++)for(let i=0;i<W;i++){
@@ -671,7 +695,7 @@ function floorShade(rooms:House[]){
       bytes[layer+j*W+i]=Math.round(255*Math.max(.29,occlusion));
     }
   }
-  const t=new THREE.DataArrayTexture(bytes,W,H,9);
+  const t=new THREE.DataArrayTexture(bytes,W,H,layers);
   t.format=THREE.RedFormat;t.magFilter=t.minFilter=THREE.LinearFilter;t.needsUpdate=true;
   return t;
 }

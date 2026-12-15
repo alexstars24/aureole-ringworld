@@ -57,37 +57,55 @@ export function createBoats(scene:T.Scene,water:(s:number,z:number)=>number){
       for(const z of [-1.55,1.54])box(k*.38,.247,z,.41,.35,.6,oak);
       for(const z of [-1.66,-1.42,1.42,1.66])box(k*.38,.266,z,.44,.36,.036,edge);
     }
-    batch(hull);
-    // Re-pose the same cast mesh: bend the thighs at the seat and hang the
-    // shins below the knees. Hands reach forward towards the oar grips.
-    const resident=blockResident(0,2),g=new T.BufferGeometry();
-    const {position:p,limb,slot,pigment}=resident.attributes;
-    const palette=[colour,0x453831,0xd69a72,0x422d25,0x4b3429,0xebe0bf,0,0xe1b345,0,0xd6b06c];
-    const rgb=new Float32Array(3*p.count);
+    // Use the street cast's rigid panels, split at authored joints, not at
+    // an arbitrary vertex height. Seat the legs on the thwart and pivot the
+    // rest of the rower about the hips, not about the hull's waterline.
+    const resident=blockResident(0,2);
+    const {position:p,limb,slot,pigment,hinge}=resident.attributes;
+    const palette=[colour,0x453831,0xd69a72,0x422d25,0x4b3429,0xebe0bf,0,0xe1b345,0,0xd6b06c].map(c=>new T.Color(c));
+    const joints=Array.from({length:6},()=>({pos:[] as number[],rgb:[] as number[],index:[] as number[]}));
+    const indices=new Uint32Array(p.count),bone=new Uint8Array(p.count);
     for(let i=0;i<p.count;i++){
-      const joint=limb.getX(i),x=p.getX(i),y=p.getY(i),z=p.getZ(i),leg=joint===1||joint===2;
-      const shin=leg&&y<=.475;
-      const h=leg?(shin?y-.42:.535+z):y-.35;
-      const d=leg?(shin?-.29-z:y-.695):joint>2?-.13-(1.34-y)*.39-z:.18-z;
-      p.setXYZ(i,x,h,d);
-      const id=slot.getX(i);
-      if(id===13)rgb.set([pigment.getX(i),pigment.getY(i),pigment.getZ(i)],i*3);
-      else new T.Color(palette[id]??sole).toArray(rgb,i*3);
+      const joint=limb.getX(i),lower=hinge.getX(i),x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+      const id=bone[i]=joint<3?+!!joint:2+(joint-3)*2+lower;
+      const {pos,rgb}=joints[id];indices[i]=pos.length/3;
+      if(id===0)pos.push(x,y-.86,-z);
+      else if(id===1)pos.push(x,lower?y+.052:.52+z,lower?-.205-z:y-.68);
+      else pos.push(x-(joint===3?-.237:.237),y-(lower?1.11:1.345),-z);
+      const color=slot.getX(i);
+      if(color===13)rgb.push(pigment.getX(i),pigment.getY(i),pigment.getZ(i));
+      else palette[color].toArray(rgb,rgb.length);
     }
-    g.setAttribute('position',p);g.setAttribute('color',new T.BufferAttribute(rgb,3));g.setIndex(resident.index);g.computeVertexNormals();
-    parts.push(g);const rower=batch(hull);resident.dispose();
+    for(const i of resident.index!.array)joints[bone[i]].index.push(indices[i]);
+    resident.dispose();
+    const part=(id:number)=>{
+      const {pos,rgb,index}=joints[id],g=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+      g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+      g.setIndex(index);g.computeVertexNormals();parts.push(g);return batch(hull);
+    };
+    part(1); // batch the stationary legs with the hull
+    const rower=part(0);rower.position.set(0,.53,.18);
+    const arms=[2,4].map(id=>({upper:part(id),fore:part(id+1)}));
     const oars=[-1,1].map(k=>{
       box(k*.64,0,0,2.67,.057,.054,edge);box(k*1.76,0,0,.71,.073,.18,oak);
       box(k*1.96,0,0,.2,.076,.183,colour);box(-k*.54,0,0,.33,.071,.069,sole);
       const oar=batch(hull);oar.position.set(k*.9,.53,-.23);return oar;
     });
     const wake=new T.Mesh(foam,froth);root.add(wake);
-    return {root,hull,oars,rower,wake};
+    return {root,hull,oars,rower,arms,wake};
   }
   const fleet=boatways.map((route,i)=>{
     const craft=skiff([0x24605d,0x9e422b,0x304c6a,0x946325][i%4]);
     scene.add(craft.root);return {...craft,route,s:0,z:0,h:0,yaw:0};
   });
+  // Solve each elbow in the boat frame. The bend pole points outwards
+  // and aft of the shoulder. Each palm follows the actual moving handle.
+  const down=new T.Vector3(0,-1,0),axis=new T.Vector3(),pole=new T.Vector3(),palm=new T.Vector3();
+  function link(mesh:T.Mesh,to:T.Vector3,rest:number){
+    axis.subVectors(to,mesh.position);mesh.scale.y=axis.length()/rest;
+    mesh.quaternion.setFromUnitVectors(down,axis.normalize());
+  }
   return {fleet,update(eye:T.Vector3,time:number){
     for(const craft of fleet){
       const {route,root,hull,oars,rower}=craft,{s,z,yaw}=course(route,time),h=water(s,z);
@@ -98,9 +116,16 @@ export function createBoats(scene:T.Scene,water:(s:number,z:number)=>number){
       root.rotation.z=s/R;hull.rotation.set(.016*Math.sin(stroke),Math.PI/2-yaw,.027*Math.sin(stroke*.73),'YXZ');
       craft.wake.rotation.y=Math.PI/2-yaw;
       craft.wake.scale.x=1+.051*Math.sin(stroke);
-      hull.position.y=.018*Math.sin(stroke*1.6);rower.rotation.x=.09*Math.sin(stroke);
+      hull.position.y=.018*Math.sin(stroke*1.6);rower.rotation.x=.26*Math.sin(stroke)-.105;
       for(const [i,oar] of oars.entries()){
         const k=i*2-1;oar.rotation.set(0,k*.45*Math.sin(stroke),-k*(.217+.142*Math.cos(stroke)),'YXZ');
+        const {upper,fore}=craft.arms[i],shoulder=upper.position;
+        shoulder.set(k*.237,.485,0).applyQuaternion(rower.quaternion).add(rower.position);
+        palm.set(-k*.54,0,0).applyQuaternion(oar.quaternion).add(oar.position);
+        const half=axis.subVectors(palm,shoulder).length()*.5;axis.normalize();
+        pole.set(k*.75,-1,.82);pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+        fore.position.lerpVectors(shoulder,palm,.5).addScaledVector(pole,Math.sqrt(Math.max(0,.326**2-half*half)));
+        link(upper,fore.position,.235);link(fore,palm,.312);
       }
     }
   }};

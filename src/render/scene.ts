@@ -1,3 +1,4 @@
+import { rainShadow } from '../ring/rain-shadow.ts';
 // Scene for milestone A: terrain (quadtree LOD in strip space, bent onto the cylinder on
 // the GPU), water, rim walls, the sky with Erebus, the ring's air, sun and shadows.
 import * as THREE from 'three/webgpu';
@@ -106,17 +107,18 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   };
   const hTex = tex(world.height, NX, NZ, THREE.RedFormat, THREE.FloatType);
   const wTex = tex(world.water, NX, NZ, THREE.RedFormat, THREE.FloatType);
-  const fTex = tex(world.flow, NX, NZ, THREE.RedFormat, THREE.UnsignedByteType);
+
   // the shore: distance to the waterline and the level of the nearest water (src/ring/shore.ts)
   const shore = shoreField(world.height, world.water, NX, NZ, DX), shoreData = new Float32Array(NX * NZ * 2);
   for (let i = 0; i < NX * NZ; i++) { shoreData[i * 2] = shore.dist[i]; shoreData[i * 2 + 1] = shore.level[i]; }
   const sTex = tex(shoreData, NX, NZ, THREE.RGFormat, THREE.FloatType);
   // region character, with the same meandering borders the bake used
-  const RW = 1024, RH = 32, reg = new Uint8Array(RW * RH * 4);
+  const RW = 1024, RH = 128, reg = new Uint8Array(RW * RH * 4);
   for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
     const s = (x + 0.5) / RW * CIRC, z = -HW + (y + 0.5) / RH * 2 * HW;
     const r = regionAt(s + 420 * fbm(s, z, 24, 3, 7)), o = (y * RW + x) * 4;
-    reg[o] = r.arid * 255; reg[o + 1] = r.cold * 255; reg[o + 2] = r.terrace * 255; reg[o + 3] = r.basins * 255;
+    const dry=rainShadow(s,z);
+    reg[o] = (r.arid+(1-r.arid)*dry)*255; reg[o + 1] = r.cold*(1-dry)*255; reg[o + 2] = Math.max(r.terrace,dry)*255; reg[o + 3] = r.basins * 255;
   }
   const rTex = tex(reg, RW, RH, THREE.RGBAFormat, THREE.UnsignedByteType);
   const [{color:gC,normal:gN,means:gMean},surfaces]=await Promise.all([loadGround(),loadSurfaces()]);
@@ -175,7 +177,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const gzv = (sampleField(world.height, s, z + DX) - sampleField(world.height, s, z - DX)) / (2 * DX);
     const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const vm = villageMaskAt(villages, s, z), flat = vm ? 1 - Math.max(vm[0], vm[1], vm[3]) / 255 * 0.85 : 1;
-    return (0.35 + 1.25 * ss(0.25, 0.8, Math.hypot(gxv, gzv))) * ss(0.5, 3.0, h - w) * n * flat;
+    const built=sampleField(growth,s,z,2,1)/255;
+    return (0.35 + 1.25 * ss(0.25, 0.8, Math.hypot(gxv, gzv))) * ss(0.5, 3.0, h - w) * n * flat * (1-ss(.08,.56,built));
   };
   noiseTex.wrapT = THREE.RepeatWrapping;
 
@@ -293,6 +296,23 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // the houses first: their lamps and windows make the night light the other materials read
   const masonry = new Masonry();
   const vill = createVillages(scene, villages, { stone:surfaces.stone, shadowFn, uSun, uSunE, layer: MID_CASTER }, (ts, tz) => sampleField(world.height, ts, tz), B => kingdom(B,(x,z)=>sampleField(world.height,x,z),world.places,masonry));
+  // The grass compute pass needs drainage and ground occupancy together.
+  // Cover the actual rotated floor slabs, including remote keeps and mills
+  // outside the ordinary village masks. Do not clear grass under high bridges.
+  const growth=new Uint8Array(NX*NZ*2);
+  for(let i=0;i<world.flow.length;i++)growth[i*2]=world.flow[i];
+  for(const q of villages.flatMap(v=>v.houses).concat(masonry.rooms)){
+    const radius=Math.hypot(q.w,q.d)/2+DX*1.5,c=Math.cos(q.heading),v=Math.sin(q.heading);
+    for(let j=Math.floor((q.z-radius+HW)/DX);j<=(q.z+radius+HW)/DX;j++){
+      for(let i=Math.floor((q.s-radius)/DX);i<=(q.s+radius)/DX;i++){
+        if(j<0||j>=NZ)continue;
+        const x=(i+.5)*DX-q.s,z=(j+.5)*DX-HW-q.z,t=j*NX+(i+NX)%NX;
+        if(Math.abs(x*v-z*c)>q.w/2+DX||Math.abs(x*c+z*v)>q.d/2+DX)continue;
+        if(q.floor-world.height[t]<5)growth[t*2+1]=255;
+      }
+    }
+  }
+  const fTex=tex(growth,NX,NZ,THREE.RGFormat,THREE.UnsignedByteType);
   LAMPS.atP = vill.lampAtP; LAMPS.uSun = uSun;
   const frame = (s: any) => { const th = s.div(R); return { t: vec3(cos(th), sin(th), 0), up: vec3(sin(th).negate(), cos(th), 0) }; };
   const works = millWorks(scene,masonry);
@@ -366,8 +386,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const gr = texture(gradTex, stripUV(q.x, q.y)).level(float(0));
     const wl = texture(wTex, stripUV(q.x, q.y)).level(float(0)).r;
     const vm = villageAt(q.x, q.y, true).m;   // lanes, yards and house plots stay smooth
+    const built=texture(fTex,stripUV(q.x,q.y)).level(float(0)).g;
     return mix(float(0.35), float(1.6), smoothstep(0.25, 0.8, length(vec2(gr.r, gr.g)))).mul(smoothstep(0.5, 3.0, hBase.sub(wl)))
-      .mul(float(1).sub(max(max(vm.r, vm.g), vm.a).mul(0.85)));
+      .mul(float(1).sub(max(max(vm.r, vm.g), vm.a).mul(0.85))).mul(float(1).sub(smoothstep(.08,.56,built)));
   };
   const hBaseV = texture(hTex, stripUV(sV, zV)).level(float(0)).r;
   const ampV = detailAmp(vec2(sV, zV), hBaseV).mul(smoothstep(3.0, 1.5, tile.z.div(GRID)));
@@ -431,7 +452,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // Wind strips the exposed brows. Snow persists in the grooves below
     // them and on the side facing away from the off-axis solar aperture.
     const catchment=pk.b.sub(.5).mul(-1.45).add(gz.div(slope.max(1)).mul(.25));
-    const snowLine=float(425).sub(cold.mul(122)).add(n1.mul(55)).add(n2.mul(26)).sub(catchment.mul(74));
+    const snowLine=float(425).add(smoothstep(.48,.95,arid).mul(320)).sub(cold.mul(122)).add(n1.mul(55)).add(n2.mul(26)).sub(catchment.mul(74));
     const snowW=smoothstep(snowLine,snowLine.add(87),h).mul(float(1).sub(smoothstep(.49,1.68,slope.sub(catchment).add(n2.mul(.41)))));
     const SH = shoreAt(s, z, h, slope, wet);
     const shoreW = SH.beach;
@@ -493,7 +514,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
           const gravel = vec3(0.36, 0.19, 0.11).mul(detailG(col1(L.gravel, rot(pN).add(0.21), vec4(rot(dq.xy), rot(dq.zw)), 3.2), 1.0));
           const sand = vec3(0.46, 0.29, 0.17).mul(detailG(col1(L.sand, pN.add(0.53), dq, 3.6), 0.8));
           const crust = vec3(0.44, 0.30, 0.20).mul(detailG(col1(L.dry, pN, dq, 4.0), 0.9));
-          const g0 = mix(mix(gravel, sand, CW.drift), crust, CW.crust).mul(CW.tone);
+          const lee=smoothstep(.62,.98,arid).mul(float(1).sub(smoothstep(.25,.64,slope)));
+          const drift=max(CW.drift,lee.mul(.95));
+          const comb=sin(s.mul(19).add(z.mul(12)).add(n2.mul(5))).mul(.045).mul(float(1).sub(smoothstep(2,10,dist)));
+          const windblown=sand.mul(vec3(1.28,1.16,1.04)).mul(comb.add(1));
+          const g0 = mix(mix(gravel, windblown, drift), crust, CW.crust).mul(CW.tone);
           dryAlb.assign(mix(dryAlb, g0, terr));
         });
         alb.assign(mix(alb, dryAlb, dryW));
@@ -531,7 +556,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         const face=seam.mul(crags).add(n1.mul(.24)).add(n2.mul(.17)).add(1).max(.25);
         const oxide=smoothstep(-.48,.53,n1.add(n2.mul(.43)).add(terr).add(seam.mul(.34)));
         const pale=mix(vec3(.092,.107,.12),vec3(.228,.191,.141),oxide);
-        const mineral=mix(pale,vec3(.34,.17,.09).mul(band),arid.sub(.3).mul(1.4).clamp(0,1));
+        const mineral=mix(pale,vec3(.41,.139,.058).mul(band),arid.sub(.3).mul(1.4).clamp(0,1));
         const scree=detailG(raw,1.12).max(vec3(.14));
         alb.assign(mix(alb,mineral.mul(scree).mul(face),rockW));
       });
@@ -646,7 +671,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const gzG = texture(hTex, stripUV(gS, gZ.add(e2))).level(float(0)).r.sub(texture(hTex, stripUV(gS, gZ.sub(e2))).level(float(0)).r).div(2 * e2);
     const slopeG = length(vec2(gxG, gzG));
     const rgG = texture(rTex, stripUV(gS, gZ)).level(float(0));
-    const flowG = texture(fTex, stripUV(gS, gZ)).level(float(0)).r.mul(255 / 12);
+    const cover=texture(fTex,stripUV(gS,gZ)).level(float(0));
+    const flowG=cover.r.mul(255/12);
     const nG = mx_noise_float(vec2(gS, gZ).mul(0.05)), nG2 = mx_noise_float(vec2(gS, gZ).mul(0.4));
     const SHg = shoreAt(gS, gZ, hG, slopeG, smoothstep(4.0, 11.0, flowG));
     // the same rules as the ground materials: no grass on rock, sand, snow, water or bare dry ground
@@ -664,7 +690,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const rowsG = cropRows(vec2(gS, gZ), VGg.code, VGg.vi);
     const wheat = inField.and(gType.equal(1)), greens = inField.and(gType.equal(2));
     dens = select(inField, select(wheat, smoothstep(0.25, 0.55, rowsG), select(greens, smoothstep(0.45, 0.75, rowsG).mul(0.9), float(0))).mul(step(wG, hG.sub(0.2))), dens);
-    dens = dens.mul(float(1).sub(VGg.m.r)).mul(float(1).sub(VGg.m.a)).mul(float(1).sub(VGg.m.g.mul(0.3)));
+    dens = dens.mul(step(cover.g,.12)).mul(smoothstep(.8,2.6,float(HW).sub(abs(gZ)))).mul(float(1).sub(VGg.m.r)).mul(float(1).sub(VGg.m.a)).mul(float(1).sub(VGg.m.g.mul(0.3)));
     // The three isolated works stand outside the town planting masks.
     const clear=(s:number,z:number,w:number,l:number)=>step(1,max(abs(gS.sub(s)).div(w),abs(gZ.sub(z)).div(l)));
     dens=dens.mul(clear(1690,-1170,7.6,30)).mul(clear(11418,-467,10,20)).mul(clear(13500,-372,8,61));
@@ -1184,6 +1210,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     scene.add(cap);
   }
 
+  const updateSeal=rimSeal(scene,world);
+
   // ---- trees ----
   // ---- native plants (flora.ts): bellcaps first, so trees keep clear of their stems ----
   const bellcaps = createBellcaps(scene, world, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && !reserved(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uTime, layer: MID_CASTER });
@@ -1340,6 +1368,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const th=Math.atan2(camW.x,-camW.y),sCam=((th*R)%CIRC+CIRC)%CIRC;
       uGrassCell.value.set(Math.round(sCam/GSP),Math.round(camW.z/GSP));uCamS.value.set(sCam,camW.z);
       const dt=lastT<0?0:time-lastT;
+      updateSeal(camW,camera.fov);
       boats.update(camW,time);vill.roomsNear(camW);works(sCam,time);trees.update(sCam,camW.z);rocks.update(sCam,camW.z);
       trees.trim(eyeFrustum);rocks.trim(eyeFrustum);bellcaps.update(sCam,camW.z);
       const el=-L[0]*Math.sin(th)+L[1]*Math.cos(th);
@@ -1373,3 +1402,40 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   return rs;
 }
 
+
+function rimSeal(scene:THREE.Scene,world:WorldData){
+  // A flanged seal at walking height makes the glass boundary legible
+  // against space. Match the baked texel centres all the way around the seam.
+  // Bound each section separately so an eye on the road need not draw it all.
+  const sections:THREE.Mesh[]=[];
+  const seal=new THREE.MeshStandardNodeMaterial({side:THREE.DoubleSide,roughness:.54,metalness:.36,vertexColors:true});
+  seal.emissiveNode=attribute('color','vec3').mul(.23);
+  for(const sign of [-1,1])for(let start=0;start<NX;start+=125){
+    const pos:number[]=[],tint:number[]=[],index:number[]=[];
+    const strip=[[.15,-5],[1.45,.29],[1.45,.49],[1.3,.54],[1.3,.88],[1.52,.92],[1.52,1.05],[0,1.05]];
+    const row=sign>0?NZ-1:0;
+    for(let j=start;j<Math.min(start+125,NX);j++)for(let i=1;i<strip.length;i++){
+      const bronze=i===3||i===6,light=i===4&&j%15===0;
+      const color=light?[.96,.49,.11]:bronze?[.51,.295,.12]:j%6?[.109,.161,.163]:[.07,.098,.12];
+      const a=pos.length/3;
+      for(const v of [j,j+1])for(const k of [i-1,i]){
+        const [inset,y]=strip[k],angle=(v+.5)*DX/R,h=world.height[row*NX+v%NX]+y;
+        pos.push((R-h)*Math.sin(angle),-(R-h)*Math.cos(angle),sign*(HW-inset));tint.push(...color);
+      }
+      index.push(a,a+1,a+2,a+2,a+1,a+3);
+    }
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));g.setIndex(index);g.computeVertexNormals();
+    g.computeBoundingSphere();
+    const trim=new THREE.Mesh(g,seal);trim.name='Rim seal';scene.add(trim);sections.push(trim);
+  }
+  // Subpixel trim on the far side is hidden. Use world bounds, including
+  // the curvature, and let a field glass resolve the metal further away.
+  return (eye:THREE.Vector3,fov:number)=>{
+    const reach=630/Math.tan(fov*Math.PI/360);
+    for(const trim of sections){
+      const {center,radius}=trim.geometry.boundingSphere!;
+      trim.visible=center.distanceToSquared(eye)<(reach+radius)**2;
+    }
+  };
+}

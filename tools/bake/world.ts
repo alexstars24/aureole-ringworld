@@ -2,9 +2,10 @@
 // Keep all flat water bodies exactly level. Reserve reliable walking grades for the
 // public road and level living space without chopping the mountain into disks.
 import fs from 'node:fs';
-import { escarpments, terraces } from './relief.ts';
+import { escarpments, terraces, badlands, sealMargins } from './relief.ts';
 import zlib from 'node:zlib';
 import { NX,NZ,DX,HW,CIRC,H_MIN,H_SCALE } from '../../src/ring/const.ts';
+import { rainShadow } from '../../src/ring/rain-shadow.ts';
 import { regionAt } from '../../src/ring/regions.ts';
 import { seats as SITES, valley, offset } from '../../src/ring/country.ts';
 import { ss, fbm, ridged } from '../../src/ring/noise.ts';
@@ -106,6 +107,7 @@ for(let x=0;x<NX;x++) {
   roads[x]=Math.max(v.level+3,H[idx(x,Math.round((v.road+HW)/DX-.5))]);
 }
 escarpments(H,rivers);
+badlands(H,rivers);
 // Even out the road bed in longitude. Use the same profile on both sides of the seam.
 const grade=roads.slice();
 for(let x=0;x<NX;x++) {
@@ -151,6 +153,23 @@ for(let x=0;x<NX;x++) {
     // Keep the high river inside the headrace. It formerly filled the
     // walking cut with two vertical strips of water beyond the spillways.
     if(s>=16346 && s<16352 && Math.abs(z)>63 && Math.abs(z)<132)h=Math.max(h,200.74);
+    // Cut the headland keeps and the mill into their banks, not into
+    // adjacent lots. The wheel stays in open water beyond the mill sill.
+    if(s>1300&&s<1700&&z< -570){
+      const dist=Math.max(Math.abs(Math.abs(s-1500)-136)-12,Math.abs(z+616)-21);
+      h=mix(h,s<1500?27:31,1-ss(1,10,dist));
+    }
+    if(Math.abs(s-4467)<18&&z< -24)h=mix(h,20.14,(1-ss(9,18,Math.abs(s-4467)))*(1-ss(9,16,Math.abs(z+34))));
+    if(Math.abs(s-16378)<18&&Math.abs(z+167)<46){
+      const dist=Math.max(Math.abs(s-16378)-10,Math.abs(z+167)-32);
+      h=mix(h,180,1-ss(1,8,dist));
+    }
+    // Cut a bench for the seven west galleries so the central spur never
+    // rises through the interior. The upper chamber stands on its own plinth.
+    if(s>12680&&s<12740&&Math.abs(z)<60){
+      const edge=Math.max(Math.abs(s-12711)-17,Math.abs(z)-45);
+      h=Math.min(h,mix(h,239-6*Math.abs(z)/13,1-ss(0,10,edge)));
+    }
     H[i]=h;
     if(h<v.level-.025 && (Math.abs(z-v.centre)<v.width*1.4+16 || (s>12500&&s<12996&&Math.abs(z)<198))) W[i]=v.level;
     if(s>=16352 && s<16368 && Math.abs(z)<235)W[i]=-100;
@@ -182,6 +201,7 @@ for(let x=0;x<NX;x++){
     H[i]=mix(H[i],Math.min(H[i],bank),blend);
   }
 }
+sealMargins(H);
 const pt=(i:number)=>({s:(i%NX+.5)*DX,z:(Math.floor(i/NX)+.5)*DX-HW});
 function peak(a:number,b:number){let j=-1;for(let i=0;i<N;i++)if(i%NX>=a/DX&&i%NX<b/DX&&(j<0||H[i]>H[j])) j=i; return {...pt(j),h:+H[j].toFixed(2)};}
 function course(a:number,b:number) {
@@ -224,6 +244,7 @@ log('wrote src/assets/world.bin', (z.length / 1e6).toFixed(2), 'MB (raw', (raw.l
     const R = regionAt((x + 0.5) * DX);
     let c: number[];
     if (W[i] > H[i]) { water++; const d = Math.min(1, (W[i] - H[i]) / 25); c = [30 - 20 * d, 110 - 60 * d, 140 - 40 * d]; }
+    else if(rainShadow((x+.5)*DX,(y+.5)*DX-HW,rivers[x])>.48)c=Math.hypot(gx,gy)>.75?[174,83,51]:[221,163,95];
     else if (h > 420 + 200 * (1 - R.cold)) c = [235, 238, 242];
     else if (Math.hypot(gx, gy) > 0.9) c = [120, 110, 100];
     else { const t = Math.min(1, h / 400); c = R.arid > 0.6 ? [190 - 30 * t, 110 - 10 * t, 70] : [70 + 90 * t + 60 * R.arid, 110 + 30 * t, 55 + 40 * t]; }
