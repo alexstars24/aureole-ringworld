@@ -102,6 +102,25 @@ try{
  for(const [trade,n] of Object.entries({mill:1,keep:4,council:1,gallery:11,cloister:12}))assert.equal(scan.totals[trade],n,trade);assert.equal(scan.totals.hearth,16);
  console.log('Field rails crossed:',scan.vaulted,'of',scan.fences);assert(scan.fences>0);assert.equal(scan.vaulted,scan.fences);
  if(!process.argv.includes('--doors')){
+   const visits=await p.evaluate(()=>{
+     const {residents,villages,groundAt}=__dbg.RS;
+     const visitor=residents.visitor;residents.visitor=null;
+     const results=villages.map(v=>{
+       const {s,z}=v.site,buyer=residents.people.find(w=>w.v===v&&w.post==='buyer');
+       const stops=new Set();let hits=0;
+       for(let frame=0;frame<600;frame++){
+         residents.update(.1,s,0,z,false,frame*.1);
+         const x=buyer.s,t=buyer.z,h=groundAt(x,t);
+         const [a,b]=__dbg.collideHouses(x,t,.25,h);
+         if(Math.hypot(a-x,b-t)>.001)hits++;
+         if(buyer.pause>.34&&buyer.pace<.02&&Math.cos(buyer.f)*(x-s)>6)stops.add(Math.sign(x-s));
+       }
+       return {hits,ends:stops.size};
+     });
+     residents.visitor=visitor;return results;
+   });
+   console.log('Staged market visits',visits);
+   assert(visits.every(v=>!v.hits&&v.ends===2));
    const routes=boatways.map(route=>{
      const [,,a,r,speed]=route,period=(4*a+2*Math.PI*r)/speed;
      return Array.from({length:720},(_,i)=>course(route,i*period/720));

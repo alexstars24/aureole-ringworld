@@ -30,7 +30,7 @@ export function clearArm(reach:number,clearance:(distance:number)=>number){
     }
     // A narrow post grazing the ray should not cut several metres off in one
     // frame. Ease in over a cone near the eye, tapering to zero at the pivot.
-    const slope=Math.max(1.04,(reach-hi)/Math.min(1.9,hi*.75));
+    const slope=Math.max(.86,(reach-hi)/Math.min(2.3,hi*.88));
     soft=Math.min(soft,hi+gap*slope);
     lo=hi;
   }

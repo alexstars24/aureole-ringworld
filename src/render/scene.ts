@@ -218,7 +218,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const road = float(1).sub(smoothstep(1.35,2.65,abs(z.sub(pathZ))));
     const m = vec4(max(base.r,road),base.gba);
     const code = texture(villCode, uv).depth(ii).level(float(0)).r.mul(255).round().mul(inside);
-    return { m, code, pc: (uPathC as any).element(ii).xyz, rc: (uRoofC as any).element(ii).xyz, vi };
+    return { m, code, pathZ, pc: (uPathC as any).element(ii).xyz, rc: (uRoofC as any).element(ii).xyz, vi };
   };
   const cropRows = (pN: any, code: any, vi: any) => {
     const a = hash(code.mod(64).add(vi.mul(64)).add(0.5)).mul(3.1416);
@@ -461,7 +461,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const lieG = lieOf(pk);
     // bare dry soil where the land is dry and exposed (steep, on ridges), not in random spots
     const dryW = smoothstep(0.5, 0.85, arid.add(vari.mul(0.12)).add(slope.mul(0.3)).add(lieG.ridge.mul(0.05)).sub(lieG.hollow.mul(0.1)).sub(wet.mul(0.5)));
-    const gravelW = max(terr, smoothstep(0.75, 0.95, arid)).mul(smoothstep(0.15, 0.45, slope.add(n2.mul(0.3)))).mul(0.8);
+    // A low dune slope is not exposed gravel. Wind sorts the fine fraction
+    // into the lee; use the same mask for the grains and their relief.
+    const lee=smoothstep(.62,.98,arid).mul(float(1).sub(smoothstep(.36,.68,slope.add(n2.mul(.068)))));
+    const gravelW = max(terr, smoothstep(0.75, 0.95, arid)).mul(smoothstep(0.15, 0.45, slope.add(n2.mul(0.3)))).mul(0.8)
+      .mul(float(1).sub(lee.mul(.94)));
+    const ripplePhase=s.mul(15.1).add(z.mul(10.24)).add(n2.mul(9)).add(n3f.mul(1.9));
+    const ripple=lee.mul(float(1).sub(smoothstep(5,21,dist))).mul(n1.mul(.46).add(.77));
     const nMacro = normalize(vec3(gx.negate(), 1, gz.negate()));
     const sideW = smoothstep(0.19, 0.63, float(1).sub(abs(nMacro.y)));
     const useZH = abs(nMacro.x).greaterThan(abs(nMacro.z));
@@ -474,7 +480,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const crust = smoothstep(0.3, 0.7, wetK.mul(1.3).add(c.mul(0.35)).sub(a.mul(0.2))).mul(smoothstep(0.12, 0.04, sl));
       const varnish = smoothstep(0.2, 1.0, a.mul(-0.7).add(c.mul(0.5)));
       const tone = float(1).add(c.mul(0.12)).add(b.mul(0.08)).sub(varnish.mul(0.28));
-      return { drift: drift.mul(float(1).sub(crust)), crust, tone };
+      return { drift: max(drift.mul(float(1).sub(crust)),lee.mul(.979)), crust, tone };
     };
     const VG = villageAt(s, z);
     const albedo = Fn(() => {
@@ -514,11 +520,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
           const gravel = vec3(0.36, 0.19, 0.11).mul(detailG(col1(L.gravel, rot(pN).add(0.21), vec4(rot(dq.xy), rot(dq.zw)), 3.2), 1.0));
           const sand = vec3(0.46, 0.29, 0.17).mul(detailG(col1(L.sand, pN.add(0.53), dq, 3.6), 0.8));
           const crust = vec3(0.44, 0.30, 0.20).mul(detailG(col1(L.dry, pN, dq, 4.0), 0.9));
-          const lee=smoothstep(.62,.98,arid).mul(float(1).sub(smoothstep(.25,.64,slope)));
-          const drift=max(CW.drift,lee.mul(.95));
-          const comb=sin(s.mul(19).add(z.mul(12)).add(n2.mul(5))).mul(.045).mul(float(1).sub(smoothstep(2,10,dist)));
-          const windblown=sand.mul(vec3(1.28,1.16,1.04)).mul(comb.add(1));
-          const g0 = mix(mix(gravel, windblown, drift), crust, CW.crust).mul(CW.tone);
+          const comb=sin(ripplePhase).mul(.082).add(sin(ripplePhase.mul(2)).mul(.028)).mul(ripple);
+          const windblown=sand.mul(vec3(1.36,1.19,1.05)).mul(comb.add(1));
+          const g0 = mix(mix(gravel, windblown, CW.drift), crust, CW.crust).mul(CW.tone);
           dryAlb.assign(mix(dryAlb, g0, terr));
         });
         alb.assign(mix(alb, dryAlb, dryW));
@@ -586,7 +590,17 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         alb.assign(mix(alb, fa.mul(detail(col1(L.dry, pN, dq, 4.0), 0.8)), VG.m.b));
       });
       If(VG.m.g.add(VG.m.r).add(VG.m.a).greaterThan(ON), () => {
-        const dirt = VG.pc.mul(detail(col1(L.sand, pN, dq, 2.0), 1.3));
+        // Paired wheel runs wander together. Broken turf survives between
+        // them, but not under the town aprons or the roofs.
+        const track=abs(z.sub(VG.pathZ).add(n1.mul(.38)).add(n2.mul(.17)).add(n3f.mul(.035)));
+        const rut=abs(track.sub(.78).add(n2.mul(.046)));
+        const wear=float(1).sub(smoothstep(.075,.236,rut));
+        const verge=float(1).sub(smoothstep(.09,.54,track));
+        const country=float(1).sub(max(VG.m.g,VG.m.a)).mul(float(1).sub(smoothstep(28,107,dist)));
+        const surviving=smoothstep(-.24,.45,n2.add(n3f.mul(.46))).mul(verge).mul(country);
+        const darken=wear.mul(n3f.mul(.094).add(.24)).mul(country);
+        const dirt = mix(VG.pc,vec3(.134,.124,.058),surviving.mul(.78))
+          .mul(detail(col1(L.sand, pN, dq, 2.0), 1.3)).mul(float(1).sub(darken));
         alb.assign(mix(alb, mix(alb, dirt, 0.35), VG.m.g.mul(0.7)));
         alb.assign(mix(alb, dirt, max(VG.m.r, VG.m.a)));
         // from afar the houses are smaller than a pixel: the ground under them takes the roof colour
@@ -603,6 +617,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         If(dryW.greaterThan(ON), () => {
           const dn = nrm1(L.dry, pN, dq, 4.0).toVar();
           If(terr.greaterThan(ON), () => { const CW = canyonGround(n1, n2, n3f, wet, slope); dn.assign(mix(dn, mix(mix(nrm1(L.gravel, rot(pN).add(0.21), vec4(rot(dq.xy), rot(dq.zw)), 3.2), nrm1(L.sand, pN.add(0.53), dq, 3.6), CW.drift), dn, CW.crust), terr)); });
+          const rib=cos(ripplePhase).mul(.173).add(cos(ripplePhase.mul(2)).mul(.062)).mul(ripple);
+          dn.assign(mix(dn,vec3(dn.xy.mul(.43),1),lee).add(vec3(.83,.56,0).mul(rib)));
           nd.assign(mix(nd, dn, dryW));
         });
         If(woodW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.forest, pN, dq, 3.0), woodW)); });
@@ -1226,7 +1242,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     return false;
   };
   const trees = createTrees(scene, world, forest, villages, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && !reserved(ts,tz) && !nearBellcap(ts, tz), { bend, frame, shadowFn, uSun, uSunE, uTime, uCamS, layers: { near: NEAR_CASTER, far: MID_CASTER } });
-  const rocks = createRocks(scene, world, { color: gC, means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && !reserved(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, layer: MID_CASTER });
+  const rocks = createRocks(scene, world, shore, { color: gC, means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && !reserved(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, layer: MID_CASTER });
   const groundAt = (ts: number, tz: number) => sampleField(world.height, ts, tz) + detailAt(ts, tz);
   const residents = createResidents(scene, villages, groundAt,
     { cloth:surfaces.cloth, bend, frame, shadowFn, uSun, uSunE, layer: NEAR_CASTER }, masonry, (s,z) => {

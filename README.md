@@ -17,9 +17,11 @@ Open **Ringworld.html** in a WebGPU-enabled desktop browser and select **Explore
 | Look closer / mark on release | Hold Q | Hold RB |
 | Lower the mill crossing | E | X |
 | Map / pause | M / Tab | View / Menu |
-| Place names and pin / hide display in flight | G | Left stick click |
+| Bearings and hints / hide display in flight | G | Left stick click |
 | Switch view / third-person zoom | P / wheel or + and − | D-pad left / up and down |
 | Enter or leave free flight here | F | D-pad right |
+
+**Settings.** Select **Controls** to see the live keyboard bindings or Xbox layout. Select a keyboard action, then press a key to reassign it. Conflicting keys swap. Use the left and right arrows or D-pad to adjust values. **Bearings & hints** hides place names, the pin indicator and brief swimming and climbing reminders without turning off sound captions or the mill control.
 
 **On foot.** Head towards a low wall or rail and jump to climb onto or vault it if there is a clear landing. At the waterline, face a low jetty and press forward and jump to pull up. Underwater, release the rise and dive controls to hold depth. Inside the settlements, walk straight through the open doorways. The 436 furnished ground floors include cottages, raised homes, shops, stores, keeps, a mill, galleries and a council chamber. At Crownbridge, climb from the water landing to the west galleries or take the south return off the bridge street to the council chamber. Towers, upper storeys and ruins are not fully traversable. The passing skiffs have rowers but cannot be boarded.
 
@@ -39,12 +41,13 @@ npm run dev                       # optional, for development
 npm test
 npm run build                     # typecheck and write a single self-contained Ringworld.html
 node tools/filecheck.mjs captures/start  # start, walk, exit flight, glide, map and menu
+node tools/controls-check.mjs captures/controls  # settings, rebind, small screen, landing and swimming hints
 node tools/look-flight.mjs captures/look  # walking turns, sky views, clearances and free flight
 node tools/poses.mjs captures/poses      # current traveller and support-plane clearance
 node tools/routes.mjs captures/routes    # road centre every half metre and 27 local approaches
 node tools/light-study.mjs captures/lighting
 node tools/inspect-game.mjs captures/views views
-node tools/free-roam.mjs captures/roam   # doors, boats, activity, vaults, jetty, field glass and saves
+node tools/free-roam.mjs captures/roam   # doors, market stalls, boats, vaults, jetty, field glass and saves
 node tools/pad-trip.mjs captures/pad     # simulated standard controller, including a mid-glide reload
 node tools/score-check.mjs               # three airs in eight regions
 node tools/listen.mjs captures/audio     # six stereo scenes and Across the Water
@@ -61,6 +64,7 @@ The browser checks use installed Google Chrome. Use `RINGWORLD_OUTPUT=captures/r
 ## Project map
 
 - [Plan](docs/PLAN.md), [setting](docs/WORLD.md), [milestone log and known limitations](docs/NOTES.md), [asset credits](ASSETS.md).
-- `src/app.ts` owns the real-time loop, camera and orchestration. `src/game/` owns motion, input, map, menus and local saves.
+- `src/app.ts` connects the real-time loop to input, sound and rendering. `src/game/` owns travel, input, map, menus and local saves. `camera.ts` handles the survey and common lens geometry; `follow.ts` resolves the walking eye against rooms, masonry and terrain.
+- `src/ui/` contains settings, bindings, transient feedback and the stylesheet. The release embeds the stylesheet from `index.html` alongside the application.
 - `src/ring/` describes the country and collision. `tools/bake/` compiles relief and sites to local `src/assets/world.bin` and `places.json`.
-- `src/render/` builds the WebGPU scene, articulated traveller, towns, resident population and wildlife. `src/audio/` synthesises the score and environment. `index.html` holds the interface.
+- `src/render/` builds the WebGPU scene, articulated traveller, towns, resident population and wildlife. `src/audio/` synthesises the score and environment. `masonry-kit.ts` assembles paged building meshes. `workshop.ts`, `weavings.ts` and `charter-front.ts` supply the merchandise, textiles and council entrance.

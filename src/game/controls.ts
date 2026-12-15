@@ -1,8 +1,8 @@
 export const keys={north:'KeyW',south:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',wing:'KeyV',grab:'KeyR',down:'KeyC',sprint:'ShiftLeft',walk:'AltLeft',use:'KeyE',mark:'KeyQ',atlas:'KeyM',guide:'KeyG',menu:'Tab',in:'Equal',out:'Minus',perspective:'KeyP',survey:'KeyF'};
 export type Action=keyof typeof keys;
-export const labels:Record<Action,string>={north:'Forward',south:'Back',left:'Left',right:'Right',jump:'Jump / vault · tap twice to glide',wing:'Glide / fold in air',grab:'Grip a steep slope',down:'Dive / release grip',sprint:'Sprint / fast stroke',walk:'Walk / brake',use:'Use crossing',mark:'Look closer · release to mark',atlas:'Field atlas',guide:'Toggle bearings',menu:'Pause / settings',in:'Zoom in',out:'Zoom out',perspective:'Switch camera view',survey:'Free flight'};
+export const labels:Record<Action,string>={north:'Forward',south:'Back',left:'Left',right:'Right',jump:'Jump / vault / rise',wing:'Glide / fold in air',grab:'Grip a steep slope',down:'Dive / descend / let go',sprint:'Sprint / fast stroke',walk:'Walk / brake',use:'Use crossing',mark:'Look closer / mark',atlas:'Field atlas',guide:'Toggle bearings',menu:'Pause / settings',in:'Zoom in',out:'Zoom out',perspective:'Switch camera view',survey:'Free flight'};
 export const button:Partial<Record<Action,number>>={jump:0,down:1,use:2,wing:3,grab:4,mark:5,walk:6,sprint:7,atlas:8,menu:9,guide:10,in:12,out:13,perspective:14,survey:15};
-const padLabels=['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','↑','↓','←','→'];
+export const padLabels=['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','↑','↓','←','→'];
 export const actions=Object.keys(keys) as Action[];
 export const shortKey=(code:string)=>code.replace(/^Key|^Digit/,'').replace(/(Shift|Alt|Control)(Left|Right)/,'$1').replace('Equal','+').replace('Minus','−');
 export type Options={firstPerson:boolean;sensitivity:number;motion:boolean;captions:boolean;volume:number;music:number;guided:boolean;bind:typeof keys};
@@ -79,5 +79,11 @@ export class Controls {
   down(a:Action){return this.held.has(this.opts.bind[a])||!!this.buttons[button[a]??-1];}
   name(a:Action){return this.pad?padLabels[button[a]??-1]??'Left stick':shortKey(this.opts.bind[a]);}
   take(a:Action){return this.tap.delete(a);}
-  movement(){return {moveX:Math.max(-1,Math.min(1,this.axes[0]+Number(this.down('right'))-Number(this.down('left')))),moveY:Math.max(-1,Math.min(1,-this.axes[1]+Number(this.down('north'))-Number(this.down('south'))))};}
+  movement(){
+    // A deliberate nudge can begin and end between two display frames.
+    // Consume directional edges even when held, so they never replay on release.
+    const axis=(a:Action)=>Number(this.take(a)||this.down(a));
+    return {moveX:Math.max(-1,Math.min(1,this.axes[0]+axis('right')-axis('left'))),
+      moveY:Math.max(-1,Math.min(1,-this.axes[1]+axis('north')-axis('south')))};
+  }
 }

@@ -3,6 +3,18 @@ import { homes } from '../src/ring/homes.ts';
 // Eye level and long views of the same country. Coordinates in metres on the
 // unrolled strip; angles in degrees, light in radians after local noon.
 const routes=[
+ ['bay-shingle',1410,-435,1.56,26,-19,-.78],
+ ['reed-bank',22421,-162,1.59,12,-17,.31],
+ ['green-well',1495.64,-574.4,1.64,-96,-7,-.73],
+ ['scree',12608,480,1.68,131,-9,-.49],
+ ['sand-rill',12541,718,1.69,-162,-12,.62],
+ ['bell-potters',1495,-584,1.63,179,-6,-.59],
+ ['bell-bread',1505,-583,1.64,-16,-8,-.64],
+ ['ford-produce',4505.76,-151,1.61,-12,-8,-.39],
+ ['cloth-merchant',12797.1,-136.25,273.82,-165,-8,.49,true],
+ ['charter-door',12739,-30.71,273.84,90,22,-.56,true],
+ ['charter-aisle',12739,-15,273.94,90,-6,-.56,true],
+ ['charter-night',12739,-32.4,273.85,90,18,2.95,true],
  ['dune-sea',12550,720,2,166,6,-.61],
  ['red-walls',11950,560,2.1,-15,7,.78],
  ['wind-cut',12610,474,287,131,-28,-.88],

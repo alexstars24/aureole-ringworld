@@ -25,7 +25,14 @@ try{
  await p.evaluate(()=>{pad.axes[1]=-.85;});await wait(()=>__dbg.player().st.z< -492);await p.evaluate(()=>{pad.axes[1]=0;});
  await act(3);assert.equal(await p.evaluate(()=>__dbg.player().st.mode),'ground');
  await act(8);await wait(()=>__dbg.menus.page==='map');await act(1);
- await act(9);await wait(()=>__dbg.menus.page==='break');await act(1);await wait(()=>!__dbg.menus.active);
+ await act(9);await wait(()=>__dbg.menus.page==='break');
+ await act(13);await act(13);await act(0);await wait(()=>__dbg.menus.page==='settings');
+ await act(13);await act(14);assert.equal(await p.evaluate(()=>__dbg.controls.opts.sensitivity),.8);
+ await act(15);assert.equal(await p.evaluate(()=>__dbg.controls.opts.sensitivity),1);
+ for(let i=0;i<6;i++)await act(13,70);
+ await act(0);await wait(()=>__dbg.menus.page==='pad');
+ await act(1);await wait(()=>__dbg.menus.page==='settings');
+ await act(1);await wait(()=>!__dbg.menus.active);
  await act(15);await wait(()=>__dbg.surveying());
  await p.evaluate(()=>{pad.axes[0]=.56;pad.buttons[0].pressed=pad.buttons[7].pressed=true;});
  await wait(()=>__dbg.cam.h>116);await p.evaluate(()=>{pad.axes.fill(0);pad.buttons[0].pressed=pad.buttons[7].pressed=false;});

@@ -3,9 +3,9 @@
 import * as THREE from 'three/webgpu';
 import { CIRC, R, HW, WALL_T, DAY_LENGTH, stripToWorld, sunDir, skyFor } from './ring/const.ts';
 import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
-import { CEILING, blocksSight, insideRoom, roomAt, nearRoom, roomLocal, roomFloor, roomRoof, roomIndex, pushRoom, hitBox } from './ring/rooms.ts';
+import { CEILING, blocksSight, insideRoom, roomAt, nearRoom, roomLocal, roomFloor, roomRoof, roomIndex, pushRoom } from './ring/rooms.ts';
 import { localToStrip, villageMaskAt } from './ring/villages.ts';
-import { gap,seats,offset as wrapD,wrap } from './ring/country.ts';
+import { gap,seats,wrap } from './ring/country.ts';
 import { clearHull } from './ring/boatways.ts';
 import { atlasLabel } from './ring/atlas.ts';
 import { regionAt } from './ring/regions.ts';
@@ -16,10 +16,12 @@ import { createPlayer,type Input } from './game/player.ts';
 import { createMaren } from './render/maren.ts';
 import { settings,resume,store } from './game/shelf.ts';
 import { Controls } from './game/controls.ts';
-import { MouseLook, armPitch, clearArm, followArm, triangleHeight, moveSurvey, aerialView } from './game/camera.ts';
+import { MouseLook, moveSurvey, aerialView } from './game/camera.ts';
+import { createFollow } from './game/follow.ts';
 import type { Point } from './game/journey.ts';
 
-import { $,folio,distance } from './game/folio.ts';
+import { $,createHud } from './ui/hud.ts';
+import { folio } from './game/folio.ts';
 import fontUrl from './claude-serif.woff2?inline';
 const ss=(a:number,b:number,x:number)=>THREE.MathUtils.smoothstep(x,a,b);
 const options=settings(),controls=new Controls(options),book=resume();
@@ -31,7 +33,7 @@ const mouse=new MouseLook();
 let surveying=false;
 let lastTurn=-Infinity;
 const orbit={yaw:opening.yaw,pitch:-.155,dist:4.8};
-let boom=orbit.dist,framing=orbit.dist,shoulderLag=0;
+let tracking:ReturnType<typeof createFollow>;
 let world:WorldData,RS:RingScene,rooms:ReturnType<typeof roomIndex>,player:ReturnType<typeof createPlayer>,hero:ReturnType<typeof createMaren>;
 
 let menus:ReturnType<typeof folio>,soundtrack:ReturnType<typeof soundscape>|null=null;
@@ -40,9 +42,8 @@ let phi=skyFor(cam.s,-.49),simTime=0,exposure=1,hudAcc=0,saveAcc=0,frameCount=0,
 const cv=$('gl') as HTMLCanvasElement;
 const playing=()=>document.body.classList.contains('playing');
 const currentDay=(s:number)=>ss(-.14,.32,Math.sin(phi-s/R));
-let toastTimer=0,alertTimer=0;
-function toast(msg:string){if(msg==='turn'){soundtrack?.cue('turn');return;} $('toast').textContent=msg;clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>$('toast').textContent='',3300);}
-function caption(text:string){if(!options.captions)return;$('subtitle').textContent=text;clearTimeout(alertTimer);alertTimer=window.setTimeout(()=>$('subtitle').textContent='',2200);}
+const display=createHud(controls),{caption,toast}=display;
+function signal(msg:string){if(msg==='turn')soundtrack?.cue('turn');else toast(msg);}
 let warned=false;
 function rememberGround(){
  const st=player.st;
@@ -66,7 +67,7 @@ function restore(recover=false){
  const st=player.st,home=(recover&&book.rest&&gap(st,book.rest)<4?book.previous:book.rest)??book.rest??opening;
  if(recover)book.wingSave=undefined;
  player.resetMotion();Object.assign(st,home,{stamina:100,exhausted:false});
- boom=framing=orbit.dist;shoulderLag=0;
+ tracking.reset(orbit.dist);
  st.h=solidGround(st.s,st.z,st.h);orbit.yaw=st.yaw;orbit.pitch=options.firstPerson?-.055:-.155;
  const air=book.wingSave;
  if(!recover&&air){
@@ -158,18 +159,6 @@ function collideHouses(s:number,z:number,r:number,h:number,bodyHeight=1.8):[numb
   return [s,z];
 }
 
-// Cache the few terrain vertices shared by many consecutive arm samples.
-const vertices=new Map<number,number>();
-function vertex(s:number,z:number){
-  const key=(s/nearSpacing)*2048+(z+HW)/nearSpacing;
-  let y=vertices.get(key);
-  if(y===undefined){y=RS.groundAt(s,z);vertices.set(key,y);}
-  return y;
-}
-function cameraLand(s:number,z:number){
-  return Math.max(RS.groundAt(s,z),triangleHeight(s,z,nearSpacing,vertex));
-}
-function drySurface(s:number,z:number){return Math.max(cameraLand(s,z),sampleField(world.water,s,z));}
 function lookAround(view:{yaw:number;pitch:number},dt:number){
  const axis=controls.axes,lower=surveying||options.firstPerson?-1.5706:-1.34;
  if(mouse.x||mouse.y||axis[2]||axis[3])lastTurn=performance.now();
@@ -183,7 +172,7 @@ function stepPlayer(dt:number){
  const st=player.st,ctl=controls;
  lookAround(orbit,dt);
  if(!options.firstPerson)orbit.dist=THREE.MathUtils.clamp(orbit.dist+dt*7*(+ctl.down('out')- +ctl.down('in')),1.7,13.5);
- const oldH=st.h;
+ const oldH=st.h,oldMode=st.mode;
  const inp:Input={...ctl.movement(),camYaw:orbit.yaw,pitch:orbit.pitch,sprint:ctl.down('sprint'),walk:ctl.down('walk'),
    jump:ctl.down('jump'),jumpPressed:ctl.take('jump'),down:ctl.down('down'),downPressed:ctl.take('down'),
    grab:ctl.down('grab'),wing:ctl.take('wing'),toggleFly:false};
@@ -209,89 +198,10 @@ function stepPlayer(dt:number){
 
   hero.update(dt, st, simTime,currentDay(st.s));
   RS.residents.visitor=st;RS.fauna.visitor=st;
-  // Filter vertical stair and run chatter without delaying yaw or steering.
-  const rise=THREE.MathUtils.clamp(st.h-oldH,-.35,.35);
-  shoulderLag=THREE.MathUtils.clamp((shoulderLag-rise)*Math.exp(-dt*13),-.31,.31);
-  vertices.clear();
-  const swimming=st.mode==='swim',surfaceSwim=swimming?1-ss(.03,.92,st.submerged):0;
-  const floor=swimming?cameraLand:drySurface;
-  const lag=st.mode==='ground'?shoulderLag:0;
-  if(options.firstPerson){
-    // A stable eye at the body's horizontal centre. Looking straight up or
-    // down, banking and running never displace it into a wall or the ground.
-    // Keep the eye just above the waterline on the surface, then follow depth.
-    const eye=swimming?1.25+.34*surfaceSwim:1.59+lag;
-    const h=Math.max(st.h+eye,floor(st.s,st.z)+.4);
-    Object.assign(cam,{s:st.s,z:st.z,h,yaw:orbit.yaw,pitch:orbit.pitch});
-    follow=null;hero.group.visible=false;
-    return;
-  }
-  // The camera orbits a point at the shoulders, pulled in when the ground is in the way. The boom is
-  // laid out in the world's own space, in the character's frame (along the ring, toward the axis,
-  // across), not in strip coordinates: high up, a metre of s is far shorter than a metre, and near
-  // the axis the frame turns within the boom's length, so a boom in the strip drifted off the body.
-  const targetHeight=st.h+(swimming?1.2+.65*surfaceSwim:1.53)+lag;
-  const tH=Math.max(targetHeight,floor(st.s,st.z)+.45);
-  const th=st.s/R,ca=Math.cos(orbit.yaw),sa=Math.sin(orbit.yaw);
-  const U=[-Math.sin(th),Math.cos(th),0];
-  const direction=(pitch:number)=>{
-    const cp=Math.cos(pitch),sp=Math.sin(pitch);
-    return [U[1]*cp*ca+U[0]*sp,-U[0]*cp*ca+U[1]*sp,cp*sa];
-  };
-  const P=stripToWorld(st.s,tH,st.z);
-  if(st.mode==='climb'){
-    const m=hero.group.matrix.elements;
-    for(let i=0;i<3;i++)P[i]=m[12+i]+U[i]*1.45;
-  }
-  const normalReach=orbit.dist*(st.mode==='glide'?(options.motion?1.48:1.23):1);
-  const above=ss(.06,1.02,orbit.pitch);
-  const reach=normalReach+(1.15-normalReach)*above;
-  framing+=(reach-framing)*(1-Math.exp(-dt*7.8));
-  // Keep the arm above the player's feet. The lens can still aim at the zenith.
-  const drop=(.74-.58*surfaceSwim)*(1-.81*above);
-  const arm=direction(armPitch(orbit.pitch,framing,drop)),aim=direction(orbit.pitch);
-  const at=(d:number)=>{
-    const x=P[0]-arm[0]*d,y=P[1]-arm[1]*d,z=P[2]-arm[2]*d;
-    return {x,y,s:wrap(Math.atan2(x,-y)*R),h:R-Math.hypot(x,y),z};
-  };
-  const tip=at(framing);
-  let limit=framing;
-  // Exact cuts through thin door frames, floors and room fittings. Use the
-  // same original segment for every room, including adjacent buildings.
-  for(const q of rooms(st.s,st.z))if(nearRoom(q,st.s,st.z,framing+Math.max(q.w,q.d))){
-    const [x,z]=roomLocal(q,st.s,st.z),[ex,ez]=roomLocal(q,tip.s,tip.z);
-    const a=[x,tH-q.floor,z],b=[ex,tip.h-q.floor,ez];let t=1;
-    for(const boxes of [q.room!.walls,q.room!.furniture])for(const box of boxes)t=Math.min(t,hitBox(box,a,b,.17));
-    t=Math.min(t,hitBox([-q.w/2,q.w/2,CEILING-.1,CEILING+.1,-q.d/2,q.d/2],a,b,.17),
-      hitBox([-q.w/2,q.w/2,-.35,0,-q.d/2,q.d/2],a,b,.17));
-    if(t<1)limit=Math.min(limit,Math.max(0,framing*t-.03));
-  }
-  const clearance=(d:number)=>{
-    const {s,z,h}=at(d);
-    let gap=Math.min(HW-1.72-Math.abs(z),(h-floor(s,z)-.4)*5,RS.masonry.eyeGap(s,z,h,.16));
-    if(gap<=0)return gap;
-    for(const q of rooms(s,z))if(nearRoom(q,s,z)){
-      const [x,k]=roomLocal(q,s,z),y=h-q.floor;
-      if(y>CEILING-.12&&h<roomRoof(q,x,k,Infinity)+.17)return -1;
-      if(q.round&&y>-.1&&y<CEILING&&(k<0||Math.abs(x)>q.room!.fit!.door-.17)){
-        gap=Math.min(gap,Math.abs(Math.hypot(x,k)-q.w*.5)-.23);
-      }
-      for(const [l,r,b,t,back,front] of q.room!.walls){
-        gap=Math.min(gap,Math.max(l-x,x-r,(b-y)*3,(y-t)*3,back-k,k-front)-.17);
-      }
-    }
-    return gap;
-  };
-  boom=followArm(boom,clearArm(limit,clearance),dt);
-  const c=at(boom);
-  // A tight corner may force the eye into first person. Separate hide and
-  // reveal distances keep the head from blinking at the edge of a door.
-  hero.group.visible=boom>(hero.group.visible ? .57 : .79);
-  const minH=floor(c.s,c.z)+.4;
-  c.h=Math.max(c.h,minH);
-  const pos=stripToWorld(c.s,c.h,c.z);
-  follow={pos,tgt:pos.map((v,i)=>v+aim[i]),up:U};
-  cam.s=c.s;cam.z=c.z;cam.h=c.h;cam.yaw=orbit.yaw;cam.pitch=orbit.pitch;
+  const view=tracking.frame(dt,st,oldH,oldMode,orbit,options,hero.group.matrix.elements);
+  Object.assign(cam,view.eye);
+  hero.group.visible=view.visible;
+  follow=view.transform;
 }
 function updateExposure(dt: number, instant = false) {
   const L = sunDir(phi), P = stripToWorld(cam.s, cam.h + 2, cam.z), th = cam.s / R;
@@ -344,27 +254,19 @@ function resize() {
   RS.camera.aspect=innerWidth/innerHeight;RS.camera.updateProjectionMatrix();
 }
 
-// Static prompts should not replace the same DOM nodes ten times per second.
-const readouts=new Map<string,string>();
-function label(id:string,html:string){
- if(readouts.get(id)===html)return;
- readouts.set(id,html);$(id).innerHTML=html;
-}
-function keyTag(a:Parameters<Controls['name']>[0]){return `<kbd>${controls.name(a)}</kbd>`;}
 function startSurvey(point?:Point){
  if(!surveying)save();
  const st=player.st;
- vertices.clear();
+ tracking.clearSamples();
  Object.assign(cam,{drift:undefined});
- if(point)Object.assign(cam,aerialView(point,-.94,drySurface));
- else Object.assign(cam,{s:st.s,z:st.z,h:Math.max(st.h+1.59,drySurface(st.s,st.z)+1.59),yaw:orbit.yaw,pitch:orbit.pitch});
+ if(point)Object.assign(cam,aerialView(point,-.94,tracking.drySurface));
+ else Object.assign(cam,{s:st.s,z:st.z,h:Math.max(st.h+1.59,tracking.drySurface(st.s,st.z)+1.59),yaw:orbit.yaw,pitch:orbit.pitch});
  surveying=freeCam=true;override=null;hero.group.visible=false;
  RS.residents.visitor=RS.fauna.visitor=null;
  // Entering flight should not swallow a held direction. Consume only
  // one-shot edges; the next frame can still see a held stick or keyboard.
  mouse.reset();controls.tap.clear();wasMarking=false;hudAcc=1;
- $('sight').hidden=$('stamina').hidden=true;
- $('bearing').replaceChildren();$('subtitle').textContent='';label('prompt','');toast('');
+ display.reset();
  if(point)updateExposure(0,true);
 }
 function leaveSurvey(){
@@ -384,7 +286,7 @@ function leaveSurvey(){
  const floor=solidGround(s,z,h),grounded=h<=floor+.04;
  Object.assign(st,{s,z,h:grounded?floor:h,yaw:cam.yaw,mode:grounded?'ground':'air'});
  orbit.yaw=cam.yaw;orbit.pitch=cam.pitch;
- boom=framing=orbit.dist;shoulderLag=0;hero.group.visible=!options.firstPerson;
+ tracking.reset(orbit.dist);hero.group.visible=!options.firstPerson;
  freeCam=surveying=false;$('hud').hidden=false;$('toast').textContent='';
  controls.releaseFlight();mouse.reset();wasMarking=false;hudAcc=1;
  save();
@@ -392,35 +294,16 @@ function leaveSurvey(){
 function fly(dt:number){
  const c=controls;
  if(c.take('guide'))$('hud').hidden=!$('hud').hidden;
- lookAround(cam,dt);vertices.clear();
- moveSurvey(cam,dt,c.movement(),+c.down('jump')- +c.down('down'),c.down('sprint'),c.down('walk'),drySurface);
+ lookAround(cam,dt);tracking.clearSamples();
+ moveSurvey(cam,dt,c.movement(),+c.down('jump')- +c.down('down'),c.down('sprint'),c.down('walk'),tracking.drySurface);
  c.tap.clear();
  render(dt);animalVoices(dt);
  soundtrack?.update({...player.st,...cam,mode:'air',speed:0,vh:0,submerged:0},cam.yaw,regionAt(cam.s).index,
    currentDay(cam.s),false,options.volume,options.music,caption,simTime,RS.residents.working);
  hudAcc+=dt;if(hudAcc<.1)return;hudAcc=0;
  const t=seats.find(p=>gap(p,cam)<p.r+20);
- showPlace(t?.name||atlasLabel(cam.s,cam.z)||regionAt(cam.s).name);
+ display.crossing(t?.name||atlasLabel(cam.s,cam.z)||regionAt(cam.s).name);
  $('perf').textContent=`${Math.round(fps)} fps`;
-}
-// Announce a crossing once, not a permanent block of telemetry.
-function showPlace(name:string){
- const place=$('place');
- if(place.textContent===name)return;
- place.textContent=name;
- place.getAnimations().forEach(a=>a.cancel());
- if(name)place.animate([{opacity:0},{opacity:1,offset:.13},{opacity:1,offset:.69},{opacity:0}],3400);
-}
-function bearing(){
- const target=options.guided?book.pin:null;
- if(!target||gap(player.st,target)<4){$('bearing').replaceChildren();return;}
- const p=player.st;const direction=Math.atan2(target.z-p.z,wrapD(target.s-p.s))-orbit.yaw;
- const el=$('bearing');
- if(!el.firstChild)el.append(document.createElement('i'),document.createElement('span'));
- const needle=el.firstElementChild as HTMLElement;
- needle.style.transform=`rotate(${direction}rad)`;
- el.lastElementChild!.textContent=book.pin?distance(gap(p,target)):'';
- el.setAttribute('aria-label',target.name);
 }
 // Trace against the actual curved land. A far shore remains a ground coordinate
 // as the player travels; it is not a direction attached to the camera.
@@ -470,17 +353,14 @@ function interact(){
 function hud(dt:number){
  if(!playing())return;
  const input=controls,st=player.st,aim=input.down('mark');
- $('sight').hidden=!aim;
- const stamina=$('stamina');stamina.hidden=st.stamina>99.4;stamina.style.transform=`scaleX(${st.stamina/100})`;
+ display.meters(st,aim);
  hudAcc+=dt;if(hudAcc<.104)return;hudAcc=0;
  const t=seats.find(p=>gap(p,st)<p.r+20);
  if(t&&!book.towns.includes(seats.indexOf(t))&&Math.abs(st.h-t.h)<105)book.towns.push(seats.indexOf(t));
- showPlace(options.guided?(t?.name||atlasLabel(st.s,st.z)||regionAt(st.s).name):'');
- const tag=keyTag;
- const focus=aim?traceSight():null;
- label('prompt',aim?(focus?distance(gap(st,focus)):''):atCrossing()?`${tag('use')}Lower bridge`:st.mode==='swim'?`${tag('down')}Dive　${tag('jump')}Rise`:st.mode==='climb'?`${tag('down')}Let go`:Math.hypot(st.groundS,st.groundZ)>.9&&st.mode==='ground'?`${tag('grab')}Grip slope`:'');
+ display.crossing(t?.name||atlasLabel(st.s,st.z)||regionAt(st.s).name);
+ display.update(simTime,st,atCrossing(),aim,aim?traceSight():null);
  if(book.pin&&gap(book.pin,st)<5){book.pin=null;toast('Reached the mark');}
- bearing();$('perf').textContent=`${Math.round(fps)} fps`;
+ display.direction(st,orbit.yaw,book.pin);$('perf').textContent=`${Math.round(fps)} fps`;
  const prev=book.paths.at(-1);if(!prev||gap(st,{s:prev[0],z:prev[1]})>12){book.paths.push([Math.round(st.s),Math.round(st.z)]);if(book.paths.length>8500)book.paths.splice(0,512);}
  rememberGround();
 }
@@ -515,11 +395,13 @@ function frame(now:number){
  if(surveying){fly(dt);jsAcc+=performance.now()-before;return;}
  if(c.take('perspective')){
    options.firstPerson=!options.firstPerson;mouse.reset();
-   toast(options.firstPerson?'First person':'Third person');save();
+   save();
  }
- if(c.take('guide')){options.guided=!options.guided;toast(options.guided?'Bearings on':'Bearings off');save();}
+ if(c.take('guide')){options.guided=!options.guided;hudAcc=1;save();}
  if(c.take('use'))interact();
- const marking=c.down('mark');if((wasMarking&&!marking)||(c.take('mark')&&!marking))sight();wasMarking=marking;
+ const marking=c.down('mark'),tapped=c.take('mark');
+ if(!marking&&(wasMarking||tapped))sight();
+ wasMarking=marking;
  if(!freeCam)stepPlayer(dt);
  render(dt);hud(dt);animalVoices(dt);
  const st=player.st;
@@ -570,9 +452,11 @@ async function boot(){
  RS=await createScene(cv,world);rooms=roomIndex([...RS.masonry.rooms,...RS.villages.flatMap(t=>t.houses)]);
  (window as any).__dbgRS=RS;(window as any).__dbgWorld={world,sampleField,sunDir,getPhi:()=>phi};
  resize();addEventListener('resize',resize);RS.masonry.bridge=book.ink.includes('mill');
+ tracking=createFollow({nearSpacing,rooms,terrain:(s,z)=>RS.groundAt(s,z),water:(s,z)=>sampleField(world.water,s,z),
+   eyeGap:(s,z,h,r)=>RS.masonry.eyeGap(s,z,h,r)});
  player=createPlayer({ground:solidGround,platform:(s,z,h)=>RS.masonry.support(s,z,h),water:(s,z)=>sampleField(world.water,s,z),circ:CIRC,halfWidth:HW,ceiling:R-50,collide:collideHouses},opening.s,opening.z);
  hero=createMaren(RS.scene,RS.uSunE,RS.surfaces.cloth);restore();hero.update(.02,player.st,0);
- menus=folio(world,book,controls,player.st,()=>phi,save,()=>restore(true),lock,toast,{
+ menus=folio(world,book,controls,player.st,()=>phi,save,()=>restore(true),lock,signal,{
    eye:()=>surveying?cam:null,fly:startSurvey,leave:leaveSurvey,
  });
  $('sub').textContent='Lighting the valley…';
@@ -582,7 +466,7 @@ async function boot(){
  $('entries').hidden=false;$('sub').hidden=true;input();
   // debug hooks for tools/shots.mjs and tools/perf.mjs
   (window as any).__dbg = {
-    ready: true, book, controls, menus, save, sight, solidGround, collideHouses, stepPlayer, restore, interact, tLoad, world, RS, cam, surveying:()=>!!surveying, arm:()=>boom, cameraLand, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
+    ready: true, book, controls, menus, save, sight, solidGround, collideHouses, stepPlayer, restore, interact, tLoad, world, RS, cam, surveying:()=>!!surveying, arm:tracking.arm, cameraLand:tracking.cameraLand, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
     /** s along the ring, z across, height above ground, yaw/pitch in degrees */
     setView(s: number, z: number, agl: number, yawDeg: number, pitchDeg: number) { freeCam = true; cam.s = wrap(s); cam.z = z; cam.h = ground(cam.s, z) + agl; cam.yaw = yawDeg * Math.PI / 180; cam.pitch = pitchDeg * Math.PI / 180; },
     setSky(p: number) { phi = p; override = null; }, skyFor, ground,

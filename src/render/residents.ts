@@ -1,7 +1,7 @@
 import { quarters } from '../ring/quarters.ts';
 import { blockResident } from './block-residents.ts';
 import { footways, clearFootway } from '../ring/footways.ts';
-import { workday } from '../ring/workday.ts';
+import { workday,market,marketPath,browsingAngle } from '../ring/workday.ts';
 // Villagers: stylised but shaped figures (the land is realistic, people may be stylised) who
 // walk the lanes of their village, pause, turn back, or stand about on the green. Two cuts of
 // clothing (tunic and trousers; a long robe), children among them. Positions are stepped on
@@ -19,7 +19,7 @@ import { mulberry } from '../ring/noise.ts';
 interface Walker {
   house?:House; v: Village; path: [number, number][]; cum: number[]; a: number; b: number; t: number; dir: number;
   speed: number; pause: number; idle: boolean; s: number; z: number; f: number; phase: number; home: number; seed: number;
-  post: 'host'|'span'|'miller'|'road'|'smith'; dodge:number; pace:number; crossed:boolean; robe: number; slotIdx: number; scale: number;
+  post: 'host'|'span'|'miller'|'road'|'smith'|'buyer'; dodge:number; pace:number; crossed:boolean; robe: number; slotIdx: number; scale: number;
 }
 
 type Ctx = { cloth: THREE.DataTexture; bend: any; frame: any; shadowFn: any; uSun: any; uSunE: any; layer: number };
@@ -108,10 +108,11 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
     let visitor=0;
     const robeShare = v.site.kind === 'marsh' || v.site.kind === 'lake' || v.site.kind === 'forest' ? 0.6 : 0.35;
     for (let k = 0; k < n; k++) {
-      const post=k===n-1?'smith':v.index===4&&k>0&&k<=22?'span':v.index===1&&k>0&&k<=4?'miller':!k?'host':'road';
-      const idle=post==='smith'||!lanes.length;
+      const post=k===n-1?'smith':k===(v.index===4?23:6)?'buyer':v.index===4&&k>0&&k<=22?'span':v.index===1&&k>0&&k<=4?'miller':!k?'host':'road';
+      const idle=post==='smith'||(!lanes.length&&post!=='buyer');
       let path: [number, number][] = [[v.site.s, v.site.z], [v.site.s + 1, v.site.z]];
-      if(!idle)path=lanes[(k+v.index)%lanes.length];
+      if(post==='buyer')path=marketPath(v.site.s,v.site.z);
+      else if(!idle)path=lanes[(k+v.index)%lanes.length];
       // The common to the landing used to be deserted: most walks stopped at
       // half the town radius. Keep a through route on the centre of the road.
       if(v.index===0&&k<5)path=[[1500,-579],[1500,-482]];
@@ -134,11 +135,12 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
       const total = cum[cum.length - 1], reach = Math.min(total, v.site.r * 0.95);
       const a = r() * reach * .22, b = reach * (.79 + .21 * r());
       const ang = r() * Math.PI * 2, gr = 6 + 8 * r();
-      const child = post==='road' && r() < 0.12, robe = !child&&post!=='smith'&&post!=='miller'&&r() < robeShare ? 1 : 0;
+      const child = (post==='road'||post==='buyer') && r() < 0.12, robe = !child&&post!=='smith'&&post!=='miller'&&r() < robeShare ? 1 : 0;
       people.push({ v, path, cum, post,dodge:0,pace:0,crossed:false, a:post==='span'?0:a, b:post==='span'?total:b, t:post==='span'?r()*total: a + (b - a) * r(), dir: r() < 0.5 ? 1 : -1, speed: child ? 1.5 + 0.4 * r() : 1.0 + 0.45 * r(), pause: 0, idle,
-        s: v.site.s + (post==='smith'?9.976:!k?5:Math.cos(ang) * gr), z: v.site.z + (post==='smith'||!k?-4:Math.sin(ang) * gr), f: ang + Math.PI + (r() - 0.5), phase: r() * 6, home: !k?1:r(), seed: r(),
+        s: v.site.s + (post==='smith'?market.worker:!k?5:Math.cos(ang) * gr), z: v.site.z + (post==='smith'||!k?market.z:Math.sin(ang) * gr), f: ang + Math.PI + (r() - 0.5), phase: r() * 6, home: !k?1:r(), seed: r(),
         robe, slotIdx: counts[robe]++, scale: post==='smith'?1:child ? 0.62 + 0.1 * r() : 0.93 + 0.13 * r() });
       const w=people.at(-1)!;
+      if(post==='buyer'){w.a=0;w.b=total;w.speed*=.89;w.f=w.dir===1?0:Math.PI;}
       if(house){w.house=house;w.a=0;w.b=total;w.speed*=.83;}
       if(v.index===0&&k<5){w.a=0;w.b=total;w.t=total-3-k*18;w.dir=k%2?1:-1;}
       if(post==='road'&&idle){
@@ -194,7 +196,8 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
       const n=meshes.map(()=>0);
       for (const w of people) {
         let ds = Math.abs(w.v.site.s - camS); ds = Math.min(ds, CIRC - ds);
-        const out = w.post==='smith'?this.working:!!w.house||w.home>night*.75;
+        const browsing=w.post==='buyer';
+        const out = w.post==='smith'||browsing?this.working:!!w.house||w.home>night*.75;
         if (ds > 1500) continue;
         let moving = 0;
         if(w.post==='miller'&&open&&!w.crossed){
@@ -203,8 +206,12 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
         }
         const v=this.visitor,close=v?Math.hypot(v.s-w.s,v.z-w.z):Infinity;
         if(w.post==='smith'){
-          w.f=Math.PI;
-          moving=-1.112-.82*workday(time).raise;
+          // Keep the mallet centred on the board during each three-hit pass.
+          // Between passes the worker acknowledges a nearby visitor.
+          const work=workday(time),front=v&&v.s<w.s&&close<4&&Math.abs(v.h-footHeight(w))<1.1;
+          const glance=front?Math.max(-.38,Math.min(.38,Math.atan2(w.z-v.z,w.s-v.s))):0;
+          w.f=Math.PI+glance*work.rest;
+          moving=-1.112-.82*work.raise;
         }else if (!w.idle) {
           // Yield on the same level before meeting at a door. Walkers use
           // the aisle normal, never the rotating shoulder, to step aside.
@@ -213,7 +220,7 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
           const across=v?(v.s-px)*sz-(v.z-pz)*cx:0;
           const near=v&&ahead>-.85&&ahead<3.1&&Math.abs(footHeight(w)-v.h)<2;
           const gap=w.house?Math.min(w.house.room!.fit!.door-.24,.79):1.14;
-          const yieldTo=near?(across>0?-gap:gap):w.house?.06:w.dir*.59;
+          const yieldTo=near?(across>0?-gap:gap):w.house?.06:browsing?(w.t<w.b/2?-.92:.74):w.dir*.59;
           w.dodge+=Math.min(dt*2.9,Math.max(-dt*2.9,yieldTo-w.dodge));
           const wait=near&&ahead>0&&ahead<1.12&&Math.abs(across-w.dodge)<.59;
           if(w.pause>0)w.pause-=dt;
@@ -223,12 +230,13 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
           if(w.pause<=0){
             const step=w.dir*w.speed*dt*w.pace;
             w.t=Math.max(w.a,Math.min(w.b,w.t+step));
-            if((w.dir>0?w.b-w.t:w.t-w.a)<.005){w.dir*=-1;w.pause=.55+2.35*Math.random();}
+            if((w.dir>0?w.b-w.t:w.t-w.a)<.005){w.dir*=-1;
+              w.pause=browsing?3.8+3.1*Math.sin(w.phase)**2:.55+2.35*Math.random();}
           }
           moving=w.pace;
           w.phase+=dt*w.speed*moving*Math.PI*2/(1.3*w.scale);
           const [s,z,a]=at(w,w.t);
-          const target=a+(w.dir<0?Math.PI:0);
+          const target=browsing?browsingAngle(w.dir,w.pause,w.phase):a+(w.dir<0?Math.PI:0);
           const df=Math.atan2(Math.sin(target-w.f),Math.cos(target-w.f));
           w.f+=df*(1-Math.exp(-dt*6));
           w.s=s+Math.sin(a)*w.dodge;w.z=z-Math.cos(a)*w.dodge;

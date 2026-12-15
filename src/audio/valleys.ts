@@ -1,7 +1,7 @@
 // Original score: three eight-bar airs, arranged by place and light. Resonators and
 // envelopes are generated locally. Schedule a bar ahead against the audio clock.
 import { valley, gap, offset } from '../ring/country.ts';
-import { workday } from '../ring/workday.ts';
+import { workday,market } from '../ring/workday.ts';
 import { seats } from '../ring/country.ts';
 import { acoustics, resonances, type GroundProbe } from './landscape.ts';
 import type { createPlayer } from '../game/player.ts';
@@ -169,7 +169,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    const pan=Math.cos(yaw)*Math.sign(v.centre-st.z)*.75;
    const fallsPan=orient(16368,0,yaw,st),env=acoustics(st,area,probe);
    const {room:inRoom,vault,gallery,surface,canopy}=env;
-   const town=seats[area],shop=distance(town.s+9.4,town.z-4,town.h+1),workPan=orient(town.s+9.4,town.z-4,yaw,st);
+   const town=seats[area],shop=distance(town.s+market.counter,town.z+market.z,town.h+1),workPan=orient(town.s+market.counter,town.z+market.z,yaw,st);
    const outside=inRoom?.19:gallery?.65:1;
    const str=outside/(1+(shop/12)**2);
    const {strike,paddle}=workday(clock);

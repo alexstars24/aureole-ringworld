@@ -13,6 +13,13 @@ function singleFile(): Plugin {
       if (!html || html.type !== 'asset') return;
       let src = String(html.source);
       for (const [name, chunk] of Object.entries(bundle)) {
+        if (chunk.type === 'asset' && name.endsWith('.css')) {
+          const tag = new RegExp(`<link[^>]*href="[^"]*${name.replace(/[.]/g, '\\.')}"[^>]*>`);
+          if (!tag.test(src)) this.error(`Cannot inline stylesheet: ${name}`);
+          src = src.replace(tag, () => `<style>${chunk.source}</style>`);
+          delete bundle[name];
+          continue;
+        }
         if (chunk.type !== 'chunk') continue;
         const tag = new RegExp(`<script[^>]*src="[^"]*${chunk.fileName.replace(/[.]/g, '\\.')}"[^>]*></script>`);
         const code = chunk.code.replace(/<\/script/gi, '<\\/script');
@@ -30,7 +37,7 @@ function singleFile(): Plugin {
 export default defineConfig({
   base: './',
   assetsInclude: ['**/*.bin', '**/*.glb'],
-  build: { target: 'es2022', modulePreload: false, assetsInlineLimit: 100000000, rollupOptions: { output: { inlineDynamicImports: true } } },
+  build: { target: 'es2022', modulePreload: false, assetsInlineLimit: 100000000, rollupOptions: { output: { codeSplitting: false } } },
   server: { port: 5173, strictPort: true },
   plugins: [singleFile()],
   test: { include: ['tests/**/*.test.ts'] },

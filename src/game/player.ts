@@ -50,6 +50,16 @@ export const P = {
   hardLanding: 17,
 };
 
+// Integrate a constant push up to the target speed, then coast for the rest
+// of the step. Braking distance must not depend on display refresh rate.
+function stride(body:{vs:number;vz:number},s:number,z:number,rate:number,dt:number){
+  const ds=s-body.vs,dz=z-body.vz,seconds=Math.hypot(ds,dz)/rate;
+  const fraction=seconds>dt?dt/seconds:1;
+  const ramp=.5*Math.min(dt,seconds);
+  body.vs+=ds*fraction;body.vz+=dz*fraction;
+  return {s:body.vs*dt-ds*fraction*ramp,z:body.vz*dt-dz*fraction*ramp};
+}
+
 export function createPlayer(w: World, s0: number, z0: number) {
   const st = {
     s: s0, z: z0, h: w.ground(s0, z0),
@@ -91,7 +101,17 @@ export function createPlayer(w: World, s0: number, z0: number) {
     let d = target - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     st.yaw += Math.max(-rate * dt, Math.min(rate * dt, d));
   };
-  const setMode = (m: Mode) => { if (st.mode !== m) { st.events.push(st.mode + '>' + m); st.mode = m; } };
+  const setMode = (m: Mode) => {
+    if(st.mode===m)return;
+    // The impulse survives take-off, not the ground-only burst timer.
+    if(m!=='ground')st.dash=0;
+    st.events.push(st.mode+'>'+m);st.mode=m;
+  };
+  function ballisticStep(dt:number){
+    const initial=st.vh;
+    st.vh=Math.max(-40,initial-P.gravity*dt);
+    st.h+=(initial+st.vh)*.5*dt;
+  }
 
   let descentHeldOnArrival = false;
   const enterWater = (surface: number, down: boolean) => {
@@ -193,16 +213,21 @@ export function createPlayer(w: World, s0: number, z0: number) {
         // steep ground you are not climbing slides you down
         let ts = ws * target, tz = wz * target;
         if (slope.m > P.climbSlope * 1.05) { ts -= slope.gs * 5 / slope.m; tz -= slope.gz * 5 / slope.m; }
-        const opposing=st.vs*ts+st.vz*tz<0;
-        const brake=mag<.05?1.65:opposing?1.8:1;
-        const k = Math.min(1, (st.dash > 0 ? P.accel * 3 : P.accel*brake) * dt / Math.max(0.01, Math.hypot(ts - st.vs, tz - st.vz)));
-        st.vs += (ts - st.vs) * k; st.vz += (tz - st.vz) * k;
-        if (mag > 0.1) turnToward(Math.atan2(wz, ws), opposing||st.speed<.9?19:14, dt);
-        st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt;
+        // Pressing across the current stride plants the outside foot. Ease
+        // continuously through a right angle instead of flipping rates there.
+        const cosine=(st.vs*ts+st.vz*tz)/Math.max(.001,st.speed*Math.hypot(ts,tz));
+        const turn=Math.min(1,Math.max(0,(1-cosine)*.5));
+        const brake=mag<.05?Math.max(1.65,Math.min(2.45,st.speed*.35)):1+.92*turn;
+        const travel=stride(st,ts,tz,P.accel*(st.dash>0?3:brake),dt);
+        if(mag>.015)turnToward(Math.atan2(wz,ws),st.speed<.9?21:14+7*turn,dt);
+        st.s=wrap(st.s+travel.s);st.z+=travel.z;
         const g2 = w.ground(st.s, st.z, st.h);
         const surface = w.water(st.s, st.z);
         if (surface - g2 > P.swimDepth + 0.2 && st.h <= surface - P.swimDepth + 0.3) { enterWater(surface, inp.down); break; }
-        if (jumpBuffer>0) { jumpBuffer=coyote=0; st.vh = P.jumpV; setMode('air'); st.events.push('jump'); break; }
+        if(jumpBuffer>0){
+          jumpBuffer=coyote=0;st.vh=P.jumpV;setMode('air');st.events.push('jump');
+          ballisticStep(dt);break;
+        }
         // walked off an edge?
         if (st.h - g2 > 0.6 && st.h > g2) { setMode('air'); st.vh = 0; break; }
         st.h = g2;
@@ -219,8 +244,8 @@ export function createPlayer(w: World, s0: number, z0: number) {
         const speed=Math.hypot(st.vs,st.vz),cap=Math.max(limit,launch*drag);
         if(speed>cap){st.vs*=cap/speed;st.vz*=cap/speed;}
         if(speed>.33)turnToward(Math.atan2(st.vz,st.vs),6,dt);
-        st.vh=Math.max(-40,st.vh-P.gravity*dt);
-        st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt; st.h += st.vh * dt;
+        ballisticStep(dt);
+        st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt;
         land();
         break;
       }
@@ -271,6 +296,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
         break;
       }
       case 'swim': {
+        jumpBuffer=coyote=deploy=0;
         const fast = inp.sprint && !st.exhausted && mag > 0.1 && spend(P.cost.swimFast * dt);
         const v = (fast ? P.swimFast : P.swim) * mag;
         const braking=mag<.05||st.vs*ws+st.vz*wz<0;

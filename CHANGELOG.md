@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-14 · Astra · Separate camera and interface code, smooth stops and landings, shorten prompts, and give eight markets local cloth, working counters and visitors. Add the council frontage, patterned floor runners, worn trails, dune ripples and shoreline shingle.
+
 - 2026-12-14 · Astra · Preserve momentum and fresh controls through movement transitions, add first-person hands and articulated rowing, open 18 more interiors with connected gallery stairs, keep ground below floors, and shape the dry basin and glass margins.
 
 - 2026-12-13 · Astra · Open directly into first-person exploration. Restore gravity at the free-flight destination, glide only from height, vault low obstacles, climb onto jetties and sight landmarks through a field glass. Open 418 furnished ground floors, animate streets and herds, add ten rowed skiffs, and correct camera clearance, land generation and save transitions.

@@ -1,0 +1,125 @@
+// Both views are solved from one body pose. No renderer, input or DOM state:
+// the caller supplies the terrain triangles, dwellings and masonry clearance.
+import { HW, R, stripToWorld } from '../ring/const.ts';
+import { wrap } from '../ring/country.ts';
+import { CEILING, hitBox, nearRoom, roomLocal, roomRoof, type roomIndex } from '../ring/rooms.ts';
+import { armPitch, clearArm, followArm, triangleHeight } from './camera.ts';
+import type { Mode } from './player.ts';
+import type { Point } from './journey.ts';
+
+type Surface=(s:number,z:number)=>number;
+type Site={terrain:Surface;water:Surface;nearSpacing:number;rooms:ReturnType<typeof roomIndex>;
+  eyeGap:(s:number,z:number,h:number,radius:number)=>number};
+type Body=Point&{mode:Mode;h:number;submerged:number};
+type Orbit={dist:number;yaw:number;pitch:number};
+const ss=(a:number,b:number,x:number)=>{
+  const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);
+};
+
+export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
+  let boom=0,framing=0,lag=0,visible=false;
+  const row=Math.ceil(2*HW/nearSpacing)+4;
+  // Cache the few terrain vertices shared by many consecutive arm samples.
+  const vertices=new Map<number,number>();
+  function vertex(s:number,z:number){
+    const key=(s/nearSpacing)*row+(z+HW)/nearSpacing;
+    let y=vertices.get(key);
+    if(y===undefined){y=terrain(s,z);vertices.set(key,y);}
+    return y;
+  }
+  function cameraLand(s:number,z:number){
+    return Math.max(terrain(s,z),triangleHeight(s,z,nearSpacing,vertex));
+  }
+  function drySurface(s:number,z:number){return Math.max(cameraLand(s,z),water(s,z));}
+
+  function reset(distance:number){
+    boom=framing=distance;lag=0;visible=false;vertices.clear();
+  }
+  function frame(dt:number,st:Body,oldH:number,oldMode:Mode,orbit:Orbit,
+    options:{motion:boolean;firstPerson:boolean},bodyMatrix:ArrayLike<number>){
+    // Only filter changes in the support under our feet. Integrating a fall
+    // here used to store 31 cm of hidden lift and apply it all on touchdown.
+    const step=oldMode==='ground'&&st.mode==='ground'?st.h-oldH:0;
+    lag=Math.max(-.31,Math.min(.31,(lag-step)*Math.exp(-dt*13)));
+    vertices.clear();
+    const swimming=st.mode==='swim',surfaceSwim=swimming?1-ss(.03,.92,st.submerged):0;
+    const floor=swimming?cameraLand:drySurface;
+
+    if(options.firstPerson){
+      // A stable eye at the body's horizontal centre. Looking straight up or
+      // down, banking and running never displace it into a wall or the ground.
+      // Keep the eye just above the waterline on the surface, then follow depth.
+      const eye=swimming?1.25+.34*surfaceSwim:1.59+lag;
+      const h=Math.max(st.h+eye,floor(st.s,st.z)+.4);
+      visible=false;
+      return {eye:{s:st.s,z:st.z,h,yaw:orbit.yaw,pitch:orbit.pitch},visible,transform:null};
+    }
+    // The camera orbits a point at the shoulders, pulled in when the ground is in the way. The boom is
+    // laid out in the world's own space, in the character's frame (along the ring, toward the axis,
+    // across), not in strip coordinates: high up, a metre of s is far shorter than a metre, and near
+    // the axis the frame turns within the boom's length, so a boom in the strip drifted off the body.
+    const targetHeight=st.h+(swimming?1.2+.65*surfaceSwim:1.53)+lag;
+    const tH=Math.max(targetHeight,floor(st.s,st.z)+.45);
+    const th=st.s/R,ca=Math.cos(orbit.yaw),sa=Math.sin(orbit.yaw);
+    const U=[-Math.sin(th),Math.cos(th),0];
+    const direction=(pitch:number)=>{
+      const cp=Math.cos(pitch),sp=Math.sin(pitch);
+      return [U[1]*cp*ca+U[0]*sp,-U[0]*cp*ca+U[1]*sp,cp*sa];
+    };
+    const P=stripToWorld(st.s,tH,st.z);
+    if(st.mode==='climb'){
+      const m=bodyMatrix;
+      for(let i=0;i<3;i++)P[i]=m[12+i]+U[i]*1.45;
+    }
+    const normalReach=orbit.dist*(st.mode==='glide'?(options.motion?1.48:1.23):1);
+    const above=ss(.06,1.02,orbit.pitch);
+    const reach=normalReach+(1.15-normalReach)*above;
+    framing+=(reach-framing)*(1-Math.exp(-dt*7.8));
+    // Keep the arm above the player's feet. The lens can still aim at the zenith.
+    const drop=(.74-.58*surfaceSwim)*(1-.81*above);
+    const arm=direction(armPitch(orbit.pitch,framing,drop)),aim=direction(orbit.pitch);
+    const at=(d:number)=>{
+      const x=P[0]-arm[0]*d,y=P[1]-arm[1]*d,z=P[2]-arm[2]*d;
+      return {x,y,s:wrap(Math.atan2(x,-y)*R),h:R-Math.hypot(x,y),z};
+    };
+    const tip=at(framing);
+    let limit=framing;
+    // Exact cuts through thin door frames, floors and room fittings. Use the
+    // same original segment for every room, including adjacent buildings.
+    for(const q of rooms(st.s,st.z))if(nearRoom(q,st.s,st.z,framing+Math.max(q.w,q.d))){
+      const [x,z]=roomLocal(q,st.s,st.z),[ex,ez]=roomLocal(q,tip.s,tip.z);
+      const a=[x,tH-q.floor,z],b=[ex,tip.h-q.floor,ez];let t=1;
+      for(const boxes of [q.room!.walls,q.room!.furniture])for(const box of boxes)t=Math.min(t,hitBox(box,a,b,.17));
+      t=Math.min(t,hitBox([-q.w/2,q.w/2,CEILING-.1,CEILING+.1,-q.d/2,q.d/2],a,b,.17),
+        hitBox([-q.w/2,q.w/2,-.35,0,-q.d/2,q.d/2],a,b,.17));
+      if(t<1)limit=Math.min(limit,Math.max(0,framing*t-.03));
+    }
+    const clearance=(d:number)=>{
+      const {s,z,h}=at(d);
+      let gap=Math.min(HW-1.72-Math.abs(z),(h-floor(s,z)-.4)*5,eyeGap(s,z,h,.16));
+      if(gap<=0)return gap;
+      for(const q of rooms(s,z))if(nearRoom(q,s,z)){
+        const [x,k]=roomLocal(q,s,z),y=h-q.floor;
+        if(y>CEILING-.12&&h<roomRoof(q,x,k,Infinity)+.17)return -1;
+        if(q.round&&y>-.1&&y<CEILING&&(k<0||Math.abs(x)>q.room!.fit!.door-.17)){
+          gap=Math.min(gap,Math.abs(Math.hypot(x,k)-q.w*.5)-.23);
+        }
+        for(const [l,r,b,t,back,front] of q.room!.walls){
+          gap=Math.min(gap,Math.max(l-x,x-r,(b-y)*3,(y-t)*3,back-k,k-front)-.17);
+        }
+      }
+      return gap;
+    };
+    boom=followArm(boom,clearArm(limit,clearance),dt);
+    const c=at(boom);
+    // A tight corner may force the eye into first person. Separate hide and
+    // reveal distances keep the head from blinking at the edge of a door.
+    visible=boom>(visible ? .57 : .79);
+    const minH=floor(c.s,c.z)+.4;
+    c.h=Math.max(c.h,minH);
+    const pos=stripToWorld(c.s,c.h,c.z);
+    const transform={pos,tgt:pos.map((v,i)=>v+aim[i]),up:U};
+    return {eye:{s:c.s,z:c.z,h:c.h,yaw:orbit.yaw,pitch:orbit.pitch},visible,transform};
+  }
+  return {frame,reset,arm:()=>boom,cameraLand,drySurface,clearSamples:()=>vertices.clear()};
+}

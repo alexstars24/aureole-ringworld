@@ -1,14 +1,14 @@
 import { clearJourney } from './shelf.ts';
 import { type Point,type Pose,type RecordBook } from './journey.ts';
-import { Controls,actions,labels,shortKey,defaults } from './controls.ts';
+import { Controls,defaults } from './controls.ts';
+import { preferenceRows, bindings, type Direction, type MenuButton } from '../ui/preferences.ts';
 import { seats,wrap,gap } from '../ring/country.ts';
 import { HW } from '../ring/const.ts';
 import { circuit } from './palimpsest.ts';
 import { drawMap,relief } from './atlas.ts';
 import type { WorldData } from '../ring/field.ts';
-export const $=(id:string)=>document.getElementById(id)!;
-export const distance=(d:number)=>d>999?`${(d/1000).toFixed(1)} km`:`${Math.round(d)} m`;
-type Sheet='map'|'settings'|'break'|'confirm';
+import { $,distance } from '../ui/hud.ts';
+type Sheet='map'|'settings'|'break'|'confirm'|'keys'|'pad';
 export function folio(world:WorldData,book:RecordBook,controls:Controls,pose:Pose,
  getSun:()=>number,save:()=>void,restore:()=>void,lock:()=>void,signal:(s:string)=>void,
  survey:{eye:()=>Pose|null;fly:(point?:Point)=>void;leave:()=>void}){
@@ -18,7 +18,8 @@ export function folio(world:WorldData,book:RecordBook,controls:Controls,pose:Pos
  function nav(){return Array.from((page?stage:$('entries')).querySelectorAll('button'));}
  function select(n:number){const list=nav();if(!list.length)return;selection=(n+list.length)%list.length;list.forEach((p,i)=>p.classList.toggle('selected',i===selection));list[selection].scrollIntoView({block:'nearest'});}
  function close(){
-   if(controls.capture){controls.capture=null;open('settings',selection);return;}
+   if(controls.capture){controls.capture=null;open('keys',selection);return;}
+   if(page==='keys'||page==='pad'){open('settings',bindingsIndex);return;}
    page=null;controls.releaseFlight();$('panel').hidden=true;document.body.classList.remove('open');
    save();if(document.body.classList.contains('playing'))lock();else select(0);
  }
@@ -31,8 +32,9 @@ export function folio(world:WorldData,book:RecordBook,controls:Controls,pose:Pos
    drawMap(canvas,base,book,eye,[],cursor,false,getSun());
    $('range').textContent=distance(gap(cursor,eye));
  }
- const action=new Map<string,()=>void>();
- const button=(name:string,fn:()=>void,value='',cls='')=>{const id='item'+action.size;action.set(id,fn);return `<button id="${id}" class="${cls}">${name}${value?`<span>${value}</span>`:''}</button>`;};
+ let bindingsIndex=0;
+ const action=new Map<string,(direction:Direction)=>void>();
+ const button:MenuButton=(name,fn,value='',cls='')=>{const id='item'+action.size;action.set(id,fn);return `<button id="${id}" class="${cls}">${name}${value?`<span>${value}</span>`:''}</button>`;};
  const list=(content:string)=>`<div class="ledger">${content}</div>`;
  function open(next:Sheet,which=0){
    const flying=survey.eye();
@@ -40,17 +42,17 @@ export function folio(world:WorldData,book:RecordBook,controls:Controls,pose:Pos
    const fly=(point?:Point)=>{survey.fly(point);close();};
    const resumeJourney=()=>{survey.leave();close();};
    if(!page){document.exitPointerLock?.();controls.clear();}
-   page=next;document.body.classList.add('open');$('panel').hidden=false;
+   page=next;stage.dataset.sheet=next;document.body.classList.add('open');$('panel').hidden=false;
    action.clear();
+   if(first){controls.capture=null;$('panel').scrollTop=0;}
    const playing=document.body.classList.contains('playing');
    const tabs=[['break','Pause'],['map','Map'],['settings','Settings']] as const;
-   let html=playing&&(page==='settings'||page==='map')?'<nav>'+tabs.map(([p,name])=>button(name,()=>open(p),'',next===p?'active':'')).join('')+'</nav>':'';
+   let html=playing&&page==='map'?'<nav>'+tabs.map(([p,name])=>button(name,()=>open(p),'',next===p?'active':'')).join('')+'</nav>':'';
    const firstItem=html?tabs.length:0;
    const exit=()=>button(playing?'Resume':'Back',close);
    if(page==='break'&&flying){
      const key=(a:Parameters<Controls['name']>[0])=>controls.name(a);
-     const travel=controls.pad?'Left stick':(['north','left','south','right'] as const).map(key).join('');
-     html+=`<h2>Free flight</h2><p>${travel} · Move　 ${key('jump')} / ${key('down')} · Rise / descend<br>${key('sprint')} / ${key('walk')} · Fast / slow　 ${key('guide')} · Hide display</p><div class="pageBreak"></div>`+
+     html+=`<h2>Free flight</h2>`+
        list(exit()+button('Map',()=>open('map'),key('atlas'))+button('Settings',()=>open('settings'))+button('Exit flight here',resumeJourney,key('survey')));
    }else if(page==='break'){
      html+=`<h2>Paused</h2>`+list(exit()+button('Map',()=>open('map'),controls.name('atlas'))+
@@ -61,14 +63,16 @@ export function folio(world:WorldData,book:RecordBook,controls:Controls,pose:Pos
    }else if(page==='confirm'){
      html+=`<h2>Delete this save?</h2><footer>${button('Cancel',()=>open('break'))}${button('Delete & restart',()=>{clearJourney(book);location.reload();})}</footer>`;
    }else if(page==='settings'){
-     if(first&&playing)which=firstItem;
-     const adjust=(name:string,fn:()=>void,v:string)=>button(name,()=>{fn();open('settings',selection);},v);
-     const flag=(k:'captions'|'guided'|'motion',str:string)=>adjust(str,()=>{o[k]=!o[k];},o[k]?'On':'Off');
-     const scale=(k:'volume'|'music',label:string)=>adjust(label,()=>{o[k]=(Math.round(o[k]*10)+1)%11/10;save();},Math.round(o[k]*100)+'%');
-     html+=`<h2>Settings</h2><div class="controls">`+list(
-       adjust('Camera view',()=>{o.firstPerson=!o.firstPerson;save();},o.firstPerson?'First person':'Third person')+
-       scale('volume','Master volume')+scale('music','Music')+adjust('Look speed',()=>{o.sensitivity=o.sensitivity>=2?.4:+(o.sensitivity+.2).toFixed(1);},o.sensitivity.toFixed(1)+'×')+flag('motion','Camera motion')+flag('guided','Place names & pin')+flag('captions','Sound captions')+button('Restore defaults',()=>{Object.assign(o,defaults());open('settings');})
-     )+list(actions.map(a=>button(labels[a],()=>{controls.capture=a;open('settings',selection);},controls.capture===a?'Press a key…':shortKey(o.bind[a]))).join(''))+`<div><small>Xbox controller</small><aside>Left stick · Move<br>Right stick · Look<br>A · Jump / vault / rise · tap twice to glide<br>B · Dive, let go, back<br>X · Lower bridge<br>Y · Open / fold wing<br>LB · Grip slope　RB · Look closer / mark<br>LT · Walk　RT · Sprint<br>View · Atlas　Menu · Pause<br>LS · Bearings<br>D-pad ↑ ↓ · Zoom / menus<br>D-pad ← · Switch camera view<br>D-pad → · Free flight</aside><div class="legend">Select a key to rebind it. Scroll to zoom in third person.</div></div></div><footer>${exit()}</footer>`;
+     const rows=preferenceRows(o,button,()=>{save();open('settings',selection);});
+     bindingsIndex=action.size;
+     html+=`<h2>Settings</h2>`+list(rows+button('Controls',()=>open(controls.pad?'pad':'keys'),'›'))+
+       `<footer>${exit()}${button('Restore defaults',()=>{Object.assign(o,defaults());save();open('settings');})}</footer>`;
+   }else if(page==='keys'||page==='pad'){
+     const pad=page==='pad';
+     html+=`<h2>Controls</h2><nav>${button('Keyboard',()=>open('keys'),'',pad?'':'active')}${button('Xbox',()=>open('pad'),'',pad?'active':'')}</nav>`;
+     html+=bindings(controls,pad,button,()=>open('keys',selection));
+     html+=`<footer>${button('Back',close)}</footer>`;
+     if(first)which=pad?1:2;
    }else if(page==='map'){
      const eye=flying??pose;
      if(first){cursor.s=eye.s;cursor.z=eye.z;}
@@ -80,17 +84,44 @@ export function folio(world:WorldData,book:RecordBook,controls:Controls,pose:Pos
      if(first)which=firstItem;
    }
    stage.innerHTML=html;
-   for(const [id,fn] of action.entries())$(id).onclick=()=>{selection=nav().indexOf($(id) as HTMLButtonElement);signal('turn');fn();};
+   for(const [id,fn] of action){
+     const el=$(id);
+     el.onclick=e=>{
+       selection=nav().indexOf(el as HTMLButtonElement);signal('turn');
+       const value=el.querySelector('span');
+       // The chevrons step without wrapping. A row click still cycles.
+       const bounds=value?.getBoundingClientRect();
+       const side=bounds&&el.classList.contains('adjust')&&e.detail&&e.clientX>=bounds.left
+         ?(e.clientX-bounds.left<bounds.width/2?-1:1):0;
+       fn(side);
+     };
+   }
    if(page==='map'){
      redraw();$('field').onclick=e=>{if(wide){const r=$('field').getBoundingClientRect();const dir=e.clientY-r.y<r.height/2?1:-1;cursor.s=wrap(1500+dir*12000*Math.min(1,Math.max(0,((e.clientX-r.x)/r.width*1536-98)/1340)));wide=false;open('map',firstItem);return;}const r=$('field').getBoundingClientRect();cursor.s=wrap(cursor.s+(e.clientX-r.x-r.width/2)/r.width*5400);cursor.z=((e.clientY-r.y)/r.height-.5)*2*HW;redraw();};
    }
    select(which);
  }
+ function vertical(direction:-1|1){
+   // On a short screen the read-only controller table can run off the page.
+   // Traverse it a half-screen at a time before selecting the footer.
+   if(page==='pad'){
+     const panel=$('panel');
+     const remaining=direction>0?panel.scrollHeight-panel.clientHeight-panel.scrollTop:panel.scrollTop;
+     if(remaining>1&&selection===1){panel.scrollTop+=direction*panel.clientHeight*.52;return;}
+   }
+   select(selection+direction);
+ }
+ function lateral(direction:-1|1){
+   const el=nav()[selection];
+   if(el?.classList.contains('adjust')){signal('turn');action.get(el.id)?.(direction);}
+   else select(selection+direction);
+ }
  let mapTick=0;
  function padFrame(edges:boolean[],dt:number){
    if(!page&&document.body.classList.contains('playing'))return;
    if(controls.capture){if(edges[1]||edges[9])close();return;}
-   if(edges[12]||edges[14])select(selection-1);if(edges[13]||edges[15])select(selection+1);
+   if(edges[12])vertical(-1);else if(edges[13])vertical(1);
+   else if(edges[14])lateral(-1);else if(edges[15])lateral(1);
    if(edges[0])nav()[selection]?.click();
    if(edges[1]&&page){close();return;}
    if(page&&edges[9])close();else if(edges[8]){if(page==='map')close();else if(document.body.classList.contains('playing'))open('map');}
@@ -99,12 +130,14 @@ export function folio(world:WorldData,book:RecordBook,controls:Controls,pose:Pos
    }
  }
  function key(code:string){
-   if(controls.capture){controls.keyboard(code,true);open('settings',selection);return;}
+   if(controls.capture){controls.keyboard(code,true);save();open('keys',selection);return;}
    if(code==='Escape'||code===o.bind.menu||(page==='map'&&code===o.bind.atlas)){if(page)close();return;}
-   if(code==='ArrowUp'||code==='ArrowLeft')select(selection-1);
-   else if(code==='ArrowDown'||code==='ArrowRight')select(selection+1);
+   if(code==='ArrowUp')vertical(-1);
+   else if(code==='ArrowDown')vertical(1);
+   else if(code==='ArrowLeft')lateral(-1);
+   else if(code==='ArrowRight')lateral(1);
    else if(code==='Enter'||code==='Space'||code===o.bind.use)nav()[selection]?.click();
-   else controls.keyboard(code,true);
+   else if(page==='map')controls.keyboard(code,true);
  }
  return {open,close,key,padFrame,get active(){return !!page;},get page(){return page;}};
 }

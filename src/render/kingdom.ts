@@ -1,11 +1,14 @@
 // An original architectural kit. The silhouette is built from the same piers,
 // vaults and stairs that the player can stand on, not a painted distant city.
-import { Builder, STONE, WALL, WOOD, GLOW, GLASS, ROOF } from './masonry-kit.ts';
+import { charterFront } from './charter-front.ts';
+import { wares } from './workshop.ts';
+import { Builder, nearKey, STONE, WALL, WOOD, GLOW, GLASS, ROOF } from './masonry-kit.ts';
 import { shop } from './household.ts';
 import { CEILING } from '../ring/rooms.ts';
 import { fieldEdges } from './field-edges.ts';
 import { buildQuarters } from './quarters.ts';
 import { Masonry } from '../ring/masonry.ts';
+import { market } from '../ring/workday.ts';
 import { seats } from '../ring/country.ts';
 import type { Place } from '../ring/places.ts';
 import { shelters } from '../ring/wayside.ts';
@@ -42,8 +45,8 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
     block(x+H*.132,d,H*.23,.045,y+H*.28,y+H*.9,col,WOOD);
     for(const f of [.34,.81])block(x+H*.132,d,H*.23,.06,y+H*f,y+H*(f+.025),gold,WOOD);
  }
- // A dyer's awning: scalloped ends, faded folds, turned timber and a low
- // counter. Each piece stays in the building batch, even at the far shore.
+ // The awning and its counter are part of the silhouette. Only the goods
+ // are cropped to street distance.
  function awning(x:number,d:number,y:number,w:number,side:number,dye:number[]){
    const ox=x+side*2.25;
    for(const k of [-1,1]){
@@ -57,32 +60,18 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      block(ox,(l+r)/2,.033,r-l,b-.19,b,c,WOOD);
      B.tri([[ox,b-.185,l],[ox,b-.185,r],[ox,b-.32,(l+r)/2]],[[0,0],[1,0],[.5,1]],[side,0,0],c,WOOD);
    }
-   block(x+side*1.3,d,.88,w*.86,y,y+.93,oak,WOOD,true);
-   block(x+side*1.3,d,1.03,w*.91,y+.9,y+.98,base,WOOD);
-   const table=x+side*1.3;
+   const table=x+side*(market.back-market.counter);
+   block(table,d,.88,w*.86,y,y+.93,oak,WOOD,true);
+   block(table,d,1.03,w*.91,y+.9,y+.98,base,WOOD);
    block(table+side*.45,d,.085,w*.88,y+.15,y+.196,base,WOOD);
    for(const k of [-1,1]){
      block(table+side*.45,d+k*w*.41,.1,.123,y,y+.944,oak,WOOD);
    }
-   // Reels, wrapped bolts of fabric, and a clear central work area.
-   for(let i=0;i<6;i++){
-     const t=d+w*(i-2.5)*.135,h=.18+rand()*.127;
-     if(x>10&&(i===2||i===3))continue;
-     const c=[moss,silk,gold,blue,trim,jade][i];
-     if(i%2===0){
-       for(const k of [-1,1]){
-         const u=table+k*.17,r=.124,top=y+.98+h*(1+k*.25);
-         B.cyl(u,t,r,y+.98,top,12,c,WOOD);
-         for(const v of [y+.986,top-.014])B.cyl(u,t,r+.012,v,v+.021,12,oak,WOOD);
-         B.cyl(u,t,.049,top,top+.044,10,trim,WOOD);
-       }
-     }else for(let j=0;j<3;j++){
-       const v=y+.98+j*.069;
-       block(table,t,.66-.078*j,w*.109,v,v+.067,j===1?trim:c,WOOD);
-       block(table,t,.674-.078*j,.049,v-.003,v+.069,oak,WOOD);
-     }
-   }
-   if(x>10)block(table+side*.095,d+.227,.73,.44,y+.98,y+1.012,trim,WOOD);
+   // Keep the shared skyline sequence independent of merchandise.
+   for(let i=0;i<6;i++)rand();
+   B.at(s,z,Math.PI/2,nearKey(s+table,z+d));
+   wares(B,table,y+.98,d,w,side,Math.floor(s/3000),Math.round((s+x)*37+d));
+   B.at(s,z,Math.PI/2);
  }
  // Arched heads are rings of individually projecting stones. Continue the
  // reveal through the arch so there is real depth from the street below.
@@ -562,7 +551,10 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  shop(B,body,s-61,z,-Math.PI/2,39,45,272.32,272.21,.657,'council',sand,stone);
  B.at(s,z,Math.PI/2);
  block(-61,0,39,45,272.32+CEILING,315,sand,stone,true,true);
+ charterFront(B,body,s,z);
  for(const k of [-1,1]){
+   lantern(-61+k*2.62,-23.88,274.86);
+   block(-61+k*2.62,-23.68,.451,.85,274.75,274.867,patina,WOOD);
    const v=k*23.8;
    B.quad([[-61-k*22,314,v],[-61+k*22,314,v],[-61+k*22,339,0],[-61-k*22,339,0]],[[0,0],[44,0],[44,35],[0,35]],[0,.69,k*.72],patina,ROOF+24);
    B.tri([[k<0?-81:-42,314,k*22.5],[k<0?-81:-42,314,-k*22.5],[k<0?-81:-42,339,0]],[[0,0],[45,0],[22,25]],[k,0,0],sand,stone);
@@ -1218,9 +1210,9 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    body.add(t.s-5.8,t.z+2,2.15,2.15,t.h-.5,t.h+2.45,true);
    // Market drives around the central well rather than across the door.
    for(const side of [-1,1]){
-     const y=floor(t.s+side*10.75,t.z-4);
-     awning(side*10.75,-4,y,5.3,-side,side===1?blue:silk);
-     block(side*10.75,-4,.22,5.44,y-.65,y+3.28,oak,WOOD,true);
+     const x=side*market.back,y=floor(t.s+x,t.z+market.z);
+     awning(x,market.z,y,market.width,-side,side===1?blue:silk);
+     block(x,market.z,.22,market.width+.14,y-.65,y+3.28,oak,WOOD,true);
      for(const k of [1,2]){
        const x=side*(6.4+k*1.65),d=4.6+k*.7,g=floor(t.s+x,t.z+d);
        shaft(x,d,.54,g-.24,g+.79,oak,true,9);

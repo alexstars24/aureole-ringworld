@@ -4,7 +4,10 @@
 // from the far side a village reads as a faint cluster of warm points.
 import * as THREE from 'three/webgpu';
 import { dFdx, dFdy, cross, normalViewGeometry, positionView, attribute, vec3, vec2, float, int, varying, normalize, mix, smoothstep, fract, floor, abs, sin, max, min, length, positionWorld, cameraPosition, dot, select, hash, round, clamp, step, texture, uniformArray } from 'three/tsl';
-import { Builder, CLOTH, EMBER, FRONT, GLASS, GLOW, JOINERY, ROOF, STONE, WALL, WOOD } from './masonry-kit.ts';
+import { Builder, nearKey, CLOTH, EMBER, FRONT, GLASS, GLOW, JOINERY, ROOF, STONE, WALL, WOOD } from './masonry-kit.ts';
+import { windlass } from './workshop.ts';
+import { WEAVE,RUNNER } from './weavings.ts';
+import { WEAVE_LAYER } from './surfaces.ts';
 import { interior } from './interiors.ts';
 import { ambient } from './light.ts';
 import { R, CIRC } from '../ring/const.ts';
@@ -403,6 +406,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
     B.box(-1.05, -0.9, g, g + 2.4, -0.08, 0.08, [0.2, 0.14, 0.09], WOOD); B.box(0.9, 1.05, g, g + 2.4, -0.08, 0.08, [0.2, 0.14, 0.09], WOOD);
     B.quad([[-1.3, g + 2.2, 0.9], [1.3, g + 2.2, 0.9], [1.3, g + 2.8, 0], [-1.3, g + 2.8, 0]], [[0, 0], [2.6, 0], [2.6, 1.1], [0, 1.1]], [0, 0.83, 0.55], v.style.roof, ROOF + 8 * v.style.roofPat);
     B.quad([[1.3, g + 2.2, -0.9], [-1.3, g + 2.2, -0.9], [-1.3, g + 2.8, 0], [1.3, g + 2.8, 0]], [[0, 0], [2.6, 0], [2.6, 1.1], [0, 1.1]], [0, 0.83, -0.55], v.style.roof, ROOF + 8 * v.style.roofPat);
+    B.at(ws,wz,0,nearKey(ws,wz));windlass(B,g);
     // lanterns: a post, an arm, a glass box with a flame
     for (const L of v.lanterns) {
       B.at(L.s, L.z, 0);
@@ -415,15 +419,13 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
     }
   }
   extra?.(B);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(B.nrm, 3));
-  g.setAttribute('bcol', new THREE.Float32BufferAttribute(B.col, 3));
-  g.setAttribute('bmeta', new THREE.Float32BufferAttribute(B.meta, 3));
-  g.setAttribute('bmeta2', new THREE.Float32BufferAttribute(B.meta2, 2));
-  const indoorBytes=new Int8Array(B.pos.length/3*4);
-  for(let k=0;k<B.inside.length;k+=5)for(let j=0;j<4;j++)indoorBytes[B.inside[k]*4+j]=Math.round(127*B.inside[k+j+1]);
-  g.setAttribute('indoor',new THREE.BufferAttribute(indoorBytes,4,true));
+  const g = new THREE.BufferGeometry(), data=B.finish();
+  g.setAttribute('position', new THREE.BufferAttribute(data.pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(data.nrm, 3));
+  g.setAttribute('bcol', new THREE.BufferAttribute(data.col, 3));
+  g.setAttribute('bmeta', new THREE.BufferAttribute(data.meta, 3));
+  g.setAttribute('bmeta2', new THREE.BufferAttribute(data.meta2, 2));
+  g.setAttribute('indoor',new THREE.BufferAttribute(data.indoor,4,true));
   B.ranges.at(-1)!.end=B.idx.length;
   const { lampAt, lampAtP } = lampMaps(villages, lightsOf, groundAt);
 
@@ -510,8 +512,9 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   const fired=roof.and(pat.equal(0).or(pat.equal(3)));
   const layer=select(fired,4,select(brick,5,select(timber.or(roof),3,select(flat,2,select(rough,1,0)))));
   const scale=select(fired,4.35,select(brick,1.95,select(timber,1.04,select(flat,2.9,select(rough,3.5,3.74)))));
-  const uv=vec2(u,vv).div(scale).add(vec2(seed.mul(.73),seed.mul(.46)));
-  const photo=texture(C.stone,uv).depth(int(layer));
+  const runner=code.equal(RUNNER),woven=code.equal(WEAVE).or(runner);
+  const uv=select(woven,vec2(u,vv),vec2(u,vv).div(scale).add(vec2(seed.mul(.73),seed.mul(.46))));
+  const photo=texture(C.stone,uv).depth(int(select(woven,WEAVE_LAYER,layer)));
   const gain=select(winFrame,0,select(timber,.63,select(stone,.85,select(fired.or(brick),.94,select(roof.or(isWall),.33,0)))));
   const stain=sin(surface.mul(.23).add(vv.mul(.741))).mul(.045).add(sin(surface.mul(1.51).add(vv.mul(1.7))).mul(.036));
   alb=select(isWall.or(kind.equal(ROOF)),alb.mul(stain.add(.97)),alb);
@@ -525,6 +528,9 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   alb=alb.mul(select(stone,select(flat,vec3(.48,.466,.445),chalk),
     select(roof,vec3(.79,.69,.61),vec3(.88,.863,.836))));
   alb=alb.mul(photo.b.sub(.5).mul(2.15).mul(gain).add(1).clamp(.19,1.72));
+  const yarn=photo.r.mul(vec3(.82,.67,.42)).add(photo.g.mul(vec3(.62,.295,.061))).add(photo.b.mul(bcol).mul(1.35));
+  const wool=mix(bcol.mul(.77),vec3(.53,.343,.149),photo.a.sub(.095).max(0));
+  alb=select(woven,select(runner,wool,yarn),alb);
   // The kit has no tangent stream. Reconstruct a cotangent frame from the
   // view-space triangle, including mirrored sections around circular towers.
   const N=normalViewGeometry,dp=cross(dFdy(positionView),N),dq=cross(N,dFdx(positionView));
@@ -600,7 +606,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
     const part=new THREE.BufferGeometry(),box=new THREE.Box3();
     for(const [id,attr] of Object.entries(g.attributes))part.setAttribute(id,attr);
     part.setIndex(idx);
-    for(const i of idx)box.expandByPoint(point.fromArray(B.pos,3*i));
+    for(const i of idx)box.expandByPoint(point.fromArray(data.pos,3*i));
     part.boundingBox=box;part.boundingSphere=box.getBoundingSphere(new THREE.Sphere());
     const child=new THREE.Mesh(part,m);child.castShadow=child.receiveShadow=true;
     child.layers.set(C.layer);mesh.add(child);
@@ -610,7 +616,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   function roomsNear(eye:THREE.Vector3){
     for(const {child,radius2} of fittings)child.visible=child.geometry.boundingSphere!.center.distanceToSquared(eye)<radius2;
   }
-  return { mesh, roomsNear, vertices: B.pos.length / 3, lampAt, lampAtP };
+  return { mesh, roomsNear, vertices: data.pos.length / 3, lampAt, lampAtP };
 }
 
 /** The night light maps: per village a LM x LM half-float RG map over the village mask's square,

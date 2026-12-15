@@ -5,10 +5,30 @@ export function workday(time:number){
   const cycle=Math.floor(t/period),within=t-cycle*period;
   const swing=Math.min(3,within/stroke);
   const strike=cycle*3+Math.floor(swing);
-  return {strike,raise:Math.sin(swing*Math.PI)**2,paddle:Math.floor(time*bladeCount/wheelPeriod)};
+  const rest=Math.max(0,Math.min(1,(within-1.32)*2.5,(period-within)*2.5));
+  return {strike,rest,raise:Math.sin(swing*Math.PI)**2,paddle:Math.floor(time*bladeCount/wheelPeriod)};
 }
 
+// All measurements are relative to the green. The counter, worn ground,
+// work sounds and the stopping points for customers share this layout.
+export const market={back:10.75,counter:9.45,worker:10.196,customer:8.06,z:-4,width:5.3};
 type Point=[number,number];
+export function marketPath(s:number,z:number):Point[]{
+  return [[s-market.customer,z+market.z],[s+market.customer,z+market.z]];
+}
+export function marketWear(x:number,z:number){
+  const {back,counter,width}=market;
+  const d=Math.abs(z-market.z),u=Math.abs(x);
+  const apron=Math.max(u-back-.18,counter-u-2.14,d-width*.51);
+  const track=d-.42-.17*Math.cos(x*1.3);
+  const well=Math.hypot(x+5.8,z-2)-1.71;
+  return Math.min(apron,Math.max(track,u-counter),well);
+}
+// Turn to the display, pause, then turn away before taking the first step.
+export function browsingAngle(direction:number,pause:number,phase:number){
+  const out=direction>0?0:Math.PI;
+  return pause>.34?out+Math.PI+.31*Math.sin(phase*.85):out;
+}
 // Metres from the common. Leave clearance for the width of a walker and
 // their lane offset on both sides of the well, two awnings and barrel racks.
 const yards=[[-12.4,-7,-8.25,.05],[7,12.4,-8.25,.05],[-8.32,-3.28,-.52,4.52],[-11.7,-6.1,3.3,8],[6.1,11.7,3.3,8]];

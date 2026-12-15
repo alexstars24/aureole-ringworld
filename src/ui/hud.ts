@@ -1,0 +1,85 @@
+import type { Controls, Action } from '../game/controls.ts';
+import type { Mode } from '../game/player.ts';
+import type { Pin, Point } from '../game/journey.ts';
+import { gap, offset } from '../ring/country.ts';
+
+export const $=(id:string)=>document.getElementById(id)!;
+export const distance=(d:number)=>d>999?`${(d/1000).toFixed(1)} km`:`${Math.round(d)} m`;
+
+type Hint = 'swim'|'climb'|'slope';
+type Body = Point & {mode:Mode;groundS:number;groundZ:number;stamina:number};
+
+// Use play time. A pause cannot eat the hint, nor can a momentary loss of
+// footing restart it over and over on the same bank.
+export function travelHints(){
+  const expires=new Map<Hint,number>();
+  let previous:Hint|null=null;
+  return (time:number,hint:Hint|null)=>{
+    if(hint&&hint!==previous&&time>(expires.get(hint)??-Infinity)+30)expires.set(hint,time+3.2);
+    previous=hint;
+    return hint&&time<(expires.get(hint)??0)?hint:null;
+  };
+}
+
+export function createHud(input:Controls){
+  const hints=travelHints(),place=$('place'),bearing=$('bearing'),stamina=$('stamina'),sight=$('sight');
+  let lastPrompt='',toastTimer=0,captionTimer=0;
+  const key=(a:Action)=>`<kbd>${input.name(a)}</kbd>`;
+
+  function toast(text:string){
+    $('toast').textContent=text;
+    clearTimeout(toastTimer);
+    if(text)toastTimer=window.setTimeout(()=>$('toast').textContent='',2200);
+  }
+  function caption(text:string){
+    if(!input.opts.captions)return;
+    $('subtitle').textContent=text;
+    clearTimeout(captionTimer);
+    captionTimer=window.setTimeout(()=>$('subtitle').textContent='',2200);
+  }
+  function crossing(name:string){
+    if(!input.opts.guided)name='';
+    if(place.textContent===name)return;
+    place.textContent=name;
+    place.getAnimations().forEach(a=>a.cancel());
+    if(name)place.animate([{opacity:0},{opacity:1,offset:.13},{opacity:1,offset:.69},{opacity:0}],3000);
+  }
+  function direction(p:Point,yaw:number,pin:Pin|null){
+    if(!input.opts.guided||!pin||gap(pin,p)<4){
+      if(bearing.firstChild){bearing.replaceChildren();bearing.removeAttribute('aria-label');}
+      return;
+    }
+    const angle=Math.atan2(pin.z-p.z,offset(pin.s-p.s))-yaw;
+    if(!bearing.firstChild)bearing.append(document.createElement('i'),document.createElement('span'));
+    (bearing.firstElementChild as HTMLElement).style.transform=`rotate(${angle}rad)`;
+    bearing.lastElementChild!.textContent=distance(gap(pin,p));
+    bearing.setAttribute('aria-label',pin.name);
+  }
+  function prompt(html:string){
+    if(html===lastPrompt)return;
+    $('prompt').innerHTML=lastPrompt=html;
+  }
+  function update(time:number,st:Body,bridge:boolean,aim:boolean,focus:Point|null){
+    const hint=hints(time,!input.opts.guided||aim||bridge?null:
+      st.mode==='swim'||st.mode==='climb'?st.mode:
+      st.mode==='ground'&&Math.hypot(st.groundS,st.groundZ)>.9?'slope':null);
+    if(aim)prompt(focus?distance(gap(st,focus)):'');
+    else if(bridge)prompt(key('use')+'Lower bridge');
+    else if(hint==='swim')prompt(key('down')+'Dive　'+key('jump')+'Rise');
+    else if(hint==='climb')prompt(key('down')+'Let go');
+    else if(hint==='slope')prompt(key('grab')+'Grip slope');
+    else prompt('');
+  }
+  function meters(st:Body,aim:boolean){
+    sight.hidden=!aim;
+    stamina.hidden=st.stamina>99.4;
+    if(!stamina.hidden)stamina.style.transform=`scaleX(${st.stamina/100})`;
+    if(!input.opts.captions&&$('subtitle').textContent)$('subtitle').textContent='';
+  }
+  function reset(){
+    sight.hidden=stamina.hidden=true;
+    bearing.replaceChildren();bearing.removeAttribute('aria-label');
+    $('subtitle').textContent='';prompt('');toast('');crossing('');
+  }
+  return {toast,caption,crossing,direction,update,meters,reset};
+}

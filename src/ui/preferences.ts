@@ -1,0 +1,44 @@
+import { actions, button as padButton, labels, padLabels, shortKey, type Controls, type Options } from '../game/controls.ts';
+
+// A single adjustment path for mouse, cursor keys and the directional pad.
+// Activation cycles, but directional adjustments stop at the ends of a scale.
+export type Direction = -1 | 0 | 1;
+export type MenuButton = (name:string,activate:(direction:Direction)=>void,value?:string,style?:string)=>string;
+export function preferenceRows(o:Options,button:MenuButton,refresh:()=>void){
+  function row(label:string,value:string,change:(direction:Direction)=>void){
+    return button(label,direction=>{change(direction);refresh();},value,'adjust');
+  }
+  function toggle(key:'firstPerson'|'motion'|'guided'|'captions',label:string,on='On',off='Off'){
+    return row(label,o[key]?on:off,()=>{o[key]=!o[key];});
+  }
+  function scale(key:'volume'|'music'|'sensitivity',label:string,min=0,max=100,step=10){
+    const value=Math.round(100*o[key]);
+    return row(label,key==='sensitivity'?o[key].toFixed(1)+'×':value+'%',direction=>{
+      const n=(value-min)/step;
+      const next=min+((direction<0?Math.ceil(n):Math.floor(n))+(direction||1))*step;
+      o[key]=(!direction&&next>max?min:Math.min(max,Math.max(min,next)))/100;
+    });
+  }
+  return toggle('firstPerson','Camera view','First person','Third person')+
+    scale('sensitivity','Look speed',40,200,20)+toggle('motion','Camera motion')+
+    toggle('guided','Bearings & hints')+toggle('captions','Sound captions')+
+    scale('volume','Master volume')+scale('music','Music');
+}
+
+// Display the actual bindings including swapped keys. The controller sheet is
+// read-only: selecting a button there must never start keyboard capture.
+export function bindings(c:Controls,pad:boolean,button:MenuButton,refresh:()=>void){
+  const entry=(name:string,key:string)=>`<div class="binding">${name}<span>${key}</span></div>`;
+  let rows=pad?entry('Move','Left stick')+entry('Look','Right stick'):entry('Look','Mouse');
+  for(const action of actions){
+    if(pad){
+      const code=padButton[action];
+      if(code!==undefined)rows+=entry(labels[action],code>=12?'D-pad '+padLabels[code]:padLabels[code]);
+    }else{
+      rows+=button(labels[action],()=>{c.capture=action;refresh();},
+        c.capture===action?'Press a key…':shortKey(c.opts.bind[action]));
+    }
+  }
+  const jump=pad?padLabels[padButton.jump!]:shortKey(c.opts.bind.jump);
+  return `<div class="bindings">${rows}</div><aside>Double-tap ${jump} to glide from a height.</aside>`;
+}

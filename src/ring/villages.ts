@@ -10,6 +10,7 @@ import { homes } from './homes.ts';
 import { furnished, household, roomLocal, type Room } from './rooms.ts';
 import { quarters, onPlot, upperLane } from './quarters.ts';
 import { reserved, roadAt } from './trails.ts';
+import { marketWear } from './workday.ts';
 import { mulberry } from './noise.ts';
 
 export type Roof = 'gable' | 'hip' | 'cone' | 'flat' | 'turf';
@@ -287,6 +288,7 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
   }
   // green
   paint(1, site.s - green - 3, site.s + green + 3, site.z - green - 3, site.z + green + 3, (s, z) => soft(Math.hypot(wrapD(s - site.s), z - site.z) - green, 2.5));
+  paint(0,site.s-13,site.s+13,site.z-9,site.z+5,(s,z)=>soft(marketWear(s-site.s,z-site.z),.94));
   // paths
   for (const { p, w } of allPaths) for (let i = 0; i + 1 < p.length; i++) {
     const [ax, az] = p[i], [bx, bz] = p[i + 1], m = w + 2;

@@ -1,3 +1,5 @@
+import { wrap, offset } from '../ring/country.ts';
+import type { ShoreField } from '../ring/shore.ts';
 import { rainShadow } from '../ring/rain-shadow.ts';
 // Rocks and boulders: a few procedurally cut stones, instanced around the camera on steep and
 // broken ground, scree below cliffs, river banks, and now and then in a meadow.
@@ -46,7 +48,7 @@ const MAXR = 6000, CELL = 5, RAD = 260;
 
 export interface RockCtx { bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; uCamS: any; layer: number }
 
-export function createRocks(scene: THREE.Scene, world: WorldData, ground: { color: THREE.DataArrayTexture; means: number[][] }, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: RockCtx) {
+export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreField, ground: { color: THREE.DataArrayTexture; means: number[][] }, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: RockCtx) {
   const kinds = [stone(3), stone(17), stone(29)].map((geo, kind) => {
     const inst = new Float32Array(MAXR * 4), inst2 = new Float32Array(MAXR * 4);
     const a1 = new THREE.InstancedBufferAttribute(inst, 4), a2 = new THREE.InstancedBufferAttribute(inst2, 4);
@@ -110,6 +112,24 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
         if(Math.abs(z)>HW-2)continue;
         const sl = slopeAt(s, z), R = regionAt(s), dry=rainShadow(s,z);
         if (sl > 1.27) continue; // loose scree cannot sit on a sheer wall
+        // A strand follows the local water contour, including the far bank
+        // at the wrap seam. Keep clear stretches between the gravel patches.
+        if(d<148&&sl<.44&&h3%5<2&&Math.abs(sampleField(shore.dist,s,z))<5.3){
+          const gx=sampleField(shore.dist,s+2,z)-sampleField(shore.dist,s-2,z);
+          const gz=sampleField(shore.dist,s,z+2)-sampleField(shore.dist,s,z-2);
+          const along=Math.atan2(gx,-gz),rnd=mulberry(h1),length=2+4*rnd();
+          for(let j=0;j<13;j++){
+            const u=(rnd()-.5)*length,v=(rnd()-.5)*1.38;
+            const x=wrap(s+u*Math.cos(along)-v*Math.sin(along)),t=z+u*Math.sin(along)+v*Math.cos(along);
+            const scale=.063+.245*rnd()**2,squash=.36+rnd()*.28,yaw=along+rnd()-.5;
+            if(Math.abs(t)>HW-2||Math.hypot(offset(x-camS),t-camZ)>scale*78+111)continue;
+            const y=sampleField(H,x,t)+detailAt(x,t),rise=y-sampleField(shore.level,x,t),q=kinds[(h2+j)%3];
+            if(rise<-.54||rise>.84||q.n>=MAXR||!allow(x,t,.71))continue;
+            const base=q.n++*4;
+            q.inst.set([x,t,y-scale*(.055+.42*sl),scale],base);
+            q.inst2.set([yaw,squash,.09+.27*(j%3),rise>0?.18:0],base);
+          }
+        }
         const flow = world.flow[Math.min(NZ - 1, Math.floor((z + HW) / DX)) * NX + Math.floor(s / DX) % NX] / 12;
         // where stones lie: broken steep ground, the foot of cliffs (scree), stream banks, and
         // a thin scatter in clusters elsewhere
@@ -117,13 +137,14 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
         const steep = Math.min(1, Math.max(0, (sl - 0.35) / 0.5));
         const scree = depth > -.2 ? 0 : Math.min(1, Math.max(0, (slopeAt(s, z + 12) + slopeAt(s, z - 12) + slopeAt(s + 12, z) + slopeAt(s - 12, z) - 2.4) / 1.5)) * (sl < 0.9 ? 1 : 0.3);
         const bank = flow > 7 && h - wl < 3 ? 0.35 : 0;
-        const p = depth > -.2 ? Math.min(.32, .035 + .16*cluster + .12*steep) : Math.min(0.9, 0.75 * steep + 0.8 * scree + bank + 0.07 * cluster + 0.25 * R.terrace * steep);
+        const wash=dry*(.079+.24*Math.max(0,fbm(s,z,1056,2,842)+.21));
+        const p = depth > -.2 ? Math.min(.32, .035 + .16*cluster + .12*steep) : Math.min(0.9, 0.75 * steep + 0.8 * scree + bank + 0.07 * cluster + 0.25 * R.terrace * steep + wash);
         if ((h2 & 0xFFFF) / 65536 > p) continue;
         if (!allow(s, z, (h3 >>> 12) / 1048576)) continue;
         const r4 = ((h2 >>> 16) & 0xFFFF) / 65536, r5 = (h3 & 0xFFFF) / 65536;
         const big = r4 > 0.93 && sl > 0.48; // keep the walkable floor free of person-sized decorative boulders
         const size = depth > -.2 ? .18 + 1.12*r5*r5 : (big ? 2.5 + 3 * r5 : 0.35 + 1.4 * r5 * r5) * (scree > 0.3 ? 0.8 : 1) * (1 + steep * 0.8);
-        if (d > Math.min(220,size*78+71)+40) continue;
+        if (d > Math.min(220,size*78+71)+40 && !(dry>.4&&d<162)) continue;
         const K = kinds[h3 % 3]; if (K.n >= MAXR) continue;
         const o = K.n * 4;
         K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = h + detailAt(s, z) - size * (0.22 + 0.5 * Math.min(1.2, sl));   // on a slope the downhill side would hang in the air
@@ -131,6 +152,23 @@ export function createRocks(scene: THREE.Scene, world: WorldData, ground: { colo
         const wet = Math.min(1, Math.max(0, (flow - 4) / 6)) * 0.5 + forest(s, z) * 0.6 + (R.index === 2 || R.index === 7 ? 0.3 : 0);
         K.inst2[o] = r4 * 40; K.inst2[o + 1] = (depth > -.2 ? .41 : .6) + 0.5 * ((h3 >>> 16) & 0xFF) / 255; K.inst2[o + 2] = Math.min(1, Math.max(R.arid * 1.2 - 0.2, R.terrace,dry)); K.inst2[o + 3] = Math.min(1, wet) * (1 - R.arid);
         K.n++;
+        // A broken parent leaves a short trail of chips. Seed off the fixed
+        // terrain cell, not the camera. Every fragment has its own contact
+        // height and fades inside the population's 40 m refresh margin.
+        if(dry>.4&&depth<-.35&&sl<.71&&d<162){
+          const rnd=mulberry(h2),count=3+(h3%5),az=rnd()*Math.PI*2;
+          for(let j=1;j<=count;j++){
+            const a=az+(rnd()-.5)*1.69,radius=.34+size*.48+j*(.32+rnd()*.39);
+            const x=s+radius*Math.cos(a),t=z+radius*Math.sin(a),q=kinds[(j+h2)%3];
+            const scale=(.094+.46*rnd()**2)*(1-.47*j/count),yaw=rnd()*6,squash=.64+.26*rnd();
+            if(q.n>=MAXR||Math.abs(t)>HW-1||Math.hypot(x-camS,t-camZ)>scale*78+111)continue;
+            const y=sampleField(H,x,t),grade=slopeAt(x,t);
+            if(grade>.74||y<sampleField(world.water,x,t)+.1||!allow(x,t,.51))continue;
+            const at=q.n++*4;
+            q.inst.set([x,t,y+detailAt(x,t)-scale*(.093+.39*grade),scale],at);
+            q.inst2.set([yaw,squash,.59+.39*(j%3)/2,0],at);
+          }
+        }
       }
       // Blocks torn from the two lips of the plunge pool. Run the toe out
       // into the lake in fans; keep both walks and the centre channel clear.

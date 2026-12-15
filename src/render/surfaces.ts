@@ -1,7 +1,9 @@
 // Packed scans. Each architectural sample carries its tangent normal XY and
 // dye-neutral value in one fetch. Tailoring has one grain per colour channel.
 import * as T from 'three/webgpu';
+import { patternSheet } from './weavings.ts';
 import { positionGeometry, texture, vec2, sin, float, mix } from 'three/tsl';
+export const WEAVE_LAYER=6;
 const urls=import.meta.glob('../assets/surfaces/*.jpg',{query:'?inline',import:'default',eager:true}) as Record<string,string>;
 async function decode(id:string,size:number){
   const url=urls[`../assets/surfaces/${id}.jpg`];
@@ -16,9 +18,10 @@ function finish<Tex extends T.Texture>(t:Tex){
 }
 export async function loadSurfaces(){
   const names=['white_sandstone_blocks_02','castle_wall_slates','cobblestone_floor_03','rough_wood','roof_tiles','brick_wall_02'];
-  const pixels=new Uint8Array(768*768*4*names.length);
+  const pixels=new Uint8Array(768*768*4*(names.length+1));
   const [fabric]=await Promise.all([decode('tailoring',512),...names.map(async(k,i)=>pixels.set(await decode(k,768),i*768*768*4))]);
-  return {stone:finish(new T.DataArrayTexture(pixels,768,768,names.length)),cloth:finish(new T.DataTexture(new Uint8Array(fabric.buffer),512,512))};
+  pixels.set(patternSheet(),WEAVE_LAYER*768*768*4);
+  return {stone:finish(new T.DataArrayTexture(pixels,768,768,names.length+1)),cloth:finish(new T.DataTexture(new Uint8Array(fabric.buffer),512,512))};
 }
 // Sample before the joint transform, so the weave moves with the sleeve.
 export function threads(map:T.DataTexture,cloth:any,leather:any,linen:any){

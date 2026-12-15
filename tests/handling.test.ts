@@ -1,0 +1,83 @@
+import { expect,it } from 'vitest';
+import { createPlayer, P, type Input } from '../src/game/player.ts';
+import { createFollow } from '../src/game/follow.ts';
+import { Controls,defaults } from '../src/game/controls.ts';
+import { travelHints } from '../src/ui/hud.ts';
+import { preferenceRows, type Direction } from '../src/ui/preferences.ts';
+
+const world={ground:()=>0,water:()=>-10,halfWidth:1200,circ:24000};
+const idle:Input={moveX:0,moveY:0,camYaw:0,walk:false,sprint:false,jump:false,jumpPressed:false,down:false,toggleFly:false};
+
+it('responds to a short step between frames and does not repeat it on release',()=>{
+  const c=new Controls(defaults());
+  c.keyboard('KeyA',true);c.keyboard('KeyA',false);
+  expect(c.movement().moveX).toBe(-1);expect(c.movement().moveX).toBe(0);
+  c.keyboard('KeyW',true);expect(c.movement().moveY).toBe(1);
+  c.keyboard('KeyW',false);expect(c.movement().moveY).toBe(0);
+});
+
+it('starts a jump immediately and does not carry the dash timer through landing',()=>{
+  for(const hz of [30,60,120]){
+    const pl=createPlayer(world,10,0);
+    const run={...idle,sprint:true,moveY:1};
+    for(let i=0;i<hz/10;i++)pl.update(1/hz,run);
+    expect(pl.st.dash).toBeGreaterThan(0);
+    pl.update(1/hz,{...run,jumpPressed:true});
+    expect(pl.st.h).toBeGreaterThan(0);expect(pl.st.dash).toBe(0);
+    for(let i=1;i<hz/3;i++)pl.update(1/hz,run);
+    expect(pl.st.h).toBeCloseTo(P.jumpV/3-P.gravity/18,6);
+    for(let i=0;i<hz/2;i++)pl.update(1/hz,run);
+    expect(pl.st.mode).toBe('ground');expect(pl.st.speed).toBe(P.sprint);
+  }
+});
+
+it('brakes to the same spot at different frame rates and corners without a speed discontinuity',()=>{
+  const run=(hz:number)=>{
+    const pl=createPlayer(world,10,0);
+    for(let i=0;i<hz;i++)pl.update(1/hz,{...idle,moveY:1});
+    return pl;
+  };
+  const dist=[30,60,120].map(hz=>{
+    const pl=run(hz),s=pl.st.s;
+    for(let i=0;i<hz/2;i++)pl.update(1/hz,idle);
+    return pl.st.s-s;
+  });
+  expect(Math.max(...dist)).toBeLessThan(.2);
+  expect(Math.max(...dist)-Math.min(...dist)).toBeLessThan(.00001);
+  const turn=[-.001,.001].map(angle=>{
+    const pl=run(60);pl.update(1/60,{...idle,camYaw:angle,moveX:1});
+    return pl.st.vz;
+  });
+  expect(Math.abs(turn[0]-turn[1])).toBeLessThan(.005);
+});
+
+it('damps stair edges without adding an upward lens kick to a drop',()=>{
+  const rig=createFollow({terrain:world.ground,water:world.water,rooms:()=>[],eyeGap:()=>Infinity,nearSpacing:1});
+  const eye=(oldH:number,h:number,air:boolean,wasAir:boolean)=>rig.frame(1/60,
+    {s:10,z:0,h,mode:air?'air':'ground',submerged:0},oldH,wasAir?'air':'ground',
+    {dist:4.8,pitch:.1,yaw:.1},defaults(),[]).eye.h;
+  rig.reset(4.8);
+  for(let i=12;i>1;i--)eye(i/3,(i-1)/3,true,true);
+  expect(eye(.33,0,false,true)).toBeCloseTo(1.59);
+  const step=eye(0,.24,false,false);
+  expect(step).toBeGreaterThan(1.59);expect(step).toBeLessThan(1.69);
+  rig.reset(4.8);expect(eye(0,0,false,false)).toBeCloseTo(1.59);
+});
+
+it('keeps prompts brief even when the shore repeatedly changes movement mode',()=>{
+  const hint=travelHints();
+  expect(hint(0,'swim')).toBe('swim');hint(.5,null);
+  expect(hint(1,'swim')).toBe('swim');expect(hint(3.3,'swim')).toBeNull();
+  expect(hint(5,'slope')).toBe('slope');expect(hint(6,'swim')).toBeNull();
+  expect(hint(50,'swim')).toBeNull();hint(51,null);expect(hint(52,'swim')).toBe('swim');
+});
+
+it('shows the saved music level and clamps held directional changes at the limits',()=>{
+  const o=defaults(),buttons=new Map<string,(dir:Direction)=>void>();
+  const rows=()=>preferenceRows(o,(label,fn,value)=>{buttons.set(label,fn);return label+value;},rows);
+  expect(rows()).toContain('Music65%');
+  buttons.get('Music')!(-1);expect(o.music).toBe(.6);
+  for(let i=0;i<15;i++)buttons.get('Music')!(1);
+  expect(o.music).toBe(1);
+  buttons.get('Music')!(0);expect(o.music).toBe(0);
+});

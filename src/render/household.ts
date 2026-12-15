@@ -1,7 +1,9 @@
-import { CEILING, LINTEL, household, isStore } from '../ring/rooms.ts';
+import { CEILING, LINTEL, household, isPublicRoom, isStore, runnerHalfWidth } from '../ring/rooms.ts';
 import type { House } from '../ring/villages.ts';
 import type { Masonry } from '../ring/masonry.ts';
-import { Builder, WALL, JOINERY, STONE, EMBER, CLOTH, WOOD } from './masonry-kit.ts';
+import { hanging,threads,RUNNER } from './weavings.ts';
+import { stock,sill } from './workshop.ts';
+import { Builder, nearKey, GLASS, WALL, JOINERY, STONE, EMBER, CLOTH, WOOD } from './masonry-kit.ts';
 
 const oak=[.177,.092,.044],ash=[.343,.195,.083],cream=[.74,.601,.4],stone=[.352,.325,.284],iron=[.059,.055,.05];
 const dyes=[[.35,.07,.032],[.045,.146,.139],[.091,.121,.239],[.47,.265,.062],[.169,.19,.084]];
@@ -18,6 +20,8 @@ export function shop(B:Builder,body:Masonry,s:number,z:number,heading:number,w:n
 export function furnish(B:Builder,q:House,wall:number[],code:number){
   const {w,d,s,z,heading,floor:f,seed}=q,plan=q.room!,fit=plan.fit!,a=w/2,b=d/2;
   const {front,door,doorX,trade}=fit,dye=dyes[Math.floor(seed*5)%5],cottage=trade==='cottage';
+  const local=nearKey(s,z),area=Math.floor(s/3000)%8,regional=threads[area];
+  const storage=isStore(trade),publicRoom=isPublicRoom(trade);
   const block=(x:number,y:number,t:number,width:number,height:number,depth:number,c=oak,m=JOINERY)=>
     B.box(x-width/2,x+width/2,f+y,f+y+height,t-depth/2,t+depth/2,c,m,true);
   B.at(s,z,heading);B.room=q;
@@ -56,14 +60,18 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
       for(const t of fit.windows){
         panel(edge,t-.56,0,CEILING);panel(t-.56,t+.56,0,1.03);panel(t-.56,t+.56,2.39,CEILING);
         edge=t+.56;
+        // Keep the aperture and shutters in the silhouette, not the thin
+        // crosspieces, side reveals and inner sill at the opposite shore.
         const x=k*(a-.08);
+        if(cottage)for(const side of [-1,1])block(k*(a+.056),1.04,t+side*.79,.095,1.31,.35,dye);
+        B.at(s,z,heading,local);
         for(const h of [.956,2.35])block(x,h,t,.36,.11,1.32,ash);
         for(const side of [-1,1]){
           block(x,1.05,t+side*.56,.215,1.31,.077,oak);
-          if(cottage)block(k*(a+.056),1.04,t+side*.79,.095,1.31,.35,dye);
         }
         block(x,1.06,t,.09,1.29,.057,oak);
         block(x,2.014,t,.1,.052,1.14,ash);
+        B.at(s,z,heading);
       }
       panel(edge,b,0,CEILING);
       block(k*(a-.174),.72,0,.047,.074,d-.32,ash);
@@ -74,9 +82,31 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
     const [l,r,lo,hi,back,end]=bounds;
     if(i>=6){
       const x=(l+r)*.5,t=(back+end)*.5;
+      B.at(s,z,heading,local);
       block(x,0,t,.42,hi,.42,stone,WALL+8);
       for(const y of [0,2.82])block(x,y,t,.58,.19,.58,ash);
       block(x,3,t,.79,.22,.73,stone,WALL+8);
+      block(x,.19,t,.506,.081,.506,ash);
+      block(x,2.72,t,.497,.1,.497,oak);
+      // Knee braces at the aisle. The hanging is on the face toward the
+      // entrance, clear of the aisle and below the beam.
+      if(Math.abs(x)<4){
+        const k=-Math.sign(x);
+        const low=Math.max(-b+.17,t-2.45),high=Math.min(b-.17,t+2.45);
+        block(x,3.04,(low+high)/2,.47,.231,high-low,oak);
+        for(const side of [-1,1]){
+          const z0=t+side*.124;
+          B.quad([[x,2.43+f,z0],[x+k*1.21,3.18+f,z0],[x+k*.85,3.18+f,z0],[x,2.67+f,z0]],
+            [[0,0],[1.4,0],[1.4,.17],[0,.17]],[0,0,side],ash,WOOD);
+        }
+        if(publicRoom){
+          const row=Math.round((t+b-2.65)/4.9);
+          const emblem=trade==='council'?(2*row+(x>0?1:0))%8:area;
+          block(x,2.777,t+.317,.934,.07,.105,ash);
+          hanging(B,x,f+2.8,t+.345,.795,1.6,emblem);
+        }
+      }
+      B.at(s,z,heading);
     }else B.box(l,r,f+lo,f+hi,back,end,wall,code,true);
   }
   B.room=undefined;
@@ -84,15 +114,29 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
   for(const k of [-1,1])block(doorX+k*(door+.01),0,front,.14,LINTEL,.36);
   block(doorX,LINTEL-.05,front,door*2+.4,.18,.48,ash);
   // A raised lintel, strapped plank door swung against the front wall.
-  if(!q.round&&a>2.12&&trade!=='bridge'){
+  if(!q.round&&a>2.12&&trade!=='bridge'&&trade!=='council'){
     const x=doorX+door+.56;
     block(x,.04,front+.062,.95,2.53,.1,dye);
     for(const y of [.37,1.96])block(x,y,front+.133,.92,.076,.048,iron,WOOD);
   }
   // Share nearby detail batches in 40 m cells. Beds, shelves, pots and
   // blankets do not add hundreds of individual draw calls at street level.
-  B.at(s,z,heading,-1000000-Math.floor(s/40)*64-Math.floor((z+1200)/40));B.room=q;
-  const storage=isStore(trade),publicRoom=['keep','council','gallery','cloister','court'].includes(trade);
+  B.at(s,z,heading,local);
+  // Trim on the exposed face remains in daylight, not in the hearth pool.
+  if(!q.round&&doorX===0&&trade!=='council'){
+    const space=a-door-.45;
+    if(space>1.04&&(cottage||trade==='terrace'||trade==='loft')){
+      const x=-(door+.15+space*.5),width=Math.min(space-.04,1.33);
+      block(x,.92,front+.056,width,1.284,.093,iron,GLASS);
+      for(const h of [.912,1.686,2.18])block(x,h,front+.117,width+.109,.068,.124,ash);
+      block(x,.91,front+.112,.053,1.29,.076,ash);
+      sill(B,x,f+1.02,front+.156,width,Math.floor(seed*8061));
+    }else if(a>3){
+      block(-1.93,2.73,front+.106,1.14,.064,.144,ash);
+      hanging(B,-1.93,f+2.77,front+.144,.934,1.79,area);
+    }
+  }
+  B.room=q;
   // Turned vessels: a sloping shoulder, a raised rim and a dark inset.
   function vessel(x:number,t:number,y:number,r:number,c:number[]){
     const p=(i:number,rad:number,h:number)=>[x+r*rad*Math.cos(i*Math.PI/4),f+y+h*r,t+r*rad*Math.sin(i*Math.PI/4)];
@@ -119,15 +163,28 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
   }
   if(!q.round&&a>2.25){
     // Woven wall hangings, suspended from a wooden rail, are cut to the bay.
-    const x=a*.56,t=-b+.215,width=Math.min(a*.44,1.82),height=.96+.9*seed;
+    const x=a*.56,t=-b+.242,width=Math.min(a*.42,publicRoom?1.23:.961),height=width*(1.67+seed*.18);
     block(x,2.65,t,width+.245,.07,.084,ash);
-    block(x,2.65-height,t,width,height,.037,dye,CLOTH);
-    for(const k of [.08,.16,height-.12])block(x,2.65-k,t+.026,width,.033,.018,cream,CLOTH);
-    for(let i=-3;i<=3;i++)block(x+i*width*.09,2.65-height*.68+Math.abs(i)*.068,t+.031,width*.091,.07,.016,cream,CLOTH);
+    hanging(B,x,f+2.66,t,width,height,area,publicRoom?regional:dye);
+    // A framed, limewashed interior rather than raw exterior stone up to
+    // the ceiling. Keep the rail behind the cloth and the hearth.
+    for(const k of [-1,1]){
+      block(k*(a-.216),0,0,.12,.159,d-.34,oak);
+      block(k*(a-.27),2.976,0,.179,.19,d-.32,ash);
+      block(k*(a-.271),.136,-b+.26,.218,2.879,.201,oak);
+    }
+    block(0,2.95,-b+.24,w-.32,.242,.158,ash);
   }
-  const runner=fit.runner,y=f+.017,t0=.23-runner/2,t1=.23+runner/2;
-  B.quad([[-.52,y,t1],[.52,y,t1],[.52,y,t0],[-.52,y,t0]],[[0,0],[1.3,0],[1.3,runner],[0,runner]],
-    [0,1,0],dye,CLOTH,runner);
+  const runner=fit.runner,y=f+.017,frontEdge=.23+runner/2,sections=Math.ceil(runner/5);
+  const half=runnerHalfWidth(trade,w),repeat=Math.max(1,Math.round(runner/(2*half)))/runner;
+  for(let i=0;i<sections;i++){
+    const u=i*runner/sections,v=(i+1)*runner/sections,t1=frontEdge-u,t0=frontEdge-v;
+    B.quad([[-half,y,t1],[half,y,t1],[half,y,t0],[-half,y,t0]],[[0,u*repeat],[1,u*repeat],[1,v*repeat],[0,v*repeat]],
+      [0,1,0],publicRoom?regional:dye,RUNNER,runner);
+    if(publicRoom&&a>8)for(const k of [-1,1])for(const t of [1.65,1.78]){
+      block(t*k,.008,(t0+t1)*.5,.041,.006,t1-t0,cream,WOOD);
+    }
+  }
   if(!q.round)for(const k of [-1,1]){
     const x=k*(a-.21);
     for(const [j,t] of fit.windows.entries()){
@@ -156,6 +213,9 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
       block(x,.52,t+len*.11,width+.012,.05,len*.77,dye,CLOTH);
       block(x,.52,u+.22,width*.81,.111,.32,cream,CLOTH);
       for(const k of [.17,.26])block(x,.571,v-k,width,.007,.035,cream,CLOTH);
+      block(x,0,u+.038,width,.775,.075,ash);
+      for(const k of [-1,1])block(x+k*(width/2-.034),.31,u+.041,.073,.564,.089,oak);
+      block(x,.121,v-.037,width,.357,.07,ash);
     }else if(i===2){
       for(const j of [l+.047,r-.047])block(j,0,t,.092,h,len);
       for(const y of [.12,.76,h-.08])block(x,y,t,width,.08,len,ash);
@@ -168,19 +228,22 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
       block(x,1.49,t,.22,.08,.22,iron);block(x,1.57,t,.136,.22,.14,cream,EMBER);
       block(x,1.79,t,.21,.055,.22,iron);
     }else if(storage&&(i===0||i>=4)){
-      for(const side of [-1,1]){
-        const Z=t+len*.241*side;
-        block(x,0,Z,width,h,len*.45,trade==='stone'?stone:ash,trade==='stone'?STONE:JOINERY);
-        for(const k of [-1,1])block(x,0,Z+k*len*.128,width+.012,h+.015,.045,iron);
-      }
+      stock(B,trade,x,f,t,width,len,h,Math.floor(seed*10423)+i*29);
     }else{
       block(x,h-.09,t,width,.09,len,ash);
       for(const X of [l+.09,r-.09])for(const Z of [u+.11,v-.11])block(X,0,Z,.1,h-.09,.12);
       if(publicRoom&&i!==3){
         // Work surfaces in the archive rooms: bound bundles and loose paper.
-        for(let j=0;j<4;j++)block(x,h+j*.071,t-.37,.36,.07,.47,j%2?dye:oak);
-        block(x,h,t+.18,.46,.02,.47,cream,CLOTH);
-        block(x-.16,h+.02,t+.38,.12,.13,.12,iron,STONE);
+        const sign=i%2?1:-1,count=2+Math.floor(seed*7+i*1.31)%4;
+        for(let j=0;j<count;j++){
+          const X=x+.034*Math.cos(i+j),Y=h+j*.072,Z=t-.36*sign;
+          block(X,Y,Z,.385,.07,.482,dyes[(i+j)%5]);
+          block(X,Y+.012,Z+.015*sign,.39,.044,.42,cream,CLOTH);
+        }
+        block(x,h,t+.207*sign,.46,.018,.471,cream,CLOTH);
+        for(let j=0;j<5;j++)block(x-.02,h+.019,t+(.102+.041*j)*sign,.238+.039*(j%3),.002,.008,iron,WOOD);
+        block(x-.14,h+.02,t+.38*sign,.091,.102,.091,iron,STONE);
+        if(i%3===1&&len>2)vessel(x,t+.82*sign,h,.113,regional);
       }else if(i!==3){
         block(x,h+.008,t,width*.6,.014,len*.63,dye,CLOTH);
         vessel(x,t-.1,h+.022,.102,cream);

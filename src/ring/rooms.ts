@@ -45,6 +45,8 @@ export function furnished(name:string,pitch:number,hip:boolean,domestic=false,ar
 // Every lane dwelling and street workshop gets a measured plan. Dimensions
 // below are in the door frame; beds fit crosswise with a clear central aisle.
 export const isStore=(trade:string)=>['malt','byre','truss','stone','warehouse','mill'].includes(trade);
+export const isPublicRoom=(trade:string)=>['keep','council','gallery','cloister','court'].includes(trade);
+export const runnerHalfWidth=(trade:string,w:number)=>w>16&&isPublicRoom(trade)?1.46:.52;
 export function household(q:House,trade:string,approach:number,style?:Style,doorX=0):Room{
   const a=q.w/2,b=q.d/2,round=q.round,wide=a>=3.6;
   const door=wide?1.03:.82,front=round?Math.sqrt(a*a-door*door):b;
@@ -116,7 +118,7 @@ export function roomAt(candidates:House[],s:number,z:number,h:number){
     if(h<q.floor-.12||h>q.floor+CEILING||!nearRoom(q,s,z))continue;
     const [x,t]=roomLocal(q,s,z),plan=q.room!,fit=plan.fit;
     if(!insideRoom(q,x,t))continue;
-    const rug=fit?Math.abs(x)<.52&&Math.abs(t-.23)<fit.runner/2:Math.abs(x)<.65&&t>1.27-q.d/2&&t<q.d/2-.42;
+    const rug=fit?Math.abs(x)<runnerHalfWidth(fit.trade,q.w)&&Math.abs(t-.23)<fit.runner/2:Math.abs(x)<.65&&t>1.27-q.d/2&&t<q.d/2-.42;
     const stove=fit?.stove, dx=stove?(stove[0]+stove[1])/2:-3.51,dz=stove?stove[5]-.25:-3.22;
     const c=Math.cos(q.heading),v=Math.sin(q.heading);
     const hearth=stove||plan.domestic?{s:q.s+v*dx+c*dz,z:q.z-c*dx+v*dz,h:q.floor+.5}:null;
