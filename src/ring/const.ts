@@ -1,5 +1,5 @@
 // The Two Valleys. A 24 km circuit, 2.4 km from one sealed rim to the other.
-// The day is the passage of the shade array, independent of spin.
+// The day's light cycle is independent of the rotation providing gravity.
 export const CIRC = 24000;
 export const R = CIRC / (2 * Math.PI);
 export const HW = 1200;

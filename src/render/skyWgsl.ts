@@ -41,30 +41,34 @@ fn starTint(t: f32) -> vec3f {
   if (t < 0.7) { return mix(vec3f(0.9, 0.94, 1.0), vec3f(1.0, 0.93, 0.78), (t - 0.25) / 0.45); }
   return mix(vec3f(1.0, 0.93, 0.78), vec3f(1.0, 0.66, 0.42), (t - 0.7) / 0.3);
 }
-fn stars(d: vec3f, px: f32) -> vec3f {
+fn stars(d: vec3f, px: f32, band: f32) -> vec3f {
   let a = abs(d); var uv: vec2f; var face: i32;
   if (a.x >= a.y && a.x >= a.z) { uv = d.yz / a.x; face = select(1, 0, d.x > 0.0); }
   else if (a.y >= a.z) { uv = d.xz / a.y; face = select(3, 2, d.y > 0.0); }
   else { uv = d.xy / a.z; face = select(5, 4, d.z > 0.0); }
-  let lat = dot(d, vec3f(0.469, -0.625, 0.625));
-  let band = exp(-lat * lat / 0.03);
+  let invLen2 = 1.0 / (1.0 + dot(uv, uv));
   var col = vec3f(0.0);
   for (var k = 0; k < 2; k++) {
-    let N = select(40.0, 14.0, k == 0);
+    let N = select(56.0, 14.0, k == 0);
     let q = (uv * 0.5 + 0.5) * N; let ip = floor(q); let fr = q - ip;
     let hs = hash2(vec2i(ip) + vec2i(face * 4099, k * 131), 77u);
     let h2 = hash2(vec2i(ip) + vec2i(k * 57, face * 977), 91u);
     var m = h01(h2);
-    let thr = select(0.78 - 0.3 * band, 0.5, k == 0);
+    let thr = select(0.86 - 0.36 * band, 0.5, k == 0);
     if (m < thr) { continue; }
     m = (m - thr) / (1.0 - thr);
     let sp = 0.12 + 0.76 * vec2f(f32(hs & 0xFFFFu), f32(hs >> 16u)) / 65535.0;
-    let bright = select(0.04 + 0.12 * m, 0.12 + 0.9 * m * m * m, k == 0);
-    let dd = length(fr - sp) * 2.0 / N;
-    let sz = max(px * 1.4, 0.0006) * select(1.0, 1.0 + 0.5 * m, k == 0);
-    col += mix(vec3f(1.0), starTint(h01(h2 >> 7u)), 0.4) * bright * exp(-dd * dd / (sz * sz));
+    // Project the offset onto the tangent plane of the unit sphere.
+    // Work with the small difference, not acos of two nearly equal rays.
+    let delta = (fr - sp) * (2.0 / N);
+    let t = dot(delta,uv);
+    let angle2 = max(0.0,(dot(delta,delta)-t*t*invLen2)*invLen2);
+    let bright = select(.055+.29*m*m, .29+1.78*m*m*m, k==0);
+    let width = max(.00021,px * select(.63,.74+.1*m,k==0));
+    let core = exp(-angle2 / (width*width));
+    col += mix(vec3f(1.0),starTint(h01(hs ^ h2)),.69)*bright*core;
   }
-  return col + vec3f(0.55, 0.62, 0.80) * band * 0.004;
+  return col;
 }
 fn pvn(q: vec2f, wx: i32) -> f32 {
   let ip = floor(q); let fr = q - ip; let c = vec2i(ip); let u = fr * fr * (3.0 - 2.0 * fr);
@@ -81,9 +85,16 @@ fn skyRadiance(dir: vec3f, phi: f32, time: f32, px: f32) -> vec3f {
   let disk=1.0-sstep(0.019-px,0.019+px,r);
   let halo=exp(-r*7.0)*.55+exp(-r*25.0)*1.1+10.0*disk;
   let corona=pow(max(0.0,cos(a*6.0+time*.007)),40.0)*exp(-27.0*r)*.34;
-  let nebula=pvn(vec2f(atan2(dir.y,dir.x)*2.54648,dir.z*5.0),16);
-  let band=exp(-abs(dot(dir,vec3f(.54,.72,-.435)))*9.0);
-  return stars(dir,px)+vec3f(.003,.006,.017)+vec3f(.025,.05,.073)*nebula*band
+  // The faint stars and the rift belong to the same inclined sheet.
+  let lat=dot(dir,vec3f(.469,-.625,.625));
+  let band=exp(-lat*lat/.028);
+  let uv=vec2f(atan2(dir.y,dir.x)*2.546479,dir.z*5.0);
+  let clouds=pvn(uv,16)*.55+pvn(uv*3.,48)*.29+pvn(uv*9.,144)*.16;
+  let rift=abs(lat+.094*(clouds-.5));
+  let dust=mix(.31,1.,sstep(.003,.048,rift));
+  let glow=band*dust*clouds*clouds;
+  return stars(dir,px,band*dust)+vec3f(.0018,.0037,.010)
+     +mix(vec3f(.038,.067,.116),vec3f(.126,.103,.091),clouds)*glow
      +vec3f(1.0,.737,.425)*(halo+corona)+vec3f(.22,.39,.66)*exp(-r*3.8);
 }
 `;
@@ -144,9 +155,9 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32) -> vec4f {
     let r = vec3f(length(start.xy),length(P.xy),length((start + rd*dt).xy));
     let air = smoothstep(vec3f(RR-715.),vec3f(RR-55.),r);
     let valley = dot(air,vec3f(.167,.666,.167));
-    let fog = .000395 * valley;
+    let fog = .000295 * valley;
     let solar = max(0.,mu)*max(0.,mu);
-    let mist = mix(vec3f(.232,.37,.566),vec3f(.69,.587,.414),solar*.81)*fog*(.083+lit*.917);
+    let mist = mix(vec3f(.184,.322,.495),vec3f(.64,.528,.387),solar*.81)*fog*(.083+lit*.917);
     let scat = (sR * phR + vec3f(sM * phM)) * sunE * lit + sR * sunE * .014 + mist;
     let extinction = ext + vec3f(fog);
     let Ts = exp(-extinction * dt);

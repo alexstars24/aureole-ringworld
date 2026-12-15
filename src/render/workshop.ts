@@ -145,7 +145,7 @@ export function wares(B:Builder,x:number,y:number,z:number,width:number,side:num
 
 // Coping stones, a windlass with rope and handle, and a hooped stave
 // bucket below it. The wall, roof and axle posts stay in the far batch.
-export function windlass(B:Builder,y:number){
+export function windlass(B:Builder,y:number,part:(n:number)=>void){
   const p=(i:number,r:number,h:number)=>[Math.cos(i*Math.PI/8)*r,y+h,Math.sin(i*Math.PI/8)*r];
   for(let j=0;j<16;j++){
     const a=j+.016,b=j+.984,h=.914+.009*Math.sin(j*35),c=tint([.43,.397,.337],.86+Math.cos(j*3.2)*.16);
@@ -165,11 +165,14 @@ export function windlass(B:Builder,y:number){
       B.quad([P(i,x),P(i,x+len),P(i+1,x+len),P(i+1,x)],[[0,0],[len,0],[len,r*.63],[0,r*.63]],[0,Math.sin(a),Math.cos(a)],c,WOOD);
     }
   }
+  part(0);
   drum(-1.057,.082,2.224,oak);drum(-.69,.157,1.38,ash);
   for(let i=0;i<12;i++)drum(-.24+i*.04,.18,.041,i%2?ash:flax);
   B.box(1.101,1.172,y+1.46,y+1.933,-.053,.053,iron,WOOD,true);
   B.box(1.102,1.371,y+1.47,y+1.534,-.042,.042,ash,WOOD,true);
+  part(1);
   B.cyl(.06,.175,.017,y+1.23,y+1.839,6,flax,CLOTH);
+  part(2);
   turn(B,.06,y+.722,.175,.226,.374,[[.81,0],[1,.98],[.897,1],[.762,.21],[0,.21]],ash,JOINERY);
   for(const k of [-1,1]){
     B.cyl(.06,.175,.213+k*.015,y+.889+k*.12,y+.924+k*.12,12,iron,WOOD);

@@ -13,11 +13,13 @@ import { regionAt } from './ring/regions.ts';
 import { createScene, nearSpacing, type RingScene } from './render/scene.ts';
 import { createSound } from './audio/sound.ts';
 import { soundscape } from './audio/valleys.ts';
-import { createPlayer,P,type World,type Player } from './game/player.ts';
+import { createPlayer,P,type Mode,type World,type Player } from './game/player.ts';
 import { createMaren } from './render/maren.ts';
 import { settings,resume,store,opening,checkpoint,recordTravel,restorePosition } from './game/shelf.ts';
+import { withinReach } from './game/reach.ts';
 import { Controls } from './game/controls.ts';
-import { MouseLook, moveSurvey, aerialView,type View } from './game/camera.ts';
+import { advanceFlight,aerialView } from './game/flight.ts';
+import { MouseLook,type View } from './game/camera.ts';
 import { createFollow } from './game/follow.ts';
 
 import { $,createHud } from './ui/hud.ts';
@@ -27,8 +29,7 @@ import fontUrl from './claude-serif.woff2?inline';
 const ss=(a:number,b:number,x:number)=>THREE.MathUtils.smoothstep(x,a,b);
 const options=settings(),controls=new Controls(options),book=resume();
 const manual=/[?&]manual/.test(location.search);
-// The title and staged shots have a fixed camera. Only a player survey
-// accepts flight controls, and only the body camera can move the traveller.
+// Both forms of travel share one body. Only the title and staged shots use a detached eye.
 let cameraMode:'body'|'survey'|'fixed'='fixed';
 const surveying=()=>cameraMode==='survey';
 const cam:View={s:12548,z:-48,h:232,yaw:0,pitch:.13};
@@ -115,7 +116,7 @@ let override:CameraTransform|null=null;
 /** the third-person camera, in world space (set by stepPlayer) */
 let follow:CameraTransform|null=null;
 function placeCamera() {
-  const o = override ?? (cameraMode==='body'?follow:null);
+  const o = override ?? (cameraMode==='fixed'?null:follow);
   if (o) { const c = RS.camera; c.position.fromArray(o.pos); c.up.fromArray(o.up); c.lookAt(o.tgt[0], o.tgt[1], o.tgt[2]); c.updateMatrixWorld(); return; }
   const p = stripToWorld(cam.s, cam.h, cam.z), th = cam.s / R;
   const t = new THREE.Vector3(Math.cos(th), Math.sin(th), 0), up = new THREE.Vector3(-Math.sin(th), Math.cos(th), 0), zz = new THREE.Vector3(0, 0, 1);
@@ -149,7 +150,7 @@ function collideHouses(s:number,z:number,r:number,h:number,bodyHeight=1.8):[numb
 }
 
 function lookAround(view:{yaw:number;pitch:number},dt:number){
- const axis=controls.axes,lower=surveying()||options.firstPerson?-1.5706:-1.34;
+ const axis=controls.axes,lower=-1.5706;
  if(mouse.x||mouse.y||axis[2]||axis[3])lastTurn=performance.now();
  mouse.apply(view,dt,lower);
  const curve=(x:number)=>x*(.47+.53*Math.abs(x));
@@ -157,10 +158,14 @@ function lookAround(view:{yaw:number;pitch:number},dt:number){
  view.yaw+=look*curve(axis[2])*3.1;
  view.pitch=THREE.MathUtils.clamp(view.pitch-look*curve(axis[3])*2.33,lower,1.5706);
 }
+function steer(dt:number){
+ const ctl=controls;
+ lookAround(orbit,dt);
+ if(!options.firstPerson)orbit.dist=THREE.MathUtils.clamp(orbit.dist+dt*7*(+ctl.active('out')- +ctl.active('in')),1.7,13.5);
+}
 function stepPlayer(dt:number){
  const st=player.st,ctl=controls;
- lookAround(orbit,dt);
- if(!options.firstPerson)orbit.dist=THREE.MathUtils.clamp(orbit.dist+dt*7*(+ctl.down('out')- +ctl.down('in')),1.7,13.5);
+ steer(dt);
  const oldH=st.h,oldMode=st.mode;
  player.update(dt,ctl.travel(orbit));
  for(const e of st.events){
@@ -176,9 +181,14 @@ function stepPlayer(dt:number){
     }
   }
 
+  followBody(dt,oldH,oldMode);
+}
+function followBody(dt:number,oldH:number,oldMode:Mode){
+  const st=player.st;
   hero.update(dt, st, simTime,currentDay(st.s));
   RS.residents.visitor=st;RS.fauna.visitor=st;
-  const view=tracking.frame(dt,st,oldH,oldMode,orbit,options,hero.group.matrix.elements);
+  const glass=!surveying()&&controls.down('mark');
+  const view=tracking.frame(dt,st,oldH,oldMode,orbit,glass?{...options,firstPerson:true}:options,hero.group.matrix.elements);
   Object.assign(cam,view.eye);
   hero.group.visible=view.visible;
   follow=view.transform;
@@ -202,7 +212,7 @@ function render(dt: number) {
     lens.updateProjectionMatrix();
   }
   placeCamera();
-  hero.eye(lens,cameraMode==='body'&&options.firstPerson&&playing()&&!controls.down('mark')&&lens.fov>58,dt,player.st,simTime,options.motion);
+  hero.eye(lens,cameraMode!=='fixed'&&options.firstPerson&&playing()&&(surveying()||!controls.down('mark'))&&lens.fov>58,dt,player.st,simTime,options.motion);
   RS.update(phi, simTime);
   updateExposure(dt);
   RS.render();
@@ -234,16 +244,23 @@ function resize() {
   RS.camera.aspect=innerWidth/innerHeight;RS.camera.updateProjectionMatrix();
 }
 
+// Map jumps and tests supply an eye height, never a third-person boom tip.
+function placePilot(view:Partial<View>){
+ const st=player.st;
+ const {s=st.s,z=st.z,h=st.h+P.eye,yaw=orbit.yaw,pitch=orbit.pitch}=view;
+ player.resetMotion();
+ Object.assign(st,{s,z,h:h-P.eye,yaw,mode:'flight'});
+ Object.assign(orbit,{yaw,pitch});
+ tracking.reset(orbit.dist);
+ followBody(0,st.h,'flight');
+}
 function startSurvey(point?:Point){
  if(!surveying())save();
  const st=player.st;
  tracking.clearSamples();
- cam.drift=undefined;
- if(point)Object.assign(cam,aerialView(point,-.94,tracking.drySurface));
- else Object.assign(cam,{s:st.s,z:st.z,h:Math.max(st.h+P.eye,tracking.drySurface(st.s,st.z)+P.eye),yaw:orbit.yaw,pitch:orbit.pitch});
- cameraMode='survey';override=null;hero.group.visible=false;
- RS.residents.visitor=RS.fauna.visitor=null;
- // Preserve fresh movement that arrived after F but before this frame.
+ cameraMode='survey';override=null;
+ placePilot(point?aerialView(point,-.94,tracking.drySurface):
+   {h:Math.max(st.h,tracking.drySurface(st.s,st.z))+P.eye});
  mouse.reset();wasMarking=false;hudAcc=1;
  display.reset();
  if(point)updateExposure(0,true);
@@ -252,30 +269,20 @@ function leaveSurvey(){
  if(!surveying())return;
  const st=player.st;
  player.resetMotion();
- // Keep the eye and heading. Restore gravity here, not at the take-off point.
- // If the camera passed through solid scenery, resolve only the local overlap.
- let {s,z}=cam,h=cam.h-P.eye;
- for(let i=0;i<4;i++){
-   const floor=solidGround(s,z,h);
-   h=Math.max(h,floor);
-   const [x,y]=collideHouses(s,z,.35,h);
-   if(x===s&&y===z)break;
-   s=wrap(x);z=y;
- }
- const floor=solidGround(s,z,h),grounded=h<=floor+.04;
- Object.assign(st,{s,z,h:grounded?floor:h,yaw:cam.yaw,mode:grounded?'ground':'air'});
- orbit.yaw=cam.yaw;orbit.pitch=cam.pitch;
- tracking.reset(orbit.dist);hero.group.visible=!options.firstPerson;
+ // Gravity resumes at the boots, never at the end of the camera arm.
+ const floor=solidGround(st.s,st.z,st.h);
+ st.mode=st.h<=floor+.04?'ground':'air';
+ if(st.mode==='ground')st.h=floor;
  cameraMode='body';$('hud').hidden=false;$('toast').textContent='';
  controls.releaseHeld();mouse.reset();wasMarking=false;hudAcc=1;
  save();
 }
 function fly(dt:number){
  if(controls.take('guide'))$('hud').hidden=!$('hud').hidden;
- lookAround(cam,dt);tracking.clearSamples();
- const motion=controls.travel(cam);
- const rise=Number(motion.jump||motion.jumpPressed)-Number(motion.down||motion.downPressed);
- moveSurvey(cam,dt,motion,rise,motion.sprint,motion.walk,tracking.drySurface);
+ steer(dt);tracking.clearSamples();
+ const st=player.st,oldH=st.h;
+ advanceFlight(st,dt,controls.travel(orbit),tracking.drySurface,physics,rooms,RS.masonry);
+ followBody(dt,oldH,'flight');
 }
 // Trace against the actual curved land. A far shore remains a ground coordinate
 // as the player travels; it is not a direction attached to the camera.
@@ -318,15 +325,32 @@ function atCrossing(){
  const {s,z,h}=player.st;
  return !book.ink.includes('mill')&&Math.abs(h-crossing.h)<2.2&&Math.hypot(s-crossing.s,Math.abs(z)-(crossing.leaf+crossing.approach-6))<6;
 }
+function action(){
+ if(surveying()||controls.down('mark'))return null;
+ return atCrossing()?{label:'Lower bridge' as const}:withinReach(player.st,orbit,RS,rooms,book.unlit);
+}
 function interact(){
- if(!atCrossing())return;
- RS.masonry.release();book.ink.push('mill');save();hudAcc=1;
+ const target=action();if(!target)return;
+ hero.gesture(target.label==='Greet');
+ if(target.label==='Lower bridge'){
+   RS.masonry.release();book.ink.push('mill');save();
+ }else if(target.label==='Greet'){
+   RS.residents.greet(target.person);
+ }else if(target.label==='Draw water'){
+   target.well.draw();soundtrack?.cue('draw');caption('Rope creaks, then a splash');
+ }else{
+   const on=target.label==='Light lamp',keys=new Set(book.unlit);
+   if(on)keys.delete(target.key);else keys.add(target.key);
+   book.unlit=[...keys];RS.lamps.set(target.key,on);
+   soundtrack?.cue(on?'strike':'snuff');save();
+ }
+ hudAcc=1;
 }
 function updateLocation(dt:number){
  const st=player.st,aim=controls.down('mark');
  const travelling=cameraMode==='body';
  if(travelling)display.meters(st,aim);
- const here=travelling?st:cam;
+ const here=st;
  display.direction(here,cam.yaw,book.pin);
  hudAcc+=dt;
  if(hudAcc<.104)return;
@@ -336,7 +360,7 @@ function updateLocation(dt:number){
  $('perf').textContent=`${Math.round(fps)} fps`;
  if(!travelling)return;
  if(recordTravel(book,st,orbit,water(st.s,st.z),town))toast('Reached the mark');
- display.update(simTime,st,atCrossing(),aim,aim?traceSight():null);
+ display.update(simTime,st,action()?.label,aim,aim?traceSight():null);
 }
 
 function travel(dt:number){
@@ -385,8 +409,7 @@ function frame(now:number){
  c.tap.clear();
  render(dt);
  updateLocation(dt);animalVoices(dt);
- const ear=cameraMode==='body'?player.st:
-   {s:cam.s,z:cam.z,h:cam.h,mode:'air' as const,speed:0,vh:0,submerged:0,groundS:0,groundZ:0};
+ const ear=player.st;
  soundtrack?.update(ear,cam.yaw,regionAt(ear.s).index,currentDay(ear.s),false,options.volume,options.music,caption,simTime,RS.residents.working);
  jsAcc+=performance.now()-before;
 }
@@ -417,7 +440,7 @@ function input(){
    mouse.add(e.movementX,e.movementY,options.sensitivity*(!surveying()&&controls.down('mark') ? .5 : 1));
  });
  cv.addEventListener('wheel',e=>{
-   e.preventDefault();if(!playing()||menus.active||cameraMode!=='body'||options.firstPerson||!e.deltaY)return;
+   e.preventDefault();if(!playing()||menus.active||cameraMode==='fixed'||options.firstPerson||!e.deltaY)return;
    const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);
    orbit.dist=THREE.MathUtils.clamp(orbit.dist*Math.exp(THREE.MathUtils.clamp(pixels*.00145,-.18,.18)),1.7,13.5);
  },{passive:false});
@@ -433,6 +456,7 @@ async function boot(){
  RS=await createScene(cv,world);
  const houses=[...RS.masonry.rooms,...RS.villages.flatMap(t=>t.houses)];
  rooms=roomIndex(houses);
+ for(const key of book.unlit??[])RS.lamps.set(key,false);
  (window as any).__dbgRS=RS;(window as any).__dbgWorld={world,sampleField,sunDir,getPhi:()=>phi};
  resize();addEventListener('resize',resize);RS.masonry.bridge=book.ink.includes('mill');
  tracking=createFollow({nearSpacing,rooms,terrain:(s,z)=>RS.groundAt(s,z),water,
@@ -441,7 +465,7 @@ async function boot(){
  hero=createMaren(RS.scene,RS.uSunE,RS.surfaces.cloth);restore();hero.update(.02,player.st,0);
  menus=folio(book,controls,{
    chart:fieldAtlas(world,book,RS.villages,houses,RS.masonry),
-   pose:()=>surveying()?cam:{s:player.st.s,z:player.st.z,h:player.st.h,yaw:orbit.yaw},
+   pose:()=>({s:player.st.s,z:player.st.z,h:player.st.h,yaw:orbit.yaw}),
    flying:surveying,sun:()=>phi,save,restore:()=>restore(true),lock,signal,fly:startSurvey,leave:leaveSurvey,
  });
  $('sub').textContent='Lighting the valley…';
@@ -451,7 +475,7 @@ async function boot(){
  $('entries').hidden=false;$('sub').hidden=true;input();
   // debug hooks for tools/shots.mjs and tools/perf.mjs
   (window as any).__dbg = {
-    ready: true, book, controls, menus, save, sight, solidGround, collideHouses, stepPlayer, restore, interact, tLoad, world, RS, cam, surveying, arm:tracking.arm, cameraLand:tracking.cameraLand, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
+    ready: true, book, controls, menus, save, sight, solidGround, collideHouses, stepPlayer, restore, action, interact, tLoad, world, RS, cam, surveying, placePilot, arm:tracking.arm, cameraLand:tracking.cameraLand, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
     /** s along the ring, z across, height above ground, yaw/pitch in degrees */
     setView(s: number, z: number, agl: number, yawDeg: number, pitchDeg: number) { cameraMode='fixed'; cam.s = wrap(s); cam.z = z; cam.h = ground(cam.s, z) + agl; cam.yaw = yawDeg * Math.PI / 180; cam.pitch = pitchDeg * Math.PI / 180; },
     setSky(p: number) { phi = p; override = null; }, skyFor, ground,

@@ -18,7 +18,7 @@ await p.addInitScript(()=>{
 });
 const wait=(fn,timeout=9000)=>p.waitForFunction(fn,null,{timeout});
 const act=(n,hold=135)=>p.evaluate(async([n,hold])=>{
- const k=pad.buttons[n],eye={...__dbg.cam};k.pressed=true;k.value=1;
+ const k=pad.buttons[n],eye={...__dbg.player().st};k.pressed=true;k.value=1;
  await new Promise(r=>setTimeout(r,hold));k.pressed=false;k.value=0;
  await new Promise(r=>setTimeout(r,115));return eye;
 },[n,hold]);

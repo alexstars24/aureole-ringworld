@@ -9,6 +9,7 @@ export type Pin = Point & {name:string};
 type Checkpoint = Pose & {pitch?:number};
 export type RecordBook = {
   edition:number; clock:number; duration:number;
+  unlit?:string[];
   ink:string[]; heard:string[]; towns:number[]; paths:[number,number][];
   pin:Pin|null; sightings:Pin[];
   rest:Checkpoint|null; previous?:Checkpoint;
@@ -94,6 +95,8 @@ export function resume():RecordBook {
     }
     const validPin=(p:RecordBook['pin'])=>p&&typeof p.name==='string'&&Number.isFinite(p.s)&&Number.isFinite(p.z)&&Math.abs(p.z)<=HW&&p.s>=0&&p.s<CIRC;
     if(!validPin(v.pin))v.pin=null;
+    if(!Array.isArray(v.unlit))delete v.unlit;
+    else v.unlit=v.unlit.filter((k:unknown)=>typeof k==='string'&&/^\d+:-?\d+$/.test(k)).slice(0,1024);
     v.sightings=v.sightings.filter(validPin).slice(0,20);
     v.towns=v.towns.filter((n:number)=>Number.isInteger(n)&&n>=0&&n<seats.length);
     v.paths=v.paths.filter((p:number[])=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)).slice(-8500);

@@ -475,7 +475,13 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    }
    block(5.5,mid,3.65,180,288.9,290.6,base,stone,true,true);
    block(5.5,mid,2,180,290.59,290.67,[.074,.24,.245]);
-   for(const x of [-13,13])spire(x,sign*211,6.3,244,57,slate);
+   // The last pair of inhabited shops extend to x=15.2. Seat the guard
+   // towers on outboard abutments, not through the back of their rooms.
+   for(const side of [-1,1]){
+     block(side*20.6,sign*211,14.5,15,146,247,base,stone,true);
+     block(side*20.6,sign*211,15.2,15.7,243,247,trim,stone,true);
+     spire(side*22,sign*211,5.94,244,57,slate);
+   }
    for(const side of [-1,1]){
      // Piers continue all the way into the living rock. The low walks let
      // people stand below the inhabited street, inside its silhouette.
@@ -484,7 +490,8 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
        block(side*11,a,14,24,143,266,base,stone,true);
        block(side*11,a,15,15,161,168,trim);
        block(side*15.6,a,6.6,6.7,148,244,chalk,stone,true);
-       spire(side*16.2,a,4.7,234,45,slate,false);
+       if(end===211)spire(side*19.7,a-sign*8.1,3.31,234,45,slate,false);
+       else spire(side*16.2,a,4.7,234,45,slate,false);
      }
      for(let i=0;i<16;i++){
        const a=sign*(57.5+10.45*i),y=265;

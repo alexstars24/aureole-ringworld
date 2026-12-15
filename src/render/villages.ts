@@ -4,16 +4,18 @@
 // from the far side a village reads as a faint cluster of warm points.
 import * as THREE from 'three/webgpu';
 import { dFdx, dFdy, cross, normalViewGeometry, positionView, attribute, vec3, vec2, float, int, varying, normalize, mix, smoothstep, fract, floor, abs, sin, max, min, length, positionWorld, cameraPosition, dot, select, hash, round, clamp, step, texture, uniformArray } from 'three/tsl';
-import { Builder, nearKey, CLOTH, EMBER, FRONT, GLASS, GLOW, JOINERY, ROOF, STONE, WALL, WOOD } from './masonry-kit.ts';
+import { Builder, nearKey, CLOTH, EMBER, WICK, FRONT, GLASS, GLOW, JOINERY, ROOF, STONE, WALL, WOOD } from './masonry-kit.ts';
+import { hearths } from './hearths.ts';
+import { well } from './wells.ts';
 import { windlass } from './workshop.ts';
 import { WEAVE,RUNNER } from './weavings.ts';
 import { WEAVE_LAYER } from './surfaces.ts';
 import { interior } from './interiors.ts';
 import { ambient } from './light.ts';
-import { R, CIRC } from '../ring/const.ts';
+import { R, CIRC,stripToWorld } from '../ring/const.ts';
 import { REGION_LEN } from '../ring/regions.ts';
 import { furnish } from './household.ts';
-import { CEILING, DOOR, LINTEL } from '../ring/rooms.ts';
+import { CEILING, DOOR, LINTEL, roomLamp, lampKey } from '../ring/rooms.ts';
 import { localToStrip, type Village, type House } from '../ring/villages.ts';
 
 // Night light. Every lantern, door lamp and lit window lights the ground around it; the light
@@ -139,7 +141,7 @@ function tradeWall(B: Builder, kind: string, fl: number, back: number, wallC: nu
   }
 }
 
-function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Light[]) {
+function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Light[],flues:number[]) {
   const st = v.style, f = h.heading;
   B.at(h.s, h.z, f);
   const tint = 0.88 + 0.24 * rnd(), wallC = st.wall.map(x => x * tint), roofC = st.roof.map(x => x * (0.85 + 0.3 * rnd()));
@@ -245,11 +247,9 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     // Lantern foot and pierced cap surround a small light, rather than one luminous block.
     const brass=[.29,.19,.081];
     B.box(.84,1.08,fl+.92,fl+.97,shelf-.11,shelf+.11,brass,JOINERY);
-    B.box(.90,1.02,fl+.97,fl+1.18,shelf-.057,shelf+.057,[.83,.68,.40],GLOW);
+    B.box(.90,1.02,fl+.97,fl+1.18,shelf-.057,shelf+.057,[.83,.68,.40],WICK);
     B.box(.86,1.06,fl+1.18,fl+1.225,shelf-.095,shelf+.095,brass,JOINERY);
     for (const u of [.875,1.025]) B.box(u,u+.018,fl+.96,fl+1.20,shelf+.066,shelf+.084,brass,JOINERY);
-    const [ls,lz] = localToStrip(h.s,h.z,f,0.96,shelf);
-    lights.push({s:ls,z:lz,y:fl+1.15,ns:0,nz:0,I:.094,win:false});
     B.quad([[-x,top,-z],[x,top,-z],[x,top,z],[-x,top,z]],[[0,0],[w,0],[w,d],[0,d]],[0,-1,0],wood,WOOD);
     for (const u of [-w/4,w/4]) {
       B.box(u-.07,u+.07,top-.12,top,-z,z,wood,WOOD);
@@ -383,22 +383,37 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
       B.box(-ex, ex, eaveY - et, eaveY, -d / 2 - o, -d / 2 - o + 0.25, edge, ec);
     }
   }
-  // chimney
-  if (rnd() < 0.75 || h.room?.domestic) { const cx = h.room?.domestic?-3.51:(rnd() < 0.5 ? -1 : 1) * w * 0.3, cz = h.room?.domestic?-3.49:-d * 0.18; B.box(cx - 0.35, cx + 0.35, h.room ? top : top - 1, ridge + 0.7, cz - 0.35, cz + 0.35, stone, WALL+16);
+  // Keep the street's small variations independent of which houses have
+  // a stove. Some old chimneys remain capped after their hearth was removed.
+  const oldFlue=rnd()<.75,side=oldFlue&&!h.room?.domestic?(rnd()<.5?-1:1):1;
+  const stove=simple?.stove,fire=stove||h.room?.domestic;
+  if(oldFlue||fire){
+    const cx=stove?(stove[0]+stove[1])*.5:h.room?.domestic?-3.51:side*w*.3;
+    const cz=stove?stove[5]-.42:h.room?.domestic?-3.49:-d*.18;
+    B.box(cx-.35,cx+.35,top-.15,ridge+.7,cz-.35,cz+.35,stone,WALL+16);
     B.box(cx-.456,cx+.456,ridge+.427,ridge+.558,cz-.456,cz+.456,stone,STONE,true);
     B.box(cx-.425,cx+.425,ridge+.69,ridge+.798,cz-.425,cz+.425,lintel,STONE,true);
-    B.box(cx-.227,cx+.227,ridge+.799,ridge+.816,cz-.227,cz+.227,[.037,.025,.02],WOOD);
+    if(fire){
+      const clay=paint.map((p,i)=>p*.39+[.21,.081,.029][i]);
+      B.cyl(cx,cz,.239,ridge+.796,ridge+1.173,9,clay,STONE);
+      B.cyl(cx,cz,.278,ridge+1.103,ridge+1.209,9,clay,STONE);
+      B.cyl(cx,cz,.262,ridge+1.211,ridge+1.229,9,[.038,.024,.013],WOOD);
+      B.quad([[-1,-1],[-1,1],[1,1],[1,-1]].map(([x,t])=>[cx+.176*x,ridge+1.23,cz+.176*t]),
+        [[0,0],[0,.35],[.35,.35],[.35,0]],[0,1,0],[.017,.015,.012],WOOD);
+      const [s,z]=localToStrip(h.s,h.z,f,cx,cz);
+      flues.push(...stripToWorld(s,ridge+1.2,z),h.seed);
+    }else B.box(cx-.227,cx+.227,ridge+.799,ridge+.816,cz-.227,cz+.227,[.037,.025,.02],WOOD);
   }
 }
 
 /** extra: more buildings in the same mesh and material (the places between the towns) */
-export function createVillages(scene: THREE.Scene, villages: Village[], C: { stone: THREE.DataArrayTexture; shadowFn: any; uSun: any; uSunE: any; layer: number }, groundAt: (s: number, z: number) => number, extra?: (B: Builder) => void) {
-  const B = new Builder();
-  const lightsOf: Light[][] = [];
+export function createVillages(scene: THREE.Scene, villages: Village[], C: { stone: THREE.DataArrayTexture; shadowFn: any; uSun: any; uSunE: any; uTime:any; layer: number }, groundAt: (s: number, z: number) => number, extra?: (B: Builder) => void) {
+  const B = new Builder(),wells:ReturnType<typeof well>[]=[];
+  const lightsOf: Light[][] = [],flues:number[]=[];
   for (const v of villages) {
     const lights: Light[] = []; lightsOf.push(lights);
     let k = 0; const rnd = () => { k++; const x = Math.sin(v.index * 1000 + k * 12.9898) * 43758.5453; return x - Math.floor(x); };
-    for (const h of v.houses) house(B, h, v, rnd, lights);
+    for (const h of v.houses) house(B, h, v, rnd, lights,flues);
     // the well on the green: a stone ring, two posts and a little roof
     const [ws, wz] = v.well, g = groundAt(ws, wz);
     B.at(ws, wz, 0);
@@ -406,7 +421,9 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
     B.box(-1.05, -0.9, g, g + 2.4, -0.08, 0.08, [0.2, 0.14, 0.09], WOOD); B.box(0.9, 1.05, g, g + 2.4, -0.08, 0.08, [0.2, 0.14, 0.09], WOOD);
     B.quad([[-1.3, g + 2.2, 0.9], [1.3, g + 2.2, 0.9], [1.3, g + 2.8, 0], [-1.3, g + 2.8, 0]], [[0, 0], [2.6, 0], [2.6, 1.1], [0, 1.1]], [0, 0.83, 0.55], v.style.roof, ROOF + 8 * v.style.roofPat);
     B.quad([[1.3, g + 2.2, -0.9], [-1.3, g + 2.2, -0.9], [-1.3, g + 2.8, 0], [1.3, g + 2.8, 0]], [[0, 0], [2.6, 0], [2.6, 1.1], [0, 1.1]], [0, 0.83, -0.55], v.style.roof, ROOF + 8 * v.style.roofPat);
-    B.at(ws,wz,0,nearKey(ws,wz));windlass(B,g);
+    const mechanism=well(ws,wz,g,v.index);wells.push(mechanism);
+    B.at(ws,wz,0,nearKey(ws,wz));
+    windlass(B,g,n=>B.at(ws,wz,0,mechanism.base-n));
     // lanterns: a post, an arm, a glass box with a flame
     for (const L of v.lanterns) {
       B.at(L.s, L.z, 0);
@@ -418,6 +435,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
       lights.push({ s: ls, z: lz, y: y + 2.1, ns: 0, nz: 0, I: 1, win: false });
     }
   }
+  hearths(scene,flues,C.uSun,C.uTime);
   extra?.(B);
   const g = new THREE.BufferGeometry(), data=B.finish();
   g.setAttribute('position', new THREE.BufferAttribute(data.pos, 3));
@@ -566,6 +584,24 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   // A little floor plan per type of room. Occlusion comes from the same
   // footprints used for walking, not from a decal in front of the camera.
   const shade=floorShade(villages.flatMap(v=>v.houses.filter(h=>h.room&&!h.room.fit&&(v.index===0||h.room.domestic))),[...B.plans.keys()]);
+  // A single texel per room instead of hundreds of lights or a material
+  // per desk. The xyz coordinates use the same normalised plan as indoor.
+  const keys=new Map<string,number>();
+  const oils=new Float32Array(B.plans.size*4);
+  for(const [q,i] of B.plans){
+    const {x,y,z}=roomLamp(q);
+    oils.set([10*x/q.w,y,8*z/q.d,1],4*i);
+    keys.set(lampKey(q),4*i+3);
+  }
+  const oilMap=new THREE.DataTexture(oils,B.plans.size,1,THREE.RGBAFormat,THREE.FloatType);
+  oilMap.needsUpdate=true;
+  const lampsByRoom={
+    count:keys.size,
+    set(key:string,on:boolean){
+      const i=keys.get(key);if(i===undefined)return;
+      oils[i]=+on;oilMap.needsUpdate=true;
+    },
+  };
   const local=attribute('indoor','vec4'), indoor=step(.05,abs(local.w));
   const home=local.w.greaterThan(0), q=local.xyz.mul(vec3(6,4,6));
   const lot=local.w.lessThan(-.1).and(local.w.greaterThan(-.75));
@@ -577,20 +613,21 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   const contact=mix(float(1),footprint,float(1).sub(smoothstep(.02,.57,q.y)));
   const reveal=abs(q.x).sub(4.81).abs().min(abs(q.z).sub(3.8).abs());
   const coving=smoothstep(.0,.63,reveal).mul(.24).add(.76).mul(smoothstep(0,.46,q.y).mul(.17).add(.83));
-  const hearth=q.sub(vec3(-3.51,.63,-2.64)), oil=q.sub(vec3(.96,1.17,-3.24));
+  const hearth=q.sub(vec3(-3.51,.63,-2.64));
+  const oil=texture(oilMap,vec2(tile.add(.5).div(B.plans.size),.5)).level(float(0));
+  const wick=q.sub(oil.xyz);
   const stove=q.sub(vec3(-2.75,.54,-3.33));
   const fire=select(local.w.lessThan(-.38),float(.83).div(dot(stove,stove).mul(1.4).add(.64)),float(0));
-  const wick=q.sub(vec3(0,1.65,-3.45));
-  const lamplight=float(.48).div(dot(wick,wick).add(.54));
+  const lamplight=oil.w.mul(1.12).div(dot(wick,wick).mul(1.32).add(.46));
   const lamp=select(home,float(1.14).div(dot(hearth,hearth).mul(1.82).add(.74)),
     float(.24).div(length(vec3(abs(q.x).sub(3.34),q.y.sub(2.56),q.z.add(.11))).add(.31)));
-  const table=float(.26).div(dot(oil,oil).mul(2.68).add(.44));
   const window=vec3(abs(q.x).sub(4.87),q.y.sub(1.77),q.z.add(.28));
   const skylight=vec3(.42,.62,.88).mul(float(.89).div(dot(window,window).add(1.46))).mul(day);
-  const illumination=warm.mul(select(lot,fire.add(lamplight),lamp.add(table)).mul(night.mul(.36).add(.69))).add(skylight);
+  const illumination=warm.mul(select(lot,fire,lamp).add(lamplight).mul(night.mul(.36).add(.69))).add(skylight);
   const sheltered=amb.mul(.72).add(alb.mul(pool.min(.27))).add(alb.mul(illumination)).mul(contact).mul(coving);
   const litSurface=mix(amb.add(alb.mul(pool)),sheltered,indoor);
-  const lamps = litSurface.add(glow.mul(night).mul(smoothstep(0.0, 1.0, night).mul(0.9).add(0.1)));
+  const burning=code.equal(WICK);
+  const lamps = litSurface.add(select(burning,warm.mul(oil.w).mul(2.13),vec3(0))).add(select(burning,vec3(0),glow).mul(night).mul(smoothstep(0.0, 1.0, night).mul(0.9).add(0.1)));
   const litInterior=code.equal(EMBER);
   m.emissiveNode=lamps.add(select(litInterior,warm.mul(bcol.g.mul(1.63).add(.67)),vec3(0)));
   const fittings:{child:THREE.Mesh;radius2:number}[]=[];
@@ -610,13 +647,15 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
     part.boundingBox=box;part.boundingSphere=box.getBoundingSphere(new THREE.Sphere());
     const child=new THREE.Mesh(part,m);child.castShadow=child.receiveShadow=true;
     child.layers.set(C.layer);mesh.add(child);
+    for(const w of wells)w.attach(key,child);
     if(key<0)fittings.push({child,radius2:key<=-1000000?(61+part.boundingSphere.radius)**2:key<=-1000?(246+part.boundingSphere.radius)**2:65**2});
   }
   scene.add(mesh);
-  function roomsNear(eye:THREE.Vector3){
+  function roomsNear(eye:THREE.Vector3,dt:number){
+    for(const w of wells)w.step(dt);
     for(const {child,radius2} of fittings)child.visible=child.geometry.boundingSphere!.center.distanceToSquared(eye)<radius2;
   }
-  return { mesh, roomsNear, vertices: data.pos.length / 3, lampAt, lampAtP };
+  return { mesh, roomsNear, wells, lampsByRoom, vertices: data.pos.length / 3, lampAt, lampAtP };
 }
 
 /** The night light maps: per village a LM x LM half-float RG map over the village mask's square,

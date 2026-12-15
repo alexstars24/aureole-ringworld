@@ -2,10 +2,10 @@
 // Spin gravity points straight down in the unrolled strip, so movement here is ordinary
 // platformer physics; the renderer bends the result onto the ring. No drawing in this file.
 //
-// The body falls or glides. Free flight moves only the eye (camera.ts).
+// Free flight supplies a separate force law; gravity and gliding use update().
 import {findLedge,overLedge,type Ledge} from './ledge.ts';
 
-export type Mode = 'ground' | 'air' | 'glide' | 'swim' | 'climb' | 'mantle';
+export type Mode = 'ground' | 'air' | 'glide' | 'swim' | 'climb' | 'mantle' | 'flight';
 
 export interface World {
   /** ground height under (s, z), including the fine relief; with the body's height h, also what it

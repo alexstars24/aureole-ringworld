@@ -1,7 +1,7 @@
-import { HW, R } from '../ring/const.ts';
-import { wrap, type Point, type Pose } from '../ring/country.ts';
+import { HW } from '../ring/const.ts';
+import { type Pose } from '../ring/country.ts';
 
-export type View = Pose & {pitch:number; drift?:{s:number;z:number;h:number}};
+export type View = Pose & {pitch:number};
 type Surface = (s:number,z:number)=>number;
 const clamp=(x:number,a:number,b:number)=>Math.min(b,Math.max(a,x));
 
@@ -69,42 +69,4 @@ export class MouseLook {
     const rest=Math.min(.36,length-step)/length;
     this.x*=rest;this.y*=rest;
   }
-}
-
-// An atlas jump is vertical over the chosen coordinate, not a framing offset.
-const edge=HW-2,ceiling=R-240;
-export function aerialView(point:Point,yaw:number,surface:Surface,altitude=140):View{
-  const s=wrap(point.s),z=clamp(point.z,-edge,edge);
-  return {s,z,h:Math.min(ceiling,surface(s,z)+altitude),yaw,pitch:-.94};
-}
-export function moveSurvey(view:View,dt:number,move:{moveX:number;moveY:number},rise:number,
-  fast:boolean,slow:boolean,surface:Surface){
-  const clearance=Math.max(0,view.h-surface(view.s,view.z));
-  const speed=slow?4:fast?Math.min(880,135+clearance*2.4):Math.min(170,14+clearance*.48);
-  // Level translation even when looking straight down at the map. Compensate
-  // for the shorter circumference at altitude without spinning near the axis.
-  const {moveX:x,moveY:y}=move,cos=Math.cos(view.yaw),sin=Math.sin(view.yaw);
-  // A survey is propelled, but the pilot still has mass. Integrate the
-  // damped velocity analytically; the short coast is in strip space, not
-  // screen space. Turning the eye cannot rotate existing momentum.
-  const v=view.drift??={s:0,z:0,h:0};
-  const effort=speed/Math.max(1,Math.hypot(x,y,rise));
-  const steer=(axis:keyof typeof v,goal:number)=>{
-    const initial=v[axis];
-    // Counter-thrust is an active brake. In particular, releasing fast
-    // ascent and pressing descend must overcome the *fast* velocity, not
-    // spend the first few hundred milliseconds fighting it at walking speed.
-    const reverse=goal*initial<0;
-    const rate=reverse?58:slow?23:!goal?11:axis==='h'?18:9;
-    const k=-Math.expm1(-rate*dt);
-    v[axis]=initial+(goal-initial)*k;
-    if(!goal&&Math.abs(v[axis])<.015)v[axis]=0;
-    return goal*dt+(initial-goal)*k/rate;
-  };
-  view.s=wrap(view.s+steer('s',(cos*y-sin*x)*effort)*Math.min(3,R/(R-view.h)));
-  view.z=clamp(view.z+steer('z',(sin*y+cos*x)*effort),-edge,edge);
-  const min=surface(view.s,view.z)+1.25;
-  view.h=clamp(view.h+steer('h',rise*effort),min,ceiling);
-  if(Math.abs(view.z)>=edge&&v.z*view.z>0)v.z=0;
-  if(view.h<=min&&v.h<0||view.h>=ceiling&&v.h>0)v.h=0;
 }

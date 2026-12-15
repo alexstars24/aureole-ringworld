@@ -147,7 +147,7 @@ try{
    }).length),routes);
    console.log('Masonry hits by route',collisions);assert(collisions.every(v=>v===0));
    await p.keyboard.press('f');await frames(4);
-   assert(await p.evaluate(()=>!__dbg.hero().hands.frame.visible));
+   assert(await p.evaluate(()=>__dbg.player().st.mode==="flight"&&__dbg.hero().hands.frame.visible));
    const motion=await p.evaluate(async()=>{
      const d=__dbg,{residents,fauna,boats}=d.RS;
      const wait=()=>new Promise(done=>{let n=60;function tick(){if(--n>0)requestAnimationFrame(tick);else done();}tick();});
@@ -155,21 +155,21 @@ try{
      const crowd=residents.people.filter(w=>w.v.index===0),walkers=await check(crowd);
      const oars=await check(boats.fleet);
      const patch=fauna.grounds.find(q=>q.n>6);
-     Object.assign(d.cam,{s:patch.s,z:patch.z,h:d.ground(patch.s,patch.z)+11,pitch:-1.3});await wait();
+     d.placePilot({s:patch.s,z:patch.z,h:d.ground(patch.s,patch.z)+11,pitch:-1.3});await wait();
      const herd=[...fauna.herds.values()].flatMap(g=>g.beasts),grazers=await check(herd);
      return {walkers,local:crowd.length,oars,grazers,herd:herd.length};
    });console.log('Motion during flight',motion);assert(motion.walkers>0&&motion.oars===10&&motion.grazers>0);
    await photo('pasture');
    for(const tag of ['cottage','round','terrace','court','truss','bridge','mill','keep','council','boat']){
      const exists=await p.evaluate(tag=>{
-       const d=__dbg,{cam,RS}=d;
+       const d=__dbg,{RS}=d;
        if(tag==='boat'){
-         const boat=RS.boats.fleet[0];d.setSky(d.skyFor(boat.s,-.6));Object.assign(cam,{s:boat.s+3,z:boat.z-5.2,h:boat.h+2.18,yaw:1.98,pitch:-.25});return true;
+         const boat=RS.boats.fleet[0];d.setSky(d.skyFor(boat.s,-.6));__dbg.placePilot({s:boat.s+3,z:boat.z-5.2,h:boat.h+2.18,yaw:1.98,pitch:-.25});return true;
        }
        const houses=RS.villages.flatMap(v=>v.houses).concat(RS.masonry.rooms);
        const q=houses.find(q=>tag==='round'?q.round:q.room.fit?.trade===tag);if(!q)return false;
        const f=q.heading,t=Math.min(4.3,q.room.fit.front-.28);
-       d.setSky(d.skyFor(q.s,-.42));Object.assign(cam,{s:q.s+t*Math.cos(f),z:q.z+t*Math.sin(f),h:q.floor+1.62,yaw:f+Math.PI,pitch:-.24});return true;
+       d.setSky(d.skyFor(q.s,-.42));__dbg.placePilot({s:q.s+t*Math.cos(f),z:q.z+t*Math.sin(f),h:q.floor+1.62,yaw:f+Math.PI,pitch:-.24});return true;
      },tag);
      if(exists)await photo(tag);
    }
@@ -179,7 +179,7 @@ try{
    // flight, surface, pull up, reload and mark the hill using real controls.
    await p.evaluate(()=>{
      const d=__dbg;d.setSky(d.skyFor(1513,-.65));
-     Object.assign(d.cam,{s:1513.35,z:-376.53,h:6.2,yaw:-Math.PI/2,pitch:.05});
+     d.placePilot({s:1513.35,z:-376.53,h:6.2,yaw:-Math.PI/2,pitch:.05});
    });
    const mode=async m=>{try{await p.waitForFunction(m=>__dbg.player().st.mode===m,m,{timeout:4000});}
      catch(e){console.error('Expected',m,await p.evaluate(()=>({...__dbg.player().st})));throw e;}};

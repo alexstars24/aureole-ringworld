@@ -3,7 +3,7 @@ import type { House } from '../ring/villages.ts';
 import type { Masonry } from '../ring/masonry.ts';
 import { hanging,threads,RUNNER } from './weavings.ts';
 import { stock,sill } from './workshop.ts';
-import { Builder, nearKey, GLASS, WALL, JOINERY, STONE, EMBER, CLOTH, WOOD } from './masonry-kit.ts';
+import { Builder, nearKey, GLASS, WALL, JOINERY, STONE, EMBER, WICK, CLOTH, WOOD } from './masonry-kit.ts';
 
 const oak=[.177,.092,.044],ash=[.343,.195,.083],cream=[.74,.601,.4],stone=[.352,.325,.284],iron=[.059,.055,.05];
 const dyes=[[.35,.07,.032],[.045,.146,.139],[.091,.121,.239],[.47,.265,.062],[.169,.19,.084]];
@@ -225,8 +225,10 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
           for(let j=0;j<4;j++)block(X-.15+.098*j,.84,t,.09,.31+.069*((j+Math.floor(seed*5))%3),.29,j%2?dye:oak);
         }else vessel(X,t,.84,k>0?.14:.163,k<0?dye:cream);
       }
-      block(x,1.49,t,.22,.08,.22,iron);block(x,1.57,t,.136,.22,.14,cream,EMBER);
+      block(x,1.49,t,.22,.08,.22,iron);block(x,1.57,t,.136,.22,.14,cream,WICK);
       block(x,1.79,t,.21,.055,.22,iron);
+      for(const k of [-1,1])block(x+k*.078,1.565,t+.074,.014,.225,.014,ash);
+      block(x,1.84,t,.083,.063,.084,ash);
     }else if(storage&&(i===0||i>=4)){
       stock(B,trade,x,f,t,width,len,h,Math.floor(seed*10423)+i*29);
     }else{

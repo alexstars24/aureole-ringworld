@@ -95,19 +95,24 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
  const pitch=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(),fwd=new T.Vector3(),pt=new T.Vector3();
  let phase=0,fast=0,gait=0,lean=0,opened=0,wet=0,bank=0,breath=0,turn=0,priorYaw=NaN,runPitch=0;
  const hands=firstPerson(scene,limbs);
- return {group,wing,head,limbs,root,rig,hands,eye(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,now:number,motion:boolean){
-   hands.update(camera,visible,dt,st,phase,now,motion);
+ let progress=1,wave=false,reachHand=0;
+ function gesture(greeting:boolean){progress=0;wave=greeting;}
+ return {group,wing,head,limbs,root,rig,hands,gesture,eye(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,now:number,motion:boolean){
+   hands.update(camera,visible,dt,st,phase,now,motion,reachHand,wave);
  },update(dt:number,st:Body,time:number,day=1){
    sunlight.value=day;
    const mode=st.mode,ground=mode==='ground',climb=mode==='climb',float=mode==='glide',swim=mode==='swim';
    const lerp=(from:number,to:number,rate:number)=>from+(to-from)*(1-Math.exp(-rate*dt));
-   const speed=st.speed;
+   progress=ground?Math.min(1,progress+dt/(wave?.94:.46)):1;
+   reachHand=sin(PI*progress)**2;
+   const speed=st.speed,flight=mode==='flight',wind=flight?clamp(speed/22,0,1):0;
+   if(flight)opened=0;
    if(climb)phase=st.climbPhase*2*PI;
    else if(ground||swim)phase+=dt*2*PI*(swim?.53+speed*.26:speed/(1.23+Math.min(5,speed)*.335));
    gait=lerp(gait,ground?Math.min(1,speed/1.2):0,18);fast=lerp(fast,ground?clamp((speed-1.9)*.42,0,1):0,9);
    opened=lerp(opened,float?1:0,10);wet=lerp(wet,swim?1:0,9);
    const pull=mode==='mantle'?sin(PI*st.pull):0;
-   lean=lerp(lean,pull?.48*pull:swim?clamp(speed*.69,.08,1.23):float?.59+clamp(-st.vh*.03,-.2,.4):climb?.17:gait*.138*fast,9);
+   lean=lerp(lean,pull?.48*pull:swim?clamp(speed*.69,.08,1.23):float?.59+clamp(-st.vh*.03,-.2,.4):climb?.17:flight?.14*wind:gait*.138*fast,9);
    const rotation=Number.isFinite(priorYaw)?st.yaw-priorYaw:0;priorYaw=st.yaw;
    const turning=clamp(Math.atan2(sin(rotation),cos(rotation))/Math.max(.001,dt),-5,5);
    turn=lerp(turn,ground&&speed>.35?turning*.2:0,13);
@@ -137,8 +142,8 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    head.rotation.set(-lean*(.73+.28*wet)-spine.rotation.x*.54+.023*breath-(climb?.18:0),
      .037*sin(time*1.36)-spine.rotation.y*.61-.21*turn+.128*look,-bank*.32-.072*turn-.033*look);
    const breeze=.047*sin(time*3.9)+.036*sin(time*6.1+.3);
-   tail.rotation.set(.12+(.1*sin(phase-.54)+.17*fast)*gait+opened*.64+wet*.56,0,.085*sin(time*2.6)+gait*.17*sin(phase-.36)-turn*.28);
-   scarf.rotation.set(.008+gait*(.2+.28*fast)+opened*1.04-wet*.085+breeze, .11*sin(time*3.8),-.27+.15*sin(time*3.3)+.11*gait*sin(phase)-.34*turn);
+   tail.rotation.set(.12+(.1*sin(phase-.54)+.17*fast)*gait+opened*.64+wet*.56+wind*.35,0,.085*sin(time*2.6)+gait*.17*sin(phase-.36)-turn*.28);
+   scarf.rotation.set(.008+gait*(.2+.28*fast)+opened*1.04+wind*.72-wet*.085+breeze, .11*sin(time*3.8),-.27+.15*sin(time*3.3)+.11*gait*sin(phase)-.34*turn);
    const blink=clamp(1-Math.abs(time%4.56-1.77)*13,0,1);
    eyes.scale.y=1-.965*blink;eyes.position.y=.076-.0035*blink;
    wing.visible=opened>.018;wing.scale.set(Math.max(.001,opened),opened,opened);wing.rotation.x=-lean+.036*sin(4*time);
@@ -156,6 +161,10 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
        const stroke=clamp(speed*.85,0,1);
        upper=.28+.28*c;bend=.53-.35*sin(q);
        reach=-.39-.22*c-stroke*(1.03+1.12*c);fold=-.59+.25*sin(q);out=.82+.37*sin(q);
+     }
+     if(flight){
+       upper=-.11+.095*k+.12*wind+.028*sin(time*2.2+k);bend=.32-.12*k+.23*wind;
+       reach=.11+.26*wind;fold=-.26;out=.19+.18*wind+.039*sin(time*1.64);
      }
      if(mode==='air'){
        // Extend into a drop. Keep the lead knee high on take-off and draw
@@ -188,6 +197,11 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
        fold=-.33-gait*(.17+.67*fast-.23*fast*cos(q-.63));
        out=.112+gait*(.047+.043*fast);
      } else foot.rotation.z*=Math.exp(-14*dt);
+     if(k>0&&reachHand>.001){
+       reach+=(-1.28-reach)*reachHand;
+       fold+=((wave?-1.18+.19*sin(progress*19):-.34)-fold)*reachHand;
+       out+=((wave?.43:.16)-out)*reachHand;
+     }
      arm.rotation.order='ZXY';arm.rotation.x=lerp(arm.rotation.x,reach*(1-opened)-.34*opened,20);
      arm.rotation.z=lerp(arm.rotation.z,k*(out*(1-opened)+1.48*opened),20);elbow.rotation.x=lerp(elbow.rotation.x,fold*(1-opened)-.29*opened,19);
    }

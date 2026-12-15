@@ -69,13 +69,15 @@ try{
     const pin=await p.evaluate(()=>__dbg.book.pin);
     assert(Math.abs(pin.s-7500)<40&&Math.abs(pin.z-600)<40,JSON.stringify(pin));
 
-    const before=await p.evaluate(()=>__dbg.cam.h);
+    const before=await p.evaluate(()=>__dbg.player().st.h);
     await tap('KeyP','KeyF','Space');await frames(6);
-    assert(await p.evaluate(h=>__dbg.surveying()&&!__dbg.controls.opts.firstPerson&&__dbg.cam.h>h,before));
+    assert(await p.evaluate(h=>__dbg.surveying()&&!__dbg.controls.opts.firstPerson&&__dbg.player().st.h>h,before));
     assert.notEqual(await p.locator('#bearing').textContent(),'');
     await press('Tab');await p.waitForFunction(()=>__dbg.menus.page==='break');
     await press('f');await p.waitForFunction(()=>!__dbg.surveying()&&__dbg.player().st.mode==='ground');
-    await press('p');await frames(3);
+    await tap('KeyF');await frames(3);
+    await tap('KeyP','KeyF');await frames(4);
+    assert(await p.evaluate(()=>!__dbg.surveying()&&__dbg.controls.opts.firstPerson));
     await p.evaluate(()=>{__dbg.orbit.pitch=.52;});
     await press('Tab');await button(/^Save & quit/).click();await p.click('#begin');await frames(3);
     assert.equal(await p.evaluate(()=>__dbg.orbit.pitch),.52);

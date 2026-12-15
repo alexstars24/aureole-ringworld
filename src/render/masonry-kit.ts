@@ -5,7 +5,7 @@ import { localToStrip, type House } from '../ring/villages.ts';
 // vertex kinds (meta.z = kind + 8 * pattern)
 export const WALL = 0, FRONT = 1, ROOF = 2, WOOD = 3, GLOW = 4, STONE = 5;
 export const GLASS = GLOW+8;
-export const JOINERY = 6, CLOTH = 7, EMBER=GLOW+16;
+export const JOINERY = 6, CLOTH = 7, EMBER=GLOW+16, WICK=GLOW+24;
 
 // Append directly into fixed-size typed pages. At city scale, growing five
 // arrays of JS doubles and then copying all five into GPU attributes made
@@ -56,10 +56,8 @@ export class Builder {
       const q=this.room,plan=q.room!;
       // Four small plans share a floor-shade layer. Negative seeds are
       // reserved for this lookup; no outside wall uses a negative seed.
-      if(plan.fit){
-        if(!this.plans.has(q))this.plans.set(q,this.plans.size);
-        seed=-1-this.plans.get(q)!;
-      }
+      if(!this.plans.has(q))this.plans.set(q,this.plans.size);
+      seed=-1-this.plans.get(q)!;
       indoor[j*4]=Math.round(127*X*10/(6*q.w));
       indoor[j*4+1]=Math.round(127*Math.max(-1,(Y-q.floor)/4));
       indoor[j*4+2]=Math.round(127*Z*8/(6*q.d));

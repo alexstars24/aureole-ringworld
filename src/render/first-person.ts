@@ -22,7 +22,7 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
   });
   let previous='',landing=0;
   return {frame,update(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,
-      phase:number,now:number,motion:boolean){
+      phase:number,now:number,motion:boolean,reach=0,wave=false){
     const reset=!frame.visible;
     frame.visible=visible;
     if(!visible)return;
@@ -44,12 +44,21 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
         y=-.07+.17*swing;z=.5+.04*lift;x=side*.91;tilt=2.22+.24*swing;
       }else if(st.mode==='swim'){
         const reach=.5+.5*swing;z=.39+.27*reach;y=-.255+.11*lift;x=side*(1.14-.52*reach);tilt=1.75+.22*lift;
+      }else if(st.mode==='flight'){
+        const drift=motion?clamp(st.vh/20,-1,1):0;
+        x=side*.99;y=-.262+.029*k-.036*drift+(motion?.006*Math.sin(now*2.36+k):0);
+        tilt=1.93+.14*drift;roll=-.24;
       }else if(st.mode==='air'){
         const fall=clamp(-st.vh/10,0,1);y=-.268+.082*fall+.035*k;tilt=2.12;x=side*1.04;
       }else{
         y+=motion?.004*Math.sin(now*2.36)+(.034*swing+.013*Math.sin(2*q))*bob-.056*landing:0;
         if(k<0)y+=.215*bob;
         x-=.03*lift*bob;z+=.05*swing*bob;tilt+=.11*bob*swing;
+      }
+      if(k>0&&reach>.001){
+        x+=((wave?.22:.115)-x)*reach;
+        y+=((wave?-.048:-.112)-y)*reach;
+        z+=.125*reach;tilt+=.34*reach;roll-=(wave?.35*Math.sin(now*20):.17)*reach;
       }
       tip.lerp(target.set(k*x,y,-z),smooth);
       arm.rotation.set(T.MathUtils.lerp(arm.rotation.x,tilt,smooth),k*.31,roll*k,'YXZ');

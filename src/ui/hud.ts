@@ -61,12 +61,12 @@ export function createHud(input:Controls){
     if(html===lastPrompt)return;
     $('prompt').innerHTML=lastPrompt=html;
   }
-  function update(time:number,st:Body,bridge:boolean,aim:boolean,focus:Point|null){
-    const hint=hints(time,!input.opts.guided||aim||bridge?null:
+  function update(time:number,st:Body,action:string|undefined,aim:boolean,focus:Point|null){
+    const hint=hints(time,!input.opts.guided||aim||action?null:
       st.mode==='swim'||st.mode==='climb'?st.mode:
       st.mode==='ground'&&Math.hypot(st.groundS,st.groundZ)>.9?'slope':null);
     if(aim)prompt(focus?distance(gap(st,focus)):'');
-    else if(bridge)prompt(key('use')+'Lower bridge');
+    else if(action&&(input.opts.guided||action==='Lower bridge'))prompt(key('use')+action);
     else if(hint==='swim')prompt(key('down')+'Dive　'+key('jump')+'Rise');
     else if(hint==='climb')prompt(key('down')+'Let go');
     else if(hint==='slope')prompt(key('grab')+'Grip slope');

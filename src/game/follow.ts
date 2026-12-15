@@ -31,6 +31,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
   }
   function drySurface(s:number,z:number){return Math.max(cameraLand(s,z),water(s,z));}
 
+  let fromEye=false;
   function reset(distance:number){
     boom=framing=distance;lag=0;visible=false;vertices.clear();
   }
@@ -50,7 +51,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
       // Keep the eye just above the waterline on the surface, then follow depth.
       const eye=swimming?P.swimDepth+(P.eye-P.swimDepth)*surfaceSwim:P.eye+lag;
       const h=Math.max(st.h+eye,floor(st.s,st.z)+.4);
-      visible=false;
+      visible=false;fromEye=true;
       return {eye:{s:st.s,z:st.z,h,yaw:orbit.yaw,pitch:orbit.pitch},visible,transform:null};
     }
     // The camera orbits a point at the shoulders, pulled in when the ground is in the way. The boom is
@@ -73,6 +74,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     const normalReach=orbit.dist*(st.mode==='glide'?(options.motion?1.48:1.23):1);
     const above=ss(.06,1.02,orbit.pitch);
     const reach=normalReach+(1.15-normalReach)*above;
+    if(fromEye){framing=boom=reach;fromEye=false;}
     framing+=(reach-framing)*(1-Math.exp(-dt*7.8));
     // Keep the arm above the player's feet. The lens can still aim at the zenith.
     const drop=(.74-.58*surfaceSwim)*(1-.81*above);

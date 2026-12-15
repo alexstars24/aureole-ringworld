@@ -97,6 +97,15 @@ export function household(q:House,trade:string,approach:number,style?:Style,door
   return plan;
 }
 
+// Oil on the centre shelf or the right edge of the writing desk. The
+// switch, glass and light share a local position even in the largest hall.
+export function roomLamp(q:House){
+  if(!q.room!.fit)return {x:.96,y:1.075,z:-q.d/2+.68};
+  const [l,r,,,a,b]=q.room!.furniture[2];
+  return {x:(l+r)/2,y:1.68,z:(a+b)/2};
+}
+export const lampKey=(q:House)=>Math.round(q.s*100)+':'+Math.round(q.z*100);
+
 // Sight passes through window lights; a walker and the camera boom cannot
 // squeeze between the mullions. The long walls are the first two boxes.
 export function blocksSight(q:House,x:number,z:number,y:number){

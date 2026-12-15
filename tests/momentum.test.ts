@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest';
 import {createPlayer,idleInput as input} from '../src/game/player.ts';
-import {moveSurvey,type View} from '../src/game/camera.ts';
+import {advanceFlight,moveSurvey,type Pilot as View} from '../src/game/flight.ts';
 import {Controls,defaults} from '../src/game/controls.ts';
 
 const world={ground:()=>0,water:()=>-100,circ:24000,halfWidth:1200};
@@ -84,4 +84,15 @@ it('spreads a climbing reach over the stroke, collides mid-pull and cancels on r
   blocked.update(1/60,{...input,downPressed:true});expect(blocked.st.mode).toBe('air');
   blocked.resetMotion();Object.assign(blocked.st,{s:10,h:20,mode:'climb'});
   blocked.update(1/60,input);expect(blocked.st.h).toBe(20);
+});
+
+it('stops the flying body at a thin wall and under a low deck even during boosted frames',()=>{
+  const st=createPlayer(world,50,0).st;
+  Object.assign(st,{mode:'flight',h:2,vs:132,vh:0});
+  const solid={...world,collide:(s:number,z:number,r:number):[number,number]=>
+    [Math.abs(53-s)<r?53-r:s,z]};
+  const ceiling={eyeGap:(_s:number,_z:number,h:number)=>5-h};
+  for(let i=0;i<5;i++)advanceFlight(st,.04,{...input,sprint:true,moveY:1,jump:true},world.ground,solid,()=>[],ceiling);
+  expect(st.s).toBeCloseTo(52.65);expect(st.h).toBeGreaterThan(2.4);
+  expect(st.h+1.83).toBeLessThanOrEqual(5);expect(st.vh).toBe(0);
 });

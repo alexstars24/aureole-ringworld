@@ -1,8 +1,8 @@
 # Ringworld — game proposal
 
-## Current production direction · 2026-12-13
+## Current production direction · 2026-12-15
 
-Free exploration only. Open directly into a living ring, first person by default with optional third person. Give players routes to discover, furnished thresholds to cross, moving residents, wild herds, working boats, a field glass and a map. The wing requires a drop and cannot gain altitude. Free flight is separate; gravity resumes at the destination. Keep the screen quiet and controls equally usable on keyboard and controller. See [controls](../README.md) and [tested scope](NOTES.md).
+Free exploration only. Open directly into a living ring, first person by default with optional third person. Give players routes to discover, furnished thresholds to cross, moving residents, wild herds, working boats, a field glass and a map. The wing requires a drop and cannot gain altitude. Free flight moves the traveller in either view; gravity resumes at their destination. See [The Two Valleys](TWO-VALLEYS.md) for the setting, independent of the paused story. Keep the screen quiet and controls equally usable on keyboard and controller. See [controls](../README.md) and [tested scope](NOTES.md).
 
 The proposal below is historical context. Its story, progression gates and old controls are on hold.
 

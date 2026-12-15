@@ -13,7 +13,7 @@ export const layout = {
   down: { key:'KeyC', pad:1, label:'Dive / descend / let go' },
   sprint: { key:'ShiftLeft', pad:7, label:'Sprint / fast stroke' },
   walk: { key:'AltLeft', pad:6, label:'Walk / brake' },
-  use: { key:'KeyE', pad:2, label:'Use crossing' },
+  use: { key:'KeyE', pad:2, label:'Interact / greet' },
   mark: { key:'KeyQ', pad:5, label:'Look closer / mark' },
   atlas: { key:'KeyM', pad:8, label:'Field atlas' },
   guide: { key:'KeyG', pad:10, label:'Toggle bearings' },
@@ -86,7 +86,11 @@ export class Controls {
     if(this.held.has(code))return;
     // Key events have an order even when the display misses a frame. Drop
     // old flight keys at F-down; keep a fresh run or jump pressed after F.
-    if(surveying&&code===this.opts.bind.survey){this.clear();this.exitKey=true;}
+    if(surveying&&code===this.opts.bind.survey){
+      const changeView=this.take('perspective');
+      this.clear();this.exitKey=true;
+      if(changeView)this.tap.add('perspective');
+    }
     this.held.add(code);
     const a=actions.find(a=>this.opts.bind[a]===code);if(a)this.press(a);
   }
@@ -125,6 +129,7 @@ export class Controls {
   down(a:Action){return this.held.has(this.opts.bind[a])||!!this.buttons[layout[a].pad];}
   name(a:Action){return this.pad?padLabels[layout[a].pad]??'Left stick':shortKey(this.opts.bind[a]);}
   take(a:Action){return this.tap.delete(a);}
+  active(a:Action){return this.take(a)||this.down(a);}
   travel(look:{yaw:number;pitch:number}):Input{
     return {...this.movement(),camYaw:look.yaw,pitch:look.pitch,
       sprint:this.down('sprint'),walk:this.down('walk'),grab:this.down('grab'),
@@ -134,7 +139,7 @@ export class Controls {
   movement(){
     // A deliberate nudge can begin and end between two display frames.
     // Consume directional edges even when held, so they never replay on release.
-    const axis=(a:Action)=>Number(this.take(a)||this.down(a));
+    const axis=(a:Action)=>Number(this.active(a));
     return {moveX:Math.max(-1,Math.min(1,this.axes[0]+axis('right')-axis('left'))),
       moveY:Math.max(-1,Math.min(1,-this.axes[1]+axis('north')-axis('south')))};
   }

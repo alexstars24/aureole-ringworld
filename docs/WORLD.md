@@ -1,8 +1,12 @@
 # The world of the ring
 
-The [whole-game proposal](PLAN.md) covers play and scope. This companion holds the history behind the landscape. The milestone log distinguishes what can be found in play from the broader setting. The brief includes free exploration and a traveller from the founding expedition who arrives alone centuries late. Names are in the [shared glossary](#shared-glossary-for-chinese-discussion). Earlier studies follow the current design.
-
 ## The inhabited ring
+
+**Current setting · 15 December 2026.** [The Two Valleys](TWO-VALLEYS.md) is the standalone history and geography of the inhabited ring. It covers the 24 km circuit, the tilted sun and hull shadow, the two return rivers, the origin and limits of the crown, eight settlements, trades, folk memory and ecology. It is independent of the personal story. See the [field atlas](concepts/field-atlas.jpg), [shared glossary](#shared-glossary-for-chinese-discussion) and [tested scope](NOTES.md).
+
+## Archived expedition and design studies · on hold
+
+What follows up to the glossary preserves proposals, including an earlier lighting system. The current setting above takes precedence.
 
 ### Two shores in one sky
 
@@ -143,7 +147,11 @@ In Chinese conversation, use English（中文） every time a lore term appears,
 
 For the design discussion, distinguish the game **Ringworld（环世界）** from the novel ***Ringworld*（环形世界）**. Reference terms: rim walls（边墙）, shadow squares（遮光板）. The powered reel（电动卷索器） belongs to a retired proposal.
 
-**Current game.** Maren（玛伦） is the surveyor who arrives centuries late. Elin（埃琳） is her friend and fellow surveyor. Linden（椴树镇） is the partly submerged first settlement. The Kingdom of the Two Valleys（双谷王国） grew out of the reservoir compact. Its inhabited settlements in circuit order are Bellhaven（钟湾镇）, Barleyford（麦渡村）, Cedarholt（杉林村）, Highfold（高牧村）, Crownbridge（冠桥王城）, Seven Wells（七泉修院）, Stonequay（石埠镇） and Reedwick（苇汀村）. Water rises from the first to the fifth through buried pumps and flows back on the surface through both valleys. The roadside shelters are Tern Reach（燕鸥湾）, Two Stones（双石亭）, The Barley Mile（麦里亭）, Red Moss（红苔亭）, Ram’s Saddle（羊鞍岭）, The West Approach（西引道）, Water’s End（水尽亭）, Last Light（暮光亭）, The Weir（堰口亭）, The Deep Steps（深阶亭） and The Reed Watch（望苇亭）.
+**Current geography.** Chalkwater Bay（白垩湾）, The Cornlands（谷田平原）, Cedar Vale（杉林谷）, The High Downs（高牧原）, Crown Gorge（冠峡）, The Seven Falls（七瀑）, The Long Lakes（长湖群）, The Reed Isles（芦苇群岛）. The Veil（气幕） spans the opening above the glass. Needlewater（针湖） is the upper reservoir.
+
+**Current names and paused story.** Maren（玛伦） is the surveyor who arrives centuries late. Elin（埃琳） is her friend and fellow surveyor. Linden（椴树镇） is the partly submerged first settlement. The Kingdom of the Two Valleys（双谷王国） grew out of the reservoir compact. Its inhabited settlements in circuit order are Bellhaven（钟湾镇）, Barleyford（麦渡村）, Cedarholt（杉林村）, Highfold（高牧村）, Crownbridge（冠桥王城）, Seven Wells（七泉修院）, Stonequay（石埠镇） and Reedwick（苇汀村）. Water rises from the first to the fifth through buried pumps and flows back on the surface through both valleys. The roadside shelters are Tern Reach（燕鸥湾）, Two Stones（双石亭）, The Barley Mile（麦里亭）, Red Moss（红苔亭）, Ram’s Saddle（羊鞍岭）, The West Approach（西引道）, Water’s End（水尽亭）, Last Light（暮光亭）, The Weir（堰口亭）, The Deep Steps（深阶亭） and The Reed Watch（望苇亭）.
+
+**Gazetteer.** The Two Valleys（双谷） is the country on both sides of the divide. The Red Selvage（赤缘山脉） is the broken escarpment above the lake. Woolbacks（绒背兽） graze the open banks. Bellcaps（钟伞菌） grow under the canopy and Lamp-reeds（灯芦） along the wet margins.
 
 The third air is *Across the Water*（隔水相望）. The Linden Guesthouse（椴树客舍） is in Bellhaven（钟湾镇）.
 

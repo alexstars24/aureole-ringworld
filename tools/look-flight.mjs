@@ -1,5 +1,5 @@
 // Compare a repeated walking turn in the real disk build, then exercise the
-// survey camera on keyboard and standard controller. Temporary browser profile.
+// body flight on keyboard and standard controller. Temporary browser profile.
 import {chromium} from 'playwright-core';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
@@ -48,6 +48,9 @@ try{
    await padButton(13);assert.equal(await p.evaluate(()=>__dbg.orbit.dist),dist);
    await padButton(14);await checkView(false);await padButton(14);await checkView(true);
    await press('p');await checkView(false);
+   await p.keyboard.down('q');await frames(22);
+   assert(await p.evaluate(()=>!__dbg.hero().group.visible&&!__dbg.hero().hands.frame.visible&&__dbg.RS.camera.fov<25));
+   await shot('unobstructed');await p.keyboard.up('q');await frames(21);await checkView(false);
    console.log('Title preference, reload, pause setting, zoom, P and D-pad views passed.');
  }
  for(const pitch of [-.155,.52,1.42]){
@@ -108,8 +111,8 @@ try{
    await p.keyboard.up('Space');await p.keyboard.up('w');await p.keyboard.up('ShiftLeft');
    const raised=await read();assert(raised.view.h>start.view.h+30);assert(Math.hypot(raised.view.s-start.view.s,raised.view.z-start.view.z)>30);
    await p.keyboard.down('c');await frames(8);await p.keyboard.up('c');
-   const reversed=await read();console.log('Rise to dive',raised.view.h,raised.view.drift.h,'->',reversed.view.h,reversed.view.drift.h);
-   assert(reversed.view.h<raised.view.h&&reversed.view.drift.h<0);
+   const reversed=await read();console.log('Rise to dive',raised.view.h,raised.hero.vh,'->',reversed.view.h,reversed.hero.vh);
+   assert(reversed.view.h<raised.view.h&&reversed.hero.vh<0);
    await press('e');await press('v');await press('q');await press('j');assert.equal(await p.evaluate(()=>__dbg.menus.page),null);
    await press('m');await until(()=>__dbg.menus.page==='map');await shot('atlas');
    await p.getByRole('button',{name:/^Crownbridge/}).first().click();await frames(14);
@@ -117,7 +120,14 @@ try{
    await press('m');await p.getByRole('button',{name:'Opposite shore'}).click();
    await p.getByRole('button',{name:'Fly here'}).click();await frames(10);assert((await read()).view.s<1500);
    await press('Tab');await until(()=>__dbg.menus.page==='break');await shot('pause');await press('Tab');await frames(6);
-   const end=await read();assert.deepEqual(end.hero,start.hero);assert.equal(end.ink,start.ink);assert.notEqual(end.sky,start.sky);assert.deepEqual(end.orbit,start.orbit);
+   const end=await read();
+   assert.equal(end.hero.mode,'flight');assert.notEqual(end.hero.s,start.hero.s);
+   assert.equal(end.ink,start.ink);assert.notEqual(end.sky,start.sky);
+   assert.equal(end.orbit.yaw,end.view.yaw);await checkView(true);
+   assert(await p.evaluate(()=>__dbg.hero().hands.frame.visible&&!__dbg.hero().wing.visible));
+   await press('p');await frames(10);await checkView(false);await shot('third-flight');
+   assert(await p.evaluate(()=>!__dbg.hero().hands.frame.visible&&__dbg.hero().group.visible));
+   await press('p');await frames(6);await checkView(true);
    await press('f');await until(()=>!__dbg.surveying());await frames(4);
    const back=await read();assert.equal(back.orbit.yaw,end.view.yaw);assert.equal(back.orbit.pitch,end.view.pitch);
    assert(Math.hypot(back.hero.s-end.view.s,back.hero.z-end.view.z)<.01);assert.equal(back.hero.mode,'air');
@@ -128,7 +138,7 @@ try{
    const moved=await read();assert(moved.view.h>padStart.view.h+2&&moved.view.yaw>padStart.view.yaw+.05);
    // Sample the destination on the button edge itself. A render frame
    // between two browser calls would include another frame of flight.
-   const dest=await p.evaluate(()=>{pad.buttons[15].pressed=true;return {...__dbg.cam};});
+   const dest=await p.evaluate(()=>{pad.buttons[15].pressed=true;return {...__dbg.player().st};});
    await until(()=>!__dbg.surveying());await p.evaluate(()=>pad.buttons[15].pressed=false);await frames(5);
    const released=await read();assert.equal(released.hero.mode,'air');assert(Math.hypot(released.hero.s-dest.s,released.hero.z-dest.z)<.01);
    await checkView(false);

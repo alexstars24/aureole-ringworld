@@ -3,6 +3,20 @@ import { homes } from '../src/ring/homes.ts';
 // Eye level and long views of the same country. Coordinates in metres on the
 // unrolled strip; angles in degrees, light in radians after local noon.
 const routes=[
+ ['mill-fields',3930,-547,163,7,-25,.39,true],
+ ['cooking-fires',1462,-552,51,-33,-15,-.61,true],
+ ['high-street',7502,-220,119,-148,-12,.41,true],
+ ['evening-arch',1500,-412,9,0,81,2.95,true],
+ ['star-field',1500,-540,7,96,46,3.06],
+ ['chalk-treads',1220,490,119,17,-17,.72],
+ ['oxbow',3950,484,193,-4,-22,-.64,true],
+ ['barley-bank',4506,187,4,20,0,-.69],
+ ['cedar-ridges',7292,340,177,13,-21,.72],
+ ['open-downs',9930,870,12,-25,-3,-.57],
+ ['lee-dunes',14260,676,81,16,-17,-.78],
+ ['spring-beds',14830,-690,98,-18,-20,.71],
+ ['soundings',19530,401,87,20,-13,-.95],
+ ['tidal-runs',22708,615,131,5,-26,.73,true],
  ['bay-shingle',1410,-435,1.56,26,-19,-.78],
  ['reed-bank',22421,-162,1.59,12,-17,.31],
  ['green-well',1495.64,-574.4,1.64,-96,-7,-.73],

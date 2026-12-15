@@ -84,6 +84,12 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  let answering:boolean|'water'=false,phrase=0;
  function play(area:number,answer:boolean|'water'=false){begin=area;answering=answer;bar=0;beat=c.currentTime+.18;}
  function cue(tag:string){
+   if(tag==='strike'){tick(3130,.17,.064,1.21);tick(1130,.15,.36,.5,.061);}
+   if(tag==='snuff'){tick(1320,.14,.21,.42);tick(410,.15,.083,1.4,.078);}
+   if(tag==='draw'){
+     for(const t of [0,.19,.38,.57,1.15,1.39,1.63,1.87,2.11])tick(352+59*Math.sin(5*t),.13,.18,4,t);
+     tick(780,.29,.43,.46,.74);tick(374,.23,.37,.72,.91);tick(244,.19,.21,1.2,2.89);
+   }
    if(tag==='wing'){tick(680,.46,.66);tick(2260,.19,.34,.88,.1);}
    if(tag==='water')tick(1136,.65,.84,.55);
    if(tag==='turn')tick(2860,.108,.16);
@@ -161,7 +167,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    const now=c.currentTime,elapsed=Math.min(.25,now-lastSound);
    if(elapsed<.064)return;lastSound=now;
    mix(muted,volume,music);
-   const flying=st.mode==='glide',swim=st.mode==='swim',v=valley(st.s);
+   const flying=st.mode==='glide'||st.mode==='flight',swim=st.mode==='swim',v=valley(st.s);
    const distance=(s:number,z:number,h:number)=>Math.hypot(gap(st,{s,z}),st.h-h);
    const d=Math.hypot(Math.max(0,Math.abs(st.z-v.centre)-v.width),Math.max(0,st.h-v.level));
    const falls=distance(16356,0,Math.max(150,Math.min(st.h,200)));

@@ -1,5 +1,6 @@
 import {it,expect,vi} from 'vitest';
-import {armPitch,clearArm,followArm,moveSurvey,aerialView,triangleHeight,MouseLook} from '../src/game/camera.ts';
+import {moveSurvey,aerialView} from '../src/game/flight.ts';
+import {armPitch,clearArm,followArm,triangleHeight,MouseLook} from '../src/game/camera.ts';
 import {Controls,defaults} from '../src/game/controls.ts';
 import {settings} from '../src/game/shelf.ts';
 import {Masonry} from '../src/ring/masonry.ts';
@@ -53,7 +54,7 @@ it('keeps ordinary relative mouse input exact and discards pending turns on rese
   const stopped={...eye};mouse.reset();mouse.apply(eye,1/60,-1.34);expect(eye).toEqual(stopped);
 });
 
-it('surveys across the seam and limits altitude and lateral travel, independently of the player',()=>{
+it('surveys across the seam and limits altitude and lateral travel, without mutating an atlas point',()=>{
   const p={s:CIRC-20,z:0,h:0,yaw:0},ground=(s:number)=>s>100&&s<1600?500:0;
   const eye=aerialView(p,0,ground);expect(eye.s).toBe(p.s);
   for(let i=0;i<34;i++)moveSurvey(eye,1/60,{moveX:0,moveY:1},0,true,false,ground);

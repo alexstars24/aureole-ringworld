@@ -3,7 +3,7 @@ import { rainShadow } from '../ring/rain-shadow.ts';
 import { CIRC, HW, NX, NZ, DX } from './const.ts';
 import { sampleField, type WorldData } from './field.ts';
 import { regionAt } from './regions.ts';
-import { fbm } from './noise.ts';
+import { fbm, ss } from './noise.ts';
 
 // Whole rows span both rims exactly; texel centres must match normalized GPU sampling.
 export const FX = Math.ceil(NX / 4), FZ = Math.ceil(NZ / 4);
@@ -27,6 +27,12 @@ export function forestMap(world: WorldData) {
     const snowLine = 495 - R.cold * 180;
     let d = sl * (1 - R.arid) * Math.min(1, Math.max(0, (stands + 0.05) / 0.25)) * Math.min(1, Math.max(0, (snowLine - 40 - h) / 60));
     d*=Math.max(0,1-rainShadow(s,z)*1.45);
+    // The open bank of the downs is grazed; only the stream hollows
+    // carry wood. In the vale the same sheltered flats close into canopy.
+    const pasture=ss(8140,9570,s)*ss(11500,10450,s)*ss(185,475,z);
+    const vale=ss(5480,6830,s)*ss(9210,8210,s);
+    d=Math.max(d,vale*ss(-.16,.26,stands)*ss(.48,.16,slope)*ss(284,220,h)*.74);
+    d*=1-.98*pasture;
     if (R.index === 7) d *= 0.25;
     f[y * FX + x] = Math.round(Math.min(1, d) * 255);
   }

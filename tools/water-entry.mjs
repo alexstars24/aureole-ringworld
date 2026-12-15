@@ -21,10 +21,10 @@ try{
     if(view==='third')await key.press('p');
     await key.press('f');await wait(()=>__dbg.surveying());
     const surface=await p.evaluate(({s,z})=>{
-      const {cam,RS}=__dbg,{world,sampleField}=__dbgWorld;
+      const {RS}=__dbg,{world,sampleField}=__dbgWorld;
       const h=sampleField(world.water,s,z);
       if(h-RS.groundAt(s,z)<7)throw Error('Expected deep water at the lake mark');
-      Object.assign(cam,{s,z,h:h+9,yaw:0,pitch:-.1,drift:undefined});
+      __dbg.placePilot({s,z,h:h+9,yaw:0,pitch:-.1,drift:undefined});
       return h;
     },lake);
     await key.press('f');await wait(()=>!__dbg.surveying());

@@ -1,6 +1,7 @@
 // Sculpt the whole country in the same coordinate system as the walking game.
 // Keep all flat water bodies exactly level. Reserve reliable walking grades for the
 // public road and level living space without chopping the mountain into disks.
+import { banks, backwater } from './banks.ts';
 import fs from 'node:fs';
 import { escarpments, terraces, badlands, sealMargins } from './relief.ts';
 import zlib from 'node:zlib';
@@ -107,6 +108,7 @@ for(let x=0;x<NX;x++) {
   roads[x]=Math.max(v.level+3,H[idx(x,Math.round((v.road+HW)/DX-.5))]);
 }
 escarpments(H,rivers);
+banks(H,rivers);
 badlands(H,rivers);
 // Even out the road bed in longitude. Use the same profile on both sides of the seam.
 const grade=roads.slice();
@@ -171,7 +173,7 @@ for(let x=0;x<NX;x++) {
       h=Math.min(h,mix(h,239-6*Math.abs(z)/13,1-ss(0,10,edge)));
     }
     H[i]=h;
-    if(h<v.level-.025 && (Math.abs(z-v.centre)<v.width*1.4+16 || (s>12500&&s<12996&&Math.abs(z)<198))) W[i]=v.level;
+    if(h<v.level-.025 && (backwater(s) || Math.abs(z-v.centre)<v.width*1.4+16 || (s>12500&&s<12996&&Math.abs(z)<198))) W[i]=v.level;
     if(s>=16352 && s<16368 && Math.abs(z)<235)W[i]=-100;
     if(s>=16368 && s<16386 && Math.abs(z)<68)W[i]=146;
   }

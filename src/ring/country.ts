@@ -39,7 +39,9 @@ export function valley(s:number) {
   let i=1; while(beds[i][0]<s) i++;
   const a=beds[i-1], b=beds[i], t=ss(a[0],b[0],s);
   const read=(j:number)=>a[j]+(b[j]-a[j])*t;
-  const bend=Math.sin(s*Math.PI/80)*3+Math.sin(s*Math.PI/31)*1.8;
+  // The long wave closes on the circuit. Fade the 62 m wiggle where
+  // the road meets its other end, or the centre line jumps sideways.
+  const bend=Math.sin(s*Math.PI/80)*3+Math.sin(s*Math.PI/31)*1.8*ss(0,80,Math.abs(offset(s)));
   const width=read(3);
   const centre=read(2)+bend*(1-ss(120,140,width))*(1-ss(12200,12400,s)+ss(14100,14300,s))*(1-ss(4240,4300,s)+ss(4640,4700,s));
   // On the green the drive runs between the well and the stall posts.

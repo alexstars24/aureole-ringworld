@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 import {layoutPlaces} from '../src/ring/places';
 import {parseWorld,sampleField} from '../src/ring/field';
 import {layoutVillages} from '../src/ring/villages';
-import {CIRC} from '../src/ring/const';
+import {CIRC,NX,NZ} from '../src/ring/const';
 import {roadAt} from '../src/ring/trails';
 import {Masonry} from '../src/ring/masonry';
 import {reservoir,upperBend,seats} from '../src/ring/country';
@@ -99,4 +99,35 @@ it('records a reply only when the traveller actually goes back to speak',()=>{
  expect(visit(book,miller)).toEqual(reply);
  const other=blank();visit(other,stop('mill'));expect(visit(other,miller)).toEqual(reply);
  expect(recollection(other,miller)).toEqual(reply);
+});
+
+it('joins both estuary banks across the entire wrap, not just the graded road',()=>{
+  let worst=0;
+  for(let y=0;y<NZ;y++){
+    const i=y*NX;
+    worst=Math.max(worst,Math.abs(w.height[i]-w.height[i+NX-1]));
+  }
+  expect(worst).toBeLessThan(1.5);
+});
+it('reserves long low banks for walking and real high relief at the divide',()=>{
+  // Measure relief over the surrounding 200 m, not height above sea level:
+  // the nearly flat reservoir shore is over 250 m above the sea.
+  const regions=Array.from({length:8},()=>({dry:0,low:0,steep:0,water:0}));
+  for(let s=0;s<CIRC;s+=40)for(let z=-1100;z<=1100;z+=40){
+    const r=regions[Math.floor(s/3000)];
+    if(sampleField(w.water,s,z)>ground(s,z)){r.water++;continue;}
+    r.dry++;
+    let a=Infinity,b=-Infinity;
+    for(let u=-100;u<=100;u+=20)for(let v=-100;v<=100;v+=20){
+      const h=ground(s+u,z+v);a=Math.min(a,h);b=Math.max(b,h);
+    }
+    if(b-a<25)r.low++;
+    if(b-a>100)r.steep++;
+  }
+  const fraction=(key:'steep'|'low')=>regions.reduce((n,r)=>n+r[key],0)/regions.reduce((n,r)=>n+r.dry,0);
+  expect(fraction('low')).toBeGreaterThan(.27);
+  expect(fraction('steep')).toBeLessThan(.32);
+  expect(regions[3].steep/regions[3].dry).toBeGreaterThan(.32);
+  for(const i of [1,7])expect(regions[i].low/regions[i].dry).toBeGreaterThan(.65);
+  expect(regions[7].water).toBeGreaterThan(regions[7].dry*.24);
 });

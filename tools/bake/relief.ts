@@ -99,12 +99,14 @@ export function badlands(height:Float32Array,rivers:ReturnType<typeof valley>[])
       const swale=fbm(s,z,51,3,130),wind=fbm(s,z,133,3,700),grain=fbm(s,z,447,3,88);
       const wave=(s*.72+z*.48+42*swale+13*wind)/94;
       const p=wave-Math.floor(wave),dune=ss(0,.73,p)*(1-ss(.73,1,p));
-      const basin=bed.level+27+z*.042+18*swale+4*wind+dune*(9+6*wind)+.88*grain;
+      const base=bed.level+103*(ss(12200,13650,s)-ss(12994,13014,s));
+      const basin=base+27+z*.042+18*swale+4*wind+dune*(9+6*wind)+.88*grain;
       const cap=fbm(s+swale*64,z+wind*28,79,3,444)+.05*grain;
       const exposure=cap+(z-740)*.00054+.17*Math.cos((s-12150)/360);
       const bench=ss(-.16,.13,exposure)*37+ss(.065,.174,exposure)*48+ss(.19,.25,exposure)*52;
       const crown=bench+ss(.24,.36,exposure)*(16+swale*14)+ss(.34,.41,exposure)*45;
-      const red=basin+crown+(1-dune)*ss(15,60,crown)*6;
+      const caps=1-ss(13050,14050,s)*.94;
+      const red=basin+caps*(crown+(1-dune)*ss(15,60,crown)*6);
       height[i]+=dry*(red-height[i]);
     }
   }

@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Astra · Reshape both valleys, document their history, sharpen the sky, fly as the traveller and interact with working wells, lamps and residents.
+
 - 2026-12-15 · Astra · Remove speckled dusk haze on water and sky by integrating the rim shadow.
 
 - 2026-12-14 · Astra · Slide past door frames, keep pins through overflight and add a zoomable street atlas drawn from the playable town, crossing and terrain data.
