@@ -158,3 +158,19 @@ it('records one arrival across the seam and spaces the next trail point in metre
   st.s=15;recordTravel(book,st,look,0,-1);
   expect(book.paths.at(-1)).toEqual([15,0]);
 });
+
+it('keeps a surface mark during the descent and counts the landing once',()=>{
+  const world={ground:()=>27,water:()=>0,circ:24000,halfWidth:1200};
+  const book=blank(),{st}=createPlayer(world,1500,-580),look={yaw:0,pitch:0};
+  book.pin={s:1500,z:-580,name:'Bellhaven'};
+  for(const mode of ['glide','air','mantle'] as const){
+    st.mode=mode;st.h=114;
+    expect(recordTravel(book,st,look,0,0)).toBe(false);
+  }
+  expect(book.pin).not.toBeNull();
+  expect(book.paths).toHaveLength(0);expect(book.towns).toHaveLength(0);
+  st.mode='ground';st.h=27;
+  expect(recordTravel(book,st,look,0,0)).toBe(true);
+  expect(book.towns).toEqual([0]);expect(book.paths).toHaveLength(1);
+  expect(recordTravel(book,st,look,0,0)).toBe(false);
+});

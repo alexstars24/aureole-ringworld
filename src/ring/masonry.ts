@@ -2,6 +2,7 @@
 // real dimensions here, in metres. Each query only visits the local column.
 import type { House } from './villages.ts';
 import { wrap } from './country.ts';
+import { clearBox } from './rooms.ts';
 import { CIRC } from './const.ts';
 export interface Block {x:number;z:number;a:number;b:number;bottom:number;top:number;round:boolean;deck:boolean;rise:number}
 const cell=32,raised=1.17;
@@ -74,7 +75,10 @@ export class Masonry {
       const x=s-q.x,d=z-q.z,ax=q.a+r-Math.abs(x),az=q.b+r-Math.abs(d);
       if(ax<=0||az<=0)continue;
       if(q.round){const l=Math.hypot(x,d);if(l<q.a+r){s=q.x+(l?x/l:1)*(q.a+r);z=q.z+(l?d/l:0)*(q.a+r);}}
-      else if(ax<az)s+=Math.sign(x||1)*ax;else z+=Math.sign(d||1)*az;
+      else {
+        const point=clearBox(s,z,r,q.x-q.a,q.x+q.a,q.z-q.b,q.z+q.b);
+        if(point)[s,z]=point;
+      }
     }
     return [s,z];
   }

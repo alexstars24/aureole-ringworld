@@ -44,15 +44,18 @@ export function createHud(input:Controls){
     if(name)place.animate([{opacity:0},{opacity:1,offset:.13},{opacity:1,offset:.69},{opacity:0}],3000);
   }
   function direction(p:Point,yaw:number,pin:Pin|null){
-    if(!input.opts.guided||!pin||gap(pin,p)<4){
+    if(!input.opts.guided||!pin){
       if(bearing.firstChild){bearing.replaceChildren();bearing.removeAttribute('aria-label');}
       return;
     }
-    const angle=Math.atan2(pin.z-p.z,offset(pin.s-p.s))-yaw;
+    const ds=offset(pin.s-p.s),dz=pin.z-p.z,range=Math.hypot(ds,dz);
     if(!bearing.firstChild)bearing.append(document.createElement('i'),document.createElement('span'));
-    (bearing.firstElementChild as HTMLElement).style.transform=`rotate(${angle}rad)`;
-    bearing.lastElementChild!.textContent=distance(gap(pin,p));
-    bearing.setAttribute('aria-label',pin.name);
+    // Turn with the eye every frame. Do not reflow the numerals on every turn.
+    const arrow=bearing.firstElementChild as HTMLElement,readout=bearing.lastElementChild!;
+    const label=range<5?'':distance(range);
+    arrow.style.transform=label?`rotate(${Math.atan2(dz,ds)-yaw}rad)`:'';
+    if(readout.textContent!==label)readout.textContent=label;
+    if(bearing.getAttribute('aria-label')!==pin.name)bearing.setAttribute('aria-label',pin.name);
   }
   function prompt(html:string){
     if(html===lastPrompt)return;

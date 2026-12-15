@@ -34,17 +34,28 @@ try{
        if(l<R&&r>L&&b<T&&t>B&&v<U&&u>V)intrusions.push({index,kind,overlap:true});
      }
      totals[kind]=(totals[kind]??0)+1;
-     const dx=fit?.doorX??0,s=q.s+cos*apron+sin*dx,z=q.z+sin*apron-cos*dx;
-     const h=d.solidGround(s,z,Math.max(q.floor,d.ground(s,z)+.2));
-     pl.resetMotion();Object.assign(st,{s,z,h,yaw:f+Math.PI});
+     const dx=fit?.doorX??0;
+     const approach=x=>{
+       const s=q.s+cos*apron+sin*x,z=q.z+sin*apron-cos*x;
+       pl.resetMotion();Object.assign(st,{s,z,h:d.solidGround(s,z,Math.max(q.floor,d.ground(s,z)+.2)),yaw:f+Math.PI});
+     };
+     const forward={moveX:0,moveY:1,camYaw:f+Math.PI,sprint:false,walk:false,jump:false,jumpPressed:false,down:false};
      const along=()=>cos*(st.s-q.s)+sin*(st.z-q.z),side=()=>sin*(st.s-q.s)-cos*(st.z-q.z)-dx;
+     // A centred walk alone misses a flat collision response at either jamb.
+     // Aim 25 cm inside the frame with a 35 cm body radius.
+     for(const sign of [-1,1]){
+       approach(dx+sign*((fit?.door??1.12)-.25));
+       for(let i=0;i<(apron-edge+1.5)*15+24&&along()>edge-.85;i++)pl.update(1/60,forward);
+       if(along()>edge-.75||Math.abs(st.h-q.floor)>.16)bad.push({index,kind,jamb:sign,at:along(),edge});
+     }
+     approach(dx);
      let maxJump=0;
      for(const sign of [-1,1]){
        const goal=sign<0?Math.min(.3,edge-1.2):apron-.17;
        let stuck=0;
        for(let i=0;i<apron*25+55&&(goal-along())*sign>.01;i++){
          const before=along(),y=st.h;
-         pl.update(1/60,{moveX:0,moveY:1,camYaw:f+(sign<0?Math.PI:0),sprint:false,walk:false,jump:false,jumpPressed:false,down:false});
+         pl.update(1/60,sign<0?forward:{...forward,camYaw:f});
          maxJump=Math.max(maxJump,Math.abs(st.h-y));
          if(Math.abs(before-along())<1e-5)stuck++;else stuck=0;
          if(stuck>9)break;

@@ -194,15 +194,33 @@ export function roomRoof(q: House,x: number,z: number,h: number) {
   if (side < 0 || end < 0 || h < q.floor+CEILING-0.4) return -Infinity;
   return q.floor+CEILING+(q.room!.pitch ? Math.min(end,q.room!.hip ? side : Infinity)*Math.tan(q.room!.pitch) : 0.15);
 }
+// A round shoulder slides around the corner of a jamb, post or bench.
+// Expanding both axes by r would turn that empty corner into a flat wall.
+export function clearBox(x:number,z:number,r:number,x0:number,x1:number,z0:number,z1:number):[number,number]|undefined {
+  if(x<=x0-r||x>=x1+r||z<=z0-r||z>=z1+r)return;
+  const u=Math.max(x0,Math.min(x1,x)),v=Math.max(z0,Math.min(z1,z));
+  const dx=x-u,dz=z-v,d=Math.hypot(dx,dz);
+  if(d>=r)return;
+  if(d>0)return [u+dx*r/d,v+dz*r/d];
+  // Starting inside a solid (e.g. on leaving flight): use the nearest face.
+  const a=x-x0<x1-x?x0-r:x1+r,b=z-z0<z1-z?z0-r:z1+r;
+  return Math.abs(a-x)<Math.abs(b-z)?[a,z]:[x,b];
+}
 export function pushRoom(q: House,x: number,z: number,r: number,y: number,bodyHeight: number) {
   const solve = (boxes: Box[]) => { for (const [x0,x1,y0,y1,z0,z1] of boxes) {
-    if (y >= y1-1e-5 || y + bodyHeight <= y0 || x <= x0-r || x >= x1+r || z <= z0-r || z >= z1+r) continue;
-    const dx = x-(x0-r) < x1+r-x ? x0-r-x : x1+r-x, dz = z-(z0-r) < z1+r-z ? z0-r-z : z1+r-z;
-    if (Math.abs(dx) < Math.abs(dz)) x += dx; else z += dz;
+    if(y>=y1-1e-5||y+bodyHeight<=y0)continue;
+    const point=clearBox(x,z,r,x0,x1,z0,z1);
+    if(point)[x,z]=point;
   } };
   if(q.round&&y<CEILING&&y+bodyHeight>0){
-    const radius=q.w/2,dist=Math.hypot(x,z),fit=q.room!.fit!;
-    if((z<0||Math.abs(x)>fit.door-r)&&Math.abs(dist-radius)<r+.1){
+    const radius=q.w/2,dist=Math.hypot(x,z),{door,front}=q.room!.fit!;
+    // Along the opening the closest part of the arc is its endpoint,
+    // not a continuation of the wall across the door.
+    if(Math.abs(x)*front<door*z){
+      const edge=x<0?-door:door;
+      const point=clearBox(x,z,r,edge,edge,front-.1,front);
+      if(point)[x,z]=point;
+    }else if(dist>radius-r-.1&&dist<radius+r){
       const next=dist<radius-.05?radius-r-.1:radius+r;
       x*=next/dist;z*=next/dist;
     }

@@ -324,16 +324,17 @@ function updateLocation(dt:number){
  const st=player.st,aim=controls.down('mark');
  const travelling=cameraMode==='body';
  if(travelling)display.meters(st,aim);
+ const here=travelling?st:cam;
+ display.direction(here,cam.yaw,book.pin);
  hudAcc+=dt;
  if(hudAcc<.104)return;
  hudAcc=0;
- const here=travelling?st:cam,town=seats.findIndex(p=>gap(p,here)<p.r+20);
+ const town=seats.findIndex(p=>gap(p,here)<p.r+20);
  display.crossing(seats[town]?.name||atlasLabel(here.s,here.z)||regionAt(here.s).name);
  $('perf').textContent=`${Math.round(fps)} fps`;
  if(!travelling)return;
  if(recordTravel(book,st,orbit,water(st.s,st.z),town))toast('Reached the mark');
  display.update(simTime,st,atCrossing(),aim,aim?traceSight():null);
- display.direction(st,orbit.yaw,book.pin);
 }
 
 function travel(dt:number){

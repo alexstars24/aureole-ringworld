@@ -45,6 +45,7 @@ button.selected::before { content: '◇'; position: absolute; left: -1.14em; col
 #notices { bottom: 13vh; display: grid; justify-items: center; width: 93vw; gap: 8px }
 #bearing { top: 4.5vh }
 #bearing i { display: block; margin: 0 auto 4px; width: 13px; height: 16px; background: var(--linen); clip-path: polygon(50% 0,100% 96%,50% 70%,0 96%) }
+#bearing:has(span:empty) i { height: 13px; clip-path: none; background: none; border: 2px solid; border-radius: 50% }
 #prompt { padding: 8px 28px; background: linear-gradient(90deg,transparent,#0d1c1fec 13%,#0d1c1feb 87%,transparent) }
 #prompt:empty, #subtitle:empty, #toast:empty, #bearing:empty { display: none }
 kbd { font: 500 .83em system-ui; padding: 2px 5px; border: 1px solid #f7e6c68f; margin-right: .55em }

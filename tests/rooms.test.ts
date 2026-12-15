@@ -1,7 +1,7 @@
 import { createPlayer, idleInput as idle } from '../src/game/player.ts';
 import { expect, it } from 'vitest';
 import type { House } from '../src/ring/villages.ts';
-import { makeRoom, roomFloor, roomRoof, hitBox, pushRoom, roomLocal, CEILING } from '../src/ring/rooms.ts';
+import { makeRoom, roomFloor, roomRoof, hitBox, pushRoom, roomLocal, CEILING, DOOR, clearBox } from '../src/ring/rooms.ts';
 const q = {s:23999,z:0,w:6,d:6,floor:55,heading:0,room:makeRoom(6,6,'Test',0.5)} as House;
 it('leaves the aisle walkable and keeps the lintel, back wall and worktable solid',()=>{
   expect(roomLocal(q,1,0)).toEqual([0,2]); expect(roomFloor(q,0,3.3)).toBeCloseTo(54.9);
@@ -14,6 +14,13 @@ it('leaves the aisle walkable and keeps the lintel, back wall and worktable soli
 it('clips an orbit whose endpoint is beyond the far wall, but can see through the door',()=>{
   const fraction=(end:number[])=>Math.min(...q.room!.walls.map(box=>hitBox(box,[0,1.55,0],end,.15)));
   expect(fraction([6,1.55,0])).toBeCloseTo((3-.16-.15)/6);expect(fraction([0,1.55,6])).toBe(1);
+});
+it('leaves the space outside a corner open and deflects a grazing shoulder into the door',()=>{
+  expect(clearBox(.7,.7,.35,1,2,1,2)).toBeUndefined();
+  const [x,z]=pushRoom(q,DOOR-.2,3.2,.35,0,1.8);
+  expect(x).toBeLessThan(DOOR-.2);
+  expect(Math.hypot(DOOR-x,z-3)).toBeCloseTo(.35);
+  expect(pushRoom(q,DOOR+.15,3.2,.35,0,1.8)).toEqual([DOOR+.15,3.35]);
 });
 it('can drop onto the bench, table and chest and walk on them without a sideways kick',()=>{
   for(const [x0,x1,,height,z0,z1] of q.room!.furniture) {

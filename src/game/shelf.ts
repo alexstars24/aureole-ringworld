@@ -30,6 +30,9 @@ function rememberGround(book:RecordBook,st:Body,look:Look,water:number){
 // Sample the actual traveller only. Flying over a town does not visit it,
 // advance the trail, reach a pin, or replace the last safe footing.
 export function recordTravel(book:RecordBook,st:Body,look:Look,water:number,town:number){
+  // A map pin is a surface location. Passing above it on a wing or
+  // falling towards it after leaving free flight isn't an arrival.
+  if(st.mode!=='ground'&&st.mode!=='swim'&&st.mode!=='climb')return false;
   if(town>=0&&!book.towns.includes(town)&&Math.abs(st.h-seats[town].h)<105)book.towns.push(town);
   const prev=book.paths.at(-1);
   if(!prev||gap(st,{s:prev[0],z:prev[1]})>12){
