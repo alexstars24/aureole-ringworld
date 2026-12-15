@@ -34,7 +34,6 @@ try{
      ['west descent',1447.2,-559,-422],['east descent',1552.8,-559,-422],
      ['west jetty',-421,1500,1462,4.1,true],['east jetty',-421,1500,1539,4.1,true],
      ['west return',-421,1462,1500,11.62,true],['east return',-421,1539,1500,11.62,true]);
-   d.RS.masonry.bridge=true;
    return routes.map(([name,fixed,start,end,deck,across])=>{
      const sign=Math.sign(end-start),yaw=across?(sign>0?0:Math.PI):sign*Math.PI*.5;
      const s=across?start:fixed,z0=across?fixed:start,progress=()=>across?st.s:st.z;
@@ -42,6 +41,11 @@ try{
      const input={moveX:0,moveY:1,camYaw:yaw,sprint:false,walk:false,jump:false,jumpPressed:false,down:false};
      let air=0,wet=0,drop=0,stuck=0,trace=[];
      for(let i=0;i<Math.abs(end-start)*20+100;i++){
+       // Use the real approach and wait for the leaves to meet. Starting
+       // with a complete deck hid unreachable controls and broken releases.
+       if(name==='wheel bridge'&&!d.RS.masonry.bridge){
+         d.interact();d.RS.masonry.advance(1/60);
+       }
        const h=st.h,z=progress();update(1/60,input);
        if(s===16361&&!wet&&i%20===0)trace.push([st.s,st.z,st.h,st.groundS,st.groundZ].map(x=>x.toFixed(2)));
        if(st.mode==='air')air++;

@@ -1,10 +1,13 @@
 // Multiple walkable levels in one ground sample. The building kit registers
 // real dimensions here, in metres. Each query only visits the local column.
 import type { House } from './villages.ts';
-import { wrap } from './country.ts';
+import { mill, wrap } from './country.ts';
 import { clearBox } from './rooms.ts';
 import { CIRC } from './const.ts';
 export interface Block {x:number;z:number;a:number;b:number;bottom:number;top:number;round:boolean;deck:boolean;rise:number}
+// Each half runs from the middle to the hinge, then along a fixed approach.
+export const crossing={...mill,h:22.1,width:5.3,leaf:26,approach:27};
+const {s:centre,h:deckHeight,leaf,approach}=crossing,half=crossing.width/2;
 const cell=32,raised=1.17;
 const key=(i:number,j:number)=>(i+CIRC/cell)%(CIRC/cell)*2048+j;
 export class Masonry {
@@ -28,9 +31,15 @@ export class Masonry {
       const k=key(i,j);if(!this.grid.has(k))this.grid.set(k,[]);this.grid.get(k)!.push(box);
     }
   }
+  // A long deck appears in many search cells. Draw it only once on a plan.
+  decks(){
+    const result=new Set<Block>();
+    for(const list of this.grid.values())for(const q of list)if(q.deck&&!q.rise)result.add(q);
+    return result;
+  }
   local(s:number,z:number){return this.grid.get(key(Math.floor(wrap(s)/cell),Math.floor(z/cell)));}
   support(s:number,z:number,h:number){
-    let y=(this.bridge||Math.abs(z)>=26) && Math.abs(s-4500)<2.65 && Math.abs(z)<=53 && h>20.8 ? 22.1 : -Infinity;
+    let y=(this.bridge||Math.abs(z)>=leaf) && Math.abs(s-centre)<half && Math.abs(z)<=leaf+approach && h>deckHeight-1.3 ? deckHeight : -Infinity;
     const list=this.local(s,z);if(!list)return y;
     for(const q of list){
       const x=s-q.x,d=z-q.z;
@@ -44,13 +53,13 @@ export class Masonry {
   // deck and roof, including their undersides, without the step allowance.
   eyeGap(s:number,z:number,h:number,r:number){
     let gap=Infinity;
-    if(Math.abs(s-4500)<5 && Math.abs(z)<55){
-      const d=26-Math.abs(z),angle=this.leafAngle;
-      const across=(h-22.1)*Math.cos(angle)-d*Math.sin(angle);
-      const lateral=Math.abs(s-4500)-2.65-r;
-      gap=Math.max(lateral,-d-27-r,d-r,(h-22.1-r)*3,(21.7-h-r)*3);
-      gap=Math.min(gap,Math.max(lateral,-d-r,d-26*Math.cos(angle)-r,
-        h-22.1-26*Math.sin(angle)-r,across-r,-.4-r-across));
+    if(Math.abs(s-centre)<5 && Math.abs(z)<leaf+approach+2){
+      const d=leaf-Math.abs(z),angle=this.leafAngle;
+      const across=(h-deckHeight)*Math.cos(angle)-d*Math.sin(angle);
+      const lateral=Math.abs(s-centre)-half-r;
+      gap=Math.max(lateral,-d-approach-r,d-r,(h-deckHeight-r)*3,(deckHeight-.4-h-r)*3);
+      gap=Math.min(gap,Math.max(lateral,-d-r,d-leaf*Math.cos(angle)-r,
+        h-deckHeight-leaf*Math.sin(angle)-r,across-r,-.4-r-across));
     }
     const list=this.local(s,z);if(!list)return gap;
     for(const q of list){
@@ -65,8 +74,8 @@ export class Masonry {
   push(s:number,z:number,h:number,r:number,height:number):[number,number]{
     // Permanent approaches end at the two pivots. A raised leaf stops a
     // walker at the hinge, but leaves the river navigable underneath it.
-    if(!this.bridge&&Math.abs(s-4500)<2.65+r&&Math.abs(Math.abs(z)-26)<r+.5&&h+height>21.7&&h<22.1+26*Math.sin(this.angle)){
-      z=Math.sign(z)*(26+r+.01);
+    if(!this.bridge&&Math.abs(s-centre)<half+r&&Math.abs(Math.abs(z)-leaf)<r+.5&&h+height>deckHeight-.4&&h<deckHeight+leaf*Math.sin(this.angle)){
+      z=Math.sign(z)*(leaf+r+.01);
     }
     const list=this.local(s,z);if(!list)return [s,z];
     for(const q of list){

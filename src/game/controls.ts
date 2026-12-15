@@ -24,6 +24,8 @@ export const layout = {
   survey: { key:'KeyF', pad:15, label:'Free flight' },
 } as const;
 export type Action=keyof typeof layout;
+// The D-pad navigates menu rows. On the atlas use the shoulders to zoom.
+export const mapPad={out:4,in:5,mark:2,survey:3} as const;
 export const padLabels=['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','↑','↓','←','→'];
 export const actions=Object.keys(layout) as Action[];
 export const shortKey=(code:string)=>code.replace(/^Key|^Digit/,'').replace(/(Shift|Alt|Control)(Left|Right)/,'$1').replace('Equal','+').replace('Minus','−');

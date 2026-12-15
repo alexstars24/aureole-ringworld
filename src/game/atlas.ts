@@ -1,16 +1,88 @@
 import { rainShadow } from '../ring/rain-shadow.ts';
-import { CIRC,HW,NX,NZ } from '../ring/const.ts';
+import { CIRC,DX,HW,NX,NZ } from '../ring/const.ts';
 import { offset, seats, wrap, type Point, type Pose } from '../ring/country.ts';
 import { roadAt } from '../ring/trails.ts';
 import type { WorldData } from '../ring/field.ts';
+import { crossing, type Masonry } from '../ring/masonry.ts';
+import { market } from '../ring/workday.ts';
+import { DOOR,isPublicRoom } from '../ring/rooms.ts';
+import type { House,Village } from '../ring/villages.ts';
 import type { RecordBook } from './shelf.ts';
 
-const width=1800,height=800,zoom=2*HW/height;
-export function detailPoint(x:number,y:number,centre:number):Point{
- return {s:wrap(centre+(x-width/2)*zoom),z:(y-height/2)*zoom};
+// One projection for drawing, hit testing and dragging. Near a rim the
+// selected point can move away from the centre without showing empty paper.
+const width=1800,height=800,scales=[500,250,100,50,25,15];
+export type Cursor=Point & {level:number};
+const across=(z:number)=>Math.max(-HW,Math.min(HW,z));
+const metresPerPixel=(level:number)=>2*HW/height/2**level;
+export function panMap(cursor:Cursor,x:number,y:number,dt:number){
+  const step=dt*560*metresPerPixel(cursor.level)/Math.max(1,Math.hypot(x,y));
+  cursor.s=wrap(cursor.s+x*step);
+  cursor.z=across(cursor.z-y*step);
+}
+export function mapView({s,z,level}:Cursor){
+  const unit=metresPerPixel(level);
+  const limit=HW-height*unit/2,mid=Math.max(-limit,Math.min(limit,z));
+  const X=(u:number)=>width/2+offset(u-s)/unit;
+  const Y=(v:number)=>height/2+(v-mid)/unit;
+  const at=(x:number,y:number)=>({s:wrap(s+(x-width/2)*unit),z:across(mid+(y-height/2)*unit)});
+  return {unit,X,Y,at};
 }
 
-export function relief(w:WorldData){
+export function changeScale(cursor:Cursor,step:number,anchor?:[number,number]){
+  const level=Math.max(0,Math.min(scales.length-1,cursor.level+step));
+  if(level===cursor.level)return;
+  // Wheel zoom keeps the ground under the pointer. Buttons zoom on the mark.
+  if(anchor){
+    const [x,y]=anchor,p=mapView(cursor).at(x,y);
+    const unit=metresPerPixel(level);
+    cursor.s=wrap(p.s-(x-width/2)*unit);
+    cursor.z=across(p.z-(y-height/2)*unit);
+  }
+  cursor.level=level;
+}
+
+export function mapPointer(canvas:HTMLCanvasElement,cursor:Cursor,redraw:()=>void,whole?: (point:Point)=>void){
+  function pixel(e:MouseEvent):[number,number]{
+    const r=canvas.getBoundingClientRect();
+    return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height];
+  }
+  if(whole){
+    canvas.onclick=e=>{const p=circuitPoint(...pixel(e));if(p)whole(p);};
+    return;
+  }
+  let wheel=0,last=0;
+  canvas.onwheel=e=>{
+    e.preventDefault();
+    if(!e.deltaY)return;
+    if(e.timeStamp-last>200||wheel*e.deltaY<0)wheel=0;
+    last=e.timeStamp;
+    wheel+=e.deltaY*(e.deltaMode===0?1:40);
+    if(Math.abs(wheel)<36)return;
+    changeScale(cursor,-Math.sign(wheel),pixel(e));wheel=0;redraw();
+  };
+  canvas.onpointerdown=e=>{
+    if(e.button!==0||!e.isPrimary)return;
+    canvas.setPointerCapture(e.pointerId);
+    const [x,y]=pixel(e),{s,z}=cursor,{unit}=mapView(cursor);
+    let dragging=false;
+    canvas.onpointermove=move=>{
+      if(move.pointerId!==e.pointerId)return;
+      if(!dragging&&Math.hypot(move.clientX-e.clientX,move.clientY-e.clientY)<4)return;
+      dragging=true;
+      const [u,v]=pixel(move);
+      cursor.s=wrap(s+(x-u)*unit);cursor.z=across(z+(y-v)*unit);redraw();
+    };
+    canvas.onpointerup=up=>{
+      if(up.pointerId===e.pointerId&&!dragging){
+        Object.assign(cursor,mapView(cursor).at(...pixel(up)));redraw();
+      }
+    };
+    canvas.onlostpointercapture=()=>{canvas.onpointerup=canvas.onpointermove=null;};
+  };
+}
+
+function relief(w:WorldData){
  const c=document.createElement('canvas');c.width=NX/2;c.height=NZ/2;
  const ctx=c.getContext('2d')!,im=ctx.createImageData(c.width,c.height);
  const {height:H,wet,water}=w;
@@ -21,36 +93,191 @@ export function relief(w:WorldData){
    const contour=h%24<Math.abs(H[i-1]-h)*.84?.82:1;
    const pool=wet[i];
    const shore=pool&&(!wet[i-1]||!wet[i-NX]);
-   const dry=rainShadow(x*8+6,y*8+6-HW);
+   const dry=rainShadow((x*2+1.5)*DX,(y*2+1.5)*DX-HW);
    const rgb=pool?[45,101,105]:[217-green*74-dry*9,195-green*26-dry*54,144-green*17-dry*57];
    const k=pool?((shore?1.8:1.29)-Math.min(.43,(water[i]-h)*.021)):(1+shade*.61)*contour;
    for(let n=0;n<3;n++)im.data[j+n]=rgb[n]*k+(Math.sin(i*1.781)*3.5);im.data[j+3]=255;
  }
  ctx.putImageData(im,0,0);return c;
 }
-export function drawMap(canvas:HTMLCanvasElement,base:HTMLCanvasElement,b:RecordBook,st:Pose,select:Point,phi:number){
- const W=canvas.width=width,H=canvas.height=height;
- const ctx=canvas.getContext('2d')!,mid=wrap(select.s),span=zoom*W;
- ctx.fillStyle='#ccb48b';ctx.fillRect(0,0,W,H);
- const X=(s:number)=>W/2+offset(s-mid)/zoom,Y=(z:number)=>H/2+z/zoom;
- for(const s of [-CIRC,0,CIRC])ctx.drawImage(base,W/2+(s-mid)/zoom,0,CIRC/zoom,H);
- const stroke=(c:string,width:number)=>{ctx.strokeStyle=c;ctx.lineWidth=width;ctx.stroke();};
- ctx.beginPath();for(let s=mid-span/2;s<=mid+span/2;s+=10)ctx.lineTo(X(s),Y(roadAt(s)));
- stroke('rgba(241,219,160,.84)',7);stroke('#7f4c32',2.3);
- ctx.fillStyle='#0d242e29';
- for(let x=0;x<W;x+=4){const s=mid+(x-W/2)*zoom;if(Math.sin(phi-s*Math.PI*2/CIRC)<0)ctx.fillRect(x,0,4,H);}
- for(const [s,z] of b.paths){ctx.fillStyle='#963117';ctx.fillRect(X(s)-2,Y(z)-2,4,4);}
- function dot(p:Point,r:number,color:string){ctx.beginPath();ctx.arc(X(p.s),Y(p.z),r,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();stroke('#f4dfa8',3);}
- function text(p:Point,str:string,size:number,y:number){
-   ctx.font=`${size}px Georgia`;ctx.textAlign='center';ctx.lineJoin='round';ctx.lineWidth=6;ctx.strokeStyle='#eadbb7';ctx.fillStyle='#1b3030';
-   ctx.strokeText(str,X(p.s),Y(p.z)+y);ctx.fillText(str,X(p.s),Y(p.z)+y);
- }
- for(const [i,p] of seats.entries()){dot(p,11,b.towns.includes(i)?'#952e17':'#1c393d');text(p,p.name,35,-26);}
- for(const q of b.sightings)dot(q,5,'#a34b24');
- if(b.pin)dot(b.pin,12,'#b53711');
- ctx.save();ctx.translate(X(st.s),Y(st.z));ctx.rotate(st.yaw);ctx.beginPath();ctx.moveTo(23,0);ctx.lineTo(-12,-12);ctx.lineTo(-6,0);ctx.lineTo(-12,12);ctx.closePath();ctx.fillStyle='#fff5d0';ctx.fill();stroke('#19282e',4);ctx.restore();
- ctx.beginPath();ctx.arc(W/2,Y(select.z),20,0,Math.PI*2);stroke('#fbebbf',6);stroke('#1c3233',2.5);
- ctx.fillStyle='#292b27';ctx.fillRect(42,H-55,500/zoom,4);ctx.font='24px Georgia';ctx.fillText('500 m',92,H-66);
+// At walking scale use the 4 m survey itself for the shoreline and contours,
+// not the coarser shaded illustration. Only visit cells under the sheet.
+function contours(ctx:Pen,view:ReturnType<typeof mapView>,w:WorldData){
+  const {unit,at,X,Y}=view,corner=at(0,0),step=DX/unit;
+  const x0=Math.floor(corner.s/DX-.5),y0=Math.max(0,Math.floor((corner.z+HW)/DX-.5));
+  const land=new Path2D(),shore=new Path2D();
+  function trace(path:Path2D,x:number,y:number,a:number,b:number,c:number,d:number){
+    let first=true;
+    function edge(u:number,v:number){
+      if(first)path.moveTo(u,v);else path.lineTo(u,v);
+      first=!first;
+    }
+    if((a<0)!==(b<0))edge(x+step*a/(a-b),y);
+    if((b<0)!==(c<0))edge(x+step,y+step*b/(b-c));
+    if((c<0)!==(d<0))edge(x+step*d/(d-c),y+step);
+    if((d<0)!==(a<0))edge(x,y+step*a/(a-d));
+  }
+  const H=w.height,W=w.water;
+  for(let j=y0;j<NZ-1&&j<=y0+height/step+1;j++){
+    const y=Y((j+.5)*DX-HW);
+    for(let i=x0;i<=x0+width/step+1;i++){
+      const x=X((i+.5)*DX),k=j*NX+(i+NX)%NX,l=j*NX+(i+1)%NX;
+      const a=H[k],b=H[l],c=H[l+NX],d=H[k+NX];
+      const low=Math.min(a,b,c,d),high=Math.max(a,b,c,d);
+      if(w.wet[k]||w.wet[l]||w.wet[l+NX]||w.wet[k+NX]){
+        trace(shore,x,y,a-W[k],b-W[l],c-W[l+NX],d-W[k+NX]);
+      }else for(let t=Math.floor(low/12)*12+12;t<=high;t+=12)trace(land,x,y,a-t,b-t,c-t,d-t);
+    }
+  }
+  ctx.lineWidth=1.8;ctx.strokeStyle='#70462065';ctx.stroke(land);
+  ctx.lineWidth=7;ctx.strokeStyle='#ede1bc';ctx.stroke(shore);
+  ctx.lineWidth=2;ctx.strokeStyle=lake;ctx.stroke(shore);
+}
+
+// The little roofs use the same local axes and offset doors as the houses.
+function roof(ctx:Pen,q:House,unit:number){
+  const a=q.w/(2*unit),b=q.d/(2*unit),fit=q.room!.fit;
+  const hall=fit?isPublicRoom(fit.trade):!q.room!.domestic;
+  ctx.rotate(q.heading-Math.PI/2);
+  ctx.beginPath();
+  if(q.round)ctx.arc(0,0,a,0,2*Math.PI);else ctx.rect(-a,-b,2*a,2*b);
+  ctx.fillStyle=hall?'#365451':'#91492f';
+  ctx.fill();ctx.lineWidth=1.9;ctx.strokeStyle='#493728';ctx.stroke();
+  if(unit>=.4)return;
+  ctx.fillStyle=hall?'#758779':'#c28059';
+  ctx.beginPath();
+  if(q.round)ctx.arc(0,0,a,Math.PI,2*Math.PI);
+  else{
+    const end=q.room!.hip?Math.min(a*.72,b):0;
+    ctx.moveTo(-a,-b);ctx.lineTo(a,-b);ctx.lineTo(a-end,0);ctx.lineTo(-a+end,0);
+  }
+  ctx.fill();
+  ctx.beginPath();ctx.moveTo(-a*.65,0);ctx.lineTo(a*.65,0);
+  ctx.strokeStyle='#f7cf89';ctx.stroke();
+  const u=(fit?.doorX??0)/unit,v=(fit?.front??q.d/2)/unit,r=(fit?.door??DOOR)/unit;
+  ctx.fillStyle='#fff3bd';ctx.fillRect(u-r,v-.74/unit,2*r,1.55/unit);
+  ctx.fillStyle=ink;ctx.fillRect(u-r,v+.62/unit,2*r,2);
+}
+
+// The map uses the same room list as the walking collision index. No
+// independent layout of the towns, no second copy of their floor plans.
+type Plan={
+  world:WorldData; base:HTMLCanvasElement; book:RecordBook;
+  villages:Village[]; houses:House[]; masonry:Masonry; decks:ReturnType<Masonry['decks']>;
+};
+function streets(ctx:Pen,{X,Y,unit}:ReturnType<typeof mapView>,{villages,houses,masonry,decks}:Plan){
+  const inside=(x:number,y:number,r:number)=>x+r>=0&&x-r<=width&&y+r>=0&&y-r<=height;
+  for(const village of villages){
+    const {site,half,lanes,well}=village;
+    if(!inside(X(site.s),Y(site.z),half/unit))continue;
+    const u=X(site.s),v=Y(site.z);
+    ctx.beginPath();ctx.arc(u,v,village.green/unit,0,Math.PI*2);
+    ctx.fillStyle='#72835777';ctx.fill();
+    ctx.beginPath();
+    for(const lane of lanes)for(const [i,[s,z]] of lane.entries()){
+      if(!i)ctx.moveTo(X(s),Y(z));else ctx.lineTo(X(s),Y(z));
+    }
+    ctx.lineJoin=ctx.lineCap='round';
+    ctx.lineWidth=2.8/unit+2;ctx.strokeStyle='#86613893';ctx.stroke();
+    ctx.lineWidth=2.5/unit;ctx.strokeStyle='#fae8b7';ctx.stroke();
+    if(unit<.4){
+      for(const side of [-1,1]){
+        const x=u+side*market.counter/unit;
+        for(let j=0;j<7;j++){
+          ctx.fillStyle=j%2?'#fff0c2':'#9d3527';
+          ctx.fillRect(x-1/unit,v+(market.z+market.width*(j/7-.5))/unit,2/unit,market.width/(7*unit));
+        }
+      }
+      ctx.beginPath();ctx.arc(X(well[0]),Y(well[1]),1.15/unit,0,2*Math.PI);
+      ctx.fillStyle=lake;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=paper;ctx.stroke();
+    }
+  }
+  // Stone landings, stair treads and quays read as one continuous wash.
+  ctx.beginPath();
+  for(const q of decks){
+    const x=X(q.x),y=Y(q.z);
+    if(inside(x,y,Math.max(q.a,q.b)/unit))ctx.rect(x-q.a/unit,y-q.b/unit,2*q.a/unit,2*q.b/unit);
+  }
+  const {s,z,width:w,leaf,approach}=crossing;
+  const gap=masonry.bridge?0:leaf;
+  for(const side of [-1,1]){
+    ctx.rect(X(s-w/2),Y(z+(side<0?-leaf-approach:gap)),w/unit,(leaf+approach-gap)/unit);
+  }
+  ctx.fillStyle='#b89b70';ctx.fill();
+  for(const q of houses){
+    const x=X(q.s),y=Y(q.z),a=q.w/(2*unit),b=q.d/(2*unit);
+    if(!inside(x,y,a+b))continue;
+    ctx.save();ctx.translate(x+4,y+6);
+    ctx.fillStyle='#4d342742';ctx.rotate(q.heading-Math.PI/2);
+    if(!q.round)ctx.fillRect(-a,-b,2*a,2*b);
+    ctx.restore();
+    ctx.save();ctx.translate(x,y);roof(ctx,q,unit);ctx.restore();
+  }
+}
+
+export function fieldAtlas(world:WorldData,book:RecordBook,villages:Village[],houses:House[],masonry:Masonry){
+  let plan:Plan|undefined;
+  return (canvas:HTMLCanvasElement,eye:Pose,cursor:Cursor|null,phi:number)=>{
+    plan??={world,base:relief(world),book,villages,houses,masonry,decks:masonry.decks()};
+    if(cursor)drawMap(canvas,plan,eye,cursor,phi);
+    else circuit(canvas,plan.base,book,eye,phi);
+  };
+}
+function drawMap(canvas:HTMLCanvasElement,plan:Plan,st:Pose,cursor:Cursor,phi:number){
+  const {base,world,book:b}=plan;
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+  const ctx=canvas.getContext('2d')!,view=mapView(cursor),{X,Y,unit}=view;
+  const mid=cursor.s,span=unit*width;
+  ctx.save();
+  for(const seam of [-CIRC,0,CIRC]){
+    const x=Math.round(width/2+(seam-mid)/unit);
+    if(x<width&&x+CIRC/unit>0)ctx.drawImage(base,x,Y(-HW),CIRC/unit,2*HW/unit);
+  }
+  const stroke=(c:string,w:number)=>{ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();};
+  ctx.fillStyle='#0d242e29';
+  for(let x=0;x<width;x+=4){
+    const s=mid+(x-width/2)*unit;
+    if(Math.sin(phi-s*Math.PI*2/CIRC)<0)ctx.fillRect(x,0,4,height);
+  }
+  if(cursor.level>=3){
+    ctx.fillStyle='#f7e3b755';ctx.fillRect(0,0,width,height);
+    contours(ctx,view,world);
+  }
+  ctx.beginPath();
+  for(let s=mid-span/2-DX;s<=mid+span/2+DX;s+=DX)ctx.lineTo(X(s),Y(roadAt(s)));
+  ctx.lineJoin='round';
+  stroke('#936840',Math.max(7,4.2/unit+3));stroke('#ffe9b6',Math.max(4,4.2/unit));
+  if(cursor.level>=2)streets(ctx,view,plan);
+  ctx.fillStyle=red;
+  for(const [s,z] of b.paths){
+    const x=X(s),y=Y(z);
+    if(x>=0&&x<=width&&y>=0&&y<=height)ctx.fillRect(x-3,y-3,6,6);
+  }
+  function dot(p:Point,r:number,color:string){
+    ctx.beginPath();ctx.arc(X(p.s),Y(p.z),r,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();stroke('#f4dfa8',3);
+  }
+  if(cursor.level<2)for(const [i,p] of seats.entries()){
+    const x=X(p.s),y=Y(p.z);
+    if(x<0||x>width||y<0||y>height)continue;
+    dot(p,11,b.towns.includes(i)?red:lake);
+    const label=Math.max(51,y-38);
+    ctx.font='44px Georgia';ctx.textAlign='center';ctx.strokeStyle='#f0dfb9';ctx.lineWidth=8;ctx.fillStyle='#1b3030';
+    const edge=ctx.measureText(p.name).width/2+15,u=Math.max(edge,Math.min(width-edge,x));
+    ctx.strokeText(p.name,u,label);ctx.fillText(p.name,u,label);
+  }
+  for(const q of b.sightings)dot(q,6,'#a34b24');
+  if(b.pin)mark(ctx,X(b.pin.s),Y(b.pin.z),18,red);
+  ctx.save();ctx.translate(X(st.s),Y(st.z));ctx.rotate(st.yaw);
+  ctx.beginPath();ctx.moveTo(22,0);ctx.lineTo(-14,-14);ctx.lineTo(-7,0);ctx.lineTo(-14,14);ctx.closePath();
+  ctx.fillStyle='#fff5d0';ctx.fill();stroke('#19282e',4);ctx.restore();
+  ctx.beginPath();ctx.arc(X(cursor.s),Y(cursor.z),29,0,Math.PI*2);stroke('#fbebbf',7);stroke('#1c3233',3);
+  const metres=scales[cursor.level],len=metres/unit;
+  ctx.translate(44,height-41);
+  ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(0,0);ctx.lineTo(len,0);ctx.lineTo(len,-10);
+  stroke('#fff0ce',8);stroke(ink,3);
+  ctx.font='32px Georgia';ctx.textAlign='center';ctx.strokeStyle='#fff0ce';ctx.lineWidth=6;ctx.fillStyle=ink;
+  ctx.strokeText(metres+' m',len/2,-16);ctx.fillText(metres+' m',len/2,-16);
+  ctx.restore();
 }
 
 // Whole-ring sheet: two transects from the landing to the opposite shore.
@@ -82,14 +309,14 @@ export function circuitPoint(x:number,y:number):Point|null{
   return {s:wrap(start+row.dir*(x-left)/stripWidth*half),z:((y-row.y)/stripHeight-.5)*2*HW};
 }
 
-export function circuit(c:HTMLCanvasElement,base:HTMLCanvasElement,b:RecordBook,pose:Point,phi:number){
+function circuit(c:HTMLCanvasElement,base:HTMLCanvasElement,b:RecordBook,pose:Point,phi:number){
  const p=leaf(c,1536,650),w=stripWidth;
  for(const {dir,y} of strips){
    // At the nominal walking scale both settlements at the fold are drawn
    // twice. Do not stretch the low lake when an arc crosses the map seam.
    p.save();p.beginPath();p.rect(left,y,w,stripHeight);p.clip();
    p.translate(left,y);p.scale(dir,1);
-   for(const seam of [-CIRC,0,CIRC])p.drawImage(base,(seam-start)/half*w,0,w*2,stripHeight);
+   for(const seam of [-CIRC,0,CIRC])p.drawImage(base,Math.round((seam-start)/half*w),0,w*2,stripHeight);
    p.restore();
    const X=(s:number)=>left+wrap(dir*(s-start))/half*w;
    const Y=(z:number)=>y+(.5+z/(2*HW))*stripHeight;

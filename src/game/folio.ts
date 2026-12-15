@@ -1,29 +1,29 @@
 import { clearJourney,type RecordBook } from './shelf.ts';
-import { Controls,defaults } from './controls.ts';
+import { Controls,defaults,mapPad } from './controls.ts';
 import { preferenceRows, bindings, type Direction, type MenuButton } from '../ui/preferences.ts';
 import { seats,wrap,gap,type Point,type Pose } from '../ring/country.ts';
-import { CIRC,HW } from '../ring/const.ts';
-import { circuit,circuitPoint,drawMap,detailPoint,relief } from './atlas.ts';
-import type { WorldData } from '../ring/field.ts';
+import { CIRC } from '../ring/const.ts';
+import { changeScale,mapPointer,panMap,type fieldAtlas } from './atlas.ts';
+import { locality } from '../ring/atlas.ts';
 import { $,distance } from '../ui/hud.ts';
 type Sheet='map'|'settings'|'break'|'confirm'|'keys'|'pad';
-export function folio(world:WorldData,book:RecordBook,controls:Controls,game:{
+export function folio(book:RecordBook,controls:Controls,game:{
+   chart:ReturnType<typeof fieldAtlas>;
    pose:()=>Pose; flying:()=>boolean; sun:()=>number;
    save:()=>void; restore:()=>void; lock:()=>void; signal:(message:string)=>void;
    fly:(point?:Point)=>void; leave:()=>void;
  }){
  const {save,restore,lock,signal}=game;
  const stage=$('page'),o=controls.opts;
- let page:Sheet|null=null,wide=false,selection=0;
- let base:HTMLCanvasElement|undefined;
- const cursor={s:0,z:0};
+ let page:Sheet|null=null,wide=false,selection=0,cursorAction=0;
+ const cursor={s:0,z:0,level:0};
  const nav=()=>(page?stage:$('entries')).querySelectorAll('button');
- function select(n:number){
+ function select(n:number,scroll=true){
    const list=nav();
    if(!list.length)return;
    selection=(n+list.length)%list.length;
    list.forEach((p,i)=>p.classList.toggle('selected',i===selection));
-   list[selection].scrollIntoView({block:'nearest'});
+   if(scroll)list[selection].scrollIntoView({block:'nearest'});
  }
  function switchFlight(){
    if(game.flying())game.leave();else game.fly();
@@ -39,11 +39,25 @@ export function folio(world:WorldData,book:RecordBook,controls:Controls,game:{
    if(page!=='map')return;
    const eye=game.pose();
    const canvas=$('field') as HTMLCanvasElement;
-   base??=relief(world);
-   if(wide){circuit(canvas,base,book,eye,game.sun());$('range').textContent='';return;}
-   drawMap(canvas,base,book,eye,cursor,game.sun());
+   game.chart(canvas,eye,wide?null:cursor,game.sun());
+   if(wide)return;
+   $('district').textContent=locality(cursor).name;
    $('range').textContent=distance(gap(cursor,eye));
  }
+ // Confirm a moved cursor rather than the first town in the list.
+ function moved(scroll=true){
+   if(selection!==cursorAction)select(cursorAction,scroll);
+   redraw();
+ }
+ function detail({s,z}:Point){
+   wide=false;cursor.s=s;cursor.z=z;
+   open('map',cursorAction);
+ }
+ function zoom(step:number){changeScale(cursor,step);redraw();}
+ function fly({s,z}:Point){game.fly({s,z});close();}
+ function flyHere(){fly(cursor);}
+ function pin(name:string,{s,z}:Point){book.pin={name,s,z};close();signal('Pin set  ·  '+name);}
+ function pinHere(){pin(locality(cursor).name,cursor);}
  let bindingsIndex=0;
  // The button order is the navigation order for mouse, keyboard and pad.
  const actions:Array<(direction:Direction)=>void>=[];
@@ -55,7 +69,7 @@ export function folio(world:WorldData,book:RecordBook,controls:Controls,game:{
  function open(next:Sheet,which=0){
    const flying=game.flying();
    const first=next!==page;
-   if(!page){document.exitPointerLock?.();controls.clear();}
+   if(!page){document.exitPointerLock?.();controls.releaseHeld();}
    page=next;stage.dataset.sheet=next;document.body.classList.add('open');$('panel').hidden=false;
    actions.length=0;
    if(first){controls.capture=null;$('panel').scrollTop=0;}
@@ -87,26 +101,29 @@ export function folio(world:WorldData,book:RecordBook,controls:Controls,game:{
      if(first)which=pad?1:2;
    }else if(page==='map'){
      const eye=game.pose();
-     if(first){cursor.s=eye.s;cursor.z=eye.z;}
-     const fly=(point:Point)=>{game.fly(point);close();};
-     const pin=(name:string,{s,z}:Point)=>{book.pin={name,s,z};close();signal('Pin set  ·  '+name);};
-     const links=[...seats,...book.sightings];
-     const places=links.map(p=>button(p.name,()=>flying?fly(p):pin(p.name,p),distance(gap(p,eye))));
-     const detail=({s,z}:Point)=>{wide=false;Object.assign(cursor,{s,z});open('map',selection);};
-     let footer=button(wide?'Detail':'Whole ring',()=>{wide=!wide;open('map',selection);});
-     if(!wide)footer+=button('Fly here',()=>fly(cursor));
-     if(!wide&&!flying)footer+=button('Pin centre',()=>pin('Map mark',cursor));
+     if(first){cursor.s=eye.s;cursor.z=eye.z;wide=false;}
+     const target=book.pin;
+     const current=target?button('Show pin',()=>detail(target),distance(gap(target,eye))):'';
+     const places=[...seats,...book.sightings].map(p=>button(p.name,()=>flying?fly(p):pin(p.name,p),distance(gap(p,eye))));
+     const bar=wide?'':`<div class="chartbar"><span id="district"></span><span id="range"></span>`+
+       button('−',()=>zoom(-1),'','zoom')+button('+',()=>zoom(1),'','zoom')+'</div>';
+     if(!first&&!which)which=actions.length;
+     let footer=button(wide?'Detail':'Whole ring',()=>{wide=!wide;open('map');});
+     if(!wide){
+       footer+=button('Fly here',flyHere)+button('Pin centre',pinHere);
+       cursorAction=actions.indexOf(flying?flyHere:pinHere);
+     }
      footer+=button('Opposite shore',()=>detail({s:wrap(cursor.s+CIRC/2),z:cursor.z}));
      footer+=button('Centre',()=>detail(eye));
-     if(!flying&&book.pin)footer+=button('Clear pin',()=>{book.pin=null;close();});
-     html+='<div class="spread"><div><canvas class="map" id="field"></canvas><div id="range" class="muted"></div></div>'+
-       list(places.join(''))+'</div><footer>'+footer+exit()+'</footer>';
+     if(book.pin)footer+=button('Clear pin',()=>{book.pin=null;close();});
+     html+='<div class="spread"><canvas class="map" id="field" aria-label="Field map"></canvas>'+
+       list(current+places.join(''))+bar+'</div><footer>'+footer+exit()+'</footer>';
      if(first)which=firstItem;
    }
    stage.innerHTML=html;
    nav().forEach((el,index)=>{
      el.onclick=e=>{
-       selection=index;signal('turn');
+       select(index,false);signal('turn');
        const value=el.querySelector('span');
        // The chevrons step without wrapping. A row click still cycles.
        const bounds=value?.getBoundingClientRect();
@@ -118,15 +135,9 @@ export function folio(world:WorldData,book:RecordBook,controls:Controls,game:{
    if(page==='map'){
      redraw();
      const canvas=$('field') as HTMLCanvasElement;
-     canvas.onclick=e=>{
-       const box=canvas.getBoundingClientRect();
-       const x=(e.clientX-box.left)*canvas.width/box.width;
-       const y=(e.clientY-box.top)*canvas.height/box.height;
-       const point=wide?circuitPoint(x,y):detailPoint(x,y,cursor.s);
-       if(!point)return;
-       Object.assign(cursor,point);
-       if(wide){wide=false;open('map',firstItem);}else redraw();
-     };
+     mapPointer(canvas,cursor,()=>moved(false),wide?point=>{
+       cursor.level=Math.min(cursor.level,2);detail(point);
+     }:undefined);
    }
    select(which);
  }
@@ -155,11 +166,12 @@ export function folio(world:WorldData,book:RecordBook,controls:Controls,game:{
    if(edges[1]&&page){close();return;}
    if(page&&edges[9])close();else if(edges[8]){if(page==='map')close();else if(document.body.classList.contains('playing'))open('map');}
    if(page==='map'&&!wide){
+     if(edges[mapPad.mark]){pinHere();return;}
+     if(edges[mapPad.survey]){flyHere();return;}
+     if(edges[mapPad.out]||edges[mapPad.in])zoom(edges[mapPad.in]?1:-1);
      const {moveX,moveY}=controls.movement();
      if(moveX||moveY){
-       cursor.s=wrap(cursor.s+moveX*dt*2600);
-       cursor.z=Math.max(-HW,Math.min(HW,cursor.z-moveY*dt*1350));
-       redraw();
+       panMap(cursor,moveX,moveY,dt);moved();
      }
    }
  }
@@ -168,6 +180,11 @@ export function folio(world:WorldData,book:RecordBook,controls:Controls,game:{
    if(code==='Escape'||code===o.bind.menu||(page==='map'&&code===o.bind.atlas)){if(page)close();return;}
    if(page==='break'&&code===o.bind.atlas){open('map');return;}
    if(page==='break'&&code===o.bind.survey){switchFlight();return;}
+   if(page==='map'&&!wide){
+     if(code===o.bind.in||code===o.bind.out){zoom(code===o.bind.in?1:-1);return;}
+     if(code===o.bind.mark){pinHere();return;}
+     if(code===o.bind.survey){flyHere();return;}
+   }
    if(code==='ArrowUp')vertical(-1);
    else if(code==='ArrowDown')vertical(1);
    else if(code==='ArrowLeft')lateral(-1);

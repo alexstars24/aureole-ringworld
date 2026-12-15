@@ -30,6 +30,16 @@ try{
  await p.evaluate(()=>{spare.connected=false;});
  await wait(()=>__dbg.player().st.z< -492);await p.evaluate(()=>{pad.axes[1]=0;});
  await act(3);assert.equal(await p.evaluate(()=>__dbg.player().st.mode),'ground');
+ await p.evaluate(()=>{pad.axes[1]=-.9;});
+ await act(8);await wait(()=>__dbg.menus.page==='map');
+ assert.equal(await p.locator('#range').textContent(),'0 m','Opening the map must park an already held stick');
+ await p.evaluate(()=>{pad.axes[1]=0;});
+ await act(5);await act(5);await act(4);
+ await p.evaluate(()=>{pad.axes[0]=.36;});
+ await wait(()=>parseFloat(document.querySelector('#range').textContent)>22);
+ await p.evaluate(()=>{pad.axes[0]=0;});
+ await act(2);await wait(()=>!__dbg.menus.active);
+ assert(await p.evaluate(()=>__dbg.book.pin?.s>__dbg.player().st.s+20));
  await act(8);await wait(()=>__dbg.menus.page==='map');await act(1);
  await act(9);await wait(()=>__dbg.menus.page==='break');
  await act(13);await act(13);await act(0);await wait(()=>__dbg.menus.page==='settings');

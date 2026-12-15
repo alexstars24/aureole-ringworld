@@ -43,7 +43,7 @@ export const STYLES: Record<SiteKind, Style> = {
 export interface House { room?: Room; s: number; z: number; heading: number; w: number; d: number; floor: number; ground: number; round: boolean; loft: boolean; stilts: number; seed: number }
 export interface Lantern { s: number; z: number; h: number }
 export interface Village {
-  site: TownSite; style: Style; index: number;
+  site: TownSite; style: Style; index: number; green: number;
   houses: House[]; lanes: [number, number][][]; lanterns: Lantern[]; well: [number, number];
   /** ground mask, MASK x MASK texels over a square of 2 * half metres around the site:
    *  R path, G trodden yard and green, B field (type * 64 + id), A roof footprint */
@@ -324,7 +324,7 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
   // no crops under paths, yards or roofs
   for (let i = 0; i < MASK * MASK; i++) if (mask[i * 4] > 40 || mask[i * 4 + 1] > 60 || mask[i * 4 + 3] > 20) mask[i * 4 + 2] = 0;
 
-  return { site, style: st, index, houses, lanes: allPaths.map(x => x.p), lanterns, well: [site.s-5.8, site.z+2], mask, half };
+  return { site, style: st, index, green, houses, lanes: allPaths.map(x => x.p), lanterns, well: [site.s-5.8, site.z+2], mask, half };
 }
 
 /** Ground mask at (s, z) as [path, yard, field code, roof], 0..255, or null outside every village. */

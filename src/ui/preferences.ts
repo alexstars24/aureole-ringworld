@@ -1,4 +1,4 @@
-import { actions, layout, padLabels, shortKey, type Controls, type Options } from '../game/controls.ts';
+import { actions, layout, mapPad, padLabels, shortKey, type Controls, type Options } from '../game/controls.ts';
 
 // A single adjustment path for mouse, cursor keys and the directional pad.
 // Activation cycles, but directional adjustments stop at the ends of a scale.
@@ -40,5 +40,7 @@ export function bindings(c:Controls,pad:boolean,button:MenuButton,refresh:()=>vo
     }
   }
   const jump=pad?padLabels[layout.jump.pad]:shortKey(c.opts.bind.jump);
-  return `<div class="bindings">${rows}</div><aside>Double-tap ${jump} to glide from a height.</aside>`;
+  const key=(a:keyof typeof mapPad)=>pad?padLabels[mapPad[a]]:shortKey(c.opts.bind[a]);
+  return `<div class="bindings">${rows}</div><aside>Double-tap ${jump} to glide from a height.<br>`+
+    `Map: ${key('out')} / ${key('in')} zoom · ${key('mark')} pin · ${key('survey')} fly here</aside>`;
 }

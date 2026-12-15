@@ -91,11 +91,17 @@ kbd { font: 500 .83em system-ui; padding: 2px 5px; border: 1px solid #f7e6c68f; 
 .bindings > button span { overflow-wrap: anywhere; white-space: normal; text-align: right }
 
 /* Atlas */
-.spread { display: grid; grid-template-columns: minmax(0,2.4fr) minmax(210px,1fr); gap: 3vw; align-items: start }
-.spread .ledger { overflow-y: auto; max-height: 54vh; padding: 0 18px 0 28px; margin-left: -27px; scrollbar-color: var(--line) transparent; scrollbar-width: thin }
+#panel:has(#page[data-sheet=map]) { background: #0a1b1eed }
+.spread { display: grid; grid-template-columns: minmax(0,2.6fr) minmax(230px,1fr); column-gap: 3vw; align-items: start }
+.spread .ledger { grid-area: 1/2/3; overflow-y: auto; max-height: min(32vw,54vh); padding: 0 12px 0 25px; margin-left: -22px; scrollbar-color: var(--line) transparent; scrollbar-width: thin }
 .spread .ledger span { font-variant-numeric: tabular-nums; font-size: .92em }
-.map { width: 100%; display: block; box-shadow: 0 8px 35px #0004; cursor: crosshair }
-.muted { color: #cfc4ac; line-height: 1.5; margin-top: 12px }
+.map { width: 100%; display: block; cursor: crosshair; touch-action: none }
+.map:active { cursor: grabbing }
+.chartbar { display: flex; align-items: baseline; gap: .85em; padding-top: .36em; color: var(--brass) }
+#district { color: var(--linen); font-style: italic }
+#range { margin-right: auto; font-variant-numeric: tabular-nums; white-space: nowrap }
+button.zoom { min-width: 1.65em; text-align: center; font: 1.25em Georgia,serif; padding: 4px }
+button.zoom.selected::before { content: none }
 @media(max-height:700px) {
   #page h2 { font-size: 32px; margin-bottom: 1.5vh }
   #page footer { margin-top: 1vh }
@@ -103,14 +109,16 @@ kbd { font: 500 .83em system-ui; padding: 2px 5px; border: 1px solid #f7e6c68f; 
   #title { padding-bottom: 9vh }
 }
 @media(max-width:900px) {
-  #panel { padding: 4vh 7vw; background-color: #09191bb0 !important }
+  #panel { padding: 4vh 7vw; background-color: #09191bb0 }
+  #page[data-sheet=map] footer { gap: 0 1.1em }
   .bindings { columns: 1 }
-  .spread { grid-template-columns: 1fr 210px }
+  .spread { grid-template-columns: minmax(0,1fr) 210px }
   #bearing { max-width: 33% }
 }
 @media(max-width:620px) {
-  .spread { display: block }
-  .spread .ledger { max-height: 32vh }
+  .spread { display: flex; flex-direction: column; align-items: stretch }
+  .spread .ledger { order: 1; max-height: 32vh }
+  .chartbar { gap: .4em; flex-wrap: wrap }
   .adjust span { min-width: 7.6em; gap: .35em }
   .ledger button { flex-wrap: wrap; gap: .2em }
 }

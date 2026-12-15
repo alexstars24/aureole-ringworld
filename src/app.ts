@@ -5,9 +5,10 @@ import { CIRC, R, HW, WALL_T, DAY_LENGTH, stripToWorld, sunDir, skyFor } from '.
 import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
 import { CEILING, blocksSight, insideRoom, roomAt, nearRoom, roomLocal, roomFloor, roomRoof, roomIndex, pushRoom } from './ring/rooms.ts';
 import { localToStrip, villageMaskAt } from './ring/villages.ts';
-import { gap,seats,wrap,type Point } from './ring/country.ts';
+import { gap,wrap,type Point } from './ring/country.ts';
+import { crossing } from './ring/masonry.ts';
 import { clearHull } from './ring/boatways.ts';
-import { atlasLabel } from './ring/atlas.ts';
+import { locality } from './ring/atlas.ts';
 import { regionAt } from './ring/regions.ts';
 import { createScene, nearSpacing, type RingScene } from './render/scene.ts';
 import { createSound } from './audio/sound.ts';
@@ -21,6 +22,7 @@ import { createFollow } from './game/follow.ts';
 
 import { $,createHud } from './ui/hud.ts';
 import { folio } from './game/folio.ts';
+import { fieldAtlas } from './game/atlas.ts';
 import fontUrl from './claude-serif.woff2?inline';
 const ss=(a:number,b:number,x:number)=>THREE.MathUtils.smoothstep(x,a,b);
 const options=settings(),controls=new Controls(options),book=resume();
@@ -299,8 +301,8 @@ function traceSight(){
    const v=at(t);if(Math.abs(v.z)>HW)break;
    if(v.height>0){near=t;continue;}
    let far=t;for(let i=0;i<13;i++){const m=(far+near)/2;if(at(m).height>0)near=m;else far=m;}
-   const q=at(far);const town=seats.find(p=>gap(p,q)<p.r+24);
-   return {s:q.s,z:q.z,name:town?.name??(atlasLabel(q.s,q.z)||regionAt(q.s).name)};
+   const q=at(far);
+   return {s:q.s,z:q.z,name:locality(q).name};
  }
  return null;
 }
@@ -314,7 +316,7 @@ function sight(){
 }
 function atCrossing(){
  const {s,z,h}=player.st;
- return !book.ink.includes('mill')&&Math.abs(h-22.1)<2.2&&Math.hypot(s-4500,Math.abs(z)-47)<6;
+ return !book.ink.includes('mill')&&Math.abs(h-crossing.h)<2.2&&Math.hypot(s-crossing.s,Math.abs(z)-(crossing.leaf+crossing.approach-6))<6;
 }
 function interact(){
  if(!atCrossing())return;
@@ -329,8 +331,8 @@ function updateLocation(dt:number){
  hudAcc+=dt;
  if(hudAcc<.104)return;
  hudAcc=0;
- const town=seats.findIndex(p=>gap(p,here)<p.r+20);
- display.crossing(seats[town]?.name||atlasLabel(here.s,here.z)||regionAt(here.s).name);
+ const {town,name}=locality(here);
+ display.crossing(name);
  $('perf').textContent=`${Math.round(fps)} fps`;
  if(!travelling)return;
  if(recordTravel(book,st,orbit,water(st.s,st.z),town))toast('Reached the mark');
@@ -428,14 +430,17 @@ async function boot(){
  if(!navigator.gpu)throw new Error('Please open this file in a WebGPU-enabled browser.');
  world=await loadWorld();const tLoad=performance.now();
  $('sub').textContent='Drawing the two shores…';
- RS=await createScene(cv,world);rooms=roomIndex([...RS.masonry.rooms,...RS.villages.flatMap(t=>t.houses)]);
+ RS=await createScene(cv,world);
+ const houses=[...RS.masonry.rooms,...RS.villages.flatMap(t=>t.houses)];
+ rooms=roomIndex(houses);
  (window as any).__dbgRS=RS;(window as any).__dbgWorld={world,sampleField,sunDir,getPhi:()=>phi};
  resize();addEventListener('resize',resize);RS.masonry.bridge=book.ink.includes('mill');
  tracking=createFollow({nearSpacing,rooms,terrain:(s,z)=>RS.groundAt(s,z),water,
    eyeGap:(s,z,h,r)=>RS.masonry.eyeGap(s,z,h,r)});
  player=createPlayer(physics,opening.s,opening.z);
  hero=createMaren(RS.scene,RS.uSunE,RS.surfaces.cloth);restore();hero.update(.02,player.st,0);
- menus=folio(world,book,controls,{
+ menus=folio(book,controls,{
+   chart:fieldAtlas(world,book,RS.villages,houses,RS.masonry),
    pose:()=>surveying()?cam:{s:player.st.s,z:player.st.z,h:player.st.h,yaw:orbit.yaw},
    flying:surveying,sun:()=>phi,save,restore:()=>restore(true),lock,signal,fly:startSurvey,leave:leaveSurvey,
  });

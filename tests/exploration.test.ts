@@ -1,4 +1,4 @@
-import { circuitPoint,detailPoint } from '../src/game/atlas.ts';
+import { circuitPoint,mapView,changeScale } from '../src/game/atlas.ts';
 import { workday,walkLane } from '../src/ring/workday.ts';
 import { blank,checkpoint,recordTravel,restorePosition,resume,settings } from '../src/game/shelf.ts';
 import { it,expect,vi } from 'vitest';
@@ -118,7 +118,27 @@ it('reads both whole-ring transects and ignores the paper between them',()=>{
   expect(circuitPoint(768,429)).toEqual({s:19500,z:-600});
   expect(circuitPoint(768,320)).toBeNull();
   expect(circuitPoint(14,224)).toBeNull();
-  expect(detailPoint(902,400,23999)).toEqual({s:5,z:0});
+  expect(mapView({s:23999,z:0,level:0}).at(902,400)).toEqual({s:5,z:0});
+});
+it('selects the same street across the seam and stays on the map at both rims',()=>{
+  for(let level=0;level<=5;level++)for(const z of [-1200,-230,1199,1200]){
+    const view=mapView({s:23998,z,level});
+    const point=view.at(view.X(3),view.Y(z));
+    expect(point.s).toBeCloseTo(3,9);expect(point.z).toBeCloseTo(z,9);
+    expect(view.at(0,0).z).toBeGreaterThanOrEqual(-1200);
+    expect(view.at(1800,800).z).toBeLessThanOrEqual(1200);
+  }
+});
+it('keeps a wheel target under the pointer and a keyboard target on the same door',()=>{
+  const c={s:23990,z:-320,level:0},anchor:[number,number]=[1200,290];
+  const p=mapView(c).at(...anchor);
+  for(let i=0;i<9;i++){
+    changeScale(c,1,anchor);
+    expect(mapView(c).at(...anchor)).toEqual(p);
+  }
+  const {s,z}=c;
+  for(let i=0;i<9;i++)changeScale(c,-1);
+  expect(c).toEqual({s,z,level:0});
 });
 
 it('restores the view separately from glide momentum, leaving the safe position intact',()=>{

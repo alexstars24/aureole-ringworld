@@ -72,6 +72,7 @@ try{
     const before=await p.evaluate(()=>__dbg.cam.h);
     await tap('KeyP','KeyF','Space');await frames(6);
     assert(await p.evaluate(h=>__dbg.surveying()&&!__dbg.controls.opts.firstPerson&&__dbg.cam.h>h,before));
+    assert.notEqual(await p.locator('#bearing').textContent(),'');
     await press('Tab');await p.waitForFunction(()=>__dbg.menus.page==='break');
     await press('f');await p.waitForFunction(()=>!__dbg.surveying()&&__dbg.player().st.mode==='ground');
     await press('p');await frames(3);
@@ -79,6 +80,26 @@ try{
     await press('Tab');await button(/^Save & quit/).click();await p.click('#begin');await frames(3);
     assert.equal(await p.evaluate(()=>__dbg.orbit.pitch),.52);
     console.log('Map nudge, two-axis pick, same-frame switch, rise and restored pitch passed.');
+
+    // Select the street in front of the landing. A drag must not also fire
+    // a click on release. At 16x the full height is 150 metres.
+    const start=await p.evaluate(()=>({...__dbg.player().st}));
+    await press('m');await p.waitForFunction(()=>__dbg.menus.page==='map');
+    await button(/^\+$/).click();await press('Equal');await press('Equal');
+    const rect=await canvas.boundingBox(),x=rect.x+rect.width/2,y=rect.y+rect.height/2;
+    await p.mouse.move(x,y);await p.mouse.wheel(0,-105);await frames(5);
+    await p.mouse.down();await p.mouse.move(x,y+rect.height/4,{steps:8});await p.mouse.up();await frames(3);
+    assert(Math.abs(parseFloat(await p.locator('#range').textContent())-37.5)<1.5);
+    assert.equal(await p.locator('#page .selected').textContent(),'Pin centre');
+    await shot('street');await press('q');await frames(10);
+    const target=await p.evaluate(()=>__dbg.book.pin);
+    assert(Math.abs(start.z-target.z-37.5)<1&&Math.abs(start.s-target.s)<1,JSON.stringify(target));
+    await press('m');await button(/^Show pin/).click();await press('f');await frames(6);
+    assert(await p.evaluate(p=>__dbg.surveying()&&Math.hypot(__dbg.cam.s-p.s,__dbg.cam.z-p.z)<.1,target));
+    await press('f');await frames(15);
+    assert(await p.evaluate(()=>__dbg.player().st.mode==='air'&&!!__dbg.book.pin));
+    await p.waitForFunction(()=>__dbg.player().st.mode==='ground'&&!__dbg.book.pin,null,{timeout:15000});
+    console.log('Keyboard, button and wheel zoom, drag, re-centre, flight and ground arrival passed.');
     await p.evaluate(()=>Object.assign(__dbg.player().st,{s:1513.35,z:-376.53,h:-1.25,mode:'swim',vh:0}));
     await p.waitForFunction(()=>document.querySelector('#prompt').textContent.includes('Dive'),null,{timeout:3000});
     await shot('water');await p.waitForFunction(()=>!document.querySelector('#prompt').textContent,null,{timeout:8000});

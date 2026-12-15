@@ -27,6 +27,8 @@ Open **Ringworld.html** in a WebGPU-enabled desktop browser and select **Explore
 
 **From a height.** Step out and double-tap jump. The wing opens into your direction of travel. Look to steer, pitch down or hold dive to gain speed, and ease up or brake for a landing. Bank early at speed; folding the wing keeps your momentum. A wing only spends height. It cannot lift off from level ground. Hold the field glass to check the surface distance to a point and release to mark it on the map. The map retains up to 20 recent sightings.
 
+**Reading the map.** Drag or use WASD / the left stick. Zoom with the wheel, + and − or RB and LB. At street scale a pale notch shows the entrance. The lines on the hills are 12 metres apart in elevation. The map is a plan view: where streets overlap it does not separate levels. Press Q / X to pin the cursor or F / Y to fly there. **Show pin** brings a distant mark back into view. The bearing follows the camera during flight; passing overhead does not clear the mark. Land, climb or swim within five metres to reach it.
+
 **Free flight.** Move level, using jump and dive to rise and descend. Sprint goes fast; walk gives fine control. Let go to coast briefly, or press the opposite direction to brake. Time, people, boats and herds keep moving. In the detailed map choose **Fly here** to jump above the cursor. On **Whole ring**, click inside either strip to open the detailed map at that point. In flight, selecting a town takes you above it. Leave flight to continue at the current location, facing the same way. Gravity resumes immediately: glide, fall, land or swim. A solid obstruction can move the traveller just clear of the obstacle. The pause menu offers **Return to safe ground** separately.
 
 **Across the water.** Beyond the river and reservoir opposite Crownbridge, the woodland gives way to red cliffs and bands of wind-shaped sand. On the map, look for the ochre basin beyond the wet fringe.
@@ -41,13 +43,13 @@ npm run dev                       # optional, for development
 npm test
 npm run build                     # typecheck and write a single self-contained Ringworld.html
 node tools/filecheck.mjs captures/start  # start, walk, exit flight, glide, map and menu
-node tools/controls-check.mjs captures/controls  # bindings, map picks, short taps, landing and restored view
+node tools/controls-check.mjs captures/controls  # bindings, zoom, drag, pin, flight, landing and restored view
 node tools/look-flight.mjs captures/look  # walking turns, sky views, clearances and free flight
 node tools/poses.mjs captures/poses      # current traveller and support-plane clearance
 node tools/routes.mjs captures/routes    # road centre every half metre and 27 local approaches
 node tools/light-study.mjs captures/lighting
 node tools/inspect-game.mjs captures/views views
-node tools/free-roam.mjs captures/roam   # doors, market stalls, boats, vaults, jetty, field glass and saves
+node tools/free-roam.mjs captures/roam   # centred and glancing entries, markets, boats, vaults, jetty, field glass and saves
 node tools/water-entry.mjs captures/water # flight, lake entry, depth hold and resurfacing in both views
 node tools/pad-trip.mjs captures/pad     # idle spare controller, disconnect and mid-glide reload
 node tools/score-check.mjs               # three airs in eight regions
@@ -68,7 +70,8 @@ The browser checks use installed Google Chrome. Use `RINGWORLD_OUTPUT=captures/r
 - `src/app.ts` runs one frame: read input, advance travel or the survey, render, update location and sound. The title and staged shots use a separate fixed view.
 - **Change an action:** edit the row in `src/game/controls.ts`. It supplies the default key, controller button and label. `folio.ts` owns menu navigation.
 - **Change movement:** `src/game/player.ts` owns physics, substeps and travel events. Call `update` once per frame. `camera.ts` moves the survey eye; `follow.ts` resolves the walking eye against the world.
-- **Change a map or save:** `src/game/atlas.ts` draws and picks both map scales. `shelf.ts` owns the edition 3 record, safe positions, settings and migration. The parked story sheets in `journey.ts` and `palimpsest.ts` are outside the active game.
+- **Change a map:** `src/game/atlas.ts` owns projection, picking and drawing. It reads the actual room list, lanes and masonry decks. `src/ring/atlas.ts` names locations for the map, field glass and travel captions. The mill span is defined in `src/ring/masonry.ts`.
+- **Change a save:** `src/game/shelf.ts` owns the edition 3 record, surface arrivals, safe positions, settings and migration. The parked story sheets in `journey.ts` and `palimpsest.ts` are outside the active game.
 - `src/ui/` contains settings, bindings, transient feedback and the stylesheet. The release embeds the stylesheet from `index.html` alongside the application.
 - `src/ring/` describes the country and collision. `tools/bake/` compiles relief and sites to local `src/assets/world.bin` and `places.json`.
 - `src/render/` builds the WebGPU scene, articulated traveller, towns, resident population and wildlife. `src/audio/` synthesises the score and environment. `masonry-kit.ts` assembles paged building meshes. `workshop.ts`, `weavings.ts` and `charter-front.ts` supply the merchandise, textiles and council entrance.
