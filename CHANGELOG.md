@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Astra · Remove speckled dusk haze on water and sky by integrating the rim shadow.
+
 - 2026-12-14 · Astra · Slide past door frames, keep pins through overflight and add a zoomable street atlas drawn from the playable town, crossing and terrain data.
 
 - 2026-12-14 · Astra · Unify travel steps and controls, remove powered body flight, separate saves and maps from story code, and fix missed taps, map picks, view restoration and idle controller selection.

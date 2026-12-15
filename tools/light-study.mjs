@@ -26,5 +26,28 @@ try{
    stats.push({name,black:+pct(hist.slice(0,8).reduce((a,b)=>a+b)).toFixed(2),p05:q(5),median:q(50),p95:q(95),white:+pct(hist.slice(250).reduce((a,b)=>a+b)).toFixed(2)});
  }
  console.table(stats);await sharp({create:{width:1440,height:Math.ceil(frames.length/3)*315,channels:3,background:'#131515'}}).composite(frames).jpeg({quality:93}).toFile(`${out}/sheet.jpg`);
+ // In flight the shadow crosses several kilometres of haze. Global exposure
+ // can pass even when the sky is full of speckles. Remove the local gradient
+ // with opposite taps and ignore the brightest outliers (individual stars).
+ for(const scale of [1,.6]){
+   await p.evaluate(async scale=>{
+     const d=__dbg;
+     d.fixScale(scale);d.setSky(d.skyFor(20250,1.76));d.setView(20250,380,0,10,8);d.setHeight(300);
+     await d.renderShot(3,20);
+   },scale);
+   const png=await p.screenshot({path:`${out}/haze-${scale}.png`});
+   for(const [name,left,top,width,height] of [['sky',700,140,128,80],['river',365,105,69,75]]){
+     const px=await sharp(png).extract({left,top,width,height}).greyscale().raw().toBuffer();
+     const residual=[];
+     for(let y=3;y<height-3;y++)for(let x=3;x<width-3;x++){
+       const i=y*width+x;
+       residual.push(Math.abs(px[i]-(px[i-3]+px[i+3]+px[i-3*width]+px[i+3*width])/4));
+     }
+     residual.sort((a,b)=>a-b);
+     const p90=residual[Math.floor(.90*residual.length)];
+     console.log(name,'at scale',scale,'p90 luminance residual',p90);
+     assert(p90<=2,'Speckled atmospheric shadow over '+name);
+   }
+ }
  assert.deepEqual(errors,[]);assert(stats.every(r=>r.median>17&&r.black<3&&r.white<6));
 }finally{await b.close();}

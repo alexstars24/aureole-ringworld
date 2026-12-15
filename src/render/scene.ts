@@ -1279,8 +1279,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const vdir = normalize(getViewPosition(screenUV, float(0.5), uInvProj));
     const rd = normalize(uCamWorld.mul(vec4(vdir, 0)).xyz);
     const tmax = select(d.lessThanEqual(0.0), float(1e7), length(vpos));
-    const jit = fract(sin(dot(screenUV, vec2(12.9898, 78.233))).mul(43758.5453));   // fixed per pixel: per-frame noise shimmered
-    const a = atmoFn({ ro: uCamPos, rd, tmax, sun: uSun, sunE: uSunE, jit });
+    const a = atmoFn({ ro: uCamPos, rd, tmax, sun: uSun, sunE: uSunE });
     // Creases: opposing taps cancel out the slope of a flat surface but
     // retain contact shadows on the sheltered side of boots, ledges and trim.
     const radius = min(.008, float(.095).div(max(1,tmax)));

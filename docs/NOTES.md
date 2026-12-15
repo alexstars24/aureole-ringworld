@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what changed, how it was verified, frame times on the owner's machine, what is still weak.
 
+## 2026-12-15 · Stable light along the sky ray · Astra
+
+- In the disk build, the near-dusk river and sky were peppered with bright and dark pixels. Integrate the illuminated fraction of each half interval across the projected shadow of the rim instead of querying one jittered point. No image blur or extra pass.
+- Same camera over the river: 90th percentile luma residual against opposite neighbours three pixels away went from 13.5 to 1 in sky and 8 to 1.25 on water (8-bit levels at 1×). Added both patches at 1× and 0.6× to light-study. Inspected 12 flight views, including comparison to a temporary many-sample reference. All 18 exposure checks and filecheck passed on the disk build. No frame-time comparison or claim about other causes of shimmer.
+
 ## 2026-12-14 · Streets on the atlas and shoulders at the door · Astra
 
 - On the previous disk build, a 35 cm body aimed 25 cm inside either jamb stopped at all 872 staged approaches. Round the moving contact, not the buildings. Rooms, fittings and projecting masonry share the closest-point calculation. Circular walls end at the actual opening. The council piers were the last two failures. All 872 passed on the new file as well as the 436 centred entries and exits. This checks those approach lines, not every diagonal or crowd encounter.

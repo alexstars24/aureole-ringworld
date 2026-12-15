@@ -17,6 +17,7 @@ fn hash2(c: vec2i, s: u32) -> u32 {
   x ^= x >> 15u; x *= 0x2C1B3C6Du; x ^= x >> 12u; x *= 0x297A2D39u; x ^= x >> 15u; return x;
 }
 fn h01(h: u32) -> f32 { return f32(h & 0xFFFFFFu) * (1.0 / 16777215.0); }
+fn penumbra(travel: f32) -> f32 { return 2.0 + 0.012 * max(travel, 0.0); }
 // Fraction of the light reaching world point P along direction L: blocked where the ray leaves
 // the cylinder through the floor/hull within the band. Soft edges grow with distance.
 fn ringShadow(P: vec3f, L: vec3f) -> f32 {
@@ -26,7 +27,7 @@ fn ringShadow(P: vec3f, L: vec3f) -> f32 {
   if (a > 1e-9 && disc > 0.0) {
     // where the ray leaves the cylinder: the far side's floor at noon, the ground right here at night
     let t1 = (-b + sqrt(disc)) / a;
-    if (t1 > -1.0) { let pw = max(t1, 0.0) * 0.012 + 2.0; lit = min(lit, sstep(-pw, pw, abs(P.z + t1 * L.z) - (HW + WALL_T))); }
+    if (t1 > -1.0) { let pw = penumbra(t1); lit = min(lit, sstep(-pw, pw, abs(P.z + t1 * L.z) - (HW + WALL_T))); }
   }
   // the rim walls are glass: they do not block the light
   return lit;
@@ -90,7 +91,7 @@ fn skyRadiance(dir: vec3f, phi: f32, time: f32, px: f32) -> vec3f {
 // Air: uniform density inside the cylinder r < R between the walls. Returns inscattered
 // radiance (rgb) and mean transmittance (a) along the ray from ro, length tmax.
 export const ATMO = `
-fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32, jit: f32) -> vec4f {
+fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32) -> vec4f {
   // ray segment inside the cylinder
   let a = dot(rd.xy, rd.xy); let b = dot(ro.xy, rd.xy); let c = dot(ro.xy, ro.xy) - RR * RR;
   let disc = b * b - a * c;
@@ -114,13 +115,32 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32, jit: f32) 
   let n = 6;
   let dt = (t1 - t0) / f32(n);
   var S = vec3f(0.0); var T = vec3f(1.0);
+  // Project the view ray along the sun onto the sunward opening. Inside
+  // its circle the air is lit. The sun's fixed tilt keeps sun.z positive.
+  let slope = sun.xy / sun.z;
+  let projected = rd.xy - rd.z * slope;
+  let stride = projected * dt;
+  var rim = ro.xy + (HW + WALL_T - ro.z) * slope + projected * t0;
+  var entry = RR - length(rim);
   // Integrate the damp valley layer separately from the thin high air.
   // Only spend a short path in it when looking across the axis. Sample
   // density at the ends too: a long ray can skip both valley floors.
   for (var i = 0; i < n; i++) {
     let start = ro + rd * (t0 + f32(i) * dt);
     let P = start + rd * (0.5 * dt);
-    let lit = ringShadow(P + rd * (jit-.5) * dt, sun);
+    // Average visibility on each half-step, rather than picking a random
+    // shadow sample per pixel. For signed margins a,b the lit fraction is
+    // .5 + .5*(a+b)/(|a|+|b|). Round the absolute values in the penumbra.
+    let mid = rim + .5 * stride;
+    let edge = vec3f(entry, RR - length(mid), RR - length(rim + stride));
+    // Project the surface shadow's axial feather onto the rim normal.
+    // Keep a small positive width even for grazing or parallel rays.
+    let feather = penumbra((HW + WALL_T - P.z) / sun.z);
+    let width = max(.5, .45 * feather * abs(dot(mid, slope)) / RR);
+    let soft = sqrt(edge * edge + vec3f(width * width));
+    let lit = .5 + .25 * dot((edge.xy + edge.yz) / (soft.xy + soft.yz), vec2f(1.0));
+    rim += stride;
+    entry = edge.z;
     let r = vec3f(length(start.xy),length(P.xy),length((start + rd*dt).xy));
     let air = smoothstep(vec3f(RR-715.),vec3f(RR-55.),r);
     let valley = dot(air,vec3f(.167,.666,.167));
