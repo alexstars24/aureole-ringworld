@@ -15,7 +15,7 @@ Open **Ringworld.html** in a WebGPU-enabled desktop browser and select **Explore
 | Dive / release grip | C | B |
 | Grip steep terrain | R | LB |
 | Look closer / mark on release | Hold Q | Hold RB |
-| Greet, use a lamp or well, lower the mill crossing | E | X |
+| Greet, use a lamp, loom or well, lower the mill crossing | E | X |
 | Map / pause | M / Tab | View / Menu |
 | Bearings and hints / hide display in flight | G | Left stick click |
 | Switch view / third-person zoom | P / wheel or + and − | D-pad left / up and down |
@@ -23,7 +23,9 @@ Open **Ringworld.html** in a WebGPU-enabled desktop browser and select **Explore
 
 **Settings.** Select **Controls** to see the live keyboard bindings or Xbox layout. Select a keyboard action, then press a key to reassign it. Conflicting keys swap. Use the left and right arrows or D-pad to adjust values. **Bearings & hints** hides place names, the pin indicator and brief swimming and climbing reminders without turning off sound captions or the mill control.
 
-**On foot.** Head towards a low wall or rail and jump to climb onto or vault it if there is a clear landing. At the waterline, face a low jetty and press forward and jump to pull up. Underwater, release the rise and dive controls to hold depth. Inside the settlements, walk straight through the open doorways. The 436 furnished ground floors include cottages, raised homes, shops, stores, keeps, a mill, galleries and a council chamber. At Crownbridge, climb from the water landing to the west galleries or take the south return off the bridge street to the council chamber. Towers, upper storeys and ruins are not fully traversable. The passing skiffs have rowers but cannot be boarded.
+**On foot.** Head towards a low wall or rail and jump to climb onto or vault it if there is a clear landing. At the waterline, face a low jetty and press forward and jump to pull up. Underwater, release the rise and dive controls to hold depth. Inside the settlements, walk straight through the open doorways. The 493 furnished rooms include cottages, raised homes, shops, stores, keeps, a mill, galleries and a council chamber. At Crownbridge, climb from the water landing to the west galleries or take the south return off the bridge street to the council chamber. Use flight to reach the balconies of the 55 watch chambers and two cistern rooms. Not every upper storey, shaft or ruin has an interior. The passing skiffs have rowers but cannot be boarded.
+
+**Away from the road.** Follow the lower chalk strand out of Bellhaven, walk the bar at Thread Lake, cross the dry saddle between the Winnows, or pass between the two arms of the Split. In town, weavers lend their shuttles between passes. Look for awnings, the marked table above Crownbridge and the arcades beside the water offices. Households travel on local daylight even when you are elsewhere in the ring.
 
 **From a height.** Step out and double-tap jump. The wing opens into your direction of travel. Look to steer, pitch down or hold dive to gain speed, and ease up or brake for a landing. Bank early at speed; folding the wing keeps your momentum. A wing only spends height. It cannot lift off from level ground. Hold the field glass to check the surface distance to a point and release to mark it on the map. The map retains up to 20 recent sightings.
 
@@ -46,6 +48,9 @@ npm test
 npm run build                     # typecheck and write a single self-contained Ringworld.html
 node tools/filecheck.mjs captures/start  # start, walk, exit flight, glide, map and menu
 node tools/controls-check.mjs captures/controls  # bindings, zoom, drag, pin, flight, landing and restored view
+node tools/house-day.mjs captures/day    # shuttle, stops, errands away from the eye, rest, return
+node tools/door-sight.mjs captures/door  # actual triangles at the open thresholds
+node tools/close-pass.mjs captures/close # orbit by jambs, furniture, moving bodies
 node tools/look-flight.mjs captures/look  # walking turns, sky views, clearances and free flight
 node tools/poses.mjs captures/poses      # current traveller and support-plane clearance
 node tools/routes.mjs captures/routes    # road centre every half metre and 27 local approaches
@@ -74,6 +79,8 @@ The browser checks use installed Google Chrome. Use `RINGWORLD_OUTPUT=captures/r
 - **Change an action:** edit the row in `src/game/controls.ts`. It supplies the default key, controller button and label. `folio.ts` owns menu navigation.
 - **Change movement:** `src/game/player.ts` owns physics, substeps and travel events. Call `update` once per frame. `flight.ts` moves the same body under power; `follow.ts` resolves both camera views. Only one solver runs in a frame.
 - **Change a local action:** `src/game/reach.ts` checks aim and obstructions. `src/ring/rooms.ts` locates the lamp; `src/render/wells.ts` drives the crank, line and bucket.
+- **Change the country:** `tools/bake/landmarks.ts` shapes local drainage and route sections. Run `npm run bake`, `node tools/atlas-map.mjs`, then rebuild. [Reference studies](docs/ENVIRONMENT-STUDIES.md) separate concept images from the disk views.
+- **Change a neighbourhood:** `src/ring/errands.ts` plans paths once, `src/render/residents.ts` advances work and rest, `src/render/street-fronts.ts` builds porches and arcades. Keep the table and stopping points in the same coordinates.
 - **Change a map:** `src/game/atlas.ts` owns projection, picking and drawing. It reads the actual room list, lanes and masonry decks. `src/ring/atlas.ts` names locations for the map, field glass and travel captions. The mill span is defined in `src/ring/masonry.ts`.
 - **Change a save:** `src/game/shelf.ts` owns the edition 3 record, surface arrivals, safe positions, settings and migration. The parked story sheets in `journey.ts` and `palimpsest.ts` are outside the active game.
 - `src/ui/` contains settings, bindings, transient feedback and the stylesheet. The release embeds the stylesheet from `index.html` alongside the application.

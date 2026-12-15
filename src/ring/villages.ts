@@ -18,6 +18,7 @@ export interface Style {
   wall: number[]; wallPat: number;       // albedo; 0 plaster, 1 stone, 2 brick, 3 planks, 4 logs, 5 panels, 6 mud
   roof: number[]; roofPat: number;       // 0 tiles, 1 thatch, 2 turf, 3 slate, 4 reed, 5 sheet
   roofKind: Roof; pitch: number;         // radians
+  streetGable?:boolean;                    // ridge perpendicular to the doorway
   round: number;                         // share of round huts
   stilts: number;                        // post height under the floor (m)
   size: [number, number];                // footprint width range (m)
@@ -56,6 +57,25 @@ export const MASK = 768;
 export const localToStrip = (s: number, z: number, f: number, X: number, Z: number): [number, number] =>
   [s + X * Math.sin(f) + Z * Math.cos(f), z - X * Math.cos(f) + Z * Math.sin(f)];
 const wrapD = (a: number) => { let d = ((a % CIRC) + CIRC) % CIRC; if (d > CIRC / 2) d -= CIRC; return d; };
+
+// Materials circulate locally. A rebuild can change the cut of the roof
+// or replace one skin; the footprint, entrance and town plan never move.
+const repairs:Record<SiteKind,[number,number,number[]]>={
+  coast:[0,0,[.31,.128,.072]], river:[0,0,[.29,.119,.069]],
+  forest:[3,3,[.128,.125,.112]], meadow:[0,1,[.31,.267,.147]],
+  cliff:[0,5,[.08,.195,.16]], lake:[1,0,[.257,.117,.065]],
+  machine:[2,3,[.16,.174,.18]], marsh:[3,1,[.285,.236,.124]],
+};
+function cottageStyle(q:House,kind:SiteKind,st:Style):Style{
+  const [wallPat,roofPat,roof]=repairs[kind];
+  const [a,b,c,d]=[11,47,137,337].map(k=>q.seed*k%1);
+  const wall=st.wall.map((tone,i)=>tone*(.77+.28*d)+[.585,.49,.36][i]*(a<.33?.36:.06));
+  const roofKind=q.round?'cone':a<.38?'hip':st.roofKind==='turf'&&b>.36?'turf':'gable';
+  const pitch=Math.max(.36,Math.min(.91,st.pitch*(.8+.35*c)+(roofKind==='hip'?.052:0)));
+  const streetGable=roofKind!=='hip'&&!q.round&&(q.seed*23)%1<(kind==='river'||kind==='forest'?.79:.55);
+  return {...st,wall,roofKind,pitch,streetGable,wallPat:a<.33?wallPat:st.wallPat,
+    ...(!q.round&&b<.36?{roofPat,roof}:{})};
+}
 
 export function layoutVillages(world: WorldData): Village[] {
   return world.towns.map((site, index) => layoutVillage(world, site, index));
@@ -224,7 +244,7 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
     const doorstep=(angle:number)=>localToStrip(q.s,q.z,angle,0,q.d/2+1.35);
     if(q.round&&q.floor-H(...doorstep(q.heading))>1.55&&H(...doorstep(q.heading+Math.PI))<q.floor-.16)q.heading+=Math.PI;
     const [x,z]=doorstep(q.heading);
-    q.room=household(q,'cottage',H(x,z),st);
+    q.room=household(q,'cottage',H(x,z),cottageStyle(q,site.kind,st));
   }
   // One recognisable public door at the head of every green. The interior is
   // part of the street, with the same floor in the renderer and controller.

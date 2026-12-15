@@ -2,10 +2,11 @@
 // roof trusses and flood marks all live in the same masonry batches as the
 // streets; there is no distant city model and no scenery behind the glass.
 import { Builder, GLASS, WALL, WOOD, ROOF, STONE } from './masonry-kit.ts';
+import { arcade } from './street-fronts.ts';
 import { shop } from './household.ts';
 import { CEILING } from '../ring/rooms.ts';
 import { type Masonry } from '../ring/masonry.ts';
-import { quarters, type Plot } from '../ring/quarters.ts';
+import { assize, quarters, type Plot } from '../ring/quarters.ts';
 import { mulberry } from '../ring/noise.ts';
 const lime=[.68,.596,.459], marl=[.36,.328,.291],oak=[.151,.079,.036], coal=[.043,.04,.034],
   slate=[.062,.091,.118], copper=[.054,.161,.149], brick=[.33,.137,.069],
@@ -14,6 +15,22 @@ const signs=[-1,1];
 type Tint=number[];
 const tint=(c:Tint,k:number)=>c.map(x=>x*k);
 export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>number){
+  // The masters compare bundles at a stone table on the upper road.
+  const {s,z}=assize,h=floor(s,z);
+  B.at(s,z,Math.PI/2);
+  body.add(s,z,3.67,1.12,h-.75,h+.97);
+  for(const k of signs)B.box(1.35*k-.23,1.35*k+.23,h-.75,h+.92,-.48,.48,marl,STONE);
+  B.box(-1.82,1.82,h+.78,h+.96,-.55,.55,lime,STONE,true);
+  B.box(-1.74,1.74,h+.96,h+1,-.44,-.29,oak,WOOD);
+  for(let i=0;i<=32;i++){
+    const x=(i-16)*.105;
+    B.box(x-.009,x+.009,h+1,h+1.011,-.44,i%4?-.38:-.31,lime,WOOD);
+  }
+  for(const k of signs)for(let i=0;i<3;i++){
+    const x=k*(.85+i*.31);
+    B.cyl(x,.21,.136,h+.96,h+1.1+.07*i,10,marl,STONE);
+    B.cyl(x,.21,.047,h+1.1+.07*i,h+1.16+.07*i,8,oak,WOOD);
+  }
   for(const plots of quarters)for(const plot of plots)range(plot);
   function range({s,z,w,d,trade,storeys,seed}:Plot){
     if(trade==='bell')return; // The two loggias are built with the harbour arches.
@@ -99,7 +116,8 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
     }
     const entry=floor(s,z+b+1.3)>=floor(s,z-b-1.3)?1:-1;
     box(0,0,w,d,bottom,base-.06,marl,STONE);
-    shop(B,body,s,z,entry*Math.PI/2,w,d,base,floor(s,z+entry*(b+1.3)),seed,trade,wall,code);
+    const q=shop(B,body,s,z,entry*Math.PI/2,w,d,base,floor(s,z+entry*(b+1.3)),seed,trade,wall,code);
+    if(court)arcade(B,body,q);
     B.at(s,z,Math.PI/2);
     box(0,0,w,d,base+CEILING,e,wall,code,true);
     // Long faces: plaster or boarded storeys separated by exposed sills.

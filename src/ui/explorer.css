@@ -2,6 +2,9 @@
   --linen: #f8f0d9;
   --brass: #ebc78c;
   --line: #cdb98d66;
+  --paper: #e3d6ba;
+  --ink: #0b1c20ed;
+  --display: Georgia, var(--serif);
   --serif: 'Anthropic Serif Web Text', Georgia, serif;
   color: var(--linen);
   font: 18px var(--serif);
@@ -30,27 +33,28 @@ button.selected::before { content: '◇'; position: absolute; left: -1.14em; col
     linear-gradient(0deg,#07161a80,transparent 36%);
 }
 #title h1 {
-  font: 400 clamp(46px,7.7vw,145px)/1.1 Georgia,serif; letter-spacing: .045em;
+  font: 400 clamp(46px,7.7vw,145px)/1.1 var(--display); letter-spacing: .045em;
   margin: 1.4vh 0 3.8vh -.05em; font-variant: small-caps;
 }
 .seal { display: block; width: clamp(74px,8vw,140px); height: auto; stroke: var(--brass); fill: none; stroke-width: 1.25 }
-#sub { font-style: italic; font-size: 18px; color: #e3d4b8; max-width: 30em }
+#sub { font-style: italic; font-size: 18px; color: var(--paper); max-width: 30em }
 #title button { display: block; min-width: 9em; font-size: clamp(20px,1.6vw,28px); letter-spacing: .02em; margin: 5px 0 }
 
 /* A single stack keeps captions and momentary interaction prompts apart. */
 #hud { font-size: clamp(17px,1.36vw,23px); text-shadow: 0 1px 4px #000,0 2px 12px #0009 }
-#place { position: absolute; left: 3.5vw; bottom: 5vh; opacity: 0; font: normal clamp(20px,1.8vw,32px) Georgia,serif }
+#place { position: absolute; left: 3.5vw; bottom: 5vh; opacity: 0; font: normal clamp(20px,1.8vw,32px) var(--display) }
 #notices, #toast, #place, #bearing { filter: drop-shadow(0 1px 4px #07141988) }
 #notices, #toast, #bearing, #sight { position: absolute; left: 50%; transform: translateX(-50%); text-align: center }
 #notices { bottom: 13vh; display: grid; justify-items: center; width: 93vw; gap: 8px }
 #bearing { top: 4.5vh }
 #bearing i { display: block; margin: 0 auto 4px; width: 13px; height: 16px; background: var(--linen); clip-path: polygon(50% 0,100% 96%,50% 70%,0 96%) }
 #bearing:has(span:empty) i { height: 13px; clip-path: none; background: none; border: 2px solid; border-radius: 50% }
-#prompt { padding: 8px 28px; background: linear-gradient(90deg,transparent,#0d1c1fec 13%,#0d1c1feb 87%,transparent) }
+#prompt, #subtitle { background: var(--ink); padding: .36em .84em; border-inline: 1px solid var(--line) }
 #prompt:empty, #subtitle:empty, #toast:empty, #bearing:empty { display: none }
-kbd { font: 500 .83em system-ui; padding: 2px 5px; border: 1px solid #f7e6c68f; margin-right: .55em }
-#toast { top: 23vh; font: italic 1.2em Georgia,serif; max-width: 85% }
-#subtitle { background: #0a1a20c7; color: #eee4cb; padding: 4px 12px; font-style: italic }
+kbd, .bindings span { font: inherit; font-variant-numeric: tabular-nums; color: var(--brass) }
+kbd { padding-right: .63em; border-right: 1px solid var(--line); margin-right: .63em }
+#toast { top: 23vh; font: italic 1.2em var(--display); max-width: 85% }
+#subtitle { color: var(--paper); font-style: italic }
 #sight { top: 50%; transform: translate(-50%,-50%); font-size: 41px; color: #fff7d9 }
 #stamina { width: 100px; position: absolute; left: 3.5vw; bottom: 2.5vh; height: 3px; background: #cfad78; transform-origin: left }
 #perf { position: absolute; top: 12px; right: 18px; color: #eee; font: 13px monospace; display: none }
@@ -58,15 +62,15 @@ kbd { font: 500 .83em system-ui; padding: 2px 5px; border: 1px solid #f7e6c68f; 
 /* Folio */
 #panel {
   background: linear-gradient(90deg,#0b1c20fa,#13272ad9 55%,#0a191e90);
-  display: flex; overflow: auto; padding: 5vh 8vw; color: #fcf2d9;
+  display: flex; overflow: auto; padding: 5vh 8vw; color: var(--linen);
   scrollbar-width: thin; scrollbar-color: var(--line) transparent;
 }
 #page { width: min(100%,1450px); margin: auto; font-size: clamp(18px,1.5vw,25px) }
-#page h2 { font: normal clamp(32px,3.65vw,69px)/1.11 Georgia,serif; margin: 0 0 3vh; letter-spacing: -.018em }
-#page aside { color: #d5cbb6; font-style: italic; margin: 2vh 0 0 }
+#page h2 { font: normal clamp(32px,3.65vw,69px)/1.11 var(--display); margin: 0 0 3vh; letter-spacing: -.018em }
+#page aside { color: var(--paper); font-style: italic; margin: 2vh 0 0 }
 #page footer, #page nav { display: flex; gap: clamp(16px,2.6vw,56px); align-items: center; flex-wrap: wrap }
 #page footer { margin-top: 3vh; padding-top: 1vh }
-#page nav { margin-bottom: 2vh; border-bottom: 1px solid var(--line); color: #d7cfbb }
+#page nav { margin-bottom: 2vh; border-bottom: 1px solid var(--line); color: var(--paper) }
 #page nav .active { border-color: var(--brass); color: var(--brass) }
 #page:is([data-sheet=break],[data-sheet=settings],[data-sheet=confirm]) { width: min(100%,27em); margin-left: 0 }
 #panel:has(#page:is([data-sheet=break],[data-sheet=settings])) {
@@ -85,7 +89,7 @@ kbd { font: 500 .83em system-ui; padding: 2px 5px; border: 1px solid #f7e6c68f; 
 .adjust span::before, .adjust span::after { color: #d8bf8977; font-family: Georgia, serif }
 .adjust:is(.selected,:hover) span::before, .adjust:is(.selected,:hover) span::after { color: var(--brass) }
 #page[data-sheet=settings] footer { justify-content: space-between }
-#page[data-sheet=settings] footer button:last-child { color: #dfd3bd }
+#page[data-sheet=settings] footer button:last-child { color: var(--paper) }
 .bindings { columns: 2; column-gap: 7vw }
 .bindings > * { width: 100%; break-inside: avoid; padding-block: .32em }
 .bindings > button span { overflow-wrap: anywhere; white-space: normal; text-align: right }

@@ -8,6 +8,7 @@ import { P,type Body } from './player.ts';
 
 type Target =
   | {label:'Light lamp'|'Snuff lamp';key:string}
+  | {label:'Pass shuttle';loom:NonNullable<ReturnType<RingScene['looms']['get']>>}
   | {label:'Draw water';well:RingScene['wells'][number]}
   | {label:'Greet';person:RingScene['residents']['people'][number]};
 
@@ -42,6 +43,8 @@ export function withinReach(st:Body,look:{pitch:number;yaw:number},scene:RingSce
   for(const q of local){
     const [u,v]=roomLocal(q,s,z);
     if(!insideRoom(q,u,v)||Math.abs(st.h-q.floor)>1.1)continue;
+    const loom=scene.looms.get(q);
+    if(loom&&!loom.busy)consider({label:'Pass shuttle',loom},loom.s,loom.z,loom.y,2.08);
     const {x,y,z:t}=roomLamp(q),key=lampKey(q);
     const [a,b]=localToStrip(q.s,q.z,q.heading,x,t);
     consider({label:unlit.includes(key)?'Light lamp':'Snuff lamp',key},a,b,q.floor+y,2.35);

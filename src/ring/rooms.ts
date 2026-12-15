@@ -45,11 +45,25 @@ export function furnished(name:string,pitch:number,hip:boolean,domestic=false,ar
 // Every lane dwelling and street workshop gets a measured plan. Dimensions
 // below are in the door frame; beds fit crosswise with a clear central aisle.
 export const isStore=(trade:string)=>['malt','byre','truss','stone','warehouse','mill'].includes(trade);
-export const isPublicRoom=(trade:string)=>['keep','council','gallery','cloister','court'].includes(trade);
+export const isPublicRoom=(trade:string)=>['keep','council','gallery','cloister','court','cistern','watch'].includes(trade);
 export const runnerHalfWidth=(trade:string,w:number)=>w>16&&isPublicRoom(trade)?1.46:.52;
+// A bench outlives its tenant. The same work sets both the furniture
+// on the right or left of the aisle and the resident's hand movements.
+export type Craft='weave'|'turn'|'bind'|'measure';
+const workshops:Craft[][]=[
+  ['bind','measure','turn'],['measure','turn','weave'],['turn','bind','weave'],['weave','weave','turn'],
+  ['measure','bind','turn'],['bind','weave','measure'],['measure','turn','bind'],['weave','bind','turn'],
+];
+export function craftAt(q:House){
+  const row=workshops[Math.floor(q.s/3000)%8];
+  return row[Math.floor(q.seed*293)%row.length];
+}
+
 export function household(q:House,trade:string,approach:number,style?:Style,doorX=0):Room{
   const a=q.w/2,b=q.d/2,round=q.round,wide=a>=3.6;
-  const door=wide?1.03:.82,front=round?Math.sqrt(a*a-door*door):b;
+  const open=!round&&trade==='cottage'&&(craftAt(q)==='weave'||q.seed*79%1<.29);
+  const door=open?Math.min(1.62,Math.max(.82,a-1.19)):isStore(trade)?1.51:wide?1.03:.82;
+  const front=round?Math.sqrt(a*a-door*door):b;
   const plan=makeRoom(q.w,q.d,trade,style?style.pitch*(q.loft?1.1:1):0,style?.roofKind==='hip');
   const rise=Math.max(.14,q.floor-approach),count=Math.ceil(rise/.235);
   const countBays=Math.max(1,Math.floor(q.d/3.1));
@@ -91,7 +105,7 @@ export function household(q:House,trade:string,approach:number,style?:Style,door
   }
   // Arcades carry the long spans of the keeps and chapter house. They
   // belong to the collision plan, not just to the drawing of the hall.
-  if(a>8)for(let x=3.4;x<a-1.8;x+=5.2)for(const sign of [-1,1]){
+  if(!round&&a>8)for(let x=3.4;x<a-1.8;x+=5.2)for(const sign of [-1,1]){
     for(let t=-b+2.65;t<=b-2;t+=4.9)plan.walls.push([x*sign-.28,x*sign+.28,0,CEILING,t-.28,t+.28]);
   }
   return plan;
@@ -175,8 +189,7 @@ export function roomFloor(q: House,x: number,z: number,foot = -Infinity) {
   if (Math.abs(x) <= DOOR && z > q.d/2 && z < q.d/2+0.85) return q.floor-0.1;
   return -Infinity;
 }
-// Pitched cottages have their ridge along local X. The
-// circular reed dwellings have a pitched conical cap, not a square collider.
+// A street gable puts its ridge along local Z. The circular reed dwellings have a pitched conical cap, not a square collider.
 export function roofHeight(q:House,style:Style,x:number,z:number){
   const wall=q.floor+CEILING,width=q.w*.5,depth=q.d*.5;
   if(q.round){
@@ -188,7 +201,7 @@ export function roofHeight(q:House,style:Style,x:number,z:number){
   if(dx< -o||dz< -o)return -Infinity;
   if(style.roofKind==='flat')return wall+.15;
   // Interpolate the side triangle even on the narrower hipped cottages.
-  const run=style.roofKind==='hip'?Math.min(dz,(dx+o)*(depth+o)/(Math.min(width,depth)+o)-o):dz;
+  const run=style.roofKind==='hip'?Math.min(dz,(dx+o)*(depth+o)/(Math.min(width,depth)+o)-o):style.streetGable?dx:dz;
   return wall+run*Math.tan(style.pitch*(q.loft?1.1:1));
 }
 // Above the eaves, land on the roof. From inside, the floor remains the support.

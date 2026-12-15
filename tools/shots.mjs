@@ -44,6 +44,7 @@ for (const v of VANTAGES) {
 }
 if (logs.length) console.log([...new Set(logs)].slice(0, 12).join('\n'));
 await b.close();
+if(logs.some(message=>/^(error|PAGEERROR)|GPUValidationError|Invalid CommandBuffer/.test(message)))process.exitCode=1;
 // montage: 3 columns of half-size frames with a caption strip
 const tw = W / 2, th = H / 2, cols = 3, rows = Math.ceil(files.length / cols);
 const tiles = await Promise.all(files.map(async ([name, f], i) => {

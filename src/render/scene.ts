@@ -1,5 +1,5 @@
 import { longFields } from '../ring/fields.ts';
-import { rainShadow } from '../ring/rain-shadow.ts';
+import { rainShadow, waterMeadow } from '../ring/rain-shadow.ts';
 // Scene for milestone A: terrain (quadtree LOD in strip space, bent onto the cylinder on
 // the GPU), water, rim walls, the sky with Erebus, the ring's air, sun and shadows.
 import * as THREE from 'three/webgpu';
@@ -63,6 +63,7 @@ export interface RingScene {
   shadows: ReturnType<typeof createSunShadows>;
 
   surfaces: Awaited<ReturnType<typeof loadSurfaces>>;
+  looms: ReturnType<typeof createVillages>['looms'];
   lamps: ReturnType<typeof createVillages>['lampsByRoom'];
   wells: ReturnType<typeof createVillages>['wells'];
   residents: ReturnType<typeof createResidents>;
@@ -121,7 +122,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const s = (x + 0.5) / RW * CIRC, z = -HW + (y + 0.5) / RH * 2 * HW;
     const r = regionAt(s + 420 * fbm(s, z, 24, 3, 7)), o = (y * RW + x) * 4;
     const dry=rainShadow(s,z);
-    reg[o] = (r.arid+(1-r.arid)*dry)*255; reg[o + 1] = r.cold*(1-dry)*255; reg[o + 2] = Math.max(r.terrace,dry)*255; reg[o + 3] = r.basins * 255;
+    reg[o] = (r.arid+(1-r.arid)*dry)*255; reg[o + 1] = r.cold*(1-dry)*255; reg[o + 2] = Math.max(r.terrace,dry)*255; reg[o + 3] = Math.max(r.basins,waterMeadow(s,z))*(1-dry)*255;
   }
   const rTex = tex(reg, RW, RH, THREE.RGBAFormat, THREE.UnsignedByteType);
   const [{color:gC,normal:gN,means:gMean},surfaces]=await Promise.all([loadGround(),loadSurfaces()]);
@@ -297,6 +298,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     t=t.mul(mix(vec3(1),vec3(.61,.89,1.12),rush));
     return t.mul(vec3(1).add(vec3(0.12, 0.06, -0.08).mul(sunward)));
   };
+  // The chalk apron is wave-cut, not pale grass. A lower strand wears
+  // smooth, the cap supports turf. Share the boundary with the blade pass.
+  const chalkAt=(s:any,h:any)=>smoothstep(80,518,s).mul(float(1).sub(smoothstep(2350,2920,s)))
+    .mul(float(1).sub(smoothstep(9,20,h)));
   /** Shore character at a strip point of height h: beach (sand), bank (dark wet earth and mud,
    *  along rivers and where no beach forms) and the wet band at the waterline; above is the
    *  height over the nearest water surface (negative under water), d the distance to the line.
@@ -309,7 +314,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const nb = smoothstep(0.35, 0.75, texture(noiseTex, vec2(s, z).mul(0.0021)).level(float(0)).r);
     // Sheltered tidal creeks collect mud rather than the bay's white sand.
     // Use the same regional basin weight in the grass and land passes.
-    const marsh = smoothstep(.13,.49,basins).mul(float(1).sub(smoothstep(3,18,sh.g)));
+    const marsh = smoothstep(.13,.49,basins).mul(float(1).sub(smoothstep(21,39,sh.g)));
     const width = mix(mix(float(-1.5), float(6.5), nb), mix(float(5.0), float(16.0), nb), sea).mul(float(1).sub(flowWet.mul(0.8))).sub(marsh.mul(17));
     const gentle = smoothstep(0.42, 0.2, slope);
     const safeWidth = max(width, 0.01);
@@ -482,6 +487,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const snowW=smoothstep(snowLine,snowLine.add(87),h).mul(float(1).sub(smoothstep(.49,1.68,slope.sub(catchment).add(n2.mul(.41)))));
     const SH = shoreAt(s, z, h, slope, wet, rg.a);
     const shoreW = SH.beach;
+    const chalk=chalkAt(s,h.add(n2.mul(4)));
+    const brine=smoothstep(.55,.96,arid).mul(float(1).sub(smoothstep(-540,-390,z)));
+    const crust=brine.mul(float(1).sub(smoothstep(280.36,283,h.add(n2.mul(.54)).add(n3f.mul(.13)))));
     const depthBed = texture(wTex, uvS).r.sub(h).max(0);   // only where water actually lies
     const woodW = smoothstep(0.08, 0.5, pk.g).mul(0.85);
     const lieG = lieOf(pk);
@@ -493,7 +501,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const gravelW = max(terr, smoothstep(0.75, 0.95, arid)).mul(smoothstep(0.15, 0.45, slope.add(n2.mul(0.3)))).mul(0.8)
       .mul(float(1).sub(lee.mul(.94)));
     const ripplePhase=s.mul(15.1).add(z.mul(10.24)).add(n2.mul(9)).add(n3f.mul(1.9));
-    const ripple=lee.mul(float(1).sub(smoothstep(5,21,dist))).mul(n1.mul(.46).add(.77));
+    const ripple=lee.mul(float(1).sub(brine)).mul(float(1).sub(smoothstep(5,21,dist))).mul(n1.mul(.46).add(.77));
     const nMacro = normalize(vec3(gx.negate(), 1, gz.negate()));
     const sideW = smoothstep(0.19, 0.63, float(1).sub(abs(nMacro.y)));
     const useZH = abs(nMacro.x).greaterThan(abs(nMacro.z));
@@ -509,6 +517,23 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       return { drift: max(drift.mul(float(1).sub(crust)),lee.mul(.979)), crust, tone };
     };
     const VG = villageAt(s, z);
+    // Foot traffic wears through the grass under porticoes. Reuse the
+    // occupied-slab field so these aprons stop at the actual quarter.
+    // The fragment stage is already at the 16-texture limit. Interpolate
+    // this slow field from the same vertices that flatten the doorways.
+    const occupied=varying(texture(fTex,stripUV(sV,zV)).level(float(0)).g,'vApron');
+    const apron=smoothstep(.18,.8,occupied.add(n3f.mul(.24)).add(n2.mul(.19)))
+      .mul(float(1).sub(smoothstep(.23,.53,slope))).mul(smoothstep(.15,1.8,SH.above));
+    const ashlar=apron.mul(float(1).sub(smoothstep(76,148,dist)));
+    const spacing=max(length(dq.xy),length(dq.zw));
+    // Loose fragments in washed cuts and at the shoulder of a path.
+    // A rotated second scale shares albedo and surface relief, never
+    // screen-space grain. Limit both reads to the patch underfoot.
+    const grit=groundFade.mul(float(1).sub(smoothstep(3,16,dist)))
+      .mul(float(1).sub(smoothstep(.29,.68,slope))).mul(float(1).sub(lee.mul(.82)))
+      .mul(max(SH.bank,max(shoreW.mul(.52),max(gravelW,max(terr.mul(.54),VG.m.r.mul(.71))))))
+      .mul(smoothstep(-.43,.45,n2.add(n3f.mul(.43))));
+    const chips=rot(pN).add(.373),chipD=vec4(rot(dq.xy),rot(dq.zw));
     const albedo = Fn(() => {
       const grassAlb = mix(mix(vec3(0.085, 0.115, 0.035), vec3(0.045, 0.090, 0.022), wet.add(n2.mul(0.15)).clamp(0, 1)), vec3(0.24, 0.19, 0.09), arid.mul(0.85).add(n2.mul(0.07)).add(slope.mul(0.25)).clamp(0, 1)).toVar();   // (steep ground drier)
       // mid-scale life in a meadow: drier, yellower patches and lusher ones, a metre to a few
@@ -593,13 +618,30 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       If(shoreW.greaterThan(ON), () => { alb.assign(mix(alb, mix(vec3(0.31, 0.28, 0.21), vec3(0.25, 0.235, 0.20), SH.sea.oneMinus().mul(0.7)).mul(detail(col1(L.sand, pN, dq, 3.0), 1.0)), shoreW)); });
       // banks: dark earth and mud where no beach forms (rivers, marsh, grassy lake edges)
       If(SH.bank.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.085, 0.07, 0.05).mul(detail(col1(L.dry, pN, dq, 3.0), 1.2)), SH.bank.mul(0.85))); });
+      // Weathering follows the stone ledges. Brine leaves a dry white
+      // crust along successive waterlines and an ochre stain at the rim.
+      If(chalk.greaterThan(ON),()=>{
+        const chalkRock=detailG(col1(L.rock,pN,dq,6.8),.92);
+        const flint=detailG(col1(L.gravel,pN,dq,1.85),.79);
+        const grit=mix(flint,chalkRock,smoothstep(.17,.52,slope.add(n2.mul(.22))));
+        const marl=mix(vec3(.305,.281,.225),vec3(.56,.506,.394),smoothstep(.6,4.6,h.add(n2)));
+        alb.assign(mix(alb,marl.mul(grit).mul(band),chalk.mul(.88)));
+      });
+      If(brine.greaterThan(ON),()=>{
+        const scale=detailG(col1(L.dry,pN,dq,1.6),.77);
+        const tide=h.add(n2.mul(.25)).add(n3f.mul(.091));
+        const band=sin(tide.mul(13.7)).mul(.056).add(1);
+        const iron=mix(vec3(.42,.207,.08),vec3(.53,.366,.217),smoothstep(-.4,.7,n1.add(n2)));
+        const salt=mix(iron,vec3(.67,.638,.527),crust);
+        alb.assign(mix(alb,salt.mul(scale).mul(band),brine.mul(.94)));
+      });
       // the bed under shallow water: silt, and light lost with depth (red first)
       If(depthBed.greaterThan(ON), () => {
         // Fine silt settles in sheltered hollows; coarse shingle shows on sloping or scoured beds.
         const scour = smoothstep(0.15, 0.65, slope.add(wet.mul(0.38)).add(n2.mul(0.14)));
         const silt = vec3(0.21, 0.18, 0.115).mul(detailG(col1(L.sand, pN, dq, 2.8), 0.9));
         const shingle = vec3(0.15, 0.145, 0.117).mul(detailG(col1(L.gravel, pN, dq, 1.8), 1.3));
-        alb.assign(mix(alb, mix(silt, shingle, scour), smoothstep(0.0, 0.8, depthBed)));
+        alb.assign(mix(alb, mix(mix(silt, shingle, scour),vec3(.245,.438,.359),brine), smoothstep(0.0, 0.8, depthBed)));
         alb.assign(alb.mul(exp(min(depthBed, 24).mul(vec3(-0.13, -0.069, -0.045)))));
       });
       // the wet band at the waterline: darker
@@ -642,6 +684,21 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         // from afar the houses are smaller than a pixel: the ground under them takes the roof colour
         alb.assign(mix(alb, VG.rc.mul(0.85), VG.m.a.mul(smoothstep(450.0, 1100.0, dist))));
       });
+      If(ashlar.greaterThan(ON),()=>{
+        // Half-bonded flags at different widths. Filter mortar using the
+        // continuous coordinates before a row wraps or its offset changes.
+        const t=z.mul(2.57).add(n3f.mul(.069)),row=t.floor();
+        const u=s.add(n3f.mul(.023)).mul(hash(row.add(7150)).mul(.54).add(1.29)).add(row.mul(.473));
+        const dx=abs(fract(u).sub(.5)),dz=abs(fract(t).sub(.5));
+        const joint=smoothstep(.446,.496,max(dx,dz)).mul(float(1).sub(smoothstep(.013,.085,spacing)));
+        const face=hash(row.mul(167).add(u.floor())).mul(.23).add(.86);
+        const stone=detailG(col1(L.rock,pN,dq,3.6),.86);
+        const shade=face.mul(float(1).sub(joint.mul(.48)));
+        const paving=mix(vec3(.156,.126,.093),vec3(.312,.276,.207),smoothstep(-.11,.82,n2.add(occupied.mul(.61))));
+        const wear=ashlar.mul(float(1).sub(VG.m.b)).mul(.92);
+        alb.assign(mix(alb,paving.mul(stone).mul(shade),wear));
+      });
+      If(grit.greaterThan(ON),()=>{alb.assign(alb.mul(detailG(col1(L.gravel,chips,chipD,.97),.62).sub(1).mul(grit).add(1)));});
       If(snowW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(.63,.694,.758).mul(detail(col1(L.snow, pN, dq, 5.0), .8)).mul(n2.mul(.19).add(1)), snowW)); });
       return alb.mul(vari.mul(0.28).add(1));
     })();
@@ -650,12 +707,14 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const nd = vec3(0, 0, 1).toVar();
       If(kd.greaterThan(ON), () => {
         nd.assign(nrm1(L.grass, pN, dq, 4.0));
+        If(chalk.greaterThan(ON),()=>{nd.assign(mix(nd,nrm1(L.gravel,pN,dq,1.85),chalk));});
         If(dryW.greaterThan(ON), () => {
           const dn = nrm1(L.dry, pN, dq, 4.0).toVar();
           If(terr.greaterThan(ON), () => { const CW = canyonGround(n1, n2, n3f, wet, slope); dn.assign(mix(dn, mix(mix(nrm1(L.gravel, rot(pN).add(0.21), vec4(rot(dq.xy), rot(dq.zw)), 3.2), nrm1(L.sand, pN.add(0.53), dq, 3.6), CW.drift), dn, CW.crust), terr)); });
           const rib=cos(ripplePhase).mul(.173).add(cos(ripplePhase.mul(2)).mul(.062)).mul(ripple);
           dn.assign(mix(dn,vec3(dn.xy.mul(.43),1),lee).add(vec3(.83,.56,0).mul(rib)));
           nd.assign(mix(nd, dn, dryW));
+          If(crust.greaterThan(ON),()=>{nd.assign(mix(nd,nrm1(L.dry,pN,dq,1.6),crust.mul(.64)));});
         });
         If(woodW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.forest, pN, dq, 3.0), woodW)); });
         If(gravelW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.gravel, pN, dq, 2.5), gravelW)); });
@@ -665,6 +724,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
           nd.assign(mix(nd, mix(nrm1(L.rock, pN, dq, 8.0), side, sideW), rockW));
         });
         If(shoreW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.sand, pN, dq, 3.0), shoreW)); });
+        If(ashlar.greaterThan(ON),()=>{nd.assign(mix(nd,nrm1(L.rock,pN,dq,3.6),ashlar));});
+        If(grit.greaterThan(ON),()=>{
+          const c=nrm1(L.gravel,chips,chipD,.97);
+          nd.assign(normalize(nd.add(vec3(c.x.mul(.8).add(c.y.mul(.6)),c.y.mul(.8).sub(c.x.mul(.6)),0).mul(grit).mul(.69))));
+        });
         If(snowW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.snow, pN, dq, 5.0), snowW)); });
         // the ground photographs' bumps fade sooner than the rock's, like their colour
         nd.assign(mix(vec3(0, 0, 1), nd, mix(smoothstep(380.0, 80.0, dist), float(1).sub(smoothstep(80,330,dist)), rockW)));
@@ -730,7 +794,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // the same rules as the ground materials: no grass on rock, sand, snow, water or bare dry ground
     const snowLineG = float(400).sub(rgG.g.mul(150));
     let dens: any = float(1)
-      .mul(smoothstep(0.75, 0.45, slopeG)).mul(float(1).sub(SHg.beach)).mul(float(1).sub(SHg.bank.mul(0.7))).mul(smoothstep(0.1, 0.5, SHg.above)).mul(smoothstep(snowLineG, snowLineG.sub(30), hG))
+      .mul(float(1).sub(chalkAt(gS,hG))).mul(smoothstep(0.75, 0.45, slopeG)).mul(float(1).sub(SHg.beach)).mul(float(1).sub(SHg.bank.mul(0.7))).mul(smoothstep(0.1, 0.5, SHg.above)).mul(smoothstep(snowLineG, snowLineG.sub(30), hG))
       .mul(smoothstep(0.85, 0.55, rgG.r.add(nG.mul(0.3)))).mul(step(wG, hG.sub(0.2)))
       .mul(smoothstep(-0.75, -0.1, nG.add(nG2.mul(0.35))))
       .mul(float(1).sub(texture(forTex, stripUV(gS, gZ)).level(float(0)).r.mul(0.75)));
@@ -1286,10 +1350,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const rocks = createRocks(scene, world, shore, { color: gC, means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && wildGround(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, layer: MID_CASTER });
   const groundAt = (ts: number, tz: number) => sampleField(world.height, ts, tz) + detailAt(ts, tz);
   const residents = createResidents(scene, villages, groundAt,
-    { cloth:surfaces.cloth, bend, frame, shadowFn, uSun, uSunE, layer: NEAR_CASTER }, masonry, (s,z) => {
+    { cloth:surfaces.cloth, bend, frame, shadowFn, uSun, uSunE, layer: NEAR_CASTER }, masonry, (s,z,radius=1.56) => {
       const h = groundAt(s,z);
       if (sampleField(world.water,s,z) > h) return false;
-      const [x,d] = masonry.push(s,z,h,1.56,1.8);
+      const [x,d] = masonry.push(s,z,h,radius,1.8);
       return x === s && d === z;
     });
   const boats=createBoats(scene,(s,z)=>sampleField(world.water,s,z));
@@ -1419,7 +1483,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   const rs: RingScene = {
     renderer, scene, camera, pipeline, tiles: 0, trees: () => trees.count(), shadows: sunShadows,
-    surfaces, wells:vill.wells, lamps:vill.lampsByRoom, residents, canopyAt:fSampler, bellcaps: bellcaps.list, boats, fauna, uSunE, villages, places: world.places, masonry,
+    surfaces, looms:vill.looms,wells:vill.wells, lamps:vill.lampsByRoom, residents, canopyAt:fSampler, bellcaps: bellcaps.list, boats, fauna, uSunE, villages, places: world.places, masonry,
     groundAt,
     update(phi, time) {
       const L = sunDir(phi);
@@ -1442,12 +1506,18 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         const angle=v.s/R,elevation=-L[0]*Math.sin(angle)+L[1]*Math.cos(angle);
         return 1-sunLit(stripToWorld(v.s,v.h+1.6,v.z),L)*THREE.MathUtils.smoothstep(elevation,-.04,.12);
       });
-      residents.update(dt,sCam,night,camW.z,masonry.bridge,time,localNight);fauna.update(dt,sCam,camW.z);lastT=time;
+      residents.update(dt,sCam,night,camW.z,masonry.bridge,time,localNight);
+      for(const worker of residents.people){
+        if(worker.draw){vill.wells[worker.v.index].draw();worker.draw=false;}
+        if(worker.task==='weave'&&worker.house&&!worker.wave&&worker.pause>.67&&worker.pace<.05&&Math.sin(worker.phase*2.74)>.58)
+          vill.looms.get(worker.house)?.pass();
+      }
+      fauna.update(dt,sCam,camW.z);lastT=time;
       const agl=R-Math.hypot(camW.x,camW.y)-sampleField(world.height,sCam,camW.z);
       uGrassFade.value=1-THREE.MathUtils.smoothstep(agl,60,160);
       for(const g of grassMeshes)g.visible=uGrassFade.value>.001;
       flowerMesh.visible=grassMesh.visible;
-      reedMesh.visible=grassMesh.visible&&regionAt(sCam).basins>.09&&Math.abs(sampleField(shore.dist,sCam,camW.z))<44;
+      reedMesh.visible=grassMesh.visible&&(regionAt(sCam).basins>.09||waterMeadow(sCam,camW.z)>.04)&&Math.abs(sampleField(shore.dist,sCam,camW.z))<44;
       uInvProj.value.copy(camera.projectionMatrixInverse); uCamWorld.value.copy(camera.matrixWorld); uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
       {
         const thc = Math.atan2(camW.x, -camW.y), sc2 = ((thc * R) % CIRC + CIRC) % CIRC, hc = R - Math.hypot(camW.x, camW.y);

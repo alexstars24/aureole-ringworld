@@ -11,6 +11,7 @@ import { CIRC, HW, DX, R } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { regionAt } from '../ring/regions.ts';
 import { offset } from '../ring/country.ts';
+import { createShoals } from './shoals.ts';
 import { grazing } from '../ring/grazing.ts';
 import { mulberry } from '../ring/noise.ts';
 
@@ -95,6 +96,7 @@ function driftwingGeometry() {
 const MAXW = 400;
 
 export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: number, z: number) => number, groundAt: (s: number, z: number) => number, allow: (s: number, z: number) => boolean, C: FaunaCtx) {
+  const shoals=createShoals(scene,world,C);
   // ---------------- woolbacks ----------------
   // Individual locks of wool are subpixel in a distant herd; keep the gait and whole-body silhouette.
   const tiers = [false,true].map(coarse => {
@@ -151,12 +153,12 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
   }
   // herd grounds: stable patches across all eight regions, with locally validated members
   type Beast = { s: number; z: number; hd: number; tx: number; tz: number; walk: number; phase: number; graze: number; t: number; coat: number; size: number };
-  type Herd = { s: number; z: number; beasts: Beast[]; elapsed:number };
+  type Herd = { s: number; z: number; beasts: Beast[]; elapsed:number; random:()=>number };
   const { grounds, safe: okAt } = grazing(world, forest, allow);
   const H = world.height, active = new Map<number, Herd>();
   // Keep each herd, including coats, young and current destinations. Stagger
   // remote grazing to avoid a ring-wide burst on any single frame.
-  const pastures:Herd[]=grounds.map(g=>({s:g.s,z:g.z,beasts:[],elapsed:-(g.seed%503)/1000}));
+  const pastures:Herd[]=grounds.map(g=>({s:g.s,z:g.z,beasts:[],random:mulberry(g.seed+713),elapsed:-(g.seed%503)/1000}));
   let wN = 0;
   // ---------------- driftwings ----------------
   // Three white colonies in the reed reaches. Each lifts by its own local
@@ -231,7 +233,7 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
   }
 
   return {
-    birds,
+    shoals,birds,
     grounds,
     /** where driftwing i is at time t (the same path as the shader): [s, z, h] */
     birdAt(i: number, t: number) {
@@ -244,6 +246,7 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
     visitor:null as null|{s:number;z:number;h:number},
     update(seconds: number, camS: number, camZ: number) {
       const frame=Math.max(0,Math.min(seconds,.1));
+      shoals.update(camS,camZ,C.uTime.value,this.visitor);
       wN=0;for(const tier of tiers)tier.count=0;
       for(const [k,hd] of pastures.entries()){
         const gd=grounds[k],distance=Math.hypot(offset(hd.s-camS),hd.z-camZ);
@@ -262,6 +265,13 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
           }
           hd.beasts=beasts;
         }
+        // Adults range out across the lighted pasture. At dusk the herd
+        // closes around its home ground. Young stay near an adult, even
+        // when the whole group has scattered in response to a visitor.
+        const L=C.uSun.value,theta=gd.s/R,rand=hd.random;
+        const night=L.y*Math.cos(theta)-L.x*Math.sin(theta)<.04;
+        const lead=hd.beasts.find(b=>b.size>.8);
+        const sweep=gd.seed%43+C.uTime.value*.024,range=night?0:9;
         for(const b of hd.beasts){
           b.t -= dt;
           const visitor=near?this.visitor:null;
@@ -272,13 +282,17 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
           if(flush&&b.walk!==2){b.walk=0;b.t=0;}
           if(b.t<=0){
             const rest=b.walk>0&&!flush;
-            b.walk=0;b.t=rest?1.4+Math.random()*3.4:.65;
+            b.walk=0;b.t=rest?(night?7:1.4)+rand()*(night?13:3.4):.65;
+            const adult=b.size<.75?lead:undefined;
+            const cs=adult?.s??hd.s+range*Math.cos(sweep);
+            const cz=adult?.z??hd.z+range*Math.sin(sweep);
             if(!rest)for(let j=0;j<8;j++){
-              const angle=flush?Math.atan2(b.z-visitor.z,offset(b.s-visitor.s))+(j%2?1:-1)*j*.26:Math.random()*6.283;
-              const radius=flush?8:3+Math.random()*13;
-              const x=(flush?b.s:hd.s)+Math.cos(angle)*radius,z=(flush?b.z:hd.z)+Math.sin(angle)*radius;
+              const angle=flush?Math.atan2(b.z-visitor.z,offset(b.s-visitor.s))+(j%2?1:-1)*j*.26:rand()*6.283;
+              const radius=flush?8:2.5+rand()*(adult?2.7:night?5:9);
+              const x=(flush?b.s:cs)+Math.cos(angle)*radius,z=(flush?b.z:cz)+Math.sin(angle)*radius;
+              if(hd.beasts.some(other=>other!==b&&Math.hypot(other.tx-x,other.tz-z)<2.1))continue;
               if(Math.hypot(x-b.s,z-b.z)<2||!okAt(x,z)||!okAt((x+b.s)*.5,(z+b.z)*.5))continue;
-              b.tx=x;b.tz=z;b.walk=flush?2:1;b.t=flush?3.6:4+4*Math.random();break;
+              b.tx=x;b.tz=z;b.walk=flush?2:1;b.t=flush?3.6:5+7*rand();break;
             }
           }
           let ds = b.tx - b.s; if (ds > CIRC / 2) ds -= CIRC; if (ds < -CIRC / 2) ds += CIRC;
@@ -289,9 +303,12 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
             b.hd += Math.max(-1, Math.min(1, turn)) * Math.min(1,dt*(b.walk===2?4.7:2.1));
             const v = (b.walk===2?3.25:.92) * b.size * Math.max(0, Math.cos(turn));
             const ns = b.s + Math.cos(b.hd) * v * dt, nz = b.z + Math.sin(b.hd) * v * dt;
-            if (okAt(ns, nz)) { b.s = ns; b.z = nz; } else { b.walk = 0; b.t = .45; }
+            const free=!visitor||Math.abs(visitor.h-groundAt(ns,nz))>3||
+              Math.hypot(offset(visitor.s-ns),visitor.z-nz)>1.53*b.size||
+              Math.hypot(offset(visitor.s-ns),visitor.z-nz)>Math.hypot(offset(visitor.s-b.s),visitor.z-b.z);
+            if (free&&okAt(ns, nz)) { b.s = ns; b.z = nz; } else { b.walk = 0; b.t = .45; }
             b.phase += v * dt * 5.5 / b.size;
-          } else if(b.walk){b.walk=0;b.t=1.5+2*Math.random();}
+          } else if(b.walk){b.walk=0;b.t=night?9+11*rand():1.5+2*rand();}
           b.graze += ((b.walk||flush ? 0 : .76+.24*Math.sin(C.uTime.value*2.1+b.phase)) - b.graze) * Math.min(1, dt * 1.5);
           if (!near||wN >= MAXW) continue;
           const dx = Math.abs(b.s-camS), dzCam = b.z-camZ;

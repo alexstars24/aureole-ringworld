@@ -81,7 +81,7 @@ export function advanceFlight(st:Body,dt:number,input:Input,surface:Surface,worl
           else {s=st.s;z=st.z;break;}
         }
       }
-      if(world.collide)[s,z]=world.collide(s,z,.35,h);
+      if(world.collide)[s,z]=world.collide(s,z,.35,h,st.s,st.z);
       h=Math.max(h,surface(s,z),world.ground(s,z,h));
     }
     if(h>desired+.001&&drift.h<0)drift.h=0;

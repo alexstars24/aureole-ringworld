@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Astra · Cut new shores, lake paths and salt pans, open tower rooms, differentiate workshops and schedule shared errands around the eight settlements.
+
 - 2026-12-15 · Astra · Reshape both valleys, document their history, sharpen the sky, fly as the traveller and interact with working wells, lamps and residents.
 
 - 2026-12-15 · Astra · Remove speckled dusk haze on water and sky by integrating the rim shadow.

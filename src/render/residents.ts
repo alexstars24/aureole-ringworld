@@ -1,3 +1,4 @@
+import { streetPlanner, itinerary, type Trip } from '../ring/errands.ts';
 import { quarters } from '../ring/quarters.ts';
 import { blockResident } from './block-residents.ts';
 import { footways, clearFootway } from '../ring/footways.ts';
@@ -12,15 +13,57 @@ import { threads } from './surfaces.ts';
 import { ambient, lampLight } from './light.ts';
 import { CIRC } from '../ring/const.ts';
 import { localToStrip,type House,type Village } from '../ring/villages.ts';
-import {roomFloor,roomLocal,pushRoom} from '../ring/rooms.ts';
+import {craftAt,roomFloor,roomLocal,pushRoom,type Craft} from '../ring/rooms.ts';
 import type {Masonry} from '../ring/masonry.ts';
 import { mulberry } from '../ring/noise.ts';
 
 interface Walker {
-  wave:number; onStreet:boolean; height:number;
+  reserved?:Trip['station'];
+  draw:boolean;wave:number; onStreet:boolean; height:number;
+  task:'travel'|'porch'|'water'|'tally'|'sort'|'rest'|'market'|'forge'|Craft; rounds:number;
+  trip?:Trip; homeLife?:{porch:Trip;bed?:Trip;trips:Trip[];index:number};
   house?:House; v: Village; path: [number, number][]; cum: number[]; a: number; b: number; t: number; dir: number;
   speed: number; pause: number; idle: boolean; s: number; z: number; f: number; phase: number; home: number; seed: number;
   post: 'host'|'span'|'miller'|'road'|'smith'|'buyer'; dodge:number; pace:number; crossed:boolean; robe: number; slotIdx: number; scale: number;
+}
+
+// A busy workshop keeps its goods until another trip instead of sending
+// two people to stand at the same mark. Release as soon as the return
+// walker clears the apron, even if that walker is well outside the view.
+function takeRoute(w:Walker,trip:Trip){
+  if(trip.station?.occupied)trip=w.homeLife!.porch;
+  if(trip.station){
+    trip.station.occupied=true;
+    w.reserved=trip.station;
+  }
+  w.trip=trip;w.path=trip.path;w.cum=trip.cum;w.b=trip.cum.at(-1)!;w.t=0;
+}
+
+// Change routes only at their common first point, the artisan's bench.
+// Darkening skies send the next departure to the cot, never a teleport.
+function homeStop(w:Walker,dark:number,rhythm:number){
+  const life=w.homeLife!,q=w.house!,cottage=q.room!.fit!.trade==='cottage';
+  if(w.dir<0){
+    w.task=w.trip!.stop;w.draw=w.task==='water';
+    w.pause=w.task==='rest'?2:w.task==='water'?4+rhythm*2:w.task==='market'?7+rhythm*4:3+rhythm*4;
+    return;
+  }
+  if(w.reserved){w.reserved.occupied=false;w.reserved=undefined;}
+  let next=life.porch;
+  if(dark>.58){
+    next=life.bed??life.porch;
+    w.task=life.bed?'travel':'rest';w.pause=.5;
+  }else{
+    if(life.trips.length&&life.index%3!==2){
+      const i=(life.index-Math.floor(life.index/3))%life.trips.length;
+      const wanted=life.trips[i];
+      next=wanted.station?.occupied?life.trips.find(t=>!t.station?.occupied)??life.porch:wanted;
+    }
+    life.index++;
+    w.task=cottage?craftAt(q):'sort';
+    w.pause=10+rhythm*19+w.seed*9;
+  }
+  takeRoute(w,next);
 }
 
 type Ctx = { cloth: THREE.DataTexture; bend: any; frame: any; shadowFn: any; uSun: any; uSunE: any; layer: number };
@@ -30,8 +73,9 @@ function material(C: Ctx) {
   const pi = attribute('pi', 'vec4'), pj = attribute('pj', 'vec4');   // pi: s, z, h, heading | pj: phase, moving, seed, scale
   const p = positionGeometry, n = normalGeometry, limb = attribute('limb', 'float'), slot = attribute('slot', 'float');
   const isLeg = limb.greaterThan(0.5).and(limb.lessThan(2.5)), isArm = limb.greaterThan(2.5);
-  const greeting=pj.y.greaterThan(1.5);
-  const work=pj.y.lessThan(0),mv=select(greeting,float(0),max(float(0),pj.y));
+  const greeting=pj.y.greaterThan(1.5),carry=pj.w.lessThan(0),scale=abs(pj.w);
+  // A seated-height bench stroke uses both arms; a smith strikes with one.
+  const bench=pj.y.lessThan(-2.5),work=pj.y.lessThan(0),mv=select(greeting,float(0),max(float(0),pj.y));
   const wave=select(greeting,sin(pj.y.sub(2).mul(Math.PI)),float(0));
   // gait: each leg swings from the hip and bends at the knee while it swings forward; arms
   // swing against the legs with a soft elbow
@@ -44,8 +88,10 @@ function material(C: Ctx) {
   const hipA=sweep.mul(mv).sub(kneeA.mul(.57));
   const striking=limb.equal(4);
   const hello=select(striking,wave,float(0));
-  const shA = select(work,select(striking,pj.y.add(.73),float(-.71)),sin(lp.add(Math.PI)).mul(0.37).mul(mv).add(sin(lp.mul(.58)).mul(.035))).sub(hello.mul(1.37));
-  const elA=select(work,select(striking,float(-.87),float(-.58)),float(-.26).sub(max(float(0),sin(lp.add(Math.PI))).mul(.29).mul(mv))).sub(hello.mul(sin(pj.y.mul(17)).mul(.23).add(.89)));
+  const stroke=pj.y.add(4);
+  const reach=select(striking,stroke,stroke.mul(-.53));
+  const shA = select(carry,float(-.42),select(bench,reach.mul(.31).sub(.546),select(work,select(striking,pj.y.add(.73),float(-.71)),sin(lp.add(Math.PI)).mul(0.37).mul(mv).add(sin(lp.mul(.58)).mul(.035))))).sub(hello.mul(1.37));
+  const elA=select(carry,float(-.84),select(bench,reach.mul(-.17).sub(.57),select(work,select(striking,float(-.87),float(-.58)),float(-.26).sub(max(float(0),sin(lp.add(Math.PI))).mul(.29).mul(mv))))).sub(hello.mul(sin(pj.y.mul(17)).mul(.23).add(.89)));
   const rot = (y: any, z: any, pivot: any, a: any) => { const c = cos(a), s = sin(a), dy = y.sub(pivot); return [dy.mul(c).sub(z.mul(s)).add(pivot), dy.mul(s).add(z.mul(c))]; };
   // legs: knee first (below 0.47 m), then the hip; arms: elbow, then shoulder
   const hinged=attribute('hinge','float').greaterThan(.5);
@@ -66,7 +112,8 @@ function material(C: Ctx) {
   const breadth=select(face,hash(pj.z.mul(9)).mul(.16).add(.91),hash(pj.z.mul(47)).mul(.25).add(.91));
   const blink=smoothstep(.989,.999,sin(pj.x.mul(.61).add(pj.z.mul(31))));
   const lid=select(slot.equal(13),blink.mul(float(1.52).sub(y1)),float(0));
-  const X=p.x.mul(breadth).add(weight.mul(smoothstep(.18,.92,p.y))).mul(pj.w), Y=y1.add(bob).add(lid).mul(pj.w), Z=z1.add(fabric).add(nod).mul(pj.w);
+  const size=select(slot.equal(14).and(carry.not()),float(0),scale);
+  const X=p.x.mul(breadth).add(weight.mul(smoothstep(.18,.92,p.y))).mul(size), Y=y1.add(bob).add(lid).mul(size), Z=z1.add(fabric).add(nod).mul(size);
   const sf = sin(pi.w), cf = cos(pi.w);
   const sS = pi.x.add(X.mul(sf)).add(Z.mul(cf)), zS = pi.y.sub(X.mul(cf)).add(Z.mul(sf)), hS = pi.z.add(Y);
   m.positionNode = C.bend(sS, hS, zS);
@@ -106,13 +153,15 @@ function material(C: Ctx) {
   return m;
 }
 
-export function createResidents(scene: THREE.Scene, villages: Village[], groundAt: (s: number, z: number) => number, C: Ctx, masonry:Masonry, passable: (s: number, z: number) => boolean) {
+export function createResidents(scene: THREE.Scene, villages: Village[], groundAt: (s: number, z: number) => number, C: Ctx, masonry:Masonry, passable: (s: number, z: number, radius?:number) => boolean) {
   const r = mulberry(4242), people: Walker[] = [];
   const counts = [0, 0];
   for (const v of villages) {
     const n = Math.min(32, Math.round(v.houses.length * .44 + quarters[v.index].length * .22) + 7)+(v.index===4?22:0);
     const lanes = footways(v, passable);
-    const shops=masonry.rooms.filter(h=>Math.abs(h.s-v.site.s)<460&&h.room!.fit!.trade!=='bridge');
+    const plan=streetPlanner(v,groundAt,passable);
+    const shops=masonry.rooms.filter(h=>Math.abs(h.s-v.site.s)<460&&!h.round&&
+      ['loft','terrace','malt','byre','truss','stone','warehouse'].includes(h.room!.fit!.trade));
     const homes=v.houses.filter(h=>h.room?.fit&&h.w>4.3&&h.d>3.9&&!h.round);
     let visitor=0;
     const robeShare = v.site.kind === 'marsh' || v.site.kind === 'lake' || v.site.kind === 'forest' ? 0.6 : 0.35;
@@ -131,13 +180,19 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
       }
       if(post==='miller')path=[[4499,-87],[4499,-55]];
       let house:House|undefined;
-      if(post==='road'&&k>4&&k%4===1){
-        const lots=visitor%2&&shops.length?shops:homes;
-        house=lots[Math.floor(visitor++/2)%lots.length];
+      if(post==='road'&&k>4&&k%3!==0){
+        const index=visitor++,shop=index%3===2&&shops.length;
+        const lot=shop?shops[Math.floor(index/3)]:homes[index-Math.floor(index/3)];
+        house=lot;
         if(house){
           const q=house,fit=q.room!.fit!;
-          const at=(z:number)=>localToStrip(q.s,q.z,q.heading,fit.doorX,z);
-          path=[at(-q.d/2+1.4),at(fit.front+fit.steps.length*.31+.26)];
+          const at=(x:number,z:number)=>localToStrip(q.s,q.z,q.heading,x,z);
+          const [l,r,,,back,front]=q.room!.furniture[1],dir=Math.sign(l+r);
+          const bench=dir>0?l-.36:r+.36,z=(back+front)/2;
+          // Approach from the aisle, not through the bed. In larger
+          // workshops stop at the packing shelf instead of crossing stock.
+          path=shop?[at(fit.doorX,-q.d/2+1.19)]:[at(bench,z),at(0,z)];
+          path.push(at(fit.doorX,fit.front-.54),at(fit.doorX,fit.front+fit.steps.length*.31+.47));
         }
       }
       const cum = [0]; for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
@@ -145,12 +200,28 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
       const a = r() * reach * .22, b = reach * (.79 + .21 * r());
       const ang = r() * Math.PI * 2, gr = 6 + 8 * r();
       const child = (post==='road'||post==='buyer') && r() < 0.12, robe = !child&&post!=='smith'&&post!=='miller'&&r() < robeShare ? 1 : 0;
-      people.push({ wave:0,onStreet:false,height:0,v, path, cum, post,dodge:0,pace:0,crossed:false, a:post==='span'?0:a, b:post==='span'?total:b, t:post==='span'?r()*total: a + (b - a) * r(), dir: r() < 0.5 ? 1 : -1, speed: child ? 1.5 + 0.4 * r() : 1.0 + 0.45 * r(), pause: 0, idle,
+      people.push({ task:'travel',draw:false,rounds:0,wave:0,onStreet:false,height:0,v, path, cum, post,dodge:0,pace:0,crossed:false, a:post==='span'?0:a, b:post==='span'?total:b, t:post==='span'?r()*total: a + (b - a) * r(), dir: r() < 0.5 ? 1 : -1, speed: child ? 1.5 + 0.4 * r() : 1.0 + 0.45 * r(), pause: 0, idle,
         s: v.site.s + (post==='smith'?market.worker:!k?5:Math.cos(ang) * gr), z: v.site.z + (post==='smith'||!k?market.z:Math.sin(ang) * gr), f: ang + Math.PI + (r() - 0.5), phase: r() * 6, home: !k?1:r(), seed: r(),
         robe, slotIdx: counts[robe]++, scale: post==='smith'?1:child ? 0.62 + 0.1 * r() : 0.93 + 0.13 * r() });
       const w=people.at(-1)!;
       if(post==='buyer'){w.a=0;w.b=total;w.speed*=.89;w.f=w.dir===1?0:Math.PI;}
-      if(house){w.house=house;w.a=0;w.b=total;w.speed*=.83;}
+      if(house){
+        w.house=house;w.idle=false;w.a=0;w.b=total;w.speed*=.91;
+        const porch=itinerary(path,'porch',house.heading),trips=plan(path,k);
+        let bed:Trip|undefined;
+        if(house.room!.fit!.trade==='cottage'){
+          const [l,r,,,back,front]=house.room!.furniture[0],z=(back+front)/2;
+          const end=l>0?l-.34:r+.34;
+          const at=(x:number)=>localToStrip(house!.s,house!.z,house!.heading,x,z);
+          bed=itinerary([path[0],path[1],at(0),at(end)],'rest',house.heading-Math.sign(end)*Math.PI/2);
+        }
+        w.homeLife={porch,trips,bed,index:k%6};w.trip=porch;
+        if(trips.length&&w.seed<.48){
+          takeRoute(w,trips[k%trips.length]);w.t=w.b*w.seed*1.88;
+        }
+        // An apprentice at a bench is always tall enough to reach it.
+        w.scale=.944+w.seed*.112;
+      }
       if(v.index===0&&k<5){w.a=0;w.b=total;w.t=total-3-k*18;w.dir=k%2?1:-1;}
       if(post==='road'&&idle){
         const x=w.s-v.site.s,d=w.z-v.site.z;
@@ -162,8 +233,7 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
       }
     }
   }
-  // A named resident at each house, plus two independent routes on the
-  // bridges. Their heights must come from the paving, not the river under it.
+  // Bridge footings must come from the paving, not the river under it.
   const mat = material(C);
   const meshes=[0,1,2,3,4,5,6,7,8].map(role=>{
     const robe=role===6?1:role>3?0:role%2,geo=blockResident(robe,role),N=people.length;
@@ -211,8 +281,13 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
         const browsing=w.post==='buyer',dark=localNight?.[w.v.index]??night;
         const shift=w.post==='smith'||browsing?dark<.57:!!w.house||w.home>dark*.75;
         if(w.wave>0)w.wave=Math.max(0,w.wave-dt);
+        if(w.reserved&&w.dir<0&&w.b-w.t>1.48){
+          w.reserved.occupied=false;w.reserved=undefined;
+        }
+        // Never remove someone in front of a visitor as the light changes.
+        const inView=Math.abs(w.s-camS)<48&&Math.abs(w.z-camZ)<48;
         if(shift)w.onStreet=true;
-        else if(!w.wave&&(w.idle||w.pause>0))w.onStreet=false;
+        else if(!inView&&!w.wave&&(w.idle||w.pause>0))w.onStreet=false;
         let moving = 0;
         if(w.post==='miller'&&open&&!w.crossed){
           // Finish the approach, then continue to the east store on foot.
@@ -222,6 +297,7 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
         if(w.post==='smith'){
           // Keep the mallet centred on the board during each three-hit pass.
           // Between passes the worker acknowledges a nearby visitor.
+          w.task='forge';
           const work=workday(time),front=v&&v.s<w.s&&close<4&&Math.abs(v.h-footHeight(w))<1.1;
           const glance=front?Math.max(-.38,Math.min(.38,Math.atan2(w.z-v.z,w.s-v.s))):0;
           w.f=Math.PI+glance*work.rest;
@@ -234,31 +310,46 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
           const across=v&&close<4?(v.s-px)*sz-(v.z-pz)*cx:0;
           const near=v&&ahead>-.85&&ahead<3.1&&Math.abs(footHeight(w)-v.h)<2;
           const gap=w.house?Math.min(w.house.room!.fit!.door-.24,.79):1.14;
-          const yieldTo=w.wave?w.dodge:near?(across>0?-gap:gap):w.house?.06:browsing?(w.t<w.b/2?-.92:.74):w.dir*.59;
+          const inside=w.house&&(w.t<w.cum[1]||w.trip?.stop==='rest');
+          const yieldTo=w.wave?w.dodge:inside?0:near?(across>0?-gap:gap):w.house?0:browsing?(w.t<w.b/2?-.92:.74):w.dir*.59;
           w.dodge+=Math.min(dt*2.9,Math.max(-dt*2.9,yieldTo-w.dodge));
           const wait=near&&ahead>0&&ahead<1.12&&Math.abs(across-w.dodge)<.59;
           if(w.pause>0)w.pause-=dt;
+          if(w.task==='rest'&&dark>.49)w.pause=Math.max(w.pause,1);
+          if(w.house&&w.dir>0&&w.t===0&&w.trip?.stop!=='rest'&&w.task!=='rest'&&dark>.58&&w.pause<=0)homeStop(w,dark,0);
           const braking=Math.min(1,Math.max(0,(w.dir>0?w.b-w.t:w.t-w.a)/.46));
           const pace=w.pause>0||wait?0:Math.sqrt(braking);
           w.pace+=(pace-w.pace)*(1-Math.exp(-dt*(pace<w.pace?17:8)));
           if(w.pause<=0){
+            w.task='travel';
             const step=w.dir*w.speed*dt*w.pace;
             w.t=Math.max(w.a,Math.min(w.b,w.t+step));
             if((w.dir>0?w.b-w.t:w.t-w.a)<.005){w.dir*=-1;
-              w.pause=browsing?3.8+3.1*Math.sin(w.phase)**2:.55+2.35*Math.random();}
+              w.rounds++;
+              const rhythm=Math.sin(w.rounds*2.17+w.seed*17)**2;
+              if(w.house)homeStop(w,dark,rhythm);
+              else if(browsing){w.task='market';w.pause=3.8+3.1*Math.sin(w.phase)**2;}
+              else w.pause=.83+rhythm*(w.post==='miller'?7.4:3.7);
+            }
           }
           moving=w.pace;
           w.phase+=dt*w.speed*moving*Math.PI*2/(1.3*w.scale);
           const [s,z,a]=at(w,w.t);
-          const target=w.wave&&v?Math.atan2(v.z-w.z,v.s-w.s):browsing?browsingAngle(w.dir,w.pause,w.phase):a+(w.dir<0?Math.PI:0);
+          const working=w.house&&w.pause>.38&&w.dir>0&&w.task!=='rest'&&w.task!=='travel';
+          const target=w.wave&&v?Math.atan2(v.z-w.z,v.s-w.s):browsing?browsingAngle(w.dir,w.pause,w.phase):
+            working?a+Math.PI:w.house&&w.pause>.38?w.trip!.face+Math.sin(w.phase*.52)*.17:a+(w.dir<0?Math.PI:0);
           const df=Math.atan2(Math.sin(target-w.f),Math.cos(target-w.f));
           w.f+=df*(1-Math.exp(-dt*6));
           w.s=s+Math.sin(a)*w.dodge;w.z=z-Math.cos(a)*w.dodge;
-          if(w.house&&Math.abs(w.s-camS)<450){
+          if((working||w.task==='water'||w.task==='tally'||w.task==='market'&&w.house)&&moving<.12&&!w.wave){
+            const speed=w.task==='water'?1.31:w.task==='weave'?2.74:w.task==='measure'?1.18:w.task==='turn'?.69:1.78;
+            moving=-4+Math.sin(w.phase*speed)*(.56+.34*Math.cos(w.phase*.67));
+          }
+          if(w.house){
             const q=w.house,[x,t]=roomLocal(q,w.s,w.z),[u,j]=pushRoom(q,x,t,.23,0,1.74);
             if(x!==u||t!==j)[w.s,w.z]=localToStrip(q.s,q.z,q.heading,u,j);
           }
-        } else if (Math.random() < dt * 0.05) w.f += (Math.random() - 0.5) * 1.5;
+        } else w.f+=Math.sin(w.phase*.43+w.seed*13)*dt*.215;
         if(w.idle||moving<.05)w.phase+=dt*2.2;
         if(v&&close<4&&close>.05&&Math.abs(v.h-w.height)<1.7&&w.idle&&w.post!=='smith'){
           const angle=Math.atan2(v.z-w.z,v.s-w.s)-w.f;
@@ -268,11 +359,15 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
         if(w.wave>0&&w.wave<1.48)moving=2+w.wave/1.48;
         let dw = Math.abs(w.s - camS); dw = Math.min(dw, CIRC - dw);
         const distance=Math.hypot(dw,w.z-camZ);if(distance>375)continue;
+        const artisan=w.house&&w.house.room!.fit!.trade==='cottage'?craftAt(w.house):null;
         const role=distance>46?2+w.robe:w.post==='smith'?4:w.post==='miller'?5:
+          artisan==='turn'?8:artisan==='weave'?6:artisan==='measure'?7:
           w.post==='host'?[6,1,8,7,7,1,8,0][w.v.index]:w.robe?(w.seed<.48?6:1):w.scale<.85?0:w.seed<.33?7:w.seed<.58?8:0;
         const M=meshes[role],pa=M.pa,pb=M.pb,o=n[role]++*4;
         pa[o]=w.s;pa[o+1]=w.z;pa[o+2]=w.height=footHeight(w);pa[o+3]=w.f;
-        pb[o] = w.phase; pb[o + 1] = moving; pb[o + 2] = w.seed; pb[o + 3] = w.scale;
+        pb[o] = w.phase; pb[o + 1] = moving; pb[o + 2] = w.seed; const stop=w.trip?.stop;
+        const carry=w.task==='travel'&&distance<=46&&!w.wave&&((stop==='market'||stop==='tally')?w.dir>0:stop==='water'&&w.dir<0);
+        pb[o + 3] = carry?-w.scale:w.scale;
       }
       meshes.forEach((M,k)=>{
         M.geo.instanceCount=n[k];

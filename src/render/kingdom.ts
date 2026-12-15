@@ -4,6 +4,7 @@ import { charterFront } from './charter-front.ts';
 import { wares } from './workshop.ts';
 import { Builder, nearKey, STONE, WALL, WOOD, GLOW, GLASS, ROOF } from './masonry-kit.ts';
 import { shop } from './household.ts';
+import { lanternRoom } from './lookouts.ts';
 import { CEILING } from '../ring/rooms.ts';
 import { fieldEdges } from './field-edges.ts';
 import { buildQuarters } from './quarters.ts';
@@ -132,7 +133,11 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    block(x,d,.068,.067,b+.58,b+.814,ink,WOOD);
  }
  function spire(x:number,d:number,r:number,start:number,height:number,roof=slate,spire=true){
-   const e=start+height,n=12;
+   // The short caps of ruined footings and the mill's pivot posts
+   // are solid. A standing tower has a lantern floor above its shaft.
+   const watch=r>=3&&height>=15;
+   let e=start+height;
+   const n=12;
    shaft(x,d,r,start,e,chalk,true,n);
    taper(x,d,r*1.17,r,start,start+height*.21,base,n);
    for(const [f,k] of [[.17,1.025],[.67,1.04],[.9,1.09],[.99,1.15]])shaft(x,d,r*k,start+height*f-.19*r,start+height*f,trim);
@@ -156,8 +161,23 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      }
      shaft(x,d,1.098*r,e-r*.62,e-r*.52,base);
    }
+   if(watch){
+     let face=x<0?Math.PI:0;
+     if(s===1500&&Math.abs(x)>100||s===12800&&Math.abs(x+76)<1)face=Math.sign(d+(s===1500?142:0))*Math.PI/2;
+     lanternRoom(B,body,s+x,z+d,r,e+.14,face);
+     B.at(s,z,Math.PI/2);
+     e+=CEILING+.32;
+   }
    if(spire){
-     taper(x,d,r*1.20,r*.89,e-.1*r,e+.32*r,roof);
+     // Tapered contact follows the roof rather than an invisible shaft
+     // running all the way to the finial.
+     for(let i=0;i<12;i++){
+       const radius=r*(1.09-i*.089);
+       body.add(s+x,z+d,2*radius,2*radius,e+i*r*.21,e+(i+1)*r*.21,true);
+     }
+     // The stone cornice belongs above the lintel even on a wide cap.
+     const soffit=(drop:number)=>e-(watch?Math.min(.82,r*drop):r*drop);
+     taper(x,d,r*1.20,r*.89,soffit(.1),e+.32*r,roof);
      taper(x,d,r*.89,r*.53,e+.32*r,e+1.25*r,roof);
      taper(x,d,r*.55,.056*r,e+1.22*r,e+2.48*r,roof);
      for(const [h,rr] of [[.32,.92],[1.22,.56],[2.18,.184]])taper(x,d,r*rr,r*(rr-.034),e+r*h,e+r*(h+.087),h>1.4?gold:base);
@@ -167,8 +187,8 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
        const pt=(q:number,h:number,f:number)=>[x+r*(f*u-q*v),e+r*h,d+r*(f*v+q*u)];
        B.quad([pt(.012,.32,.914),pt(-.012,.32,.914),pt(-.006,2.38,.102),pt(.006,2.38,.102)],[[0,0],[1,0],[1,1],[0,1]],[u*.93,.36,v*.93],[.154,.235,.232],WOOD);
        const xx=x+u*r*1.082,zz=d+v*r*1.082;
-       block(xx,zz,r*.172,r*.19,e-r*.49,e-r*.08,base);
-       block(xx,zz,r*.202,r*.214,e-r*.18,e-r*.073,trim);
+       block(xx,zz,r*.172,r*.19,soffit(.49),soffit(.08),base);
+       block(xx,zz,r*.202,r*.214,soffit(.18),soffit(.073),trim);
      }
      shaft(x,d,.105*r,e+2.39*r,e+2.58*r,gold);banner(x,d,e+2.54*r,Math.max(2.2,r*1.37));
    }else{
@@ -490,8 +510,8 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
        block(side*11,a,14,24,143,266,base,stone,true);
        block(side*11,a,15,15,161,168,trim);
        block(side*15.6,a,6.6,6.7,148,244,chalk,stone,true);
-       if(end===211)spire(side*19.7,a-sign*8.1,3.31,234,45,slate,false);
-       else spire(side*16.2,a,4.7,234,45,slate,false);
+       if(end===211)spire(side*20,a-sign*11.8,3.31,234,45,slate,false);
+       else spire(side*20.63,a,4.7,234,54,slate,false);
      }
      for(let i=0;i<16;i++){
        const a=sign*(57.5+10.45*i),y=265;
@@ -523,8 +543,10 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    for(let k=0;k<4;k++)block(x-11.55,d,1.1,4.73,y-16*k-3,y-16*k-2,trim);
  }
  hall(23,0,21,45,271.8,321,chalk,jade);hall(-24,0,22,40,271.8,311);
- spire(24,3,11,301,68,jade);spire(-25,9,9,304,39);spire(-30,-17,7.2,287,43,jade);
- for(const dir of [-1,1])for(let i=0;i<3;i++)spire(dir*43,(i-1)*19,6.7,245,46+rand()*20,i%2?jade:slate);
+ spire(24,3,11,301,68,jade);spire(-25,9,9,304,39);spire(-26,-20,7.2,287,43,jade);
+ // West turrets meet the ridge of the council roof. Clear the entire
+ // gable before opening their walks; the eastern ones flank a lower court.
+ for(const dir of [-1,1])for(let i=0;i<3;i++)spire(dir*43,(i-1)*19,6.7,245,(dir<0?96:46)+rand()*20,i%2?jade:slate);
  for(let k=0;k<5;k++)block(0,(k-2)*18,17,18,271.55,272.13,trim,stone,true,true);
  // The west front is an inhabited descent from the charter hall to the
  // receiving quay. Each screen is set back, so that the roofs of the one
@@ -735,7 +757,9 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      }
    }
    const roof=h+23;
-   shaft(x,d,11.68,h+.49,roof,chalk,true,24);
+   lanternRoom(B,body,s+x,z+d,11.68,h+.67,Math.PI/20,true);
+   B.at(s,z,Math.PI/2);
+   shaft(x,d,11.68,h+.67+CEILING,roof,chalk,true,24);
    for(let j=0;j<20;j++){
      const a=j*Math.PI/10,u=x+13.51*Math.cos(a),v=d+13.51*Math.sin(a);
      shaft(u,v,.51,h+.49,roof-2.43,trim,true,8);

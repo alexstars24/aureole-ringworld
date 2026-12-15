@@ -1,0 +1,107 @@
+// Street sections, all measurements in the outward-facing frame of the door.
+// The brackets on the houses hang from the wall. The much deeper arcades
+// under the water offices actually stand on the street.
+import { Builder, JOINERY, WOOD, STONE, WALL, CLOTH, nearKey } from './masonry-kit.ts';
+import type { Masonry } from '../ring/masonry.ts';
+import type { House } from '../ring/villages.ts';
+import { craftAt } from '../ring/rooms.ts';
+
+const oak=[.163,.086,.043],cream=[.62,.524,.37],lime=[.56,.492,.375],slate=[.238,.22,.186];
+const stone=WALL+8;
+const sides=[-1,1];
+
+export function shade(B:Builder,q:House,colour:number[]){
+  const {seed,w,floor:y}=q,{trade,front:t,door}=q.room!.fit!;
+  const area=Math.floor(q.s/3000),a=w*.5,lot=seed*179%1;
+  const stall=trade==='terrace'||trade==='loft';
+  const wool=trade==='cottage'&&craftAt(q)==='weave';
+  if(!stall&&trade!=='cottage'||q.round||a<1.96)return;
+  const timber=wool||area===2||area===3;
+  if(!timber&&lot>(area===0||stall?.81:.34))return;
+  B.at(q.s,q.z,q.heading,-1000-48*Math.floor(q.s/75)-Math.floor((q.z+1200)/75));
+  const reach=stall?1.66:timber?1.15:1.02+lot*.42;
+  const width=timber?a-.07:Math.min(a-.09,door+.64+lot*2.48);
+  const h=y+2.76,F=t+reach;
+  const arm=width-.17;
+  // A pair of triangular knees, face board and an unbroken fascia.
+  for(const k of sides){
+    const x=k*arm;
+    B.box(x-.062,x+.062,h-.11,h+.021,t,F+.03,oak,JOINERY,true);
+    B.box(x-.063,x+.063,h-.559,h+.081,t,t+.134,oak,JOINERY,true);
+    for(const j of sides){
+      const X=x+j*.042;
+      B.quad([[X,h-.56,t+.09],[X,h-.116,F-.13],[X,h-.087,F-.32],[X,h-.44,t+.09]],
+        [[0,0],[reach,0],[reach,.12],[0,.12]],[j,0,0],oak,JOINERY);
+    }
+  }
+  B.box(-width,width,h-.089,h+.025,F-.08,F+.031,oak,JOINERY,true);
+  const bays=timber?Math.ceil(width*6):2*Math.floor(width*2.6)+1;
+  for(let i=0;i<bays;i++){
+    const l=width*(2*i/bays-1),r=width*(2*(i+1)/bays-1);
+    const tint=timber?oak.map(x=>x*(1.3+.27*Math.sin(i*7))):i%2?cream:colour;
+    const H=h+.018+(timber?.014*Math.sin(i*7):0),depth=reach+.075;
+    const sag=timber?0:.114;
+    const point=(x:number,f:number)=>[x,H+.417*(1-f)-sag*Math.sin(f*Math.PI),t+depth*f];
+    for(let j=0;j<(timber?1:3);j++){
+      const start=timber?0:j/3,end=timber?1:(j+1)/3;
+      B.quad([point(l,start),point(l,end),point(r,end),point(r,start)],
+        [[0,0],[0,depth],[r-l,depth],[r-l,0]],[0,.94,.34],tint,timber?JOINERY:CLOTH);
+    }
+    const hem=timber?.075:.155+Math.sin(i*2.76)*.028;
+    B.quad([point(l,1),point(r,1),[r,H-hem,t+depth],[l,H-hem,t+depth]],
+      [[0,0],[r-l,0],[r-l,hem],[0,hem]],[0,0,1],tint,timber?JOINERY:CLOTH);
+  }
+  B.at(q.s,q.z,q.heading);
+  if(!wool||width<door+1)return;
+  // Cloth outside a dyer's shop: pleats hang over a second rail at
+  // the blind corner; the open door and the aisle stay in use.
+  B.at(q.s,q.z,q.heading,nearKey(q.s,q.z));
+  const cloth=Math.min(.92,width-door-.39);
+  B.box(-width,-width+cloth+.21,h-.25,h-.199,F-.079,F-.018,oak,WOOD);
+  for(let j=0;j<12;j++){
+    const p=(i:number,d:number)=>[-width+.11+cloth*i/12,h-.19-d,F-.012+Math.sin(i*1.73)*.038];
+    const len=1.37+.21*lot;
+    B.quad([p(j,0),p(j,len),p(j+1,len),p(j+1,0)],[[0,0],[0,len],[.08,len],[.08,0]],
+      [.5*Math.cos(j*1.73),0,.87],colour,CLOTH,len);
+  }
+  B.at(q.s,q.z,q.heading);
+}
+
+export function arcade(B:Builder,body:Masonry,q:House){
+  const {s,z,w,d,floor:y,heading,seed}=q;
+  const b=d*.5,A=w*.5-.38,span=A*2/3,depth=1.82,outer=b+depth;
+  const foot=y-1.35,cap=y+3.93,spring=y+2.38,top=cap+.26;
+  const pier=seed<.5?.214:.251;
+  B.at(s,z,heading);
+  const solid=(x:number,t:number,width:number,length:number,lo:number,hi:number)=>
+    body.add(s+x*Math.sin(heading),z+t*Math.sin(heading),width,length,lo,hi);
+  B.box(-A-.38,A+.38,cap,top,b,outer+.39,slate,STONE,true);
+  solid(0,b+depth*.5,w,depth+.77,cap,top);
+  for(let i=0;i<=3;i++){
+    const x=-A+i*span;
+    B.cyl(x,outer,pier,foot,spring,10,lime,stone);
+    solid(x,outer,.56,.56,foot,spring);
+    for(const [lo,hi,size] of [[foot,y+.31,.32],[y+.31,y+.413,.29],[spring-.18,spring-.095,.267],[spring-.095,spring+.05,.34]]){
+      B.box(x-size,x+size,lo,hi,outer-size,outer+size,slate,stone,true);
+    }
+    B.box(x-.138,x+.138,spring+.9,cap,b,outer,slate,stone,true);
+  }
+  for(let i=0;i<3;i++){
+    const middle=-A+(i+.5)*span,steps=13;
+    for(let j=0;j<steps;j++){
+      const p=(k:number,f:number,high=false)=>{
+        const a=Math.PI*k/steps;
+        return [middle-.5*span*Math.cos(a),high?cap:spring+1.18*Math.sin(a),outer+f];
+      };
+      const col=j%3===0?[.485,.418,.307]:lime;
+      const uv=[[0,0],[.46,0],[.46,1],[0,1]];
+      for(const k of sides){
+        const f=k*.216;
+        B.quad([p(j,f),p(j+1,f),p(j+1,f,true),p(j,f,true)],uv,[0,0,k],col,stone);
+      }
+      const a=Math.PI*(j+.5)/steps;
+      B.quad([p(j,-.216),p(j,.216),p(j+1,.216),p(j+1,-.216)],uv,[Math.cos(a),-Math.sin(a),0],slate,stone);
+    }
+  }
+  B.at(s,z,Math.PI/2);
+}

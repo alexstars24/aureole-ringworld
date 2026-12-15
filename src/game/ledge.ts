@@ -14,7 +14,7 @@ export function findLedge(w:World,from:Start,swim:boolean,forward:number,across:
     const {s,z}=sample(d);
     if(Math.abs(z)>w.halfWidth-2)return false;
     if(!w.collide)return true;
-    const [x,y]=w.collide(s,z,.35,h);
+    const [x,y]=w.collide(s,z,.35,h,from.s,from.z);
     return Math.abs(x-s)+Math.abs(y-z)<.001;
   };
   // Never pull up through a deck from directly underneath it.

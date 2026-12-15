@@ -56,17 +56,23 @@ The low lake opens into a broad reach. On one shore, old waterlines have cut lon
 
 The families moved from Linden settled in groups. A neighbour who had shared an oven in the old town was more useful than a clean break with the past. This is why some terrace names describe a spring, a slope or a vanished square rather than anything in the harbour. The people who caulk boats keep a second set of measures: a hull must fit the waters upriver, not just the water it is launched in.
 
+Two lanes leave the harbour in the same direction. The cart road runs along the upper bench. Below it, walkers use the grain of the shore, crossing each cove at the narrowest bit of shingle. From the water, the unbroken pale stripe looks wide enough for a team. It is a succession of shelves at different heights. The two lowest bands date from before the last raising of the lake outlet.
+
 ### The Cornlands · Barleyford
 
 The broad plain has low natural banks, two flights of river terraces and an old bend cut off from the main channel. The two tips of the bend point back to the river. The soft ground between them is left open when a drier strip has already been ploughed. Long holdings share a turning strip at the end of a group of furrows; they change direction together where the grade changes.
 
 The wheel turns beside a lifting crossing. The mill and the grain stores stand on opposite banks. High barges once required the whole opening; the smaller boats can pass under a lowered leaf. Mill rent is reckoned in days of turning. The obligation of a baker to supply bread does not stop with the wheel. A kitchen's account of a poor release is consequently quite different from the leaseholder's.
 
+The ditch on the landward side of the mill road gave up its earth to make the road. Cutting it deeper raised the road again but drowned the ends of several holdings. A strip that still touches the water owes the mill a day of bank work. A strip cut off by the new ditch owes none. At a bend in the levee the cut ends of three or four strips can be seen in a row.
+
 ### Cedar Vale · Cedarholt
 
 The forest occupies long, rounded mounds. Moisture collects in the saddles and the lower ends of neighbouring stands run together. From the road a clearing can seem to end against a wall of trees. From above it continues between two ridges.
 
 The oldest work of the bridgewrights here is a planting plan. Beams of one span must mature together. Each cutting party sets aside timber for a crossing it will never see. A change in the court's preferred span could make three generations of planting unsuitable, which is why a forest mark appears beside the masons' marks on a new specification. The houses use short members and replaceable joints; the long straight grain goes down the road.
+
+At **Thread Lake**, a long drift of gravel barely clears the water. Stems caught along its crest point both ways: wind drives water over the bar from either side. The island trees were spared the ordinary cutting round. Carpenters wanted a stand of undisturbed wood against which to judge the growth of their planted hills.
 
 ### The High Downs · Highfold
 
@@ -80,17 +86,23 @@ The river splits around a stone spur below the dam. At water level the city is m
 
 Behind the dry bank the red cap rock breaks into isolated tables. Sand gathers beyond them in long ridges with a short slip face. A western wall can weather to bare red stone while sand lies against the sheltered door on the other side. The reservoir above the gorge is called Needlewater. The high end of Linden's street remains dry; its well and lower foundations lie under the water.
 
+Two hollows known together as **The Split** run side by side through the sandstone. A short crosscut joins them. Wool from the downs arrives dusty even when it has come through the shaded arm. It is weighed twice, once in the upper street on arrival and again after washing. The old yard table has a dark strip let into the stone. A measure of cloth can be checked against its cuts without taking it down into the wet court.
+
 ### The Seven Falls · Seven Wells
 
 On the other descent, a line of limestone shelves breaks the ground behind the headrace. Water crosses a sharp lip into the lower pool. The dry passage behind the falling sheets and the cut paths at either end let the keepers get from one bank to the other during a release. The springs, the well house and the falls are different things. The keepers measure at sheltered water, where falling spray cannot move a float.
 
 A copy of a measure is made before the messenger leaves. The house keeps folded paper over the warm rooms, and the drying boards face the courts rather than the wet arcade. The records include ordinary meals, repairs and wages because those are the costs of keeping a measurement independent.
 
+Above the road, seepage from an old limestone bed ends in three pans called **The Winnows**. They have no river outlet. The shallow western floor dries first, leaving a pale skin that breaks under a heel. Two deeper pools hold brine. A narrow ochre back curves between them. Salt cutters cross there carrying light baskets in both hands. An old salt lease gives the cutters the crust but expressly leaves the clay to the potters. Digging through a pan could lose the next season’s water.
+
 ### The Long Lakes · Stonequay
 
 One bank bears the broken high edge called the Red Selvage. The other shelves slowly into long tongues of gravel. A load cut high above the lake can travel by gravity for most of the way to the water. Bringing an empty cradle back up the haulway is much cheaper than taking a dressed block over the pass.
 
 Stonequay sets aside its first sound blocks for the wet footings of the crossing. The smaller pieces become paving, coping and weights. A colour change across a kitchen floor can date a supply of offcuts more accurately than a family account. The old tall barges are drawn up here; the present trade goes in smaller loads.
+
+The flooded workings called **Sawwater** still show how stone was taken. Thin uncut ribs divide the flooded cuts, with enough room along a rib for two people carrying one block on poles. From above, several look continuous. At water level a notch at the end of each row lets water pass from one cut into the next. Local children learn which crossings require swimming before they learn the old quarry names.
 
 ### The Reed Isles · Reedwick
 
@@ -101,6 +113,8 @@ Cutting rights follow a channel rather than a fixed parcel. A newly divided isla
 ## Life in the turning light
 
 Lamp-reeds hold a faint amber colour in the seed heads after dark. Their roots need drowned soil and their stalks must reach the air. They do poorly in the deep channels, even where both banks appear bright. Bellcaps make their own shade beneath the trees. Woolbacks move in small groups between dry footing and soft grazing. The six legs let a heavy animal shift its weight without taking its whole body off the ground.
+
+Little silver fish gather over the deep, cooler seams in the freshwater beds. A shoal breaks downwards at a swimmer’s shadow, then folds back along the same feeding line. On the salt road people use the absence of these fish to distinguish the shallows from a freshwater spring.
 
 Boatmen say the white birds have followed a single morning since the first harbour opened. There are several colonies. Each lifts as the light reaches its own ledge, while a second flock is still settling on the other side of the world. It is possible to see the morning pass from one to the next in the sky.
 

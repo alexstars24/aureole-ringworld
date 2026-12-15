@@ -33,6 +33,7 @@ export function forestMap(world: WorldData) {
     const vale=ss(5480,6830,s)*ss(9210,8210,s);
     d=Math.max(d,vale*ss(-.16,.26,stands)*ss(.48,.16,slope)*ss(284,220,h)*.74);
     d*=1-.98*pasture;
+    if(s>80&&s<2820)d*=ss(9,21,h);
     if (R.index === 7) d *= 0.25;
     f[y * FX + x] = Math.round(Math.min(1, d) * 255);
   }

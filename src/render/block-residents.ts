@@ -43,6 +43,15 @@ export function blockResident(robe:number,role:number){
   if(role===5||role===7){
     panel(11,0,1.04,-.176,.397,.705,.058);panel(7,-.138,1.34,.161,.049,.05,.033);
   }
+  if(role===6||role===7||role===8){
+    // The same dyes recur in the belt purse, cuffs and a folded tool slip.
+    const x=role===7?-.135:.13;
+    panel(4,x,.902,.159,.108,.135,.059);
+    panel(5,x,.931,.195,.119,.047,.024);
+    panel(7,x,.92,.211,.027,.027,.012);
+    if(role===8)panel(9,-.053,1.084,.176,.082,.059,.014);
+    if(role===6)for(const k of [-1,1])panel(11,.237*k,.932,0,.14,.028,.14,k<0?3:4);
+  }
   if(role===4){
     panel(4,.236,.716,.04,.033,.32,.034,4);panel(5,.236,.585,.04,.097,.09,.16,4);
   }
@@ -65,6 +74,13 @@ export function blockResident(robe:number,role:number){
     panel(3,0,1.568,-.196,.191,.16,.117);panel(7,0,1.566,-.223,.196,.028,.069);
   }
   if(role>=7){panel(3,0,1.426,.122,.307,.096,.094);panel(3,0,1.369,.144,.226,.037,.067);}
+  // A tied load sits between the two hands. Collapse the load alone on
+  // empty trips without swapping the person's body or clothes.
+  if(role!==2&&role!==3){
+    panel(14,0,1.01,.365,.408,.223,.282,0,0xa2774d);
+    panel(14,0,1.119,.365,.423,.036,.292,0,0xc69967);
+    for(const k of [-1,1])panel(14,.142*k,1.02,.365,.028,.254,.298,0,0x594027);
+  }
   cube.dispose();
   const g=new T.InstancedBufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3));

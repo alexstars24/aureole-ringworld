@@ -94,7 +94,8 @@ function relief(w:WorldData){
    const pool=wet[i];
    const shore=pool&&(!wet[i-1]||!wet[i-NX]);
    const dry=rainShadow((x*2+1.5)*DX,(y*2+1.5)*DX-HW);
-   const rgb=pool?[45,101,105]:[217-green*74-dry*9,195-green*26-dry*54,144-green*17-dry*57];
+   const salt=y*2*DX<HW-500&&dry>.64&&h<282;
+   const rgb=pool?[45,101,105]:salt?[242,226,194]:[217-green*74-dry*9,195-green*26-dry*54,144-green*17-dry*57];
    const k=pool?((shore?1.8:1.29)-Math.min(.43,(water[i]-h)*.021)):(1+shade*.61)*contour;
    for(let n=0;n<3;n++)im.data[j+n]=rgb[n]*k+(Math.sin(i*1.781)*3.5);im.data[j+3]=255;
  }

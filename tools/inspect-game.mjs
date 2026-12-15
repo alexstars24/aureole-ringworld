@@ -32,10 +32,13 @@ try{
    assert.deepEqual(await page.evaluate(()=>__dbg.book.ink),[]);
    await press('f');await page.keyboard.down('Space');await page.keyboard.down('ShiftLeft');
    await page.waitForFunction(()=>__dbg.cam.h>100);await page.keyboard.up('ShiftLeft');await page.keyboard.up('Space');
-   const here=await page.evaluate(()=>({...__dbg.cam}));
+   // Sample the real exit event, not a previous frame of fast ascent.
+   await page.evaluate(()=>window.addEventListener('keydown',e=>{
+     if(e.code==='KeyF')window.exitAltitude=__dbg.cam.h;
+   },{capture:true,once:true}));
    await press('f');await page.keyboard.press('Space');await page.keyboard.press('Space');await frames(4);
    assert.equal(await page.evaluate(()=>__dbg.player().st.mode),'glide');
-   const h=await page.evaluate(()=>__dbg.player().st.h);assert(h<here.h&&h>here.h-14);
+   const [h,exit]=await page.evaluate(()=>[__dbg.player().st.h,window.exitAltitude]);assert(h<exit&&h>exit-14);
    await frames(28);assert(await page.evaluate(()=>__dbg.player().st.h)<h);await snap('glide');
    for(const [key,tag,sheet] of [['m','map','map'],['Tab','pause','break']]){
      await press(key);await snap(tag);assert.equal(await page.evaluate(()=>__dbg.menus.page),sheet);

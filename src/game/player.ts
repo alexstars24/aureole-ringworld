@@ -17,7 +17,7 @@ export interface World {
   circ: number;
   halfWidth: number;
   /** push a body of radius r at (s, z) out of solid things (houses); returns the new (s, z) */
-  collide?(s: number, z: number, r: number, h: number): [number, number];
+  collide?(s: number, z: number, r: number, h: number, fromS:number, fromZ:number): [number, number];
 }
 
 export interface Input {
@@ -188,7 +188,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
   function advance(dt:number,inp:Input){
     // A descending step can cross a tabletop or a bridge deck in one frame. Query
     // support from the incoming side rather than from already inside the object.
-    const incomingH = st.h;
+    const incomingH = st.h,fromS=st.s,fromZ=st.z;
     gripDelay=Math.max(0,gripDelay-dt);
     if(st.mode!=='climb')reachTime=0;
     // A wing is available from the start but never supplies take-off energy.
@@ -372,7 +372,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
       if(st.mode==='glide'&&Math.abs(st.vs)<2){setMode('air');st.bank=0;}
     }
     if (w.collide) {
-      const [ns, nz] = w.collide(st.s, st.z, 0.35, st.h);
+      const [ns, nz] = w.collide(st.s, st.z, 0.35, st.h,fromS,fromZ);
       if (ns !== st.s || nz !== st.z) {
         // lose the velocity into the wall, keep the part along it
         const raw=ns-st.s, dz=nz-st.z;

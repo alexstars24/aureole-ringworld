@@ -11,6 +11,8 @@ export function upperLane(s:number){
   const town=seats[4],x=s-town.s;
   return {z:town.z-127+4*Math.cos(x*.049),h:town.h+8+.084*(Math.hypot(x,9)-9)+.022*x};
 }
+// The accounting table belongs to the upper lane, above the well square.
+export const assize={s:12766,z:upperLane(12766).z+4.6};
 const random=mulberry(9407);
 function put(town:number,x:number,z:number,w:number,d:number,storeys:number,trade:Trade){
   quarters[town].push({town,s:seats[town].s+x,z:seats[town].z+z,w,d,storeys,trade,seed:random()});

@@ -1,0 +1,163 @@
+// Whole watersheds with deliberately different ways through them. These are
+// replacements for the bed underfoot, not props or surface paint. H and W
+// also feed the far shore, foot collision, vegetation, swimmers and the atlas.
+import { valley } from '../../src/ring/country.ts';
+import { DX, HW, NX } from '../../src/ring/const.ts';
+import { fbm,ss } from '../../src/ring/noise.ts';
+
+const mix=(a:number,b:number,f:number)=>a+(b-a)*f;
+export function landforms(H:Float32Array,W:Float32Array){
+  function patch(x:number,y:number,a:number,b:number,datum:number,
+    shape:(u:number,v:number,n:number,g:number)=>number){
+    for(let j=Math.floor((y+HW-b)/DX);j<(y+HW+b)/DX;j++)
+      for(let i=Math.floor((x-a)/DX);i<(x+a)/DX;i++){
+        const s=(i+.5)*DX,z=(j+.5)*DX-HW,k=j*NX+i;
+        const u=s-x,v=z-y,n=fbm(s,z,89,4,910),g=fbm(s,z,386,3,333);
+        const edge=Math.max(Math.abs(u/a),Math.abs(v/b));
+        const f=1-ss(.72,1,edge+n*.057);
+        if(!f)continue;
+        const h=shape(u,v,n,g);
+        H[k]=mix(H[k],h,f);
+        // Only fully enclosed bowls may have their own water table.
+        if(datum===0||f===1||W[k]>-100)W[k]=H[k]<datum-.03?datum:-100;
+      }
+  }
+  // The salt works have three basins. Water in the two deeper ones
+  // drains to the same level. The western pan has already dried out.
+  patch(14910,-846,1060,320,280,(u,v,n,g)=>{
+    const q=v+37*Math.sin(u/156)+21*n+5*g;
+    // A sinuous fault cuts across the drainage. Shear all three pans
+    // together so the intervening ridge bends but does not disappear.
+    const fault=62*Math.sin(q/48)+27*Math.sin(q/28)+41*n;
+    const bowl=(x:number,y:number,w:number,h:number)=>{
+      const a=(u-x+fault)/w,b=(q-y)/h;
+      return Math.hypot(a,b)+.101*n+.057*g+.104*Math.sin(Math.atan2(b,a)*5);
+    };
+    const west=bowl(-454,-16,181,128),east=bowl(404,4,191,150),mid=bowl(-33,8,208,150);
+    const d=Math.min(west,mid,east);
+    const base=west===d?.44:mid===d?-1.72:-.88;
+    const berm=3.27+1.55*n+g;
+    const breach=ss(143,78,Math.abs(u-199+q*.14));
+    const shelves=ss(148,227,Math.abs(q)+27*n)+ss(617,778,Math.abs(u+48*n));
+    return 280+mix(base+n*.64+g*.21,berm,ss(.79,1.105,d))+
+      (10+14*n+3*g)*shelves*(1-breach)+ss(1.28,1.99,d)*4*(1-breach);
+  });
+  // On the far side of the bay the sea has breached the chalk ridge.
+  // A shelf can be followed on foot from stack to stack. Notches in
+  // its crest leave deep channels for diving, far outside the skiff lanes.
+  patch(1500,784,1000,350,0,(u,v,n,g)=>{
+    const line=32*Math.sin(u/78)+31*Math.sin(u/187)-80+31*n;
+    const water=v-line;
+    const shelf=ss(-58,-16,water)*ss(61,19,water);
+    const back=ss(71,169,water+61*n+9*g);
+    const trench=11*ss(-12,62,water)*ss(153,88,water);
+    let h=-6.5-trench+9*shelf+back*(34+17*n+9*g)+2*n+g;
+    for(const [x,rise,r] of [[-596,39,42],[-372,67,57],[-253,24,23],[-51,51,43],[83,85,56],[248,34,26],[472,59,54],[575,26,19]]){
+      const d=Math.hypot((u-x)*.78,water-35)+13*n+5*g;
+      h+=rise*(.32*ss(r+31,r-7,d)+.68*ss(r+5,r-10,d));
+    }
+    return h+ss(628,718,Math.abs(u))*9;
+  });
+  // A filled bowl in the cedar country. Its broken rim gives a high route
+  // and a beach. The inner point reaches the island over a narrow gravel bar.
+  patch(7040,708,922,435,114,(u,v,n,g)=>{
+    const x=u*.54,y=v+.108*u,angle=Math.atan2(y,x);
+    const d=Math.hypot(x,y)+31*n+7*g+13*Math.sin(3*angle)+8*Math.sin(7*angle);
+    const skirt=ss(150,244,d);
+    const channel=v+29-38*Math.sin((u-52)/96);
+    const pass=ss(241,366,u)*ss(112,14,Math.abs(channel+13*n));
+    const rim=ss(231,318,d)*ss(430,332,d)*ss(-312,-35,u+35*n)*ss(-210,-56,v+34*n)*(1-pass);
+    const beach=ss(216,245,d);
+    const floor=91+23.9*skirt+3.2*beach+ss(241,347,d)*(17+36*n)+rim*(74+28*n)+n*3+g*1.46;
+    const tooth=Math.hypot((u-13)*.53,(v+92)-u*.15);
+    const island=18-ss(28,106,Math.min(Math.hypot((u-52)*.82,v+29),tooth+30)+n*36+6*g)*45+11*n+g*3;
+    const bar=1.45+.56*g+.82*n-ss(5+3*n,25,Math.abs(channel))*25-28*ss(36,-76,u);
+    return Math.max(floor,114+island,114+bar);
+  });
+  // A dry braided wash. The two narrower slots rejoin before the fan.
+  // The low line climbs gently through both cuts; the cliff tops run
+  // across them. A short transverse cut joins the arms halfway along.
+  patch(11945,732,819,444,-100,(u,v,n,g)=>{
+    const main=50*Math.sin(u/105)+21*Math.sin(u/51)+u*.115;
+    const fork=ss(572,306,Math.abs(u))*(125+39*Math.cos(u/75));
+    const exit=ss(407,646,Math.abs(u));
+    const side=Math.min(Math.abs(v-main-fork*.76),Math.abs(v-main+fork*.74));
+    const cross=Math.abs(u+76+v*.29+9*Math.sin(v/23))+Math.max(0,Math.abs(v+69)-126);
+    const gap=Math.min(side,cross)+5*n+3*g-26*exit;
+    const table=ss(202,119,Math.abs(v-main)+38*n)*(.67+.33*ss(-.4,.22,n));
+    const cut=.18*ss(8,19,gap)+.62*ss(17,29,gap)+.2*ss(28,59,gap);
+    const bench=ss(6,39,gap)*ss(136,74,gap+39*n);
+    return 181+u*.049+v*.016+g*1.6+4*n+
+      (1-exit)*(table*cut*(93+47*n+8*g)+bench*12+ss(213,271,Math.abs(v))*(18+53*n));
+  });
+  roadBanks(H,W);
+  // A lake platform of successive flooded quarry cuts. Their dry ribs
+  // survive as twisting footways; the outer bank is a near level plain.
+  patch(20020,712,1060,420,76,(u,v,n,g)=>{
+    const q=v+.073*u+44*Math.sin(u/191)+34*n;
+    const fade=ss(241,133,Math.abs(q)+33*n)*ss(719,536,Math.abs(u));
+    const seam=Math.abs(Math.sin((u+v*.62+72*n+37*Math.sin(v/42))/71));
+    const cut=ss(.12,.6,seam+g*.09)*ss(5,49,Math.abs(q-8)+9*g);
+    const terrace=ss(142,197,q+65*n)*(7+6*g)+ss(-127,-225,q+n*36)*(11+9*n);
+    return 78.1+terrace+1.84*n+g*.9+ss(.8,0,fade)*(6+21*n)-fade*cut*(9+6*n);
+  });
+}
+
+// Build the inhabited bank in cross-section, from water to road to backland.
+// No independent water levels on a floodplain. Leave the navigation channel,
+// the towns, and the marked court on the quarry headland undisturbed.
+function roadBanks(H:Float32Array,W:Float32Array){
+  for(let i=0;i<NX;i++){
+    const s=(i+.5)*DX;
+    const run=(a:number,b:number,c:number,d:number)=>ss(a,b,s)*ss(d,c,s);
+    const bay=run(44,408,2610,3010),fen=run(2860,3130,4030,4290)+run(4710,4940,5580,6010);
+    const lake=run(17340,17760,18300,18600)+run(19705,20060,21000,21520);
+    if(!bay&&!fen&&!lake)continue;
+    const {centre,width,level,road}=valley(s),bank=centre-width;
+    const town=ss(168,311,Math.abs(s-1500));
+    for(let j=0;j*DX-HW<bank+38;j++){
+      const z=(j+.5)*DX-HW,k=i+j*NX;
+      const inland=road-z,shore=bank-z;
+      const f=(bay*town+fen+lake)*ss(-36,0,shore)*ss(553,299,inland);
+      if(!f)continue;
+      const n=fbm(s,z,124,4,504),g=fbm(s,z,488,3,272);
+      const edge=shore+n*32+g*6;
+      const lane=1-ss(9,45,Math.abs(inland));
+      let y:number;
+      if(bay>fen&&bay>lake){
+        // Narrow coves drowned between parallel benches. Leave an upper
+        // walk and several ramps down to the lower strand.
+        const cleft=Math.abs(Math.sin((s+inland*.43+22*n)/49));
+        const pool=ss(.8,.21,cleft)*ss(116,51,edge);
+        const terrace=edge+11*Math.sin(s/38);
+        const ramp=ss(.43,.95,Math.sin((s+inland*.56)/68));
+        const shelf=-4+5.25*ss(-10,8,edge)+2.18*ss(32,39,terrace)+
+          4.8*mix(ss(71,81,terrace),ss(38,113,edge),ramp)-pool*6.4;
+        const spur=ss(.67,.91,cleft)*ss(60,6,Math.abs(shore-26)+14*n);
+        const rib=Math.sin((edge+19*Math.sin(s/47))/12);
+        const stack=spur*(1.59+3.56*ss(-.67,-.23,rib)+1.48*ss(.53,.81,rib));
+        const bluff=ss(25,37,inland+24*n)*(8+9*n)+ss(54,86,inland+68*n)*(12+17*n);
+        const verge=ss(32,12,Math.abs(inland));
+        y=mix(shelf+n*2+g*.8+bluff+stack,8.6+1.9*Math.sin(s/164),verge);
+      }else if(fen>lake){
+        // The raised towpath has a long borrow ditch on its land side.
+        // The river side breaks into spits, with dry links to their tips.
+        const channel=Math.abs(inland-72-19*Math.sin(s/65)+22*n);
+        const cut=ss(26,5,channel)*ss(-.85,-.22,Math.sin(s/94));
+        const finger=ss(-.5,.44,Math.sin((s+inland*.63+12*n)/26));
+        const bed=ss(0,23,edge)*(1.12+finger*1.36)-1.34+ss(32,80,shore)*.75;
+        const back=ss(94,280,inland)*(6+7*n+1.8*g);
+        y=mix(bed+back-3.2*cut+.68*n+.28*g,3.68+.45*Math.sin(s/123),lane);
+      }else{
+        // A cold low shore: alternating fans of gravel, abandoned channels
+        // and low terraces, cut diagonally by a pass to the water's edge.
+        const wash=ss(.76,.11,Math.abs(Math.sin((s+shore*.71+22*n)/58)))*ss(114,59,shore);
+        const fan=ss(-15,44,edge)*(6.8+2*n)+ss(49,115,edge)*6.4;
+        const bench=ss(105,228,inland+83*n)*(23+33*n+7*g);
+        y=mix(-2.5+fan+bench-8*wash+2.2*n+g,10.8+2.1*Math.cos(s/117),lane);
+      }
+      H[k]=mix(H[k],level+y,Math.min(1,f));
+      W[k]=H[k]<level-.03?level:-100;
+    }
+  }
+}

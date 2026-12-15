@@ -5,7 +5,7 @@ import { rainShadow } from '../ring/rain-shadow.ts';
 // broken ground, scree below cliffs, river banks, and now and then in a meadow.
 import * as THREE from 'three/webgpu';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { attribute, vec2, vec3, length, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, positionGeometry, normalGeometry, texture, int, pow, abs, dot } from 'three/tsl';
+import { attribute, vec2, vec3, length, float, sin, cos, varying, normalize, transformNormalToView, mix, select, smoothstep, positionGeometry, normalGeometry, texture, int, pow, abs, dot } from 'three/tsl';
 import { visibleInstances } from './visible.ts';
 import { ambient } from './light.ts';
 import { CIRC, HW, DX, NX, NZ } from '../ring/const.ts';
@@ -75,7 +75,9 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     const photo = smp(q.zy).mul(wn.x).add(smp(q.xz).mul(wn.y)).add(smp(q.xy).mul(wn.z));
     const grey = vec3(0.19, 0.185, 0.17), red = vec3(0.36, 0.19, 0.11);
     const detail = mix(vec3(dot(photo, vec3(0.3, 0.55, 0.15))), photo, 0.35);
-    let col: any = mix(grey, red, rj.z).mul(detail);
+    const chalk=rj.z.lessThan(0);
+    let col: any = mix(grey, red, rj.z.max(0)).mul(detail);
+    col=mix(col,vec3(.47,.424,.327).mul(detail),select(chalk,rj.z.negate(),float(0)));
     // moss and lichen on the tops in wet country
     const mossW = smoothstep(0.35, 0.85, nS.y).mul(rj.w);
     col = mix(col, vec3(0.06, 0.085, 0.03).mul(detail), mossW);
@@ -130,6 +132,26 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
             q.inst2.set([yaw,squash,.09+.27*(j%3),rise>0?.18:0],base);
           }
         }
+        // Low flakes break off along the same bedding. Bias their long
+        // edges across the slope; never give a decorative slab enough
+        // height to hide a boot or suggest a climbable obstacle.
+        const chalk=s>165&&s<2660&&h<11&&h>-.53;
+        const salt=z<0&&dry>.55&&h<283.8&&h>279.94;
+        if((chalk||salt)&&sl<.43&&d<154&&h3%7<3){
+          const angle=Math.atan2(sampleField(H,s+3,z)-sampleField(H,s-3,z),sampleField(H,s,z-3)-sampleField(H,s,z+3));
+          const rnd=mulberry(h3),count=chalk?7:4;
+          for(let j=0;j<count;j++){
+            const u=(rnd()-.5)*5,v=(rnd()-.5)*1.18;
+            const x=s+Math.cos(angle)*u-Math.sin(angle)*v,t=z+Math.sin(angle)*u+Math.cos(angle)*v;
+            const a=(.24+.89*rnd()**2)*(salt?.6:1),thick=.12+.09*rnd(),q=kinds[(j+h2)%3];
+            if(q.n>=MAXR||d>a*78+108||!allow(x,t,.51))continue;
+            const y=sampleField(H,x,t)+detailAt(x,t);
+            if(y<sampleField(world.water,x,t)-.11)continue;
+            const base=q.n++*4;
+            q.inst.set([x,t,y-a*(.023+.27*sl),a],base);
+            q.inst2.set([angle+.39*(rnd()-.5),thick,-.45-.54*rnd(),0],base);
+          }
+        }
         const flow = world.flow[Math.min(NZ - 1, Math.floor((z + HW) / DX)) * NX + Math.floor(s / DX) % NX] / 12;
         // where stones lie: broken steep ground, the foot of cliffs (scree), stream banks, and
         // a thin scatter in clusters elsewhere
@@ -150,7 +172,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = h + detailAt(s, z) - size * (0.22 + 0.5 * Math.min(1.2, sl));   // on a slope the downhill side would hang in the air
         K.inst[o + 3] = size;
         const wet = Math.min(1, Math.max(0, (flow - 4) / 6)) * 0.5 + forest(s, z) * 0.6 + (R.index === 2 || R.index === 7 ? 0.3 : 0);
-        K.inst2[o] = r4 * 40; K.inst2[o + 1] = (depth > -.2 ? .41 : .6) + 0.5 * ((h3 >>> 16) & 0xFF) / 255; K.inst2[o + 2] = Math.min(1, Math.max(R.arid * 1.2 - 0.2, R.terrace,dry)); K.inst2[o + 3] = Math.min(1, wet) * (1 - R.arid);
+        K.inst2[o] = r4 * 40; K.inst2[o + 1] = (depth > -.2 ? .41 : .6) + 0.5 * ((h3 >>> 16) & 0xFF) / 255; K.inst2[o + 2] = chalk?-.62:Math.min(1, Math.max(R.arid * 1.2 - 0.2, R.terrace,dry)); K.inst2[o + 3] = Math.min(1, wet) * (1 - R.arid);
         K.n++;
         // A broken parent leaves a short trail of chips. Seed off the fixed
         // terrain cell, not the camera. Every fragment has its own contact

@@ -2,11 +2,12 @@
 // Keep all flat water bodies exactly level. Reserve reliable walking grades for the
 // public road and level living space without chopping the mountain into disks.
 import { banks, backwater } from './banks.ts';
+import { landforms } from './landmarks.ts';
 import fs from 'node:fs';
 import { escarpments, terraces, badlands, sealMargins } from './relief.ts';
 import zlib from 'node:zlib';
 import { NX,NZ,DX,HW,CIRC,H_MIN,H_SCALE } from '../../src/ring/const.ts';
-import { rainShadow } from '../../src/ring/rain-shadow.ts';
+import { rainShadow, saltPan } from '../../src/ring/rain-shadow.ts';
 import { regionAt } from '../../src/ring/regions.ts';
 import { seats as SITES, valley, offset } from '../../src/ring/country.ts';
 import { ss, fbm, ridged } from '../../src/ring/noise.ts';
@@ -178,6 +179,7 @@ for(let x=0;x<NX;x++) {
     if(s>=16368 && s<16386 && Math.abs(z)<68)W[i]=146;
   }
 }
+landforms(H,W);
 terraces(H,W,rivers);
 // Cut the towpath *after* grading the towns. A forward/backward slope limit
 // stops the town pads forming artificial cliffs on the approaches. Two trips
@@ -246,6 +248,7 @@ log('wrote src/assets/world.bin', (z.length / 1e6).toFixed(2), 'MB (raw', (raw.l
     const R = regionAt((x + 0.5) * DX);
     let c: number[];
     if (W[i] > H[i]) { water++; const d = Math.min(1, (W[i] - H[i]) / 25); c = [30 - 20 * d, 110 - 60 * d, 140 - 40 * d]; }
+    else if(h<282&&saltPan((x+.5)*DX,(y+.5)*DX-HW)>.55)c=[239,229,196];
     else if(rainShadow((x+.5)*DX,(y+.5)*DX-HW,rivers[x])>.48)c=Math.hypot(gx,gy)>.75?[174,83,51]:[221,163,95];
     else if (h > 420 + 200 * (1 - R.cold)) c = [235, 238, 242];
     else if (Math.hypot(gx, gy) > 0.9) c = [120, 110, 100];

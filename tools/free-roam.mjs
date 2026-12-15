@@ -27,9 +27,12 @@ try{
      let worst=-Infinity;
      for(let u=-q.w/2+.2;u<q.w/2-.17;u+=.4)for(let v=-q.d/2+.2;v<q.d/2-.17;v+=.4){
        if(q.round&&(Math.hypot(u,v)>q.w/2-.22||v>edge))continue;
-       worst=Math.max(worst,d.RS.groundAt(q.s+u*sin+v*cos,q.z-u*cos+v*sin)-q.floor);
+       const x=q.s+u*sin+v*cos,t=q.z-u*cos+v*sin;
+       worst=Math.max(worst,d.RS.groundAt(x,t)-q.floor);
+       if((kind==='watch'||kind==='cistern')&&d.RS.masonry.eyeGap(x,t,q.floor+1.45,.024)<0)
+         worst=Math.max(worst,1.45);
      }
-     if(worst>.003)intrusions.push({index,kind,worst});
+     if(worst>.003)intrusions.push({index,kind,s:q.s,z:q.z,h:q.floor,worst});
      for(const [l,r,b,t,v,u] of q.room.furniture)for(const [L,R,B,T,V,U] of q.room.walls){
        if(l<R&&r>L&&b<T&&t>B&&v<U&&u>V)intrusions.push({index,kind,overlap:true});
      }
@@ -61,7 +64,7 @@ try{
          if(stuck>9)break;
        }
        if((goal-along())*sign>.1||Math.abs(side())>.25||(sign<0&&Math.abs(st.h-q.floor)>.16)||maxJump>.64){
-         bad.push({index,kind,s:q.s,z:q.z,floor:q.floor,f,sign,edge,apron,h,t:along(),x:side(),y:st.h,maxJump});break;
+         bad.push({index,kind,s:q.s,z:q.z,floor:q.floor,f,sign,edge,apron,t:along(),x:side(),y:st.h,maxJump});break;
        }
        st.vs=st.vz=0;
      }
@@ -109,7 +112,8 @@ try{
  if(scan.bad.length)console.table(scan.bad.slice(0,14).map(o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,typeof v==='number'?+v.toFixed(2):v]))));
  console.table(scan.walks);console.log('Floor and wall conflicts:',scan.intrusions.length);
  assert.deepEqual(scan.intrusions,[]);assert(scan.walks.every(r=>r.ok));
- assert.equal(scan.towns,8);assert.equal(scan.count,436);
+ assert.equal(scan.towns,8);assert.equal(scan.count,493);
+ assert.equal(scan.totals.watch,55);assert.equal(scan.totals.cistern,2);
  for(const [trade,n] of Object.entries({mill:1,keep:4,council:1,gallery:11,cloister:12}))assert.equal(scan.totals[trade],n,trade);assert.equal(scan.totals.hearth,16);
  console.log('Field rails crossed:',scan.vaulted,'of',scan.fences);assert(scan.fences>0);assert.equal(scan.vaulted,scan.fences);
  if(!process.argv.includes('--doors')){

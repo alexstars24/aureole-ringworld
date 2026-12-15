@@ -86,6 +86,10 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  function cue(tag:string){
    if(tag==='strike'){tick(3130,.17,.064,1.21);tick(1130,.15,.36,.5,.061);}
    if(tag==='snuff'){tick(1320,.14,.21,.42);tick(410,.15,.083,1.4,.078);}
+   if(tag==='shuttle'){
+     tick(738,.164,.086,1.8,.048);tick(1640,.092,.38,.38,.103);
+     tick(535,.211,.073,.84,.51);tick(296,.188,.13,1.5,.638);
+   }
    if(tag==='draw'){
      for(const t of [0,.19,.38,.57,1.15,1.39,1.63,1.87,2.11])tick(352+59*Math.sin(5*t),.13,.18,4,t);
      tick(780,.29,.43,.46,.74);tick(374,.23,.37,.72,.91);tick(244,.19,.21,1.2,2.89);

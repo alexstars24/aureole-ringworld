@@ -91,7 +91,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
       const [x,z]=roomLocal(q,st.s,st.z),[ex,ez]=roomLocal(q,tip.s,tip.z);
       const a=[x,tH-q.floor,z],b=[ex,tip.h-q.floor,ez];let t=1;
       for(const boxes of [q.room!.walls,q.room!.furniture])for(const box of boxes)t=Math.min(t,hitBox(box,a,b,.17));
-      t=Math.min(t,hitBox([-q.w/2,q.w/2,CEILING-.1,CEILING+.1,-q.d/2,q.d/2],a,b,.17),
+      if(!q.round)t=Math.min(t,hitBox([-q.w/2,q.w/2,CEILING-.1,CEILING+.1,-q.d/2,q.d/2],a,b,.17),
         hitBox([-q.w/2,q.w/2,-.35,0,-q.d/2,q.d/2],a,b,.17));
       if(t<1)limit=Math.min(limit,Math.max(0,framing*t-.03));
     }
@@ -105,13 +105,20 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
         if(q.round&&y>-.1&&y<CEILING&&(k<0||Math.abs(x)>q.room!.fit!.door-.17)){
           gap=Math.min(gap,Math.abs(Math.hypot(x,k)-q.w*.5)-.23);
         }
-        for(const [l,r,b,t,back,front] of q.room!.walls){
-          gap=Math.min(gap,Math.max(l-x,x-r,(b-y)*3,(y-t)*3,back-k,k-front)-.17);
+        // These distances must approach the padded slab continuously. A
+        // bare hitBox cut on a grazing bed, lintel or sill snaps the eye.
+        const side=q.round?Math.hypot(x,k)-q.w*.5:Math.max(Math.abs(x)-q.w*.5,Math.abs(k)-q.d*.5);
+        gap=Math.min(gap,Math.max(side,CEILING-.1-y,y-CEILING-.1)-.17,
+          Math.max(side,-.35-y,y)-.17);
+        for(const boxes of [q.room!.walls,q.room!.furniture])for(const [l,r,b,t,back,front] of boxes){
+          gap=Math.min(gap,Math.max(l-x,x-r,b-y,y-t,back-k,k-front)-.17);
         }
       }
       return gap;
     };
-    boom=followArm(boom,clearArm(limit,clearance),dt);
+    // The contact may change abruptly as a ray crosses a jamb, but the
+    // avoidance cone must keep the same slope on both sides of that edge.
+    boom=followArm(boom,Math.min(limit,clearArm(framing,clearance)),dt);
     const c=at(boom);
     // A tight corner may force the eye into first person. Separate hide and
     // reveal distances keep the head from blinking at the edge of a door.

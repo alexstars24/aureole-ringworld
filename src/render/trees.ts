@@ -470,7 +470,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const p = f * 0.85 + 0.012;
         if ((h2 & 0xFFFF) / 65536 > p||rainShadow(s,z)>.68) continue;
         const h = sampleField(world.height, s, z);
-        if (sampleField(world.water, s, z) > h - 0.3 || h < 2) continue;
+        if (sampleField(world.water, s, z) > h - 0.3 || h < 2 || s>80&&s<2820&&h<9.8) continue;
         const grade=Math.hypot(sampleField(world.height,s+3,z)-sampleField(world.height,s-3,z),
           sampleField(world.height,s,z+3)-sampleField(world.height,s,z-3))/6;
         if(grade>(f<.05?.64:1.24))continue;

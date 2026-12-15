@@ -18,7 +18,7 @@ export function armPitch(pitch:number,reach:number,drop:number){
 export function clearArm(reach:number,clearance:(distance:number)=>number){
   let lo=0,soft=reach;
   while(lo<soft){
-    let hi=Math.min(lo+.28,soft);
+    let hi=Math.min(lo+(lo<1.6?.085:.21),soft);
     const gap=clearance(hi);
     if(gap<=0){
       for(let i=0;i<8;i++){
@@ -29,7 +29,7 @@ export function clearArm(reach:number,clearance:(distance:number)=>number){
     }
     // A narrow post grazing the ray should not cut several metres off in one
     // frame. Ease in over a cone near the eye, tapering to zero at the pivot.
-    const slope=Math.max(.86,(reach-hi)/Math.min(2.3,hi*.88));
+    const slope=Math.max(1,(reach-hi)/Math.min(2.55,.21+hi*.91));
     soft=Math.min(soft,hi+gap*slope);
     lo=hi;
   }

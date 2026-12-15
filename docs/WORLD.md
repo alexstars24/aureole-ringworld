@@ -151,6 +151,8 @@ For the design discussion, distinguish the game **Ringworld（环世界）** fro
 
 **Current names and paused story.** Maren（玛伦） is the surveyor who arrives centuries late. Elin（埃琳） is her friend and fellow surveyor. Linden（椴树镇） is the partly submerged first settlement. The Kingdom of the Two Valleys（双谷王国） grew out of the reservoir compact. Its inhabited settlements in circuit order are Bellhaven（钟湾镇）, Barleyford（麦渡村）, Cedarholt（杉林村）, Highfold（高牧村）, Crownbridge（冠桥王城）, Seven Wells（七泉修院）, Stonequay（石埠镇） and Reedwick（苇汀村）. Water rises from the first to the fifth through buried pumps and flows back on the surface through both valleys. The roadside shelters are Tern Reach（燕鸥湾）, Two Stones（双石亭）, The Barley Mile（麦里亭）, Red Moss（红苔亭）, Ram’s Saddle（羊鞍岭）, The West Approach（西引道）, Water’s End（水尽亭）, Last Light（暮光亭）, The Weir（堰口亭）, The Deep Steps（深阶亭） and The Reed Watch（望苇亭）.
 
+**New survey names.** Thread Lake（丝湖）, The Split（双隘）, The Winnows（风筛盐池） and Sawwater（锯齿泽）. See [the circuit](TWO-VALLEYS.md#the-circuit) for local uses and their origins.
+
 **Gazetteer.** The Two Valleys（双谷） is the country on both sides of the divide. The Red Selvage（赤缘山脉） is the broken escarpment above the lake. Woolbacks（绒背兽） graze the open banks. Bellcaps（钟伞菌） grow under the canopy and Lamp-reeds（灯芦） along the wet margins.
 
 The third air is *Across the Water*（隔水相望）. The Linden Guesthouse（椴树客舍） is in Bellhaven（钟湾镇）.

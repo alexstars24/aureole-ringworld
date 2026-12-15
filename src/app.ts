@@ -5,7 +5,8 @@ import { CIRC, R, HW, WALL_T, DAY_LENGTH, stripToWorld, sunDir, skyFor } from '.
 import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
 import { CEILING, blocksSight, insideRoom, roomAt, nearRoom, roomLocal, roomFloor, roomRoof, roomIndex, pushRoom } from './ring/rooms.ts';
 import { localToStrip, villageMaskAt } from './ring/villages.ts';
-import { gap,wrap,type Point } from './ring/country.ts';
+import { Neighbours } from './game/neighbours.ts';
+import { gap,wrap,offset,type Point } from './ring/country.ts';
 import { crossing } from './ring/masonry.ts';
 import { clearHull } from './ring/boatways.ts';
 import { locality } from './ring/atlas.ts';
@@ -109,7 +110,26 @@ function animalVoices(dt: number) {
 
 function water(s:number,z:number){return sampleField(world.water,s,z);}
 function ground(s:number,z:number){return Math.max(RS.groundAt(s,z),water(s,z));}
-const physics:World={ground:solidGround,platform,water,circ:CIRC,halfWidth:HW,collide:collideHouses};
+const nearby=new Neighbours();
+function trackNeighbours(){
+  nearby.clear();
+  const p=player.st;
+  for(const w of RS.residents.people){
+    if(!w.onStreet||Math.abs(w.s-p.s)>21||Math.abs(w.z-p.z)>21)continue;
+    nearby.add(w.s,w.z,w.height,1.76*w.scale,.271*w.scale);
+  }
+  for(const herd of RS.fauna.herds.values())for(const b of herd.beasts){
+    if(Math.abs(offset(b.s-p.s))>21||Math.abs(b.z-p.z)>21)continue;
+    const k=b.size,x=k*Math.cos(b.hd),y=k*Math.sin(b.hd),floor=RS.groundAt(b.s,b.z);
+    for(const sign of [-1,1])nearby.add(b.s+sign*x*.52,b.z+sign*y*.52,floor,1.66*k,.646*k);
+    nearby.add(b.s+1.36*x,b.z+1.36*y,floor,1.19*k,.34*k);
+  }
+}
+const physics:World={ground:solidGround,platform,water,circ:CIRC,halfWidth:HW,
+  collide(s,z,r,h,fromS,fromZ){
+    [s,z]=nearby.slide(s,z,r,h,fromS,fromZ);
+    return collideHouses(s,z,r,h);
+  }};
 
 type CameraTransform={pos:number[];tgt:number[];up:number[]};
 let override:CameraTransform|null=null;
@@ -336,6 +356,8 @@ function interact(){
    RS.masonry.release();book.ink.push('mill');save();
  }else if(target.label==='Greet'){
    RS.residents.greet(target.person);
+ }else if(target.label==='Pass shuttle'){
+   target.loom.pass();soundtrack?.cue('shuttle');caption('Wood rattles against the loom');
  }else if(target.label==='Draw water'){
    target.well.draw();soundtrack?.cue('draw');caption('Rope creaks, then a splash');
  }else{
@@ -404,6 +426,7 @@ function frame(now:number){
  if(phi>2*Math.PI)phi-=Math.PI*2;
  if(RS.masonry.advance(dt))soundtrack?.cue('mill');
  adaptResolution(real);
+ trackNeighbours();
  if(surveying())fly(dt);
  else if(cameraMode==='body')travel(dt);
  c.tap.clear();
@@ -460,7 +483,7 @@ async function boot(){
  (window as any).__dbgRS=RS;(window as any).__dbgWorld={world,sampleField,sunDir,getPhi:()=>phi};
  resize();addEventListener('resize',resize);RS.masonry.bridge=book.ink.includes('mill');
  tracking=createFollow({nearSpacing,rooms,terrain:(s,z)=>RS.groundAt(s,z),water,
-   eyeGap:(s,z,h,r)=>RS.masonry.eyeGap(s,z,h,r)});
+   eyeGap:(s,z,h,r)=>Math.min(RS.masonry.eyeGap(s,z,h,r),nearby.gap(s,z,h,r))});
  player=createPlayer(physics,opening.s,opening.z);
  hero=createMaren(RS.scene,RS.uSunE,RS.surfaces.cloth);restore();hero.update(.02,player.st,0);
  menus=folio(book,controls,{
