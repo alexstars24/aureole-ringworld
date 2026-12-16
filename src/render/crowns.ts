@@ -2,8 +2,9 @@
 // Project the upright profile into its plan view as the eye rises. The
 // opposite bank and the overhead forest both take two triangles a tree.
 import * as T from 'three/webgpu';
-import {attribute,cameraPosition,cameraProjectionMatrix,select,cross,dot,float,mix,mx_noise_float,normalize,positionGeometry as p,
+import {attribute,cameraPosition,cameraProjectionMatrix,select,cross,dot,float,mix,normalize,positionGeometry as p,
   smoothstep,texture,transformNormalToView,varying,vec2,vec3,vec4} from 'three/tsl';
+import { ringNoise } from './land-grain.ts';
 import { SUN_MID } from './shadows.ts';
 import {ambient} from './light.ts';
 import {STRIDE, FIR, forms, crownCount, PLANTED, type surveyStands} from '../ring/stands.ts';
@@ -12,7 +13,7 @@ import type {TreeCtx} from './trees.ts';
 /** Colour of a stand of trees at strip (s, z): k how strongly it shows (conifers less) */
 export function standTint(s: any, z: any, k: any) {
   const q = vec2(s, z);
-  const a = mx_noise_float(q.div(170)).mul(0.5).add(0.5), b = mx_noise_float(q.div(260).add(vec2(41, 17))).mul(0.5).add(0.5);
+  const a = ringNoise(q,1/170).mul(0.5).add(0.5), b = ringNoise(q,1/260,vec2(41,17)).mul(0.5).add(0.5);
   const fresh = smoothstep(0.62, 0.78, a), dark = smoothstep(0.38, 0.22, a), copper = smoothstep(0.72, 0.84, b).mul(float(1).sub(fresh));
   let t: any = mix(vec3(1), vec3(1.3, 1.22, 0.62), fresh.mul(0.8));
   t = mix(t, vec3(0.72, 0.82, 0.92), dark.mul(0.7));

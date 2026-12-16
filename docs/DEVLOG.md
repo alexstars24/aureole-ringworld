@@ -2,6 +2,12 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-16 · Where a foot crosses the meadow · Astra
+
+- A thistle was drawn with two intersecting cards. Paint six separate botanical plates, cup the nearest heads, lift the fibres of the ripe ones, bend the stems and fold their leaves. Germinate once per cell for both distances, with a shared shape at the handover. Thin young blades break up the larger tufts. Plant against a 64 × 64 sample of the same triangles that are drawn underfoot. Keep the placement cache independent of the fade, which follows the actual eye each frame. Wrap shrub, small rock, canopy and foot contact calculations.
+- Parting stems follow the traveller's body. Boots and hooves use the same sole stamps as the wet and sandy ground; bent grass springs back in 2.8 seconds. The effect is local, not a saved trail. On the disk build at a fixed eye across zero: 52,779 colour channels moved by over 18 levels on contact, none when two metres above, below or after leaving. The three stamps changed 39,549 channels and none after three seconds against the same wind. The flower repeat test read 0.038. Test these in `tools/distance.mjs` on the plain circuit.
+- `npm run build`, `npm test` (159); distance, presence, look-flight and water-entry passed. Classified the new flower batches in load and cost. At bay-lane, cedar-shade and wet-meadow the real loop submitted about 0.22 M grass and 0.05 M flower triangles per frame. This measures submitted work, not frame time. The new contact tests cover a patch of pasture, not every overhang. Next: hold the character of materials between distances, particularly at a grazing angle.
+
 ## 2026-12-16 · Where the strip closes · Astra
 
 - The ground already met geometrically. Texture axes and jitter corners did not agree at longitude zero, nor did the two path palettes. Use full turns for both axes of a rotated field. Blend the road material across all eight borders. Carry the gradient field through the end of the water strip, including wind drift. Break up the two crossing waves in the solar glint.

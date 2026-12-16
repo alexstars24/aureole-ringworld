@@ -578,7 +578,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         return true;
       });
       for(const p of survey.shrubs){
-        if(Math.abs(p.s-camS)>RB)continue;
+        if(Math.abs(p.s-camS)>RB&&Math.abs(p.s-camS)<CIRC-RB)continue;
         const d=range2(p.s,p.z,p.h,camS,camZ,camH);
         if(d>RB*RB)continue;
         const K=kinds[d<NEAR_B*NEAR_B?6:8];if(K.n>=MAXT)continue;

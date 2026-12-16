@@ -142,6 +142,8 @@ The low line of trees at **The White Orchard** is older than the channels it now
 
 ## Living things
 
+On the open bank the pale heads of driftseed stand above the shorter pasture. The hollow stalk bows well before it breaks. Herders take the first loose fibres from the lee of a gatepost to see which way the wind runs below the crest. On the higher ground the same wind can be blowing quite differently.
+
 Lamp-reeds hold a faint amber colour in the seed heads after dark. Their roots need drowned soil and their stalks must reach the air. They do poorly in the deep channels, even where both banks appear bright. Bellcaps make their own shade beneath the trees. Woolbacks move in small groups between dry footing and soft grazing. The six legs let a heavy animal shift its weight without taking its whole body off the ground.
 
 At Highfold, the first animals trusted on the broken road carried wool downhill and two baskets of sand uphill. No one needed the sand. The animals needed to get used to the different pull of a descending and a climbing load. A long-bodied line with a quiet middle stride became the **road Woolbacks**. Shearers clip a saddle patch between the shoulders and rump. The two low panniers hang between the rear pairs of legs; a single heavy sack across the shoulders would interfere with the forelegs on the stairs. Three pairs of pale stitches on a pad mean that the keeper has entered the animal in the public relay.

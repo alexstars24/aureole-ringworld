@@ -5,7 +5,8 @@ import {Frustum, Vector3, PerspectiveCamera} from 'three/webgpu';
 import {CIRC, HW, R, DX, NX, NZ, stripToWorld} from '../src/ring/const.ts';
 import {parseWorld} from '../src/ring/field.ts';
 import {terrainCuts, cutReach, nearSpacing, GRID, MAX_TILES, tileBatch} from '../src/render/terrain-cuts.ts';
-import {meadowCells,plantingGrid} from '../src/render/meadow-cells.ts';
+import {bedWidth,meadowCells,plantingGrid,tuftGeometry} from '../src/render/meadow-cells.ts';
+import {flowerPlots,stalk} from '../src/render/wildflowers.ts';
 
 const world=parseWorld(inflateSync(readFileSync('src/assets/world.bin')));
 const select=terrainCuts(world);
@@ -49,7 +50,7 @@ it('refines relief and shores before flat country and returns to the identical c
   expect(at(14421,66)).toEqual(first);
 });
 it('fits complete, distinct growing cells around the ring, even against the cold wall',()=>{
-  for(const pitch of [.30,.45,.55,.60]){
+  for(const pitch of [.27,.30,.45,.55,.60]){
     const {cols,step,zeroRow}=plantingGrid(pitch);
     expect(step*cols).toBeCloseTo(CIRC,8);
     const seed=(x:number,y:number)=>((zeroRow+y)*cols+(x+cols)%cols)*3;
@@ -78,6 +79,41 @@ it('excludes only meadow cells wholly outside the sampled annulus after jitter',
     if(Math.hypot(Math.max(a-1,0),Math.max(b-1,0))*step<=outer&&Math.hypot(a+1,b+1)*step>=inner&&!kept.has(x+y*n))missing++;
   }
   expect(missing).toBe(0);
+});
+
+it('keeps every possible jittered root inside the shared bed, including its three support points',()=>{
+  const {cells,near}=flowerPlots(),known=new Set<string>();
+  for(let i=0;i<cells.length;i+=2){
+    const x=cells[i],y=cells[i+1];
+    known.add(x+':'+y);
+    // The head has flattened before changing batches, including the
+    // contraction of longitude on high ground and half a snapped cell.
+    if(i>=near*2&&(Math.hypot(x+.5,y+.5)*.45-Math.SQRT2*.6)*(1-450/R)<3.55)throw Error('Fold still visible');
+  }
+  expect(near).toBeGreaterThan(0);expect(near).toBeLessThan(420);
+  expect(known.size).toBe(cells.length/2);
+  const edge=(bedWidth/2-1)*nearSpacing;
+  for(const [step,grid] of [[.45,cells],[.27,meadowCells(36,.27,4.6)],[.3,meadowCells(112,.3,16.5)],
+    [.55,meadowCells(156,.55,42,9.5)]] as const){
+    const span=grid.reduce((v,i)=>Math.max(v,Math.abs(i+.5)),0);
+    expect((span+1)*Math.max(plantingGrid(step).step,step)).toBeLessThan(edge);
+  }
+});
+it('joins the flower heads and blade tips without a crossing card, under the old flower budget',()=>{
+  const {cells,near}=flowerPlots();
+  const fine=stalk(true),far=stalk(false);
+  const tris=(near*fine.index!.count+(cells.length/2-near)*far.index!.count)/3;
+  expect(tris).toBeLessThan(62000);
+  for(const g of [fine,far,tuftGeometry(14,2,.014),tuftGeometry(3,1,.079)]){
+    const a=g.getAttribute('position'),index=g.index!.array,ids=new Set(index);
+    expect(ids.size).toBe(a.count);
+    expect(Math.max(...ids)).toBe(a.count-1);
+    for(let i=0;i<index.length;i+=3){
+      const p=(j:number)=>new Vector3().fromBufferAttribute(a,index[i+j]);
+      expect(p(1).sub(p(0)).cross(p(2).sub(p(0))).lengthSq()).toBeGreaterThan(1e-11);
+    }
+  }
+  expect(far.getAttribute('organ').count).toBe(8);
 });
 
 // Work from the actual instance attributes, independently of the cut

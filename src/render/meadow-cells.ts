@@ -1,4 +1,7 @@
-import { hash, uint, vec2 } from 'three/tsl';
+import { Fn, If, Loop, dot, float, hash, instanceIndex, instancedArray, select, uint, vec2, vec3 } from 'three/tsl';
+import { nearSpacing } from './terrain-cuts.ts';
+import { InstancedBufferGeometry, Float32BufferAttribute } from 'three/webgpu';
+import { mulberry } from '../ring/noise.ts';
 import { CIRC, HW } from '../ring/const.ts';
 
 // Reject cells outside the growing disc before dispatch. A cell can jitter
@@ -32,7 +35,88 @@ export function meadowPoint(camera:any,offset:any,pitch:number){
   const r1=hash(index),r2=hash(index.add(uint(1))),r3=hash(index.add(uint(2)));
   const jitter=vec2(r1,r2);
   const gs=vec2(x,cell.y).add(jitter).mul(size);
-  // Only distance and camera-facing petals use the local, unrolled copy.
-  const toCam=cell.add(jitter).mul(size).sub(camera);
-  return {r1,r2,r3,gs,toCam};
+  return {r1,r2,r3,gs};
+}
+
+export function relativeTo(p:any,eye:any){
+  const ds=p.x.sub(eye.x);
+  return vec2(ds.sub(ds.div(CIRC).round().mul(CIRC)),p.y.sub(eye.y));
+}
+
+// A grass root is on a triangle, not on the continuous height function
+// that displaced its three vertices. Sample only the vertices under the
+// growing disc. The patch follows the cell, not the moving eye.
+export const bedWidth=64;
+export function meadowBed(centre:any,surface:(p:any)=>any){
+  const heights=instancedArray(bedWidth*bedWidth,'float');
+  const origin=centre.div(nearSpacing).floor().sub(bedWidth/2);
+  const survey=Fn(()=>{
+    const k=vec2(instanceIndex.mod(uint(bedWidth)),instanceIndex.div(uint(bedWidth)));
+    const v=origin.add(k).mul(nearSpacing);
+    const x=v.x.sub(v.x.div(CIRC).floor().mul(CIRC));
+    heights.element(instanceIndex).assign(surface(vec2(x,v.y)));
+  })().compute(bedWidth*bedWidth);
+  function at(p:any){
+    const pos=relativeTo(p,centre).add(centre).div(nearSpacing).sub(origin);
+    const u=pos.floor(),f=pos.sub(u),flip=f.x.add(f.y).greaterThan(1);
+    const i=u.y.mul(bedWidth).add(u.x).toUint();
+    const a=heights.element(i.add(select(flip,uint(bedWidth+1),uint(0))));
+    const b=heights.element(i.add(uint(1))),c=heights.element(i.add(uint(bedWidth)));
+    const du=select(flip,float(1).sub(f.y),f.x),dv=select(flip,float(1).sub(f.x),f.y);
+    const h=a.add(b.sub(a).mul(du)).add(c.sub(a).mul(dv));
+    const slope=select(flip,vec2(a.sub(c),a.sub(b)),vec2(b.sub(a),c.sub(a))).div(nearSpacing);
+    return vec3(h,slope);
+  }
+  return {survey,at};
+}
+
+// A footstep already stamped into the soil also flattens nearby shoots.
+// Store its direction and effective time once per tuft. The same grass
+// springs back continuously, even when the eye has stopped moving.
+export function lastStep(p:any,eye:any,onSoil:any,prints:any,count:number,now:any){
+  const step=vec2(0,-1000).toVar(),v=relativeTo(p,eye);
+  If(onSoil.and(dot(v,v).lessThan(64)),()=>{
+    Loop(count,({i})=>{
+      const mark=prints.element(i);
+      If(mark.w.greaterThan(now.sub(2.8)).and(mark.w.lessThanEqual(now)),()=>{
+        const d=relativeTo(p,mark.xy);
+        const t=mark.w.sub(dot(d,d).mul(22));
+        If(t.greaterThan(step.y),()=>{step.assign(vec2(mark.z,t));});
+      });
+    });
+  });
+  return step;
+}
+
+// Mix upright young shoots, arching old leaves and a dry tip or two.
+// Store the blade cross-section as well as height so even the simplest
+// distant strand can turn from light to dark along its length.
+export function tuftGeometry(blades:number,segments:number,breadth:number){
+  const pos:number[]=[],fold:number[]=[],idx:number[]=[];
+  const rng=mulberry(416+blades);
+  for(let b=0;b<blades;b++){
+    const i=pos.length/3,a=b*2.4+.73*rng(),age=rng();
+    const root=.015+.086*rng(),lean=.036+.193*age;
+    const tall=1-.26*age+.24*(rng()-.5),w=breadth*(.6+.57*rng());
+    const twist=1.7*(rng()-.5);
+    function at(u:number,side:number){
+      const r=root+lean*u*(.47+.67*u);
+      const x=Math.cos(a)*r,z=Math.sin(a)*r,t=a+twist*(.32+u);
+      const width=w*side*(1-.67*u);
+      pos.push(x-Math.sin(t)*width,tall*u*(1-.34*age*u*u),z+Math.cos(t)*width);
+      fold.push(u,side,age);
+    }
+    for(let j=0;j<segments;j++){
+      at(j/segments,-.5);at(j/segments,.5);
+      const k=i+j*2;
+      idx.push(k,k+1,k+2);
+      if(j+1<segments)idx.push(k+1,k+3,k+2);
+    }
+    at(1,0);
+  }
+  const g=new InstancedBufferGeometry();
+  g.setAttribute('position',new Float32BufferAttribute(pos,3));
+  g.setAttribute('blade',new Float32BufferAttribute(fold,3));
+  g.setIndex(idx);
+  return g;
 }

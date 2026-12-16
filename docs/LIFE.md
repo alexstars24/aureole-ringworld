@@ -24,7 +24,8 @@ The street clock keeps running out of view. A compatible save carries the journe
 | Hares | Follow the light between the ferns. Hares pause at the ends of short feeding runs and bolt when disturbed. Their positions follow elapsed time; a scare is local to the visit. |
 | Driftwings | Fingered wings and forked tails above fields and reed beds. A call can draw the eye across the hollow. |
 | Silver fish | Deep, level freshwater. A swimmer parts a shoal; its feeding line persists out of view. |
-| Bellcaps and driftseed | Sheltered woodland and open meadows respectively. Tap a stem to send a luminous pulse through neighbouring caps. |
+| Bellcaps | In sheltered woodland, tap a stem to send a luminous pulse through neighbouring caps. |
+| Driftseed and meadow flowers | Look under the silky heads for folded leaves. A passing body parts the stems. A boot or hoof leaves the grass bent a little longer. |
 | Lamp-reeds | Roots under water, heads in air. The bank can glow at night while the deep lane stays dark. |
 | Road Woolbacks | Nine trained animals share a rideable gait but have distinct coat and cloth dyes. Approach the muzzle for a response or the blanket to ride. Reins laid over the saddle mean stay; a free herd behaves differently. |
 | Skiffs | Ten rowers carry passengers on closed routes. Five smaller uncrewed boats can be rowed. Crews are independent of the settlement cast. |

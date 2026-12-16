@@ -116,6 +116,30 @@ async function checkCircuit(p){
   const grid=repetition(band.map(v=>Math.min(6,Math.max(-6,v))),872,286,[[1,0],[0,1]]);
   console.log('flowers',grid);
   assert(grid.peak<.13,'Ground cover has settled into a grid');
+  // Freeze the eye on one bank of zero. An invisible visitor on the
+  // other bank should move the grass only when their feet reach it.
+  const contact=async(key,height)=>{
+    await p.evaluate(height=>{
+      const {RS}=window.__dbg,s=.08,z=-650;
+      RS.residents.visitor=height==null?null:{s,z,h:RS.groundAt(s,z)+height};
+    },height);
+    return rgb(await capture(key,23999.57,-650,8,.69,0,-70));
+  };
+  const delta=(a,b)=>a.reduce((count,x,i)=>count+Number(Math.abs(x-b[i])>18),0);
+  const clear=await contact('clear',null);
+  const above=delta(clear,await contact('aloft',2)),below=delta(clear,await contact('beneath',-2));
+  const bend=delta(clear,await contact('brush',0)),left=delta(clear,await contact('return',null));
+  console.log('brush',{above,below,bend,left});
+  assert(bend>5000&&Math.max(above,below,left)<bend*.02,'Vegetation should follow the body only at ground height');
+  const trial=async(dt)=>{
+    await p.evaluate(dt=>window.__dbg.renderShot(5,36+dt),dt);
+    return rgb(await p.screenshot());
+  };
+  const rest=await trial(3);
+  await p.evaluate(()=>{for(const x of [23999.44,.05,.65])window.__dbg.RS.traces.tread(x,-650,0,1,36);});
+  const first=delta(clear,await trial(0)),spring=delta(rest,await trial(3));
+  console.log('trodden grass',{first,spring});
+  assert(first>3200&&spring<first*.02,'Trodden shoots did not bend or recover');
 }
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist']});
 const p=await browser.newPage({viewport:{width:1152,height:704}}),errors=[],stats=[];

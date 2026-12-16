@@ -14,7 +14,7 @@ await p.evaluate('__dbg.fixScale(0.75)');
 const measure = (off) => p.evaluate(`(async () => {
   const RS = __dbgRS, sc = RS.scene, meshes = sc.children.filter(o => o.isMesh);
   const A = (o) => o.geometry.attributes;
-  const tag = (o) => !o.geometry.isInstancedBufferGeometry ? (A(o).bmeta ? 'houses' : A(o).abase ? 'anchors' : 'walls') : A(o).ti ? 'trees' : A(o).tile ? (o.material.opacityNode ? 'water' : 'terrain') : A(o).fq ? 'flowers' : A(o).rq ? 'reeds' : (A(o).bi || A(o).wi || A(o).di) ? 'natives' : A(o).ri ? 'rocks' : A(o).pi ? 'people' : 'grass';
+  const tag = (o) => !o.geometry.isInstancedBufferGeometry ? (A(o).bmeta ? 'houses' : A(o).abase ? 'anchors' : 'walls') : A(o).ti ? 'trees' : A(o).tile ? (o.material.opacityNode ? 'water' : 'terrain') : (A(o).organ || A(o).fq) ? 'flowers' : A(o).rq ? 'reeds' : (A(o).bi || A(o).wi || A(o).di) ? 'natives' : A(o).ri ? 'rocks' : A(o).pi ? 'people' : 'grass';
   if (!window.__vis) window.__vis = new Map(meshes.map(o => [o, o.visible]));
   for (const o of meshes) o.visible = window.__vis.get(o) && tag(o) !== '${off}';
   const sun = sc.children.find(o => o.isDirectionalLight);

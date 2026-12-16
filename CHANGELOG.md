@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-16 · Astra · Root the grass in the visible slope. Give wildflowers folded leaves and separate seed heads, and let pressed grass rise after a boot or hoof has passed.
+
 - 2026-12-16 · Astra · Join the light on water, earth, grass and roads around the circuit. Break up artificial rows of flowers, tufts and reeds.
 
 - 2026-12-16 · Astra · Remove a second sand repeat and stray paving from open country. Stitch land, water and sunlight at changing resolutions and steady the edges of low shadows.

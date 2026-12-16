@@ -209,7 +209,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
             const a=az+(rnd()-.5)*1.69,radius=.34+size*.48+j*(.32+rnd()*.39);
             const x=s+radius*Math.cos(a),t=z+radius*Math.sin(a),q=kinds[(j+h2)%kinds.length];
             const scale=(.094+.46*rnd()**2)*(1-.47*j/count),yaw=rnd()*6,squash=.64+.26*rnd();
-            if(q.n>=MAXR||Math.abs(t)>HW-1||Math.hypot(x-camS,t-camZ)>scale*78+111)continue;
+            if(q.n>=MAXR||Math.abs(t)>HW-1||Math.hypot(offset(x-camS),t-camZ)>scale*78+111)continue;
             const y=sampleField(H,x,t),grade=slopeAt(x,t);
             if(grade>.74||y<sampleField(world.water,x,t)+.1||!allow(x,t,.51))continue;
             const at=q.n++*4;

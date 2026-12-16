@@ -9,6 +9,22 @@ Build a plausible country around a single extraordinary sight: the landscape ret
 - **Walking in:** alternate shelter and long views. Keep the shape of a headland, a pair of keeps and a gallery distinct in silhouette. Let a stair, doorway or rower give the eye a human measure.
 - **Within reach:** place joints according to load and grain, stains below ironwork, wear at a hand or foot and a damp margin beside water. Match texture scale across corners. Preserve detail inside a shaded door while the sky is in view. Compare the same surface in motion at two render scales.
 
+### Material continuity
+
+Begin with the job of the object and its dimensions in metres. Identify the load, the path of water and the surfaces people handle. Fit the actual opening, support and walking surface before marking a joint. Preserve what can be recognised at each scale:
+
+| Material | Within reach | As the detail shrinks |
+|---|---|---|
+| Timber | The end of a beam, tear-out, knots, fitted joints | Grain along the member, adjacent boards of different ages, sun-bleached runs and sheltered ends |
+| Stone and lime | Chipped arris, mortar and aggregate | Courses, repairs, the high dry face, streaks below a sill and the splash line at the foot |
+| Sand | Loose grains and small ripples | Sand tongues across the windward face, smooth slip faces, gravel lag and the contours of the dunes |
+| Snow and ice | Granules, a brittle lip, translucent ice | Scoured streaks, trapped snow, drift tails and exposed cuts along a moving tongue |
+| Grass | A split blade, folded leaves, a tuft pushed down by a boot | Stands of different height, windrows, flowering drifts and dry shoulders following the actual slope |
+
+Keep the material anchored to the object or the land. Filter a feature according to its *projected* size, including at glancing angles and through the field glass. Hand off to a coarser structure before the finer one disappears. Do not enlarge individual pores into boulders, restore an unfiltered texture, paint shade into colour, or add screen noise. Repetition is easiest to spot from above. Change the construction and grouping first; a tint alone leaves the silhouette unchanged.
+
+Review the disk build with the sun and time held fixed. Approach once, turn across the surface, pull back and return. Compare the whole view, then the same patch at native resolution. Repeat under a low sun and check the shadowed side. Test normal movement and measure the cost separately. A beautiful reference, a single good frame and a passing contrast check answer different questions.
+
 ## Cloth, wood and motion
 
 The boats have a common mould. The high foredeck holds a coiled line on a loan boat; leave a footwell ahead of a passenger. Shape joints according to the load. The wood grain follows the planks, the pivot goes through the leather at the lock, and both gloves follow the sweep. Resolve the boat's whole silhouette at a distance before adding the close lashings, clinch nails and inlay.
@@ -18,6 +34,8 @@ Ash ribs frame scalloped panels. The two halves flex at the yoke; the four lines
 ## People and interface
 
 Keep the original block-print traveller and nine resident profiles. Shared dyes, coherent joints, weight on the floor, contact shadow and the same light as surrounding stone bind them to the landscape. Resist extra facial detail that belongs to a different style. First-person sleeves and third-person cloth should agree.
+
+If a new figure style is proposed, review one complete, licensed or original, dressed and articulated adult in the actual light of the street before considering a change of cast. Check face, neck, hands, hair and cloth together. Watch from the front, profile, behind and three-quarter view, at rest, in conversation, in a turn and on steps. A good portrait or a convincing crowd in the distance cannot establish that a player can stand beside this person.
 
 Use the same serif typography, spacing, fine rules and restrained accent from title to atlas. Show only the next useful hint. Check controller focus, captions and a small window with large values. [Controls](../README.md#play) · [Asset credits](../ASSETS.md)
 
