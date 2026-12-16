@@ -3,7 +3,7 @@ import type { ShoreField } from '../ring/shore.ts';
 import { vault } from '../ring/formations.ts';
 import type { Masonry } from '../ring/masonry.ts';
 import { cinder } from '../ring/habitats.ts';
-import { windBed, sandSea, sandstone } from '../ring/dunes.ts';
+import { windDeposit } from '../ring/dunes.ts';
 import { rainShadow } from '../ring/rain-shadow.ts';
 // Rocks and boulders: a few procedurally cut stones, instanced around the camera on steep and
 // broken ground, scree below cliffs, river banks, and now and then in a meadow.
@@ -167,9 +167,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         const steep = Math.min(1, Math.max(0, (sl - 0.35) / 0.5));
         const scree = depth > -.2 ? 0 : Math.min(1, Math.max(0, (slopeAt(s, z + 12) + slopeAt(s, z - 12) + slopeAt(s + 12, z) + slopeAt(s - 12, z) - 2.4) / 1.5)) * (sl < 0.9 ? 1 : 0.3);
         const bank = flow > 7 && h - wl < 3 ? 0.35 : 0;
-        const wind=dry>.2?sandSea(s,z):0;
-        const bare=wind?Math.min(1,sandstone(s,z)/4):0;
-        const mobile=wind?Math.min(1,windBed(s,z)/5)*wind*(1-bare):0;
+        const {wind,bare,mobile}=windDeposit(s,z,dry);
         const wash=ash*.21+dry*(.079+.24*Math.max(0,fbm(s,z,1056,2,842)+.21)+.39*bare);
         const p = depth > -.2 ? Math.min(.32, .035 + .16*cluster + .12*steep) : Math.min(0.9, 0.75 * steep + 0.8 * scree + bank + 0.07 * cluster + 0.25 * R.terrace * steep + wash);
         if ((h2 & 0xFFFF) / 65536 > p*(1-.994*mobile)) continue;

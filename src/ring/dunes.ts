@@ -11,6 +11,17 @@ export function sandSea(s:number,z:number){
     ss(13060,13740,s)*ss(16200,15400,s)*ss(117,365,z);
 }
 
+// The survey is not a repeating material. Leave room beyond all four
+// sides of the dry reaches so its mip levels cannot expose a false rim.
+export const windSurvey={s:12700,z:-820,length:3700,width:2120} as const;
+
+export function windDeposit(s:number,z:number,dry=1){
+  const wind=dry>.2?sandSea(s,z):0;
+  const bare=wind?Math.min(1,sandstone(s,z)/4):0;
+  const mobile=wind?Math.min(1,windBed(s,z)/5)*wind*(1-bare):0;
+  return {wind,bare,mobile};
+}
+
 // The upper part of the slip face is close to the angle of repose.
 // At its foot the sand rolls into a concave apron rather than ending
 // in a ruler-straight shadow. Its low end is tangent to the flat.

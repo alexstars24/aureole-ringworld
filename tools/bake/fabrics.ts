@@ -1,0 +1,130 @@
+// Original seamless relief plates, in wind space. A plate describes the
+// way a material gathers, not a photograph of the individual grains.
+// Run node tools/bake/fabrics.ts to rebuild the four small game assets.
+import sharp from 'sharp';
+import { windDeposit, windSurvey } from '../../src/ring/dunes.ts';
+import { hash, mulberry, ss } from '../../src/ring/noise.ts';
+
+const N=512;
+const wrap=(x:number)=>x&(N-1);
+const at=(x:number,y:number)=>wrap(y)*N+wrap(x);
+const field=()=>new Float32Array(N*N);
+const byte=(v:number)=>Math.round(Math.max(0,Math.min(255,127.5+v)));
+const roll=(q:number)=>q*q*(3-2*q);
+// Independent periods across and along the wind. Only lattice addresses
+// wrap, so differentiation across a tile edge has no special case.
+function noise(seed:number,x:number,y:number,m:number,n=m){
+  const u=x*m/N,v=y*n/N,i=Math.floor(u),j=Math.floor(v);
+  const P=(a:number,b:number)=>hash((a+m*2)%m,(b+n*2)%n,seed)/2147483648-1;
+  const s=roll(u-i),t=roll(v-j);
+  return ((1-s)*P(i,j)+s*P(i+1,j))*(1-t)+((1-s)*P(i,j+1)+s*P(i+1,j+1))*t;
+}
+
+type Stamp=(x:number,y:number,k:number)=>[number,number];
+async function plate(kind:'wind'|'firn'|'lea'|'shards',seed:number){
+  const random=mulberry(seed),h=field(),dye=field();
+  // Scatter in families without a regular cell centre. x runs downwind.
+  function sow(n:number,size:number,aspect:number,turn:number,brush:Stamp){
+    for(let b=0;b<n;b++){
+      const rx=2+size*(.21+.79*random()**2),ry=rx*aspect*(.63+.89*random());
+      const cx=random()*N,cy=random()*N,angle=turn*(random()-.5);
+      const u=Math.cos(angle),v=Math.sin(angle),k=random();
+      const l=Math.abs(rx*u)+Math.abs(ry*v),f=Math.abs(rx*v)+Math.abs(ry*u);
+      for(let j=Math.ceil(cy-f);j<=cy+f;j++)for(let i=Math.ceil(cx-l);i<=cx+l;i++){
+        const x=((i-cx)*u+(j-cy)*v)/rx,y=((j-cy)*u-(i-cx)*v)/ry;
+        if(Math.abs(x)>=1||Math.abs(y)>=1)continue;
+        const [lift,tint]=brush(x,y,k),a=at(i,j);
+        const w=ss(1,.79,Math.max(Math.abs(x),Math.abs(y)));
+        h[a]+=lift*w;dye[a]+=tint*w;
+      }
+    }
+  }
+  if(kind==='wind'){
+    // A gentle climb, a hooked brink, sand falling down a short face.
+    const crescent:Stamp=(x,y,k)=>{
+      const u=x+.23-y*y*(.57+.42*k);
+      const lip=ss(-.68,0,u)*ss(.23+.17*k,0,u)*ss(.96,.26,Math.abs(y));
+      return [lip*(.49+.51*k),lip*(.29+k)-.36*ss(.27,0,Math.abs(u+.42))];
+    };
+    sow(220,32,1.86,.62,crescent);
+    sow(680,10,1.78,.81,crescent);
+  }else if(kind==='firn'){
+    // Sheltered snow tails and the abrupt lip of the crust they overlap.
+    const tail:Stamp=(x,y,k)=>{
+      const feather=ss(.98,.26,Math.abs(x)),w=.13+.44*(1-x);
+      const a=Math.abs(y+x*x*.42-.2*k);
+      const pad=ss(w+.07,w*.53,a)*feather;
+      return [pad*(.21+.86*k),pad*(.34+.58*k)-ss(.18,0,Math.abs(a-w))*feather*.49];
+    };
+    sow(620,51,.28,.42,tail);
+    sow(2000,14,.47,.65,tail);
+  }else if(kind==='lea'){
+    // Spreading clumps leave gaps beneath their higher, more ochre heads.
+    const tuft:Stamp=(x,y,k)=>{
+      const r=Math.hypot(x,y+.17*Math.sin(x*5+4*k));
+      const c=ss(.91,.22,r)*(.24+.77*k);
+      return [c,c*(1.88*k-.3)-ss(.26,0,Math.abs(r-.72))*.16];
+    };
+    sow(3500,11,.59,2.3,tuft);
+    sow(19000,4,.67,2.1,tuft);
+  }else{
+    // Overlapping broken stone, in a common strike but with different dips.
+    const chip:Stamp=(x,y,k)=>{
+      const cut=Math.max(Math.abs(x+y*.19),Math.abs(y-x*k*.39),Math.abs(x+y)*.74);
+      const a=ss(.94,.67,cut);
+      return [a*(.53+.74*k-.26*y),a*(1.34*k-.19)-.26*ss(.19,0,Math.abs(cut-.77))];
+    };
+    sow(2200,14,.52,1.86,chip);
+    sow(14500,5,.63,3.6,chip);
+  }
+  const flows=kind==='wind'||kind==='firn';
+  const H=field(),V=field();
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const k=at(x,y),a=noise(8,x,y,7,11),b=noise(13,x,y,17,27);
+    const u=x+a*8+b*3+noise(569,x,y,51)*1.5,v=y+noise(31,x,y,9)*9+noise(16,x,y,48)*1.7;
+    const i=Math.floor(u),j=Math.floor(v),dx=u-i,dz=v-j;
+    const read=(f:Float32Array)=>(f[at(i,j)]*(1-dx)+f[at(i+1,j)]*dx)*(1-dz)
+      +(f[at(i,j+1)]*(1-dx)+f[at(i+1,j+1)]*dx)*dz;
+    const track=noise(seed,u,v,flows?9:21,flows?64:35);
+    const thin=noise(seed+15,u,v,flows?34:105,flows?188:161);
+    const flake=noise(seed+29,x,y,229),cover=.62+.38*noise(seed+5,x,y,9,14);
+    H[k]=read(h)*cover+.29*a+.18*track+.087*thin+.05*flake;
+    V[k]=read(dye)*cover+.32*a+.16*b+.28*track+.14*thin+.11*flake;
+  }
+  // The filtered mean of each channel is neutral. The slope of the same
+  // raised material catches a low sun from either direction.
+  const mean=V.reduce((a,b)=>a+b,0)/V.length;
+  const rms=Math.sqrt(V.reduce((a,b)=>a+(b-mean)**2,0)/V.length);
+  const slopes=field();
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++)
+    slopes[at(x,y)]=Math.hypot(H[at(x-1,y)]-H[at(x+1,y)],H[at(x,y-1)]-H[at(x,y+1)]);
+  const scale=51/Math.sqrt(slopes.reduce((a,b)=>a+b*b,0)/slopes.length);
+  const data=Buffer.alloc(N*N*3);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const k=at(x,y);
+    data[3*k]=byte((H[at(x-1,y)]-H[at(x+1,y)])*scale);
+    data[3*k+1]=byte((H[at(x,y-1)]-H[at(x,y+1)])*scale);
+    data[3*k+2]=byte((V[k]-mean)*40/rms);
+  }
+  const out=await sharp(data,{raw:{width:N,height:N,channels:3}})
+    .jpeg({quality:92,chromaSubsampling:'4:4:4',mozjpeg:true}).toFile('src/assets/ground/'+kind+'_bed.jpg');
+  console.log(kind,out.size);
+}
+
+for(const [i,k] of (['wind','firn','lea','shards'] as const).entries())await plate(k,214+i*93);
+
+// An absolute survey of loose sand, mobile faces and red outcrop. Read
+// the same fields as the scattered rocks. No screen- or camera-space noise.
+const sand=Buffer.alloc(N*N*3);
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+  const s=windSurvey.s+windSurvey.length*(x+.5)/N;
+  const z=windSurvey.z+windSurvey.width*(y+.5)/N;
+  const {wind,bare,mobile}=windDeposit(s,z);
+  const k=3*at(x,y);
+  sand[k]=Math.round(255*wind);
+  sand[k+1]=Math.round(255*mobile);
+  sand[k+2]=Math.round(255*bare*wind);
+}
+const survey=await sharp(sand,{raw:{width:N,height:N,channels:3}})
+  .png().toFile('src/assets/ground/wind_survey.png');
+console.log('survey',survey.size);

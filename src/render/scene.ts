@@ -1,4 +1,5 @@
 import { cliffLayers, duneGrain, glacierGrain, ringNoise, ringUV, soilSamples, swaths, windGrass } from './land-grain.ts';
+import { desertBed, groundCover } from './ground-cover.ts';
 import { vaultLight } from './vault-light.ts';
 import { packStock } from './pack-animal.ts';
 import { shutters } from './shutters.ts';
@@ -11,7 +12,7 @@ import { blown, brush } from './wind.ts';
 import { wildflowers } from './wildflowers.ts';
 import { offset } from '../ring/country.ts';
 import { openRock, blueIce, mineral, vault, keels, garden } from '../ring/formations.ts';
-import { sandSea, sandstone } from '../ring/dunes.ts';
+import { sandSea } from '../ring/dunes.ts';
 import { rainShadow, waterMeadow } from '../ring/rain-shadow.ts';
 // Scene for milestone A: terrain (quadtree LOD in strip space, bent onto the cylinder on
 // the GPU), water, rim walls, the sky with Erebus, the ring's air, sun and shadows.
@@ -178,13 +179,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const limestone=Math.abs(s-vault.s)<265?openRock(s,z):0;
     const sinter=Math.abs(s-15826)<260?mineral(s,z):0;
     coverData[4*i+1]=Math.round(255*Math.max(cinder(s,z),limestone,sinter,blueIce(s,z)));
-    // In the dry reaches these two channels are free. Carry the actual
-    // grain of the baked crests and exposures rather than drawing a
-    // second unrelated desert on top of them.
-    const field=sandSea(s,z);
-    const rock=field?field*Math.min(1,sandstone(s,z)/6):0;
-    coverData[4*i+2]=Math.round(255*Math.max(glade(s,z),field));
-    coverData[4*i+3]=Math.round(255*Math.max(quarry(s,z),rock));
+    // Grass uses a coarse exclusion. The ground itself samples the
+    // filtered deposit survey, independent of the size of a triangle.
+    coverData[4*i+2]=Math.round(255*Math.max(glade(s,z),sandSea(s,z)));
+    coverData[4*i+3]=Math.round(255*quarry(s,z));
   }
   const forTex = tex(coverData, FX, FZ, THREE.RGBAFormat, THREE.UnsignedByteType);
   // slope (dh/ds, dh/dz) per texel, as half floats
@@ -518,7 +516,12 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const terrainMat = new THREE.MeshStandardNodeMaterial();
   const landPosition=bend(snapS,hV,zV);
   terrainMat.positionNode=landPosition;
-  (terrainMat as any).castShadowPositionNode=landPosition;
+  // The sun needs the exact same cut and relief, but land is opaque.
+  // Using the eye material made the depth pass build the entire ground
+  // colour graph just to recover an alpha of one.
+  const reliefOnly=new THREE.MeshBasicNodeMaterial();
+  reliefOnly.positionNode=landPosition;
+  reliefOnly.shadowSide=terrainMat.shadowSide;
   (terrainMat as any).receivedShadowPositionNode=varying(landPosition,'vWorldT');
   {
     // Cost-conscious terrain shading: slope, drainage, forest and noise come from precomputed
@@ -533,8 +536,6 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const arid = rg.r, cold = rg.g, terr = rg.b;
     const ash=select(s.greaterThan(16400),substrate.x,0);
     const ride=select(s.lessThan(10000),substrate.y,0);
-    const dune=select(s.greaterThan(12000),substrate.y,0);
-    const spur=select(s.lessThan(16400),substrate.z,0);
     const marble=select(s.lessThan(4900),substrate.x,0);
     const ice=select(s.greaterThan(9900).and(s.lessThan(12000)),substrate.x,0);
     const sinter=select(s.greaterThan(15000).and(s.lessThan(16400)),substrate.x,0);
@@ -550,7 +551,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // derivatives in uniform control flow, for sampling inside branches
     const dq = vec4(dFdx(pN), dFdy(pN));
     const spacing=max(length(dq.xy),length(dq.zw));
-    const surface={p:pN,h,dq,noise:noiseTex,n1,n2,pixel};
+    const footprint=max(spacing.mul(.68),pixel);
+    const surface={p:pN,h,dq,noise:noiseTex,n1,n2,pixel,lod:footprint.max(.002).log2()};
+    const driftBed=desertBed(gN,pN,dq);
+    const dune=driftBed.r,spur=driftBed.b;
+    const outcrop=max(substrate.z,spur);
     // Cross the major faults with two oblique planes. Neither has a
     // discontinuity when the dominant component of a normal changes.
     // Use the true footprint of the warped bed before randomising its phase.
@@ -599,7 +604,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const highCold=smoothstep(.19,.32,cold).mul(smoothstep(-433,-761,z));
     const snowLine=float(425).add(smoothstep(.48,.95,arid).mul(320)).sub(cold.mul(122))
       .add(n1.mul(46)).add(n2.mul(21)).sub(catchment.mul(62)).sub(highCold.mul(30));
-    const snowW=smoothstep(snowLine,snowLine.add(76),h).mul(float(1).sub(smoothstep(.48,1.53,slope.sub(catchment).add(n2.mul(.38)))));
+    const snowBase=smoothstep(snowLine,snowLine.add(76),h).mul(float(1).sub(smoothstep(.48,1.53,slope.sub(catchment).add(n2.mul(.38)))));
     const SH = shoreAt(s, z, h, slope, wet, rg.a);
     const shoreW = SH.beach;
     const chalk=chalkAt(s,h.add(n2.mul(4)));
@@ -617,11 +622,16 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const banked=max(dune,smoothstep(.071,.35,slope).mul(.96)).mul(spur.oneMinus());
     const sheet=smoothstep(.56,.931,arid).mul(banked.mul(.48).add(.52)).mul(spur.oneMinus());
     const lee=max(mantle,sheet.mul(smoothstep(.61,.88,slope.add(n2.mul(.035))).oneMinus()));
+    // The sheltered apron accumulates coarse chips. On the moving face
+    // the same stones are buried. Break up the margin with wind streaks.
+    const settled=dune.sub(driftBed.g).max(0);
+    const lag=lee.mul(smoothstep(.36,1.08,settled.add(n2.mul(.41)).add(n3f.mul(.18))))
+      .mul(spur.oneMinus()).mul(float(1).sub(smoothstep(.18,.46,slope)));
     const dryW=max(bare,lee);
     const gravelW = max(terr, smoothstep(0.75, 0.95, arid)).mul(smoothstep(0.15, 0.45, slope.add(n2.mul(0.12)))).mul(0.8)
       .mul(lee.oneMinus());
     const ripplePhase=s.mul(19.4).add(z.mul(6.83)).add(n2.mul(13)).add(n3f.mul(3.6)).add(sin(z.mul(1.36).sub(s.mul(.43))).mul(.64));
-    const ripple=lee.mul(slip.mul(-.76).add(1)).mul(float(1).sub(brine)).mul(float(1).sub(smoothstep(5,21,dist))).mul(n1.mul(.46).add(.77));
+    const ripple=lee.mul(lag.oneMinus()).mul(slip.mul(-.76).add(1)).mul(float(1).sub(brine)).mul(float(1).sub(smoothstep(5,21,dist))).mul(n1.mul(.46).add(.77));
     const nMacro = normalize(vec3(gx.negate(), 1, gz.negate()));
     const sideW = smoothstep(0.19, 0.63, float(1).sub(abs(nMacro.y)));
     const useZH=smoothstep(-.25,.25,abs(nMacro.x).sub(abs(nMacro.z)));
@@ -648,46 +658,58 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const wearNoise=n3f.mul(.24).add(n2.mul(.19)).mul(smoothstep(0,.25,occupied));
     const apron=smoothstep(.18,.8,occupied.add(wearNoise))
       .mul(float(1).sub(smoothstep(.23,.53,slope))).mul(smoothstep(.15,1.8,SH.above));
-    const ashlar=apron.mul(float(1).sub(smoothstep(76,148,dist)));
+    // A cut cannot describe a doorway once the whole frontage is
+    // subpixel. The village field takes over before then.
+    const ashlar=apron.mul(float(1).sub(smoothstep(.23,.66,footprint)));
     // Loose fragments in washed cuts and at the shoulder of a path.
     // A rotated second scale shares albedo and surface relief, never
     // screen-space grain. Limit both reads to the patch underfoot.
-    const grit=groundFade.mul(float(1).sub(smoothstep(3,16,dist)))
+    const grit=groundFade.mul(float(1).sub(smoothstep(.006,.04,footprint)))
       .mul(float(1).sub(smoothstep(.29,.68,slope))).mul(float(1).sub(lee.mul(.82)))
       .mul(max(SH.bank,max(shoreW.mul(.52),max(gravelW,max(terr.mul(.54),VG.m.r.mul(.71))))))
       .mul(smoothstep(-.43,.45,n2.add(n3f.mul(.43))));
     const chips=rot(pN,.97).add(.373),chipD=vec4(rot(dq.xy,.97),rot(dq.zw,.97));
+    const cover=groundCover(gN,surface,{
+      lee,slip,lag,snow:max(ice,snowBase),dry:dryW,
+      stone:max(max(max(rockW,gravelW),max(outcrop,brine)),max(max(shoreW,ash),max(max(ashlar,VG.m.r),max(max(chalk,sinter),marble)))),
+      wood:max(woodW,ride),water:smoothstep(.04,2.3,depthBed),work:max(apron,max(VG.m.r,VG.m.a)),
+    });
+    // A snow edge follows the cuts in exposed shale. Retain some of
+    // the dusty transition, but let complete drifts and small outcrops meet.
+    const crustEdge=snowBase.mul(snowBase.oneMinus()).mul(4);
+    const bank=snowBase.add(cover.z.mul(1.76).add(n2.mul(.146)).add(n3f.mul(.13)).mul(crustEdge));
+    const snowW=mix(snowBase,smoothstep(.21,.68,bank),.86);
     const albedo = Fn(() => {
-      const grassAlb = mix(mix(vec3(0.085, 0.115, 0.035), vec3(0.045, 0.090, 0.022), wet.add(n2.mul(0.15)).clamp(0, 1)), vec3(0.24, 0.19, 0.09), arid.mul(0.85).add(n2.mul(0.07)).add(slope.mul(0.25)).clamp(0, 1)).toVar();   // (steep ground drier)
-      // mid-scale life in a meadow: drier, yellower patches and lusher ones, a metre to a few
-      // metres across (the photograph repeats every 4 m and the height grid is 4 m)
-      const tuft = (k: number, off: number) => texture(noiseTex, ringUV(pN,k).add(off)).grad(ringUV(dq.xy,k),ringUV(dq.zw,k));
-      // each pattern is two noise layers at incommensurate scales, one turned, so it never repeats
-      // in rows across a field; beyond a few hundred metres the small patterns would only shimmer
-      // into a regular mottle, so they fade to their mean
-      const tuftR = (k: number, off: number) => texture(noiseTex, rot(pN,k).add(off)).grad(rot(dq.xy,k),rot(dq.zw,k));
-      const nearP = smoothstep(.56,.13,pixel);
-      const hue = mix(float(0.5), smoothstep(0.36, 0.64, tuft(26, 0.11).g.add(tuftR(35.7, 0.47).g).mul(0.5)), nearP);
-      const clumpN = mix(float(0.5), tuft(7.5, 0.71).b.add(tuftR(10.9, 0.23).b).mul(0.5).sub(0.5).mul(1.4).add(0.5), nearP);
-      grassAlb.assign(grassAlb.mul(mix(vec3(1.2, 1.05, 0.74), vec3(0.84, 1.05, 0.84), hue)).mul(clumpN.mul(0.5).add(0.75)));
-      grassAlb.assign(grassAlb.mul(meadowTint(s, z, arid, cold, wet, pk, { gz, h, slope })));
-      const g0 = vec3(1).toVar();
-      If(groundFade.greaterThan(ON).and(dryW.lessThan(.99)), () => {
-        g0.assign(col1(L.grass,pN,dq,4));
+      const alb=vec3(0).toVar();
+      // A full layer of sand has no underlying grass to resolve. Skip
+      // the meadow and flower reads together, including in the distance.
+      If(dryW.lessThan(1),()=>{
+        const grassAlb = mix(mix(vec3(0.085, 0.115, 0.035), vec3(0.045, 0.090, 0.022), wet.add(n2.mul(0.15)).clamp(0, 1)), vec3(0.24, 0.19, 0.09), arid.mul(0.85).add(n2.mul(0.07)).add(slope.mul(0.25)).clamp(0, 1)).toVar();   // (steep ground drier)
+        // mid-scale life in a meadow: drier, yellower patches and lusher ones, a metre to a few
+        // metres across (the photograph repeats every 4 m and the height grid is 4 m)
+        const tuft = (k: number, off: number) => texture(noiseTex, ringUV(pN,k).add(off)).grad(ringUV(dq.xy,k),ringUV(dq.zw,k));
+        // each pattern is two noise layers at incommensurate scales, one turned, so it never repeats
+        // in rows across a field; beyond a few hundred metres the small patterns would only shimmer
+        // into a regular mottle, so they fade to their mean
+        const tuftR = (k: number, off: number) => texture(noiseTex, rot(pN,k).add(off)).grad(rot(dq.xy,k),rot(dq.zw,k));
+        const nearP = smoothstep(.56,.13,pixel);
+        const hue = mix(float(0.5), smoothstep(0.36, 0.64, tuft(26, 0.11).g.add(tuftR(35.7, 0.47).g).mul(0.5)), nearP);
+        const clumpN = mix(float(0.5), tuft(7.5, 0.71).b.add(tuftR(10.9, 0.23).b).mul(0.5).sub(0.5).mul(1.4).add(0.5), nearP);
+        grassAlb.assign(grassAlb.mul(mix(vec3(1.2, 1.05, 0.74), vec3(0.84, 1.05, 0.84), hue)).mul(clumpN.mul(0.5).add(0.75)));
+        grassAlb.assign(grassAlb.mul(meadowTint(s, z, arid, cold, wet, pk, { gz, h, slope })));
+        const g0 = vec3(1).toVar();
+        If(groundFade.greaterThan(ON), () => {
+          g0.assign(col1(L.grass,pN,dq,4));
+        });
+        alb.assign(grassAlb.mul(detailG(g0, 1.3)));
+        const pasture=max(rockW,dryW).oneMinus().mul(max(ice,snowBase).oneMinus());
+        If(pasture.greaterThan(ON),()=>{alb.mulAssign(mix(vec3(1),windGrass(surface,wet),pasture));});
+        // wildflower drifts as colour where single flowers are no longer drawn: only the strong
+        // colours (yellow, poppy red, pink); white and blue ones read from afar as grey stains
+        const ffT = flowerField(pN, cold, arid, wet, dq);
+        const tint=select(ffT.sp.equal(1),vec3(.66,.46,.03),select(ffT.sp.equal(3),vec3(.62,.05,.025),vec3(.62,.20,.4)));
+        alb.assign(mix(alb, tint.mul(0.55), ffT.dens.mul(smoothstep(14.0, 34.0, dist)).mul(smoothstep(280.0, 90.0, dist)).mul(select(ffT.sp.equal(1).or(ffT.sp.equal(3)).or(ffT.sp.equal(4)), float(0.1), float(0)))));
       });
-      const alb = grassAlb.mul(detailG(g0, 1.3)).toVar();
-      const middle=smoothstep(.054,.26,pixel).mul(smoothstep(6.4,1.62,pixel)).mul(max(rockW,dryW).oneMinus());
-      If(middle.greaterThan(ON),()=>{
-        const pasture=rot(pN,47).add(vec2(n1.mul(16),n2.mul(3.6).add(n1.mul(8))).div(47));
-        const field=soilSamples(pN,.046)((uv:any)=>col1(L.grass,uv,vec4(rot(dq.xy,47),rot(dq.zw,47)),1),pasture);
-        const mat=windGrass(surface,wet).mul(dot(field,vec3(.31,.54,.15)).sub(1).mul(.51).add(1));
-        alb.mulAssign(mix(vec3(1),mat,middle));
-      });
-      // wildflower drifts as colour where single flowers are no longer drawn: only the strong
-      // colours (yellow, poppy red, pink); white and blue ones read from afar as grey stains
-      const ffT = flowerField(pN, cold, arid, wet, dq);
-      const tint=select(ffT.sp.equal(1),vec3(.66,.46,.03),select(ffT.sp.equal(3),vec3(.62,.05,.025),vec3(.62,.20,.4)));
-      alb.assign(mix(alb, tint.mul(0.55), ffT.dens.mul(smoothstep(14.0, 34.0, dist)).mul(smoothstep(280.0, 90.0, dist)).mul(select(ffT.sp.equal(1).or(ffT.sp.equal(3)).or(ffT.sp.equal(4)), float(0.1), float(0)))));
       If(dryW.greaterThan(ON), () => {
         const dryAlb = vec3(.34,.28,.2).toVar();
         If(terr.lessThan(.99).and(groundFade.greaterThan(ON)),()=>{
@@ -700,8 +722,15 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
           const CW = canyonGround(n1, n2, n3f, wet, slope);
           const gravel=vec3(.36,.19,.11).toVar(),crust=vec3(.44,.30,.20).toVar();
           const sand=duneGrain(surface,lee).toVar();
+          const drift=windward.mul(2.18).add(lieG.ridge.mul(.54)).sub(lieG.hollow.mul(.41));
+          const lightSand=smoothstep(-.05,.78,drift.add(n2.mul(.19)).add(cover.z.mul(1.22)));
+          const sweep=mix(vec3(.992,.94,.873),vec3(1.186,1.143,1.097),lightSand);
+          sand.mulAssign(mix(vec3(1),sweep,lee.mul(slip.mul(-.83).add(1))));
+          const scattered=smoothstep(.03,.86,n1.mul(.55).add(n2.mul(.46)).add(cover.z.mul(1.97)).add(.48));
+          const fragments=smoothstep(.018,.231,cover.z.negate().add(n3f.mul(.079)));
+          const shingle=lag.mul(scattered.mul(.56).add(.18).add(fragments.mul(.22)));
           If(groundFade.greaterThan(ON),()=>{
-            If(lee.lessThan(.99),()=>{
+            If(lee.lessThan(.99).or(lag.greaterThan(ON)),()=>{
               gravel.mulAssign(detailG(col1(L.gravel,pN,dq,3.2),1));
               crust.mulAssign(detailG(col1(L.dry,pN,dq,4),.9));
             });
@@ -711,7 +740,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
             });
           });
           const comb=sin(ripplePhase).mul(.082).add(sin(ripplePhase.mul(2)).mul(.028)).mul(ripple);
-          const g0=mix(mix(gravel,sand.mul(comb.add(1)),CW.drift),crust,CW.crust).mul(CW.tone);
+          const floor=mix(sand.mul(comb.add(1)),gravel.mul(vec3(1.137,1.133,.854)).mul(fragments.mul(-.28).add(1)),shingle);
+          const g0=mix(mix(gravel,floor,CW.drift),crust,CW.crust).mul(CW.tone);
           dryAlb.assign(mix(dryAlb, g0, terr));
         });
         alb.assign(mix(alb, dryAlb, dryW));
@@ -773,7 +803,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         const lava=beach.mul(slag).mul(n1.mul(.75).add(n2.mul(.39)).add(1).max(.38));
         alb.assign(mix(alb,lava,ash.mul(rockW.mul(-.32).add(.95))));
       });
-      If(substrate.z.greaterThan(ON),()=>{
+      If(outcrop.greaterThan(ON),()=>{
         const vein=smoothstep(-.17,.48,n2.add(n1.mul(.76)).add(sin(h.mul(.207).add(n2.mul(2))).mul(.21)));
         const bed=h.mul(1.22).add(z.mul(.086)).add(s.mul(.115)).add(n2.mul(.42));
         const course=sin(bed).mul(.16).add(sin(bed.mul(.37)).mul(.18)).add(.93);
@@ -781,7 +811,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         const grit=detailG(col1(L.gravel,pN,dq,2.19),.78);
         const ledge=detail(wallTexture(col1,L.rock,6.8),.98);
         const dryRock=oxide.mul(mix(grit,ledge,spur.mul(smoothstep(.08,.42,slope))));
-        alb.assign(mix(alb,dryRock,substrate.z.mul(rockW.mul(.29).add(.61))));
+        alb.assign(mix(alb,dryRock,outcrop.mul(rockW.mul(.29).add(.61))));
       });
       If(ride.greaterThan(ON),()=>{
         const needles=detailG(col1(L.forest,pN,dq,2.62),1.08);
@@ -828,7 +858,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         const rut=abs(track.sub(.78).add(n2.mul(.046)));
         const wear=float(1).sub(smoothstep(.075,.236,rut));
         const verge=float(1).sub(smoothstep(.09,.54,track));
-        const country=float(1).sub(max(VG.m.g,VG.m.a)).mul(float(1).sub(smoothstep(28,107,dist)));
+        const country=float(1).sub(max(VG.m.g,VG.m.a)).mul(float(1).sub(smoothstep(.085,.4,pixel)));
         const surviving=smoothstep(-.24,.45,n2.add(n3f.mul(.46))).mul(verge).mul(country);
         const darken=wear.mul(n3f.mul(.094).add(.24)).mul(country);
         const dirt = mix(pathColour(s),vec3(.134,.124,.058),surviving.mul(.78))
@@ -845,7 +875,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         const u=s.add(n3f.mul(.023)).mul(hash(row.add(7150)).mul(.54).add(1.29)).add(row.mul(.473));
         const dx=abs(fract(u).sub(.5)),dz=abs(fract(t).sub(.5));
         const joint=smoothstep(.446,.496,max(dx,dz)).mul(float(1).sub(smoothstep(.013,.085,spacing)));
-        const face=hash(row.add(7150).mul(167).add(u.floor())).mul(.23).add(.86);
+        const resolved=float(1).sub(smoothstep(.115,.36,spacing));
+        const face=hash(row.add(7150).mul(167).add(u.floor())).sub(.5).mul(.23).mul(resolved).add(.975);
         const stone=detailG(col1(L.rock,pN,dq,3.6),.86);
         const shade=face.mul(float(1).sub(joint.mul(.48)));
         const paving=mix(vec3(.156,.126,.093),vec3(.312,.276,.207),smoothstep(-.11,.82,n2.add(occupied.mul(.61))));
@@ -862,7 +893,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       });
       If(snowW.greaterThan(ON), () => {
         const firn=detail(col1(L.snow,pN,dq,5),.87);
-        const rime=mix(vec3(.303,.47,.564),vec3(.562,.642,.707),smoothstep(-.41,.26,catchment.add(n2.mul(.43)).add(slope.mul(-.37)).add(.26)));
+        const fresh=smoothstep(-.26,.34,catchment.add(cover.z.mul(2.23)).add(n2.mul(.17)).sub(slope.mul(.51)).add(.17));
+        const rime=mix(vec3(.337,.48,.58),vec3(.554,.626,.68),fresh);
         alb.assign(mix(alb,rime.mul(firn).mul(n2.mul(.143).add(1)),snowW));
       });
       If(marble.greaterThan(ON),()=>{
@@ -916,7 +948,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
             const CW=canyonGround(n1,n2,n3f,wet,slope),drift=vec3(0,0,1).toVar();
             const fine=smoothstep(.135,.034,max(pixel,spacing.mul(.5)));
             If(fine.greaterThan(ON),()=>{drift.assign(mix(drift,nrm1(L.sand,pN,dq,1.73),fine));});
-            If(CW.drift.lessThan(.99),()=>{drift.assign(mix(nrm1(L.gravel,pN,dq,3.2),drift,CW.drift));});
+            const film=CW.drift.mul(lag.mul(-.82).add(1));
+            If(film.lessThan(.99),()=>{drift.assign(mix(nrm1(L.gravel,pN,dq,3.2),drift,film));});
             dn.assign(mix(dn,drift,CW.crust.oneMinus().mul(terr)));
           });
           const rib=cos(ripplePhase).mul(.173).add(cos(ripplePhase.mul(2)).mul(.062)).mul(ripple);
@@ -977,22 +1010,41 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     })();
     // Hollow ground sees less of the sky, not less direct sunlight.
     // Keep direct light tied to a caster, not a moving noise texture.
-    const shaded=albedo.mul(tread).mul(contacts.factor(positionWorld,dist));
+    const dyed=cover.z.mul(mix(vec3(1.08,1,.76),vec3(1.22,1.04,.74),max(snowW,ice))).add(1).clamp(.42,1.62);
+    // Evaluate the common deposit before any biome branch needs a
+    // component of it; otherwise the sand pass also inlines every layer.
+    const shaded=dyed.mul(albedo).mul(tread).mul(contacts.factor(positionWorld,dist));
     terrainMat.colorNode=shaded;
-    const midN = nz4(pN.mul(0.12 / 8)).a.mul(.09).mul(lee.mul(-.93).add(1));
+    const midN = nz4(pN.mul(0.12 / 8)).a.mul(.085).mul(lee.mul(-.93).add(1)).mul(float(1).sub(smoothstep(.32,1.1,pixel)));
     // slope of the fine relief, by central differences over 0.7 m
     const E = 0.7;
-    const rdx = detailN(pN.add(vec2(E, 0))).sub(detailN(pN.sub(vec2(E, 0)))).mul(vAmp.div(2 * E));
-    const rdz = detailN(pN.add(vec2(0, E))).sub(detailN(pN.sub(vec2(0, E)))).mul(vAmp.div(2 * E));
+    // Preserve the real displacement underfoot. Past a metre per pixel
+    // the sub-metre difference aliases: the filtered cover carries it.
+    const delta=Fn(()=>{
+      const fade=float(1).sub(smoothstep(.34,1.18,footprint));
+      const grad=vec2(0).toVar();
+      If(fade.greaterThan(ON),()=>{
+        const rise=(a:any)=>detailN(pN.add(a)).sub(detailN(pN.sub(a)));
+        grad.assign(vec2(rise(vec2(E,0)),rise(vec2(0,E))).mul(vAmp.mul(fade).div(2*E)));
+      });
+      return grad;
+    })();
+    const rdx=delta.x,rdz=delta.y;
     // A dune's long, very smooth ramps carry light much farther than
     // the gravel ripples in a trough. Keep relief coherent at distance.
-    const grain=lee.mul(-.91).add(1);
-    const nS = normalize(vec3(gx.add(rdx.mul(grain)).negate().add(detailNormal.x.div(detailNormal.z.max(.2)).mul(kd)).add(midN),
-      1,gz.add(rdz.mul(grain)).negate().add(detailNormal.y.div(detailNormal.z.max(.2)).mul(kd)).sub(midN)));
+    const grain=lee.mul(-.91).add(1).add(lag.mul(.48));
+    // A 4 m height gradient rounds both sides of a sharp brink into
+    // one ramp. Rotate its normal towards the resolved face, only on
+    // convex mobile crests, without dyeing one face permanently dark.
+    const lip=driftBed.g.mul(lee).mul(smoothstep(.517,.606,pk.b))
+      .mul(float(1).sub(smoothstep(.24,.49,windward.add(.127).abs())));
+    const curl=smoothstep(-.212,-.086,windward).mul(.29).sub(.145).mul(lip);
+    const nS = normalize(vec3(gx.add(rdx.mul(grain)).add(curl.mul(.943)).negate().add(cover.x).add(detailNormal.x.div(detailNormal.z.max(.2)).mul(kd)).add(midN),
+      1,gz.add(rdz.mul(grain)).add(curl.mul(.333)).negate().add(cover.y).add(detailNormal.y.div(detailNormal.z.max(.2)).mul(kd)).sub(midN)));
     const fr = frame(s);
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
     terrainMat.normalNode = transformNormalToView(nW);
-    terrainMat.roughnessNode = mix(mix(float(0.92), float(0.5), snowW),float(.34),ice).mul(mix(float(1), float(0.75), smoothstep(10.0, 13.0, flow))).mul(float(1).sub(SH.wetBand.mul(0.45)));
+    terrainMat.roughnessNode = mix(mix(float(0.92), float(0.5), snowW),float(.34),ice).mul(mix(float(1), float(0.75), smoothstep(10.0, 13.0, flow))).mul(float(1).sub(SH.wetBand.mul(0.45))).add(cover.w).clamp(.26,1);
     terrainMat.metalnessNode = float(0);
     // ambient: sky above (blue by day, the lit arch at night) and ground bounce; the analytic
     // ring shadow says whether this point sees the day
@@ -1016,10 +1068,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   }
   // The height field behind the viewer is needed only in the sun passes.
   const landEye=tileBatch(),landSun=tileBatch(),landNear=tileBatch();
-  const terrain=new THREE.Mesh(landEye.geometry,terrainMat),caster=new THREE.Mesh(landSun.geometry,terrainMat);
-  terrain.frustumCulled=false;terrain.receiveShadow=true;
+  const terrain=new THREE.Mesh(landEye.geometry,terrainMat),caster=new THREE.Mesh(landSun.geometry,reliefOnly);
+  terrain.frustumCulled=false;terrain.receiveShadow=true;terrain.renderOrder=1;
   caster.frustumCulled=false;caster.castShadow=true;caster.layers.set(SUN_LAND);
-  const localCaster=new THREE.Mesh(landNear.geometry,terrainMat);
+  const localCaster=new THREE.Mesh(landNear.geometry,reliefOnly);
   localCaster.layers.set(SUN_NEAR);localCaster.castShadow=true;localCaster.frustumCulled=false;
   scene.add(terrain,caster,localCaster);
 

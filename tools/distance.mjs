@@ -71,6 +71,52 @@ async function groundCheck(p){
   }
   return samples;
 }
+// Texture has to survive loss of the individual blades, grains and flakes.
+// Take the lower quartile across small patches; clip outliers so isolated
+// rocks, trees or cast shadows cannot stand in for a whole material.
+async function frequencies(frame,area={left:384,top:232,width:384,height:240}){
+  const {width,height}=area;
+  const base=sharp(frame).extract(area).greyscale();
+  const [src,small,big]=await Promise.all([base.clone(),base.clone().blur(2),base.blur(8)].map(s=>s.raw().toBuffer()));
+  const measure=(a,b)=>{
+    const cells=[];
+    for(let y=0;y<=height-24;y+=24)for(let x=0;x<=width-24;x+=24){
+      let sum=0;
+      for(let j=y;j<y+24;j++)for(let i=x;i<x+24;i++){
+        const id=j*width+i;
+        sum+=Math.min(100,(a[id]-b[id])**2);
+      }
+      cells.push(Math.sqrt(sum/(24*24)));
+    }
+    return +cells.sort((a,b)=>a-b)[Math.floor(cells.length/4)].toFixed(2);
+  };
+  return {fine:measure(src,small),middle:measure(small,big)};
+}
+
+async function materials(p){
+  await p.addStyleTag({content:'#title,#keys,#hud,#markers,#help,#codex,.ui{display:none!important}'});
+  const rows=[];
+  for(const [land,s,z,light] of [['sand',15183,664,.61],['crest',14260,644,-.69],['snow',10427,-861,-.59],['grass',9200,845,.83]]){
+    for(const [height,fov,scale=1] of [[42,60],[104,60],[252,60],[555,60],[870,60],[555,24],[555,60,.65]]){
+      const label=land+'-'+height+'-'+fov+(scale===1?'':'-reduced');
+      await p.evaluate(async({s,z,light,height,fov,scale})=>{
+        const d=window.__dbg,c=d.RS.camera;
+        d.fixScale(scale);d.setSky(d.skyFor(s,light));d.setView(s,z,height,0,-89.98);
+        c.fov=fov;c.updateProjectionMatrix();d.hero().group.visible=false;
+        await d.renderShot(5,18);
+      },{s,z,light,height,fov,scale});
+      const frame=await p.screenshot({path:out+'/surface-'+label+'.png'});
+      const row={label,...await frequencies(frame)};
+      // A loose floor, not a target for maximising high-frequency noise.
+      // The centre of these four frames is land even at the widest lens.
+      const limit=scale*(land==='snow'?1.62:land==='grass'?2.26:1);
+      assert(row.fine>limit&&row.middle>limit,label+' lost a visible scale of detail');
+      rows.push(row);console.log(label,row.fine,row.middle);
+    }
+  }
+  return rows;
+}
+
 // Looking straight down, the join runs along row 352. At the specular
 // angle it crosses column 576. Compare to edges in the same material.
 function edgeContrast(raw,lo,hi,column){
@@ -190,5 +236,8 @@ try{
     assert(grain.every(q=>q.repeat<.11&&q.floor.peak<.08&&q.rms>.5),'Repeating or missing sand texture');
   }
   if(names.includes('plain'))await checkCircuit(p);
+  if(['sand','ice','plain'].every(n=>names.includes(n))){
+    writeFileSync(out+'/surfaces.json',JSON.stringify(await materials(p),null,2));
+  }
   writeFileSync(out+'/survey.json',JSON.stringify(stats,null,2));assert(stats.length);assert.deepEqual(errors,[]);
 }finally{await browser.close()}

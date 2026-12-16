@@ -2,6 +2,10 @@
 
 The current traveller, folding wing, landmarks, heraldry, field atlas and score are original procedural work. The Rocketbox bodies and motion files below belong to the retired two-traveller build and are not loaded by the current game. The terrain, architecture and clothing use the licensed surface photographs listed below. The faces are original geometry and vertex colour, with no portrait maps. No model or audio download is required to play.
 
+## Ground at several scales · 2026-12-16
+
+`node tools/bake/fabrics.ts` draws four original 512 px seamless plates in `src/assets/ground/`: wind-laid sand, drifted snow, grass cover and broken stone. Red and green store surface slope; blue stores a variation around neutral. The same command writes `wind_survey.png` from the game's sand, loose grain and exposed sandstone fields. Regenerate the survey if those fields change. All five are tracked. No new photographs.
+
 ## Ground and threshold studies · 2026-12-16
 
 Four original Sunburst studies, generated from text only. See the [prompts and comparisons](docs/ART.md#cut-rock-moving-sand-and-the-uphill-street). The reduced sheet `docs/concepts/ground-studies.jpg` stays outside the build. The limestone uses the already credited cliff, rock and pasture scans at new projections and scales.

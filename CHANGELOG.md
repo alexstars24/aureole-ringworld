@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-16 · Astra · Carry wind-laid sand, gravel aprons, snow, sward and fractured stone through a change of scale. Test four patches from 42 to 870 m.
+
 - 2026-12-16 · Astra · Root the grass in the visible slope. Give wildflowers folded leaves and separate seed heads, and let pressed grass rise after a boot or hoof has passed.
 
 - 2026-12-16 · Astra · Join the light on water, earth, grass and roads around the circuit. Break up artificial rows of flowers, tufts and reeds.
