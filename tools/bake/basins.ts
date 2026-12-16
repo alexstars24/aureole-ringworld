@@ -1,24 +1,42 @@
 // The north limestone gallery has an upper surface as well: see strata.ts.
 // All low routes, melt fissures, pond depths and the causeways are in the
 // ordinary terrain field. A skiff, foot and camera see the same shoreline.
-import { vault, garden, ice, keels, springs, orchard, vents, gallery, stream,
-  tunnel, throat, flowLine, blueIce, bankRow } from '../../src/ring/formations.ts';
+import { vault, garden, ice, keels, springs, orchard, vents, dryBed, balconyRise,
+  passage, crossings, throat, flowLine, blueIce, bankRow } from '../../src/ring/formations.ts';
 import { ss } from '../../src/ring/noise.ts';
 
 type Patch=(x:number,y:number,a:number,b:number,level:number|((x:number,z:number)=>number),
   shape:(x:number,z:number,n:number,g:number)=>number,round?:boolean)=>void;
 const blend=(a:number,b:number,t:number)=>a+(b-a)*t;
 export function sculptBasins(patch:Patch){
-  // Dissolution along joints. Two spring lines cut below the cap, rejoin
-  // at both ends and leave a short chain of full-height ribs in the middle.
+  // Keep the floor and headroom independent. The shelf crosses the path
+  // overhead, then rests on the rising rock at both ends. A bypass opens
+  // behind each of the two main passages.
   patch(vault.s,vault.z,513,372,(x,z)=>Math.abs(x)<280&&Math.abs(z)<98?10:-100,(x,z,n,g)=>{
-    const cut=tunnel(x,z)+2.7*g+1.9*n;
-    const border=ss(275,161,Math.abs(x+14*n))*ss(152,85,Math.abs(z+27*n));
-    const pillar=(.27*ss(8.5,18,cut)+.54*ss(14,21,cut)+.19*ss(15,31,cut))*(38+7*n+4*g);
-    const deep=ss(239,155,Math.abs(x))*
-      Math.max(ss(9.3,3.7,Math.abs(z-stream(x)+2*g)),ss(5,-7,throat(x,z))*ss(4,17,z));
-    const sand=12.53+1.69*n+.61*g+.72*Math.sin(x/51)+ss(13,5,Math.abs(z-gallery(x)))*1.4;
-    const floor=sand+pillar-ss(0,.9,deep)*(6+1.6*g);
+    const {dry,wet,loft,distance,chamber}=passage(x,z);
+    const cut=distance-chamber*4.3+.89*g+.52*n;
+    const outside=ss(147,215,Math.abs(x));
+    const border=ss(296,207,Math.abs(x+11*n))*ss(155,85,Math.abs(z+17*n));
+    const wall=(.21*ss(4.6,10,cut)+.58*ss(7.5,16,cut)+.21*ss(9,22,cut));
+    const shoulder=ss(1.24,.67,Math.hypot((x+6*n)/206,(z+6*g)/114));
+    const mass=blend(19,35,shoulder)+3*n+2.1*g;
+    // Ramp the bank up into the bulwarks. Below the meadow, a single
+    // sloping valley floor admits gravel almost to the entrance.
+    const cutBank=ss(222,171,Math.abs(x))*ss(128,173,Math.abs(x));
+    const flank=ss(3.4,17,cut+2*g+1.42*n);
+    const rock=blend(wall,ss(6,41,cut),outside);
+    const rim=blend(rock,flank*.754+rock*.246,cutBank*.82);
+    const deep=ss(239,155,Math.abs(x))*Math.max(ss(9,3.58,wet),ss(4,-4,throat(x,z))*ss(4,17,z));
+    const base=dryBed(x,z)+.61*n+.43*g;
+    const ledge=ss(4,8.4,dry)*ss(9,3.5,loft)*Math.max(0,balconyRise(x)-.86);
+    let floor=blend(base+ledge,mass,rim)-ss(0,.94,deep)*(base-6.05+.61*g+.42*n);
+    // At a crosscut the old floor has slumped into the stream. Keep
+    // both the descent and the climb out below the sliding angle. A
+    // distance to the *nearest* bank is not monotonic around a bend.
+    for(const {line,end} of crossings){
+      const join=ss(13,5,Math.abs(x-line(z)))*ss(end-26,end-20,z)*ss(end+6,end,z);
+      floor=blend(floor,blend(base,6.14-.43*n,ss(end-20,end-1,z)),join);
+    }
     const apron=16+.009*x-.011*z+n*5+g*1.5+ss(192,99,Math.abs(z))*ss(392,160,Math.abs(x))*5;
     return blend(apron,floor,border);
   });

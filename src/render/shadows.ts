@@ -43,10 +43,14 @@ function trussLight(L:any){
   const t=L.z.reciprocal().mul(P.z.negate().add(HW)).max(0);
   const a=P.xy.add(L.xy.mul(t)),b=a.add(L.xy.mul(L.z.reciprocal().mul(WALL_T)));
   const inner=R-WALL_H,r1=length(a),r2=length(b);
-  const width=t.mul(.012).add(.6);
+  // The upper frame throws a sharp shadow on the glass next to it,
+  // but not across a kilometre of air. Diffuse transmission through
+  // the glazing broadens the footprint, reducing its peak contrast.
+  const scatter=smoothstep(60,880,t);
+  const width=t.mul(scatter.mul(.046).add(.012)).add(.6);
   const dusk=smoothstep(width.negate(),width,max(r1,r2).sub(inner));
   const dawn=smoothstep(width.negate(),width,min(r1,r2).sub(inner+CAP_DEPTH));
-  return dusk.sub(dawn).oneMinus();
+  return dusk.sub(dawn).mul(scatter.mul(-.49).add(1)).oneMinus();
 }
 
 const DEPTH = 4 * R + 2000;            // every caster along a ray through the ring

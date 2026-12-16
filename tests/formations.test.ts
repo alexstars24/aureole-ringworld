@@ -3,11 +3,15 @@ import {inflateSync} from 'node:zlib';
 import {readFileSync} from 'node:fs';
 import {parseWorld,sampleField} from '../src/ring/field.ts';
 import {CIRC,NX,NZ} from '../src/ring/const.ts';
-import {vault,gallery,stream,garden,vents,discharge,ice,keels,orchard,flowLine} from '../src/ring/formations.ts';
-import {caveCap,footbridge,seedBed} from '../src/ring/strata.ts';
+import {vault,gallery,stream,hollow,returnPool,balcony,crossings,garden,vents,discharge,ice,keels,orchard,flowLine} from '../src/ring/formations.ts';
+import {caveCap,upperPassage,footbridge,seedBed} from '../src/ring/strata.ts';
 import {Masonry} from '../src/ring/masonry.ts';
 import {airAt} from '../src/ring/wind.ts';
 import {createPlayer,idleInput} from '../src/game/player.ts';
+import {blank,restorePosition} from '../src/game/shelf.ts';
+import {acoustics} from '../src/audio/landscape.ts';
+import {sandstone,windBed} from '../src/ring/dunes.ts';
+import {talus} from '../src/ring/talus.ts';
 import {atlasLabel} from '../src/ring/atlas.ts';
 
 const world=parseWorld(inflateSync(readFileSync('src/assets/world.bin')));
@@ -44,6 +48,7 @@ it('keeps ponds, stream, orchard, reservoir and rim against a bank at their own 
 it('provides a roof, cliff sides, open light wells and a through swim entirely below the upper walk',()=>{
   const body=new Masonry(),cap=caveCap();body.strata.push(cap);
   let covered=0,clear=100;
+  const gaps:number[]=[];
   for(let x=-154;x<=154;x++){
     const s=vault.s+x,z=vault.z+gallery(x),a=vault.z+stream(x);
     expect(d(s,z)).toBeLessThan(.05);
@@ -51,13 +56,16 @@ it('provides a roof, cliff sides, open light wells and a through swim entirely b
     const section=cap.at(s,z)!;
     if(section.edge<0)continue;
     covered++;
-    clear=Math.min(clear,section.low-h(s,z));
+    clear=Math.min(clear,section.low-h(s,z));gaps.push(section.low-h(s,z));
     expect(body.support(s,z,h(s,z))).toBe(-Infinity);
     expect(body.support(s,z,90)).toBeCloseTo(section.high,6);
     expect(body.eyeGap(s,z,section.low+.25,0)).toBeLessThan(0);
     expect(body.eyeGap(s,z,section.low-.25,.05)).toBeGreaterThan(0);
   }
-  expect(covered).toBeGreaterThan(239);expect(clear).toBeGreaterThan(11);
+  expect(covered).toBeGreaterThan(239);expect(clear).toBeGreaterThan(2.35);expect(clear).toBeLessThan(3.1);
+  gaps.sort((a,b)=>a-b);
+  expect(gaps[gaps.length>>1]).toBeLessThan(4.15);expect(gaps.at(-1)).toBeGreaterThan(10);
+  expect(cap.vertices.every(v=>v.edge<0||Math.abs(v.x)<204&&Math.abs(v.z)<87)).toBe(true);
   for(const [x,z] of [[-90,-24],[20,27],[111,-4]]){
     expect(cap.at(vault.s+x,vault.z+z)!.edge).toBeLessThan(-4);
     expect(body.support(vault.s+x,vault.z+z,70)).toBe(-Infinity);
@@ -103,4 +111,81 @@ it('cuts staggered transverse fissures and parallel fins; firm snow still permit
   expect(coast(ice.s,false)).toBeGreaterThan(1.6);
   expect(coast(ice.s,true)).toBeLessThan(.68);
   expect(coast(vault.s,false)).toBeLessThan(.22);
+});
+
+it('walks over an occupied lower floor and gets back to both ends of the stream',()=>{
+  const m=new Masonry(),cap=caveCap(),bridge=upperPassage();
+  m.strata.push(cap,bridge);talus(m,h,cap,bridge);
+  expect(m.fragments.length).toBeGreaterThan(1100);
+  expect(m.fragments.every(q=>[q.s,q.z,q.scale,q.h,q.rake].every(Number.isFinite))).toBe(true);
+  let crossing=0,minGap=Infinity;
+  for(const [curve,a,b] of [[gallery,-202,199],[balcony,-154,5],[hollow,15,149],[stream,-142,142],[returnPool,26,141]] as const){
+    let last=0;
+    for(let x=a;x<=b;x+=.5){
+      const s=vault.s+x,z=vault.z+curve(x),base=h(s,z);
+      const y=Math.max(base,m.support(s,z,last),base+d(s,z)-1.25);
+      if(curve===balcony)crossing=Math.max(crossing,y-base);
+      if(curve===stream||curve===returnPool)expect(d(s,z)).toBeGreaterThan(2);
+      else expect(d(s,z)).toBeLessThan(.1);
+      minGap=Math.min(minGap,m.soffit(s,z,y)-y);
+      expect(m.eyeGap(s,z,y+1.62,.08)).toBeGreaterThan(0);
+      last=y;
+    }
+  }
+  expect(minGap).toBeGreaterThan(2.17);expect(crossing).toBeGreaterThan(6.6);
+  for(const {line,start,end} of crossings){
+    expect(Math.abs(gallery(line(start))-start)).toBeLessThan(.1);
+    expect(Math.abs(stream(line(end))-end)).toBeLessThan(.1);
+    let grade=0;
+    for(let y=start;y<=end;y+=.5){
+      const s=vault.s+line(y),z=vault.z+y;
+      grade=Math.max(grade,Math.hypot(h(s+.5,z)-h(s-.5,z),h(s,z+.5)-h(s,z-.5)));
+      expect(m.eyeGap(s,z,Math.max(h(s,z),h(s,z)+d(s,z)-1.25)+1.64,.07)).toBeGreaterThan(0);
+    }
+    expect(grade).toBeLessThan(.9);
+  }
+});
+
+it('checks a rising head and migrates a buried footing without losing the player or journal',()=>{
+  const m=new Masonry(),cap=caveCap();m.strata.push(cap,upperPassage());
+  const world={ground:(s:number,z:number,y=0)=>Math.max(h(s,z),m.support(s,z,y)),
+    circ:CIRC,halfWidth:1200,water:(s:number,z:number)=>h(s,z)+d(s,z),soffit:m.soffit.bind(m)};
+  const x=-25,s=vault.s+x,z=vault.z+gallery(x),player=createPlayer(world,s,z);
+  const st=player.st;
+  st.h=h(s,z);const roof=m.soffit(s,z,st.h);
+  let head=0;
+  for(let i=0;i<125;i++){
+    player.update(1/60,{...idleInput,jump:i<15,jumpPressed:i===0});
+    head=Math.max(head,st.h+1.83);
+  }
+  expect(head).toBeLessThanOrEqual(roof);expect(head).toBeGreaterThan(roof-.28);
+  const book=blank(),look={yaw:0,pitch:0};
+  const oldH=h(s,z);
+  book.ink=['untouched'];book.rest={s,z:z+5,h:oldH,yaw:.85,pitch:.18};
+  book.wingSave={s,z,h:roof+.5,yaw:0,cam:0,vh:0,vs:0,vz:0,mode:'air'};
+  restorePosition(book,player,world,look);
+  expect(st.mode).toBe('ground');expect(m.soffit(st.s,st.z,st.h)-st.h).toBeGreaterThan(1.8);
+  expect(Math.hypot(st.s-s,st.z-z)).toBeLessThan(12);
+  expect(look).toEqual({yaw:.85,pitch:.18});expect(book.ink).toEqual(['untouched']);
+  const hear=(s:number,z:number,y:number)=>acoustics({...st,s,z,h:y},1,()=>({
+    ground:h(s,z),paved:false,canopy:0,soffit:m.soffit(s,z,y)}));
+  expect(hear(s,z,oldH).cave).toBe(true);
+  expect(hear(s,z,cap.at(s,z)!.high).cave).toBe(false);
+  expect(hear(s,vault.z+stream(x),9).torrent).toBeGreaterThan(.9);
+});
+
+it('keeps a sharp leeward edge, low passes and isolated stone spurs on the far bank',()=>{
+  let sharp=0,open=0,ribs=0,steep=0;
+  for(let z=480;z<1140;z+=40){
+    let best=0;
+    for(let s=13902;s<15502;s+=4){
+      if(sandstone(s,z)>2){ribs++;continue;}
+      if(windBed(s,z)<.51){open++;continue;}
+      best=Math.max(best,h(s,z)-Math.max(h(s-20,z),h(s+12,z)));
+      if(h(s,z)-h(s+8,z)>3.42)steep++;
+    }
+    if(best>3)sharp++;
+  }
+  expect(sharp).toBeGreaterThan(12);expect(steep).toBeGreaterThan(266);
+  expect(open).toBeGreaterThan(1000);expect(ribs).toBeGreaterThan(110);
 });

@@ -13,6 +13,7 @@ export interface World {
    *  stands on above the ground (a bridge deck) when it is at or above it */
   ground(s: number, z: number, h?: number): number;
   platform?(s:number,z:number,h:number):number;
+  soffit?(s:number,z:number,h:number):number;
   /** water surface height at (s, z) (below the ground where there is no water) */
   water(s: number, z: number): number;
   circ: number;
@@ -375,6 +376,12 @@ export function createPlayer(w: World, s0: number, z0: number) {
       if(st.z*st.vz>0)st.vz=0;
       if(st.mode==='ground'||st.mode==='climb')st.h=w.ground(st.s,st.z,st.h);
       if(st.mode==='glide'&&Math.abs(st.vs)<2){setMode('air');st.bank=0;}
+    }
+    if(st.mode==='air'&&st.vh>0&&w.soffit){
+      const limit=w.soffit(fromS,fromZ,incomingH)-1.87;
+      if(st.h>limit&&incomingH<=limit+.06){
+        st.h=Math.max(incomingH,limit);st.vh=0;
+      }
     }
     if (w.collide) {
       const [ns, nz] = w.collide(st.s, st.z, 0.35, st.h,fromS,fromZ);

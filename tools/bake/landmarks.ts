@@ -1,6 +1,7 @@
 // Whole watersheds with deliberately different ways through them. These are
 // replacements for the bed underfoot, not props or surface paint. H and W
 // also feed the far shore, foot collision, vegetation, swimmers and the atlas.
+import { windBed, sandstone } from '../../src/ring/dunes.ts';
 import { sculptBasins } from './basins.ts';
 import { cleft, split, springBank, reedBank } from '../../src/ring/habitats.ts';
 import { valley } from '../../src/ring/country.ts';
@@ -222,12 +223,10 @@ function roadBanks(H:Float32Array,W:Float32Array){
       if(sand){
         // The road has been dug out where the tongues of sand crossed
         // it. A walker can take the shaded hollow or the rim of each cut.
-        const q=(s+z*.45+38*Math.cos(z/93)+24*n)/163;
-        const phase=q-Math.floor(q);
-        const dune=ss(.06,.7,phase)*ss(.99,.7,phase);
-        const base=13+3*Math.sin(s/241)+4*n+.46*g;
+        const dune=windBed(s,z),outcrop=sandstone(s,z);
+        const base=10.5+2.4*Math.sin(s/241)+1.8*n+.25*g;
         const apron=ss(21,153,shore);
-        y=mix(2,base+apron*(dune*(16+9*n)+5*n+ss(80,273,inland)*9),apron);
+        y=mix(2,base+apron*(Math.max(dune,outcrop+.21*dune)+ss(80,273,inland)*8),apron);
         y=mix(y,13+2.1*Math.sin(s/193),ss(62,9,Math.abs(inland)));
       }else if(bay>fen&&bay>lake){
         // Narrow coves drowned between parallel benches. Leave an upper

@@ -23,7 +23,7 @@ These places share coordinates with the field atlas and in-game map. The water b
 
 - **Alder Water（桤木泽） → The Timber Run（运木道）.** Water between low wooded tongues gives way to a dry seam of light under cedar crowns. The central skid turns at a separate haul road into the joining sheds at Cedarholt.
 - **The Folds（叠丘） and The Sisters（双姊湖）.** Long grass backs beside a short climb to paired cold lakes. Snow and steep relief concentrate around the high saddle.
-- **Green Well（绿泉）.** A fringe of trees beyond a crescent dune marks a freshwater seep opposite the salt country.
+- **Green Well（绿泉）.** A fringe of trees beyond a crescent dune marks a freshwater seep opposite the salt country. Follow the low gravel floor between two dune horns, or climb the long windward ramp to look for the dry crossing between red spurs.
 - **Cinder Sound（烬湾）, The Swallows（落水洼） and The Stone Lanes（石巷）.** A breach in a bed of imported filter stone, hollows cut down into a limestone table, then residual towers above a level floor. The ring needs no active volcano.
 - **The Reed Shares（苇圩） and The Hook（钩岬）.** A regular working bank opens into a branching delta behind a hooked beach.
 
@@ -31,7 +31,7 @@ These places share coordinates with the field atlas and in-game map. The water b
 
 | Place | What to look for | Return by |
 |---|---|---|
-| The Sounding Vaults | The first low opening leads under chalk to a footway, three crosscuts, a stream and three old roof falls. Tap the facets at a dry bank. | Swim beneath the roof. Look for roots around the same holes from above. |
+| The Sounding Vaults | The dry passage forks up onto an older ledge and back through a narrow return. Three sloping cuts lead down to the stream. Tap the facets at a dry bank. | Look down through a broken roof, walk the upper crossing and swim around the flooded loop. Watch the same light well pass overhead. |
 | The Hanging Nursery | A long stayed way from the low bank to rows of saplings. Stays run back to the rim. | Look through the central opening to find the pond; glide to the other shore or descend by the bridge. |
 | The Blue Stair | A stream of compressed ice crossing the older snowline. Look along the blue edges of the staggered cracks. | Follow the unbroken snow along their ends. Walking gives more purchase than running. |
 | The Keels | Wind exposes ochre fins. Their short, steep faces point the same way. | Follow the oblique cut through their long axes. |

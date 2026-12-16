@@ -5,6 +5,7 @@ import * as T from 'three/webgpu';
 import { attribute } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CIRC,HW,R,stripToWorld } from '../ring/const.ts';
+import { vault,gallery } from '../ring/formations.ts';
 import { offset,wrap } from '../ring/country.ts';
 import { hash,mulberry,ss } from '../ring/noise.ts';
 import { NEAR_CASTER } from './shadows.ts';
@@ -39,7 +40,7 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
     const p:number[]=[],idx:number[]=[];
     for(let j=0;j<=11;j++){
       const t=j/11,h=length*(1.48*t-1.06*t*t)-.077,z=t*span;
-      const width=.082*Math.sqrt(Math.sin(Math.PI*t))*(j%2?.48:1);
+      const width=.063*Math.sqrt(Math.sin(Math.PI*t))*(j%2?.61:1);
       p.push(-width,h,z-.04,0,h+.028,z,width,h,z-.04);
       if(j)for(const m of [0,1]){
         const k=j*3+m;idx.push(k-3,k,k+1,k+1,k-2,k-3);
@@ -121,6 +122,19 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
       if(!dry)continue;
       keep.add(id);
       if(!runs.has(id))runs.set(id,{s:x,z:y,angle,yaw:angle,phase:r()*18,size:.76+r()*.43,alarm:0});
+    }
+    if(Math.abs(s-vault.s)<272&&Math.abs(z-vault.z)<102){
+      // Moisture persists between slabs at the two lower lips. The
+      // fern colonies end at the drip line where the light runs out.
+      for(const side of [-1,1])for(let n=0;n<110;n++){
+        const r=mulberry(n*305+side*19);
+        const dx=(171+r()*43)*side,x=vault.s+dx;
+        const dz=(2.41+r()**2*8)*(n%2?1:-1),y=vault.z+gallery(dx)+dz;
+        if(Math.hypot(s-x,z-y)>40)continue;
+        const h=ground(x,y),size=.34+.59*r();
+        if(h<12||Math.abs(ground(x,y+.41)-h)>.43)continue;
+        place(ferns,x,y,h-.06,r()*6.28,size,1.3);
+      }
     }
     for(const id of runs.keys())if(!keep.has(id))runs.delete(id);
     for(const mesh of [ferns,branches])mesh.instanceMatrix.needsUpdate=true;

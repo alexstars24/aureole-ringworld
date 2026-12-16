@@ -4,7 +4,7 @@ import {chromium} from 'playwright-core';
 import {pathToFileURL} from 'node:url';
 import {mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {gallery,stream,garden,vault,keels,ice,orchard,springs,flowLine} from '../src/ring/formations.ts';
+import {gallery,stream,crossings,balcony,hollow,returnPool,garden,vault,keels,ice,orchard,springs,flowLine} from '../src/ring/formations.ts';
 const out=process.argv[2]||'captures/wonders';mkdirSync(out,{recursive:true});
 const b=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist']});
 const p=await b.newPage({viewport:{width:1152,height:704}}),issues=[];
@@ -13,7 +13,16 @@ const frames=n=>p.evaluate(n=>new Promise(done=>{function tick(){if(--n<=0)done(
 const photo=async name=>{await frames(16);await p.screenshot({path:out+'/'+name+'.png'});};
 const route=(p,curve,x,w)=>Array.from({length:1+Math.round(w/2)},(_,i)=>[p.s+x+2*i,p.z+curve(x+2*i)]);
 const climb=route(garden,()=>0,-314,310),tunnel=route(vault,gallery,-208,412),swim=route(vault,stream,-147,294);
+const shelf=route(vault,balcony,-154,160),loop=route(vault,hollow,15,134),siphon=route(vault,returnPool,26,116);
 const transverse=(p,fn,z,d)=>Array.from({length:1+Math.round(d/2)},(_,i)=>[p.s+fn(z+2*i),p.z+z+2*i]);
+const crosscuts=crossings.map(({line:joint,start:a,end:b},k)=>{
+  // Walk to the actual banks at the two ends, not through a guessed
+  // straight line between the passages.
+  const n=Math.ceil((b-a)/1.35);
+  return ['crosscut-'+k,Array.from({length:n+1},(_,i)=>{
+    const z=a+(b-a)*i/n;return [vault.s+joint(z),vault.z+z];
+  })];
+});
 const ridges=transverse(keels,z=>-.46*z-53*Math.sin(z/82),-221,440);
 const levee=transverse(orchard,z=>-133-z*.43,-160,320);
 const firn=route(ice,x=>flowLine(x)+71,-224,448);
@@ -21,7 +30,7 @@ const sinter=route(springs,x=>63-.26*x,-155,308);
 try{
   await p.goto(pathToFileURL(process.argv[3]||'Ringworld.html').href);
   await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});await p.click('#begin');await frames(6);
-  for(const [name,points] of [['causeway',climb],['gallery',tunnel],['underground-water',swim],['ridges',ridges],['levee',levee],['firn',firn],['sinter',sinter]]){
+  for(const [name,points] of [['causeway',climb],['gallery',tunnel],['balcony',shelf],['alcove',loop],['siphon',siphon],['underground-water',swim],...crosscuts,['ridges',ridges],['levee',levee],['firn',firn],['sinter',sinter]]){
     const inspect=async (begin,end,reset)=>p.evaluate(({points,begin,end,reset,firn})=>{
       const d=__dbg,pl=d.player(),st=pl.st,rs=d.RS;
       const [s,z]=points[begin],under=rs.groundAt(s,z);
@@ -50,7 +59,7 @@ try{
       return {min,max,air,swimming,bad,first,at:[st.s,st.z,st.h]};
     },{points,begin,end,reset,firn:name==='firn'});
     const stop=name==='causeway'?78:Math.floor(points.length*.42);
-    const check=(r)=>{console.log(name,JSON.stringify(r));assert(!r.fail);assert.equal(r.bad,0);if(name!=='underground-water')assert.equal(r.swimming,0);};
+    const check=(r)=>{console.log(name,JSON.stringify(r));assert(!r.fail);assert.equal(r.bad,0);if(name!=='underground-water'&&name!=='siphon'&&!name.startsWith('crosscut'))assert.equal(r.swimming,0);};
     check(await inspect(0,stop,true));
     if(name==='sinter')await p.evaluate(()=>Object.assign(__dbg.orbit,{yaw:-1.42,pitch:-.06}));
     await photo(name);
@@ -64,6 +73,9 @@ try{
       assert(Math.abs(await p.evaluate(()=>__dbg.player().st.h)-110)<.04,'kept upper support after reload');
     }
     if(name==='underground-water')assert(end.swimming>1000);
+    if(name==='siphon')assert(end.swimming>500);
+    if(name==='balcony')assert(end.max>19.5);
+    if(name.startsWith('crosscut'))assert(end.swimming>0,'did not enter the stream');
     points.reverse();
     check(await inspect(0,points.length-1,false));
   }
@@ -73,14 +85,14 @@ try{
     Object.assign(d.orbit,{yaw:0,pitch:.21});return pl.st.h;
   },{s:vault.s+49,z:vault.z+gallery(49)});
   await frames(10);await p.keyboard.press('f');await p.keyboard.down('Space');
-  await p.waitForFunction(h=>__dbg.player().st.h>h+6,home,{timeout:4500});await frames(75);
+  await p.waitForFunction(h=>__dbg.player().st.h>h+.47,home,{timeout:4500});await frames(75);
   await p.keyboard.up('Space');
   const contact=await p.evaluate(()=>{
     const d=__dbg,q=d.player().st,roof=d.RS.masonry.strata[0].at(q.s,q.z);
     return {feet:q.h,head:q.h+1.83,soffit:roof.low,view:d.cam.h};
   });
   console.log('Cave ascent',contact);
-  assert(contact.head<=contact.soffit+.01&&contact.view<contact.soffit);
+  assert(contact.head<=contact.soffit+.01&&contact.head>contact.soffit-.41&&contact.view<contact.soffit);
   await p.keyboard.press('f');await p.waitForFunction(()=>__dbg.player().st.mode==='ground',null,{timeout:6500});
   const crystal=await p.evaluate(()=>{
     const d=__dbg,pl=d.player(),st=pl.st;

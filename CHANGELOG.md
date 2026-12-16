@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-16 · Astra · Open a three-level limestone crossing, replace stacked rubble and the dark curtain at the entrance, and give the desert an asymmetric dune field and a sound of its own.
+
 - 2026-12-15 · Astra · Linked townspeople to individual homes, sleep, visits, shared work and stocked counters. The street resumes with the journey.
 
 - 2026-12-15 · Astra · Fit boat planks, oars, riding hands and a flexing wing to actual contact points. Town cloth shares the wind.

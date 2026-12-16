@@ -88,7 +88,7 @@ function enter(){
  const fresh=book.duration===0&&!book.rest;
  sound.start();if(!soundtrack)soundtrack=soundscape(sound.context(),(s,z,h)=>({
    interior:roomAt(rooms(s,z),s,z,h),
-   ground:RS.groundAt(s,z),bank:RS.bankAt(s,z),canopy:RS.canopyAt(s,z),
+   soffit:RS.masonry.soffit(s,z,h),ground:RS.groundAt(s,z),bank:RS.bankAt(s,z),canopy:RS.canopyAt(s,z),
    paved:(villageMaskAt(RS.villages,s,z)?.[0]??0)>101||Math.abs(h-RS.masonry.support(s,z,h))<.04,
  }));
  document.body.classList.add('playing');cameraMode='body';override=null;
@@ -193,6 +193,7 @@ function trackNeighbours(){
   }
 }
 const physics:World={ground:solidGround,platform,water,circ:CIRC,halfWidth:HW,
+  soffit:(s,z,h)=>RS.masonry.soffit(s,z,h),
   collide(s,z,r,h,fromS,fromZ){
     [s,z]=nearby.slide(s,z,r,h,fromS,fromZ);
     return collideHouses(s,z,r,h);

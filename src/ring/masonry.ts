@@ -18,6 +18,7 @@ const cell=32,raised=1.17;
 const key=(i:number,j:number)=>(i+CIRC/cell)%(CIRC/cell)*2048+j;
 export class Masonry {
   strata:Stratum[]=[];
+  fragments:import('./talus.ts').Fragment[]=[];
   rooms:House[]=[];
   windows:Shutter[]=[];
   chimes:Chime[]=[];
@@ -63,6 +64,21 @@ export class Masonry {
       if(h>=top-(q.deck?.76:.29))y=Math.max(y,top);
     }
     return y;
+  }
+  // Jumping into the middle of a flat overhang has no lateral normal.
+  // Limit vertical travel first, and let the side probe handle the lips.
+  soffit(s:number,z:number,h:number){
+    let low=Infinity;
+    for(const bed of this.strata){
+      const q=bed.at(s,z);
+      if(q&&q.edge>=0&&h<q.high-.42)low=Math.min(low,q.low);
+    }
+    const list=this.local(s,z);
+    if(list)for(const q of list){
+      const x=s-q.x,y=z-q.z;
+      if(h<q.bottom&&Math.abs(x)<=q.a&&Math.abs(y)<=q.b&&(!q.round||x*x+y*y<=q.a*q.a))low=Math.min(low,q.bottom);
+    }
+    return low;
   }
   // Walking tolerates small steps. A camera near plane must clear the actual
   // deck and roof, including their undersides, without the step allowance.

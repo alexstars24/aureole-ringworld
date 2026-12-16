@@ -3,7 +3,9 @@
 import * as T from 'three/webgpu';
 import { patternSheet } from './weavings.ts';
 import { positionGeometry, texture, vec2, sin, float, mix } from 'three/tsl';
-export const WEAVE_LAYER=6, KARST_LAYER=7, EARTH_LAYER=8;
+export const WEAVE_LAYER=6, KARST_LAYER=7, EARTH_LAYER=8, FISSURE_LAYER=9;
+import rockColour from '../assets/ground/rock_face_c.jpg?inline';
+import rockNormal from '../assets/ground/rock_face_n.jpg?inline';
 import cliffColour from '../assets/ground/cliff_side_c.jpg?inline';
 import cliffNormal from '../assets/ground/cliff_side_n.jpg?inline';
 import soilColour from '../assets/ground/grass_ground_c.jpg?inline';
@@ -21,7 +23,7 @@ function finish<Tex extends T.Texture>(t:Tex){
 }
 export async function loadSurfaces(){
   const names=['white_sandstone_blocks_02','castle_wall_slates','cobblestone_floor_03','rough_wood','roof_tiles','brick_wall_02'];
-  const stride=768*768*4,layers=EARTH_LAYER+1,pixels=new Uint8Array(stride*layers);
+  const stride=768*768*4,layers=FISSURE_LAYER+1,pixels=new Uint8Array(stride*layers);
   // Rock and soil over a void use the terrain scans, not paving slabs.
   // Pack into the existing array: no extra material, sampler or draw.
   async function bed(layer:number,colour:string,normal:string){
@@ -37,7 +39,7 @@ export async function loadSurfaces(){
     }
   }
   const [fabric]=await Promise.all([decode('tailoring',512),...names.map(async(k,i)=>pixels.set(await decode(k,768),i*stride)),
-    bed(KARST_LAYER,cliffColour,cliffNormal),bed(EARTH_LAYER,soilColour,soilNormal)]);
+    bed(KARST_LAYER,cliffColour,cliffNormal),bed(EARTH_LAYER,soilColour,soilNormal),bed(FISSURE_LAYER,rockColour,rockNormal)]);
   pixels.set(patternSheet(),WEAVE_LAYER*768*768*4);
   return {stone:finish(new T.DataArrayTexture(pixels,768,768,layers)),cloth:finish(new T.DataTexture(new Uint8Array(fabric.buffer),512,512))};
 }

@@ -1,6 +1,7 @@
 // A geomorphic pass over the continuous strip. All horizontal noise periods
 // divide the circumference. Work from the unmodified valley so that a ridge
 // cannot move its own watershed as the bake walks along a row.
+import { windBed, sandstone, sandSea } from '../../src/ring/dunes.ts';
 import { rainShadow } from '../../src/ring/rain-shadow.ts';
 import { DX, HW, NX, NZ } from '../../src/ring/const.ts';
 import { offset, seats, type valley } from '../../src/ring/country.ts';
@@ -94,7 +95,7 @@ export function badlands(height:Float32Array,rivers:ReturnType<typeof valley>[])
     const s=(x+.5)*DX,bed=rivers[x];
     for(let y=NZ/2;y<NZ;y++){
       const z=(y+.5)*DX-HW,i=x+y*NX;
-      const lee=ss(13060,13740,s);
+      const lee=sandSea(s,z);
       const dry=rainShadow(s,z,bed)*ss(1,38-lee*26,height[i]-bed.level);
       if(!dry)continue;
       const swale=fbm(s,z,51,3,130),wind=fbm(s,z,133,3,700),grain=fbm(s,z,447,3,88);
@@ -108,16 +109,10 @@ export function badlands(height:Float32Array,rivers:ReturnType<typeof valley>[])
       const crown=bench+ss(.24,.36,exposure)*(16+swale*14)+ss(.34,.41,exposure)*45;
       const caps=.24*ss(11850,12430,s)*ss(13470,12840,s)*ss(480,806,z);
       const red=basin+caps*(crown+(1-dune)*ss(15,60,crown)*6);
-      // Migrating transverse dunes divide into crescents around the
-      // deflation hollows. Give them a long windward ramp and narrow
-      // slip face. Keep level passages between the waves of sand.
-      const train=(s+.38*z+56*Math.sin(z/137+s/244)+30*swale)/215;
-      const phase=train-Math.floor(train);
-      const lobe=.5+.5*Math.cos(z/82-s/345+swale*2.1);
-      const ridge=ss(.07,.69,phase)*(1-ss(.69,.98,phase));
-      const drift=ss(.18,.73,p)*(1-ss(.73,1,p));
-      const sand=base+10+.019*z+9*swale+1.46*wind+grain*.24+
-        ridge*(9+14*lobe+4*swale)+drift*(2.6+wind);
+      const bedrock=sandstone(s,z);
+      const stoss=lee?windBed(s,z):0;
+      const sand=base+8+.017*z+4.4*swale+.73*wind+grain*.17+
+        Math.max(stoss,bedrock+.2*stoss)+Math.min(stoss,bedrock)*.16;
       height[i]+=dry*(red+(sand-red)*lee-height[i]);
     }
   }
@@ -136,7 +131,10 @@ export function weatherSlopes(h:Float32Array,w:Float32Array,rivers:ReturnType<ty
         Math.abs(s-18800)<68&&Math.abs(z+305)<115||
         Math.abs(s-11418)<150&&Math.abs(z+467)<140||
         Math.abs(s-1690)<56&&z< -1070||Math.abs(s-6880)<65&&Math.abs(z+166)<70)continue;
-      weight[i]=ss(22,48,Math.abs(z-v.road))*ss(town.r+25,town.r+69,Math.hypot(s-town.s,z-town.z));
+      // Mobile sand already has a slip face. Twelve passes of bedrock
+      // erosion previously removed every lip and left a rounded hill.
+      const sand=sandSea(s,z)*ss(3,0,sandstone(s,z));
+      weight[i]=(1-sand*.974)*ss(22,48,Math.abs(z-v.road))*ss(town.r+25,town.r+69,Math.hypot(s-town.s,z-town.z));
     }
   }
   for(let pass=0;pass<12;pass++){

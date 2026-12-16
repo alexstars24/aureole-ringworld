@@ -2,6 +2,10 @@
 
 The current traveller, folding wing, landmarks, heraldry, field atlas and score are original procedural work. The Rocketbox bodies and motion files below belong to the retired two-traveller build and are not loaded by the current game. The terrain, architecture and clothing use the licensed surface photographs listed below. The faces are original geometry and vertex colour, with no portrait maps. No model or audio download is required to play.
 
+## Ground and threshold studies · 2026-12-16
+
+Four original Sunburst studies, generated from text only. See the [prompts and comparisons](docs/ART.md#cut-rock-moving-sand-and-the-uphill-street). The reduced sheet `docs/concepts/ground-studies.jpg` stays outside the build. The limestone uses the already credited cliff, rock and pasture scans at new projections and scales.
+
 ## Banks and street sections · 2026-12-15
 
 Six new text-only Sunburst studies of the shore, floodplain, mineral pans, awnings, weaving yard and water court. The reduced contact sheet `docs/concepts/bank-studies.jpg` is design reference only. See [briefs and decisions](docs/ART.md#banks-and-inhabited-streets) for the prompts and corresponding staged views. No source image was uploaded. The shipping file uses the existing material library, original geometry and synthesis; none of these six photographs or their pixels is used as a game texture.

@@ -17,18 +17,48 @@ export const formations=[
   {p:orchard,r:273,name:'The White Orchard'},
 ];
 
-// One dry meander; a second branch carrying the seep; three crosscuts.
-// The right bank survives between them as the pillars of the upper walk.
-export const gallery=(x:number)=>-18+9*Math.sin(x/38)+6*Math.cos(x/17);
-export const stream=(x:number)=>26+10*Math.cos((x-30)/33)-6*Math.sin(x/20);
-export function tunnel(x:number,z:number){
-  const dividing=Math.min(Math.abs(x+104+z*.28),Math.abs(x-9-z*.43),Math.abs(x-112+z*.47));
-  const cross=dividing+Math.max(0,Math.abs(z-1)-24);
-  return Math.min(Math.abs(z-gallery(x)),Math.abs(z-stream(x))*.86,cross*1.24);
-}
+// Successive water levels left a dry meander, a hanging bypass and a
+// lower active stream. A bed pinches out where a branch leaves its parent.
+// Distances here are in metres, not a second set of drawing coordinates.
+export const gallery=(x:number)=>-18+9*Math.sin(x/38)+6*Math.cos(x/17)+2.5*Math.sin((x-12)/8.5)-11*ss(-178,-202,x);
+export const stream=(x:number)=>26+10*Math.cos((x-30)/33)-6*Math.sin(x/20)+2.17*Math.cos(x/9);
+const bow=(x:number,start:number,end:number)=>Math.sin(Math.PI*Math.max(0,Math.min(1,(x-start)/(end-start))));
+export const hollow=(x:number)=>gallery(x)-(23+2.91*Math.sin(x/9))*bow(x,15,149);
+export const returnPool=(x:number)=>stream(x)+(17.2+2.1*Math.sin(x/8))*bow(x,26,141);
+export const balcony=(x:number)=>gallery(x)-16.3*bow(x,-154,-67)+12.4*bow(x,-67,5);
+export const dryBed=(x:number,z:number)=>13.63+.73*Math.sin(x/22)+.32*Math.sin(z/10+x/7)+.35*Math.cos(x/11-z/7);
+export const balconyRise=(x:number)=>7.18*ss(-140,-108,x)*ss(-8,-42,x);
 export function throat(x:number,z:number){
   const eye=(a:number,b:number,r:number,w:number)=>Math.hypot((x-a+(z-b)*.27)*w,z-b)-r;
-  return Math.min(eye(-90,-24,9,.8),eye(20,27,15,.76),eye(111,-4,7.6,1.11));
+  return Math.min(eye(-90,-24,6.85,.83),eye(20,27,9.4,.72),eye(111,-4,6.26,1.09));
+}
+export const joints=[
+  (z:number)=>-104-z*.28+2.8*Math.sin(z/6),
+  (z:number)=>9+z*.43+3.3*Math.cos(z/7),
+  (z:number)=>112-z*.47-3.2*Math.sin(z/7),
+];
+// Follow each crack to the actual intersections with the two meanders.
+export const crossings=joints.map(line=>{
+  const meet=(course:(x:number)=>number,z:number)=>{
+    for(let i=0;i<16;i++)z=course(line(z));
+    return z;
+  };
+  return {line,start:meet(gallery,-18),end:meet(stream,27)};
+});
+export function passage(x:number,z:number){
+  const trunk=gallery(x),river=stream(x);
+  const joint=Math.min(Math.abs(x-joints[0](z)),Math.abs(x-joints[1](z)),Math.abs(x-joints[2](z)));
+  const cross=joint+Math.max(0,trunk-z,z-river);
+  const dry=Math.min(Math.abs(z-trunk),Math.abs(z-hollow(x)),cross);
+  const wet=Math.min(Math.abs(z-river),Math.abs(z-returnPool(x)));
+  const loft=Math.abs(z-balcony(x));
+  const distance=Math.min(dry,wet,loft);
+  // Dissolution has enlarged just a few junctions. The hollows between
+  // them should feel quite tight, not a succession of broad halls.
+  const chamber=Math.max(ss(12,-1,throat(x,z)),
+    ss(1,.12,Math.hypot((x-51)/17,(z+35)/15)),
+    ss(1,.15,Math.hypot((x+143)/14,(z-30)/16)));
+  return {dry,wet,loft,distance,chamber};
 }
 
 // An outcrop of ice over the cold trunk. Keep a continuous strip of firn
@@ -60,7 +90,12 @@ export const bankRow=(x:number,z:number)=>z+x*.32+12*Math.sin(x/65);
 // Keep the real sky holes and their approach clear. The shaded woodland
 // scatter is not a proxy for an underground ecosystem.
 export function openRock(s:number,z:number){
-  if(Math.abs(s-vault.s)<259&&Math.abs(z-vault.z)<113)return ss(259,192,Math.abs(s-vault.s))*ss(113,77,Math.abs(z-vault.z));
+  if(Math.abs(s-vault.s)<259&&Math.abs(z-vault.z)<113){
+    const x=s-vault.s,y=z-vault.z;
+    const tongue=ss(238,183,Math.abs(x))*ss(11,2.8,Math.min(Math.abs(y-gallery(x)),Math.abs(y-stream(x))));
+    const bed=ss(1.02,.76,Math.hypot(x/192,(y+4*Math.sin(x/19))/81));
+    return Math.max(tongue,bed);
+  }
   if(Math.abs(s-springs.s)<241)return mineral(s,z);
   if(Math.abs(s-ice.s)<363)return blueIce(s,z);
   if(Math.abs(s-orchard.s)<409)return ss(1,.67,Math.hypot((s-orchard.s)/407,(z-orchard.z)/277));

@@ -1,7 +1,7 @@
 // A heightfield alone cannot carry a person over someone else's head.
 // Interpolate a second, finite bed on triangles. A positive margin is
 // solid. Emitting and probing the same cut triangles keeps skylights open.
-import { garden, vault, throat, tunnel } from './formations.ts';
+import { garden, vault, throat, passage, gallery, balcony, balconyRise, dryBed } from './formations.ts';
 import { fbm, ss } from './noise.ts';
 import type { Point } from './country.ts';
 
@@ -78,15 +78,57 @@ export class Stratum {
 }
 
 export function caveCap(){
-  return new Stratum(vault,408,172,4,(x,z)=>{
-    const seam=fbm(x+vault.s,z,488,3,73),chips=fbm(x+vault.s,z,1383,2,37);
-    const rim=178-Math.abs(x+7*Math.sin(z/15)+8*seam);
-    const side=66-Math.abs(z+8*Math.sin(x/36));
-    const edge=Math.min(rim,side,throat(x,z))+3*seam+1.55*chips;
-    const arch=ss(17,2,tunnel(x,z));
-    const high=45+2.1*Math.sin(x/45)+3.4*seam+1.06*chips-ss(19,-4,edge)*2.66;
-    const low=21+12*arch+2.2*seam+2.7*chips-ss(8,-2,edge)*1.85;
+  return new Stratum(vault,408,174,1.5,(x,z)=>{
+    const seam=fbm(x+vault.s,z,488,3,73),chips=fbm(x+vault.s,z,2214,3,37);
+    const tooth=fbm(x+vault.s,z,5337,2,169);
+    const end=ss(123,183,Math.abs(x));
+    const rim=178-Math.abs(x+6*Math.sin(z/12)+8*seam)-.0031*z*z+end*(1.22*Math.cos(z*.49)+1.31*chips);
+    // The channels cut obliquely across the last folded bed. Leave
+    // inclined spurs either side of the old river, not a sheer portal.
+    const rib=(t:number,w:number)=>Math.max(0,1-Math.abs(z-t+1.69*chips+.38*tooth)/w);
+    const buttress=end*(x<0?Math.max(12*rib(-25,9),9*rib(-5,7),16*rib(6,14),9*rib(26,8)):
+      Math.max(8*rib(-39,12),14*rib(-10,13),10*rib(9,6)));
+    const side=69-Math.abs(z+5*Math.sin(x/36))-.00038*x*x;
+    const lip=Math.min(rim,side)-.025*Math.max(0,24-Math.abs(rim-side))**2;
+    const edge=Math.min(lip+buttress,throat(x,z))+1.61*seam+1.31*chips+.74*tooth;
+    const {dry,wet,loft,chamber}=passage(x,z);
+    // The roof is a spur, not an extrusion with four equal walls.
+    // Let it run back into the valley sides. Near the ends only one
+    // oblique bed daylights above the mouth of each gully.
+    const flank=ss(44,72,Math.abs(z));
+    const high=37.6+1.91*Math.sin(x/45)+4.9*seam+1.31*chips-ss(18,-4,edge)*3.4
+      -Math.max(flank*(7+2*chips),end*(10.36+2.54*Math.cos(z/11)-.92*chips))
+      +end*(.67*tooth+1.26*Math.sin(z*.241-.024*x)+.49*Math.sin(z*1.03))+
+      Math.min(1.13,.16*buttress)-.46*Math.max(0,-rim);
+    const floor=dryBed(x,z),level=balconyRise(x);
+    // Bedding divisions cut a scalloped lip into a slanted roof. A given
+    // metre of headroom comes from one branch, not their sum at a junction.
+    const ripple=.67*seam+.86*chips+.47*tooth;
+    const arch=(d:number)=>ss(5.65+.78*seam+.52*chips,1.25,d);
+    const dryArch=3.5+.62*Math.sin(x/12)+.29*Math.sin(z/6);
+    const ceiling=Math.max(
+      floor-3+(3+dryArch)*arch(dry),
+      floor-3+(6.38+level)*arch(loft),
+      8+(5.47+.74*Math.cos(x/11))*arch(wet));
+    const nose=ss(145,173,Math.abs(x));
+    const breakLine=(z-gallery(x))*(x<0?1:-1);
+    const apex=Math.max(0,1-Math.abs(breakLine+.65)*.15);
+    const low=ceiling+9.23*chamber+ripple+nose*(1.12+2.1*apex+.44*tooth);
     return {edge,low,high:Math.max(high,low+2)};
+  });
+}
+
+// One older floor survives as a bridge across the newer east-west cut.
+// Keep the tongue at each end below grade so the lip never becomes a step.
+export function upperPassage(){
+  const centre=-75;
+  return new Stratum({s:vault.s+centre,z:vault.z-21},168,80,.75,(u,v)=>{
+    const x=u+centre,z=v-21,d=Math.abs(z-balcony(x));
+    const chips=fbm(x,z,2561,3,601),level=balconyRise(x);
+    const edge=Math.min(x+146,-2-x,3.21+.51*Math.sin(x/6)+.85*chips-d);
+    const high=dryBed(x,z)+level+.31*chips-.89*ss(1.7,0,level)-.44*ss(1.9,3.7,d);
+    const low=high-1.74+.63*chips+.69*ss(2.3,3.75,d);
+    return {edge,low,high};
   });
 }
 

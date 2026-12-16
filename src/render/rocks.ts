@@ -1,12 +1,15 @@
 import { wrap, offset } from '../ring/country.ts';
 import type { ShoreField } from '../ring/shore.ts';
+import { vault } from '../ring/formations.ts';
+import type { Masonry } from '../ring/masonry.ts';
 import { cinder } from '../ring/habitats.ts';
+import { windBed, sandSea, sandstone } from '../ring/dunes.ts';
 import { rainShadow } from '../ring/rain-shadow.ts';
 // Rocks and boulders: a few procedurally cut stones, instanced around the camera on steep and
 // broken ground, scree below cliffs, river banks, and now and then in a meadow.
 import * as THREE from 'three/webgpu';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { attribute, vec2, vec3, length, float, sin, cos, varying, normalize, transformNormalToView, mix, select, smoothstep, positionGeometry, normalGeometry, texture, int, pow, abs, dot } from 'three/tsl';
+import { rockCuts,rockBands } from './fracture.ts';
+import { attribute, cameraPosition, vec2, vec3, length, float, sin, cos, varying, normalize, transformNormalToView, mix, select, smoothstep, positionGeometry, normalGeometry, texture, int, pow, abs, dot } from 'three/tsl';
 import { visibleInstances } from './visible.ts';
 import { ambient } from './light.ts';
 import { CIRC, HW, DX, NX, NZ } from '../ring/const.ts';
@@ -15,80 +18,74 @@ import { regionAt } from '../ring/regions.ts';
 import { hash, mulberry, fbm } from '../ring/noise.ts';
 import { L as GL } from './ground.ts';
 
-/** A stone about 1 unit across: a lumpy ball cut by a few planes into facets, flat underneath. */
-function stone(seed: number) {
-  const r = mulberry(seed);
-  const g = mergeVertices(new THREE.IcosahedronGeometry(1, 1).deleteAttribute('normal').deleteAttribute('uv'));
-  const p = g.attributes.position;
-  const planes: [number[], number][] = [];
-  for (let k = 0; k < 7; k++) {
-    const z = r() * 2 - 1, a = r() * Math.PI * 2, q = Math.sqrt(1 - z * z);
-    planes.push([[q * Math.cos(a), z * 0.7 + (k === 0 ? 0.5 : 0), q * Math.sin(a)], 0.55 + 0.3 * r()]);
-  }
-  const ph = [r() * 9, r() * 9, r() * 9];
-  for (let i = 0; i < p.count; i++) {
-    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const k = 1 + 0.18 * Math.sin(x * 2.3 + ph[0]) * Math.sin(y * 2.9 + ph[1]) * Math.sin(z * 2.1 + ph[2]) + 0.05 * Math.sin(x * 9 + y * 7 + z * 8 + ph[0]);
-    x *= k; y *= k; z *= k;
-    for (const [n, d] of planes) {
-      const l = Math.hypot(n[0], n[1], n[2]), nx = n[0] / l, ny = n[1] / l, nz = n[2] / l, e = x * nx + y * ny + z * nz - d;
-      if (e > 0) { x -= nx * e; y -= ny * e; z -= nz * e; }
-    }
-    y = Math.max(y, -0.35);
-    p.setXYZ(i, x * (1 + 0.3 * r() * 0), y * 0.75, z);
-  }
-  g.computeVertexNormals();
-  const b = new THREE.InstancedBufferGeometry();
-  b.setAttribute('position', g.attributes.position);
-  b.setAttribute('normal', g.attributes.normal);
-  b.setIndex(g.index);
-  return b;
-}
-
-const MAXR = 6000, CELL = 5, RAD = 260;
+const MAXR = 3200, CELL = 5, RAD = 260;
 
 export interface RockCtx { bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; uCamS: any; layer: number }
 
-export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreField, ground: { color: THREE.DataArrayTexture; means: number[][] }, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: RockCtx) {
-  const kinds = [stone(3), stone(17), stone(29)].map((geo, kind) => {
-    const inst = new Float32Array(MAXR * 4), inst2 = new Float32Array(MAXR * 4);
-    const a1 = new THREE.InstancedBufferAttribute(inst, 4), a2 = new THREE.InstancedBufferAttribute(inst2, 4);
-    geo.setAttribute('ri', a1); geo.setAttribute('rj', a2); geo.instanceCount = 0;
-    const m = new THREE.MeshStandardNodeMaterial();
+export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreField, ground: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; means: number[][] }, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: RockCtx, body:Masonry) {
+  const rubble=body.fragments;
+  const m = new THREE.MeshStandardNodeMaterial();
+  {
     const ri = attribute('ri', 'vec4'), rj = attribute('rj', 'vec4');   // ri: s, z, h, size | rj: heading, squash, red, moss
-    const p = positionGeometry, n = normalGeometry, ca = cos(rj.x), sa = sin(rj.x);
-    const lx = p.x, lz = p.z, ly = p.y.mul(rj.y);
+    const cut=attribute('cutRange','float'),before=attribute('parentP','vec4'),normal=attribute('parentN','vec4');
+    const centre=C.bend(ri.x,ri.z,ri.y);
+    const distance=length(centre.sub(cameraPosition));
+    const detailAtEye=smoothstep(.64,1,distance.div(ri.w.mul(cut.max(1)))).oneMinus();
+    const p=mix(before.xyz,positionGeometry,detailAtEye);
+    const n=normalize(mix(normal.xyz,normalGeometry,detailAtEye)), ca = cos(rj.x), sa = sin(rj.x);
+    const stain=varying(mix(before.w,normal.w,detailAtEye),'vJoint');
+    // The fourth channel is normally a lichen fraction in [-1,1].
+    // The limestone cuts use it for a fixed fracture angle instead.
+    const tilted=rj.w.greaterThan(1),tilt=select(tilted,rj.w.sub(2),0);
+    const ct=cos(tilt),st=sin(tilt),tall=p.y.mul(rj.y);
+    const lx=p.x.mul(ct).sub(tall.mul(st)),lz=p.z,ly=p.x.mul(st).add(tall.mul(ct));
     const ds = ri.x.sub(C.uCamS.x).abs(), d = length(vec2(ds.min(float(CIRC).sub(ds)), ri.y.sub(C.uCamS.y)));
     const reach=ri.w.mul(78).add(71).min(220);
     const scale = ri.w.mul(float(1).sub(smoothstep(reach.sub(42),reach,d))); // reserve the 40 m population refresh band
     const dS = ca.mul(lx).sub(sa.mul(lz)).mul(scale), dZ = sa.mul(lx).add(ca.mul(lz)).mul(scale), dH = ly.mul(scale);
     m.positionNode = C.bend(ri.x.add(dS), ri.z.add(dH), ri.y.add(dZ));
-    (m as any).receivedShadowPositionNode = varying(C.bend(ri.x.add(dS), ri.z.add(dH), ri.y.add(dZ)), 'vWorldRk' + kind);
+    (m as any).receivedShadowPositionNode = varying(C.bend(ri.x.add(dS), ri.z.add(dH), ri.y.add(dZ)), 'vWorldRk');
     const fr = C.frame(ri.x);
-    const nL = normalize(vec3(n.x, n.y.div(rj.y), n.z));
-    const nS = vec3(ca.mul(nL.x).sub(sa.mul(nL.z)), nL.y, sa.mul(nL.x).add(ca.mul(nL.z)));
-    const nW = normalize(fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z)));
-    m.normalNode = transformNormalToView(nW);
-    // the ground's rock photograph, projected three ways in the stone's own (scaled) space
-    const q = vec3(dS, dH, dZ).add(vec3(ri.x.mul(0.37), 0, ri.y.mul(0.41)));
-    const w = pow(abs(nS), vec3(4)); const wn = w.div(w.x.add(w.y).add(w.z));
-    const smp = (uv: any) => pow(texture(ground.color, uv.div(3.0)).depth(int(GL.rock)).rgb, vec3(2.2)).div(vec3(...ground.means[GL.rock] as [number, number, number]));
-    const photo = smp(q.zy).mul(wn.x).add(smp(q.xz).mul(wn.y)).add(smp(q.xy).mul(wn.z));
-    const grey = vec3(0.19, 0.185, 0.17), red = vec3(0.36, 0.19, 0.11);
-    const detail = mix(vec3(dot(photo, vec3(0.3, 0.55, 0.15))), photo, 0.35);
-    const chalk=rj.z.lessThan(0);
-    let col: any = mix(grey, red, rj.z.max(0)).mul(detail);
-    col=mix(col,vec3(.47,.424,.327).mul(detail),select(chalk,rj.z.negate(),float(0)));
-    // moss and lichen on the tops in wet country
-    col=col.mul(rj.w.min(0).mul(.72).add(1));
-    const mossW = smoothstep(0.35, 0.85, nS.y).mul(rj.w.max(0));
-    col = mix(col, vec3(0.06, 0.085, 0.03).mul(detail), mossW);
-    m.colorNode = col;
-    m.roughnessNode = float(0.9); m.metalnessNode = float(0);
-    const day = varying(C.shadowFn({ P: C.bend(ri.x, ri.z.add(2), ri.y), L: C.uSun }), 'vDayRk' + kind);
-    const up = dot(nW, fr.up).mul(0.5).add(0.5);
-    m.emissiveNode = col.mul(ambient(day, up, C.uSunE));
-    const eye=visibleInstances(scene,geo,m,C.layer,'ri','rj');
+    const ny=n.y.div(rj.y);
+    const nL=normalize(vec3(n.x.mul(ct).sub(ny.mul(st)),n.x.mul(st).add(ny.mul(ct)),n.z));
+    const nS = normalize(varying(vec3(ca.mul(nL.x).sub(sa.mul(nL.z)), nL.y, sa.mul(nL.x).add(ca.mul(nL.z))),'vRockLocal'));
+    // Project colour and relief along all three axes. Seam weights use
+    // the unbumped normal, so a glint cannot change which face is sampled.
+    const q=varying(vec3(dS,dH,dZ).add(vec3(ri.x.mul(.37),ri.z.mul(.41),ri.y.mul(.41))),'vRkP');
+    const w=pow(abs(nS),vec3(4)),wn=w.div(w.x.add(w.y).add(w.z).max(.001));
+    const tex=(t:THREE.DataArrayTexture,uv:any,k=2.66)=>texture(t,uv.div(k)).depth(int(GL.rock)).rgb;
+    const smp=(uv:any)=>pow(tex(ground.color,uv),vec3(2.2)).div(vec3(...ground.means[GL.rock] as [number, number, number]));
+    const photo=smp(q.zy).mul(wn.x).add(smp(q.xz).mul(wn.y)).add(smp(q.xy).mul(wn.z));
+    const bump=(uv:any)=>tex(ground.normal,uv).xy.mul(2).sub(1);
+    const a=bump(q.zy),b=bump(q.xz),c=bump(q.xy);
+    const gradient=vec3(0,a.y,a.x).mul(wn.x).add(vec3(b.x,0,b.y).mul(wn.y)).add(vec3(c.x,c.y,0).mul(wn.z));
+    const fine=tex(ground.normal,vec2(q.x.add(q.y.mul(.46)),q.z.sub(q.y.mul(.66))),.67).xy.mul(2).sub(1);
+    const hand=smoothstep(0,12,varying(distance)).oneMinus();
+    const grit=vec3(fine.x,fine.x.mul(.46).sub(fine.y.mul(.66)),fine.y).mul(.36).mul(hand);
+    const raised=gradient.add(grit);
+    const lithic=normalize(nS.add(raised.sub(nS.mul(dot(nS,raised))).mul(.83)));
+    const nW=normalize(varying(vec3(fr.t)).mul(lithic.x).add(varying(vec3(fr.up)).mul(lithic.y)).add(vec3(0,0,lithic.z)));
+    m.normalNode=transformNormalToView(nW);
+    const grey=vec3(.166,.148,.126),red=vec3(.316,.127,.059);
+    const detail=mix(vec3(dot(photo,vec3(.3,.55,.15))),photo,.48);
+    const chalk=rj.z.lessThan(0),lichen=detail.r.sub(.82).mul(.29);
+    let col:any=mix(grey,red,rj.z.max(0)).mul(detail);
+    col=mix(col,select(tilted,vec3(.311,.268,.2),vec3(.474,.43,.351)).mul(detail),select(chalk,rj.z.negate(),float(0)));
+    col=col.mul(rj.w.min(0).mul(.69).add(1));
+    const mossW=smoothstep(.34,.81,nS.y.add(lichen)).mul(select(tilted,0,rj.w.max(0)));
+    col=mix(col,vec3(.076,.104,.037).mul(detail),mossW).mul(stain);
+    m.colorNode=col;
+    m.roughnessNode=float(.84).add(stain.sub(1).mul(.26)).add(lichen.mul(.2)).clamp(.47,.97);
+    m.metalnessNode=float(0);
+    const day=varying(C.shadowFn({P:C.bend(ri.x,ri.z.add(2),ri.y),L:C.uSun}),'vDayRk');
+    m.emissiveNode=col.mul(ambient(day,lithic.y.mul(.5).add(.5),C.uSunE));
+  }
+  const kinds=[3,17,29,35,157,777].map(seed=>{
+    const [geo,...cuts]=rockCuts(seed);
+    const inst = new Float32Array(MAXR * 4), inst2 = new Float32Array(MAXR * 4);
+    const a1 = new THREE.InstancedBufferAttribute(inst, 4), a2 = new THREE.InstancedBufferAttribute(inst2, 4);
+    geo.setAttribute('ri', a1); geo.setAttribute('rj', a2); geo.instanceCount = 0;
+    const eye=visibleInstances(scene,geo,m,C.layer,'ri','rj',{cuts,bands:rockBands});
     return { geo, inst, inst2, a1, a2, eye, n: 0 };
   });
 
@@ -103,6 +100,13 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
       if (Math.hypot(ds, camZ-lastZ) < 40) return;
       lastS = camS; lastZ = camZ;blocks.length=0;
       for (const k of kinds) k.n = 0;
+      if(Math.abs(camS-vault.s)<495&&Math.abs(camZ-vault.z)<368)for(const q of rubble){
+        const dist=Math.hypot(camS-q.s,camZ-q.z);
+        if(dist>Math.min(220,q.scale*78+71)+40)continue;
+        const k=kinds[q.kind],o=k.n++*4;
+        k.inst.set([q.s,q.z,q.h,q.scale],o);
+        k.inst2.set([q.yaw,q.k,q.chalk,q.rake+2],o);
+      }
       const NC = CIRC / CELL;
       const c0 = Math.floor((camS - RAD) / CELL), c1 = Math.floor((camS + RAD) / CELL);
       const r0 = Math.max(0, Math.floor((camZ - RAD + HW) / CELL)), r1 = Math.min(Math.floor(2 * HW / CELL) - 1, Math.floor((camZ + RAD + HW) / CELL));
@@ -129,7 +133,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
             const x=wrap(s+u*Math.cos(along)-v*Math.sin(along)),t=z+u*Math.sin(along)+v*Math.cos(along);
             const scale=.063+.245*rnd()**2,squash=.36+rnd()*.28,yaw=along+rnd()-.5;
             if(Math.abs(t)>HW-2||Math.hypot(offset(x-camS),t-camZ)>scale*78+111)continue;
-            const y=sampleField(H,x,t)+detailAt(x,t),rise=y-sampleField(shore.level,x,t),q=kinds[(h2+j)%3];
+            const y=sampleField(H,x,t)+detailAt(x,t),rise=y-sampleField(shore.level,x,t),q=kinds[(h2+j)%kinds.length];
             if(rise<-.54||rise>.84||q.n>=MAXR||!allow(x,t,.71))continue;
             const base=q.n++*4;
             q.inst.set([x,t,y-scale*(.055+.42*sl),scale],base);
@@ -147,7 +151,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
           for(let j=0;j<count;j++){
             const u=(rnd()-.5)*5,v=(rnd()-.5)*1.18;
             const x=s+Math.cos(angle)*u-Math.sin(angle)*v,t=z+Math.sin(angle)*u+Math.cos(angle)*v;
-            const a=(.24+.89*rnd()**2)*(salt?.6:1),thick=.12+.09*rnd(),q=kinds[(j+h2)%3];
+            const a=(.24+.89*rnd()**2)*(salt?.6:1),thick=.12+.09*rnd(),q=kinds[(j+h2)%kinds.length];
             if(q.n>=MAXR||d>a*78+108||!allow(x,t,.51))continue;
             const y=sampleField(H,x,t)+detailAt(x,t);
             if(y<sampleField(world.water,x,t)-.11)continue;
@@ -163,21 +167,34 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         const steep = Math.min(1, Math.max(0, (sl - 0.35) / 0.5));
         const scree = depth > -.2 ? 0 : Math.min(1, Math.max(0, (slopeAt(s, z + 12) + slopeAt(s, z - 12) + slopeAt(s + 12, z) + slopeAt(s - 12, z) - 2.4) / 1.5)) * (sl < 0.9 ? 1 : 0.3);
         const bank = flow > 7 && h - wl < 3 ? 0.35 : 0;
-        const wash=ash*.21+dry*(.079+.24*Math.max(0,fbm(s,z,1056,2,842)+.21));
+        const wind=dry>.2?sandSea(s,z):0;
+        const bare=wind?Math.min(1,sandstone(s,z)/4):0;
+        const mobile=wind?Math.min(1,windBed(s,z)/5)*wind*(1-bare):0;
+        const wash=ash*.21+dry*(.079+.24*Math.max(0,fbm(s,z,1056,2,842)+.21)+.39*bare);
         const p = depth > -.2 ? Math.min(.32, .035 + .16*cluster + .12*steep) : Math.min(0.9, 0.75 * steep + 0.8 * scree + bank + 0.07 * cluster + 0.25 * R.terrace * steep + wash);
-        if ((h2 & 0xFFFF) / 65536 > p) continue;
+        if ((h2 & 0xFFFF) / 65536 > p*(1-.994*mobile)) continue;
         if (!allow(s, z, (h3 >>> 12) / 1048576)) continue;
         const r4 = ((h2 >>> 16) & 0xFFFF) / 65536, r5 = (h3 & 0xFFFF) / 65536;
         const strand=Math.abs(sampleField(shore.dist,s,z))<43;
-        const big = !strand && r4 > 0.93 && sl > 0.48; // keep the walkable floor free of person-sized decorative boulders
+        const big = !strand && r4 > 0.93 && sl > 0.48 && (!wind||bare>.56); // keep the walkable floor free of person-sized decorative boulders
         const size = strand?.145+.69*r5*r5:depth > -.2 ? .18 + 1.12*r5*r5 : (big ? 2.5 + 3 * r5 : 0.35 + 1.4 * r5 * r5) * (scree > 0.3 ? 0.8 : 1) * (1 + steep * 0.8);
         if (d > Math.min(220,size*78+71)+40 && !(dry>.4&&d<162)) continue;
-        const K = kinds[h3 % 3]; if (K.n >= MAXR) continue;
+        const K = kinds[h3 % kinds.length]; if (K.n >= MAXR) continue;
         const o = K.n * 4;
         K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = h + detailAt(s, z) - size * (0.22 + 0.5 * Math.min(1.2, sl));   // on a slope the downhill side would hang in the air
         K.inst[o + 3] = size;
         const wet = Math.min(1, Math.max(0, (flow - 4) / 6)) * 0.5 + forest(s, z) * 0.6 + (R.index === 2 || R.index === 7 ? 0.3 : 0);
         K.inst2[o] = r4 * 40; K.inst2[o + 1] = (depth > -.2 ? .41 : .6) + 0.5 * ((h3 >>> 16) & 0xFF) / 255; K.inst2[o + 2] = chalk?-.62:Math.min(1, Math.max(R.arid * 1.2 - 0.2, R.terrace,dry)); K.inst2[o + 3] = ash>.05?-ash:Math.min(1, wet) * (1 - R.arid);
+        if(bare>.25){
+          // Slabs at a retreating sandstone lip split along the local
+          // strike. Wind removes the finer material from its shoulder.
+          const dx=sampleField(H,s+1,z)-sampleField(H,s-1,z);
+          const dz=sampleField(H,s,z+1)-sampleField(H,s,z-1);
+          K.inst2[o]=Math.atan2(dz,dx)+1.57+(r4-.5)*.52;
+          K.inst2[o+1]=.48+.31*r4;
+          K.inst2[o+3]=2+.22*(r5-.5);
+          K.inst[o+2]=h+detailAt(s,z)-size*(.073+sl*.37);
+        }
         if(d<86&&size>.84){
           const top=size*.62*K.inst2[o+1];
           if(K.inst[o+2]+top>h+.42)blocks.push({s,z,h:K.inst[o+2],top,r:size*.68});
@@ -190,7 +207,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
           const rnd=mulberry(h2),count=3+(h3%5),az=rnd()*Math.PI*2;
           for(let j=1;j<=count;j++){
             const a=az+(rnd()-.5)*1.69,radius=.34+size*.48+j*(.32+rnd()*.39);
-            const x=s+radius*Math.cos(a),t=z+radius*Math.sin(a),q=kinds[(j+h2)%3];
+            const x=s+radius*Math.cos(a),t=z+radius*Math.sin(a),q=kinds[(j+h2)%kinds.length];
             const scale=(.094+.46*rnd()**2)*(1-.47*j/count),yaw=rnd()*6,squash=.64+.26*rnd();
             if(q.n>=MAXR||Math.abs(t)>HW-1||Math.hypot(x-camS,t-camZ)>scale*78+111)continue;
             const y=sampleField(H,x,t),grade=slopeAt(x,t);
@@ -209,7 +226,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
           const u=16376+i*7+rand()*4,v=side*(side<0?62:58)+side*rand()*8;
           for(let j=0;j<17;j++){
             const s=u+(rand()-.5)*11,z=v+(rand()-.5)*14,size=(j<3?3.8:.39)*(.44+rand()*1.03);
-            const h=sampleField(H,s,z),sl=slopeAt(s,z),q=kinds[j%3];
+            const h=sampleField(H,s,z),sl=slopeAt(s,z),q=kinds[j%kinds.length];
             const yaw=rand()*6,moss=rand()*.68;
             if(sl>.82||q.n>=MAXR||Math.hypot(s-camS,z-camZ)>Math.min(220,size*78+71)+40)continue;
             const o=q.n++*4;
@@ -224,7 +241,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         k.geo.instanceCount = k.n;k.eye.populate();
       }
     },
-    trim(frustum:THREE.Frustum,column:THREE.Frustum){for(const k of kinds)k.eye.trim(frustum,column);},
+    trim(frustum:THREE.Frustum,column:THREE.Frustum,eye:THREE.Vector3){for(const k of kinds)k.eye.trim(frustum,column,eye);},
     count: () => kinds.reduce((a, k) => a + k.n, 0),
   };
 }

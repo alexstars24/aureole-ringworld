@@ -117,6 +117,24 @@ export function groves(world:WorldData, villages:Village[], beds:Stratum[]=[]) {
       tree(s,z,r()<.82?2.7:7,i%5?2:1,.74+r()*.39,section.high);
     }
   }
+  // Exposed roots follow the rim of the two sink basins, not the lower
+  // field. The tallest, most widely spaced crowns grow on the shoulder.
+  const lip=beds.find(b=>b.origin===vault);
+  if(lip){
+    for(const side of [-1,1])for(let i=0;i<47;i++){
+      const x=(148+r()*31)*side,v=r()*92-48,s=vault.s+x,z=vault.z+v;
+      const q=lip.at(s,z);
+      if(!q||q.edge<1.7||q.edge>13)continue;
+      const y=Math.max(q.high,ground(s,z)),pine=i%8===1,oak=i%6===3;
+      tree(s,z,pine?6+5*r():oak?4.7+r()*1.6:1.17+1.03*r(),pine?0:oak?1:2,pine?.68+.26*r():1.24,y);
+    }
+    for(const [x,v,h,kind] of [[-162,-21,6,0],[-161,-4,7.8,1],[-167,9,8.1,1],[-164,12,7,0],
+       [-159,-27,5,1],[-188,-27,2.5,2],[-183,-25,2.8,2],[-171,-33,3.2,2],
+       [-187,3,2.2,2],[-183,5,4.7,1],[-188,-3,1.37,2],[-186,-24,1.48,2]]){
+      const s=vault.s+x,z=vault.z+v,q=lip.at(s,z);
+      tree(s,z,h,kind,kind===0?.85:1,Math.max(ground(s,z),q&&q.edge>0?q.high:0));
+    }
+  }
   // Screen the final planted positions as well as wild vegetation. Filtering
   // after drawing the seeds preserves unrelated groves when a path moves.
   return items.filter(t=>Math.abs(roadAt(t.s)-t.z)>3.5 &&

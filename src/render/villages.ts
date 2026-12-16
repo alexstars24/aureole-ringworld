@@ -11,7 +11,8 @@ import { shuttle } from './shuttles.ts';
 import { well } from './wells.ts';
 import { windlass } from './workshop.ts';
 import { WEAVE,RUNNER } from './weavings.ts';
-import { WEAVE_LAYER, KARST_LAYER, EARTH_LAYER } from './surfaces.ts';
+import { vault } from '../ring/formations.ts';
+import { WEAVE_LAYER, KARST_LAYER, EARTH_LAYER, FISSURE_LAYER } from './surfaces.ts';
 import { interior } from './interiors.ts';
 import { ambient } from './light.ts';
 import { R, CIRC,stripToWorld } from '../ring/const.ts';
@@ -569,7 +570,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { con
   const vertical=normalize(vec3(positionWorld.x.negate(),positionWorld.y.negate(),0));
   const flat=abs(dot(normalize(attribute('normal','vec3')),vertical)).greaterThan(.91);
   const timber=kind.equal(WOOD).or(kind.equal(JOINERY)).or(door).or(isWall.and(pat.equal(3).or(pat.equal(4))));
-  const stone=kind.equal(STONE).or(isWall.and(pat.equal(1))).and(winFrame.not()).and(door.not());
+  const stone=code.equal(STONE).or(isWall.and(pat.equal(1))).and(winFrame.not()).and(door.not());
   const rough=kind.equal(STONE).or(bcol.r.lessThan(.36));
   const brick=isWall.and(pat.equal(2)),roof=kind.equal(ROOF);
   const fired=roof.and(pat.equal(0).or(pat.equal(3)));
@@ -578,11 +579,26 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { con
   const runner=code.equal(RUNNER),woven=code.equal(WEAVE).or(runner);
   const calcite=code.equal(CALCITE),rock=code.equal(KARST),soil=code.equal(EARTH);
   const natural=rock.or(soil).or(calcite);
-  const scale0=select(rock,8.6,select(soil,5.4,select(calcite,1.6,scale)));
-  const uv=select(woven,vec2(u,vv),vec2(u,vv).div(scale0).add(vec2(seed.mul(.73),seed.mul(.46))));
+  // A projected fracture cannot share the floor's UVs: a vertical
+  // gully otherwise stretches a single pixel through a whole storey.
+  // Select per primitive, not per vertex. Use the *physical* height
+  // along the ring to keep all the bedding planes continuous.
+  const axial=vec3(vertical.y,vertical.x.negate(),0);
+  const face=cross(dFdx(positionWorld),dFdy(positionWorld));
+  const pitch=abs(dot(face,axial)),rise=abs(dot(face,vertical));
+  const level=float(R).sub(length(positionWorld.xy));
+  const east=positionWorld.x.mul(Math.cos(vault.s/R)).add(positionWorld.y.mul(Math.sin(vault.s/R)));
+  const course=level.add(positionWorld.z.mul(.236)).sub(east.mul(.087));
+  const across=select(pitch.greaterThan(abs(face.z)),positionWorld.z,east);
+  const cutUV=select(rise.greaterThan(max(pitch,abs(face.z))),vec2(east,positionWorld.z),
+    vec2(across.add(level.mul(.087)),course));
+  const scale0=select(rock,6.34,select(soil,4.1,select(calcite,1.6,scale)));
+  const metres=select(rock,cutUV,vec2(u,vv));
+  const uv=select(woven,metres,metres.div(scale0).add(vec2(seed.mul(.73),seed.mul(.46))));
   const scan=select(rock.or(calcite),KARST_LAYER,select(soil,EARTH_LAYER,layer));
   const photo=texture(C.stone,uv).depth(int(select(woven,WEAVE_LAYER,scan)));
-  const gain=select(calcite,.12,select(winFrame,0,select(timber,.63,select(stone,.85,select(fired.or(brick),.94,select(roof.or(isWall),.33,0))))));
+  const gain=select(natural,select(rock,1.28,select(soil,.93,.15)),
+    select(winFrame,0,select(timber,.63,select(stone,.85,select(fired.or(brick),.94,select(roof.or(isWall),.33,0))))));
   const stain=sin(surface.mul(.23).add(vv.mul(.741))).mul(.045).add(sin(surface.mul(1.51).add(vv.mul(1.7))).mul(.036));
   alb=select(isWall.or(kind.equal(ROOF)),alb.mul(stain.add(.97)),alb);
   // Use the same quarried stone at a completely different scale for
@@ -597,15 +613,19 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { con
   alb=alb.mul(photo.b.sub(.5).mul(2.15).mul(gain).add(1).clamp(.19,1.72));
   // Split fibres and small inclusions, offset from the larger dressed
   // faces. Keep the scan's grain along the length of the joinery.
-  const localUV=select(timber,vec2(u.mul(2.69),vv.mul(.742)),vec2(u,vv).mul(1.23));
-  const pores=texture(C.stone,localUV.add(seed.mul(.169))).depth(int(select(natural,scan,select(timber,3,1))));
-  const tooth=select(calcite,.09,select(timber,.54,select(stone.or(brick),.46,select(fired,.27,0)))).mul(sharp);
+  const localUV=select(timber,vec2(u.mul(2.69),vv.mul(.742)),metres.mul(select(rock,.53,1.23)));
+  const pores=texture(C.stone,localUV.add(seed.mul(.169))).depth(int(select(rock,FISSURE_LAYER,select(natural,scan,select(timber,3,1)))));
+  const tooth=select(rock,fine.mul(1.04),
+    select(calcite,.09,select(timber,.54,select(stone.or(brick),.46,select(fired,.27,0)))).mul(sharp));
   alb=alb.mul(pores.b.sub(.5).mul(tooth).add(1));
-  const bed=sin(weatherUV.y.mul(3.25).add(rain.mul(6))).mul(.17).add(1);
+  const layerH=course.add(photo.b.mul(.47)).add(pores.b.mul(.131)).add(rain.mul(.44));
+  const splits=abs(fract(layerH.mul(.69)).sub(.5));
+  const bed=sin(layerH.mul(3.25)).mul(.068).add(sin(layerH.mul(1.125)).mul(.099)).add(.797)
+    .sub(smoothstep(.01,.043,splits).oneMinus().mul(.26).mul(fine));
   // The calcareous crust follows strata. A crystal has polished planes
   // with a faint milky inclusion, not miniature blocks of dressed stone.
   const growth=sin(weatherUV.y.mul(12.8).add(photo.b.mul(2.72))).mul(.043).add(.982);
-  alb=alb.mul(select(rock,bed.mul(1.05),select(soil,rain.mul(.55).add(1.17),select(calcite,growth,1))));
+  alb=alb.mul(select(rock,bed.mul(.89),select(soil,rain.mul(.67).add(.94),select(calcite,growth,1))));
   const yarn=photo.r.mul(vec3(.82,.67,.42)).add(photo.g.mul(vec3(.62,.295,.061))).add(photo.b.mul(bcol).mul(1.35));
   const wool=mix(bcol.mul(.77),vec3(.53,.343,.149),photo.a.sub(.095).max(0));
   alb=select(woven,select(runner,wool,yarn),alb);
@@ -728,7 +748,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { con
     for(const shuttle of moving)if(shuttle.busy)shuttle.step(dt);
     for(const {child,radius2} of fittings)child.visible=child.geometry.boundingSphere!.center.distanceToSquared(eye)<radius2;
   }
-  return { mesh, roomsNear, chime, wells, looms, lampsByRoom, vertices: data.pos.length / 3, lampAt, lampAtP };
+  return { mesh, roomsNear, chime, blow, wells, looms, lampsByRoom, vertices: data.pos.length / 3, lampAt, lampAtP };
 }
 
 /** The night light maps: per village a LM x LM half-float RG map over the village mask's square,

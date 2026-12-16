@@ -15,13 +15,14 @@ try{
   const raw=await p.evaluate(async({rate,sceneTime,home})=>{
     const scenes=[['port',0,1500,-432,4.1,'ground'],['fire',0,home.s-1.5,home.z,27.18,'ground'],
       ['forest',2,7740,-307,140,'ground'],['gallery',5,16361,-30,150,'ground'],
-      ['lake',4,13503,-333,254.8,'swim'],['under',4,13503,-333,252,'swim'],['music',5,16361,-30,150,'ground'],['muted',0,1500,-432,4.1,'ground']];
+      ['lake',4,13503,-333,254.8,'swim'],['under',4,13503,-333,252,'swim'],['dry-chamber',1,2874,-805.6,13.5,'ground'],['river',1,2944,-776.6,8.75,'swim'],
+      ['sand',4,14330,1062,299,'ground'],['music',5,16361,-30,150,'ground'],['muted',0,1500,-432,4.1,'ground']];
     const tracks=[];
     for(const [name,area,s,z,h,mode] of scenes){
       let seed=6241;Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
       const music=name==='music', duration=music?24:sceneTime;
       const c=new OfflineAudioContext(2,rate*duration,rate);
-      const game=AudioTest.soundscape(c,()=>({ground:h,canopy:name==='forest'?.86:0,paved:false}));
+      const game=AudioTest.soundscape(c,()=>({ground:h,canopy:name==='forest'?.86:0,paved:false,soffit:name==='dry-chamber'?16.74:name==='river'?18:Infinity}));
       const pose={s,z,h,mode,speed:0,groundS:0,groundZ:0,submerged:name==='under'?2:0,vh:0};
       if(music){
         // Isolate the complete original air for the camera study. Use the
@@ -66,7 +67,11 @@ try{
   hdr.writeUInt16LE(4,32);hdr.writeUInt16LE(16,34);hdr.write('data',36);hdr.writeUInt32LE(track.length,40);
   writeFileSync(`${out}/${file}.wav`,Buffer.concat([hdr,track]));
   }
-  wav(raw.slice(0,6),'Field-sound'); wav([raw[6]],'Across-the-water');
+  const named=Object.fromEntries(raw.map(s=>[s.name,s]));
+  wav(raw.slice(0,6),'Field-sound'); wav([named.music],'Across-the-water');
+  wav([named['dry-chamber'],named.river,named.sand],'Limestone-and-sand');
   for(const q of raw.slice(0,-1))assert(q.peak<.9&&q.dB> -68&&q.low<.6,JSON.stringify([q.name,q.peak,q.dB,q.low]));
-  assert(raw[3].dB>raw[2].dB);assert(raw[5].high<raw[4].high&&raw[5].dB<raw[4].dB-4);assert.equal(raw[7].peak,0);
+  assert(named.gallery.dB>named.forest.dB);
+  assert(named.under.high<named.lake.high&&named.under.dB<named.lake.dB-4);assert.equal(named.muted.peak,0);
+  assert.notEqual(named.sand.high,named['dry-chamber'].high);
 }finally{await b.close();}

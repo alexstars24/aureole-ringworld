@@ -1,4 +1,4 @@
-import { gap, seats, type Pose, type Point } from '../ring/country.ts';
+import { gap, seats, wrap, type Pose, type Point } from '../ring/country.ts';
 import { P, type Body, type Player, type World } from './player.ts';
 import { actions,defaults,type Options } from './controls.ts';
 import { CIRC,HW } from '../ring/const.ts';
@@ -60,6 +60,32 @@ export function checkpoint(book:RecordBook,st:Body,look:Look,water:number){
   };
 }
 
+// A changed overhang must not resume a flight inside stone. Work from
+// the surface underneath the save, not the top of the new overhang.
+function walled(world:World,s:number,z:number,floor:number,h:number){
+  return !!world.soffit&&world.soffit(s,z,floor)<h+1.8;
+}
+
+// A pre-survey footing can be buried under a narrower lip. Try a
+// nearby walkable point on the same level first, then the top of that
+// column. Never discard the journal, pins or the previous safe place.
+function recoverFloor(world:World,p:Checkpoint){
+  const h=world.ground(p.s,p.z,p.h);
+  if(!walled(world,p.s,p.z,h,h))return {s:p.s,z:p.z,h};
+  for(let r=.5;r<=18;r+=.5){
+    const n=Math.ceil(6.28*r/.85);
+    for(let j=0;j<n;j++){
+      const a=2*Math.PI*j/n,s=wrap(p.s+Math.cos(a)*r),z=p.z+Math.sin(a)*r;
+      if(Math.abs(z)>world.halfWidth-.7)continue;
+      const floor=world.ground(s,z,p.h);
+      if(Math.abs(floor-p.h)>4.8||world.water(s,z)>floor||walled(world,s,z,floor,floor+.26))continue;
+      const [x,y]=world.collide?.(s,z,.37,floor,s,z)??[s,z];
+      if(Math.hypot(x-s,y-z)<.01)return {s,z,h:floor};
+    }
+  }
+  return {s:p.s,z:p.z,h:world.ground(p.s,p.z,Infinity)};
+}
+
 export function restorePosition(book:RecordBook,player:Player,world:World,look:Look,recover=false){
   const st=player.st;
   const rest=book.rest??opening;
@@ -67,13 +93,13 @@ export function restorePosition(book:RecordBook,player:Player,world:World,look:L
   if(recover)book.wingSave=undefined;
   player.resetMotion();
   // Copy only travel data. Never assign an entire saved object to the live body.
-  st.s=home.s;st.z=home.z;st.h=world.ground(st.s,st.z,home.h);
+  Object.assign(st,recoverFloor(world,home));
   st.yaw=look.yaw=home.yaw;look.pitch=home.pitch??look.pitch;
   st.stamina=P.stamina;st.exhausted=false;
   const air=book.wingSave;
   if(!air)return;
   const {s,z,h,yaw,vs,vz,vh}=air, floor=world.ground(s,z,h);
-  if(h<floor-.05)return;
+  if(h<floor-.05||walled(world,s,z,floor,h))return;
   const water=world.water(s,z);
   // Before mode was saved explicitly, wingSave always meant a glide.
   const mode=air.mode==='swim'&&water>=floor+P.swimDepth?'swim':

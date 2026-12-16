@@ -45,6 +45,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    return (v:number,p:number,t:number)=>{g.gain.setTargetAtTime(v,t,.39);pan.pan.setTargetAtTime(Math.max(-1,Math.min(1,p)),t,.24);};
  }
  const ring=resonances(c,bed);
+ const runnel=noiseLayer(1160,1.08),spindrift=noiseLayer(4870,.73);
  const leaves=noiseLayer(3320,1.06),branches=noiseLayer(764,1.77),fire=noiseLayer(546,1.3),surf=noiseLayer(636,.63),thunder=noiseLayer(216,1.22);
  let nextDrop=0,nextSpark=0,nextRustle=0,nextBell=5;
  const wind=noiseLayer(386,.83),rush=noiseLayer(1060,.82),river=noiseLayer(2580,.57),cloth=noiseLayer(684,2.02);
@@ -215,19 +216,31 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    const {room:inRoom,vault,gallery,cave,surface,canopy}=env;
    footing=surface;
    const town=seats[area],shop=distance(town.s+market.counter,town.z+market.z,town.h+1),workPan=orient(town.s+market.counter,town.z+market.z,yaw,st);
-   const outside=inRoom?.19:cave?.24:gallery?.65:1;
+   const chamber=Math.min(1,Math.max(0,(env.headroom-2.5)/7.5));
+   const outside=inRoom?.19:cave?.104+.2*chamber:gallery?.65:1;
    const str=outside/(1+(shop/12)**2);
    const {strike,paddle}=workday(clock);
    const stoneHall=vault||gallery||cave,under=st.submerged>.32;
-   echo.delayTime.setTargetAtTime(inRoom?.029:cave?.117:gallery?.077:vault?.149:.224,now,.12);
-   echoGain.gain.setTargetAtTime(under?.004:stoneHall?.28:falls<60?.16:inRoom?.074:.02,now,.22);
-   reflected.gain.setTargetAtTime(under?.065:stoneHall?.266:inRoom?.089:.144,now,.47);
+   echo.delayTime.setTargetAtTime(inRoom?.029:cave?.027+.084*chamber:gallery?.077:vault?.149:.224,now,.12);
+   echoGain.gain.setTargetAtTime(under?.004:cave?.146+.168*chamber:stoneHall?.28:falls<60?.16:inRoom?.074:.02,now,.22);
+   reflected.gain.setTargetAtTime(under?.065:cave?.149+.242*chamber:stoneHall?.266:inRoom?.089:.144,now,.47);
    const air=.29+.86*airAt(st.s,st.z,clock);
+   // A moving underground watercourse is still audible from the upper
+   // path. Its position follows the lower meander when the head turns.
+   const brook=env.torrent;
+   runnel((.071+.018*sin(clock*1.6)+.007*sin(clock*.74))*brook,
+     brook>0?.84*orient(st.s,env.channel,yaw,st):0,now);
+   const skim=Math.max(0,air-.62)*env.drift;
+   spindrift(skim*.066*outside,.73*sin(.34-yaw),now);
    if(cave&&now>nextDrop&&!under){
      nextDrop=now+.35+Math.random()*2.18;
      const pan=Math.random()*1.6-.8;
      tick(2790,.027,.061,1.36,.005,pan);
      ring(now+.021,712+Math.random()*460,.24,.011,pan);
+     if(brook>.31){
+       tick(1270,.042*brook,.143,.84,.053,pan);
+       ring(now+.089,437+Math.random()*220,.19,.006*brook,pan);
+     }
    }
    const shelter=1-.56*canopy, high=Math.min(1,env.height/90);
    const shore=outside/(1+(d/15)**2), hearth=env.hearth;
@@ -252,10 +265,13 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    }
    // Lap, then the draw of stones on the ebb. The canopy and open uplands
    // have quieter, widely spaced transients, never a bird glued to the ear.
-   if(now>nextRustle&&!inRoom&&!swim&&!flying){
+   if(now>nextRustle&&!inRoom&&!swim&&!flying&&!cave){
      nextRustle=now+1.24+Math.random()*3.8;
      const side=(Math.random()-.5)*1.75;
-     if(shore>.19){
+     if(skim>.17){
+       const edge=.73*sin(.34-yaw);
+       for(let i=0;i<5;i++)tick(2500+860*Math.random(),.039*skim,.37,.62,.09*i,edge*(i*.48-1));
+     }else if(shore>.19){
        tick(960,.118*shore,1.28,.76,0,pan);tick(2634,.059*shore,.89,1.02,.43,pan);
        if(area===0||area===7)ring(now+.27,208+Math.random()*47,.76,.017*shore,side);
      }else if(canopy>.12){
@@ -294,7 +310,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    const rising=(.12+.092*Math.cos(clock*2.41))/(1+(spring/12)**2);
    river((.061/(1+d/21)+.104*violence+rising)*outside,spring<38?orient(14480,-76,yaw,st):falls<90?fallsPan:pan,now);
    cloth(flying?.058+.024*Math.sin(6*now):0,-.24,now);
-   tone.frequency.setTargetAtTime(under?540:inRoom?7960:15900,now,.09);
+   tone.frequency.setTargetAtTime(under?540:inRoom?7960:cave?5790+chamber*5360:15900,now,.09);
    immersion.gain.setTargetAtTime(sink,now,.1);
    if((st.mode==='ground'||swim||st.mode==='climb')&&st.speed>.65&&now>lastStep){
      const step=swim?.48:Math.min(.67,(1.23+Math.min(5,st.speed)*.335)/(2*st.speed));lastStep=now+step;side*=-1;
@@ -310,6 +326,14 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
      if(surface==='grit'||surface==='sand')tick(1840+Math.random()*690,.075*gain,.214,surface==='sand'?.53:1.57,.074,shoe);
      if(surface==='ice')ring(now+.027,473+side*13,.148,.021*gain,shoe);
      if(surface==='stone')tick(1109,.094*gain,.079,2,.061,shoe);
+     if(cave&&surface==='stone'){
+       // A short reflected slap from the side opposite the foot.
+       tick(730+side*48,.061*gain,.089,1.53,.026+.043*chamber,side*-.57);
+     }
+     if(surface==='sand'){
+       tick(461,.091*gain,.137,.49,.062,shoe);
+       tick(3089,.028*gain*(1+env.drift),.29,.71,.13,-shoe);
+     }
      if(surface==='needles'||surface==='snow'||surface==='grass'){
        for(let i=0;i<3;i++)tick(1200+Math.random()*2000,level*gain*(i===0?.7:.38),.088,1.6,.044+i*.019,shoe);
      }

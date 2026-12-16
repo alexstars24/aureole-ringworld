@@ -74,3 +74,39 @@ Build a broad shaded opening, project the timber frame, hang a dyed length at th
 In front of the water offices fit three stone openings, with the central arch over the actual door. Keep the paving, soffit, real piers and the scale of a person readable from below. Inspect `water-court`, `measure-arch` and `spire-porch`. Read the wedge stones in the arches from the pavement. Inside the street ranges, check the thickness of each stair opening and the strip of light left by the moving shutters.
 
 </details>
+
+## Cut rock, moving sand and the uphill street
+
+![Four design studies, not screenshots](concepts/ground-studies.jpg)
+
+Sunburst, 1536 × 1024, medium, 16 December 2026. **References only.** Upper row: a torn lip over the valley and the lower waterway. Lower row: the dune field and an uphill lane. Use these to judge *what the three-dimensional section must do*, not as backgrounds.
+
+- Compare `gallery-mouth`, `flank` and `exit`: the broken bed should lean across the path with spalls at its foot, not read as stacks of discs in front of a vertical extrusion.
+- Compare `throat`, `vault-bridge`, `bend` and `basin`: reflected light should disclose a fork, not illuminate the entire roof. Follow the remaining dry bed over the lower path.
+- Compare `windcut`, `oasis`, `desert-rib` and `erg-line`: on the ground the sand feathers into gravel. From above one face holds the light while another turns sharply from it. Preserve the silhouette of the distant spurs.
+- The lane is a study of differing sections under one roof line: a low door with a worn landing, a gallery supported from below and a deep opening to a court. Judge from along the street as well as from its centre.
+
+<details>
+<summary>Original prompts</summary>
+
+Append this common photographic brief to each description below.
+
+> A single unretouched documentary location photograph as a physical 3D modelling reference, 30 mm full-frame lens, eye height 1.65 m, wide landscape image. Layer big connected masses, secondary fractures or joints, and very small weathering, not uniform high-frequency texture. Naturalistic restrained colour, high dynamic range with real shadow depth and atmospheric perspective. No people, labels, diagrams, overlays, lettering, logos, montage, game UI or borders.
+
+### The broken lip
+
+> A photographer at walking height in a shallow limestone dry valley in late spring, looking almost directly along the old watercourse towards a cave mouth 23 metres away. Model reference for a REAL, UNBUILT KARST PORTAL where a broken ledge about 10 metres high noses out of a grassy hillside. Compose the cavity off centre, only around a fifth of the frame wide. Its opening is scalene with a staggered tooth of caprock leaning across from the right. Thin glimpses of cold reflected light in the dark passage, walls turn out of sight. Rock units intersect: a few continuous heavy inclined warm grey beds split by one large diagonal fracture, a honey undercut, vertical breaks in irregular groups. One huge angular fallen wedge on its SIDE, edge half buried into the right slope; a muted fan of smaller spalls, chert chips, umber damp gravel and a scoured strip of bare footpath. Tufts of tall dried sedge, low hazel and dark spindly wind bent pines grow on the SKYLINE against a bright sky, ferns only in damp cracks and at the foot. Broken sunlight coming from the left. Compare grass, the torn flanks, the dry gravel floor and their physical seams. No symmetrical gateway, no piled stone, no round white boulders, no sheer quarry wall or manmade arch.
+
+### Beneath the opening
+
+> Deep in a REAL narrow folded limestone cave. A single photograph looking down a low dry sinuous passage which widens to a pool around the bend. The camera is IN shadow right under a low tooth, not in a large chamber. A ledge on the left crosses over the active lower watercourse, splitting the view into two levels. The only light comes from an oblique fissure in the far right ceiling mostly out of view. Cool reflected ripples of dim cyan on wet stone. In the middle distance, sculpted scallops in dark bronze-grey limestone, irregular ochre flowstone curtains with translucent edges, a few slim fluted soda straws glistening right above a very dark jade pool. Gravel bars, hundreds of thin broken platelets, strands of roots where the fissure admits light. Tell old water levels from the ribbed walls. Keep the very nearest rock planes imperfect but readable in the penumbra. No lamp, no magic, no huge crystals, no artificial stairs or bridges.
+
+### The slip face
+
+> A desert that is legible from HALF A MILE AWAY. Slightly elevated lookout from the end of a broken sienna rock spine. Look lengthwise over a large dunefield down to a pale dry salt pan and a distant broken line of sandstone fins. The wind comes from the left: alternating long convex golden flanks sweep up to narrow sinuous SHARP crests; undercut sheltered faces fall away steeply into cool mauve-brown shadow. Their knife ridges divide, thin into horns, rejoin, and die out on a flat gravel interdune floor. Foreground shows broken laminar red ledges, ironstone pebbles, a single bunch of bleached stalks and wind-combed sand. Middle ground shows a river of sand flowing around rust bedrock with a continuous pale packed route glimpsed between two massive striated outcrops. Distant ground is lighter and bluer in dust, not blurred. Low oblique sun rakes laterally across the slip faces. Landscape bends gently upwards far along its length. Make a clear study of the transition, scale and silhouette at three distances. No regular ripples all the same size, no palm oasis, no pyramids.
+
+### Uphill court
+
+> Walking into a working uphill lane of a medieval stone and dark timber town of a river culture. Three very different adjoining homes set back from a rain worn, walkable stone lane. One low limewashed house with a short saddle roof, crooked stone stairs to its broad open timber door; one tall slate gable with a deep jettied weaving gallery on two shaved oak brackets; through an offset arch, a sunlit aproned work court with dye frames. In perspective over their roofs a high crenellated civic keep framed by deeply recessed towers and a stepped ridge silhouette. Each roof meets the next at a different height and angle. Glazing small and deep in stone reveals. Warm afternoon sunshine from one side reaches under roofs; ochre mineral drips under a slate spout, foundations packed with different repair stones; benches with real joints, a shallow wicker creel and one folded length of ochre cloth show what the residents do here. Restrained and inhabitable, every threshold accessible. Grounded material hierarchy stone, pale lime, smoke oak, dull metal. No decorative fantasy shards or random banners, no symmetrical row of houses, no contemporary equipment.
+
+</details>

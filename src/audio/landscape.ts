@@ -1,7 +1,8 @@
 // Listen to the same ground and rooms as the walker. The camera can move
 // outside while the person is still in a doorway, so use the feet for this.
 import { saddleHeight } from '../ring/bridle.ts';
-import { vault as cap, mineral, garden, blueIce, throat } from '../ring/formations.ts';
+import { sandSea, sandstone, windBed } from '../ring/dunes.ts';
+import { vault as cap, mineral, garden, blueIce, stream, returnPool, throat } from '../ring/formations.ts';
 import { seats, offset } from '../ring/country.ts';
 import { homes } from '../ring/homes.ts';
 import { rainShadow, saltPan } from '../ring/rain-shadow.ts';
@@ -12,7 +13,7 @@ import type { Body } from '../game/player.ts';
 
 import type { roomAt } from '../ring/rooms.ts';
 
-export type GroundProbe=(s:number,z:number,h:number)=>{interior?:ReturnType<typeof roomAt>;canopy:number; bank?:number; ground:number; paved:boolean};
+export type GroundProbe=(s:number,z:number,h:number)=>{interior?:ReturnType<typeof roomAt>;canopy:number; bank?:number; ground:number; paved:boolean; soffit?:number};
 export function acoustics(st:Pick<Body,'s'|'z'|'h'|'mode'|'groundS'|'groundZ'>,area:number,probe?:GroundProbe){
   const {s,z}=st,h=st.h-(st.mode==='ride'?saddleHeight:0), t=seats[area], cottage=homes[area], land=probe?.(s,z,h),interior=land?.interior;
   const inHouse=(x:number,d:number)=>Math.abs(offset(s-x))<4.88&&Math.abs(z-d)<3.91&&h>t.h-.2&&h<t.h+3.4;
@@ -22,17 +23,26 @@ export function acoustics(st:Pick<Body,'s'|'z'|'h'|'mode'|'groundS'|'groundZ'>,a
   const gallery=Math.abs(s-16361)<6&&Math.abs(z)<69&&h>=149&&h<166;
   const pier=Math.abs(s-1500)<13&&z> -477&&z< -410&&Math.abs(h-4.1)<.48;
   const x=s-cap.s,y=z-cap.z;
-  const cave=Math.abs(x)<176&&Math.abs(y)<64&&h<34&&throat(x,y)>0;
+  const nearCave=Math.abs(x)<205&&Math.abs(y)<86;
+  const ceiling=land?.soffit??(nearCave&&throat(x,y)>0&&h<31?34:Infinity);
+  const cave=nearCave&&ceiling>h&&ceiling<54;
+  const headroom=cave?Math.max(0,ceiling-h):0;
+  const river=nearCave?cap.z+stream(x):Infinity,pool=nearCave?cap.z+returnPool(x):Infinity;
+  const channel=Math.abs(river-z)<=Math.abs(pool-z)?river:pool;
+  const torrent=nearCave&&h<29?ss(206,169,Math.abs(x))/(1+((channel-z)/12)**2+((h-10)/8)**2):0;
+  const arid=rainShadow(s,z);
+  const drift=arid>.5?sandSea(s,z)*ss(2,11,windBed(s,z)):0;
+  const grit=arid>.5&&sandstone(s,z)>3.7;
   const stairs=st.h>53&&s>garden.s-300&&s<garden.s-76&&Math.abs(z-garden.z)<2.53;
   const boards=stairs||pier||Math.abs(s-4500)<3&&Math.abs(z)<53&&h>21||Math.abs(s-22500)<24&&Math.abs(z+111)<52&&h>2;
   const road=Math.abs(roadAt(s)-z)<2.45, steps=Math.abs(s-1500)<4&&z< -481&&z> -548;
   const canopy=land?.canopy??0, ground=land?.ground??h, height=Math.max(0,h-ground);
-  const rock=cave||mineral(s,z)>.35||land?.paved||road||steps||vault||gallery||Math.hypot(st.groundS,st.groundZ)>.53;
+  const rock=cave||mineral(s,z)>.35||land?.paved||road||steps||vault||gallery||arid<.42&&Math.hypot(st.groundS,st.groundZ)>.53;
   const rug=interior?.rug??(room&&Math.abs(s-(domestic?cottage.s:t.s))<.65);
-  const soft=(land?.bank??Infinity)<2.6?'mud':(land?.bank??Infinity)<6?'sand':cinder(s,z)>.4||quarry(s,z)>.45||saltPan(s,z)>.5?'grit':
-    rainShadow(s,z)>.56?'sand':canopy>.17?'needles':'grass';
+  const soft=(land?.bank??Infinity)<2.6?'mud':(land?.bank??Infinity)<6?'sand':grit||cinder(s,z)>.4||quarry(s,z)>.45||saltPan(s,z)>.5?'grit':
+    arid>.56?'sand':canopy>.17?'needles':'grass';
   const surface=st.mode==='swim'?'water':rug?'wool':room||boards?'wood':blueIce(s,z)>.64?'ice':rock?'stone':ground>420?'snow':soft;
-  return {domestic,hearth,room,vault,cave,gallery,surface,canopy:canopy*(1-ss(8,63,height)),height} as const;
+  return {domestic,hearth,room,vault,cave,gallery,surface,headroom,torrent,channel,drift,canopy:canopy*(1-ss(8,63,height)),height} as const;
 }
 
 // Small modal sounds: wood flexing, metal cooling and the two cast bells.

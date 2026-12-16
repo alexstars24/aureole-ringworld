@@ -19,7 +19,12 @@ const logs = [];
 p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') logs.push(m.type() + ': ' + m.text().slice(0, 800)); });
 p.on('pageerror', e => logs.push('PAGEERROR ' + e.message));
 await p.goto(url.href);
-await p.waitForFunction('window.__dbg && (window.__dbg.ready === undefined || window.__dbg.ready)', null, { timeout: 60000 });
+await p.waitForFunction(()=>window.__dbg?.ready || document.querySelector('#sub')?.textContent?.startsWith('Unable to start'), null, { timeout: 60000 });
+if (!await p.evaluate(()=>window.__dbg?.ready)) {
+  console.error(...logs);
+  await b.close();
+  throw Error('The disk build could not start.');
+}
 if (!args.ui) await p.addStyleTag({ content: '#title,#keys,#hud,#markers,#help,#codex,.ui{display:none!important}' });
 const files = [];
 for (const v of VANTAGES) {

@@ -18,8 +18,8 @@ import { mulberry } from '../ring/noise.ts';
 const chalk=[.61,.55,.43], base=[.27,.245,.21], trim=[.75,.655,.48], slate=[.052,.096,.135], jade=[.06,.235,.211], oak=[.21,.103,.05], gold=[.76,.434,.096],
  ink=[.025,.033,.042], silk=[.48,.048,.027], moss=[.20,.236,.158],blue=[.05,.127,.20];
 const stone=WALL+8;
-export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place[],body:Masonry) {
- upperGround(B,body,floor);
+export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place[],body:Masonry,surface=floor) {
+ upperGround(B,body,surface);
  buildQuarters(B,body,floor);
  fieldEdges(B,body,floor);
  const rand=mulberry(633);
