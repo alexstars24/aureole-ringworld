@@ -2,6 +2,7 @@
 // replacements for the bed underfoot, not props or surface paint. H and W
 // also feed the far shore, foot collision, vegetation, swimmers and the atlas.
 import { windBed, sandstone } from '../../src/ring/dunes.ts';
+import { divideLine, tarns } from '../../src/ring/formations.ts';
 import { sculptBasins } from './basins.ts';
 import { cleft, split, springBank, reedBank } from '../../src/ring/habitats.ts';
 import { valley } from '../../src/ring/country.ts';
@@ -11,7 +12,7 @@ import { fbm,ss } from '../../src/ring/noise.ts';
 const mix=(a:number,b:number,f:number)=>a+(b-a)*f;
 export function landforms(H:Float32Array,W:Float32Array){
   function patch(x:number,y:number,a:number,b:number,level:number|((u:number,v:number)=>number),
-    shape:(u:number,v:number,n:number,g:number)=>number,rounded=false){
+    shape:(u:number,v:number,n:number,g:number,base:number)=>number,rounded=false){
     for(let j=Math.max(0,Math.floor((y+HW-b)/DX));j<Math.min(NZ,(y+HW+b)/DX);j++)
       for(let i=Math.floor((x-a)/DX);i<(x+a)/DX;i++){
         const s=(i+.5)*DX,z=(j+.5)*DX-HW,k=j*NX+i;
@@ -23,7 +24,7 @@ export function landforms(H:Float32Array,W:Float32Array){
         const f=ss(0,21,margin)*(1-ss(rounded?.61:.71,1,edge+n*(rounded?.057:.123)));
         const datum=typeof level==='number'?level:level(u,v);
         if(!f||W[k]>-100&&datum===-100)continue;
-        const h=shape(u,v,n,g);
+        const h=shape(u,v,n,g,H[k]);
         H[k]=mix(H[k],h,f);
         // Only fully enclosed bowls may have their own water table.
         if(datum===0||f===1||W[k]>-100)W[k]=H[k]<datum-.03?datum:-100;
@@ -101,16 +102,18 @@ export function landforms(H:Float32Array,W:Float32Array){
   // The old head of a hanging glacier. A tongue of moraine divides
   // two deep blue pools. Cross its neck to reach the snow saddle; a
   // second, higher walk follows the stepped lip of the entire cirque.
-  patch(10156,-894,676,301,439,(u,v,n,g)=>{
-    const x=u*.43,y=v-21*Math.sin(u/93)+u*.058;
-    const r=Math.hypot(x,y)+13*n+3*g;
+  patch(tarns.s,tarns.z,557,268,(_,v)=>v<140?439:-100,(u,v,n,g)=>{
+    const x=u*.437+v*.153,y=v-21*Math.sin(u/93)+u*.063;
+    const r=Math.hypot(x,y)+17*n+9*g+5*Math.sin(4*Math.atan2(y,x)+.017*u);
     const saddle=ss(138,36,Math.abs(u+104+v*.53))*ss(25,116,v);
-    const sill=ss(113,167,r)*(1-.88*saddle);
-    const rim=ss(154,229,r+16*n)*(1-saddle);
-    const moraine=ss(47,6,Math.abs(u-28+v*.83+19*Math.sin(v/31)+9*n));
-    const scrape=ss(118,63,r)*(1-ss(0,.67,moraine));
-    return 443+4.7*n+g*1.7-scrape*(28+7*n)+sill*(19+13*n)+
-      rim*(24+29*n+6*g)+moraine*(3.9+n)+.02*Math.abs(u);
+    const sill=ss(113,162,r)*(1-.86*saddle);
+    const back=ss(2,-152,y+21*g);
+    const spur=ss(141,229,r+26*n)*(1-saddle);
+    const moraine=ss(53,7,Math.abs(u-divideLine(v)+10*n+6*g));
+    const scrape=ss(117,58,r)*(1-ss(0,.71,moraine));
+    const lapse=ss(145,286,v+11*n+6*g);
+    return 442.8+4.1*n+g*2.7-scrape*(28+7*n)+sill*(8+13*n+7*g)+
+      spur*(back*(55+46*n+26*g)-9+27*n+13*g)+moraine*(3.12+n)+.012*Math.abs(u)-lapse*(108+68*n);
   },true);
   // A seep in a deflation hollow between the long dunes. Its fresh
   // water and stand of trees share one irregular groundwater contour.

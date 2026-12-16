@@ -41,9 +41,18 @@ export function glacierGrain(q:Surface,slope:any,catchment:any){
   const glaze=mix(vec3(.194,.451,.552),vec3(.025,.155,.239),dark);
   const snow=smoothstep(-.38,.18,q.n1.mul(.58).add(q.n2.mul(.39)).add(cut.b.mul(.26))
     .add(ribbons.mul(2)).add(.17).sub(dark.mul(1.27)));
-  const cold=mix(glaze,vec3(.559,.672,.771),snow).mul(ribbons.add(1));
-  const gravel=smoothstep(53,83,seam.abs()).mul(smoothstep(.09,.67,cut.g.add(q.n2.mul(.52))));
-  return mix(cold,vec3(.164,.193,.198),gravel.mul(.76));
+  // Air trapped in a flow line gives it a pale lip. The same line can
+  // disappear below snow and come back out again on the steep side.
+  const fracture=grain(q,vec2(.963,.269),.0092,.041,vec2(cut.b.mul(.093),cut.g.mul(.054)),.43);
+  const band=seam.mul(.104).add(fracture.a.mul(.49)).add(fracture.r.mul(.31)).add(q.h.mul(.058));
+  const bed=grain(q,vec2(.933,.36),.031,.142,vec2(q.n1.mul(.147),band.mul(.16)),.34);
+  const exposed=snow.mul(-.81).add(1).mul(smoothstep(.68,.13,q.pixel));
+  const crack=bed.r.add(bed.b.mul(.62)).add(fracture.b.mul(.46)).add(cut.r.mul(.44));
+  const thread=smoothstep(.12,.011,crack.abs()).mul(smoothstep(.87,.16,bed.g));
+  const change=thread.mul(.37).sub(smoothstep(.34,.088,crack.abs()).mul(.18)).add(bed.a.mul(.113));
+  const cold=mix(glaze,vec3(.559,.672,.771),snow).mul(ribbons.add(change.mul(exposed)).add(1));
+  const moraine=smoothstep(54,92,seam.abs()).mul(smoothstep(.05,.68,cut.g.add(q.n2.mul(.61)).add(fracture.r.mul(.47))));
+  return mix(cold,vec3(.117,.152,.158).mul(fracture.g.mul(.46).add(1)),moraine.mul(.85));
 }
 
 export function windGrass(q:Surface,wet:any){
@@ -70,9 +79,11 @@ export function cliffLayers(q:Surface,steep:any,raw:any){
   // Avoid repeating a side projection on a whole mountain. The courses
   // run across slides and turn with the exposed beds.
   const joint=q.h.add(q.n1.mul(5.7)).add(q.n2.mul(.81)).sub(q.p.y.mul(.116)).add(q.p.x.mul(.071));
-  const ledge=sin(joint.mul(.57)).mul(.078).add(sin(joint.mul(.23)).mul(.091));
-  const facing=abs(sin(joint.mul(1.31).add(q.n1.mul(2.5))));
-  const contact=smoothstep(.178,.036,facing).mul(smoothstep(1.84,.36,q.pixel)).mul(.167);
+  const drag=sin(joint.mul(.057).add(q.n1.mul(3.1))).mul(.53).add(q.n2.mul(.38));
+  const tilt=joint.add(drag.mul(6.3));
+  const ledge=sin(tilt.mul(.37)).mul(.055).add(sin(tilt.mul(.231)).mul(.074));
+  const facing=abs(sin(tilt.mul(.934).add(q.n1.mul(2.5))));
+  const contact=smoothstep(.178,.036,facing).mul(smoothstep(1.84,.36,q.pixel)).mul(.129);
   return raw.mul(ledge.sub(contact).mul(steep).add(1));
 }
 

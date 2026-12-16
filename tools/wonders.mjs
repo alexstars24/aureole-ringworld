@@ -4,7 +4,7 @@ import {chromium} from 'playwright-core';
 import {pathToFileURL} from 'node:url';
 import {mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {gallery,stream,crossings,balcony,hollow,returnPool,garden,vault,keels,ice,orchard,springs,flowLine} from '../src/ring/formations.ts';
+import {gallery,stream,crossings,balcony,hollow,returnPool,garden,vault,keels,ice,orchard,springs,flowLine,tarns,divideLine,snowPass} from '../src/ring/formations.ts';
 const out=process.argv[2]||'captures/wonders';mkdirSync(out,{recursive:true});
 const b=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist']});
 const p=await b.newPage({viewport:{width:1152,height:704}}),issues=[];
@@ -26,6 +26,13 @@ const crosscuts=crossings.map(({line:joint,start:a,end:b},k)=>{
 const ridges=transverse(keels,z=>-.46*z-53*Math.sin(z/82),-221,440);
 const levee=transverse(orchard,z=>-133-z*.43,-160,320);
 const firn=route(ice,x=>flowLine(x)+71,-224,448);
+// One continuous crossing from the neck of the paired lakes past the
+// old spillway to the last crack. No reset at either change of section.
+const neck=transverse(tarns,divideLine,-120,244).reverse();
+const [passS,passZ]=neck[neck.length-1];
+const rise=route({s:0,z:0},s=>s>=10400?snowPass(s):
+  passZ+(snowPass(10400)-passZ)*(s-passS)/(10400-passS),Math.ceil(passS/2)*2,ice.s-224-Math.ceil(passS/2)*2);
+firn.unshift(...neck,...rise.slice(0,-1));
 const sinter=route(springs,x=>63-.26*x,-155,308);
 try{
   await p.goto(pathToFileURL(process.argv[3]||'Ringworld.html').href);

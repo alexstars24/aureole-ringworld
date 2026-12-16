@@ -4,6 +4,7 @@ import { ss } from './noise.ts';
 
 export const vault={s:3010,z:-793};
 export const garden={s:5760,z:792};
+export const tarns={s:10156,z:-894};
 export const ice={s:11022,z:-934};
 export const keels={s:13414,z:839};
 export const springs={s:15826,z:759};
@@ -63,7 +64,13 @@ export function passage(x:number,z:number){
 
 // An outcrop of ice over the cold trunk. Keep a continuous strip of firn
 // along one side of the fractures so there is a return route on foot.
+export const divideLine=(v:number)=>28-v*.83-19*Math.sin(v/31);
+export const snowPass=(s:number)=>{
+  const t=(s-10400)/398;
+  return -987+69*t-26*Math.sin(Math.PI*t)+13*Math.sin(2*Math.PI*t);
+};
 export const flowLine=(x:number)=>x*.26+13*Math.sin(x/66);
+export const iceLevel=(x:number,d:number)=>457-.289*x-.145*d+11*Math.sin((x-15)/103);
 export function blueIce(s:number,z:number){
   const x=s-ice.s,v=z-ice.z;
   if(Math.abs(x)>363||Math.abs(v)>223)return 0;

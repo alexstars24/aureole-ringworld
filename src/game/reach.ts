@@ -125,8 +125,14 @@ export function withinReach(st:Body,look:{pitch:number;yaw:number},scene:RingSce
     consider({label:'Tap stem',s:x,z:y},x+(s-x)*r/d,y+(z-y)*r/d,scene.groundAt(x,y)+Math.min(size*.35,1.26),2.16);
   }
   for(const herd of scene.fauna.herds.values())for(const b of herd.beasts){
-    if(b.calm>2||b.walk===2||Math.abs(b.s-s)>3||Math.abs(b.z-z)>3)continue;
-    consider({label:'Stroke coat',animal:b},b.s,b.z,scene.groundAt(b.s,b.z)+1.28*b.size,2.18);
+    if(b.calm>2||b.walk===2||Math.abs(b.z-z)>3)continue;
+    const ds=offset(s-b.s);
+    if(Math.abs(ds)>3)continue;
+    // Reach the nearer shoulder, not the centre of the barrel. These
+    // are the same two contact centres as the moving body in app.ts.
+    const x=Math.cos(b.hd),y=Math.sin(b.hd),k=.52*b.size;
+    const along=Math.max(-k,Math.min(k,ds*x+(z-b.z)*y));
+    consider({label:'Stroke coat',animal:b},s-ds+along*x,b.z+along*y,scene.groundAt(b.s,b.z)+1.28*b.size,2.18);
   }
   for(const well of scene.wells)if(!well.busy&&Math.abs(s-well.s)<3)
     consider({label:'Draw water',well},well.s,well.z,well.h+1.42,2.85);

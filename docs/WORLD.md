@@ -92,7 +92,7 @@ In **The Folds** an entire flock can vanish from sight in the trough immediately
 
 Flocks are divided by the reach of a day's return to water. The common right is measured in nights under cover, not in acres. The old hospice continued to take in wet wool even after carts returned to the bridge. A coarse, smoke-dark length of cloth can be evidence of a hard winter: good fleece was then used for repairs rather than sold.
 
-There is snow below the crest where by rights it ought to melt first. A powered cold trunk of the old works draws heat out of the collecting beds on the backslope. Fine spray and drift accumulate against it. Compressed ice creeps away, cracking across the fall line at **The Blue Stair**. The herds take the firmer shoulder past the ends of the cracks. A patch of thaw is a better warning of trouble with the works than a warm noon.
+There is snow below the crest where by rights it ought to melt first. A powered cold trunk of the old works draws heat out of the collecting beds on the backslope. Fine spray and drift accumulate against it. Compressed ice creeps away, cracking across the fall line at **The Blue Stair**. The older ice flowed the other way, toward the paired lakes. Where it spilled over, a dry pass now rises from the narrow ground between the pools. The herds take the firmer shoulder past the ends of the cracks. A patch of thaw is a better warning of trouble with the works than a warm noon.
 
 ### Crown Gorge · Crownbridge
 

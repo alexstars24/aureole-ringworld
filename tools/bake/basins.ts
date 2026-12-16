@@ -1,12 +1,12 @@
 // The north limestone gallery has an upper surface as well: see strata.ts.
 // All low routes, melt fissures, pond depths and the causeways are in the
 // ordinary terrain field. A skiff, foot and camera see the same shoreline.
-import { vault, garden, ice, keels, springs, orchard, vents, dryBed, balconyRise,
-  passage, crossings, throat, flowLine, blueIce, bankRow } from '../../src/ring/formations.ts';
+import { vault, garden, ice, snowPass, keels, springs, orchard, vents, dryBed, balconyRise,
+  passage, crossings, throat, flowLine, iceLevel, blueIce, bankRow } from '../../src/ring/formations.ts';
 import { ss } from '../../src/ring/noise.ts';
 
 type Patch=(x:number,y:number,a:number,b:number,level:number|((x:number,z:number)=>number),
-  shape:(x:number,z:number,n:number,g:number)=>number,round?:boolean)=>void;
+  shape:(x:number,z:number,n:number,g:number,base:number)=>number,round?:boolean)=>void;
 const blend=(a:number,b:number,t:number)=>a+(b-a)*t;
 export function sculptBasins(patch:Patch){
   // Keep the floor and headroom independent. The shelf crosses the path
@@ -56,15 +56,19 @@ export function sculptBasins(patch:Patch){
   // Their staggered heads make it possible to descend on either side.
   patch(ice.s,ice.z,513,260,-100,(x,z,n,g)=>{
     const d=z-flowLine(x),r=blueIce(x+ice.s,z+ice.z);
-    const trunk=457-.289*x-.145*d+11*Math.sin((x-15)/103);
-    const walls=ss(86,183,Math.abs(d))*ss(491,218,Math.abs(x));
-    const frame=trunk+walls*(d<0?88:-99)+13*n+3*g;
+    const trunk=iceLevel(x,d);
+    const outer=ss(57,174,Math.abs(d)+17*n+7*g)*ss(521,219,Math.abs(x));
+    const side=ss(15,64,Math.abs(d)+4*g);
+    const frame=trunk+outer*(d<0?76:-63)+19*n+7*g+
+      side*(9+3.6*Math.sin(x/28+d*.17)+5*g)+7*ss(61,100,d)*ss(171,108,d);
     let scission=0,rim=0;
     for(const [i,a] of [-203,-152,-64,7,71,115,189,237].entries()){
-      const b=x-a+(.0036+.0011*Math.sin(i))*d*d+9*Math.sin(d/21+i)+11*g+9*n+d*.18*Math.cos(i*2);
-      const stop=ss(60+19*Math.sin(i),14,Math.abs(d+(i%3-1)*38));
-      scission=Math.max(scission,ss(10,2,Math.abs(b))*stop*(12+i%3*3));
-      rim=Math.max(rim,ss(22,7,Math.abs(b))*stop*4);
+      const b=x-a+(.0036+.0011*Math.sin(i))*d*d+9*Math.sin(d/21+i)+14*g+11*n+d*.23*Math.cos(i*2);
+      const stop=ss(64+19*Math.sin(i),14,Math.abs(d+(i%3-1)*38));
+      const fork=Math.abs(b+.61*d+18*Math.sin(i))+.19*Math.abs(d-19);
+      const seam=Math.min(Math.abs(b),fork);
+      scission=Math.max(scission,ss(10,2,seam)*stop*(12+i%3*3));
+      rim=Math.max(rim,ss(22,7,seam)*stop*(4.22+g*3.1));
     }
     const flank=ss(55,96,Math.abs(d));
     const lane=trunk+3.7*n+1.49*g+flank*(7+4*n+1.2*g);
@@ -72,6 +76,19 @@ export function sculptBasins(patch:Patch){
     // shoulder gives a less steep return than climbing the fracture lips.
     const drift=ss(27,11,Math.abs(d-72-4*Math.sin(x/39)))*ss(309,232,Math.abs(x));
     return blend(blend(frame,lane+rim-scission,r),trunk+3.12+1.58*n+.62*g,drift);
+  },true);
+  // An earlier pass of the ice spilled back to the tarns. Meet the
+  // same shoulder as the dry crossing, rather than a second cliff
+  // where the clipped edges of two independent basins overlap.
+  patch(10612,-966,276,158,-100,(x,z,n,g,base)=>{
+    const s=x+10612,d=z-966-snowPass(s);
+    const r=Math.abs(d+6*g+9*n);
+    const reach=ss(-239,-169,x)*ss(238,152,x);
+    const ice=ss(10661,10799,s);
+    const grade=446+68*ss(10410,10725,s)-11*ss(10727,10820,s);
+    const rise=ss(13,63,r)*reach;
+    const pass=grade+.077*d+4.2*n+1.9*g+rise*(11+12*n+8*g);
+    return blend(base,pass,ss(93-39*ice,11,r)*reach);
   },true);
   // Abrasion in one prevailing wind. The blunt prow, table, ledges and
   // attenuated tail of each yardang cut across the earlier dune pattern.

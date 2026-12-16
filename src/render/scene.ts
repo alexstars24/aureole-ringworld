@@ -548,17 +548,30 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const dq = vec4(dFdx(pN), dFdy(pN));
     const spacing=max(length(dq.xy),length(dq.zw));
     const surface={p:pN,h,dq,noise:noiseTex,n1,n2,pixel};
-    // Shear the cliff photographs in elevation, including their gradient
-    // field, so a tall cut does not have a visible rectangular repeat.
+    // Cross the major faults with two oblique planes. Neither has a
+    // discontinuity when the dominant component of a normal changes.
+    // Use the true footprint of the warped bed before randomising its phase.
     const drift=vec2(n1.mul(3.3).add(n2.mul(.89)).add(h.mul(.115)),n1.mul(1.83).add(n2.mul(.47)));
-    const qZH = vec2(z, h).add(drift), qSH = vec2(s, h).add(drift);
-    const dZH = vec4(dFdx(qZH), dFdy(qZH)), dSH = vec4(dFdx(qSH), dFdy(qSH));
+    const qZH=vec2(z,h).add(drift), qSH=vec2(s,h).add(drift);
+    const gradients=(q:typeof qZH)=>vec4(dFdx(q),dFdy(q));
+    const dZH=gradients(qZH),dSH=gradients(qSH);
+    const joint=h.add(s.mul(.065)).sub(z.mul(.112)).add(n1.mul(5.1)).add(n2.mul(1.72));
+    const strike=vec2(s.mul(.824).add(z.mul(.567)).add(h.mul(.241)).add(n1.mul(11)),joint);
+    const shear=vec2(z.mul(.824).sub(s.mul(.567)).add(n2.mul(6.23)),joint.add(h.mul(.31)));
+    const dStrike=gradients(strike),dShear=gradients(shear);
     const rot = (q: any) => vec2(q.x.mul(0.8).sub(q.y.mul(0.6)), q.x.mul(0.6).add(q.y.mul(0.8)));
     const scatter=soilSamples(pN);
+    const fracture=soilSamples(strike.mul(.068)),fault=soilSamples(shear.mul(.031));
+    const rake=soilSamples(qSH.mul(.492)),across=soilSamples(qZH.mul(.492));
     const smp = (t: any, k: number, q: any, d: any, scale: number) => {
       const at=(xy:any)=>texture(t,xy).depth(int(k)).grad(d.xy.div(scale),d.zw.div(scale));
       const uv=q.div(scale);
-      return q===pN&&scale<=8?scatter(at,uv):at(uv);
+      if(q===pN&&scale<=8)return scatter(at,uv);
+      if(q===strike)return fracture(at,uv);
+      if(q===shear)return fault(at,uv);
+      if(q===qSH)return rake(at,uv);
+      if(q===qZH)return across(at,uv);
+      return at(uv);
     };
     const farFade = smoothstep(1.12,.24,pixel);
     const detail = (c: any, amount: number) => mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.35).sub(1).mul(farFade.mul(amount)).add(1);
@@ -576,8 +589,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // Wind strips the exposed brows. Snow persists in the grooves below
     // them and on the side facing away from the off-axis solar aperture.
     const catchment=pk.b.sub(.5).mul(-1.45).add(gz.div(slope.max(1)).mul(.25));
-    const snowLine=float(425).add(smoothstep(.48,.95,arid).mul(320)).sub(cold.mul(122)).add(n1.mul(55)).add(n2.mul(26)).sub(catchment.mul(74));
-    const snowW=smoothstep(snowLine,snowLine.add(87),h).mul(float(1).sub(smoothstep(.49,1.68,slope.sub(catchment).add(n2.mul(.41)))));
+    const highCold=smoothstep(.19,.32,cold).mul(smoothstep(-433,-761,z));
+    const snowLine=float(425).add(smoothstep(.48,.95,arid).mul(320)).sub(cold.mul(122))
+      .add(n1.mul(46)).add(n2.mul(21)).sub(catchment.mul(62)).sub(highCold.mul(30));
+    const snowW=smoothstep(snowLine,snowLine.add(76),h).mul(float(1).sub(smoothstep(.48,1.53,slope.sub(catchment).add(n2.mul(.38)))));
     const SH = shoreAt(s, z, h, slope, wet, rg.a);
     const shoreW = SH.beach;
     const chalk=chalkAt(s,h.add(n2.mul(4)));
@@ -602,7 +617,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const ripple=lee.mul(slip.mul(-.76).add(1)).mul(float(1).sub(brine)).mul(float(1).sub(smoothstep(5,21,dist))).mul(n1.mul(.46).add(.77));
     const nMacro = normalize(vec3(gx.negate(), 1, gz.negate()));
     const sideW = smoothstep(0.19, 0.63, float(1).sub(abs(nMacro.y)));
-    const useZH = abs(nMacro.x).greaterThan(abs(nMacro.z));
+    const useZH=smoothstep(-.25,.25,abs(nMacro.x).sub(abs(nMacro.z)));
+    const wallTexture=(tap:typeof col1,k:number,scale:number)=>mix(tap(k,qSH,dSH,scale),tap(k,qZH,dZH,scale),useZH);
     // colour bands of the strata, a few metres to tens of metres thick (the photograph carries the fine bedding)
     const band = sin(h.mul(0.21).add(n1.mul(1.5))).mul(0.09).add(sin(h.mul(0.57).add(n2.mul(1.2))).mul(0.05)).add(1);
     const ON = 0.01;
@@ -653,7 +669,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const middle=smoothstep(.054,.26,pixel).mul(smoothstep(6.4,1.62,pixel)).mul(max(rockW,dryW).oneMinus());
       If(middle.greaterThan(ON),()=>{
         const pasture=rot(pN).add(vec2(n1.mul(16),n2.mul(3.6).add(n1.mul(8))));
-        const field=col1(L.grass,pasture,vec4(rot(dq.xy),rot(dq.zw)),47);
+        const field=soilSamples(pN.mul(.046))((shift:any)=>col1(L.grass,pasture.add(shift.mul(47)),vec4(rot(dq.xy),rot(dq.zw)),47),vec2(0));
         const mat=windGrass(surface,wet).mul(dot(field,vec3(.31,.54,.15)).sub(1).mul(.51).add(1));
         alb.mulAssign(mix(vec3(1),mat,middle));
       });
@@ -692,28 +708,25 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       If(woodW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.055, 0.05, 0.028).mul(detail(col1(L.forest, pN, dq, 3.0), 1.2)), woodW)); });
       If(gravelW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.24, 0.14, 0.09).mul(detail(col1(L.gravel, pN, dq, 2.5), 1.2)), gravelW)); });
       If(rockW.greaterThan(ON), () => {
-        // top projection blended with the dominant side projection (two samples, not three)
-        const side = select(useZH, col1(L.rock, qZH, dZH, 8.0), col1(L.rock, qSH, dSH, 8.0)).toVar();
-        // canyon walls: bedded sandstone, its layers level along the cliff
-        If(terr.greaterThan(ON), () => {
-          // two scales of the bedding (layers stay level), traded by noise, so it never repeats in rows
-          const sq = (q: any, d: any) => mix(col1(L.strata, q, d, 11.0), col1(L.strata, vec2(q.x.mul(0.43).add(0.37), q.y.mul(0.61).add(0.11)), d.mul(vec4(0.43, 0.61, 0.43, 0.61)), 11.0), smoothstep(-0.3, 0.3, n2.add(n3.mul(0.5))));
-          side.assign(mix(side, select(useZH, sq(qZH, dZH), sq(qSH, dSH)), terr));
+        // Retire the small rock photograph as soon as it no longer
+        // survives filtering. Sides turn around corners without a seam.
+        const raw=vec3(1).toVar();
+        If(groundFade.greaterThan(ON),()=>{
+          If(sideW.lessThan(.99),()=>{raw.assign(col1(L.rock,pN,dq,8));});
+          If(sideW.greaterThan(ON),()=>{
+            const side=wallTexture(col1,L.rock,8).toVar();
+            If(terr.greaterThan(ON),()=>{side.assign(mix(side,wallTexture(col1,L.strata,11),terr));});
+            raw.assign(mix(raw,side,sideW));
+          });
         });
-        const raw = mix(col1(L.rock, pN, dq, 8.0), side, sideW);
-        // A second, larger set of fractures crosses the fine joints in the
-        // stone. The projection is continuous in elevation, including on the
-        // near-vertical faces under the inhabited bridge.
-        const cliff=select(useZH,qZH,qSH), grad=select(useZH,dZH,dSH);
-        const bedUV=cliff.add(vec2(n1.mul(18).add(h.mul(.21)),n2.mul(2.4).add(n1.mul(8))));
-        const beds=col1(L.strata,bedUV,grad,35);
-        const faults=col1(L.rock,rot(bedUV),vec4(rot(grad.xy),rot(grad.zw)),83);
+        const beds=col1(L.strata,strike,dStrike,37);
+        const faults=col1(L.rock,shear,dShear,87);
         const value=(p:any)=>dot(p,vec3(.32,.52,.16)).sub(1);
         const crags=smoothstep(.4,1.35,slope).mul(float(1).sub(smoothstep(1200,3800,dist)));
-        const seam=value(beds).mul(.81).add(value(faults).mul(.85)).clamp(-.75,.82);
+        const seam=value(beds).mul(.74).add(value(faults).mul(.91)).clamp(-.68,.76);
         const face=seam.mul(crags).add(n1.mul(.126)).add(n2.mul(.081)).add(1).max(.27);
         const oxide=smoothstep(-.7,.8,n1.mul(.63).add(n2.mul(.32)).add(terr).add(seam.mul(.36)));
-        const pale=mix(vec3(.092,.107,.12),vec3(.228,.191,.141),oxide);
+        const pale=mix(vec3(.087,.098,.11),vec3(.206,.173,.133),oxide);
         const mineral=mix(pale,vec3(.41,.139,.058).mul(band),arid.sub(.3).mul(1.4).clamp(0,1));
         const scree=detailG(raw,1.12).max(vec3(.14));
         alb.assign(mix(alb,cliffLayers(surface,crags,mineral.mul(scree).mul(face)),rockW));
@@ -755,7 +768,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         const course=sin(bed).mul(.16).add(sin(bed.mul(.37)).mul(.18)).add(.93);
         const oxide=mix(vec3(.418,.179,.092),vec3(.246,.068,.044),vein).mul(mix(1,course,spur));
         const grit=detailG(col1(L.gravel,pN,dq,2.19),.78);
-        const ledge=detail(col1(L.rock,select(useZH,qZH,qSH),select(useZH,dZH,dSH),6.8),.98);
+        const ledge=detail(wallTexture(col1,L.rock,6.8),.98);
         const dryRock=oxide.mul(mix(grit,ledge,spur.mul(smoothstep(.08,.42,slope))));
         alb.assign(mix(alb,dryRock,substrate.z.mul(rockW.mul(.29).add(.61))));
       });
@@ -829,7 +842,18 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         alb.assign(mix(alb,paving.mul(stone).mul(shade),wear));
       });
       If(grit.greaterThan(ON),()=>{alb.assign(alb.mul(detailG(col1(L.gravel,chips,chipD,.97),.62).sub(1).mul(grit).add(1)));});
-      If(snowW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(.545,.644,.755).mul(detail(col1(L.snow,pN,dq,5),.8)).mul(n2.mul(.126).add(1)), snowW)); });
+      // Scree shows through where the snow breaks up. Avoid the yellow
+      // pasture that used to reach right to the edge of the glacial ice.
+      const moraine=highCold.mul(smoothstep(331,413,h)).mul(rockW.oneMinus());
+      If(moraine.greaterThan(ON),()=>{
+        const shale=detailG(col1(L.gravel,pN,dq,2.56),1.17);
+        alb.assign(mix(alb,vec3(.132,.126,.115).mul(shale).mul(n2.mul(.34).add(1)),moraine));
+      });
+      If(snowW.greaterThan(ON), () => {
+        const firn=detail(col1(L.snow,pN,dq,5),.87);
+        const rime=mix(vec3(.303,.47,.564),vec3(.562,.642,.707),smoothstep(-.41,.26,catchment.add(n2.mul(.43)).add(slope.mul(-.37)).add(.26)));
+        alb.assign(mix(alb,rime.mul(firn).mul(n2.mul(.143).add(1)),snowW));
+      });
       If(marble.greaterThan(ON),()=>{
         // A bed of green-grey calcite, dark seams below the drip line.
         const chalk=detailG(col1(L.rock,pN,dq,5.17),1.03);
@@ -838,7 +862,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         const band=sin(h.mul(3.8).add(n2.mul(9))).mul(.092).add(.92);
         const karst=mix(vec3(.147,.162,.138),vec3(.461,.424,.323),smoothstep(.02,.74,slope.add(n2.mul(.31))));
         const bed=mix(karst.mul(band),vec3(.178,.197,.071),top.mul(.74));
-        const fault=col1(L.strata,select(useZH,qZH,qSH),select(useZH,dZH,dSH),10.7);
+        const fault=wallTexture(col1,L.strata,10.7);
         const vein=mix(chalk,detail(fault,1.08),smoothstep(.28,.81,slope));
         const drip=sin(h.mul(1.43).add(n2.mul(6))).mul(.15).add(.93);
         const shadow=smoothstep(.17,.56,pk.b).mul(.43).add(.51);
@@ -893,9 +917,14 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         If(substrate.x.greaterThan(ON),()=>{nd.assign(mix(nd,nrm1(L.gravel,pN,dq,2.19),substrate.x));});
         If(gravelW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.gravel, pN, dq, 2.5), gravelW)); });
         If(rockW.greaterThan(ON), () => {
-          const side = select(useZH, nrm1(L.rock, qZH, dZH, 8.0), nrm1(L.rock, qSH, dSH, 8.0)).toVar();
-          If(terr.greaterThan(ON), () => { side.assign(mix(side, select(useZH, nrm1(L.strata, qZH, dZH, 11.0), nrm1(L.strata, qSH, dSH, 11.0)), terr)); });
-          nd.assign(mix(nd, mix(nrm1(L.rock, pN, dq, 8.0), side, sideW), rockW));
+          const chip=vec3(0,0,1).toVar();
+          If(sideW.lessThan(.99),()=>{chip.assign(nrm1(L.rock,pN,dq,8));});
+          If(sideW.greaterThan(ON),()=>{
+            const side=wallTexture(nrm1,L.rock,8).toVar();
+            If(terr.greaterThan(ON),()=>{side.assign(mix(side,wallTexture(nrm1,L.strata,11),terr));});
+            chip.assign(mix(chip,side,sideW));
+          });
+          nd.assign(mix(nd,chip,rockW));
         });
         If(shoreW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.sand, pN, dq, 3.0), shoreW)); });
         If(ashlar.greaterThan(ON),()=>{nd.assign(mix(nd,nrm1(L.rock,pN,dq,3.6),ashlar));});
@@ -1337,24 +1366,24 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     (waterMat as any).receivedShadowPositionNode = varying(bend(sV, surfaceV, zV), 'vWorldW');
     const s = vW.x, z = vW.z, pN = vec2(s, z);
     const t = uTime;
-    // rivers run downhill: the water surface's slope gives the direction and speed, and the small
-    // waves are carried along it (two phases half a cycle apart, crossfaded, so they never stretch)
-    const eW = 3.0;
-    const wAt = (ds: number, dz: number) => texture(wTex, stripUV(s.add(ds), z.add(dz))).r;
-    const dryAt = (ds: number, dz: number) => step(wAt(ds, dz), texture(hTex, stripUV(s.add(ds), z.add(dz))).r.add(0.05));
-    const gW = vec2(wAt(eW, 0).sub(wAt(-eW, 0)), wAt(0, eW).sub(wAt(0, -eW))).div(2 * eW);
-    // (only between water on both sides: at the edge the map's dry values are not a surface)
-    const allWet = float(1).sub(max(max(dryAt(eW, 0), dryAt(-eW, 0)), max(dryAt(0, eW), dryAt(0, -eW))));
+    // Use the level of the nearest open surface, not the hidden dry
+    // water mesh three metres below the bank. Differencing that skirt
+    // turned even a still orchard pond into triangular white rapids.
+    const eW=DX;
+    const at=(ds:number,dz:number)=>texture(sTex,stripUV(s.add(ds),z.add(dz))).level(float(0)).rg;
+    const east=at(eW,0),west=at(-eW,0),north=at(0,eW),south=at(0,-eW);
+    const gW=vec2(east.g.sub(west.g),north.g.sub(south.g)).div(2*eW);
+    const allWet=smoothstep(.4,-4,max(max(east.r,west.r),max(north.r,south.r)));
     const flowSpeed = length(gW).mul(25).min(1.6).mul(allWet);
     const flowDir = gW.negate().div(length(gW).max(1e-5));
     const ph0 = fract(t.mul(0.18)), ph1 = fract(t.mul(0.18).add(0.5)), wph = abs(ph0.mul(2).sub(1));
     const fo0 = flowDir.mul(flowSpeed).mul(ph0).mul(5.5), fo1 = flowDir.mul(flowSpeed).mul(ph1).mul(5.5);
     const small = (o: any, k: number) => mix(mx_noise_float(pN.sub(fo1).mul(0.5).add(o)), mx_noise_float(pN.sub(fo0).mul(0.5).add(o).add(17.0)), wph);
     // two moving wave octaves for the normal (on still water the small ones drift with the wind)
-    const drift = flowSpeed.lessThan(0.05);
+    const drift=smoothstep(.16,.01,flowSpeed);
     const wn = vec2(
-      mx_noise_float(pN.mul(0.09).add(vec2(t.mul(-0.084), t.mul(-0.032)))).mul(0.10).add(select(drift, mx_noise_float(pN.mul(0.5).add(vec2(t.mul(-0.34), t.mul(-0.131)))), small(vec2(0.0), 0)).mul(flowSpeed.mul(0.5).add(1).mul(0.05))),
-      mx_noise_float(pN.mul(0.09).add(vec2(13.0, 7.0)).add(vec2(t.mul(-0.067), t.mul(-0.022)))).mul(0.10).add(select(drift, mx_noise_float(pN.mul(0.5).add(vec2(4.0, 9.0)).add(vec2(t.mul(-0.298), t.mul(-0.093)))), small(vec2(4.0, 9.0), 1)).mul(flowSpeed.mul(0.5).add(1).mul(0.05))));
+      mx_noise_float(pN.mul(0.09).add(vec2(t.mul(-0.084), t.mul(-0.032)))).mul(0.10).add(mix(small(vec2(0.0),0),mx_noise_float(pN.mul(.5).add(vec2(t.mul(-.34),t.mul(-.131)))),drift).mul(flowSpeed.mul(0.5).add(1).mul(0.05))),
+      mx_noise_float(pN.mul(0.09).add(vec2(13.0, 7.0)).add(vec2(t.mul(-0.067), t.mul(-0.022)))).mul(0.10).add(mix(small(vec2(4,9),1),mx_noise_float(pN.mul(.5).add(vec2(4,9)).add(vec2(t.mul(-.298),t.mul(-.093)))),drift).mul(flowSpeed.mul(0.5).add(1).mul(0.05))));
     // waves smaller than a pixel only sparkle: they fade with distance and the surface turns smoother
     const wDist = length(positionWorld.sub(cameraPosition));
     // Short wind ripples on the sheltered lakes. Resolving horizontal
@@ -1406,15 +1435,22 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       .mul(race.mul(.39).add(.50).add(foamN.mul(.85)));
     const eddy = smoothstep(318,102,abs(s.sub(12755))).mul(smoothstep(56,29,abs(z)))
       .mul(smoothstep(.19,.61,foamN.add(wn.y.mul(2.1)))).mul(.45);
-    const foam = smoothstep(mix(float(0.12), float(0.32), seaW), float(0.0), depth.add(lap)).mul(smoothstep(-0.35, 0.25, foamN)).mul(smoothstep(250.0, 40.0, wDist))
-      .add(streaks.mul(smoothstep(150.0, 30.0, wDist)).mul(smoothstep(0.9, 1.5, flowSpeed)).mul(.46)).add(max(plume,eddy)).clamp(0,1);
+    // A very shallow triangle in a still backwater is not a breaking
+    // wave. Only the exposed bay washes up the beach. A river can carry
+    // foam, but not up its dry skirt or on the ends of the coarse mesh.
+    const surf=seaW.mul(smoothstep(.32,0,depth.add(lap)))
+      .mul(smoothstep(-.19,.27,foamN)).mul(ruffle.mul(.49).add(.41));
+    const found=smoothstep(.012,.13,depth);
+    const raceFoam=streaks.mul(smoothstep(.91,1.5,flowSpeed)).mul(.46)
+      .mul(smoothstep(.21,.83,depth)).mul(smoothstep(150,30,wDist));
+    const foam=surf.mul(smoothstep(250,40,wDist)).add(raceFoam).add(max(plume,eddy)).mul(found).clamp(0,1);
     // water running down a steep chute (a slot canyon's bed, a cascade) is white: ropes pouring
     // down, the height being the coordinate along the fall
     // A waterline close to the eye spans sub-millimetre pixel footprints.
     // World coordinates lose those bits and turn the face test into speckle.
     const waterCross=cross(dFdx(positionView),dFdy(positionView));
     const upDot=abs(dot(normalize(waterCross),transformNormalToView(fr.up)));
-    const steepW = float(1).sub(smoothstep(0.72, 0.92, upDot)).mul(allWet);   // (at the shore the edge triangles slope too)
+    const steepW=smoothstep(.92,.72,upDot).mul(allWet).mul(found).mul(smoothstep(.4,1.18,flowSpeed));
     const acrossC = s.add(z).mul(0.7);
     const rope = mx_noise_float(vec2(acrossC.mul(0.5), vW.y.mul(0.08).add(t.mul(1.8)))).mul(0.6).add(mx_noise_float(vec2(acrossC.mul(1.6), vW.y.mul(0.22).add(t.mul(3.3)))).mul(0.4));
     const chute = steepW.mul(smoothstep(-0.4, 0.4, rope).mul(0.45).add(0.5));
@@ -1460,7 +1496,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // From below, bottom depth no longer measures the optical path. Leave the overhead
     // window clear and close it at grazing incidence, where the underside reflects.
     const underside = max(foam, mix(float(0.84), float(0.045), smoothstep(0.62, 0.76, cosv))).mul(level);
-    waterMat.opacityNode = select(face.lessThan(0), underside, topOpacity);
+    waterMat.opacityNode = select(face.lessThan(0),underside,topOpacity.mul(smoothstep(0,.086,depth)));
   }
   const water = new THREE.Mesh(wGeom, waterMat);
   createFalls(scene, world, { bend, frame, uTime });

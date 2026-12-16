@@ -5,6 +5,7 @@ import { floodwood, folds, skid, haul } from '../../src/ring/habitats.ts';
 import { CIRC, DX, HW, NX, NZ } from '../../src/ring/const.ts';
 import { seats, type valley } from '../../src/ring/country.ts';
 import { fbm, ss } from '../../src/ring/noise.ts';
+import { ice, flowLine, iceLevel } from '../../src/ring/formations.ts';
 
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 const belt=(s:number,start:number,end:number,fade:number)=>
@@ -160,11 +161,12 @@ export function banks(height:Float32Array,rivers:ReturnType<typeof valley>[]){
       // a jagged mountain generator back into a low, inhabited shore.
       if(rock>0){
         const spur=(x:number,y:number,a:number,b:number)=>ss(1,0,Math.hypot((s-x)/a,(z-y)/b));
-        const ridge=325*spur(10870,-1170,946,667)+214*spur(11418,-467,581,442)
+        const ridge=197*spur(11418,-467,635,462)
           +356*spur(1690,-1170,510,570)+101*spur(18800,-335,455,332);
         const shoulder=rock*(ridge+12*n+3*f);
         h+=Math.max(0,shoulder);
       }
+      if(s>9090&&s<11920&&z< -385)h=highBank(h+base,s,z,n,f,grain)-base;
       // A dry braided wadi in the lee, a pocket of sinuous clay
       // terraces on the limestone bench, and a series of grass-backed
       // beach ridges before the head of the tidal delta.
@@ -192,4 +194,48 @@ export function banks(height:Float32Array,rivers:ReturnType<typeof valley>[]){
       height[i]=mix(height[i],surface,blend);
     }
   }
+}
+
+// One abraded backslope below the two tarns and the active glacier. A
+// row of longer interlocking ribs runs down into the pasture. The water
+// beds are cut later: they should not be holding up the mountain.
+function highBank(h:number,s:number,z:number,n:number,f:number,g:number){
+  const x=s-ice.s,v=z-ice.z,d=v-flowLine(x);
+  const axis=s+37*n+16*f+5*g;
+  const west=ss(9090,9890,s)*ss(9010,9730,axis+.28*(z+898));
+  const east=ss(11920,11152,s)*ss(12080,11567,axis-.29*(z+935));
+  const spine=ss(10285,10697,axis);
+  const direction=s+.32*(z+713)+44*n+24*f+9*g;
+  const gullies=fbm(direction,z*.35,97,3,316,.42);
+  const fin=1-Math.sqrt(gullies*gullies+.003);
+  // Each downcut narrows upslope; a broad spur and a smaller sharp
+  // tooth share a crest. Leave the village and the hospice benches alone.
+  const rib=ss(.21,.97,fin),crest=fin**7;
+  const tongue=ss(9820,10526,s)*ss(11574,11130,s);
+  const above=ss(-454,-572,z)*ss(113,228,Math.hypot(s-10500,z+440));
+  const catchment=west*east*above;
+  if(catchment===0)return h;
+  const front=mix(-985,-1012+flowLine(x)*.42,spine);
+  const fold=59*f+56*n+55*(rib-.55)+12*crest;
+  const lip=front+fold*(1-.49*ss(100,0,Math.abs(z+824)));
+  const ascent=Math.max(0,Math.min(1,(z+422)/(lip+456)));
+  const shelf=mix(ascent,ss(0,1,ascent),.41);
+  const head=ss(74,223,mix(-z-895,-d,spine)+54*f+17*g);
+  const flank=ss(12,176,z-lip)*ss(0,.86,shelf);
+  const spur=ss(0,.94,shelf)*(23*(rib-.62)+9*crest+36*f+9*g);
+  const core=mix(449+24*f,iceLevel(Math.max(-374,Math.min(x,515)),d),spine);
+  const saddle=ss(10160,10624,s)*ss(10970,10588,s);
+  const divide=(head*(32+30*tongue)+8*saddle)*(.95+f*.51+n*.61);
+  const ridge=55*(rib-.66)+17*g+24*crest;
+  const surface=core+divide+(head*.87+.72*flank)*ridge+spur+9*n;
+  // Melt water works down the tilted joints. Short cross seams nick
+  // each rib, while the head and foot remain in the same catchment.
+  const pitch=s+.37*z+76*n+29*f+11*g;
+  const trough=fbm(pitch,z*.31,154,4,298,.47);
+  const headwall=ss(-.29,.31,trough)*2-1;
+  const splinter=fbm(pitch+.53*z,z,436,3,423);
+  const run=ss(4,97,z-lip)*ss(412,183,z-lip);
+  const etch=ss(.056,.71,shelf)*(14*splinter+9*g);
+  const rock=mix(h,surface,shelf)+flank*(rib-.62)*53+run*(46*headwall+etch);
+  return mix(h,rock,catchment);
 }

@@ -3,7 +3,7 @@ import {inflateSync} from 'node:zlib';
 import {readFileSync} from 'node:fs';
 import {parseWorld,sampleField} from '../src/ring/field.ts';
 import {CIRC,NX,NZ} from '../src/ring/const.ts';
-import {vault,gallery,stream,hollow,returnPool,balcony,crossings,garden,vents,discharge,ice,keels,orchard,flowLine} from '../src/ring/formations.ts';
+import {vault,gallery,stream,hollow,returnPool,balcony,crossings,garden,vents,discharge,ice,keels,orchard,flowLine,tarns,divideLine,snowPass} from '../src/ring/formations.ts';
 import {caveCap,upperPassage,footbridge,seedBed} from '../src/ring/strata.ts';
 import {Masonry} from '../src/ring/masonry.ts';
 import {airAt} from '../src/ring/wind.ts';
@@ -188,4 +188,23 @@ it('keeps a sharp leeward edge, low passes and isolated stone spurs on the far b
   }
   expect(sharp).toBeGreaterThan(12);expect(steep).toBeGreaterThan(266);
   expect(open).toBeGreaterThan(1000);expect(ribs).toBeGreaterThan(110);
+});
+
+it('joins both ends of the moraine to the old pass and the ice shoulder on foot',()=>{
+  let maxSlope=0,wet=-Infinity,crest=0;
+  function footing(s:number,z:number){
+    const slope=Math.hypot(h(s+2,z)-h(s-2,z),h(s,z+2)-h(s,z-2))/4;
+    maxSlope=Math.max(maxSlope,slope);wet=Math.max(wet,d(s,z));crest=Math.max(crest,h(s,z));
+  }
+  for(let v=-120;v<=124;v+=2)footing(tarns.s+divideLine(v),tarns.z+v);
+  const x=tarns.s+divideLine(-120),z=tarns.z-120;
+  for(let s=x;s<=ice.s-224;s+=2){
+    footing(s,s<10400?z+(s-x)*(snowPass(10400)-z)/(10400-x):snowPass(s));
+  }
+  expect(wet).toBeLessThan(-.32);
+  expect(maxSlope).toBeLessThan(.65);
+  expect(crest).toBeGreaterThan(510);
+  expect(Math.abs(ice.z+flowLine(-224)+71-snowPass(ice.s-224))).toBeLessThan(1);
+  expect(d(tarns.s-110,tarns.z)).toBeGreaterThan(9);
+  expect(d(tarns.s+133,tarns.z)).toBeGreaterThan(9);
 });

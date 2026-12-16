@@ -1,6 +1,6 @@
 // Survey coordinates shared by the sculpt and the living cover. None of
 // these boundaries is a gameplay trigger; even the sheltered paths taper.
-import { formations } from './formations.ts';
+import { formations, tarns } from './formations.ts';
 import { ss } from './noise.ts';
 
 export function floodwood(s:number,z:number){
@@ -48,7 +48,7 @@ export const landmarks = [
   { p:{s:4388,z:846}, r:416, name:'Alder Water' },
   { p:{s:6658,z:-702}, r:402, name:'The Timber Run' },
   { p:{s:9110,z:701}, r:467, name:'The Folds' },
-  { p:{s:10156,z:-894}, r:258, name:'The Sisters' },
+  { p:tarns, r:258, name:'The Sisters' },
   { p:{s:14680,z:746}, r:186, name:'Green Well' },
   { p:{s:17222,z:764}, r:323, name:'Cinder Sound' },
   { p:{s:17743,z:-855}, r:370, name:'The Swallows' },

@@ -193,15 +193,21 @@ try{
   const wool=await p.evaluate(()=>{
     const d=__dbg,pl=d.player(),R=d.RS;
     for(const herd of R.fauna.pastures)for(const b of herd.beasts){
-      if(b.walk||b.size<.85)continue;
+      if(b.walk||b.size<.85||b.t<1.1)continue;
       const yaw=b.hd+Math.PI/2,x=b.s-1.56*Math.cos(yaw),z=b.z-1.56*Math.sin(yaw);
       pl.resetMotion();Object.assign(pl.st,{s:x,z,h:R.groundAt(x,z),yaw});
       Object.assign(d.orbit,{yaw,pitch:-.26});d.sky(-.46);return [x,z];
     }
   });
   console.log('Pasture:',wool);
-  await wait('Stroke coat');await p.keyboard.press('e');await frames(9);await photo('wool');
-  assert(await p.evaluate(()=>[...__dbg.RS.fauna.herds.values()].some(h=>h.beasts.some(b=>b.calm>0))));
+  // Wait for the new pasture and the moving collision bodies, not the
+  // frame immediately after changing banks. Check the actual recipient.
+  await frames(5);await wait('Stroke coat');
+  const coat=await p.evaluateHandle(()=>__dbg.action()?.animal);
+  assert(await p.evaluate(b=>b?.calm===0,coat));
+  await p.keyboard.press('e');await frames(9);await photo('wool');
+  assert(await p.evaluate(b=>b.calm>0&&[...__dbg.RS.fauna.herds.values()].some(h=>h.beasts.includes(b)),coat));
+  await coat.dispose();
   const grove=await p.evaluate(()=>{
     const d=__dbg,pl=d.player(),R=d.RS;
     for(const [s,z,h] of R.bellcaps){
