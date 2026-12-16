@@ -12,6 +12,7 @@ export type RecordBook = {
   unlit?:string[];
   boats?:Pose[];
   delays?:number[];
+  wards?:import('../ring/townsfolk.ts').TownClock;
   stock?:Pose[];
   saddle?:{index:number;yaw:number;pitch:number};
   passage?:{index:number;yaw:number;pitch:number};

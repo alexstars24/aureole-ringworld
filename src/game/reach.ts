@@ -106,7 +106,7 @@ export function withinReach(st:Body,look:{pitch:number;yaw:number},scene:RingSce
   for(const well of scene.wells)if(!well.busy&&Math.abs(s-well.s)<3)
     consider({label:'Draw water',well},well.s,well.z,well.h+1.42,2.85);
   for(const person of scene.residents.people){
-    if(!person.onStreet||person.wave>0||person.post==='smith'||Math.abs(s-person.s)>3.6)continue;
+    if(person.task==='rest'||person.wave>0||Math.abs(s-person.s)>3.6)continue;
     consider({label:'Greet',person},person.s,person.z,person.height+1.42*person.scale,3.6);
   }
   return result;

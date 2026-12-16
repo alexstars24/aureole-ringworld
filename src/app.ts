@@ -62,6 +62,7 @@ function save(){
  if(manual)return;
  if(playing()){
    book.clock=phi;
+   book.wards=RS.residents.remember();
    book.delays=RS.boats.fleet.map(v=>v.pilot.late());
    book.boats=RS.boats.dinghies.map(({route:{s,z,yaw}})=>({s,z,yaw,h:water(s,z)}));
    book.stock=RS.mounts.animals.map(({s,z,h,yaw})=>({s,z,h,yaw}));
@@ -95,6 +96,7 @@ function enter(){
  if(fresh&&options.firstPerson)orbit.pitch=.13;
  // The active-world clock resumes the rowers and feeding runs together.
  simTime=book.duration;
+ RS.residents.restore(book.wards);
  RS.boats.fleet.forEach((v,i)=>v.pilot.at(simTime,book.delays?.[i]??0));
  const ticket=book.passage,boat=ticket&&RS.boats.all[ticket.index];
  const last=book.saddle,m=last&&RS.mounts.animals[last.index];
@@ -157,8 +159,11 @@ function trackNeighbours(){
     if(Math.abs(offset(t.s-p.s))<21&&Math.abs(t.z-p.z)<21)nearby.add(t.s,t.z,t.h,t.top,t.r);
   }
   for(const w of RS.residents.people){
-    if(!w.onStreet||Math.abs(w.s-p.s)>21||Math.abs(w.z-p.z)>21)continue;
-    nearby.add(w.s,w.z,w.height,1.82*w.scale,.31*w.scale);
+    if(Math.abs(w.s-p.s)>21||Math.abs(w.z-p.z)>21)continue;
+    if(w.sleep>.5){
+      const f=w.house.heading;
+      for(const u of [-.56,0,.56])nearby.add(w.s+u*Math.cos(f),w.z+u*Math.sin(f),w.height+.55,.46,.32);
+    }else nearby.add(w.s,w.z,w.height,1.82*w.scale,.31*w.scale);
   }
   for(const b of RS.wood.near)nearby.add(b.s,b.z,b.h,.55*b.size,.263*b.size);
   for(const b of RS.fauna.shoals.near)nearby.add(b.s,b.z,b.h-.083,.17,.125);

@@ -82,11 +82,21 @@ try{
   console.log('Remote routes advancing',changed);assert(changed.walkers>0&&changed.grazers>0);
   await p.evaluate(()=>{
     const d=__dbg;d.setSky(d.skyFor(12800,-.61));
-    const w=d.RS.residents.people.find(w=>w.post==='span'&&w.z>86&&w.z<166&&Math.abs(w.s-12800)<1.9);
-    if(!w)throw Error('No walker on the span');
-    const sign=w.dir<0?-1:1;
-    Object.assign(d.player().st,{s:w.s,z:w.z+2.46*sign,h:272.15,yaw:-Math.PI/2*sign});
-    Object.assign(d.orbit,{yaw:-Math.PI/2*sign,pitch:-.16});
+    // Give people time to descend from the loft on this side of the ring.
+    const sim=d.RS.residents;
+    for(let i=0;i<1800;i++){
+      const w=sim.people.find(w=>w.post==='span'&&Math.abs(w.z)<187&&Math.abs(w.s-12800)<1.9
+        &&w.task==='travel'&&Math.abs(Math.sin(w.f))>.97&&w.t>6&&w.b-w.t>6
+        &&!sim.people.some(n=>n!==w&&Math.hypot(n.s-w.s,n.z-w.z)<3));
+      if(w){
+        const sign=Math.sign(Math.sin(w.f));
+        Object.assign(d.player().st,{s:w.s,z:w.z+2.46*sign,h:272.15,yaw:-Math.PI/2*sign});
+        Object.assign(d.orbit,{yaw:-Math.PI/2*sign,pitch:-.16});
+        return;
+      }
+      sim.step(.1,12800,0,0,false,i*.1);
+    }
+    throw Error('No walker on the span');
   });
   await wait('Greet');await p.keyboard.press('e');
   await p.waitForFunction(()=>window.neighbour=__dbg.RS.residents.people.find(w=>w.wave>0),null,{timeout:2500});

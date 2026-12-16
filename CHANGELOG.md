@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Astra · Linked townspeople to individual homes, sleep, visits, shared work and stocked counters. The street resumes with the journey.
+
 - 2026-12-15 · Astra · Fit boat planks, oars, riding hands and a flexing wing to actual contact points. Town cloth shares the wind.
 
 - 2026-12-15 · Astra · Ride and leave nine saddled Woolbacks. Follow six-foot prints, stroke a muzzle, return to the same saddle and keep the view clear during travel.

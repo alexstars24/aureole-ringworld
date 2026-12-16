@@ -10,7 +10,7 @@ try{
  const p=await b.newPage({viewport:{width:1120,height:692}}),errors=[];
  p.on('console',m=>{if(['warning','error'].includes(m.type()))errors.push(m.text().slice(0,160));});
  p.on('pageerror',e=>errors.push(e.message));
- await p.goto(pathToFileURL('Ringworld.html').href);
+ await p.goto(pathToFileURL(process.argv[3]||'Ringworld.html').href);
  await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});await p.click('#begin');
  const loom=await p.evaluate(()=>{
    const d=__dbg,st=d.player().st,R=d.RS;
@@ -42,7 +42,7 @@ try{
          const steps=Math.ceil(Math.hypot(x-a,z-b)*4);
          for(let k=1;k<=steps;k++){
            const s=a+(x-a)*k/steps,y=b+(z-b)*k/steps;
-           const [u,v]=R.masonry.push(s,y,R.groundAt(s,y),.23,1.72);
+           const [u,v]=R.masonry.push(s,y,w.post==='span'?272.15:R.groundAt(s,y),.23,1.72);
            if(Math.hypot(u-s,v-y)>.001)clipped++;
          }
        }
@@ -62,22 +62,58 @@ try{
        }
        point[0]=w.s;point[1]=w.z;
        tasks.get(w).add(w.task);
-       if(w.task==='water'||w.task==='market'||w.task==='tally'){
+       if(w.task==='water'||w.task==='market'||w.task==='tally'||w.task==='visit'){
          const key=w.task==='water'?'well'+w.v.index:w.path.at(-1).join(':');
          if(occupied.has(key))conflicts++;
          occupied.add(key);towns.add(w.v.index);
        }
-       if(i===5249&&w.task==='rest')slept++;
+       if(i===5249&&w.task==='rest'&&w.sleep>.98&&Math.hypot(w.s-w.homeLife.pillow[0],w.z-w.homeLife.pillow[1])<.01)slept++;
      }
    }
    sim.update(.02,1500,0,-580);
-   for(const [w,set] of tasks)if((set.has('water')||set.has('market')||set.has('tally'))&&set.has('rest')&&w.onStreet&&sim.people.includes(w))away++;
-   return {workers:workers.length,people:sim.people.length,motion,stops,clipped,conflicts,jump,worst,towns:[...towns],away,slept,
+   for(const [w,set] of tasks)if((set.has('water')||set.has('market')||set.has('tally'))&&set.has('rest')&&sim.people.includes(w))away++;
+   return {workers:workers.length,people:sim.people.length,addresses:new Set(workers.map(w=>w.house)).size,
+      visits:workers.reduce((n,w)=>n+w.homeLife.porch.station.take,0),
+      deliveries:sim.counters.reduce((n,q)=>n+q.station.put,0),collected:sim.counters.reduce((n,q)=>n+q.station.take,0),motion,stops,clipped,conflicts,jump,worst,towns:[...towns],away,slept,
       tasks:[...new Set([...tasks.values()].flatMap(s=>[...s]))],still:workers.filter(w=>w.task==='rest').length};
  });
  console.log(loom,report,errors);
+ assert.equal(report.people,report.workers);assert.equal(report.addresses,report.people);
+ assert(report.tasks.includes('answer')&&report.visits>12&&report.deliveries>30&&report.collected>25);
  assert.equal(report.conflicts,0);assert.equal(report.clipped,0);assert(report.jump<.32);assert(report.away>20);
  assert(report.slept>=report.workers*.94);assert.equal(report.still,0);
  assert(report.towns.length===8&&report.stops.tally>0&&report.stops.market>15&&report.stops.water>15);
+ // Reload, including the autosave on page hide, and compare with the exact
+ // moment kept by that save rather than a clock read a few frames earlier.
+ const clock=await p.evaluate(()=>{
+   __dbg.save();
+   const sim=__dbg.RS.residents,saved=sim.remember();
+   const bad=structuredClone(saved);bad.people.at(-1)[0]=500;
+   const reject=!sim.restore(bad)&&!sim.restore({...saved,layout:saved.layout+1})
+     &&JSON.stringify(sim.remember())===JSON.stringify(saved);
+   return {layout:saved.layout,reject};
+ });
+ assert(clock.reject);
+ await p.reload();
+ await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});
+ const expected=await p.evaluate(()=>__dbg.book.wards);
+ assert.equal(expected.layout,clock.layout);
+ // Check the restored state before the first render advances the clock.
+ const resume=await p.evaluate(expected=>{
+   const sim=__dbg.RS.residents,restore=sim.restore;
+   let exact=false;
+   sim.restore=book=>{
+     const success=restore.call(sim,book);
+     exact=success&&JSON.stringify(sim.remember())===JSON.stringify(expected);
+     return success;
+   };
+   document.querySelector('#begin').click();
+   sim.restore=restore;
+   const now=sim.remember();
+   const same=now.people.filter((row,i)=>row[0]===expected.people[i][0]&&Math.abs(row[1]-expected.people[i][1])<.21);
+   return {same:same.length,exact};
+ },expected);
+ console.log('resume',resume);
+ assert(resume.same>.94*report.people&&resume.exact);
  assert.deepEqual(errors,[]);
 }finally{await b.close();}

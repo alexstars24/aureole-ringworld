@@ -120,18 +120,21 @@ try{
    const visits=await p.evaluate(()=>{
      const {residents,villages,groundAt}=__dbg.RS;
      const visitor=residents.visitor;residents.visitor=null;
-     const results=villages.map(v=>{
-       const {s,z}=v.site,buyer=residents.people.find(w=>w.v===v&&w.post==='buyer');
-       const stops=new Set();let hits=0;
-       for(let frame=0;frame<600;frame++){
-         residents.update(.1,s,0,z,false,frame*.1);
+     // Observe a single trading hour across the ring. Advancing the whole
+     // world separately for each green also advanced the later buyers into
+     // their midday walk home.
+     const buyers=villages.map(v=>({s:v.site.s,buyer:residents.people.find(w=>w.v===v&&w.post==='buyer'),stops:new Set(),hits:0}));
+     for(let frame=0;frame<600;frame++){
+       residents.update(.1,1500,0,-580,false,frame*.1);
+       for(const q of buyers){
+         const {s,buyer,stops}=q;
          const x=buyer.s,t=buyer.z,h=groundAt(x,t);
          const [a,b]=__dbg.collideHouses(x,t,.25,h);
-         if(Math.hypot(a-x,b-t)>.001)hits++;
-         if(buyer.pause>.34&&buyer.pace<.02&&Math.cos(buyer.f)*(x-s)>6)stops.add(Math.sign(x-s));
+         if(Math.hypot(a-x,b-t)>.001)q.hits++;
+         if(buyer.task==='browse'&&buyer.pause>.34&&buyer.pace<.02&&Math.cos(buyer.f)*(x-s)>6)stops.add(Math.sign(x-s));
        }
-       return {hits,ends:stops.size};
-     });
+     }
+     const results=buyers.map(({hits,stops})=>({hits,ends:stops.size}));
      residents.visitor=visitor;return results;
    });
    console.log('Staged market visits',visits);

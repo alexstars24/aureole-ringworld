@@ -1566,12 +1566,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const wood=woodland(scene,groundAt,(s,z)=>sampleField(world.water,s,z),fSampler,
     (s,z)=>wildGround(s,z)&&villageAllows(villages,s,z,'tree',.45));
   const residents = createResidents(scene, villages, groundAt,
-    { cloth:surfaces.cloth, bend, frame, shadowFn, uSun, uSunE, layer: NEAR_CASTER }, masonry, (s,z,radius=1.56) => {
-      const h = groundAt(s,z);
-      if (sampleField(world.water,s,z) > h) return false;
-      const [x,d] = masonry.push(s,z,h,radius,1.8);
-      return x === s && d === z;
-    });
+    { cloth:surfaces.cloth, bend, frame, shadowFn, uSun, uSunE, layer: NEAR_CASTER }, masonry, (s,z)=>sampleField(world.water,s,z));
   const boats=createBoats(scene,(s,z)=>sampleField(world.water,s,z),surfaces.stone,
     (s,z,h)=>Math.max(groundAt(s,z),masonry.support(s,z,h+1)));
   const fauna = createFauna(scene, world, fSampler, groundAt, (ts, tz) => villageAllows(villages, ts, tz, 'rock', 0.99) && !reserved(ts,tz) && openRock(ts,tz)<.33, { bend, frame, shadowFn, uSun, uSunE, uTime, uPx, layer: NEAR_CASTER });
@@ -1749,7 +1744,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         for(const t of [-.68,0,.68])
           contacts.add(m.s+t*Math.cos(m.yaw),m.z+t*Math.sin(m.yaw),m.h+t*Math.sin(m.pitch),.877);
       }
-      for(const p of residents.people)if(p.onStreet&&close(p.s,p.z))contacts.add(p.s,p.z,p.height,.61*p.scale);
+      for(const p of residents.people)if(!p.sleep&&close(p.s,p.z))contacts.add(p.s,p.z,p.height,.61*p.scale);
       for(const herd of fauna.herds.values())for(const q of herd.beasts)if(close(q.s,q.z))
         contacts.add(q.s,q.z,groundAt(q.s,q.z),q.size*1.22);
       for(const q of wood.near)if(close(q.s,q.z))contacts.add(q.s,q.z,q.h,q.size*.45);

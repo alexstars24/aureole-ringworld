@@ -3,10 +3,13 @@ import * as T from 'three/webgpu';
 // The nine street casts share the original per-person colours, work cycles
 // and walking paths. Use broad planes at crowd scale, keeping the same
 // proportions, stepped hairline and eye design as the block-print traveller.
-export function blockResident(robe:number,role:number){
+export function blockResident(robe:number,role:number,far=false){
   const positions:number[]=[],normals:number[]=[],slots:number[]=[],hinges:number[]=[],joints:number[]=[],pigment:number[]=[],indices:number[]=[];
   const cube=new T.BoxGeometry(),{position:p,normal:n}=cube.attributes;
   function panel(slot:number,x:number,y:number,z:number,w:number,h:number,d:number,joint=0,tint=0x201c22){
+    // An unattended load on the receiving rack uses just the tied parcel.
+    if(role===9&&slot!==14)return;
+    if(far&&(slot===7||slot===9||slot===13&&w<.04||Math.max(h,d,w)<.14||h<.08&&w<.35))return;
     const base=slots.length,ink=new T.Color(tint);
     for(let i=0;i<p.count;i++){
       positions.push(x+w*p.getX(i),y+h*p.getY(i),z+d*p.getZ(i));
@@ -53,7 +56,7 @@ export function blockResident(robe:number,role:number){
     if(role===6)for(const k of [-1,1])panel(11,.237*k,.932,0,.14,.028,.14,k<0?3:4);
   }
   if(role===4){
-    panel(4,.236,.716,.04,.033,.32,.034,4);panel(5,.236,.585,.04,.097,.09,.16,4);
+    panel(16,.236,.716,.04,.033,.32,.034,4,0x493120);panel(16,.236,.585,.04,.097,.09,.16,4,0x7b6f61);
   }
   panel(2,0,1.554,0,.331,.296,.30);panel(3,0,1.588,-.089,.356,.272,.157);
   panel(3,0,1.684,0,.36,.09,.334);panel(3,0,1.734,0,.306,.033,.28);
@@ -80,6 +83,18 @@ export function blockResident(robe:number,role:number){
     panel(14,0,1.01,.365,.408,.223,.282,0,0xa2774d);
     panel(14,0,1.119,.365,.423,.036,.292,0,0xc69967);
     for(const k of [-1,1])panel(14,.142*k,1.02,.365,.028,.254,.298,0,0x594027);
+  }
+  if(role!==2&&role!==3&&role!==9){
+    // The bucket's bail sits at the same grip as the tied bundle.
+    const pail=(x:number,y:number,z:number,w:number,h:number,d:number,ink:number)=>panel(15,x,y,z,w,h,d,0,ink);
+    pail(0,.779,.37,.294,.244,.256,0x885330);
+    for(const k of [-1,1]){
+      pail(k*.154,.853,.37,.02,.305,.031,0x45372c);
+      pail(0,.785+k*.094,.37,.312,.029,.273,0x594d41);
+      pail(.07*k,.798,.235,.012,.216,.009,0x593e26);
+    }
+    pail(0,1.006,.37,.458,.035,.037,0xba834c);
+    pail(0,.899,.37,.264,.009,.232,0x608d98);
   }
   cube.dispose();
   const g=new T.InstancedBufferGeometry();

@@ -11,7 +11,7 @@ export function workday(time:number){
 
 // All measurements are relative to the green. The counter, worn ground,
 // work sounds and the stopping points for customers share this layout.
-export const market={back:10.75,counter:9.45,worker:10.196,customer:8.06,z:-4,width:5.3};
+export const market={back:10.98,counter:9.45,worker:10.36,customer:8.18,delivery:8.54,rack:1.67,z:-4,width:5.3};
 type Point=[number,number];
 export function marketPath(s:number,z:number):Point[]{
   return [[s-market.customer,z+market.z],[s+market.customer,z+market.z]];

@@ -12,7 +12,10 @@ export function clearFootway(v: Village, s: number, z: number, margin: number) {
   return !v.houses.some(h => {
     if (Math.abs(h.s - s) > 12 || Math.abs(h.z - z) > 12) return false;
     const [x, y] = roomLocal(h, s, z);
-    return Math.abs(x) < h.w / 2 + margin && Math.abs(y) < h.d / 2 + margin;
+    if(Math.abs(x)<h.w/2+margin&&Math.abs(y)<h.d/2+margin)return true;
+    const fit=h.room?.fit;
+    return !!fit&&fit.steps.length>1&&Math.abs(x-fit.doorX)<fit.door+.09+margin&&
+      y>fit.front&&y<fit.steps.at(-1)![5]+margin;
   });
 }
 

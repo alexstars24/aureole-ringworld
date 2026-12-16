@@ -2,6 +2,7 @@
 // on the green. These pieces share the room batch, not individual meshes.
 import { type Builder, WOOD, JOINERY, CLOTH, STONE, WALL } from './masonry-kit.ts';
 import { hanging,threads } from './weavings.ts';
+import { market } from '../ring/workday.ts';
 import { mulberry } from '../ring/noise.ts';
 
 const oak=[.163,.077,.033],ash=[.39,.203,.083],iron=[.057,.06,.055],flax=[.74,.606,.423],
@@ -92,6 +93,13 @@ export function wares(B:Builder,x:number,y:number,z:number,width:number,side:num
   box(back,y+1.62,z,.088,.076,width*.79,oak);
   for(let j=-2;j<=2;j++){
     const Z=z+j*.157*width,dye=[paint,flax,red,green,gilt][j+2],c=rand()>.5?dye:paint;
+    if(Math.abs(j)===2){
+      // Keep a real patch of the worktop free for today's deliveries.
+      const end=z+Math.sign(j)*market.rack;
+      box(x,y,end,.66,.027,.56,ash);
+      for(const t of [-1,1])box(x,y+.027,end+t*.255,.664,.045,.031,oak);
+      continue;
+    }
     // The merchant works in the gap between the two racks. Keep their
     // head, elbows and work surface free through the whole animation.
     if(staffed&&!j){

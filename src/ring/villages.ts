@@ -265,8 +265,16 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
     // walls can turn freely without changing the outline or touching a lane.
     const doorstep=(angle:number)=>localToStrip(q.s,q.z,angle,0,q.d/2+1.35);
     if(q.round&&q.floor-H(...doorstep(q.heading))>1.55&&H(...doorstep(q.heading+Math.PI))<q.floor-.16)q.heading+=Math.PI;
-    const [x,z]=doorstep(q.heading);
-    q.room=household(q,'cottage',H(x,z),cottageStyle(q,site.kind,st));
+    const style=cottageStyle(q,site.kind,st);
+    q.room=household(q,'cottage',H(...doorstep(q.heading)),style);
+    // A longer stair on the low bank ends farther down the slope.
+    // Fit its last riser against that ground, not a point under the run.
+    for(let i=0;i<4;i++){
+      const end=q.room.fit!.steps.at(-1)!;
+      const landing=H(...localToStrip(q.s,q.z,q.heading,0,end[5]+.056));
+      if(q.floor+end[3]-landing<.264)break;
+      q.room=household(q,'cottage',landing,style);
+    }
   }
   // One recognisable public door at the head of every green. The interior is
   // part of the street, with the same floor in the renderer and controller.
