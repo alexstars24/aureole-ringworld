@@ -4,9 +4,11 @@ import * as T from 'three/webgpu';
 import { R } from '../ring/const.ts';
 import { NEAR_CASTER, SUN_NEAR, SUN_MID } from './shadows.ts';
 export function visibleInstances(scene:T.Scene,source:T.InstancedBufferGeometry,mat:T.Material,layer:number,first:string,second:string,
-  closer?:{cuts:T.InstancedBufferGeometry[];bands:readonly number[]}){
-  const caster=new T.Mesh(source,mat);caster.layers.set(layer===NEAR_CASTER?SUN_NEAR:SUN_MID);
-  caster.castShadow=true;caster.frustumCulled=false;scene.add(caster);
+  closer?:{cuts:T.InstancedBufferGeometry[];bands:readonly number[]},midProxy=false){
+  if(!midProxy||layer===NEAR_CASTER){
+    const caster=new T.Mesh(source,mat);caster.layers.set(layer===NEAR_CASTER?SUN_NEAR:SUN_MID);
+    caster.castShadow=true;caster.frustumCulled=false;scene.add(caster);
+  }
   const input=source.getAttribute(first).array,input2=source.getAttribute(second).array;
   const sphere=new T.Sphere(),upright=first==='ti'||first==='bi',bounds=new Float32Array(input.length);
   // The sun always uses the parent cut. Only the eye needs extra facets.

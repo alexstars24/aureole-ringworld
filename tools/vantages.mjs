@@ -204,3 +204,11 @@ VANTAGES.push({name:'soaring',code:`const d=__dbg;
  const [s,z,h,a]=d.RS.fauna.birdAt(32,0),look=a+2.54;
  d.setSky(d.skyFor(s,-.46));d.setView(s-18*Math.cos(look),z-18*Math.sin(look),0,look*180/Math.PI,-11);
  d.setHeight(h+3.5);`});
+
+// Inspect the two faces of the same lip in the field glass. Keep the
+// narrow views last; an ordinary setView does not reset the lens.
+for(const [label,delta] of [['east',-.86],['noon',0],['west',.86],['grazing',1.34]]){
+  VANTAGES.push({name:'brink-'+label,seconds:18,code:`const d=__dbg;
+    d.setSky(d.skyFor(15130,${delta}));d.setView(15420,644,92,-159,-14);
+    d.RS.camera.fov=23;d.RS.camera.updateProjectionMatrix();`});
+}

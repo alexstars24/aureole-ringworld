@@ -15,7 +15,12 @@ async function decode(url: string, size: number) {
   return cx.getImageData(0, 0, size, size).data;
 }
 
-const toLin = (v: number) => Math.pow(v / 255, 2.2);
+// Sampled colours and all mip levels are in linear light. A mean of
+// encoded sRGB values darkens high-contrast layers as they recede.
+const linear=Float32Array.from({length:256},(_,i)=>{
+  const v=i/255;
+  return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);
+});
 async function array(suffix: string, size: number, srgb: boolean) {
   const data = new Uint8Array(size * size * 4 * GROUND.length);
   const means: number[][] = [];
@@ -24,9 +29,10 @@ async function array(suffix: string, size: number, srgb: boolean) {
     if (!key) throw new Error('missing ground texture ' + k);
     const px = await decode(urls[key], size);
     data.set(px, i * size * size * 4);
+    if(!srgb)return;
     // mean linear colour, so the shader can keep the detail and set the albedo itself
     let r = 0, g = 0, b = 0; const n = size * size;
-    for (let j = 0; j < n * 4; j += 16) { r += toLin(px[j]); g += toLin(px[j + 1]); b += toLin(px[j + 2]); }
+    for (let j = 0; j < n * 4; j += 16) { r += linear[px[j]]; g += linear[px[j+1]]; b += linear[px[j+2]]; }
     means[i] = [r / (n / 4), g / (n / 4), b / (n / 4)];
   }));
   const t = new THREE.DataArrayTexture(data, size, size, GROUND.length);
@@ -34,8 +40,7 @@ async function array(suffix: string, size: number, srgb: boolean) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.anisotropy = 8;
-  t.colorSpace = THREE.NoColorSpace;   // colour layers are decoded from sRGB in the shader
-  void srgb;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.needsUpdate = true;
   return { t, means };
 }

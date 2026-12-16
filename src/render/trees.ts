@@ -1,20 +1,20 @@
 import { blown } from './wind.ts';
-import { cinder, floodwood, glade, springBank } from '../ring/habitats.ts';
+import { cinder, glade } from '../ring/habitats.ts';
 import { rainShadow } from '../ring/rain-shadow.ts';
-// Trees: a forest map shared with the ground shader, two procedurally built species,
-// and deterministic placement refreshed around the camera.
+// The survey owns sites and growth form. These are the nearby branching skeletons.
 import * as THREE from 'three/webgpu';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { attribute, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, length, positionGeometry, normalGeometry, mx_noise_float, vec2, dot, texture, select, positionWorld, cameraPosition } from 'three/tsl';
+import { attribute, uniformArray, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, length, positionGeometry, normalGeometry, mx_noise_float, vec2, dot, texture, select, positionWorld, cameraPosition } from 'three/tsl';
 import { visibleInstances } from './visible.ts';
 import { ambient } from './light.ts';
-import { CIRC, HW, DX, NX, NZ } from '../ring/const.ts';
+import { CIRC, HW, R, DX, NX, NZ } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { regionAt } from '../ring/regions.ts';
 import { fbm, hash, mulberry } from '../ring/noise.ts';
 
 import type { Stratum } from '../ring/strata.ts';
-import { groves } from '../ring/groves.ts';
+import { surveyStands, treeForm, profile, forms, range2, trunk, ALDER, FIR } from '../ring/stands.ts';
+import { crownProfile, distantCrowns, standTint } from './crowns.ts';
 import type { Village } from '../ring/villages.ts';
 import { forestSampler } from '../ring/forest.ts';
 
@@ -22,12 +22,12 @@ import { forestSampler } from '../ring/forest.ts';
 // Every tree is built 1 unit tall and scaled per instance. Each vertex carries a colour with
 // its ambient occlusion baked in and a normal blended toward the crown's overall shape, so
 // a crown of many clumps lights like one soft mass (the way foliage reads from afar).
-type Geo = { pos: number[]; nrm: number[]; col: number[]; uvc: number[]; idx: number[] };
+type Geo = { pos: number[]; nrm: number[]; col: number[]; uvc: number[]; idx: number[]; fixed?: boolean };
 const newGeo = (): Geo => ({ pos: [], nrm: [], col: [], uvc: [], idx: [] });
-/** uvc: texture u, v and foliage layer + 1 (0 = solid, no texture). */
-const pushV = (g: Geo, p: number[], n: number[], c: number[], uvc = [0, 0, 0]) => { g.pos.push(...p); g.nrm.push(...n); g.col.push(...c); g.uvc.push(...uvc); return g.pos.length / 3 - 1; };
+/** uvc: UV, foliage layer + 1 (0 = wood) and whether rooted below the moving crown. */
+const pushV = (g: Geo, p: number[], n: number[], c: number[], uvc = [0, 0, 0]) => { g.pos.push(...p); g.nrm.push(...n); g.col.push(...c); g.uvc.push(...uvc,g.fixed?1:0); return g.pos.length / 3 - 1; };
 const norm = (v: number[]) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
-const BARK = [0.10, 0.08, 0.06];
+const BARK = [.155, .112, .081];
 
 /** Tapered tube along a straight segment (branches and trunks). */
 function limb(g: Geo, a: number[], b: number[], r0: number, r1: number, sides: number, col = BARK) {
@@ -42,6 +42,42 @@ function limb(g: Geo, a: number[], b: number[], r0: number, r1: number, sides: n
     pushV(g, [b[0] + n[0] * r1, b[1] + n[1] * r1, b[2] + n[2] * r1], n, col);
   }
   for (let k = 0; k < sides; k++) { const q = base + k * 2; g.idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
+}
+
+function bole(g:Geo,seed:number,top:number[],rad:number,neck:number){
+  const r=mulberry(seed*7),rings=[-.08,.018,.066,.117,top[1]];
+  const sides=9,base=g.pos.length/3;
+  for(let j=0;j<rings.length;j++){
+    const y=rings[j],t=y/top[1],a=seed*.7+.34*t;
+    const thick=[1.37,1.128,.937,.814,neck/rad][j]*rad;
+    const bend=Math.sin(t*3.14)*rad;
+    const x=top[0]*t+bend*.41,z=top[2]*t-bend*.237;
+    g.fixed=j<4;
+    for(let i=0;i<sides;i++){
+      const angle=a+6.283*i/sides;
+      const width=thick*(.92+.147*r()+Math.cos(i*4.22)*(j<2?.14:.05));
+      const ca=Math.cos(angle),sa=Math.sin(angle);
+      const bark=BARK.map(c=>c*((j===0?.48:.77)+.32*r()));
+      pushV(g,[x+width*ca,y,z+width*sa],norm([ca,j<3?.21:.054,sa]),bark);
+      const k=base+j*sides+i,b=base+j*sides+(i+1)%sides;
+      if(j)g.idx.push(k-sides,k,b-sides,k,b,b-sides);
+    }
+  }
+  g.fixed=false;
+}
+
+// Roots taper into the soil rather than ending at a horizontal cut. Keep
+// these below the low spray; they belong only to the walking-height cut.
+function rootFlare(g:Geo,seed:number,rad:number,scale:number) {
+  const r=mulberry(seed+805);
+  g.fixed=true;
+  for(let i=0;i<6;i++){
+    const a=i*2.4+.37*r(),run=rad*(1.84+1.97*r()),x=run*Math.cos(a),z=run*Math.sin(a);
+    const knee=[x*.54,.009+r()*.006,z*.54];
+    limb(g,[0,(.034+r()*.036)*scale,0],knee,rad*.72,rad*.367,4);
+    limb(g,knee,[x+z*.28,-.052,z-x*.22],rad*.367,rad*.137,4);
+  }
+  g.fixed=false;
 }
 
 const ico = (detail: number) => {
@@ -86,7 +122,7 @@ const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b
  * layer 1 a spruce twig, layers 2 and 3 whole boughs for the far bank. Red holds the shade (multiplies the vertex colour), alpha the cut-out.
  */
 export function foliageTextures() {
-  const S = 256, layers = 4, data = new Uint8Array(S * S * 4 * layers);
+  const S = 256, layers = 4+forms.length, data = new Uint8Array(S * S * 4 * layers);
   const cv = new OffscreenCanvas(S, S), cx = cv.getContext('2d', { willReadFrequently: true })!;
   const r = mulberry(5);
   const gray = (v: number) => { const k = Math.round(Math.max(0, Math.min(1, v)) * 255); return `rgb(${k},${k},${k})`; };
@@ -141,7 +177,7 @@ export function foliageTextures() {
           leaf(x+reach*Math.cos(d), y+reach*Math.sin(d), d, 9+11*r(), 9+9*r(), light*(.66+.48*r()));
         }
       }
-    } else {
+    } else if (L === 3) {
       // One whole whorl of a distant cedar, seen along the trunk. Branch
       // lengths and gaps are preserved in the silhouette from above too.
       for (let j = 0; j < 19; j++) {
@@ -152,9 +188,9 @@ export function foliageTextures() {
           leaf(x,y,a+(k%2?1:-1)*(.5+.69*r()),(12+24*r())*(1-.77*t),6+7*r(),light);
         }
       }
-    }
+    } else crownProfile(cx,L-4,r);
     const px = cx.getImageData(0, 0, S, S).data, o = L * S * S * 4;
-    for (let i = 0; i < S * S; i++) { data[o + i * 4] = px[i * 4]; data[o + i * 4 + 3] = px[i * 4 + 3]; }
+    for (let i = 0; i < S * S; i++) { data[o + i * 4] = Math.round(px[i * 4]*px[i * 4 + 3]/255); data[o + i * 4 + 3] = px[i * 4 + 3]; }
   }
   const t = new THREE.DataArrayTexture(data, S, S, layers);
   t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.NoColorSpace;
@@ -169,9 +205,9 @@ function build(g: Geo) {
   b.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3));
   b.setAttribute('normal', new THREE.Float32BufferAttribute(g.nrm, 3));
   b.setAttribute('vcol', new THREE.Float32BufferAttribute(g.col, 3));
-  b.setAttribute('uvc', new THREE.Float32BufferAttribute(g.uvc, 3));
+  b.setAttribute('uvc', new THREE.Float32BufferAttribute(g.uvc, 4));
   b.setIndex(g.idx);
-  (b as any).cards = g.uvc.some((v, i) => i % 3 === 2 && v > 0);
+  (b as any).cards = g.uvc.some((v, i) => i % 4 === 2 && v > 0);
   return b;
 }
 
@@ -184,11 +220,14 @@ function broadleaf(seed: number, detail: number, alder=false) {
   const lean = [(r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.06];
   const forkY = 0.32 + 0.1 * r();
   const top = [lean[0], forkY, lean[2]];
-  limb(g, [0, -0.05, 0], top, 0.04, 0.03, detail ? 8 : 5);
+  if(detail===1)bole(g,seed,top,.037,.026);
+  else limb(g,[0,-.05,0],top,.037,.026,5);
+  if(detail===1&&!alder)rootFlare(g,seed,.04,1);
   const crownC = [lean[0], 0.66, lean[2]], crownR = [0.36, 0.3, 0.36];
   const leaf = alder?[.072,.112,.043]:[0.055, 0.09, 0.032];
   // Exposed knees in the drowned wood split just above the wet line.
   // Root forks and drooping sprays live in the same close tree batch.
+  g.fixed=true;
   if(alder)for(let j=0;j<8;j++){
     const a=j*2.4,l=.069+.069*r(),x=l*Math.cos(a),z=l*Math.sin(a);
     const knee=[x,.038+.054*r(),z];
@@ -196,6 +235,7 @@ function broadleaf(seed: number, detail: number, alder=false) {
     limb(g,knee,[x*1.24,-.062,z*1.11],.013,.007,5);
     if(j%2)limb(g,knee,[x*.81+z*.84,-.039,z-x*.57],.008,.005,4);
   }
+  g.fixed=false;
   const tips: [number[], number][] = [];
   const nLimbs = detail ? 5 : 4;
   for (let i = 0; i < nLimbs; i++) {
@@ -281,13 +321,22 @@ function broadleaf(seed: number, detail: number, alder=false) {
  */
 function conifer(seed: number, detail: number) {
   const g = newGeo(), r = mulberry(seed);
-  limb(g, [0, -0.05, 0], [0, 0.95, 0], 0.024, 0.006, detail ? 7 : 5);
-  const whorls = detail===1 ? 16 : detail===2 ? 9 : 7, pts = detail===1 ? 9 : 4;
-  const needle = [0.03, 0.06, 0.035];
+  if(detail===1)bole(g,seed,[0,.953,0],.024,.004);
+  else limb(g,[0,-.05,0],[0,.95,0],.022,.004,5);
+  if(detail===1){
+    rootFlare(g,seed,.024,.73);
+    // Ragged stubs and fork scars remain after the lower whorls die.
+    for(let i=0;i<8;i++){
+      const a=i*2.4+.26*r(),y=.134+r()*.4,l=.033+.047*r();
+      limb(g,[0,y,0],[l*Math.cos(a),y+.049*r(),l*Math.sin(a)],.008,.0034,4);
+    }
+  }
+  const whorls = detail===1 ? 15 : detail===2 ? 10 : 8, pts = detail===1 ? 6 : 4;
+  const needle = [.043, .076, .032];
   for (let t = 0; t < whorls; t++) {
-    const f = t / whorls;                                        // 0 at the bottom
-    const y = 0.243 + f * 0.705, rad = 0.275 * Math.pow(1 - f, .87) + 0.026;
-    const shade = 0.55 + 0.5 * f;                                 // lower whorls sit in shade
+    const f = (t+.28*r()) / whorls;
+    const y=.291+f*.686,rad=(.269*Math.pow(1-f,.8)+.029)*(.86+.22*r());
+    const shade = .69+.41*f;                                 // lower whorls sit in shade
     if (!detail) {
       // One folded, textured fan replaces the hard polygon skirt. Its
       // normals turn with the branches, rather than facing the camera.
@@ -302,28 +351,34 @@ function conifer(seed: number, detail: number) {
       }
       continue;
     }
-    // a saw-edged skirt: on near trees only a dark inner one, the branches are cards
+    // Feathered inner fans fill the gaps, with open edges seen from below.
     {
-      const base = g.pos.length / 3, rot = r() * 6.28, rr = rad * 0.55, yy = y;
-      const ctr = pushV(g, [0, yy + rr * .35, 0], [0, 1, 0], needle.map(v => v * shade * 0.6));
+      const base = g.pos.length / 3, rot = r() * 6.28, rr = rad * 0.84, yy = y;
+      const ctr = pushV(g, [0, yy + rr * .35, 0], [0, 1, 0], needle.map(v => v * shade * .83),[.5,.5,4]);
       for (let k = 0; k <= pts * 2; k++) {
         const tip = k % 2 === 0, a = rot + k / (pts * 2) * Math.PI * 2;
         const rk = tip ? rr * (0.85 + 0.3 * r()) : rr * (0.45 + 0.1 * r());
         const droop = tip ? rr * (0.32 + 0.29 * r()) : rr * 0.12;
         const n = norm([Math.cos(a) * 0.8, 0.75, Math.sin(a) * 0.8]);
         const c = needle.map(v => v * shade * (tip ? 1.15 : 0.75) * (0.85 + 0.3 * r()) * 0.6);
-        pushV(g, [Math.cos(a) * rk, yy - droop, Math.sin(a) * rk], n, c);
+        pushV(g, [Math.cos(a) * rk, yy - droop, Math.sin(a) * rk], n, c,[.5+.5*Math.cos(a),.5+.5*Math.sin(a),4]);
       }
       for (let k = 0; k < pts * 2; k++) g.idx.push(base + 1 + k, ctr, base + 2 + k);
     }
     // branches: two crossed twig cards each, drooping from the trunk to the whorl's edge
     const nb = detail===2 ? 5 : 7, rot = r() * 6.28;
     for (let b = 0; b < nb; b++) {
-      const a = rot + (b + 0.3 * r()) / nb * Math.PI * 2, len = rad * (1.0 + 0.25 * r()), droop = len * (0.25 + 0.2 * r());
+      if(t<whorls*.8&&r()<.107)continue;
+      const a=rot+(b+.5*r())/nb*Math.PI*2,len=rad*(.838+.47*r());
+      const droop=len*(.126+.254*r()-.157*f);
       const d = norm([Math.cos(a) * len, -droop, Math.sin(a) * len]);
       const side = norm(cross([0, 1, 0], d)), upv = cross(d, side);
       const c0 = [Math.cos(a) * len * 0.5, y - droop * 0.5, Math.sin(a) * len * 0.5];
-      const L = Math.hypot(len, droop), W = len * 0.75;
+      const L=Math.hypot(len,droop),W=len*(.65+.24*r());
+      if(detail===1&&t<6&&b%2===0){
+        // Branch wood is visible looking up from the foot of a tree.
+        limb(g,[0,y,0],[c0[0]*1.58,y-droop*.74,c0[2]*1.58],.0068,.0029,3);
+      }
       const nrm = (P: number[]) => norm([P[0] * 3, 0.9, P[2] * 3]);
       const ao = (P: number[]) => shade * (0.6 + 0.6 * Math.min(1, Math.hypot(P[0], P[2]) / Math.max(0.05, rad)));
       for (const tilt of detail===2 ? [b%2?.71:-.71] : [-.45, .45]) {
@@ -332,11 +387,14 @@ function conifer(seed: number, detail: number) {
       }
     }
   }
-  // the spire
-  const base = g.pos.length / 3;
-  for (let k = 0; k <= 6; k++) { const a = k / 6 * Math.PI * 2; pushV(g, [Math.cos(a) * 0.03, 0.9, Math.sin(a) * 0.03], norm([Math.cos(a), 0.5, Math.sin(a)]), needle.map(v => v * 1.1)); }
-  const tipV = pushV(g, [0, 1.02, 0], [0, 1, 0], needle.map(v => v * 1.2));
-  for (let k = 0; k < 6; k++) g.idx.push(base + k, tipV, base + k + 1);
+  // A broken leader of crossing sprays, not a bare cone on a pole.
+  for(let i=0;i<(detail?6:3);i++){
+    const a=i*2.4+r()*.63,f=i/(detail?6:3),size=.105-.048*f;
+    const dx=Math.cos(a),dz=Math.sin(a);
+    card(g,[dx*.011,.921+.059*f,dz*.011],
+      [dx*size*.43,size,dz*size*.43],[-dz*size,.013,dx*size],
+      needle.map(v=>v*1.3),1,()=>norm([dx,.94,dz]),()=>1.05);
+  }
   return build(g);
 }
 
@@ -387,21 +445,11 @@ export interface TreeCtx {
   layers: { near: number; far: number };
 }
 
-const MAXT = 24000;
-const COLS = Math.round(CIRC/9), ROWS = Math.round(2*HW/9), CELL_S = CIRC/COLS, CELL_Z = 2*HW/ROWS;
-const RAD = 560, RB = 128, REFRESH = 32;
-/** Colour of a stand of trees at strip (s, z): k how strongly it shows (conifers less) */
-export function standTint(s: any, z: any, k: number) {
-  const q = vec2(s, z);
-  const a = mx_noise_float(q.div(170)).mul(0.5).add(0.5), b = mx_noise_float(q.div(260).add(vec2(41, 17))).mul(0.5).add(0.5);
-  const fresh = smoothstep(0.62, 0.78, a), dark = smoothstep(0.38, 0.22, a), copper = smoothstep(0.72, 0.84, b).mul(float(1).sub(fresh));
-  let t: any = mix(vec3(1), vec3(1.3, 1.22, 0.62), fresh.mul(0.8));
-  t = mix(t, vec3(0.72, 0.82, 0.92), dark.mul(0.7));
-  t = mix(t, vec3(2.0, 0.95, 0.5), copper.mul(0.75));
-  return mix(vec3(1), t, k);
-}
-export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, villages: Village[], detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: TreeCtx, beds:Stratum[]=[]) {
+const MAXT=11500, RB=128, REFRESH=20;
+export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, villages: Village[], detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: TreeCtx, beds:Stratum[], ground:Uint8Array) {
   const fol = foliageTextures();
+  const shape=uniformArray(forms.map(q=>new THREE.Vector4(q.y,q.f,q.b,0)),'vec4');
+  const paint=uniformArray(forms.map(q=>new THREE.Vector3(...q.leaf)),'vec3');
   const kinds = [conifer(11, 1), conifer(37, 1), conifer(11, 0), broadleaf(23, 1), broadleaf(71, 1), broadleaf(23, 0), bush(5, 1), bush(43, 1, true), bush(5, 0), conifer(11,2), broadleaf(23,2), broadleaf(65,1,true)].map((geo, kind) => {
     const inst = new Float32Array(MAXT * 4), inst2 = new Float32Array(MAXT * 4);
     const a1 = new THREE.InstancedBufferAttribute(inst, 4), a2 = new THREE.InstancedBufferAttribute(inst2, 4);
@@ -409,7 +457,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const cards = (geo as any).cards as boolean;
     // Lambert: leaves and bark are diffuse; a specular lobe turns sun-facing cards white at grazing angles
     const m = new THREE.MeshLambertNodeMaterial({ side: cards ? THREE.DoubleSide : THREE.FrontSide });
-    const ti = attribute('ti', 'vec4'), tj = attribute('tj', 'vec4');   // ti: s, z, h, height | tj: heading, width, tint, padding
+    const ti = attribute('ti', 'vec4'), tj = attribute('tj', 'vec4');   // ti: s, z, h, height | tj: heading, width, tint, growth form
     const p = positionGeometry, n = normalGeometry;
     const ca = cos(tj.x), sa = sin(tj.x);
     // sway: the crown moves, the base stays
@@ -417,29 +465,48 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const flutter=sin(C.uTime.mul(2.61).add(ti.y.mul(.73)).add(p.x.mul(7)).sub(p.z.mul(4)));
     const sway=blown(ti.x,ti.y,C.uTime).sub(.27).mul(kind>=6&&kind<=8?.084:.031)
       .add(flutter.mul(kind>=6&&kind<=8?.013:.003)).mul(flex);
-    const lx = p.x.mul(tj.y), lz = p.z.mul(tj.y), ly = p.y;
-    // Only the cheap outer models change scale. Use the player camera even in the shadow pass.
+    const shrub=kind>=6&&kind<=8, evergreen=kind<3||kind===9;
+    const habit=(shape as any).element(tj.w.toInt());
+    const a=shrub?float(0):habit.x.add(tj.z.sub(.5).mul(.124));
+    // A crowded tree loses its low branches. A windward crown grows
+    // sideways after it has cleared the trunk. Moving all the vertices
+    // of a joint together keeps bark, bough and leaf connected.
+    const y=p.y.clamp(0,1);
+    const vc=attribute('vcol','vec3');
+    const uvc=attribute('uvc','vec4');
+    const isLeaf=uvc.z.greaterThan(.5).or(vc.y.greaterThan(vc.x));
+    const grown=uvc.w.oneMinus().mul(evergreen?smoothstep(0,.05,y):smoothstep(0,.24,y));
+    const ly=p.y.add(a.mul(grown).mul(y.oneMinus()));
+    const bend=shrub?float(0):habit.z.mul(tj.z.mul(.46).add(.77));
+    const spread=shrub?float(1):habit.y.mul(y).add(1);
+    const skew=shrub?float(0):sin(tj.x.mul(7).add(p.y.mul(8))).mul(.17).mul(grown);
+    const lx=p.x.mul(tj.y).mul(spread.add(skew)).add(ly.mul(bend));
+    const lz=p.z.mul(tj.y).mul(spread.sub(skew));
+    // Only small undergrowth changes scale. Use the player camera even in the shadow pass.
     let scale: any = ti.w;
-    if (kind===2 || kind===5 || kind===8) {
+    if (kind===8) {
       const ds = ti.x.sub(C.uCamS.x).abs(), dist = length(vec2(ds.min(float(CIRC).sub(ds)), ti.y.sub(C.uCamS.y)));
-      const end = (kind === 8 ? RB : RAD) - REFRESH;
-      scale = ti.w.mul(float(1).sub(smoothstep(end - (kind === 8 ? 38 : 100), end, dist)));
+      const end=RB-REFRESH;
+      scale = ti.w.mul(float(1).sub(smoothstep(end-38, end, dist)));
     }
     const dS = ca.mul(lx).sub(sa.mul(lz)).add(sway).mul(scale), dZ = sa.mul(lx).add(ca.mul(lz)).add(sway.mul(.31)).mul(scale), dH = ly.mul(scale);
     m.positionNode = C.bend(ti.x.add(dS), ti.z.add(dH), ti.y.add(dZ));
     (m as any).receivedShadowPositionNode = varying(C.bend(ti.x.add(dS), ti.z.add(dH), ti.y.add(dZ)), 'vWorldTr' + kind);
     const fr = C.frame(ti.x);
-    const nS = normalize(vec3(ca.mul(n.x).sub(sa.mul(n.z)), n.y, sa.mul(n.x).add(ca.mul(n.z))));
+    const ny: any=n.y.mul(spread.mul(tj.y)).sub(n.x.mul(bend));
+    const nS = normalize(vec3(ca.mul(n.x).sub(sa.mul(n.z)),ny,sa.mul(n.x).add(ca.mul(n.z))));
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
     m.normalNode = transformNormalToView(varying(nW, 'vNTr' + kind));
-    const vc = attribute('vcol', 'vec3');
     const tint0 = mix(vec3(0.85, 1.0, 0.8), vec3(1.2, 1.1, 0.85), tj.z);
     // stands of a kind grow together: across a hundred metres or so the broadleaf crowns turn
     // fresh yellow-green, dark and bluish, or the copper of beeches; conifers stay darker
     // (per tree, but only from where it stands: the same in every vertex)
     const standT = (varying as any)(standTint(ti.x, ti.y, kind < 3 || kind===9 ? .4 : 1), 'vStand' + kind);
-    const tint = tint0.mul(standT);
-    const col = varying(vc.mul(tint), 'vColTr' + kind);
+    const dye=shrub?vec3(1):(paint as any).element(tj.w.toInt());
+    const tint=select(isLeaf,tint0.mul(standT).mul(dye),mix(vec3(.83,.77,.68),vec3(1.22,1.16,1.07),tj.z));
+    const soil=shrub?float(0):smoothstep(.12,.016,y).mul(select(isLeaf,0,1));
+    const moss=vec3(.44,.687,.217).mul(soil).mul(tj.z.mul(.52).add(.2));
+    const col=varying(vc.mul(tint.add(moss)), 'vColTr'+kind);
     // leaf-scale shading noise so crowns are not smooth blobs up close
     const leafN = (varying as any)(mx_noise_float(vec2(ti.x, ti.y).add(vec2(p.x.add(p.y), p.z.add(p.y)).mul(ti.w).mul(2.6))).mul(0.4).add(0.95), 'vLeafN' + kind)
       .mul(kind===8?mx_noise_float(vec2(p.x.mul(31).add(ti.x),p.y.mul(37).add(p.z.mul(29)))).mul(.25).add(1):float(1));
@@ -447,95 +514,76 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     if (cards) {
       // cut-out foliage: sampled for every fragment (uniform control flow), used on cards only;
       // the threshold drops with distance because mipmaps thin the alpha
-      const uvc = attribute('uvc', 'vec3'), isCard = uvc.z.greaterThan(0.5);
+      const isCard=uvc.z.greaterThan(.5);
       const ft = texture(fol, uvc.xy).depth(uvc.z.sub(1).max(0).round().toInt());
       const dCam = length(positionWorld.sub(cameraPosition));
       (m as any).maskNode = isCard.not().or(ft.a.greaterThan(mix(float(0.5), float(0.18), smoothstep(30.0, 170.0, dCam))));
       // Read the trunk in silhouette as well as in direct light. Longitudinal
       // ridges use tree-local metres so they follow the trunk as it sways.
-      const bark=mx_noise_float(vec2(p.x.add(p.z.mul(.73)).mul(32).add(sin(p.y.mul(7)).mul(.12)),p.y.mul(2.6)).mul(ti.w));
-      const relief=bark.mul(.59).add(1.16).max(.51);
+      // Sample in stem metres, with the same register up both sides
+      // of a fork. Coarse plates separate into much finer bark fibres.
+      const axis=p.x.add(p.z.mul(.73)).mul(ti.w);
+      const height=p.y.mul(ti.w);
+      const twist=axis.mul(9).add(sin(height.mul(1.9)).mul(.17));
+      const bark=mx_noise_float(vec2(twist,height.mul(.77)));
+      const split=mx_noise_float(vec2(twist.mul(3.69).add(bark),height.mul(3.33)));
+      const relief=bark.mul(.81).add(split.mul(.58)).add(1.12).max(.43);
       // Restore average colour where transparent texels dilute a distant bough.
       const distant = kind === 2 || kind === 5;
-      const needles = distant ? ft.r.div(ft.a.max(.3)) : ft.r;
+      const needles=ft.r.div(ft.a.max(.29));
       const trunk = kind === 9 || kind === 10 || distant ? float(1) : mix(relief,float(1),smoothstep(7,27,dCam));
       shadeT = select(isCard, needles.mul(1.35), trunk);
     }
     m.colorNode = col.mul(leafN).mul(shadeT);
     const day: any = varying(C.shadowFn({ P: C.bend(ti.x, ti.z.add(3), ti.y), L: C.uSun }), 'vDayTr' + kind);   // per vertex: constant over a tree
     const up = dot(nW, fr.up).mul(0.5).add(0.5);
-    m.emissiveNode = col.mul(mix(float(1),shadeT,.78)).mul(ambient(day, up.mul(0.8).add(0.2), C.uSunE));   // a crown is lit from all round
-    const eye=visibleInstances(scene,geo,m,kind===2 || kind===5 || kind===8 || kind===9 || kind===10 ? C.layers.far : C.layers.near,'ti','tj');
+    const through=varying(up.mul(.75).add(.25),'leafUp'+kind);
+    const glow=vec3(.068,.106,.021).mul(through).mul(day);
+    m.emissiveNode=col.mul(mix(float(1),shadeT,.78)).mul(ambient(day,through,C.uSunE).add(glow));
+    const eye=visibleInstances(scene,geo,m,kind===2 || kind===5 || kind===8 || kind===9 || kind===10 ? C.layers.far : C.layers.near,'ti','tj',undefined,!shrub);
     return { geo, inst, inst2, a1, a2, eye, n: 0 };
   });
-  void smoothstep; void length;
-
-  // Integer cell counts close the grid exactly at the wrap and both rims.
-  const NEAR_T = 70, CB = 4, NEAR_B = 43;
-  const canopy=(species:number,d:number,variant:number)=>d<NEAR_T ? species*3+variant : d<139 ? 9+species : species*3+2;
-  let lastS = NaN, lastZ = NaN;
-  const fAt = forestSampler(forest);
-  const gardens = groves(world, villages,beds);
-  // Keep a small halo beyond the largest camera boom and refresh span.
-  // The collision radius comes from the basal taper of the actual stem.
+  const CB=4, NEAR_B=43;
+  const fAt=forestSampler(forest);
+  const survey=surveyStands(world,villages,beds,fAt,detailAt,allow,ground);
+  const crowns=distantCrowns(scene,fol,C,survey,shape,paint);
   const trunks:{s:number;z:number;h:number;top:number;r:number}[]=[];
+  let lastS=NaN,lastZ=NaN,lastH=NaN;
   return {
     trunks,
-    update(camS: number, camZ: number) {
-      let ds = Math.abs(camS - lastS); ds = Math.min(ds, CIRC - ds);
-      if (Math.hypot(ds, camZ - lastZ) < REFRESH) return;
-      lastS = camS; lastZ = camZ;trunks.length=0;
-      for (const k of kinds) k.n = 0;
-      const c0 = Math.floor((camS - RAD) / CELL_S), c1 = Math.floor((camS + RAD) / CELL_S);
-      const r0 = Math.max(0, Math.floor((camZ - RAD + HW) / CELL_Z)), r1 = Math.min(ROWS - 1, Math.floor((camZ + RAD + HW) / CELL_Z));
-      for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
-        const wcx = ((cx % COLS) + COLS) % COLS;
-        const h1 = hash(wcx, cy, 501), h2 = hash(wcx, cy, 502), h3 = hash(wcx, cy, 503);
-        const s = (wcx + (h1 & 0xFFFF) / 65536) * CELL_S, z = -HW + (cy + (h1 >>> 16) / 65536) * CELL_Z;
-        if(Math.abs(z)>HW-4)continue;
-        let dS = Math.abs(s - camS); dS = Math.min(dS, CIRC - dS);
-        const d = Math.hypot(dS, z - camZ); if (d > RAD) continue;
-        const f = fAt(s, z);
-        // forests where the map says so, a scatter of single trees elsewhere
-        const p = f * 0.85 + 0.012;
-        if ((h2 & 0xFFFF) / 65536 > p||rainShadow(s,z)>.68||glade(s,z)>.72||cinder(s,z)>.71) continue;
-        const alder=floodwood(s,z)>.43;
-        const spring=s>14300&&s<15060&&springBank(s,z)<137;
-        const h = sampleField(world.height, s, z);
-        if (sampleField(world.water, s, z) > h + (alder?.58:-.3) || h < 2 || h>401 || s>80&&s<2820&&h<9.8) continue;
-        const grade=Math.hypot(sampleField(world.height,s+3,z)-sampleField(world.height,s-3,z),
-          sampleField(world.height,s,z+3)-sampleField(world.height,s,z-3))/6;
-        if(grade>(f<.05?.64:1.24))continue;
-        if (!allow(s, z, (h3 >>> 20) / 4096)) continue;
-        const R = regionAt(s);
-        const coldness = R.cold + Math.max(0, (h - 200) / 250);
-        const kind = !alder&&!spring&&(h3 & 0xFF) / 255 < (R.index===2?.67:.25) + 0.6 * Math.min(1, coldness) ? 0 : 1;
-        // detailed models near the camera (two shapes each), a cheaper one beyond NEAR_T
-        const K = kinds[alder&&d<NEAR_T?11:canopy(kind,d,h2>>>31)]; if (K.n >= MAXT) continue;
-        const r4 = ((h3 >>> 8) & 0xFFFF) / 65536, r5 = (h3 >>> 24) / 255;
-        const height = (kind === 0 ? (R.index===2?24:17) : alder?10:spring?8:12) * (0.65 + 0.7 * r4) * (0.75 + 0.35 * f);
-        const o = K.n * 4;
-        // the ground carries fine relief only within about 230 m (full-detail terrain tiles);
-        // beyond, sink trees into would-be dips rather than float them over smoothed ground
-        const dh = detailAt(s, z), base = h + (d < 230 ? dh : Math.min(0, dh)) - .25 - grade*(d>230?1.24:.41);
-        K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = base; K.inst[o + 3] = height;
-        K.inst2[o] = r5 * 6.283; K.inst2[o + 1] = kind === 0 ? 0.85 + 0.3 * r4 : 0.9 + 0.5 * r5; K.inst2[o + 2] = (h2 >>> 16) / 65536;
-        if(d<86)trunks.push({s,z,h:base,top:height*(kind===0?.64:.35),
-          r:height*K.inst2[o+1]*(kind===0?.022:.037)});
-        K.n++;
-      }
-      // Use the same distance meshes, shadows and instance buffers for the
-      // planted trees as for wild stands. Each group is fixed, including when viewed
-      // from the opposite bank.
-      for (const p of gardens) {
-        if (Math.abs(p.s-camS)>RAD) continue; // all groups are away from the seam
-        const d=Math.hypot(p.s-camS,p.z-camZ);
-        if(d>(p.kind===2?RB:RAD))continue;
-        const K=kinds[p.kind===2?(d<NEAR_B?6:8):canopy(p.kind,d,p.heading<3?0:1)]; if(K.n>=MAXT)continue;
+    update(s:number,z:number,eye:THREE.Vector3) {
+      // Snap the survey, not the eye. Returning to a spot from either
+      // direction selects the same cut. Height matters in free flight.
+      const camS=Math.round(s/REFRESH)*REFRESH%CIRC,camZ=Math.round(z/REFRESH)*REFRESH;
+      const camH=Math.round((R-Math.hypot(eye.x,eye.y))/REFRESH)*REFRESH;
+      if(camS===lastS&&camZ===lastZ&&camH===lastH)return;
+      lastS=camS;lastZ=camZ;lastH=camH;trunks.length=0;
+      for(const k of kinds)k.n=0;
+      crowns.split(eye,511,(a,i)=>{
+        const s=a[i],z=a[i+1],h=a[i+2],height=a[i+3],angle=a[i+4],width=a[i+5],tint=a[i+6],form=a[i+7];
+        const d2=range2(s,z,h+height*.48,camS,camZ,camH);
+        const kind=treeForm(form),species=kind===FIR?0:1;
+        // Several irregular boundaries instead of a whole row changing
+        // shape at once. Keep the tallest silhouettes detailed longer.
+        const reach=206+height*3.87+tint*52;
+        if(d2>reach*reach)return false;
+        const variant=angle<3.14?0:1;
+        const K=kinds[d2<(47+17*tint)**2?(kind===ALDER?11:species*3+variant):
+          d2<(97+40*tint)**2?9+species:species*3+2];
+        if(K.n>=MAXT)return false;
         const o=4*K.n++;
-        K.inst.set([p.s,p.z,p.h,p.height],o);
-        K.inst2.set([p.heading,p.width,p.tint,0],o);
-        if(d<86&&p.kind!==2)trunks.push({s:p.s,z:p.z,h:p.h,top:p.height*.39,r:p.height*p.width*.031});
+        K.inst[o]=s;K.inst[o+1]=z;K.inst[o+2]=h;K.inst[o+3]=height;
+        K.inst2[o]=angle;K.inst2[o+1]=width;K.inst2[o+2]=tint;K.inst2[o+3]=profile(form);
+        if(d2<86*86)trunks.push({s,z,h,...trunk(form,height,width)});
+        return true;
+      });
+      for(const p of survey.shrubs){
+        if(Math.abs(p.s-camS)>RB)continue;
+        const d=range2(p.s,p.z,p.h,camS,camZ,camH);
+        if(d>RB*RB)continue;
+        const K=kinds[d<NEAR_B*NEAR_B?6:8];if(K.n>=MAXT)continue;
+        const o=4*K.n++;
+        K.inst.set([p.s,p.z,p.h,p.height],o);K.inst2.set([p.heading,p.width,p.tint,0],o);
       }
       // bushes: forest edges, understory, stream banks, scattered thickets on open ground
       const NCB = CIRC / CB;
@@ -554,7 +602,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         let p = 0.012 + 0.3 * edge + 0.1 * f + 0.22 * thicket;
         if ((h2 & 0xFFFF) / 65536 > p||cinder(s,z)>.67||glade(s,z)>.66) continue;
         const h = sampleField(world.height, s, z), wl = sampleField(world.water, s, z);
-        if (wl > h - 0.25 || h < 1.5) continue;
+        if (wl > h - 0.25 || h < 1.5 || Math.abs(camH-h)>RB) continue;
         const sl = Math.abs(sampleField(world.height, s + 4, z) - sampleField(world.height, s - 4, z)) / 8 + Math.abs(sampleField(world.height, s, z + 4) - sampleField(world.height, s, z - 4)) / 8;
         if (sl > 0.9) continue;
         const R = regionAt(s);
@@ -578,7 +626,10 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         k.geo.instanceCount = k.n;k.eye.populate();
       }
     },
-    trim(frustum:THREE.Frustum,column:THREE.Frustum){for(const k of kinds)k.eye.trim(frustum,column);},
+    trim(frustum:THREE.Frustum,column:THREE.Frustum,mid:THREE.Frustum,eye:THREE.Vector3,fov:number){
+      crowns.trim(frustum,mid,eye,fov);
+      for(const k of kinds)k.eye.trim(frustum,column);
+    },
     count: () => kinds.reduce((a, k) => a + k.n, 0),
   };
 }

@@ -39,12 +39,18 @@ try{
      const s=across?start:fixed,z0=across?fixed:start,progress=()=>across?st.s:st.z;
      Object.assign(st,{s,z:z0,h:d.solidGround(s,z0,deck??d.ground(s,z0)+.3),mode:'ground',vs:0,vz:0,vh:0,stagger:0,yaw});
      const input={moveX:0,moveY:1,camYaw:yaw,sprint:false,walk:false,jump:false,jumpPressed:false,down:false};
-     let air=0,wet=0,drop=0,stuck=0,trace=[];
+     let air=0,wet=0,drop=0,stuck=0,trace=[],released=false;
      for(let i=0;i<Math.abs(end-start)*20+100;i++){
        // Use the real approach and wait for the leaves to meet. Starting
        // with a complete deck hid unreachable controls and broken releases.
        if(name==='wheel bridge'&&!d.RS.masonry.bridge){
-         d.interact();d.RS.masonry.advance(1/60);
+         // This loop drives physics, not the live dialogue controller.
+         // A use on every tick would start a conversation up the street
+         // and never run the real walk-away check. Use the release once.
+         if(!released&&d.action()?.label==='Lower bridge'){
+           d.interact();released=true;
+         }
+         d.RS.masonry.advance(1/60);
        }
        const h=st.h,z=progress();update(1/60,input);
        if(s===16361&&!wet&&i%20===0)trace.push([st.s,st.z,st.h,st.groundS,st.groundZ].map(x=>x.toFixed(2)));
@@ -54,7 +60,7 @@ try{
        if((progress()-end)*sign>=0||stuck>60)break;
      }
      if(wet)console.log(JSON.stringify(trace.slice(-12)));
-     return {name,end,s:st.s.toFixed(2),z:+st.z.toFixed(2),h:+st.h.toFixed(2),air,wet,drop:+drop.toFixed(2),ok:(progress()-end)*sign>=0&&drop<1&&!wet&&!air};
+     return {name,end,s:st.s.toFixed(2),z:+st.z.toFixed(2),h:+st.h.toFixed(2),air,wet,drop:+drop.toFixed(2),ok:(progress()-end)*sign>=0&&drop<1&&!wet&&!air&&(name!=='wheel bridge'||released&&d.RS.masonry.bridge)};
    });
  });console.table(stats);
  const frames=[];

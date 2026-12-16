@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-16 · Astra · Remove a dark band and the repeating sand grid. Carry the relief, planted avenues and ten distinct tree forms into the distance without drawing every stem.
+
 - 2026-12-16 · Astra · Let neighbours talk at their doors. Greet one, ask about their work or the district and walk away. Give their tools, steps and voices a place in the sound field.
 
 - 2026-12-16 · Astra · Open a three-level limestone crossing, replace stacked rubble and the dark curtain at the entrance, and give the desert an asymmetric dune field and a sound of its own.

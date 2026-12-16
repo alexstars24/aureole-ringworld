@@ -111,7 +111,7 @@ export function badlands(height:Float32Array,rivers:ReturnType<typeof valley>[])
       const red=basin+caps*(crown+(1-dune)*ss(15,60,crown)*6);
       const bedrock=sandstone(s,z);
       const stoss=lee?windBed(s,z):0;
-      const sand=base+8+.017*z+4.4*swale+.73*wind+grain*.17+
+      const sand=base+8+.017*z+3.8*swale+.54*wind+grain*.071+
         Math.max(stoss,bedrock+.2*stoss)+Math.min(stoss,bedrock)*.16;
       height[i]+=dry*(red+(sand-red)*lee-height[i]);
     }

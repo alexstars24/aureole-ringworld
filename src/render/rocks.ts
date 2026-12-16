@@ -54,7 +54,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     const q=varying(vec3(dS,dH,dZ).add(vec3(ri.x.mul(.37),ri.z.mul(.41),ri.y.mul(.41))),'vRkP');
     const w=pow(abs(nS),vec3(4)),wn=w.div(w.x.add(w.y).add(w.z).max(.001));
     const tex=(t:THREE.DataArrayTexture,uv:any,k=2.66)=>texture(t,uv.div(k)).depth(int(GL.rock)).rgb;
-    const smp=(uv:any)=>pow(tex(ground.color,uv),vec3(2.2)).div(vec3(...ground.means[GL.rock] as [number, number, number]));
+    const smp=(uv:any)=>tex(ground.color,uv).div(vec3(...ground.means[GL.rock] as [number, number, number]));
     const photo=smp(q.zy).mul(wn.x).add(smp(q.xz).mul(wn.y)).add(smp(q.xy).mul(wn.z));
     const bump=(uv:any)=>tex(ground.normal,uv).xy.mul(2).sub(1);
     const a=bump(q.zy),b=bump(q.xz),c=bump(q.xy);

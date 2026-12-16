@@ -1,0 +1,165 @@
+// One survey for the trunks underfoot, the far crowns and the light reaching
+// the forest floor. The eye chooses a representation, never a planting site.
+import { CIRC, HW, DX, NX, NZ, R } from './const.ts';
+import { sampleField, type WorldData } from './field.ts';
+import { regionAt } from './regions.ts';
+import { fbm, hash } from './noise.ts';
+import { cinder, floodwood, glade, springBank } from './habitats.ts';
+import { rainShadow } from './rain-shadow.ts';
+import { groves } from './groves.ts';
+import type { Stratum } from './strata.ts';
+import type { Village } from './villages.ts';
+import { patchBounds } from './tile-bounds.ts';
+
+const COLS = Math.round(CIRC/9), ROWS = Math.round(2*HW/9);
+const DS = CIRC/COLS, DZ = 2*HW/ROWS;
+const BLOCK = 150;
+export const STRIDE = 8; // s, z, root, height, heading, width, tint, form
+export const FIR=0, BROAD=1, ALDER=2;
+// The same crown line drives the branching height, tint and silhouette
+// at every range. Width scales the whole tree; flare widens only boughs
+// near the top. A bent crown leans along its individual heading.
+export const forms=[
+  // family     width lift  flare  lean      foliage
+  {kind:FIR,   w:.92,  y: .04,f: .09,b: .037,leaf:[.94,1,1.03]}, // cedar
+  {kind:FIR,   w:.51,  y:-.05,f: .06,b: .015,leaf:[.84,.91,1.16]}, // spire
+  {kind:FIR,   w:.82,  y: .39,f: .51,b:-.077,leaf:[1.44,1.21,.83]}, // high pine
+  {kind:FIR,   w:1.04, y: .25,f: .28,b: .173,leaf:[1.18,1.09,1.15]}, // wind flag
+  {kind:BROAD, w:1,    y:-.07,f: .04,b: .057,leaf:[1,1,.93]}, // oak
+  {kind:BROAD, w:.49,  y:-.17,f:-.17,b:-.024,leaf:[1.24,1.27,.97]}, // column
+  {kind:BROAD, w:1.19, y: .23,f: .14,b:-.104,leaf:[1.33,1.08,.81]}, // wide fork
+  {kind:BROAD, w:1.13, y: .38,f: .32,b: .095,leaf:[1.49,1.33,.92]}, // spring
+  {kind:ALDER, w:.91,  y: .04,f: .09,b:-.124,leaf:[1.22,1.13,1.18]}, // alder
+  {kind:ALDER, w:1.07, y:-.15,f:-.06,b: .094,leaf:[1.37,1.35,1.02]}, // hanging sprays
+] as const;
+export const PLANTED=forms.length;
+export const profile=(form:number)=>form%PLANTED;
+export const treeForm=(form:number)=>forms[profile(form)].kind;
+
+// Seed and exposure matter independently of age. Consecutive cohorts
+// still grow together on the same side of a clearing.
+export function habit(fir:boolean,wet:boolean,spring:boolean,exposure:number,age:number,roll:number) {
+  if(wet)return roll<.41?8:9;
+  if(spring)return roll<.24?5:roll<.42?8:7;
+  if(fir){
+    if(roll<.17+.27*exposure&&age>.35)return exposure>.67?3:2;
+    if(roll>.68+.15*exposure||age<.18)return 1;
+    return 0;
+  }
+  return roll<.31-.16*exposure?5:roll>.79-.32*exposure&&age>.27?6:4;
+}
+
+// Dapple is a footprint, not a colour baked over the whole forest polygon.
+// Record it in the spare green channel of the terrain's 4 m material survey.
+export function shadeRoot(ground:Uint8Array,s:number,z:number,radius:number){
+  const u=s/DX-.5,v=(z+HW)/DX-.5,r=radius/DX;
+  for(let j=Math.max(0,Math.ceil(v-r));j<=Math.min(NZ-1,v+r);j++){
+    for(let i=Math.ceil(u-r);i<=u+r;i++){
+      const f=1-((i-u)**2+(j-v)**2)/(r*r);
+      if(f<=0)continue;
+      const k=4*(j*NX+(i+NX)%NX)+1;
+      ground[k]+=Math.round((255-ground[k])*f*f*.88);
+    }
+  }
+}
+
+export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[],
+  density:(s:number,z:number)=>number, detailAt:(s:number,z:number)=>number,
+  allow:(s:number,z:number,rnd:number)=>boolean, ground:Uint8Array){
+  const bins=new Map<number,{x:number;y:number;lo:number;hi:number;items:number[]}>();
+  let total=0;
+  function plant(s:number,z:number,h:number,height:number,heading:number,width:number,tint:number,form:number){
+    const x=Math.floor(s/BLOCK),y=Math.floor((z+HW)/BLOCK);
+    const id=y*CIRC/BLOCK+x;
+    let bin=bins.get(id);
+    if(!bin){bin={x,y,lo:Infinity,hi:-Infinity,items:[]};bins.set(id,bin);}
+    bin.lo=Math.min(h,bin.lo);bin.hi=Math.max(h+height,bin.hi);
+    bin.items.push(s,z,h,height,heading,width,tint,form);
+    total++;
+    // No shadow on the valley floor from roots on the nursery or a roof.
+    if(form<PLANTED||h-sampleField(world.height,s,z)<1)
+      shadeRoot(ground,s,z,2.7+height*width*(treeForm(form)===FIR?.39:.49));
+  }
+  for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
+    const a=hash(col,row,501), b=hash(col,row,502);
+    const s=(col+(a&65535)/65536)*DS,z=(row+(a>>>16)/65536)*DZ-HW;
+    const f=density(s,z);
+    if((b&65535)/65536>f*.85+.012||Math.abs(z)>HW-4)continue;
+    if(rainShadow(s,z)>.68||glade(s,z)>.72||cinder(s,z)>.71)continue;
+    const alder=floodwood(s,z)>.43;
+    const spring=s>14300&&s<15060&&springBank(s,z)<137;
+    const h=sampleField(world.height,s,z);
+    if(sampleField(world.water,s,z)>h+(alder?.58:-.3)||h<2||h>401||s>80&&s<2820&&h<9.8)continue;
+    const grade=Math.hypot(sampleField(world.height,s+3,z)-sampleField(world.height,s-3,z),
+      sampleField(world.height,s,z+3)-sampleField(world.height,s,z-3))/6;
+    const c=hash(col,row,503);
+    if(grade>(f<.05?.64:1.24)||!allow(s,z,(c>>>20)/4096))continue;
+    const region=regionAt(s), cold=region.cold+Math.max(0,(h-200)/250);
+    const cohort=fbm(s,z,244,2,531);
+    const fir=!alder&&!spring&&(c&255)/255<(region.index===2?.66:.19)+.55*Math.min(1,cold)+cohort*.49;
+    const size=((c>>>8)&4095)/4096,turn=(c>>>24)/255;
+    const extra=hash(col,row,504),roll=(extra&1023)/1024;
+    const open=Math.max(0,Math.min(1,1-f+.38*grade-.27*cohort));
+    const form=habit(fir,alder,spring,open,size,roll);
+    const age=.46+size*.94;
+    const height=(fir?(region.index===2?23.7:17):alder?10:spring?8.7:13)*
+      age*(.78+.34*f+.18*cohort)*(form===5?1.33:form===3?.87:1);
+    const base=h+detailAt(s,z)-.25-grade*.41;
+    const width=forms[form].w*(.76+.32*((extra>>>11)&1023)/1024+.15*open);
+    const heading=form===3?.31+(turn-.5)*1.34:turn*6.283;
+    plant(s,z,base,height,heading,width,(b>>>16)/65536,form);
+  }
+  const gardens=groves(world,villages,beds);
+  for(const p of gardens)if(p.kind!==2){
+    const roll=hash(Math.floor(p.s*8),Math.floor(p.z*8),527)/4294967296;
+    // Keep clipped avenues slim and orchard trees within their plots.
+    const form=p.kind===FIR?(p.width<.57?1:roll<.36?2:0):roll<.17?5:roll<.45?6:4;
+    const width=p.width*(form===1?1:Math.min(1,forms[form].w));
+    plant(p.s,p.z,p.h,p.height,p.heading,width,p.tint,form+PLANTED);
+  }
+  const stands=Array.from(bins.values(),({x,y,lo,hi,items})=>{
+    const bound=patchBounds(x*BLOCK,y*BLOCK-HW,BLOCK,lo-3,hi+4);
+    // On a distant ridge a lone tree, a windbreak or the tallest trees
+    // of a stand still count. Remove the small interior stems first.
+    const n=items.length/STRIDE;
+    const ranks=Array.from({length:n},(_,k)=>{
+      const i=k*STRIDE;
+      const priority=items[i+7]>=PLANTED?2.2:n<38?1.74:1;
+      const height=items[i+3]*(.53+.49*items[i+5])*(.83+.32*items[i+6]);
+      return {i,score:priority*height};
+    }).sort((a,b)=>b.score-a.score);
+    const trees=new Float32Array(items.length),scores=new Float32Array(n);
+    ranks.forEach(({i,score},k)=>{
+      scores[k]=score;
+      for(let j=0;j<STRIDE;j++)trees[k*STRIDE+j]=items[i+j];
+    });
+    return {...bound,radius:bound.radius+27,trees,scores};
+  });
+  return {stands,total,shrubs:gardens.filter(p=>p.kind===2)};
+}
+
+// Exact chord on the cylinder, not the distance walked along its floor.
+// A traveller high over a tree sees the same cut as one across the valley.
+export function range2(s:number,z:number,h:number,eyeS:number,eyeZ:number,eyeH:number){
+  const chord=2*Math.sin((eyeS-s)/R*.5);
+  return (h-eyeH)**2+(z-eyeZ)**2+(R-h)*(R-eyeH)*chord*chord;
+}
+
+export function trunk(form:number,height:number,width:number){
+  if(form>=PLANTED)return {top:height*.39,r:height*width*.031};
+  const fir=treeForm(form)===FIR;
+  return {top:height*(fir?.64:.35+forms[form].y*.5),r:height*width*(fir?.022:.037)};
+}
+
+// Fixed angular size, independent of the dynamic rendering resolution.
+// Changes of sun angle must not replant the forest.
+export function crownCount(scores:Float32Array,distance:number,fov:number){
+  const limit=Math.max(0,distance-330)*Math.tan(fov*Math.PI/360)*.0061;
+  let a=0,b=scores.length;
+  while(a<b){
+    const i=(a+b)>>>1;
+    if(scores[i]>=limit)a=i+1;
+    else b=i;
+  }
+  return a;
+}

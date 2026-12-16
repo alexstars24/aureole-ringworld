@@ -11,30 +11,46 @@ export function sandSea(s:number,z:number){
     ss(13060,13740,s)*ss(16200,15400,s)*ss(117,365,z);
 }
 
+// The upper part of the slip face is close to the angle of repose.
+// At its foot the sand rolls into a concave apron rather than ending
+// in a ruler-straight shadow. Its low end is tangent to the flat.
+function lobe(x:number,height:number,toe:number,run:number){
+  if(height<=0)return 0;
+  if(x<0){
+    const f=Math.max(0,1+x/run);
+    return height*f*f*(1.45-.45*f);
+  }
+  const skirt=Math.min(height*.63,5.1);
+  const fall=height-toe*x;
+  if(fall>=skirt)return fall;
+  const f=Math.max(0,1+fall/skirt);
+  return .25*skirt*f*f;
+}
 export function windBed(s:number,z:number){
   const k=z<0?.72:1;
   const x=(s-14490)/k,y=z/k;
   const u=x*.943+y*.333,v=y*.943-x*.333;
-  const swell=31*Math.sin(.0052*v+.0022*u)+21*Math.sin(.0099*v-.0039*u);
-  const at=(u+swell)/196;
+  const swell=28*Math.sin(.0052*v+.0022*u)+19*Math.sin(.0099*v-.0039*u);
+  const at=Math.floor((u+swell)/208);
   let high=0;
-  // Two neighbours can overlap around a migrating horn. Take the
-  // envelope instead of adding hills, or the slip angles double.
-  for(let i=Math.floor(at)-1;i<=Math.floor(at)+1;i++){
-    const phase=i*4.233,drift=(v+182*Math.sin(phase))/(78+12*Math.cos(phase));
-    const arm=Math.cos(drift+.48*Math.sin(drift*1.39+phase));
-    const sand=ss(-.99,.94,arm*.83+.31*Math.cos(v*.023+phase)+.14*Math.sin(v*.05));
-    const height=5.6+22.4*sand+3.6*Math.sin(phase+.007*v);
-    const axis=i*196+(1-arm)*29+9*Math.sin(v*.026+phase)+21*Math.sin(phase*2.7);
+  // Each train carries asymmetric crescents. Their two horns run past
+  // the central face. Smaller detached dunes occupy some, not all, gaps.
+  for(let i=at-1;i<=at+1;i++){
+    const phase=i*4.233;
+    const side=(v+192*Math.sin(phase))/(82+20*Math.cos(phase));
+    const drift=side+.32*Math.sin(1.72*side+phase)+.112*Math.sin(.031*v-phase);
+    const arc=Math.cos(drift),offset=Math.sin(drift+.72);
+    const feed=ss(-1.04,.96,arc*.94+.26*Math.cos(.018*v+phase)+.16*Math.sin(.041*v));
+    const height=(2.1+32*feed+1.87*Math.sin(.027*v+phase))*ss(-1.27,-.44,arc);
+    const horn=(1-arc)*(33+9*Math.sin(phase+side*.39));
+    const axis=i*208+horn+17*offset+5.1*Math.sin(.038*v+phase)+31*Math.sin(phase*2.7);
     const d=u+swell-axis;
-    // Keep the windward foot gentle and the lip sharp. The independent
-    // lee slope runs out at the foot instead of rounding over at the top.
-    const reach=74+2.22*height,left=Math.max(0,1+d/reach);
-    const stoss=height*left*left*(1.47-.47*left);
-    const fall=Math.max(0,height-.559*d);
-    const main=d<0?stoss:fall*ss(0,2.2,fall);
-    const tail=Math.abs(d-59-16*Math.sin(.022*v+phase));
-    const spur=(1-sand)*ss(53,0,tail)*(4.2+2.9*Math.cos(.013*v+phase));
+    const fall=.563+.033*Math.cos(v*.019+phase)-.073*offset*offset;
+    const main=lobe(d,height,fall,50+2.42*height+14*Math.cos(phase));
+    const arm=Math.cos(.031*v-phase*1.67);
+    const gap=ss(-.64,.74,arm+.24*Math.sin(.053*v))*(1-.31*feed);
+    const tail=d-89-13*arm-16*Math.sin(v*.018+phase);
+    const spur=lobe(tail,(6.9+5.4*Math.cos(.01*v+phase))*gap,.439,36+12*gap);
     high=Math.max(high,main,spur);
   }
   return high*k;

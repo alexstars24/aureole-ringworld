@@ -5,14 +5,14 @@ import { windBed, sandstone } from '../../src/ring/dunes.ts';
 import { sculptBasins } from './basins.ts';
 import { cleft, split, springBank, reedBank } from '../../src/ring/habitats.ts';
 import { valley } from '../../src/ring/country.ts';
-import { DX, HW, NX } from '../../src/ring/const.ts';
+import { DX, HW, NX, NZ } from '../../src/ring/const.ts';
 import { fbm,ss } from '../../src/ring/noise.ts';
 
 const mix=(a:number,b:number,f:number)=>a+(b-a)*f;
 export function landforms(H:Float32Array,W:Float32Array){
   function patch(x:number,y:number,a:number,b:number,level:number|((u:number,v:number)=>number),
     shape:(u:number,v:number,n:number,g:number)=>number,rounded=false){
-    for(let j=Math.floor((y+HW-b)/DX);j<(y+HW+b)/DX;j++)
+    for(let j=Math.max(0,Math.floor((y+HW-b)/DX));j<Math.min(NZ,(y+HW+b)/DX);j++)
       for(let i=Math.floor((x-a)/DX);i<(x+a)/DX;i++){
         const s=(i+.5)*DX,z=(j+.5)*DX-HW,k=j*NX+i;
         const u=s-x,v=z-y,n=fbm(s,z,89,4,910),g=fbm(s,z,386,3,333);

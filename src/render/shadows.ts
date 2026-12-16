@@ -113,7 +113,7 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
   near.s.camera.layers.mask = 1 | (1<<MID_CASTER) | (1<<NEAR_CASTER) | (1<<SUN_NEAR);
   // A column through the entire ring, not a camera-distance test. A tree
   // behind the eye or a slope high overhead can still cross the sun.
-  const column=new THREE.Frustum();
+  const column=new THREE.Frustum(),midColumn=new THREE.Frustum();
 
   camera.layers.enable(NEAR_CASTER); camera.layers.enable(MID_CASTER);
   sun.castShadow = true;
@@ -127,7 +127,7 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
   const f0 = new THREE.Vector3();
   let frame = 0;
   return {
-    column,
+    column,midColumn,
     /** L: unit vector toward the sun; cam, fwd: camera position and view direction (world). */
     update(L: THREE.Vector3, cam: THREE.Vector3, fwd: THREE.Vector3) {
       far.l.position.copy(L).multiplyScalar(2 * R); far.l.target.position.set(0, 0, 0);
@@ -155,12 +155,15 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
           F.L.s.needsUpdate = true;
         }
       }
-      const planes=column.planes;
-      for(const [i,axis] of [ex,ey,ez].entries()){
-        const half=i<2?near.half+2:DEPTH,centre=near.l.target.position.dot(axis);
-        planes[2*i].set(axis,half-centre);
-        planes[2*i+1].set(axis,-half-centre).negate();
+      function bound(planes:THREE.Plane[],layer:Layer){
+        for(const [i,axis] of [ex,ey,ez].entries()){
+          const half=i<2?layer.half+2:DEPTH,centre=layer.l.target.position.dot(axis);
+          planes[2*i].set(axis,half-centre);
+          planes[2*i+1].set(axis,-half-centre).negate();
+        }
       }
+      bound(column.planes,near);
+      bound(midColumn.planes,mid);
       for (const o of [far.l, far.l.target, mid.l, mid.l.target, near.l, near.l.target]) o.updateMatrixWorld();
       if (turned) lastL.copy(L);
     },

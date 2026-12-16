@@ -118,7 +118,7 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32) -> vec4f {
   // thinner than Earth's air at sea level (the Veil holds a lower pressure): across the ring,
   // 7.6 km of air, the far side keeps its shapes instead of drowning in blue
   let sR = vec3f(5.8e-6, 13.5e-6, 33.1e-6) * 1.58;
-  let sM = 8.5e-6;
+  let sM = 5.2e-6;
   let mu = dot(rd, sun);
   let phR = 3.0 / (16.0 * PI) * (1.0 + mu * mu);
   let g = 0.78; let phM = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
@@ -153,9 +153,11 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32) -> vec4f {
     rim += stride;
     entry = edge.z;
     let r = vec3f(length(start.xy),length(P.xy),length((start + rd*dt).xy));
-    let air = smoothstep(vec3f(RR-715.),vec3f(RR-55.),r);
+    let air = smoothstep(vec3f(RR-490.),vec3f(RR-39.),r);
     let valley = dot(air,vec3f(.167,.666,.167));
-    let fog = .000295 * valley;
+    // A damp layer just above the low meadows. The long view across
+    // the ring is mostly through clean air, not a slab of grey fog.
+    let fog = .000064 * valley;
     let solar = max(0.,mu)*max(0.,mu);
     let mist = mix(vec3f(.184,.322,.495),vec3f(.64,.528,.387),solar*.81)*fog*(.083+lit*.917);
     let scat = (sR * phR + vec3f(sM * phM)) * sunE * lit + sR * sunE * .014 + mist;

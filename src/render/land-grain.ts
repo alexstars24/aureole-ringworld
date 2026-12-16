@@ -1,0 +1,101 @@
+// Metre-scale material detail between footprints and whole landforms.
+// Project transport along the wind, melt and harvest directions. Use
+// metres per pixel to retire a frequency, not a radius around the player.
+import { abs, cos, dot, float, fract, mix, sin, smoothstep, step, texture, vec2, vec3 } from 'three/tsl';
+import { ice } from '../ring/formations.ts';
+
+type Surface = {p:any;h:any;dq:any;noise:any;n1:any;n2:any;pixel:any};
+const project=(a:any,b:any)=>vec2(dot(a,b),a.y.mul(b.x).sub(a.x.mul(b.y)));
+function grain(q:Surface,axis:any,x:number,y:number,bend:any,offset:number){
+  const freq=vec2(x,y);
+  return texture(q.noise,project(q.p,axis).mul(freq).add(bend).add(offset)).grad(
+    project(q.dq.xy,axis).mul(freq),project(q.dq.zw,axis).mul(freq)).mul(2).sub(1);
+}
+const across=vec2(.943,.333);
+
+// Sorting changes the colour of the sand slightly. A sun-facing and
+// sun-averted slope have the same material, including at the brink.
+export function duneGrain(q:Surface,lee:any){
+  const sweep=grain(q,across,.0019,.0061,vec2(q.n1.mul(.08),q.h.mul(.002)),.32);
+  const fan=grain(q,across,.0091,.029,vec2(sweep.g.mul(.13),sweep.a.mul(.08)),.12);
+  const sorted=smoothstep(-.47,.59,sweep.r.mul(.81).add(fan.b.mul(.39)).add(sweep.g.mul(.43)));
+  const sand=mix(vec3(.437,.228,.101),vec3(.483,.279,.143),sorted);
+  // A little of the small surface language survives outside the range
+  // of individual grains. Veils bend around the lee rather than striping
+  // the entire slope in one direction.
+  const veil=grain(q,across,.052,.117,vec2(fan.g.mul(.22),fan.a.mul(.23)),.03);
+  const wisp=veil.b.mul(.041).add(veil.g.mul(.024)).mul(smoothstep(1.65,.15,q.pixel));
+  return mix(vec3(.399,.225,.117),sand,lee).mul(fan.r.mul(.041).add(sweep.a.mul(.022)).add(wisp).add(1));
+}
+
+export function glacierGrain(q:Surface,slope:any,catchment:any){
+  const x=q.p.x.sub(ice.s);
+  const flow=q.p.y.sub(ice.z).sub(x.mul(.26)).sub(sin(x.div(66)).mul(13));
+  const cut=grain(q,vec2(.966,.258),.0084,.0018,vec2(q.n1.mul(.083),flow.mul(.0007)),.25);
+  const seam=flow.add(cut.r.mul(3.72)).add(q.n2.mul(2.6)).add(sin(x.mul(.036)).mul(4.1));
+  const dark=smoothstep(.2,.93,slope.add(q.n2.mul(.26))).mul(.74)
+    .add(smoothstep(.012,.109,float(.5).sub(catchment)).mul(.42)).min(1);
+  const bubble=sin(q.h.mul(1.61).add(seam.mul(.49)).add(q.n2.mul(6.3))).mul(smoothstep(2.1,.36,q.pixel));
+  const ribbons=sin(seam.mul(.19).add(cut.a.mul(1.68))).mul(.066)
+    .add(sin(seam.mul(.56)).mul(.043)).add(bubble.mul(.059));
+  const glaze=mix(vec3(.194,.451,.552),vec3(.025,.155,.239),dark);
+  const snow=smoothstep(-.38,.18,q.n1.mul(.58).add(q.n2.mul(.39)).add(cut.b.mul(.26))
+    .add(ribbons.mul(2)).add(.17).sub(dark.mul(1.27)));
+  const cold=mix(glaze,vec3(.559,.672,.771),snow).mul(ribbons.add(1));
+  const gravel=smoothstep(53,83,seam.abs()).mul(smoothstep(.09,.67,cut.g.add(q.n2.mul(.52))));
+  return mix(cold,vec3(.164,.193,.198),gravel.mul(.76));
+}
+
+export function windGrass(q:Surface,wet:any){
+  const flow=vec2(q.n1.mul(.086),q.n2.mul(.073).add(q.n1.mul(.17)));
+  const ley=grain(q,vec2(.85,-.527),.0032,.0112,flow,.59);
+  const tufts=grain(q,across,.021,.043,vec2(ley.g.mul(.14),ley.a.mul(.19)),.36);
+  const heads=smoothstep(-.41,.43,ley.a.mul(.64).add(ley.g.mul(.34)).add(tufts.b.mul(.54)).sub(wet.mul(.29)));
+  const dye=mix(vec3(.789,.911,.945),vec3(1.21,1.072,.843),heads);
+  return dye.mul(ley.r.mul(.154).add(tufts.r.mul(.157)).add(1));
+}
+
+// Several harvester passes between headlands remain visible after
+// individual rows can no longer be distinguished. Filter before wrapping.
+export function swaths(p:any,code:any,vi:any,angle:any,spacing:any){
+  const dir=vec2(cos(angle),sin(angle));
+  const coord=dot(p,dir).mul(code.mod(6).mul(.009).add(.097)).add(vi);
+  const line=sin(coord.mul(6.283)).mul(.5).add(.5);
+  const t=smoothstep(.06,.63,line).mul(.078).add(.97);
+  const track=smoothstep(.91,1,line).mul(.134).mul(smoothstep(1.93,.38,spacing));
+  return mix(1,t.sub(track),smoothstep(6.8,.92,spacing));
+}
+
+export function cliffLayers(q:Surface,steep:any,raw:any){
+  // Avoid repeating a side projection on a whole mountain. The courses
+  // run across slides and turn with the exposed beds.
+  const joint=q.h.add(q.n1.mul(5.7)).add(q.n2.mul(.81)).sub(q.p.y.mul(.116)).add(q.p.x.mul(.071));
+  const ledge=sin(joint.mul(.57)).mul(.078).add(sin(joint.mul(.23)).mul(.091));
+  const facing=abs(sin(joint.mul(1.31).add(q.n1.mul(2.5))));
+  const contact=smoothstep(.178,.036,facing).mul(smoothstep(1.84,.36,q.pixel)).mul(.167);
+  return raw.mul(ledge.sub(contact).mul(steep).add(1));
+}
+
+// Unrelated samples of the SAME photograph blend across a triangular net
+// on the ground. A texel never travels with the eye. Opposite sides of
+// each edge have the same two samples with the same weights. Share the
+// net between diffuse and normal maps, and take derivatives before jitter.
+export function soilSamples(p:any) {
+  const site=vec2(p.x.mul(.513).sub(p.y.mul(.29619)),p.y.mul(.59238));
+  const cell=site.floor(),f=site.sub(cell);
+  const back=step(1,f.x.add(f.y));
+  const b=mix(f,f.oneMinus(),back);
+  const weights=vec3(b.x.add(b.y).oneMinus().max(0),b.x,b.y);
+  const square=weights.mul(weights);
+  const w=square.div(square.x.add(square.y).add(square.z));
+  // Permute cell corners without trigonometry or a texture lookup.
+  const phase=(v:any)=>{
+    const t=fract(vec3(v.xyx).mul(vec3(.1031,.103,.0973)));
+    const m=t.add(dot(t,t.yzx.add(33.33)));
+    return fract(m.xx.add(m.yz).mul(m.zy));
+  };
+  const a=phase(cell.add(back)),c=phase(cell.add(vec2(back.oneMinus(),back)));
+  const d=phase(cell.add(vec2(back,back.oneMinus())));
+  return (tap:(p:any)=>any,q:any)=>tap(q.add(a)).mul(w.x)
+    .add(tap(q.add(c)).mul(w.y)).add(tap(q.add(d)).mul(w.z));
+}
