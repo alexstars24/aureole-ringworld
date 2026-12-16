@@ -1,4 +1,4 @@
-import { type Builder, GLASS, WALL, WOOD, STONE } from './masonry-kit.ts';
+import { type Builder, GLASS, WALL, METAL, STONE, ROSE } from './masonry-kit.ts';
 import type { Masonry } from '../ring/masonry.ts';
 import { hanging } from './weavings.ts';
 
@@ -10,7 +10,7 @@ const stone=WALL+8;
 // jambs (±1.03 m); only the fanlight spans the path below the great window.
 export function charterFront(B:Builder,body:Masonry,s:number,z:number){
   const X=-61,Y=272.32,Z=-22.5;
-  const block=(x:number,y:number,w:number,h:number,projection:number,c=chalk,m=stone)=>
+  const block=(x:number,y:number,w:number,h:number,projection:number,c=chalk,m=c===bronze?METAL:stone)=>
     B.box(X+x-w/2,X+x+w/2,Y+y,Y+y+h,Z-projection,Z+.02,c,m,true);
   // Register continuous envelopes around the projecting stonework rather
   // than climbable slabs for each narrow band. Stay outside the door cut.
@@ -34,13 +34,13 @@ export function charterFront(B:Builder,body:Masonry,s:number,z:number){
     for(let i=0;i<n;i++){
       const a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n,m=(a+b)*.5;
       const q=[p(a,1,depth),p(m,1,depth),p(b,1,depth),p(0,0,depth)];
-      B.quad(q,q.map(([x,y])=>[x-X,y-Y]),[0,0,-1],ink,GLASS);
+      B.quad(q,q.map(([u,v])=>[.5+(u-X-x)/r*.5,.5+(v-Y-h)/r*.5]),[0,0,-1],ink,ROSE);
       for(const [lo,hi] of [[a,m],[m,b]]){
         const pts=[p(lo,.38,depth+.052),p(hi,.38,depth+.052),p(hi,.44,depth+.052),p(lo,.44,depth+.052)];
-        B.quad(pts,[[0,0],[.4,0],[.4,.1],[0,.1]],[0,0,-1],gilt,WOOD);
+        B.quad(pts,[[0,0],[.4,0],[.4,.1],[0,.1]],[0,0,-1],gilt,METAL);
       }
       const fin=[p(a-.092,.04,depth+.075),p(a+.092,.04,depth+.075),p(a+.026,1,depth+.075),p(a-.026,1,depth+.075)];
-      B.quad(fin,[[0,0],[.09,0],[.09,r],[0,r]],[0,0,-1],chalk,WOOD);
+      B.quad(fin,[[0,0],[.09,0],[.09,r],[0,r]],[0,0,-1],chalk,STONE);
     }
     arch(x,h,r-.018,r*.107,depth+.14,chalk,n*2,true);
   }
@@ -63,20 +63,20 @@ export function charterFront(B:Builder,body:Masonry,s:number,z:number){
     }
     for(const y of [.44,1.03,3.24,10.98])block(k*7.15,y,9.24,.214,.26,chalk);
     const x=k*4.77;
-    block(x,10.66,3.41,.155,.665,bronze,WOOD);
-    block(x,10.75,3.317,.07,.69,gilt,WOOD);
+    block(x,10.66,3.41,.155,.665,bronze,METAL);
+    block(x,10.75,3.317,.07,.69,gilt,METAL);
     hanging(B,X+x,Y+10.69,Z-.655,2.715,7.03,4,k>0?[.255,.043,.029]:[.03,.117,.153],-1);
-    for(const i of [-1,1])block(x+i*1.52,10.56,.111,.4,.702,gilt,WOOD);
+    for(const i of [-1,1])block(x+i*1.52,10.56,.111,.4,.702,gilt,METAL);
     for(const x of [8.21,9.26]){
       block(k*x,4.123,.83,4.84,.143,ink,GLASS);
       arch(k*x,8.96,.413,.11,.33,chalk,9);
-      block(k*x,4.01,.062,5.34,.182,bronze,WOOD);
+      block(k*x,4.01,.062,5.34,.182,bronze,METAL);
     }
     block(k*8.74,3.914,2.54,.222,.496,chalk);
   }
-  block(0,2.742,2.13,.471,.196,bronze,WOOD);
+  block(0,2.742,2.13,.471,.196,bronze,METAL);
   block(0,3.21,2.2,1.07,.147,ink,GLASS);
-  for(const i of [-1,0,1])block(i*.53,3.205,.076,.973,.251,gilt,WOOD);
+  for(const i of [-1,0,1])block(i*.53,3.205,.076,.973,.251,gilt,METAL);
   arch(0,3.19,1.071,.335,.395,chalk);
   arch(0,3.19,1.416,.33,.505,grey);
   arch(0,3.19,1.758,.405,.668,chalk);

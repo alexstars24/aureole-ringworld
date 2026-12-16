@@ -422,7 +422,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const fTex=tex(growth,NX,NZ,THREE.RGFormat,THREE.UnsignedByteType);
   LAMPS.atP = vill.lampAtP; LAMPS.uSun = uSun;
   const frame = (s: any) => { const th = s.div(R); return { t: vec3(cos(th), sin(th), 0), up: vec3(sin(th).negate(), cos(th), 0) }; };
-  const boards=shutters(scene,masonry.windows);
+  const boards=shutters(scene,masonry.windows,surfaces.stone);
   const works = millWorks(scene,masonry);
   // strip-frame vector (tangent, up, across) to world
   const fr2 = (fr: { t: any; up: any }, v: any) => fr.t.mul(v.x).add(fr.up.mul(v.y)).add(vec3(0, 0, v.z));

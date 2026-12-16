@@ -3,7 +3,7 @@
 // be seen from a distance, bobbing; a collected one is hidden.
 import * as THREE from 'three/webgpu';
 import { attribute, vec3, float, sin, cos, varying, smoothstep, length, positionWorld, cameraPosition, positionGeometry, abs } from 'three/tsl';
-import { Builder, WALL, WOOD, GLOW, STONE } from './masonry-kit.ts';
+import { Builder, WALL, WOOD, GLOW, STONE, LINEN } from './masonry-kit.ts';
 import { deckY, DECK, TOWER, type Place, type Ember } from '../ring/places.ts';
 
 // patterns (code = kind + 8 * pattern): walls 1 stone, 5 builders' panels, 6 mud
@@ -67,7 +67,7 @@ export function buildPlaces(B: Builder, places: Place[], groundAt: (s: number, z
       for (const yy of [p.h + 3, p.h + 6]) { B.box(-1.7, 1.7, yy, yy + 0.12, -1.75, -1.65, WOODC, WOOD); B.box(-1.7, 1.7, yy, yy + 0.12, 1.65, 1.75, WOODC, WOOD); }
       B.box(-2.3, 2.3, y - 0.3, y, -2.3, 2.3, WOODC, WOOD);
       for (const [x0, x1, z0, z1] of [[-2.3, 2.3, -2.3, -2.2], [-2.3, 2.3, 2.2, 2.3], [-2.3, -2.2, -2.3, 2.3], [2.2, 2.3, -2.3, 2.3]]) B.box(x0, x1, y + 0.9, y + 1.0, z0, z1, WOODC, WOOD);
-      B.box(-2.5, 2.5, y + 2.6, y + 2.75, -2.5, 2.5, CLOTH, WALL);
+      B.box(-2.5, 2.5, y + 2.6, y + 2.75, -2.5, 2.5, CLOTH, LINEN);
       for (let yy = p.h + 0.4; yy < y; yy += 0.4) B.box(-0.4, 0.4, yy, yy + 0.06, -2.05, -1.95, WOODC, WOOD);
     } else if (p.kind === 'camp') {
       // miners' camp: two or three mud huts in an arc facing out from the wall, an awning, crates, a fire
@@ -81,7 +81,7 @@ export function buildPlaces(B: Builder, places: Place[], groundAt: (s: number, z
       B.at(p.s, p.z, f);
       const [, , ag] = at(0, -1);
       for (const [x, z] of [[-2.2, -3], [2.2, -3]]) B.box(x - 0.08, x + 0.08, ag - 0.3, ag + 2.3, z - 0.08, z + 0.08, WOODC, WOOD);
-      B.quad([[-2.6, ag + 2.3, -3.2], [2.6, ag + 2.3, -3.2], [2.6, ag + 2.8, 1.5], [-2.6, ag + 2.8, 1.5]], [[0, 0], [5.2, 0], [5.2, 4.7], [0, 4.7]], [0, 0.99, -0.1], CLOTH, WALL);
+      B.quad([[-2.6, ag + 2.3, -3.2], [2.6, ag + 2.3, -3.2], [2.6, ag + 2.8, 1.5], [-2.6, ag + 2.8, 1.5]], [[0, 0], [5.2, 0], [5.2, 4.7], [0, 4.7]], [0, 0.99, -0.1], CLOTH, LINEN);
       for (const [x, z, sz] of [[3.2, -1, 0.7], [3.9, -1.6, 0.55], [-3.4, -1.2, 0.6]]) { const gg = at(x, z)[2]; B.box(x - sz / 2, x + sz / 2, gg - 0.1, gg + sz, z - sz / 2, z + sz / 2, WOODC, WOOD); }
       const [, , fg] = at(0, -5);
       B.cyl(0, -5, 0.6, fg - 0.2, fg + 0.25, 8, [0.2, 0.19, 0.18], STONEK);

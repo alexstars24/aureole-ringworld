@@ -1,7 +1,7 @@
 // Street sections, all measurements in the outward-facing frame of the door.
 // The brackets on the houses hang from the wall. The much deeper arcades
 // under the water offices actually stand on the street.
-import { Builder, JOINERY, WOOD, STONE, WALL, CLOTH, nearKey } from './masonry-kit.ts';
+import { Builder, JOINERY, WOOD, STONE, WALL, LINEN, METAL, nearKey } from './masonry-kit.ts';
 import type { Masonry } from '../ring/masonry.ts';
 import type { House } from '../ring/villages.ts';
 import { craftAt } from '../ring/rooms.ts';
@@ -9,6 +9,59 @@ import { craftAt } from '../ring/rooms.ts';
 const oak=[.163,.086,.043],cream=[.62,.524,.37],lime=[.56,.492,.375],slate=[.238,.22,.186];
 const stone=WALL+8;
 const sides=[-1,1];
+
+// In the frame of the ridge, not necessarily the door. A slate overhang
+// has a broken lip; a metal one folds over the fascia. Both drain towards
+// the same return at the corner. Nothing projects into the opening.
+export function eaves(B:Builder,q:House,heading:number,w:number,d:number,y:number,o:number,pat:number,c:number[]){
+  if(q.stilts||pat!==0&&pat!==3&&pat!==5)return;
+  const r=w*.5+o,z=d*.5+o;
+  const low=q.seed>.5?1:-1,x=low*(w*.5-.15);
+  const metal=q.seed*73%1>.43?[.079,.138,.119]:[.154,.105,.063],edge=[.092,.075,.062];
+  B.at(q.s,q.z,heading,nearKey(q.s,q.z));
+  for(const k of sides){
+    const front=k*z;
+    if(pat!==5){
+      const n=Math.round(2*r/(pat===3?.269:.304)),pitch=2*r/n;
+      for(let i=0;i<n;i++){
+        const l=i*pitch-r,a=l+pitch-.006,v=Math.sin(i*431+q.seed*17);
+        const F=front+k*(.082+.024*v),Y=y-.032+v*.011;
+        const p=[[l,Y,F],[a,Y,F],[a,y+.009,F],[l,y+.009,F]];
+        const uv=[[l,0],[a,0],[a,.047],[l,.047]];
+        const tint=c.map(h=>h*(.81+.17*v));
+        if(k<0){p.reverse();uv.reverse();}
+        B.quad(p,uv,[0,0,k],tint,pat===3?STONE:WALL+16);
+        B.quad([[l,y+.009,F],[a,y+.009,F],[a,y+.009,front],[l,y+.009,front]],
+          [[l,0],[a,0],[a,.083],[l,.083]],[0,1,0],tint,pat===3?STONE:WALL+16);
+      }
+    }
+    if(pat!==5&&q.seed*23%1<.24)continue;
+    // A folded open gutter and an elbow to the wall, in connected pieces.
+    const section=[[.069,-.05],[.082,-.157],[.182,-.182],[.239,-.117],[.239,-.023]];
+    const pitch=(u:number)=>.061*(low*u/r+1)*.5;
+    for(let j=1;j<section.length;j++){
+      const point=(u:number,i:number)=>[u,y+section[i][1]-pitch(u),k*(z+section[i][0])];
+      const a=section[j][0]-section[j-1][0],b=section[j][1]-section[j-1][1],h=Math.hypot(a,b);
+      const p=[point(-r,j-1),point(-r,j),point(r,j),point(r,j-1)];
+      if(k<0)p.reverse();
+      B.quad(p,[[0,0],[h,0],[h,2*r],[0,2*r]],[0,a/h,-k*b/h],metal,METAL);
+    }
+    const top=y-.214,t=k*(d*.5+.083),h=top-.25,foot=q.floor+.092;
+    B.cyl(x,t,.064,foot,h+.043,8,metal,METAL);
+    for(const level of [foot+.162,h-.21,h-.72])B.cyl(x,t,.081,level,level+.063,8,edge,METAL);
+    const start=k*(z+.148);
+    // Fit the pitch of the return; no disconnected or floating spout.
+    for(let i=0;i<8;i++){
+      const point=(j:number,Y:number,Z:number)=>[x+.063*Math.cos(j*Math.PI/4),Y+.063*Math.sin(j*Math.PI/4),Z];
+      const u=(i+.5)*Math.PI/4;
+      B.quad([point(i,h,t),point(i+1,h,t),point(i+1,top,start),point(i,top,start)],
+        [[0,0],[.05,0],[.05,o+.11],[0,o+.11]],[Math.cos(u),Math.sin(u),0],metal,METAL);
+    }
+    B.cyl(x,start,.087,top-.053,top+.06,8,metal,METAL);
+    B.box(x-.135,x+.135,q.floor-.073,foot-.01,t-.132,t+.132,slate,STONE);
+  }
+  B.at(q.s,q.z,heading);
+}
 
 export function shade(B:Builder,q:House,colour:number[]){
   const {seed,w,floor:y}=q,{trade,front:t,door}=q.room!.fit!;
@@ -31,7 +84,7 @@ export function shade(B:Builder,q:House,colour:number[]){
     for(const j of sides){
       const X=x+j*.042;
       B.quad([[X,h-.56,t+.09],[X,h-.116,F-.13],[X,h-.087,F-.32],[X,h-.44,t+.09]],
-        [[0,0],[reach,0],[reach,.12],[0,.12]],[j,0,0],oak,JOINERY);
+        [[0,0],[0,reach],[.12,reach],[.12,0]],[j,0,0],oak,WOOD);
     }
   }
   B.box(-width,width,h-.089,h+.025,F-.08,F+.031,oak,JOINERY,true);
@@ -45,11 +98,11 @@ export function shade(B:Builder,q:House,colour:number[]){
     for(let j=0;j<(timber?1:3);j++){
       const start=timber?0:j/3,end=timber?1:(j+1)/3;
       B.quad([point(l,start),point(l,end),point(r,end),point(r,start)],
-        [[0,0],[0,depth],[r-l,depth],[r-l,0]],[0,.94,.34],tint,timber?JOINERY:CLOTH);
+        [[l,start*depth],[l,end*depth],[r,end*depth],[r,start*depth]],[0,.94,.34],tint,timber?WOOD:LINEN);
     }
     const hem=timber?.075:.155+Math.sin(i*2.76)*.028;
     B.quad([point(l,1),point(r,1),[r,H-hem,t+depth],[l,H-hem,t+depth]],
-      [[0,0],[r-l,0],[r-l,hem],[0,hem]],[0,0,1],tint,timber?JOINERY:CLOTH);
+      [[0,l],[0,r],[hem,r],[hem,l]],[0,0,1],tint,timber?WOOD:LINEN);
   }
   B.at(q.s,q.z,q.heading);
   if(!wool||width<door+1)return;
@@ -61,8 +114,8 @@ export function shade(B:Builder,q:House,colour:number[]){
   for(let j=0;j<12;j++){
     const p=(i:number,d:number)=>[-width+.11+cloth*i/12,h-.19-d,F-.012+Math.sin(i*1.73)*.038];
     const len=1.37+.21*lot;
-    B.quad([p(j,0),p(j,len),p(j+1,len),p(j+1,0)],[[0,0],[0,len],[.08,len],[.08,0]],
-      [.5*Math.cos(j*1.73),0,.87],colour,CLOTH,len);
+    B.quad([p(j,0),p(j,len),p(j+1,len),p(j+1,0)],[[.08*j,0],[.08*j,len],[.08*(j+1),len],[.08*(j+1),0]],
+      [.5*Math.cos(j*1.73),0,.87],colour,LINEN,len);
   }
   B.at(q.s,q.z,q.heading);
 }

@@ -4,7 +4,7 @@ import type { House } from '../ring/villages.ts';
 import type { Masonry } from '../ring/masonry.ts';
 import { hanging,threads,RUNNER } from './weavings.ts';
 import { stock,sill } from './workshop.ts';
-import { Builder, nearKey, WALL, JOINERY, STONE, EMBER, WICK, CLOTH, WOOD } from './masonry-kit.ts';
+import { Builder, nearKey, WALL, JOINERY, STONE, EMBER, WICK, LINEN, PAPER, GLAZE, METAL, WOOD } from './masonry-kit.ts';
 
 const oak=[.177,.092,.044],ash=[.343,.195,.083],cream=[.74,.601,.4],stone=[.352,.325,.284],iron=[.059,.055,.05];
 const dyes=[[.35,.07,.032],[.045,.146,.139],[.091,.121,.239],[.47,.265,.062],[.169,.19,.084]];
@@ -28,7 +28,7 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
   const dye=wash.map((tone,i)=>tone*.66+pigment[i]*.22+stone[i]*.12);
   const light=streetLight(q);
   const storage=isStore(trade),publicRoom=isPublicRoom(trade);
-  const block=(x:number,y:number,t:number,width:number,height:number,depth:number,c=oak,m=JOINERY)=>
+  const block=(x:number,y:number,t:number,width:number,height:number,depth:number,c=oak,m=c===iron?METAL:JOINERY)=>
     B.box(x-width/2,x+width/2,f+y,f+y+height,t-depth/2,t+depth/2,c,m,true);
   B.at(s,z,heading);B.room=q;
   if(q.round){
@@ -41,9 +41,16 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
     for(let i=0;i<count;i++){
       const v=start+arc*i/count,u=v+arc/count;
       const P=(ang:number,y:number)=>[Math.sin(ang)*a,f+y,Math.cos(ang)*a];
-      const panel=(low:number,high:number,c:number[],mat:number)=>B.quad(
-        [P(v,low),P(u,low),P(u,high),P(v,high)],[[a*v,low],[a*u,low],[a*u,high],[a*v,high]],
-        [Math.sin((v+u)/2),0,Math.cos((v+u)/2)],c,mat);
+      const panel=(low:number,high:number,c:number[],mat:number)=>{
+        // The outer reed coat faces the weather. The thin inner lining
+        // catches the home lamp, including behind a row of open windows.
+        const n=[Math.sin((v+u)/2),0,Math.cos((v+u)/2)];
+        const shell=[P(v,low),P(u,low),P(u,high),P(v,high)],uv=[[a*v,low],[a*u,low],[a*u,high],[a*v,high]];
+        B.room=undefined;B.quad(shell,uv,n,c,mat);
+        B.room=q;
+        const inner=shell.map(([x,y,t])=>[x*(1-.065/a),y,t*(1-.065/a)]);
+        B.quad(inner.reverse(),uv.reverse(),n.map(k=>-k),c,mat);
+      };
       if(publicRoom&&i%3!==0&&Math.abs(i-15.5)>3&&i>0&&i<count-1){
         panel(0,1.06,wall,code);panel(1.06,1.18,ash,JOINERY);
         panel(2.6,2.77,oak,JOINERY);panel(2.77,CEILING,wall,code);
@@ -56,7 +63,12 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
       }
     }
   }else{
-    B.box(-a,a,cottage&&!q.stilts?q.ground-.35:f-.21,f,-b,b,ash,JOINERY,true);
+    // A sawn board is not the full depth of the bank. Seat the sole
+    // plate on a stone plinth below the sill, clear of the door steps.
+    if(cottage&&!q.stilts&&q.ground-.35<f-.098){
+      B.box(-a-.039,a+.039,q.ground-.35,f-.098,-b-.039,b+.039,stone,WALL+8);
+    }
+    B.box(-a,a,cottage&&!q.stilts?f-.098:f-.21,f,-b,b,ash,JOINERY,true);
     if(!plan.stairs)block(0,CEILING-.07,0,w,.07,d,oak);
     // Continuous metre UVs on both skins. A deeper sill and a wood reveal
     // close the edges, leaving clear lights between the bars, not blue paint.
@@ -119,7 +131,7 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
         for(const side of [-1,1]){
           const z0=t+side*.124;
           B.quad([[x,2.43+f,z0],[x+k*1.21,3.18+f,z0],[x+k*.85,3.18+f,z0],[x,2.67+f,z0]],
-            [[0,0],[1.4,0],[1.4,.17],[0,.17]],[0,0,side],ash,WOOD);
+            [[0,0],[0,1.4],[.17,1.4],[.17,0]],[0,0,side],ash,WOOD);
         }
         if(publicRoom){
           const row=Math.round((t+b-2.65)/4.9);
@@ -139,7 +151,7 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
   if(!q.round&&a>door+1.08&&trade!=='bridge'&&trade!=='council'){
     const x=doorX+door+.56;
     block(x,.04,front+.062,.95,2.53,.1,dye);
-    for(const y of [.37,1.96])block(x,y,front+.133,.92,.076,.048,iron,WOOD);
+    for(const y of [.37,1.96])block(x,y,front+.133,.92,.076,.048,iron);
   }
   if(doorX===0)shade(B,q,area===3?regional:dye);
   // Share nearby detail batches in 40 m cells. Beds, shelves, pots and
@@ -162,10 +174,9 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
       }
       if(a>2.12){
         const X=door+.56;
-        for(let i=-2;i<=2;i++)block(X+.18*i,.066,front+.118,.011,2.435,.009,oak,WOOD);
-        for(const h of [.41,2])for(const j of [-1,0,1])block(X+.34*j,h-.016,front+.162,.038,.035,.013,ash,WOOD);
-        block(X+.28,1.12,front+.14,.088,.208,.06,iron,WOOD);
-        block(X+.19,1.21,fin,.21,.041,.052,ash,WOOD);
+        for(const h of [.41,2])for(const j of [-1,0,1])block(X+.34*j,h-.016,front+.162,.038,.035,.013,ash,METAL);
+        block(X+.28,1.12,front+.14,.088,.208,.06,iron);
+        block(X+.19,1.21,fin,.21,.041,.052,ash,METAL);
       }
       if(area===4||area===6){
         // Alternating courses and a cut keystone above the square reveal.
@@ -206,9 +217,9 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
         for(let k=0;k<4;k++){
           const tone=k===2?dye:cream.map(a=>a*(.78+.057*k));
           const z=front+.18+k*.018;
-          block(x+.029*Math.sin(k),low+k*.075,z-.13,w*(.79-.052*k),.07,.32,tone,CLOTH);
+          block(x+.029*Math.sin(k),low+k*.075,z-.13,w*(.79-.052*k),.07,.32,tone,LINEN);
         }
-        block(x+.09,low-.393,front+.282,w*.473,.39,.041,dye,CLOTH);
+        block(x+.09,low-.393,front+.282,w*.473,.39,.041,dye,LINEN);
       }
     }else if(a>3){
       block(-1.93,2.73,front+.106,1.14,.064,.144,ash);
@@ -224,7 +235,7 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
       for(const [lower,lo,upper,hi] of [[.63,0,1,1.18],[1,1.18,.56,1.7],[.56,1.7,.64,1.98],[.64,1.98,.44,1.98]]){
         const slope=Math.atan2(lower-upper,hi-lo);
         B.quad([p(i+1,lower,lo),p(i,lower,lo),p(i,upper,hi),p(i+1,upper,hi)],[[0,0],[r,0],[r,r],[0,r]],
-          [Math.cos(v)*Math.cos(slope),Math.sin(slope),Math.sin(v)*Math.cos(slope)],lo>=1.7?ash:c,STONE);
+          [Math.cos(v)*Math.cos(slope),Math.sin(slope),Math.sin(v)*Math.cos(slope)],lo>=1.7?ash:c,GLAZE);
       }
       B.tri([p(i+1,.45,1.97),p(i,.45,1.97),p(0,0,1.8)],[[0,0],[.1,0],[0,.1]],[0,1,0],iron,STONE);
     }
@@ -289,10 +300,10 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
   for(const [i,[l,r,,h,u,v]] of plan.furniture.entries()){
     const x=(l+r)*.5,t=(u+v)*.5,width=r-l,len=v-u;
     if(i===0&&!storage&&!publicRoom){
-      block(x,0,t,width,.33,len);block(x,.33,t,width,.19,len,cream,CLOTH);
-      block(x,.52,t+len*.11,width+.012,.05,len*.77,dye,CLOTH);
-      block(x,.52,u+.22,width*.81,.111,.32,cream,CLOTH);
-      for(const k of [.17,.26])block(x,.571,v-k,width,.007,.035,cream,CLOTH);
+      block(x,0,t,width,.33,len);block(x,.33,t,width,.19,len,cream,LINEN);
+      block(x,.52,t+len*.11,width+.012,.05,len*.77,dye,LINEN);
+      block(x,.52,u+.22,width*.81,.111,.32,cream,LINEN);
+      for(const k of [.17,.26])block(x,.571,v-k,width,.007,.035,cream,LINEN);
       block(x,0,u+.038,width,.775,.075,ash);
       for(const k of [-1,1])block(x+k*(width/2-.034),.31,u+.041,.073,.564,.089,oak);
       block(x,.121,v-.037,width,.357,.07,ash);
@@ -319,12 +330,12 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
         const sign=i%2?1:-1,count=2+Math.floor(seed*7+i*1.31)%4;
         for(let j=0;j<count;j++){
           const X=x+.034*Math.cos(i+j),Y=h+j*.072,Z=t-.36*sign;
-          block(X,Y,Z,.385,.07,.482,dyes[(i+j)%5]);
-          block(X,Y+.012,Z+.015*sign,.39,.044,.42,cream,CLOTH);
+          block(X,Y,Z,.385,.07,.482,dyes[(i+j)%5],LINEN);
+          block(X,Y+.012,Z+.015*sign,.39,.044,.42,cream,PAPER);
         }
-        block(x,h,t+.207*sign,.46,.018,.471,cream,CLOTH);
-        for(let j=0;j<5;j++)block(x-.02,h+.019,t+(.102+.041*j)*sign,.238+.039*(j%3),.002,.008,iron,WOOD);
-        block(x-.14,h+.02,t+.38*sign,.091,.102,.091,iron,STONE);
+        block(x,h,t+.207*sign,.46,.018,.471,cream,PAPER);
+        for(let j=0;j<5;j++)block(x-.02,h+.019,t+(.102+.041*j)*sign,.238+.039*(j%3),.002,.008,iron,PAPER);
+        block(x-.14,h+.02,t+.38*sign,.091,.102,.091,iron,GLAZE);
         if(i%3===1&&len>2)vessel(x,t+.82*sign,h,.113,regional);
       }else if(i===1&&cottage){
         const craft=craftAt(q),k=Math.sign(x);
@@ -332,33 +343,33 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
           // Upright back rail, taut warp and a partly finished length.
           for(const j of [-1,1])block(x+.13*k,h,t+j*.39,.068,.58,.061,oak);
           block(x+.13*k,h+.54,t,.08,.058,.92,ash);
-          block(x+.13*k,h,t,.038,.268,.709,dye,CLOTH);
-          for(let j=-6;j<=6;j++)block(x+.13*k,h+.268,t+j*.052,.012,.272,.013,cream,WOOD);
-          for(const y of [.081,.143])block(x+.108*k,h+y,t,.013,.026,.702,cream,WOOD);
-          block(x-.106*k,h+.004,t,.41,.019,.7,dye,CLOTH);
+          block(x+.13*k,h,t,.038,.268,.709,dye,LINEN);
+          for(let j=-6;j<=6;j++)block(x+.13*k,h+.268,t+j*.052,.012,.272,.013,cream,LINEN);
+          for(const y of [.081,.143])block(x+.108*k,h+y,t,.013,.026,.702,cream,LINEN);
+          block(x-.106*k,h+.004,t,.41,.019,.7,dye,LINEN);
         }else if(craft==='bind'){
           for(let j=0;j<3;j++){
             const z0=t+len*.25+.019*j;
-            block(x,h+j*.066,z0,.37,.06,.285,j%2?dye:oak);
-            block(x-.013*k,h+.011+j*.066,z0,.369,.037,.265,cream,CLOTH);
+            block(x,h+j*.066,z0,.37,.06,.285,j%2?dye:oak,LINEN);
+            block(x-.013*k,h+.011+j*.066,z0,.369,.037,.265,cream,PAPER);
           }
-          block(x,h+.003,t-.23,.47,.016,.385,cream,CLOTH);
-          for(let j=-2;j<=2;j++)block(x-.026*k*j,h+.021,t-.23,.009,.003,.218+seed*.072,iron,WOOD);
+          block(x,h+.003,t-.23,.47,.016,.385,cream,PAPER);
+          for(let j=-2;j<=2;j++)block(x-.026*k*j,h+.021,t-.23,.009,.003,.218+seed*.072,iron,PAPER);
           vessel(x+.237*k,t+.045,h,.072,iron);
         }else if(craft==='turn'){
           B.cyl(x,t,.238,f+h,f+h+.057,16,ash,JOINERY);
           vessel(x,t,h+.057,.163,regional);
           for(const j of [-1,1])vessel(x-.117*k,t+j*.465,h,.105+j*.011,j>0?dye:cream);
         }else{
-          block(x,h,t,.497,.015,.858,cream,CLOTH);
+          block(x,h,t,.497,.015,.858,cream,PAPER);
           block(x+.041*k,h+.016,t,.089,.028,1.13,ash);
           for(let j=-5;j<=5;j++)block(x+.033*k,h+.045,t+j*.1,.056,.005,.012,oak,WOOD);
           for(let j=-1;j<=1;j++)B.cyl(x-.137*k,t+j*.17,.08,f+h+.016,f+h+.122+j*.036,8,stone,STONE);
         }
       }else if(i!==3){
-        block(x,h+.008,t,width*.6,.014,len*.63,dye,CLOTH);
+        block(x,h+.008,t,width*.6,.014,len*.63,dye,LINEN);
         vessel(x,t-.1,h+.022,.102,cream);
-        block(x,h+.021,t+len*.26,.28,.049,.18,cream,CLOTH);
+        block(x,h+.021,t+len*.26,.28,.049,.18,cream,LINEN);
       }
     }
   }

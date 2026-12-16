@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest';
-import { Builder, nearKey } from '../src/render/masonry-kit.ts';
+import { Builder, nearKey, WOOD, JOINERY, ENDGRAIN, WALL } from '../src/render/masonry-kit.ts';
 import { charterFront } from '../src/render/charter-front.ts';
 import { Masonry } from '../src/ring/masonry.ts';
 import { R } from '../src/ring/const.ts';
@@ -19,6 +19,64 @@ it('packs each vertex stream across several page boundaries without a stray tail
     expect(data.meta[i*3]).toBe(i);expect(data.meta2[i*2]).toBe(i+7);
   }
   expect(nearKey(40,-1200)).not.toBe(nearKey(0,1199));
+});
+
+it('cuts the grain along the whole beam and across its end, in all three axes',()=>{
+  const b=new Builder(),oak=[.24,.18,.08];
+  b.at(0,0,Math.PI/2);
+  const axes=[[4,.189,.121],[.17,3,.19],[.117,.165,3.5]];
+  for(const [w,h,d] of axes)b.box(0,w,3,3+h,0,d,oak,JOINERY,true);
+  b.box(.418,4.418,3,3.189,0,.121,oak,JOINERY,true);
+  b.rake(-2,3,1,7,-.11,.11,.21,oak);
+  const {meta,meta2}=b.finish();
+  const marks=new Set<number>();
+  for(let i=0;i<5;i++){
+    const key=meta2[i*48];marks.add(key);
+    let bars=0,ends=0;
+    for(let j=i*24;j<(i+1)*24;j+=4){
+      const code=meta[j*3+2],v:number[]=[];
+      for(let k=0;k<4;k++){
+        expect(meta2[2*(k+j)]).toBe(key);
+        v.push(meta[(k+j)*3+1]);
+      }
+      if(code===ENDGRAIN)ends++;
+      else{
+        expect(code).toBe(WOOD);
+        expect(Math.max(...v)-Math.min(...v)).toBeCloseTo(i===4?5:i===3?4:axes[i][i],4);
+        bars++;
+      }
+    }
+    expect([bars,ends]).toEqual([4,2]);
+  }
+  // The first three test members deliberately share the same origin.
+  expect(marks.size).toBe(3);
+});
+
+it('keeps one metre frame across a long floor and the house lamp inside the walls',()=>{
+  const q:House={s:100,z:0,heading:0,floor:7,w:39,d:45,round:false,loft:false,ground:6,stilts:0,seed:.1};
+  q.room=household(q,'council',6);
+  const b=new Builder(),oak=[.37,.236,.14];
+  b.at(q.s,q.z,q.heading);b.room=q;
+  b.box(-19.5,19.5,6.77,7,-22.5,22.5,oak,JOINERY,true);
+  b.box(-19.5,19.5,7,10,-22.5,-22.34,oak,WALL+8,true);
+  const {meta,meta2,indoor}=b.finish();
+  const end=meta.length/3-24;
+  // Top starts after the underside and four vertical sides. It is
+  // divided to fit the ring but there is only one cut and no lost phase.
+  const cuts=new Set<number>(),uv=new Set<string>();
+  for(let i=20;i<end;i++){
+    expect(meta[3*i+2]).toBe(JOINERY);
+    cuts.add(meta2[i*2]);uv.add(meta[i*3]+','+meta[i*3+1]);
+    expect(meta2[i*2+1]).toBe(-1);
+  }
+  expect(cuts.size).toBe(1);expect(uv.size).toBe(9*10);
+  expect(uv.has('39,45')).toBe(true);
+  const wall=(k:number)=>indoor[4*(end+4*k)+3];
+  expect(wall(1)).not.toBe(0);expect(wall(2)).toBe(0);
+  for(let i=end;i<end+24;i+=4){
+    expect(meta2[i*2]).toBe(0); // no synthetic row of windows
+    for(let j=1;j<4;j++)expect(meta2[(i+j)*2+1]).toBe(meta2[i*2+1]);
+  }
 });
 
 it('keeps the full width of the long carpet soft underfoot',()=>{

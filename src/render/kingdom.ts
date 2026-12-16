@@ -3,7 +3,7 @@
 import { upperGround } from './overhangs.ts';
 import { charterFront } from './charter-front.ts';
 import { wares } from './workshop.ts';
-import { Builder, nearKey, STONE, WALL, WOOD, GLOW, GLASS, ROOF } from './masonry-kit.ts';
+import { Builder, nearKey, STONE, WALL, WOOD, GLOW, GLASS, ROOF, ROSE, LINEN, METAL, JOINERY } from './masonry-kit.ts';
 import { shop } from './household.ts';
 import { lanternRoom } from './lookouts.ts';
 import { CEILING } from '../ring/rooms.ts';
@@ -17,7 +17,8 @@ import { shelters } from '../ring/wayside.ts';
 import { mulberry } from '../ring/noise.ts';
 const chalk=[.61,.55,.43], base=[.27,.245,.21], trim=[.75,.655,.48], slate=[.052,.096,.135], jade=[.06,.235,.211], oak=[.21,.103,.05], gold=[.76,.434,.096],
  ink=[.025,.033,.042], silk=[.48,.048,.027], moss=[.20,.236,.158],blue=[.05,.127,.20];
-const stone=WALL+8;
+const stone=WALL+8,sheet=ROOF+40;
+const cladding=(c:number[])=>c===base?stone:c===gold?METAL:c===slate?ROOF+24:sheet;
 export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place[],body:Masonry,surface=floor) {
  upperGround(B,body,surface);
  buildQuarters(B,body,floor);
@@ -31,7 +32,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    if(solid) body.add(s+x,z+d,w,l,b,t,false,deck);
  }
  function shaft(x:number,d:number,r:number,b:number,t:number,color=chalk,solid=false,n=12){
-   B.cyl(x,d,r,b,t,n,color,stone);
+   B.cyl(x,d,r,b,t,n,color,color===gold?METAL:stone);
    if(solid)body.add(s+x,z+d,2*r,2*r,b,t,true);
  }
  function taper(x:number,d:number,r:number,r2:number,y:number,t:number,c:number[],sides=12){
@@ -39,7 +40,12 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    for(let i=0;i<sides;i++){
      const a=2*Math.PI*i/sides,b=2*Math.PI*(i+1)/sides,m=(a+b)*.5;
      const p=(a:number,r:number,y:number)=>[x+r*Math.cos(a),y,d+r*Math.sin(a)];
-     B.quad([p(b,r,y),p(a,r,y),p(a,r2,t),p(b,r2,t)],[[0,0],[r*(b-a),0],[r2*(b-a),t-y],[0,t-y]],[Math.cos(m)/norm,slope/norm,Math.sin(m)/norm],c,ROOF+8*3);
+     // Unroll each facet vertically. Align the courses without restarting
+     // the identical slate or copper panel at each rib of the spire.
+     const length=Math.hypot(t-y,r-r2),k=2*Math.sin(Math.PI/sides),u=-(i+.5)*k*r;
+     const uv=[[u-k*r*.5,0],[u+k*r*.5,0],[u+k*r2*.5,length],[u-k*r2*.5,length]];
+     B.quad([p(b,r,y),p(a,r,y),p(a,r2,t),p(b,r2,t)],uv,
+       [Math.cos(m)/norm,slope/norm,Math.sin(m)/norm],c,cladding(c));
    }
  }
  function banner(x:number,d:number,y:number,H:number,col=silk){
@@ -53,13 +59,13 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    const ox=x+side*2.25;
    for(const k of [-1,1]){
      block(ox,d+k*w*.48,.105,.105,y-.2,y+2.54,oak,WOOD);
-     block(ox,d+k*w*.48,.155,.155,y+2.52,y+2.67,gold,WOOD);
+     block(ox,d+k*w*.48,.155,.155,y+2.52,y+2.67,gold,METAL);
    }
    block(ox,d,.078,w, y+2.348,y+2.422,oak,WOOD);
    B.cloth.push({s:s+x,z:z+d,y:y+3.23,w,h:.81,dye,side});
    const table=x+side*(market.back-market.counter);
    block(table,d,.88,w*.86,y,y+.93,oak,WOOD,true);
-   block(table,d,1.03,w*.91,y+.9,y+.98,base,WOOD);
+   block(table,d,1.03,w*.91,y+.9,y+.98,base,JOINERY);
    block(table+side*.45,d,.085,w*.88,y+.15,y+.196,base,WOOD);
    for(const k of [-1,1]){
      block(table+side*.45,d+k*w*.41,.1,.123,y,y+.944,oak,WOOD);
@@ -126,7 +132,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    for(const h of [0,.46])block(x,d,.398,.39,b+h,b+h+.082,ink,WOOD);
    for(const f of [-1,1])for(const j of [-1,1])block(x+f*.132,d+j*.132,.036,.038,b,b+.535,oak,WOOD);
    block(x,d,.222,.231,b+.539,b+.605,base,WOOD);
-   block(x,d,.068,.067,b+.58,b+.814,ink,WOOD);
+   block(x,d,.068,.067,b+.58,b+.814,ink,METAL);
  }
  function spire(x:number,d:number,r:number,start:number,height:number,roof=slate,spire=true){
    // The short caps of ruined footings and the mill's pivot posts
@@ -181,7 +187,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
        const a=j*Math.PI/6,u=Math.cos(a),v=Math.sin(a);
        // External copper standing seams meet at the finial.
        const pt=(q:number,h:number,f:number)=>[x+r*(f*u-q*v),e+r*h,d+r*(f*v+q*u)];
-       B.quad([pt(.012,.32,.914),pt(-.012,.32,.914),pt(-.006,2.38,.102),pt(.006,2.38,.102)],[[0,0],[1,0],[1,1],[0,1]],[u*.93,.36,v*.93],[.154,.235,.232],WOOD);
+       B.quad([pt(.012,.32,.914),pt(-.012,.32,.914),pt(-.006,2.38,.102),pt(.006,2.38,.102)],[[0,0],[1,0],[1,1],[0,1]],[u*.93,.36,v*.93],[.154,.235,.232],METAL);
        const xx=x+u*r*1.082,zz=d+v*r*1.082;
        block(xx,zz,r*.172,r*.19,soffit(.49),soffit(.08),base);
        block(xx,zz,r*.202,r*.214,soffit(.18),soffit(.073),trim);
@@ -229,7 +235,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  function hall(x:number,d:number,w:number,l:number,h:number,e:number,c=chalk,roof=slate){
    const street=s===12800&&Math.abs(x)===11.4;
    body.add(s+x,z+d,w+1.4,l+1.2,e-.08,e+w*.65,false,true,w*.65);
-   block(x,d,.32,l+1.48,e+w*.65-.126,e+w*.65+.166,roof,ROOF+24);
+   block(x,d,.32,l+1.48,e+w*.65-.126,e+w*.65+.166,roof,cladding(roof));
    // Stepped flue and pot over the back hearth. Vary which end is occupied.
    const flue=x+(x>0?1:-1)*w*.216,fd=d+Math.sign(d||1)*l*.276,cap=e+w*.56+1.18;
    if(w<15){
@@ -261,7 +267,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      const p=[[u,e,d-l/2-.6],[u,e,d+l/2+.6],[x,high,d+l/2+.6],[x,high,d-l/2-.6]];
      const uv=[[0,0],[l+1.2,0],[l+1.2,w*.8],[0,w*.8]];
      if(sign>0){p.reverse();uv.reverse();}
-     B.quad(p,uv,[sign*.79,.61,0],roof,ROOF+24);
+     B.quad(p,uv,[sign*.79,.61,0],roof,cladding(roof));
      B.tri([[x-sign*w/2,e,d+sign*l/2],[x+sign*w/2,e,d+sign*l/2],[x,high,d+sign*l/2]],[[0,0],[w,0],[w*.5,w*.65]],[0,0,sign],c,stone);
      const wall=x+sign*w*.5;
      block(wall,d,.56,l+.29,e-1.11,e-.93,base);
@@ -356,7 +362,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    // A square sail reefed on one side, with a contrasting panel sewn into it.
    for(let j=0;j<8;j++)for(let k=0;k<5;k++){
      const corner=(a:number,b:number)=>[x+size*((a/8-.5)*(4.33-1.72*b/5)+.16+.52*b/5),y+size*(7-b*(.82-.022*a)),mz+size*(.08+.54*Math.sin(b*Math.PI/5))];
-     B.quad([corner(j,k),corner(j+1,k),corner(j+1,k+1),corner(j,k+1)],[[0,0],[.52,0],[.52,.82],[0,.82]],[0,-.22*Math.cos(k*.7),.97],j===1||j===2||k===4?dye:trim,WOOD);
+     B.quad([corner(j,k),corner(j+1,k),corner(j+1,k+1),corner(j,k+1)],[[0,0],[.52,0],[.52,.82],[0,.82]],[0,-.22*Math.cos(k*.7),.97],j===1||j===2||k===4?dye:trim,LINEN);
    }
  }
  function pier(x:number,d:number,y:number,l:number,w:number){
@@ -375,7 +381,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
        block(x+sign*w*.49,v,.38,.37,h-2,h+4.73,oak,WOOD,true);
        block(x+sign*w*.49,v,.56,.53,h+4.18,h+4.56,base);
        const p=[x+sign*w*.56,h+4.6,v];
-       B.quad([p,[x,h+7.62,v],[x,h+7.24,v],[p[0],p[1]-.38,v]],[[0,0],[w/2,0],[w/2,.38],[0,.38]],[0,0,1],oak,WOOD);
+       B.quad([p,[x,h+7.62,v],[x,h+7.24,v],[p[0],p[1]-.38,v]],[[0,0],[0,w/2],[.38,w/2],[.38,0]],[0,0,1],oak,WOOD);
      }
      block(x,v,w+.51,.41,h+4.45,h+4.78,oak,WOOD);
      block(x,v,.33,.34,h+4.76,h+7.5,oak,WOOD);
@@ -404,7 +410,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      block(x+k*1.29,d,.16,.54,h-.3,h+.43,base);
      block(x+k*1.29,d-.28,.16,.16,h,h+1.24,oak,WOOD);
    }
-   for(let j=0;j<6;j++)block(x-.26+j*.1,d-.224,.031,.02,h+.837,h+1.04-(j%3)*.041,gold,WOOD);
+   for(let j=0;j<6;j++)block(x-.26+j*.1,d-.224,.031,.02,h+.837,h+1.04-(j%3)*.041,gold,METAL);
  }
  // Road wards share a roof and a blue pennant. Each carpenter cuts a different
  // inlay on the backboard. The bench faces the road (+z), clear of the lane.
@@ -551,24 +557,50 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  const grey=[.29,.277,.243],sand=[.485,.389,.277],patina=[.059,.145,.144];
  function rose(x:number,d:number,y:number,r:number){
    const p=(a:number,f:number,u:number)=>[x-u,y+r*Math.sin(a)*f,d+r*Math.cos(a)*f];
-   for(let j=0;j<48;j++){
-     const a=j*Math.PI/24,b=(j+1)*Math.PI/24;
-     for(const [r1,r2,tone,q] of [[0,.95,[.025,.094,.127],0],[.82,.89,gold,.16],[.97,1.08,trim,.19],[.38,.43,trim,.2],[.11,.15,gold,.23]] as const){
-       B.quad([p(a,r1,q),p(b,r1,q),p(b,r2,q),p(a,r2,q)],[[0,0],[1,0],[1,1],[0,1]],[-1,0,0],[...tone],WOOD);
+   // One continuous field of coloured panes sunk behind the limestone.
+   // The radial ribs return to the wall. The inner bevel catches light
+   // from below as the sun moves along the river.
+   const n=80,point=(a:number,t:number)=>[.5+.5*Math.cos(a)*t,.5+.5*Math.sin(a)*t];
+   const moulding=[[.109,.147,.27,gold,METAL],[.369,.425,.224,trim,stone],
+     [.844,.88,.16,gold,METAL],[.963,1.038,.38,trim,stone],[1.038,1.092,.21,sand,stone]] as const;
+   for(let j=0;j<n;j++){
+     const a=j*2*Math.PI/n,b=(j+1)*2*Math.PI/n,m=(a+b)*.5;
+     B.tri([p(0,0,0),p(a,1,0),p(b,1,0)],[[.5,.5],point(a,1),point(b,1)],[-1,0,0],ink,ROSE);
+     for(const [lo,hi,t,c,mat] of moulding){
+       const u=r*m*hi,width=(hi-lo)*r,run=r*(b-a)*hi;
+       const q=j%2===0||mat===METAL?c:c.map(t=>t*.938);
+       B.quad([p(a,lo,t),p(a,hi,t),p(b,hi,t),p(b,lo,t)],
+         [[u,0],[u,width],[u+run,width],[u+run,0]],[-1,0,0],q,mat);
+       for(const k of [-1,1]){
+         const f=k===1?hi:lo,A=k===1?a:b,D=k===1?b:a;
+         const seat=hi>1.08&&k>0?-1.012:0;
+         B.quad([p(A,f,seat),p(D,f,seat),p(D,f,t),p(A,f,t)],[[u,0],[u+run,0],[u+run,t],[u,t]],
+           [0,k*Math.sin(m),k*Math.cos(m)],q,mat);
+       }
      }
-     if(j%4===0)B.quad([p(a-.12,.14,.26),p(a+.12,.14,.26),p(a+.024,.85,.26),p(a-.024,.85,.26)],[[0,0],[1,0],[1,1],[0,1]],[-1,0,0],trim,WOOD);
+   }
+   for(let i=0;i<12;i++){
+     const a=i*Math.PI/6;
+     const spoke=(y:number,t:number,k:number)=>p(a+.123*k/(y*r),y,t);
+     const points=[spoke(.127,.288,-1),spoke(.983,.288,-1),spoke(.983,.288,1),spoke(.127,.288,1)];
+     B.quad(points,[[0,0],[0,.856*r],[.246,.856*r],[.246,0]],[-1,0,0],trim,stone);
+     for(const k of [-1,1]){
+       const y=k>0?.983:.127,z=k>0?.127:.983;
+       B.quad([spoke(y,0,k),spoke(z,0,k),spoke(z,.288,k),spoke(y,.288,k)],
+         [[0,0],[0,.856*r],[.288,.856*r],[.288,0]],[0,k*Math.cos(a),-k*Math.sin(a)],sand,stone);
+     }
    }
  }
  // A pointed arch with recessed glass and a pierced stone surround.
  function lancet(x:number,d:number,b:number,w:number,h:number){
-   const y=b+h-w*.75,draw=(u:number,r:number,c:number[])=>{
+   const y=b+h-w*.75,draw=(u:number,r:number,c:number[],mat:number)=>{
      const p=(v:number,t:number)=>[x-u,t,d+r*v];
-     B.quad([p(-1,b),p(1,b),p(1,y),p(-1,y)],[[0,0],[w,0],[w,h],[0,h]],[-1,0,0],c,WOOD);
-     B.tri([p(-1,y),p(1,y),p(0,y+1.77*r)],[[0,0],[1,0],[.5,1]],[-1,0,0],c,WOOD);
+     B.quad([p(-1,b),p(1,b),p(1,y),p(-1,y)],[[0,0],[w,0],[w,h],[0,h]],[-1,0,0],c,mat);
+     B.tri([p(-1,y),p(1,y),p(0,y+1.77*r)],[[0,h],[w,h],[w/2,h+1.77*r]],[-1,0,0],c,mat);
    };
-   draw(.14,w*.63,trim);draw(.27,w*.51,ink);draw(.31,w*.445,[.072,.118,.147]);
-   block(x-.37,d,.21,w*.059,b,y+w*.64,trim,WOOD);
-   block(x-.39,d,.27,w*.92,y-w*.17,y-w*.08,trim,WOOD);
+   draw(.14,w*.63,trim,stone);draw(.27,w*.51,ink,METAL);draw(.31,w*.445,[.072,.118,.147],GLASS);
+   block(x-.37,d,.21,w*.059,b,y+w*.64,trim,stone);
+   block(x-.39,d,.27,w*.92,y-w*.17,y-w*.08,trim,stone);
    block(x-.31,d,.84,w*1.47,b-.41,b+.06,trim);
  }
  // The council chamber has a gable perpendicular to the lower halls.
@@ -580,13 +612,13 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  charterFront(B,body,s,z);
  for(const k of [-1,1]){
    lantern(-61+k*2.62,-23.88,274.86);
-   block(-61+k*2.62,-23.68,.451,.85,274.75,274.867,patina,WOOD);
+   block(-61+k*2.62,-23.68,.451,.85,274.75,274.867,patina,METAL);
    const v=k*23.8;
-   B.quad([[-61-k*22,314,v],[-61+k*22,314,v],[-61+k*22,339,0],[-61-k*22,339,0]],[[0,0],[44,0],[44,35],[0,35]],[0,.69,k*.72],patina,ROOF+24);
+   B.quad([[-61-k*22,314,v],[-61+k*22,314,v],[-61+k*22,339,0],[-61-k*22,339,0]],[[0,0],[44,0],[44,35],[0,35]],[0,.69,k*.72],patina,sheet);
    B.tri([[k<0?-81:-42,314,k*22.5],[k<0?-81:-42,314,-k*22.5],[k<0?-81:-42,339,0]],[[0,0],[45,0],[22,25]],[k,0,0],sand,stone);
    for(let j=0;j<3;j++){
      const u=-81.55-j*.21;
-     B.quad([[u,314-j*1.77,v],[u,339-j*1.77,0],[u,340-j*1.77,0],[u,315-j*1.77,v]],[[0,0],[34,0],[34,1],[0,1]],[-1,0,0],j===1?gold:trim,WOOD);
+     B.quad([[u,314-j*1.77,v],[u,339-j*1.77,0],[u,340-j*1.77,0],[u,315-j*1.77,v]],[[0,0],[34,0],[34,1],[0,1]],[-1,0,0],j===1?gold:trim,j===1?METAL:stone);
    }
    spire(-76,k*23.4,4.63,254,70,patina);
    for(let j=0;j<4;j++){
@@ -617,8 +649,8 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      spire(x+2.5,k*(w/2-.88),5.9,137,top-118,slate,j!==0);
      if(j!==0)hall(x+7,k*21,10.57,30,top+.28,top+7.8,chalk,j===1?patina:slate);
      for(let q=0;q<3;q++){
-       const z0=k*(9.17+q*12.5);block(x-1.45,z0,.42,3.3,top-10.7,top-.51,k>0?silk:blue,WOOD);
-       block(x-1.69,z0,.16,3.41,top-9.78,top-9.42,gold,WOOD);
+       const z0=k*(9.17+q*12.5);block(x-1.45,z0,.42,3.3,top-10.7,top-.51,k>0?silk:blue,LINEN);
+       block(x-1.69,z0,.16,3.41,top-9.78,top-9.42,gold,METAL);
      }
    }
  }
@@ -886,7 +918,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    // Low hipped copper roof with an octagonal lantern, not a cone.
    for(const side of [-1,1])for(const across of [true,false]){
      const p=(v:number,t:number)=>[x+(across?v:side)*t,h+12.21+(7-t)*.48,(across?side:v)*t];
-     B.quad([p(-1,7),p(1,7),p(1,.29),p(-1,.29)],[[0,0],[14,0],[7.29,7.48],[6.71,7.48]],across?[0,.9,side*.43]:[side*.43,.9,0],patina,ROOF+24);
+     B.quad([p(-1,7),p(1,7),p(1,.29),p(-1,.29)],[[0,0],[14,0],[7.29,7.48],[6.71,7.48]],across?[0,.9,side*.43]:[side*.43,.9,0],patina,sheet);
    }
    shaft(x,0,.23,h+15,h+17.88,gold,false,8);
  }
@@ -922,7 +954,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  // Sleeping capsule: recessed brass keel, enamel shell and rings of the cradle.
  const landing=floor(1494,-474);
  block(-6,0,4.8,6.1,landing-5,landing+.15,base,stone,true,true);
- for(const k of [-1,1])block(-6+k*.9,0,.43,4.5,landing+.1,landing+.72,gold,WOOD,true);
+ for(const k of [-1,1])block(-6+k*.9,0,.43,4.5,landing+.1,landing+.72,gold,METAL,true);
  for(let i=0;i<15;i++){
    const u=i/14,y=landing+.96,r=Math.sqrt(Math.max(.006,1-(2*u-1)**2));
    block(-6,u*4-2,2*r,.283,y-r*.63,y+.62*r,i===1||i===13?gold:i>3&&i<10?blue:trim,STONE,true);
@@ -931,11 +963,11 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  // wing on the outer pegs is removable; a blue training sail stays behind.
  const roll=floor(s+2,z);
  block(2,.65,1.01,.076,roll+.43,roll+1.32,oak,WOOD);
- for(let i=0;i<8;i++)block(2,.702,.83-rand()*.22,.039,roll+.54+i*.092,roll+.565+i*.092,gold,WOOD);
+ for(let i=0;i<8;i++)block(2,.702,.83-rand()*.22,.039,roll+.54+i*.092,roll+.565+i*.092,gold,METAL);
  const rack=floor(s,z-21)+.17;
  for(const post of [1.3,4.9]){
    block(post,-21,.23,.25,rack-1,rack+2.88,oak,WOOD,true);
-   block(post,-21,.42,.43,rack+2.58,rack+2.71,gold,WOOD);
+   block(post,-21,.42,.43,rack+2.58,rack+2.71,gold,METAL);
  }
  block(3.1,-21,4.4,.32,rack+2.39,rack+2.58,oak,WOOD);
  block(3.1,-21,4,.29,rack+.31,rack+.54,oak,WOOD);
@@ -1159,18 +1191,18 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  for(const y of [272.48,273.14,274.47]){
    block(-7.32,-138,.73,2.86,y,y+.17,ink,WOOD);
    shaft(-6.91,-136.62,.18,y-.21,y+.34,gold);
-   for(let i=0;i<4;i++)block(-6.92,-139+i*.62,.136,.09,y+.021,y+.135,gold,WOOD);
+   for(let i=0;i<4;i++)block(-6.92,-139+i*.62,.136,.09,y+.021,y+.135,gold,METAL);
  }
  block(4.1,64,.57,1.08,272.13,277.5,oak,WOOD,true);
  block(5.5,64,4.38,1.08,275.78,276.32,oak,WOOD);
- block(3.795,64,.034,.048,273.11,273.74,gold,WOOD);
- for(const k of [-1,1])for(let j=1;j<7;j++)block(3.794,64+j*.034*k,.034,.061,273.64+j*.041,273.702+j*.041,gold,WOOD);
+ block(3.795,64,.034,.048,273.11,273.74,gold,METAL);
+ for(const k of [-1,1])for(let j=1;j<7;j++)block(3.794,64+j*.034*k,.034,.061,273.64+j*.041,273.702+j*.041,gold,METAL);
  at(12988,-48);block(2.68,0,.78,3.86,264,266.5,trim,stone,true);
  for(let j=0;j<4;j++)block(2.22,j*.75-1.1,.19,.53,265,265.62,j===1?gold:silk,WOOD);
  at(16361,0);
  for(let j=-4;j<=4;j++){
    block(-2.92,j*16,.17,2.23,151.53,151.69,jade,WOOD);
-   if(j%4===0)block(-2.92,j*16,.18,2.23,150.91,151.04,gold,WOOD);
+   if(j%4===0)block(-2.92,j*16,.18,2.23,150.91,151.04,gold,METAL);
  }
  block(-3.6,-21,.42,1,150,153.2,oak,WOOD,true);
  for(let j=0;j<13;j++)block(-3.36,-21,.13,j%4?.37:.88,150.22+j*.22,150.28+j*.22,trim,WOOD);

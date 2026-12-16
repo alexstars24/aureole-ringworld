@@ -1,14 +1,14 @@
 // Building sections in strip metres. The square bell loggias, drying cowls,
 // roof trusses and flood marks all live in the same masonry batches as the
 // streets; there is no distant city model and no scenery behind the glass.
-import { Builder, nearKey, CLOTH, GLASS, WALL, WOOD, ROOF, STONE } from './masonry-kit.ts';
+import { Builder, nearKey, LINEN, GLASS, WALL, WOOD, ROOF, STONE, METAL, JOINERY } from './masonry-kit.ts';
 import { arcade } from './street-fronts.ts';
 import { shop } from './household.ts';
 import { CEILING } from '../ring/rooms.ts';
 import { type Masonry } from '../ring/masonry.ts';
 import { assize, quarters, type Plot } from '../ring/quarters.ts';
 import { mulberry } from '../ring/noise.ts';
-const lime=[.68,.596,.459], marl=[.36,.328,.291],oak=[.151,.079,.036], coal=[.043,.04,.034],
+const lime=[.68,.596,.459], marl=[.36,.328,.291],oak=[.151,.079,.036], coal=[.069,.084,.092],
   slate=[.062,.091,.118], copper=[.054,.161,.149], brick=[.33,.137,.069],
   reed=[.34,.249,.115], lichen=[.144,.162,.081], sandstone=WALL+8;
 const signs=[-1,1];
@@ -47,7 +47,9 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
     const timber=frame||trade==='loft';
     const dye=tint(r()<.46?copper:slate,.74+r()*.64);
     const shutters=tint(seed<.33?[.19,.218,.145]:seed<.57?[.105,.181,.164]:seed<.77?[.309,.19,.125]:dye,.78+seed*.31);
-    const roof=tint(kiln||trade==='stone'||trade==='cloister'||trade==='terrace'&&r()<.35?brick:trade==='byre'?lichen:shed?reed:frame?coal:court&&r()<.58?copper:slate,.78+r()*.46);
+    const cover=kiln||trade==='stone'||trade==='cloister'||trade==='terrace'&&r()<.35?brick:
+      trade==='byre'?lichen:shed?reed:frame?coal:court&&r()<.58?copper:slate;
+    const roof=tint(cover,.78+r()*.46),roofCode=ROOF+8*(cover===brick?0:cover===lichen?2:cover===reed?4:cover===copper?5:3);
     const wall=tint(timber?[.294,.168,.085]:kiln?brick:trade==='stone'||trade==='byre'?marl:lime,.73+r()*.37);
     const code=timber?WALL+24:kiln?WALL+16:sandstone;
     const levels=[floor(s,z)];
@@ -67,7 +69,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
     function gable(x:number,t:number,width:number,depth:number,y:number,h:number,c:Tint,open=false){
       const half=width*.5, deep=depth*.5, run=half+(rural?1.05:.52), length=deep+.61;
       body.add(s+x,z+t,run*2,length*2,y-.19,y+h,false,true,h);
-      const sl=Math.hypot(run,h),mat=ROOF+8*(shed?4:trade==='byre'?2:3);
+      const sl=Math.hypot(run,h),mat=roofCode;
       for(const k of signs){
         const edge=x+run*k;
         const q=[[edge,y,t-length],[edge,y,t+length],[x,y+h,t+length],[x,y+h,t-length]];
@@ -78,7 +80,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         if(!open)B.tri([[x-half*k,y,t+k*deep],[x+half*k,y,t+k*deep],[x,y+h,t+k*deep]],[[0,0],[width,0],[half,h]],[0,0,k],wall,code);
         for(const side of signs){
           const f=t+side*length;
-          B.quad([[edge,y-.27,f],[edge,y+.04,f],[x,y+h+.04,f],[x,y+h-.27,f]],[[0,0],[0,.31],[sl,.31],[sl,0]],[0,0,side],oak,WOOD);
+          B.quad([[edge,y-.27,f],[edge,y+.04,f],[x,y+h+.04,f],[x,y+h-.27,f]],[[0,0],[.31,0],[.31,sl],[0,sl]],[0,0,side],oak,WOOD);
         }
       }
       box(x,t,.29,2*length+.38,y+h-.17,y+h+.11,c,mat);
@@ -88,7 +90,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
     if(shed){
       for(const k of signs){
         const x=k*(a-1.12);
-        box(x,0,2.31,d,base-.37,base,oak,WOOD);
+        box(x,0,2.31,d,base-.37,base,oak,JOINERY);
         body.add(s+x,z,2.31,d,base-.37,base,false,true);
         for(let j=-3;j<=3;j++)box(k*(a-.57),j*(b-.39)/3,.56,.58,bottom-4,e+.04,oak,WOOD,true);
         box(k*(a-.57),0,.29,d,e-1.25,e-.17,wall,code);
@@ -111,7 +113,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
           for(const h of [0,.18,.41,.59])B.cyl(x,face-side*2,.32,base+h,base+h+.176,10,h===.18||h===.41?reed:oak,WOOD);
         }
         const drop=seed<.4?1.72:.71;
-        for(let j=-6;j<=6;j++)box(j*.886,face+side*.21,.89,.068,e-drop-.061*Math.cos(j),e-.17,j%2?lime:seed>.6?dye:brick,WOOD);
+        for(let j=-6;j<=6;j++)box(j*.886,face+side*.21,.89,.068,e-drop-.061*Math.cos(j),e-.17,j%2?lime:seed>.6?dye:brick,LINEN);
       }
       trim(false);return;
     }
@@ -172,9 +174,9 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         const u=-a+.39,dye=(seed*31+j*.47)%1,linen=dye<.41?reed:dye<.74?shutters:brick;
         // Narrow woven runners leave the end landings and the stair edge bare.
         const rug=Math.min(2.45,a*.48),length=Math.min(3.56,b-1.22);
-        piece(-rug*.5,rug*.5,-length,length,y+.006,y+.016,linen,CLOTH,false);
+        piece(-rug*.5,rug*.5,-length,length,y+.006,y+.016,linen,LINEN,false);
         for(const k of signs)for(const u of [.19,.31,.54]){
-          piece(-rug*.5,rug*.5,k*(length-u)-.023,k*(length-u)+.023,y+.016,y+.021,lime,CLOTH,false);
+          piece(-rug*.5,rug*.5,k*(length-u)-.023,k*(length-u)+.023,y+.016,y+.021,lime,LINEN,false);
         }
         const count=Math.max(1,Math.floor((d-3)/4.8));
         for(let i=0;i<count;i++){
@@ -183,12 +185,12 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
           const top=y+[.38,.64,.77][kind];
           piece(u,u+1,t-1.11,t+1.11,y,top,oak);
           if(!kind){
-            piece(u,u+1,t-1.08,t+1.08,top,top+.18,lime,CLOTH,false);
-            piece(u-.02,u+1.02,t-.61,t+1.09,top+.18,top+.237,linen,CLOTH,false);
+            piece(u,u+1,t-1.08,t+1.08,top,top+.18,lime,LINEN,false);
+            piece(u-.02,u+1.02,t-.61,t+1.09,top+.18,top+.237,linen,LINEN,false);
           }else if(kind===1){
             for(const k of signs)piece(u-.01,u+1.01,t+k*.82-.05,t+k*.82+.05,y,top+.017,coal,STONE,false);
             piece(u+.92,u+1.05,t-.076,t+.076,top-.21,top-.02,reed,STONE,false);
-          }else for(let k=0;k<4;k++)piece(u+.14,u+.87,t-.75,t+.32,top+.081*k,top+.08+.081*k,k%2?linen:lime,CLOTH,false);
+          }else for(let k=0;k<4;k++)piece(u+.14,u+.87,t-.75,t+.32,top+.081*k,top+.08+.081*k,k%2?linen:lime,LINEN,false);
         }
       }
       piece(edge,a-.18,half-.1,half,base+(storeys-1)*story,base+(storeys-1)*story+.9,oak);
@@ -242,7 +244,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
               const shut=leaf>.936?.284:.629;
               const t=u+v*shut;
               box(t,front+k*.118,.377,.092,y+.88,y+2.244,shutters,WOOD);
-              for(const h of [.99,2.06])box(t,front+k*.174,.352,.031,y+h,y+h+.065,coal,WOOD);
+              for(const h of [.99,2.06])box(t,front+k*.174,.352,.031,y+h,y+h+.065,coal,METAL);
             }else box(x,front+k*.115,.138,.22,y-.013,y+story-.213,oak,WOOD);
           }
         }
@@ -250,9 +252,12 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
       }
       // Hooded lintel and the loft door for the hoist above it.
       if(k===entry)box(0,front+k*.22,2.7,.81,base+2.76,base+2.96,post,timber?WOOD:sandstone);
+      // Keep the main loft light and the diagonal truss in the silhouette.
+      trim(false);
       box(0,front+k*.083,1.44,.19,e+.09,e+rise*.63,coal,GLASS);
       box(0,front+k*.23,.153,.22,e+.06,e+rise*.67,oak,WOOD);
       box(0,front+k*.19,1.82,.43,e+.03,e+.21,post,timber?WOOD:sandstone);
+      trim(true);
       if(timber||kiln){
         box(0,front+k*.87,.22,2.23,e+rise*.62,e+rise*.62+.25,oak,WOOD);
         box(0,front+k*1.82,.064,.063,e-.81,e+rise*.62,coal,WOOD);
@@ -270,6 +275,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         for(let j=0;j<3;j++)box(0,Z+k*.05,w+.39,.32,e-.54+j*.21,e-.47+j*.21,P,pat);
       }
       if(frame){
+        trim(false);
         for(let j=-3;j<=3;j++){
           const x=j*a*.24;
           box(x,front+k*.3,.24,.24,e-.16,e+rise*(1-Math.abs(x)/(a+1)),oak,WOOD);
@@ -304,7 +310,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
           for(const dx of [-.69,.57]){
             const y=base+1.3+r()*.44;
             B.cyl(x+dx,t,.57,base-.42,y,14,oak,WOOD);
-            for(const h of [base+.12,y-.37,y-.09])B.cyl(x+dx,t,.6,h,h+.09,14,coal,WOOD);
+            for(const h of [base+.12,y-.37,y-.09])B.cyl(x+dx,t,.6,h,h+.09,14,coal,METAL);
             box(x+dx,t,.88,.89,y-.03,y+.053,reed,WOOD);
           }
         }else if(trade==='byre'){

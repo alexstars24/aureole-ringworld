@@ -27,6 +27,8 @@ Use the eye direction independently of the camera arm. Solve from the final body
 
 ## Geography and buildings
 
+`masonry-kit.ts` measures each cut in metres. Keep the cross-grain in U, fibres in V and the mark of the cut in `meta2.x` for timber. On a wall this channel instead stores the width of a row of shuttered lights (zero for actual openings). `meta2.y` is a finish seed or a negative interior lamp index; do not mix those across a face. `house-skin.ts` filters against the projected footprint, independent of range. Queue the shared samples before selecting finishes. `surfaces.ts` decodes the plates and shares the moving finish between shutter and boat; `villages.ts` applies house lighting. See [asset sources](../ASSETS.md).
+
 In `src/ring/const.ts`, s wraps over 24,000 m, z spans ±1,200 m and h increases towards the axis. The 4 m grid is 6,000 × 600 samples. The sky period is 24 minutes of active play, independent of rotation for gravity. Light enters at 35° through framed glass. Use shortest wrapped offsets even at the map cut.
 
 Shape both banks in `tools/bake/banks.ts`. Keep the river, road and seats aligned with `src/ring/country.ts`. Compile relief and places together. The two large generated outputs are ignored; the survey JSON and illustrated atlas are tracked. Regenerate both after a geography change.
@@ -84,7 +86,7 @@ node tools/look-flight.mjs captures/look  # walking turns, sky views, clearances
 node tools/poses.mjs captures/poses      # current traveller and support-plane clearance
 node tools/routes.mjs captures/routes    # road centre every half metre and local approaches
 node tools/light-study.mjs captures/lighting
-node tools/distance.mjs captures/distance Ringworld.html # 12 retreats and returns; surface bands, sand grid, plants, circuit joins, glint and paths
+node tools/distance.mjs captures/distance Ringworld.html # 12 retreats and returns; surface bands, roof / oak / wall, sand grid, plants, circuit joins, glint and paths
 node tools/inspect-game.mjs captures/views views
 node tools/living-world.mjs captures/life # local actions, offscreen movement, lamp save, indoor flight
 node tools/free-roam.mjs captures/roam   # centred and glancing entries, markets, boats, vaults, jetty, field glass and saves

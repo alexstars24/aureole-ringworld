@@ -20,7 +20,7 @@ export function fieldEdges(B:Builder,body:Masonry,ground:(s:number,z:number)=>nu
         const rise=ground(s+w,z+d)-y;
         for(const h of [.42,.83])for(const side of [-1,1]){
           const p=(f:number,n:number)=>[w*f,y+h+rise*f+n,d*f+side*.06];
-          B.quad([p(0,0),p(1,0),p(1,.126),p(0,.126)],[[0,0],[w,0],[w,.13],[0,.13]],[0,0,side],worn,WOOD);
+          B.quad([p(0,0),p(1,0),p(1,.126),p(0,.126)],[[0,0],[0,w],[.13,w],[.13,0]],[0,0,side],worn,WOOD);
         }
         body.add(s+w*.5,z+d*.5,w,.13+Math.abs(d),y-.23,y+.96);
       }else{

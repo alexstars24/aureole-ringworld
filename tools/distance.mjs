@@ -117,6 +117,48 @@ async function materials(p){
   return rows;
 }
 
+// Measured pieces of a gable, its roof and the council wall. Keep the
+// same apparent size through a second, diagnostic long lens to isolate
+// a distance cut from the ordinary loss of subpixel detail. The main
+// circuit above still looks at the entire street through a normal lens.
+async function buildings(p){
+  const rows=[],rect={left:552,top:328,width:48,height:48};
+  const sites=[
+    ['oak',7779.24,-360,104.64,-.046,1,.155,-.58],
+    ['slate',7787.1,-369,105.58,1,1,.75,.46],
+    ['stone',12719,14.63,313.77,-1,.13,.48,-.55],
+  ];
+  for(const [name,s,z,h,ds,dz,dh,sun] of sites){
+    const length=Math.hypot(ds,dz,dh);
+    let reference;
+    for(const [distance,fov] of [[6,48],[21,52],[53,31],[110,14],[222,8],[362,5],[110,14]]){
+      const q=distance/length,x=s+ds*q,y=h+dh*q,t=z+dz*q;
+      const back=distance===110&&reference;
+      const label=name+'-'+distance+'-'+fov+(back?'-return':'');
+      await p.evaluate(async({x,t,y,pos,aim,up,phi,fov})=>{
+        const d=window.__dbg,c=d.RS.camera;
+        d.fixScale(1);d.setSky(phi);d.setView(x,t,0,0,0);d.setHeight(y);
+        d.setWorldCam(pos,aim,up);c.fov=fov;c.updateProjectionMatrix();
+        d.hero().group.visible=false;await d.renderShot(5,18);
+      },{x,t,y,pos:W(x,y,t),aim:W(s,h,z),up:[-Math.sin(x/R),Math.cos(x/R),0],phi:skyFor(s,sun),fov});
+      const png=await p.screenshot({path:out+'/cut-'+label+'.png'});
+      const row={label,...await frequencies(png,rect)};
+      if(distance===110){
+        const spot=await sharp(png).extract(rect).greyscale().raw().toBuffer();
+        if(back){
+          row.delta=spot.reduce((total,v,i)=>total+Math.abs(v-reference[i]),0)/spot.length;
+          assert(row.delta<1,label+' changed on returning');
+        }
+        reference=spot;
+      }
+      console.log(label,row.fine,row.middle);
+      assert(row.fine>1.45&&row.middle>1.15,label+' lost local structure');
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+
 // Looking straight down, the join runs along row 352. At the specular
 // angle it crosses column 576. Compare to edges in the same material.
 function edgeContrast(raw,lo,hi,column){
@@ -238,6 +280,9 @@ try{
   if(names.includes('plain'))await checkCircuit(p);
   if(['sand','ice','plain'].every(n=>names.includes(n))){
     writeFileSync(out+'/surfaces.json',JSON.stringify(await materials(p),null,2));
+  }
+  if(['city','wood'].every(n=>names.includes(n))){
+    writeFileSync(out+'/buildings.json',JSON.stringify(await buildings(p),null,2));
   }
   writeFileSync(out+'/survey.json',JSON.stringify(stats,null,2));assert(stats.length);assert.deepEqual(errors,[]);
 }finally{await browser.close()}

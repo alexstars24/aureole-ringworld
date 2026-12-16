@@ -1,12 +1,14 @@
 // Shared geometry in the tangent frame of a house, bent onto the ring on emission.
 import type { Sheet } from './cloth.ts';
+import { hash } from '../ring/noise.ts';
 import { R } from '../ring/const.ts';
 import { localToStrip, type House } from '../ring/villages.ts';
 
 // vertex kinds (meta.z = kind + 8 * pattern)
 export const WALL = 0, FRONT = 1, ROOF = 2, WOOD = 3, GLOW = 4, STONE = 5;
-export const GLASS = GLOW+8, CALCITE = STONE+32, KARST = STONE+40, EARTH = STONE+48;
+export const GLASS = GLOW+8, ROSE = GLOW+32, CALCITE = STONE+32, KARST = STONE+40, EARTH = STONE+48;
 export const JOINERY = 6, CLOTH = 7, EMBER=GLOW+16, WICK=GLOW+24;
+export const ENDGRAIN=WOOD+8, METAL=STONE+16, GLAZE=STONE+24, LINEN=CLOTH+24, PAPER=CLOTH+32;
 
 // Append directly into fixed-size typed pages. At city scale, growing five
 // arrays of JS doubles and then copying all five into GPU attributes made
@@ -39,6 +41,7 @@ export class Builder {
   room?:House;
   plans=new Map<House,number>();
 
+  private finishSeed=0;
   private s0 = 0; private z0 = 0; private f = 0;
   at(s: number, z: number, f: number, roomKey?:number) {
     const key=roomKey??Math.floor((s+150)/300)*32+Math.floor((z+1250)/250),last=this.ranges.at(-1);
@@ -46,7 +49,9 @@ export class Builder {
       if(last)last.end=this.idx.length;
       this.ranges.push({key,start:this.idx.length,end:0});
     }
-    this.s0 = s; this.z0 = z; this.f = f; }
+    this.s0 = s; this.z0 = z; this.f = f;
+    this.finishSeed=hash(Math.round(s*20),Math.round(z*20),714)/4294967296;
+  }
   /** one vertex in the current local frame: X right, Y absolute height, Z forward */
   v(X: number, Y: number, Z: number, n: number[], c: number[], u: number, vv: number, code: number, len = 0, seed = 0) {
     const [s, z] = localToStrip(this.s0, this.z0, this.f, X, Z);
@@ -54,8 +59,13 @@ export class Builder {
     const index=this.count++,j=index%PAGE;
     if(!j)this.pages.push(page(PAGE));
     const {pos,nrm,col,meta,meta2,indoor}=this.pages[this.pages.length-1];
-    if(this.room){
-      const q=this.room,plan=q.room!;
+    const q=this.room;
+    // A lamp in a closed room must not shine through the outer skin.
+    // Keep the flag constant over a face (including a triangle split).
+    const outside=q&&(Math.abs(n[0])===1&&n[0]*X>q.w*.5-.024||
+      Math.abs(n[2])===1&&n[2]*Z>(q.round?q.room!.fit!.front:q.d*.5)-.024);
+    if(q&&!outside){
+      const plan=q.room!;
       // Four small plans share a floor-shade layer. Negative seeds are
       // reserved for this lookup; no outside wall uses a negative seed.
       if(!this.plans.has(q))this.plans.set(q,this.plans.size);
@@ -64,7 +74,7 @@ export class Builder {
       indoor[j*4+1]=Math.round(127*Math.max(-1,(Y-q.floor)/4));
       indoor[j*4+2]=Math.round(127*Z*8/(6*q.d));
       indoor[j*4+3]=Math.round(127*(plan.fit?(plan.fit.stove?-.5:-.25):plan.domestic?plan.plan!/8:-1));
-    }
+    }else if(!len&&!seed)seed=this.finishSeed;
     const i=j*3;
     pos[i]=r*st;pos[i+1]=-r*ct;pos[i+2]=z;
     const sf = Math.sin(this.f), cf = Math.cos(this.f);
@@ -84,35 +94,64 @@ export class Builder {
     const i = p.map((q, k) => this.v(q[0], q[1], q[2], n, c, uv[k][0], uv[k][1], code, len, seed));
     this.idx.push(i[0], i[1], i[2]);
   }
+  // Timber uses meta2.x for a single cut of the board. Opposite faces
+  // share the cut, including in rooms where meta2.y belongs to lighting.
+  private saw(x:number,y:number,z:number){
+    return hash(Math.round((this.s0+x)*100),Math.round((this.z0+z)*100),Math.round(y*100))/4294967296;
+  }
   // A sloping member cut plumb at both ends. The broad face and its
   // underside stay visible when walking beneath a verge or a truss.
   rake(x:number,y:number,X:number,Y:number,z:number,Z:number,h:number,c:number[],code=JOINERY){
     const d=Math.hypot(X-x,Y-y),dy=(Y-y)*Math.sign(X-x)/d,dx=Math.abs(X-x)/d;
-    const uv=[[0,0],[d,0],[d,h],[0,h]];
-    for(const t of [z,Z])this.quad([[x,y-h,t],[X,Y-h,t],[X,Y,t],[x,y,t]],uv,[0,0,t===z?-1:1],c,code);
-    for(const j of [0,1])this.quad([[x,y-j*h,z],[X,Y-j*h,z],[X,Y-j*h,Z],[x,y-j*h,Z]],
-      [[0,0],[d,0],[d,Z-z],[0,Z-z]],j?[dy,-dx,0]:[-dy,dx,0],c,code);
+    const wood=code===WOOD||code===JOINERY;
+    const id=wood?this.saw(x,y,z):0;
+    const face=(points:number[][],n:number[],w:number)=>{
+      const uv=wood?[[0,0],[0,d],[w,d],[w,0]]:[[0,0],[d,0],[d,w],[0,w]];
+      this.quad(points,uv,n,c,wood?WOOD:code,id);
+    };
+    for(const t of [z,Z])face([[x,y-h,t],[X,Y-h,t],[X,Y,t],[x,y,t]],[0,0,t===z?-1:1],h);
+    for(const j of [0,1])face([[x,y-j*h,z],[X,Y-j*h,z],[X,Y-j*h,Z],[x,y-j*h,Z]],j?[dy,-dx,0]:[-dy,dx,0],Z-z);
     for(const [u,v] of [[x,y],[X,Y]])this.quad([[u,v-h,z],[u,v-h,Z],[u,v,Z],[u,v,z]],
-      [[0,0],[Z-z,0],[Z-z,h],[0,h]],[(u===x?-1:1)*Math.sign(X-x),0,0],c,code);
+      [[0,0],[Z-z,0],[Z-z,h],[0,h]],[(u===x?-1:1)*Math.sign(X-x),0,0],c,wood?ENDGRAIN:code,id);
   }
   /** Close the soffit of overhanging members. Omit hidden foundation bottoms. */
   box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: number[], code: number, soffit=false) {
-    const W = x1 - x0, D = z1 - z0, H = y1 - y0;
-    if(soffit)this.quad([[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]],[[0,0],[W,0],[W,D],[0,D]],[0,-1,0],c,code);
-    this.quad([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [[0, 0], [W, 0], [W, H], [0, H]], [0, 0, 1], c, code);
-    this.quad([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [[0, 0], [W, 0], [W, H], [0, H]], [0, 0, -1], c, code);
-    this.quad([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [[0, 0], [D, 0], [D, H], [0, H]], [1, 0, 0], c, code);
-    this.quad([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [[0, 0], [D, 0], [D, H], [0, H]], [-1, 0, 0], c, code);
+    const W=x1-x0,D=z1-z0,H=y1-y0;
+    const wood=code===WOOD||code===JOINERY;
+    const mark=wood?this.saw(x0,y0,z0):0;
+    const floor=this.room&&y1===this.room.floor&&Math.max(W,D)>8;
+    // Use one direction throughout the cut, not the longest dimension
+    // on each separate face. A floor keeps its pitch across subdivisions.
+    const axis=floor?2:H>=W&&H>=D?1:W>=D?0:2;
+    const face=(p:number[][],uv:number[][],n:number[])=>{
+      if(!wood){this.quad(p,uv,n,c,code);return;}
+      const cross=axis===0?(n[1]!==0?2:1):axis===1?(n[0]!==0?2:0):n[1]!==0?0:1;
+      const width=cross===0?W:cross===1?H:D;
+      const end=n[axis]!==0;
+      const mat=end?ENDGRAIN:width>.34&&code===JOINERY?JOINERY:WOOD;
+      if(!end)for(let i=0;i<4;i++){
+        const xyz=p[i];
+        uv[i][0]=xyz[cross]-(cross===0?x0:cross===1?y0:z0);
+        uv[i][1]=xyz[axis]-(axis===0?x0:axis===1?y0:z0);
+      }
+      this.quad(p,uv,n,c,mat,mark);
+    };
+    const rect=(w:number,h:number)=>[[0,0],[w,0],[w,h],[0,h]];
+    if(soffit)face([[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]],rect(W,D),[0,-1,0]);
+    face([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],rect(W,H),[0,0,1]);
+    face([[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]],rect(W,H),[0,0,-1]);
+    face([[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]],rect(D,H),[1,0,0]);
+    face([[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]],rect(D,H),[-1,0,0]);
     // A 39 m chord can hide even a thick carpet at its centre. Tessellate
     // the support at the same datum as the walking surface and its inlays.
-    if(this.room&&y1===this.room.floor&&Math.max(W,D)>8){
+    if(floor){
       const nx=Math.ceil(W/5),nz=Math.ceil(D/5);
       for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
         const l=i*W/nx,r=(i+1)*W/nx,t=j*D/nz,b=(j+1)*D/nz;
-        this.quad([[x0+l,y1,z1-t],[x0+r,y1,z1-t],[x0+r,y1,z1-b],[x0+l,y1,z1-b]],
-          [[l,t],[r,t],[r,b],[l,b]],[0,1,0],c,code);
+        face([[x0+l,y1,z1-t],[x0+r,y1,z1-t],[x0+r,y1,z1-b],[x0+l,y1,z1-b]],
+          [[l,t],[r,t],[r,b],[l,b]],[0,1,0]);
       }
-    }else this.quad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [[0, 0], [W, 0], [W, D], [0, D]], [0, 1, 0], c, code);
+    }else face([[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0]],rect(W,D),[0,1,0]);
   }
   cyl(x: number, z: number, r: number, y0: number, y1: number, n: number, c: number[], code: number, len = 0, seed = 0) {
     for (let k = 0; k < n; k++) {

@@ -1,7 +1,7 @@
 // One mould for the small river boats. Built only once per livery. Keep
 // fine work separate from the silhouette and leave the traveller's footwell clear.
 import * as T from 'three/webgpu';
-import {attribute,texture,int,float,vec3} from 'three/tsl';
+import {movingFinish} from './surfaces.ts';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {lock} from '../ring/boatways.ts';
 import {NEAR_CASTER} from './shadows.ts';
@@ -10,36 +10,29 @@ const tar=0x392a24,red=0x763624,oak=0x845336,ash=0xb68049,end=0xc29a69;
 const brass=0xd89f54,iron=0x3a3632,linen=0xe4cfa3,rope=0xb59461;
 const {sin,cos,PI}=Math;
 export function boatwright(boards:T.DataArrayTexture){
-  const material=new T.MeshStandardNodeMaterial({vertexColors:true,side:T.DoubleSide});
-  const skin=attribute('skin','vec3'),scan=texture(boards,skin.xy).depth(int(3));
-  const value=scan.b.sub(.5),grain=value.mul(1.71).mul(skin.z.max(0)).add(1).clamp(.33,1.51);
-  const metal=skin.z.lessThan(0);
-  material.colorNode=vec3(grain);
-  material.roughnessNode=metal.select(.4,float(.79).sub(value.mul(.29)));
-  material.metalnessNode=metal.select(.56,0);
-  material.emissiveNode=attribute('color','vec3').mul(grain).mul(.17);
+  const material=movingFinish(boards,T.DoubleSide);
   const parts:T.BufferGeometry[]=[];
   // Grain along the board, not projected from the moving surface of the river.
-  function paint(g:T.BufferGeometry,c:number,cross=false){
+  function paint(g:T.BufferGeometry,c:number,cross=false,id=parts.length,up=false){
     g.deleteAttribute('uv');
     const p=g.attributes.position,col=new T.Color(c),rgb=new Float32Array(3*p.count),skin=new Float32Array(3*p.count);
-    const finish=c===brass||c===iron?-1:c===rope||c===linen?.22:1;
-    const shift=(parts.length%13)*.135;
+    const finish=c===brass||c===iron?-1:c===rope||c===linen?0:1;
+    const shift=id*.618034%1;
     for(let i=0;i<p.count;i++){
       const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-      skin[3*i]=((cross?z:x)+y*.78)*1.43+shift;
-      skin[3*i+1]=(cross?x:z)*.54;skin[3*i+2]=finish;
+      skin[3*i]=(up?x+.77*z:((cross?z:x)+y*.78))*.807+shift;
+      skin[3*i+1]=(up?y:cross?x:z)*.241+shift*.749;skin[3*i+2]=finish;
       col.toArray(rgb,i*3);
     }
     g.setAttribute('skin',new T.BufferAttribute(skin,3));g.setAttribute('color',new T.BufferAttribute(rgb,3));parts.push(g);
   }
   function box(x:number,y:number,z:number,w:number,h:number,d:number,c:number){
-    paint(new T.BoxGeometry(w,h,d).translate(x,y,z),c,w>d);
+    paint(new T.BoxGeometry(w,h,d).translate(x,y,z),c,w>d,parts.length,h>w&&h>d);
   }
-  function facet(p:number[][],c:number,cross=false){
+  function facet(p:number[][],c:number,cross=false,id=parts.length){
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(p.flat(),3));g.setIndex([0,1,2,0,2,3]);
-    g.computeVertexNormals();paint(g,c,cross);
+    g.computeVertexNormals();paint(g,c,cross,id);
   }
   function across(x:number,y:number,z:number,len:number,r:number,c:number,sides=10){
     paint(new T.CylinderGeometry(r,r,len,sides).rotateZ(PI*.5).translate(x,y,z),c,true);
@@ -70,7 +63,7 @@ export function boatwright(boards:T.DataArrayTexture){
       for(let i=1;i<frames.length;i++){
         const a=frames[i-1],b=frames[i];
         for(const [j,c] of [tar,red,tar,oak,tar,0x9b5f36,end,colour,brass,oak,ash,tar,0x9d6742,oak,tar].entries()){
-          const p=[a[j],a[j+1],b[j+1],b[j]];if(k<0)p.reverse();facet(p,c);
+          const p=[a[j],a[j+1],b[j+1],b[j]];if(k<0)p.reverse();facet(p,c,false,j+(k<0?17:0));
         }
       }
       box(k*lock.span,.499,pivot,.09,.157,.184,tar);

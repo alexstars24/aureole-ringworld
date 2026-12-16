@@ -2,7 +2,7 @@ import * as T from 'three/webgpu';
 import { R } from '../ring/const.ts';
 import { localToStrip,type House } from '../ring/villages.ts';
 import { ss } from '../ring/noise.ts';
-import { type Builder, JOINERY, CLOTH } from './masonry-kit.ts';
+import { type Builder, JOINERY, LINEN } from './masonry-kit.ts';
 
 // A sliding shuttle belongs to its loom. The throw can be started by
 // either the weaver or a visitor, never both on the same pass.
@@ -13,7 +13,7 @@ export function shuttle(B:Builder,q:House,key:number){
   B.at(q.s,q.z,q.heading,key);B.room=q;
   const wood=[.381,.168,.043];
   B.box(x-.041,x+.041,y-.034,y+.034,z-.108,z+.108,wood,JOINERY);
-  B.box(x-.049,x+.049,y-.039,y+.039,z-.045,z+.045,[.75,.57,.301],CLOTH);
+  B.box(x-.049,x+.049,y-.039,y+.039,z-.045,z+.045,[.75,.57,.301],LINEN);
   B.room=undefined;
   const along=Math.cos(q.heading),theta=s/R;
   const axis=new T.Vector3(along*Math.cos(theta),along*Math.sin(theta),Math.sin(q.heading));

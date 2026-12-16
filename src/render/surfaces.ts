@@ -2,8 +2,9 @@
 // dye-neutral value in one fetch. Tailoring has one grain per colour channel.
 import * as T from 'three/webgpu';
 import { patternSheet } from './weavings.ts';
-import { positionGeometry, texture, vec2, sin, float, mix } from 'three/tsl';
+import { positionGeometry, texture, vec2, vec3, sin, float, mix, int, attribute, select, dFdx, dFdy, normalViewGeometry, positionView, cross, dot, max, normalize } from 'three/tsl';
 export const WEAVE_LAYER=6, KARST_LAYER=7, EARTH_LAYER=8, FISSURE_LAYER=9;
+export const HEARTWOOD=10, SLATE=11, REED=12, WEATHER=13, FABRICS=14, ROSE_LAYER=15;
 import rockColour from '../assets/ground/rock_face_c.jpg?inline';
 import rockNormal from '../assets/ground/rock_face_n.jpg?inline';
 import cliffColour from '../assets/ground/cliff_side_c.jpg?inline';
@@ -23,7 +24,7 @@ function finish<Tex extends T.Texture>(t:Tex){
 }
 export async function loadSurfaces(){
   const names=['white_sandstone_blocks_02','castle_wall_slates','cobblestone_floor_03','rough_wood','roof_tiles','brick_wall_02'];
-  const stride=768*768*4,layers=FISSURE_LAYER+1,pixels=new Uint8Array(stride*layers);
+  const stride=768*768*4,layers=ROSE_LAYER+1,pixels=new Uint8Array(stride*layers);
   // Rock and soil over a void use the terrain scans, not paving slabs.
   // Pack into the existing array: no extra material, sampler or draw.
   async function bed(layer:number,colour:string,normal:string){
@@ -38,7 +39,10 @@ export async function loadSurfaces(){
       pixels[o+i+3]=255;
     }
   }
-  const [fabric]=await Promise.all([decode('tailoring',512),...names.map(async(k,i)=>pixels.set(await decode(k,768),i*stride)),
+  const finishes=['heartwood','split_slate','bound_reed','rainwash','tailoring','west_light'];
+  const [fabric]=await Promise.all([decode('tailoring',512),
+    ...finishes.map(async(k,i)=>pixels.set(await decode(k,768),(HEARTWOOD+i)*stride)),
+    ...names.map(async(k,i)=>pixels.set(await decode(k,768),i*stride)),
     bed(KARST_LAYER,cliffColour,cliffNormal),bed(EARTH_LAYER,soilColour,soilNormal),bed(FISSURE_LAYER,rockColour,rockNormal)]);
   pixels.set(patternSheet(),WEAVE_LAYER*768*768*4);
   return {stone:finish(new T.DataArrayTexture(pixels,768,768,layers)),cloth:finish(new T.DataTexture(new Uint8Array(fabric.buffer),512,512))};
@@ -49,4 +53,31 @@ export function threads(map:T.DataTexture,cloth:any,leather:any,linen:any){
   const tex=texture(map,uv.mul(2.26)).rgb.sub(.5);
   const fall=sin(p.x.mul(47).add(p.y.mul(6)).add(sin(p.z.mul(39)))).mul(.064);
   return float(1).add(mix(tex.r,tex.b,linen).mul(.93).add(fall).mul(cloth)).add(tex.g.mul(leather).mul(.78));
+}
+
+// Cotangent frame from metre coordinates, including mirrored courses.
+// Avoid normalising a singular mapping (the point of a fan or a cap).
+export function reliefNormal(du:any,dv:any,tilt:any){
+  const N=normalViewGeometry,dx=cross(dFdy(positionView),N),dy=cross(N,dFdx(positionView));
+  const u=dx.mul(du.x).add(dy.mul(dv.x)),v=dx.mul(du.y).add(dy.mul(dv.y));
+  const norm=max(dot(u,u),dot(v,v)).max(1e-13).sqrt();
+  return normalize(N.add(u.mul(tilt.x).add(v.mul(tilt.y)).div(norm)));
+}
+
+// Fixed to the cut piece, including when an oar pivots or a shutter
+// slides. Use the same oak, ageing and roughness on both moving kits.
+export function movingFinish(map:T.DataArrayTexture,side:T.Side){
+  const material=new T.MeshStandardNodeMaterial({vertexColors:true,side});
+  const cut=attribute('skin','vec3'),xy=cut.xy,wear=texture(map,xy.mul(vec2(.23,.56))).depth(int(WEATHER));
+  const metal=cut.z.lessThan(0),fabric=cut.z.equal(0);
+  const scan=texture(map,xy).depth(int(select(fabric,FABRICS,HEARTWOOD)));
+  const stain=wear.r.sub(.5),value=scan.b.sub(.5);
+  const colour=select(metal,mix(vec3(.713,.82,.864),vec3(1.05,.99,.876),wear.g),
+    vec3(value.mul(select(fabric,.79,1.535)).add(1).clamp(.39,1.47))).mul(stain.mul(.326).add(1));
+  material.normalNode=reliefNormal(dFdx(xy),dFdy(xy),scan.rg.sub(.5).mul(cut.z.max(0)));
+  material.colorNode=colour;
+  material.roughnessNode=select(metal,stain.mul(.18).add(.44),float(.79).sub(value.mul(.29)));
+  material.metalnessNode=select(metal,.56,0);
+  material.emissiveNode=attribute('color','vec3').mul(colour).mul(.17);
+  return material;
 }

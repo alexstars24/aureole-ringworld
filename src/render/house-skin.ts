@@ -1,0 +1,230 @@
+// The masonry kit stores metres on the face. U crosses a sawn piece,
+// V follows the fibres. Only a cut end exposes the rings. Widths below
+// are screen footprints in metres, never a fixed radius around the eye.
+import type * as T from 'three/webgpu';
+import { Fn, attribute, vec2, vec3, abs, sin, float, int, step, dot, fract, select, mix, normalize, cross,
+  smoothstep, dFdx, dFdy, max, min, hash, clamp, round, floor, texture, positionWorld, cameraPosition, length } from 'three/tsl';
+import { R } from '../ring/const.ts';
+import { vault } from '../ring/formations.ts';
+import { FRONT, WOOD, JOINERY, STONE, ROOF, CLOTH, CALCITE, GLASS, ROSE, KARST, EARTH,
+  ENDGRAIN, METAL, GLAZE, LINEN, PAPER } from './masonry-kit.ts';
+import { WEAVE, RUNNER } from './weavings.ts';
+import { WEAVE_LAYER, KARST_LAYER, EARTH_LAYER, FISSURE_LAYER, HEARTWOOD, SLATE, REED,
+  WEATHER, FABRICS, ROSE_LAYER, reliefNormal } from './surfaces.ts';
+import type { softContacts } from './shadows.ts';
+
+// Integrate the physical line over a pixel before it wraps. When several
+// joints share a pixel, keep their mean rather than a flashing black rule.
+function seam(p:any,period:number,width:number,span:any){
+  const d=abs(fract(p.div(period).add(.5)).sub(.5)).mul(period);
+  const w=span.max(.00025);
+  const amount=float(width).add(w).mul(.5).sub(d).div(w).clamp(0,1).min(float(width).div(w));
+  return mix(amount,width/period,smoothstep(.29*period,.91*period,w));
+}
+
+function carpentry(u:any,v:any,foot:any,key:any,logs:any,planks:any,end:any){
+  const cut=select(logs,vec2(v,u),vec2(u,v));
+  const across=select(logs,foot.y,foot.x),along=select(logs,foot.x,foot.y);
+  const course=select(logs,.283,.213);
+  const board=cut.x.div(course).floor();
+  // Offset signed plank numbers before using the unsigned hash. The same
+  // phase determines the butt, the position on the parent tree and the dye.
+  const phase=hash(board.add(65536).add(key.mul(3104).floor().mul(131)));
+  const run=cut.y.add(phase.mul(3.23));
+  const plank=seam(cut.x,.213,.0063,across);
+  const whole=float(1).sub(smoothstep(.67,2.75,along));
+  const butt=seam(run,3.23,.0051,along);
+  const edge=seam(cut.x,.283,.019,across);
+  const wide=float(1).sub(smoothstep(.073,.316,across));
+  const arch=sin(fract(cut.x.div(.283)).mul(Math.PI)).sub(.637).mul(.36).mul(wide);
+  const join=select(logs,edge.mul(.52).sub(arch),max(plank,butt.mul(wide)).mul(.52));
+  const newEnd=hash(board.add(3072).mul(79).add(run.div(3.23).floor()).add(17000));
+  const palette=phase.sub(.5).mul(.334).add(select(logs,0,newEnd.sub(.5).mul(.142).mul(whole)));
+  const separate=palette.mul(wide).sub(join);
+  const endR=length(cut.add(vec2(key.mul(.18).sub(.12),key.mul(.19).sub(.22))));
+  const rings=sin(endR.mul(551).add(sin(endR.mul(121)).mul(.97))).mul(.14)
+    .mul(float(1).sub(smoothstep(.002,.009,max(across,along))));
+  const value=select(end,rings.sub(.115),select(planks.or(logs),separate,0)).add(1);
+  const shift=key.add(select(planks.or(logs),phase,0));
+  return {cut,value,shift:vec2(shift.mul(.786),shift.mul(1.559))};
+}
+
+export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,contacts:ReturnType<typeof softContacts>){
+  const meta=attribute('bmeta','vec3'),meta2=attribute('bmeta2','vec2'),bcol=attribute('bcol','vec3');
+  const u=meta.x,vv=meta.y,code=meta.z.add(.5).floor(),kind=code.mod(8),pat=code.div(8).floor();
+  const len=meta2.x,seed=meta2.y;
+  const dist=length(positionWorld.sub(cameraPosition));
+  const faceUV=vec2(u,vv),foot=dFdx(faceUV).abs().add(dFdy(faceUV).abs());
+  const span=max(foot.x,foot.y),thread=float(1).sub(smoothstep(.011,.057,span));
+  // ---- windows and doors (walls only) ----
+  const isWall = kind.lessThan(2);
+  const nWin = max(floor(len.sub(1.4).div(2.4)).add(1), float(0));
+  const start = len.sub(nWin.sub(1).mul(2.4)).div(2);
+  const kWin = clamp(round(u.sub(start).div(2.4)), float(0), max(nWin.sub(1), float(0)));
+  const cWin = start.add(kWin.mul(2.4));
+  const doorSlot = kind.equal(FRONT).and(abs(cWin.sub(len.div(2))).lessThan(1.1));
+  // Terrace facades have a separate metric panel for each storey. Never
+  // squeeze a second set of loft windows beneath their cornices.
+  const panel=seed.greaterThan(1), head=select(panel,2.24,1.65);
+  const inRow1 = vv.greaterThan(.9).and(vv.lessThan(head)), inRow2 = panel.not().and(vv.greaterThan(2.75)).and(vv.lessThan(3.4));
+  const win = isWall.and(len.greaterThan(1.5)).and(abs(u.sub(cWin)).lessThan(0.32)).and(inRow1.or(inRow2)).and(doorSlot.not()).and(nWin.greaterThan(0.5));
+  const winFrame = isWall.and(len.greaterThan(1.5)).and(abs(u.sub(cWin)).lessThan(0.42)).and(vv.greaterThan(0.8).and(vv.lessThan(head.add(.1))).or(panel.not().and(vv.greaterThan(2.65)).and(vv.lessThan(3.5)))).and(doorSlot.not()).and(nWin.greaterThan(0.5));
+  const door = kind.equal(FRONT).and(abs(u.sub(len.div(2))).lessThan(0.5)).and(vv.lessThan(2.0)).and(vv.greaterThan(-0.1));
+
+  const log=isWall.and(pat.equal(4)),planked=isWall.and(pat.equal(3)).or(kind.equal(JOINERY)).or(door);
+  const timber=kind.equal(WOOD).or(planked).or(log),end=code.equal(ENDGRAIN);
+  const metal=code.equal(METAL),glaze=code.equal(GLAZE),linen=code.equal(LINEN),paper=code.equal(PAPER);
+  const calcite=code.equal(CALCITE),rock=code.equal(KARST),soil=code.equal(EARTH);
+  const rose=code.equal(ROSE),runner=code.equal(RUNNER),woven=code.equal(WEAVE).or(runner);
+  const roof=kind.equal(ROOF),tile=roof.and(pat.equal(0)),slate=roof.and(pat.equal(3));
+  const reed=roof.and(pat.equal(1).or(pat.equal(4))),turf=roof.and(pat.equal(2));
+  const sheet=roof.and(pat.equal(5)),brick=isWall.and(pat.equal(2));
+  const stone=code.equal(STONE).or(code.equal(STONE+8)).or(isWall.and(pat.equal(1))).and(door.not());
+  const plaster=isWall.and(stone.or(brick).or(timber).not());
+  const mineral=rock.or(soil).or(calcite);
+  const marked=kind.equal(WOOD).or(kind.equal(JOINERY)).and(len.greaterThan(0));
+  const key=select(marked,len,fract(seed.mul(.7681)));
+  const wood=carpentry(u,vv,foot,key,log,planked,end);
+  const vertical=normalize(vec3(positionWorld.x.negate(),positionWorld.y.negate(),0));
+  const slope=dot(normalize(attribute('normal','vec3')),vertical);
+  const flat=abs(slope).greaterThan(.91);
+  // Select per face on natural rock. Use actual height along the ring for
+  // strata and weather, so a course survives across separate pieces.
+  const axial=vec3(vertical.y,vertical.x.negate(),0);
+  const face=cross(dFdx(positionWorld),dFdy(positionWorld));
+  const pitch=abs(dot(face,axial)),rise=abs(dot(face,vertical));
+  const level=float(R).sub(length(positionWorld.xy));
+  const east=positionWorld.x.mul(Math.cos(vault.s/R)).add(positionWorld.y.mul(Math.sin(vault.s/R)));
+  const course=level.add(positionWorld.z.mul(.236)).sub(east.mul(.087));
+  const across=select(pitch.greaterThan(abs(face.z)),positionWorld.z,east);
+  const cutUV=select(rise.greaterThan(max(pitch,abs(face.z))),vec2(east,positionWorld.z),
+    vec2(across.add(level.mul(.087)),course));
+  const rough=kind.equal(STONE).or(bcol.r.lessThan(.36));
+  const rockScan=select(flat,2,select(rough,1,0));
+  const masonry=select(brick,5,select(plaster,FISSURE_LAYER,rockScan));
+  const sloping=select(tile,4,select(slate,SLATE,select(reed,REED,select(turf,EARTH_LAYER,select(sheet,FISSURE_LAYER,1)))));
+  const built=select(timber,HEARTWOOD,select(linen.or(paper),FABRICS,select(roof,sloping,masonry)));
+  const scan=select(rock.or(calcite),KARST_LAYER,select(soil,EARTH_LAYER,built));
+  const scale=select(tile,4.35,select(slate,3.63,select(reed,2.9,select(turf,2.7,
+    select(brick,1.95,select(plaster,3.29,select(flat,2.9,select(rough,3.5,3.74))))))));
+  const scale0=select(rock,6.34,select(soil,4.1,select(calcite,1.6,scale)));
+  const metres=select(rock,cutUV,select(timber,wood.cut,faceUV));
+  const paintedGlass=rose.or(woven);
+  const uv=select(paintedGlass,metres,metres.div(select(timber,vec2(1.36,4.4),vec2(scale0))));
+  // Derive both the mip and tangent from continuous coordinates. Moving
+  // a board to a different part of the scan never blurs its neighbour.
+  const du=dFdx(uv),dv=dFdy(uv);
+  const shift=select(timber,wood.shift,select(paintedGlass,vec2(0),vec2(key.mul(.73),key.mul(.46))));
+  const photo=texture(map,uv.add(shift)).depth(int(select(rose,ROSE_LAYER,select(woven,WEAVE_LAYER,scan)))).grad(du,dv);
+  // Where the lime has let go the second layer is actual underlying
+  // rubble; it reads at street scale. On other surfaces it is fine relief.
+  const poreUV=metres.mul(select(plaster,vec2(.307),select(timber,vec2(2.1,.695),select(rock,vec2(.53),vec2(1.23)))));
+  const micro=select(rock,FISSURE_LAYER,select(mineral,scan,select(timber,3,1)));
+  const pores=texture(map,poreUV.add(shift.yx)).depth(int(micro)).grad(dFdx(poreUV),dFdy(poreUV));
+  const px=max(length(dFdx(metres)),length(dFdy(metres)));
+  const fine=float(1).sub(smoothstep(.037,.21,px));
+  const detail=select(end,.04,select(rock,fine.mul(1.04),
+    select(calcite,.09,select(timber,.54,select(stone.or(brick),.46,select(roof,.27,0)))).mul(thread)));
+  const baseGain=select(mineral,select(rock,1.28,select(soil,.93,.15)),select(winFrame,0,
+    select(timber,.724,select(stone,.93,select(tile.or(brick),.94,select(roof,select(sheet,.25,.84),select(plaster,.46,0)))))));
+  // Slow changes survive the fine scans. The fall line is common to
+  // adjoining walls, but along the roof it follows the actual pitch.
+  const strip=positionWorld.x.atan(positionWorld.y.negate()).mul(R);
+  const wallU=select(pitch.greaterThan(abs(face.z)),positionWorld.z,strip);
+  const path=select(flat,vec2(strip,positionWorld.z),vec2(wallU,level));
+  const weatherUV=select(roof,faceUV.add(key.mul(6.17)),path);
+  const wash=texture(map,weatherUV.div(vec2(24000/2459,13.73))).depth(int(WEATHER));
+  const rain=wash.r.sub(.5);
+  const drip=wash.g,lichen=wash.b;
+  const striped=mix(vec3(.787,.774,.787),vec3(1.149,1.125,1.043),wash.r);
+  const sheetJoint=seam(u,.872,.032,foot.x);
+  const seamTone=sheetJoint.mul(-.38).add(1);
+  const bloom=smoothstep(-.23,.409,rain.add(lichen.mul(.273)).sub(drip.mul(.086)));
+  const fold=hash(u.div(.872).floor().add(997)).sub(.5).mul(.246)
+    .mul(float(1).sub(smoothstep(.291,.807,foot.x)));
+  const copper=mix(vec3(.927,.851,.784),vec3(1.073,1.07,1.06),bloom)
+    .mul(seamTone).mul(drip.mul(-.089).add(1.06).add(fold));
+  const eave=smoothstep(.0,.66,vv);
+  const damp=drip.mul(eave.oneMinus().mul(.49).add(.17)).add(lichen.mul(.38));
+  const clump=select(reed.or(turf),vec3(.85,.942,.604),vec3(.878,.911,.832));
+  const oldRoof=mix(vec3(1),clump,damp).mul(striped).mul(eave.mul(.23).add(.77))
+    .mul(select(sheet,copper,vec3(1)));
+  const dose=select(reed.or(turf),vec3(.9,.87,.801),select(slate,vec3(.924,.997,1.073),select(sheet,vec3(1.096,1,.957),vec3(.835,.728,.623))));
+  const sill=abs(u.sub(cWin)).sub(.37).abs();
+  const run=float(1).sub(smoothstep(.012,.18,sill.add(rain.mul(.08))));
+  const below=float(1).sub(smoothstep(.77,.91,vv));
+  const stream=run.mul(below).mul(step(1.5,len)).mul(smoothstep(0,.63,vv)).mul(drip.add(.37));
+  const splash=float(1).sub(smoothstep(.036,.93,vv.add(rain.mul(.64)).add(drip.mul(.134))));
+  const outside=seed.greaterThanEqual(0);
+  const weather=select(outside,1,.24);
+  const salt=splash.mul(.31).add(stream.mul(.34)).add(drip.mul(.122)).mul(weather);
+  const edgeWear=lichen.mul(.488).add(drip.mul(.139)).add(photo.b.sub(.5).mul(.49)).add(rain.mul(.29));
+  const bare=smoothstep(.308,.684,edgeWear.add(splash.mul(.588)).add(stream.mul(.477))).mul(weather);
+  const tooth=select(plaster,bare.mul(1.73),detail);
+  const gain=select(end,.09,baseGain);
+  const patina=mix(vec3(1.016,1,.982),vec3(.508,.451,.356),salt)
+    .mul(striped).mul(mix(vec3(1),vec3(.683,.749,.477),splash.mul(lichen)));
+  const panelJoint=seam(u,1.25,.024,foot.x).max(seam(vv,1.1,.024,foot.y));
+  const wallTone=patina.mul(select(pat.equal(5),float(1).sub(panelJoint.mul(.53)),float(1)))
+    .mul(smoothstep(-.11,1.23,vv).mul(.205).add(.795));
+  const pale=drip.mul(.108).add(lichen.mul(.095)).add(slope.max(0).mul(.146));
+  const timberTone=mix(vec3(.82,.771,.701),vec3(1.089,1.22,1.43),pale)
+    .mul(wood.value).mul(rain.mul(.43).add(key.mul(.181)).add(.903));
+  const chalk=vec3(.799,.775,.761).mul(select(isWall,vec3(1),striped));
+  const lime=mix(vec3(1.026,1.014,.998),vec3(.634,.619,.574),bare);
+  const finish=select(timber,timberTone,select(stone,select(flat,vec3(.58,.556,.531),chalk),
+    select(roof,oldRoof.mul(dose),select(plaster,lime,vec3(.88,.863,.836)))));
+  let alb:any=bcol.mul(finish).mul(select(isWall,wallTone,vec3(1)));
+  alb=alb.mul(photo.b.sub(.5).mul(2.04).mul(gain).add(1).clamp(.19,1.79))
+    .mul(pores.b.sub(.5).mul(tooth).add(1));
+  const scaleFilter=float(1).sub(smoothstep(.14,.8,px));
+  const layerH=course.add(photo.b.mul(.47)).add(pores.b.mul(.131)).add(rain.mul(.44));
+  const beds=sin(layerH.mul(3.25)).mul(.068).mul(scaleFilter).add(sin(layerH.mul(1.125)).mul(.099)).add(.797)
+    .sub(seam(layerH,1/.69,.058,px).mul(.26));
+  const growth=sin(level.mul(12.8).add(photo.b.mul(2.72))).mul(.043).mul(fine).add(.982);
+  alb=alb.mul(select(rock,beds.mul(.89),select(soil,rain.mul(.47).add(.94),select(calcite,growth,1))));
+  // Painted borders and weave sit on the cloth, never in the timber.
+  const edge=min(u,float(1.30).sub(u)),border=min(edge,min(vv,len.sub(vv)));
+  const stripe=border.greaterThan(.046).and(border.lessThan(.066)).or(border.greaterThan(.096).and(border.lessThan(.14)));
+  const lozenge=abs(fract(u.div(.20)).sub(.5)).add(abs(fract(vv.div(.27)).sub(.5)));
+  const hem=min(vv,len.sub(vv)).sub(.24).abs().lessThan(.08).and(lozenge.lessThan(.31));
+  const cloth=select(stripe.or(hem),vec3(.63,.47,.28),bcol).mul(sin(vv.mul(132)).mul(.03).mul(thread).add(.91));
+  const yarn=photo.r.mul(vec3(.82,.67,.42)).add(photo.g.mul(vec3(.62,.295,.061))).add(photo.b.mul(bcol).mul(1.35));
+  const wool=mix(bcol.mul(.77),vec3(.53,.343,.149),photo.a.sub(.095).max(0));
+  alb=select(woven,select(runner,wool,yarn),select(code.equal(CLOTH),cloth,alb));
+  alb=select(linen.or(paper),bcol.mul(photo.b.sub(.5).mul(select(linen,1.28,.51)).add(.89)),alb);
+  const oxide=mix(vec3(.631,.775,.743),vec3(1.13,1.004,.811),wash.g);
+  alb=select(metal,bcol.mul(oxide).mul(wash.r.mul(.43).add(.84)),alb);
+  alb=select(glaze,bcol.mul(photo.b.sub(.5).mul(.23).add(.97)).mul(striped),alb);
+  const relief=photo.rg.sub(.5).mul(1.91).mul(gain).add(pores.rg.sub(.5).mul(tooth));
+  m.normalNode=reliefNormal(du,dv,relief);
+  // Window openings and their light share a single physical address.
+  const frame=vec3(.13,.09,.06).mul(drip.mul(.24).add(.896));
+  const mull=abs(u.sub(cWin)).lessThan(.035).or(abs(fract(vv).sub(select(inRow1,.27,.07))).lessThan(.035));
+  alb=select(winFrame,frame,alb);
+  const glass=code.equal(GLASS),pane=glass.or(win.and(mull.not()));
+  const diamond=abs(fract(u.mul(4.05)).sub(.5)).add(abs(fract(vv.mul(2.8)).sub(.5)));
+  const lead=float(1).sub(smoothstep(.012,.048,abs(diamond.sub(.5)))).mul(float(1).sub(smoothstep(.017,.072,span)));
+  const view=normalize(cameraPosition.sub(positionWorld));
+  const sky=dot(view,vertical).negate().add(.2).clamp(0,1);
+  const reflected=mix(vec3(.018,.033,.042),vec3(.108,.174,.196),sky)
+    .mul(sin(vv.mul(2.6).add(u.mul(.89))).mul(.19).add(.93));
+  const ripple=drip.mul(.347).add(rain.mul(.21)).add(.783);
+  alb=select(pane,mix(reflected.mul(ripple),vec3(.023,.027,.028),lead),alb);
+  const enamel=photo.rgb.mul(photo.rgb).mul(.74);
+  alb=select(rose,enamel.mul(.68).add(reflected.mul(.27)),alb);
+  const painted=alb;
+  // Schedule the shared samples before branching on the finish. Placing
+  // them inside a chain of selects duplicated both reads and derivatives.
+  alb=Fn(()=>{
+    wash.toConst();metres.toConst();shift.toConst();uv.toConst();
+    photo.toConst();pores.toConst();gain.toConst();
+    return painted.mul(contacts.factor(positionWorld,dist));
+  })();
+  m.colorNode=alb;
+  const roughness=select(timber,.76,select(tile,.68,select(slate,.733,.915)))
+    .add(photo.b.sub(.5).mul(.36).mul(gain)).sub(drip.mul(.071)).clamp(.51,1);
+  m.roughnessNode=select(pane.or(calcite).or(rose),.32,select(metal.or(sheet),rain.mul(.147).add(.472),select(glaze,.31,roughness)));
+  m.metalnessNode=select(metal,.61,select(sheet,.227,0));
+  return {code,kind,seed,kWin,vv,alb,bcol,pane,glass,lead,calcite,growth,view,rose,enamel,ripple};
+}

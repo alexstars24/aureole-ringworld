@@ -17,11 +17,14 @@ Begin with the job of the object and its dimensions in metres. Identify the load
 |---|---|---|
 | Timber | The end of a beam, tear-out, knots, fitted joints | Grain along the member, adjacent boards of different ages, sun-bleached runs and sheltered ends |
 | Stone and lime | Chipped arris, mortar and aggregate | Courses, repairs, the high dry face, streaks below a sill and the splash line at the foot |
+| Roof | Broken slate toes, the stalks in a bundle or folded copper | Courses on the slope, strips of repair, and the line of discharge below an eave |
 | Sand | Loose grains and small ripples | Sand tongues across the windward face, smooth slip faces, gravel lag and the contours of the dunes |
 | Snow and ice | Granules, a brittle lip, translucent ice | Scoured streaks, trapped snow, drift tails and exposed cuts along a moving tongue |
 | Grass | A split blade, folded leaves, a tuft pushed down by a boot | Stands of different height, windrows, flowering drifts and dry shoulders following the actual slope |
 
 Keep the material anchored to the object or the land. Filter a feature according to its *projected* size, including at glancing angles and through the field glass. Hand off to a coarser structure before the finer one disappears. Do not enlarge individual pores into boulders, restore an unfiltered texture, paint shade into colour, or add screen noise. Repetition is easiest to spot from above. Change the construction and grouping first; a tint alone leaves the silhouette unchanged.
+
+Compare `home-2` to the timber street and `loom` to the corner at `upper-lane`. The planks and the older logs run in different directions. Let a fitted plinth take the wear at the foot, and return the rain to the wall at the end of a gutter. At the west light, the same ring of twelve petals is present by day and at night.
 
 Review the disk build with the sun and time held fixed. Approach once, turn across the surface, pull back and return. Compare the whole view, then the same patch at native resolution. Repeat under a low sun and check the shadowed side. Test normal movement and measure the cost separately. A beautiful reference, a single good frame and a passing contrast check answer different questions.
 

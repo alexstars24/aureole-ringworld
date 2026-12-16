@@ -19,6 +19,32 @@ const shot=name=>p.screenshot({path:`${out}/${name}.jpg`,quality:85});
 const frames=n=>p.evaluate(n=>new Promise(done=>{const start=__dbg.frames();function tick(){if(__dbg.frames()>=start+n)done();else requestAnimationFrame(tick);}tick();}),n);
 const press=async key=>{await p.keyboard.press(key);await frames(3);};
 const padButton=async i=>{await p.evaluate(i=>pad.buttons[i].pressed=true,i);await frames(3);await p.evaluate(i=>pad.buttons[i].pressed=false,i);await frames(3);};
+// Measure flight from a real key edge in simulation seconds. An extra browser
+// round-trip between two readings can otherwise add several metres of coast.
+async function thrust(key,code,seconds){
+ await p.evaluate(({code,seconds})=>{
+   window.stroke=new Promise(resolve=>{
+     const sample=()=>({...__dbg.cam,vh:__dbg.player().st.vh,t:__dbg.book.duration});
+     function start(e){
+       if(e.code!==code)return;
+       window.removeEventListener('keydown',start,true);
+       const edge=sample();
+       function tick(){
+         const end=sample();
+         if(end.t-edge.t>=seconds-1e-6)resolve({edge,end,dt:end.t-edge.t});
+         else requestAnimationFrame(tick);
+       }
+       requestAnimationFrame(tick);
+     }
+     window.addEventListener('keydown',start,true);
+   });
+ },{code,seconds});
+ await p.keyboard.down(key);
+ try{
+   return await p.evaluate(()=>Promise.race([window.stroke,
+     new Promise((_,fail)=>setTimeout(()=>fail(Error('No flight stroke')),5000))]));
+ }finally{await p.keyboard.up(key);}
+}
 const checkView=async first=>{
  const v=await p.evaluate(()=>{
    const {cam,controls,hero,player,RS}=__dbg,st=player().st,c=RS.camera.position,R=24000/(2*Math.PI);
@@ -111,12 +137,13 @@ try{
    const start=await read();
    await press('g');assert(await p.locator('#hud').isHidden());
    await press('g');assert(await p.locator('#hud').isVisible());
-   await p.keyboard.down('ShiftLeft');await p.keyboard.down('Space');await p.keyboard.down('w');await frames(24);
-   await p.keyboard.up('Space');await p.keyboard.up('w');await p.keyboard.up('ShiftLeft');
-   const raised=await read();assert(raised.view.h>start.view.h+30);assert(Math.hypot(raised.view.s-start.view.s,raised.view.z-start.view.z)>30);
-   await p.keyboard.down('c');await frames(8);await p.keyboard.up('c');
-   const reversed=await read();console.log('Rise to dive',raised.view.h,raised.hero.vh,'->',reversed.view.h,reversed.hero.vh);
-   assert(reversed.view.h<raised.view.h&&reversed.hero.vh<0);
+   await p.keyboard.down('ShiftLeft');await p.keyboard.down('Space');
+   const {edge:launch,end:raised}=await thrust('w','KeyW',.4);
+   await p.keyboard.up('Space');await p.keyboard.up('ShiftLeft');
+   assert(raised.h>launch.h+30);assert(Math.hypot(raised.s-launch.s,raised.z-launch.z)>30);
+   const {edge:crest,end:reversed,dt}=await thrust('c','KeyC',2/15);
+   console.log('Rise to dive',crest.h,crest.vh,'->',reversed.h,reversed.vh,'in',dt);
+   assert(crest.vh>0&&reversed.h<crest.h&&reversed.vh<0);
    await press('e');await press('v');await press('q');await press('j');assert.equal(await p.evaluate(()=>__dbg.menus.page),null);
    await press('m');await until(()=>__dbg.menus.page==='map');await shot('atlas');
    await p.getByRole('button',{name:/^Crownbridge/}).first().click();await frames(14);
