@@ -1,7 +1,7 @@
 // Building sections in strip metres. The square bell loggias, drying cowls,
 // roof trusses and flood marks all live in the same masonry batches as the
 // streets; there is no distant city model and no scenery behind the glass.
-import { Builder, GLASS, WALL, WOOD, ROOF, STONE } from './masonry-kit.ts';
+import { Builder, nearKey, CLOTH, GLASS, WALL, WOOD, ROOF, STONE } from './masonry-kit.ts';
 import { arcade } from './street-fronts.ts';
 import { shop } from './household.ts';
 import { CEILING } from '../ring/rooms.ts';
@@ -46,6 +46,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
       rural=frame||trade==='byre', court=trade==='court'||trade==='cloister',kiln=trade==='malt';
     const timber=frame||trade==='loft';
     const dye=tint(r()<.46?copper:slate,.74+r()*.64);
+    const shutters=tint(seed<.33?[.19,.218,.145]:seed<.57?[.105,.181,.164]:seed<.77?[.309,.19,.125]:dye,.78+seed*.31);
     const roof=tint(kiln||trade==='stone'||trade==='cloister'||trade==='terrace'&&r()<.35?brick:trade==='byre'?lichen:shed?reed:frame?coal:court&&r()<.58?copper:slate,.78+r()*.46);
     const wall=tint(timber?[.294,.168,.085]:kiln?brick:trade==='stone'||trade==='byre'?marl:lime,.73+r()*.37);
     const code=timber?WALL+24:kiln?WALL+16:sandstone;
@@ -114,12 +115,85 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
       }
       trim(false);return;
     }
-    const entry=floor(s,z+b+1.3)>=floor(s,z-b-1.3)?1:-1;
+    const entry=rural||kiln||floor(s,z+b+1.3)>=floor(s,z-b-1.3)?1:-1;
     box(0,0,w,d,bottom,base-.06,marl,STONE);
-    const q=shop(B,body,s,z,entry*Math.PI/2,w,d,base,floor(s,z+entry*(b+1.3)),seed,trade,wall,code);
+    const q=shop(B,body,s,z,entry*Math.PI/2,w,d,base,floor(s,z+entry*(b+1.3)),seed,trade,wall,code,0,storeys,story);
     if(court)arcade(B,body,q);
     B.at(s,z,Math.PI/2);
-    box(0,0,w,d,base+CEILING,e,wall,code,true);
+    if(q.room!.stairs){
+      const {edge,run}=q.room!.stairs;
+      const half=run*.5,n=Math.ceil(story/.211),step=run/n;
+      // Opposite the entrance each landing looks out between oak posts.
+      // The back wall has real openings, not window colours on a solid box.
+      const y0=base+CEILING;
+      for(const k of signs)box(k*(a-.09),0,.18,d,y0,e,wall,code,true);
+      box(0,entry*(b-.09),w,.18,y0,e,wall,code,true);
+      const back=-entry*(b-.09);
+      const rear=body.add(s,z+back,w,.18,y0,e);
+      rear.lights=[];
+      for(let j=1;j<storeys;j++){
+        const y=base+j*story;
+        const window={s,z:z+back+entry*.169,h:y+1.695,threshold:.33+.45*((seed*39+.41*(j-1))%1),open:true,slide:1};
+        rear.lights.push(window);body.windows.push(window);
+        box(0,back,w,.18,j===1?y0:y,y+.9,wall,code);
+        box(0,back,w,.18,y+2.44,y+story,wall,code);
+        for(const k of signs)box(k*(a+1.9)*.5,back,a-1.9,.18,y+.9,y+2.44,wall,code);
+        box(0,back,4.05,.43,y+.87,y+.98,oak,WOOD);
+        for(let i=-2;i<=2;i++)box(i*.917,back,.115,.23,y+.98,y+2.44,oak,WOOD);
+      }
+      // Each flight lies over the previous one. Return by the centre aisle.
+      // Draw only close joinery in the small street batches; shell and
+      // openings still read from the opposite hillside.
+      B.at(s,z,Math.PI/2,nearKey(s,z));
+      function piece(l:number,r:number,t:number,u:number,y:number,top:number,c:Tint,mat=WOOD,solid=true){
+        const x=entry*(l+r)/2,v=entry*(t+u)/2;
+        B.box(x-(r-l)/2,x+(r-l)/2,y,top,v-(u-t)/2,v+(u-t)/2,c,mat,true);
+        if(solid)body.add(s+x,z+v,r-l,u-t,y,top);
+      }
+      piece(-a,a,-b,b,e-.15,e,oak);
+      for(let j=1;j<storeys;j++){
+        const y=base+story*j;
+        piece(-a,edge,-b,b,y-.16,y,oak);
+        piece(edge,a,-b,-half,y-.16,y,oak);
+        piece(edge,a,half,b,y-.16,y,oak);
+        for(let i=0;i<n;i++){
+          const t=half-step*i,top=y-(n-i-1)*story/n;
+          piece(edge,a-.15,t-step,t,top-.25,top,i%3?oak:[.192,.107,.051],WOOD,false);
+          body.add(s+entry*(a+edge-.15)*.5,z+entry*(t-step*.5),a-.15-edge,step+.0001,top-.25,top,false,true).indoor=true;
+          if(i%3===0)piece(edge,edge+.116,t-.1,t,top,top+.94,oak,WOOD,false);
+        }
+        // Rotate the builder to cut the two sloping oak rails in elevation.
+        B.at(s,z,q.heading+Math.PI/2,nearKey(s,z));
+        for(const h of [.04,.93])B.rake(-half,y+h,half,y+h-story,-edge-.123,-edge,.115,oak);
+        B.at(s,z,Math.PI/2,nearKey(s,z));
+        body.add(s+entry*(edge+.057),z,.114,run,y-story,y+.94);
+        // A different use for each upper bay: stacked bolts of cloth,
+        // storage chests, or a mattress and folded coverlet.
+        const u=-a+.39,dye=(seed*31+j*.47)%1,linen=dye<.41?reed:dye<.74?shutters:brick;
+        // Narrow woven runners leave the end landings and the stair edge bare.
+        const rug=Math.min(2.45,a*.48),length=Math.min(3.56,b-1.22);
+        piece(-rug*.5,rug*.5,-length,length,y+.006,y+.016,linen,CLOTH,false);
+        for(const k of signs)for(const u of [.19,.31,.54]){
+          piece(-rug*.5,rug*.5,k*(length-u)-.023,k*(length-u)+.023,y+.016,y+.021,lime,CLOTH,false);
+        }
+        const count=Math.max(1,Math.floor((d-3)/4.8));
+        for(let i=0;i<count;i++){
+          const t=(i-Math.floor(count/2))*4.48;
+          const kind=j===1&&i===Math.floor(count/2)?0:Math.floor((seed*171+i*3.37+j*.71)%3);
+          const top=y+[.38,.64,.77][kind];
+          piece(u,u+1,t-1.11,t+1.11,y,top,oak);
+          if(!kind){
+            piece(u,u+1,t-1.08,t+1.08,top,top+.18,lime,CLOTH,false);
+            piece(u-.02,u+1.02,t-.61,t+1.09,top+.18,top+.237,linen,CLOTH,false);
+          }else if(kind===1){
+            for(const k of signs)piece(u-.01,u+1.01,t+k*.82-.05,t+k*.82+.05,y,top+.017,coal,STONE,false);
+            piece(u+.92,u+1.05,t-.076,t+.076,top-.21,top-.02,reed,STONE,false);
+          }else for(let k=0;k<4;k++)piece(u+.14,u+.87,t-.75,t+.32,top+.081*k,top+.08+.081*k,k%2?linen:lime,CLOTH,false);
+        }
+      }
+      piece(edge,a-.18,half-.1,half,base+(storeys-1)*story,base+(storeys-1)*story+.9,oak);
+      B.at(s,z,Math.PI/2);
+    }else box(0,0,w,d,base+CEILING,e,wall,code,true);
     // Long faces: plaster or boarded storeys separated by exposed sills.
     // Each facade uses the same window definition as the ground-level homes.
     for(const k of signs){
@@ -132,7 +206,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
           B.quad([p(-width/2,0),p(width/2,0),p(width/2,story-.21),p(-width/2,story-.21)],
             [[0,0],[width,0],[width,story-.21],[0,story-.21]],side?[k,0,0]:[0,0,k],wall,style,width,2+seed+.036*j);
         };
-        if(j||k!==entry)facade(w,0,f,false);
+        if(j?k===entry:k!==entry)facade(w,0,f,false);
         if(j)facade(d,(a+.053)*k,0,true);
         box(0,front,w+.23,.43,y+story-.32,y+story-.06,timber?oak:marl,timber?WOOD:sandstone);
         if(j>0)box(k*a,0,.29,d+.2,y-.22,y+.02,timber?oak:marl,timber?WOOD:sandstone);
@@ -147,23 +221,32 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         }
       }
       trim(true);
-      if(!timber&&!rural){
-        // Opposed pairs of dark louvered shutters sit in front of the pale
-        // reveal; vary which floors have kept theirs after repairs.
-        const count=Math.floor((w-1.4)/2.4)+1;
-        for(let j=0;j<storeys;j++){
-          const y=base+j*story;
-          if(j>0&&r()<.28)continue;
-          for(let i=0;i<count;i++){
-            const u=(i-(count-1)/2)*2.4;
-            if(!j&&(k===entry||Math.abs(u)<1.4))continue;
-            for(const v of signs){
-              const x=u+v*.62,Z=front+k*.11;
-              B.quad([[x-.18,y+.78,Z],[x+.18,y+.78,Z],[x+.18,y+2.31,Z],[x-.18,y+2.31,Z]],
-                [[0,0],[.36,0],[.36,1.53],[0,1.53]],[0,0,k],dye,WOOD);
-            }
+      // Sills and projecting heads share the window grid of the distant
+      // wall. Keep fine shutter and hinge work in the close street batch.
+      const count=Math.floor((w-1.4)/2.4)+1;
+      for(let j=0;j<storeys;j++){
+        if(!j&&k===entry||j&&k!==entry)continue;
+        const y=base+j*story,lintel=timber?oak:tint(lime,.78+seed*.28);
+        const keep=(seed*173+j*.37)%1;
+        const material=timber?WOOD:STONE;
+        B.at(s,z,Math.PI/2,nearKey(s,z));
+        for(let i=0;i<count;i++){
+          const u=(i-(count-1)/2)*2.4;
+          box(u,front+k*.163,1.12,.29,y+.747,y+.873,lintel,material);
+          box(u,front+k*.121,1.06,.194,y+2.27,y+2.43,lintel,material);
+          if(j>2||keep<.18)continue;
+          for(const v of signs){
+            const x=u+v*.629;
+            if(!timber){
+              const leaf=(i*.131+keep+v*.07+1)%1;
+              const shut=leaf>.936?.284:.629;
+              const t=u+v*shut;
+              box(t,front+k*.118,.377,.092,y+.88,y+2.244,shutters,WOOD);
+              for(const h of [.99,2.06])box(t,front+k*.174,.352,.031,y+h,y+h+.065,coal,WOOD);
+            }else box(x,front+k*.115,.138,.22,y-.013,y+story-.213,oak,WOOD);
           }
         }
+        trim(true);
       }
       // Hooded lintel and the loft door for the hoist above it.
       if(k===entry)box(0,front+k*.22,2.7,.81,base+2.76,base+2.96,post,timber?WOOD:sandstone);
@@ -192,6 +275,15 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
           box(x,front+k*.3,.24,.24,e-.16,e+rise*(1-Math.abs(x)/(a+1)),oak,WOOD);
         }
         box(0,front+k*.38,w+1.8,.37,e-.51,e-.12,oak,WOOD);
+        const rail=front+k*.405;
+        for(const sign of signs){
+          B.rake(sign*(a-.13),e+.15,sign*1.28,e+rise*.812,rail-.144,rail+.144,.36,oak);
+          B.rake(sign*(a*.22),e+.074,sign*a*.59,e+rise*.337,rail-.114,rail+.114,.254,oak);
+          for(let j=0;j<storeys;j++){
+            const y=base+story*j;
+            B.rake(sign*(a-.26),y+story-1.81,sign*(a-1.8),y+story-.26,rail-.242,rail-.071,.223,oak);
+          }
+        }
       }
       trim(false);
     }

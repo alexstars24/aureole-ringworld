@@ -16,7 +16,7 @@ const ss=(a:number,b:number,x:number)=>{
 };
 
 export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
-  let boom=0,framing=0,lag=0,visible=false;
+  let boom=0,framing=0,lag=0,visible=false,clearTime=0;
   const row=Math.ceil(2*HW/nearSpacing)+4;
   // Cache the few terrain vertices shared by many consecutive arm samples.
   const vertices=new Map<number,number>();
@@ -33,10 +33,10 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
 
   let fromEye=false;
   function reset(distance:number){
-    boom=framing=distance;lag=0;visible=false;vertices.clear();
+    boom=framing=distance;lag=clearTime=0;visible=false;vertices.clear();
   }
   function frame(dt:number,st:Subject,oldH:number,oldMode:Mode,orbit:Orbit,
-    options:{motion:boolean;firstPerson:boolean},bodyMatrix:ArrayLike<number>){
+    options:{motion:boolean;firstPerson:boolean},bodyMatrix:ArrayLike<number>,seated=false){
     // Only filter changes in the support under our feet. Integrating a fall
     // here used to store 31 cm of hidden lift and apply it all on touchdown.
     const step=oldMode==='ground'&&st.mode==='ground'?st.h-oldH:0;
@@ -49,16 +49,16 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
       // A stable eye at the body's horizontal centre. Looking straight up or
       // down, banking and running never displace it into a wall or the ground.
       // Keep the eye just above the waterline on the surface, then follow depth.
-      const eye=swimming?P.swimDepth+(P.eye-P.swimDepth)*surfaceSwim:P.eye+lag;
+      const eye=seated?.87:swimming?P.swimDepth+(P.eye-P.swimDepth)*surfaceSwim:P.eye+lag;
       const h=Math.max(st.h+eye,floor(st.s,st.z)+.4);
-      visible=false;fromEye=true;
+      visible=false;clearTime=.12;fromEye=true;
       return {eye:{s:st.s,z:st.z,h,yaw:orbit.yaw,pitch:orbit.pitch},visible,transform:null};
     }
     // The camera orbits a point at the shoulders, pulled in when the ground is in the way. The boom is
     // laid out in the world's own space, in the character's frame (along the ring, toward the axis,
     // across), not in strip coordinates: high up, a metre of s is far shorter than a metre, and near
     // the axis the frame turns within the boom's length, so a boom in the strip drifted off the body.
-    const targetHeight=st.h+(swimming?1.2+.65*surfaceSwim:1.53)+lag;
+    const targetHeight=st.h+(seated?.85:swimming?1.2+.65*surfaceSwim:1.53)+lag;
     const tH=Math.max(targetHeight,floor(st.s,st.z)+.45);
     const th=st.s/R,ca=Math.cos(orbit.yaw),sa=Math.sin(orbit.yaw);
     const U=[-Math.sin(th),Math.cos(th),0];
@@ -91,7 +91,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
       const [x,z]=roomLocal(q,st.s,st.z),[ex,ez]=roomLocal(q,tip.s,tip.z);
       const a=[x,tH-q.floor,z],b=[ex,tip.h-q.floor,ez];let t=1;
       for(const boxes of [q.room!.walls,q.room!.furniture])for(const box of boxes)t=Math.min(t,hitBox(box,a,b,.17));
-      if(!q.round)t=Math.min(t,hitBox([-q.w/2,q.w/2,CEILING-.1,CEILING+.1,-q.d/2,q.d/2],a,b,.17),
+      if(!q.round)t=Math.min(t,q.room!.stairs?1:hitBox([-q.w/2,q.w/2,CEILING-.1,CEILING+.1,-q.d/2,q.d/2],a,b,.17),
         hitBox([-q.w/2,q.w/2,-.35,0,-q.d/2,q.d/2],a,b,.17));
       if(t<1)limit=Math.min(limit,Math.max(0,framing*t-.03));
     }
@@ -108,7 +108,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
         // These distances must approach the padded slab continuously. A
         // bare hitBox cut on a grazing bed, lintel or sill snaps the eye.
         const side=q.round?Math.hypot(x,k)-q.w*.5:Math.max(Math.abs(x)-q.w*.5,Math.abs(k)-q.d*.5);
-        gap=Math.min(gap,Math.max(side,CEILING-.1-y,y-CEILING-.1)-.17,
+        gap=Math.min(gap,q.room!.stairs?Infinity:Math.max(side,CEILING-.1-y,y-CEILING-.1)-.17,
           Math.max(side,-.35-y,y)-.17);
         for(const boxes of [q.room!.walls,q.room!.furniture])for(const [l,r,b,t,back,front] of boxes){
           gap=Math.min(gap,Math.max(l-x,x-r,b-y,y-t,back-k,k-front)-.17);
@@ -122,7 +122,10 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     const c=at(boom);
     // A tight corner may force the eye into first person. Separate hide and
     // reveal distances keep the head from blinking at the edge of a door.
-    visible=boom>(visible ? .57 : .79);
+    // A shoulder can briefly clear the arm on each stride. Require a
+    // sustained opening before bringing the head back into the frame.
+    clearTime=boom>.83?clearTime+dt:0;
+    visible=visible?boom>.54:clearTime>=.095;
     const minH=floor(c.s,c.z)+.4;
     c.h=Math.max(c.h,minH);
     const pos=stripToWorld(c.s,c.h,c.z);

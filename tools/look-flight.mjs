@@ -51,6 +51,10 @@ try{
    await p.keyboard.down('q');await frames(22);
    assert(await p.evaluate(()=>!__dbg.hero().group.visible&&!__dbg.hero().hands.frame.visible&&__dbg.RS.camera.fov<25));
    await shot('unobstructed');await p.keyboard.up('q');await frames(21);await checkView(false);
+   await press('f');await p.keyboard.down('w');await frames(4);await press('f');await frames(5);
+   assert(await p.evaluate(()=>!__dbg.surveying()&&__dbg.controls.down('north')&&__dbg.player().st.speed>.5));
+   await p.keyboard.up('w');await frames(16);
+   console.log('Continuous W through flight exit passed.');
    console.log('Title preference, reload, pause setting, zoom, P and D-pad views passed.');
  }
  for(const pitch of [-.155,.52,1.42]){
@@ -138,9 +142,17 @@ try{
    const moved=await read();assert(moved.view.h>padStart.view.h+2&&moved.view.yaw>padStart.view.yaw+.05);
    // Sample the destination on the button edge itself. A render frame
    // between two browser calls would include another frame of flight.
-   const dest=await p.evaluate(()=>{pad.buttons[15].pressed=true;return {...__dbg.player().st};});
+   const edge=await p.evaluate(async()=>{
+     const st=__dbg.player().st,s=st.s,z=st.z;
+     pad.buttons[15].pressed=true;
+     await new Promise(requestAnimationFrame);
+     return {step:Math.hypot(st.s-s,st.z-z),s,z};
+   });
+   assert(edge.step<.15,'flight exit jumped '+edge.step);
    await until(()=>!__dbg.surveying());await p.evaluate(()=>pad.buttons[15].pressed=false);await frames(5);
-   const released=await read();assert.equal(released.hero.mode,'air');assert(Math.hypot(released.hero.s-dest.s,released.hero.z-dest.z)<.01);
+   const released=await read();assert.equal(released.hero.mode,'air');// The held left stick accelerates the body immediately under gravity.
+   const coast=Math.hypot(released.hero.s-edge.s,released.hero.z-edge.z);
+   assert(coast>edge.step&&coast<4&&released.hero.speed>0,'held stick after release '+coast);
    await checkView(false);
    await p.evaluate(()=>{pad.axes.fill(0);pad.buttons[0].pressed=false;});await frames(4);
    console.log('Mouse, menu, flight, atlas jumps, gravity at destination and held controller exit passed.');

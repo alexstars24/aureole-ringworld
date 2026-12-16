@@ -6,6 +6,7 @@ export const DOOR = 1.12, LINTEL = 2.65, CEILING = 3.35;
 export type Box = [number, number, number, number, number, number]; // x0,x1,y0,y1,z0,z1
 export interface Room {
   fit?:{trade:string;door:number;doorX:number;front:number;steps:Box[];windows:number[];runner:number;style?:Style;stove?:Box};
+  stairs?:{rise:number;levels:number;edge:number;run:number};
   partition?:boolean;plan?:number;domestic?:boolean;
   pitch:number;hip:boolean;name:string;walls:Box[];furniture:Box[];
 }
@@ -120,6 +121,17 @@ export function roomLamp(q:House){
 }
 export const lampKey=(q:House)=>Math.round(q.s*100)+':'+Math.round(q.z*100);
 
+// The workroom looks onto the street. Keep a collision wall for the
+// walker, but leave the four lights between the mullions open to sight.
+export function streetLight(q:House){
+  const fit=q.room?.fit;
+  if(!fit||fit.doorX!==0||q.round||!['cottage','terrace','loft'].includes(fit.trade))return;
+  const space=q.w*.5-fit.door-.45;
+  if(space<=1.04)return;
+  const x=-(fit.door+.15+space*.5),w=Math.min(space-.04,1.33);
+  return {x,w,left:x-w/2,right:x+w/2,low:1.01,high:2.22,bar:1.72};
+}
+
 // Sight passes through window lights; a walker and the camera boom cannot
 // squeeze between the mullions. The long walls are the first two boxes.
 export function blocksSight(q:House,x:number,z:number,y:number){
@@ -127,6 +139,11 @@ export function blocksSight(q:House,x:number,z:number,y:number){
   if(q.round&&y<CEILING&&Math.abs(Math.hypot(x,z)-q.w/2)<.13&&(z<0||Math.abs(x)>fit!.door))return true;
   return plan.walls.some(([l,r,b,a,k,j],index)=>{
     if(x<l||x>r||z<k||z>j||y<b||y>a)return false;
+    if(index===3){
+      const light=streetLight(q);
+      if(light&&x>light.left+.04&&x<light.right-.04&&Math.abs(x-light.x)>.034&&
+        y>light.low&&y<light.high&&Math.abs(y-light.bar)>.035)return false;
+    }
     if(index>1||q.round)return true;
     if(!fit)return !(y>1.09&&y<2.48&&Math.abs(z+.28)<.91);
     return !(y>1.06&&y<2.36&&Math.abs(y-2.04)>.034&&fit.windows.some(t=>Math.abs(z-t)<.54&&Math.abs(z-t)>.038));
@@ -136,11 +153,35 @@ export function blocksSight(q:House,x:number,z:number,y:number){
 export function insideRoom(q:House,x:number,z:number){
   return q.round?Math.hypot(x,z)<=q.w/2&&z<=q.room!.fit!.front:Math.abs(x)<=q.w/2&&Math.abs(z)<=q.d/2;
 }
+// Keep the stair and both landings free of randomly placed work tables.
+// A bed that faced this wall moves to the inner face of the stringer.
+export function stairPlan(q:House,levels:number,rise:number){
+  if(levels<2)return;
+  const plan=q.room!,edge=q.w*.5-2.05,run=rise>4?6.4:5.36;
+  plan.stairs={levels,rise,edge,run};
+  plan.furniture=plan.furniture.filter((box,i)=>{
+    if(i<2&&box[0]>0){
+      const len=box[5]-box[4],width=box[1]-box[0];
+      box[1]=edge-.16;box[0]=box[1]-width;
+      box[4]=-len*.5;box[5]=len*.5;
+    }
+    if(i<3)return true;
+    return box[1]<0;
+  });
+}
+
 export function roomAt(candidates:House[],s:number,z:number,h:number){
   for(const q of candidates){
-    if(h<q.floor-.12||h>q.floor+CEILING||!nearRoom(q,s,z))continue;
+    const stair=q.room!.stairs;
+    if(h<q.floor-.12||h>q.floor+(stair?stair.rise*stair.levels:CEILING)||!nearRoom(q,s,z))continue;
     const [x,t]=roomLocal(q,s,z),plan=q.room!,fit=plan.fit;
     if(!insideRoom(q,x,t))continue;
+    if(stair&&h>q.floor+.95){
+      const level=Math.round((h-q.floor)/stair.rise);
+      const rug=level>0&&level<stair.levels&&Math.abs(h-q.floor-level*stair.rise)<.1&&
+        Math.abs(x)<Math.min(1.225,q.w*.12)&&Math.abs(t)<Math.min(3.56,q.d*.5-1.22);
+      return {rug,hearth:null};
+    }
     const rug=fit?Math.abs(x)<runnerHalfWidth(fit.trade,q.w)&&Math.abs(t-.23)<fit.runner/2:Math.abs(x)<.65&&t>1.27-q.d/2&&t<q.d/2-.42;
     const stove=fit?.stove, dx=stove?(stove[0]+stove[1])/2:-3.51,dz=stove?stove[5]-.25:-3.22;
     const c=Math.cos(q.heading),v=Math.sin(q.heading);

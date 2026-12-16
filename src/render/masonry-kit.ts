@@ -82,6 +82,17 @@ export class Builder {
     const i = p.map((q, k) => this.v(q[0], q[1], q[2], n, c, uv[k][0], uv[k][1], code, len, seed));
     this.idx.push(i[0], i[1], i[2]);
   }
+  // A sloping member cut plumb at both ends. The broad face and its
+  // underside stay visible when walking beneath a verge or a truss.
+  rake(x:number,y:number,X:number,Y:number,z:number,Z:number,h:number,c:number[],code=JOINERY){
+    const d=Math.hypot(X-x,Y-y),dy=(Y-y)*Math.sign(X-x)/d,dx=Math.abs(X-x)/d;
+    const uv=[[0,0],[d,0],[d,h],[0,h]];
+    for(const t of [z,Z])this.quad([[x,y-h,t],[X,Y-h,t],[X,Y,t],[x,y,t]],uv,[0,0,t===z?-1:1],c,code);
+    for(const j of [0,1])this.quad([[x,y-j*h,z],[X,Y-j*h,z],[X,Y-j*h,Z],[x,y-j*h,Z]],
+      [[0,0],[d,0],[d,Z-z],[0,Z-z]],j?[dy,-dx,0]:[-dy,dx,0],c,code);
+    for(const [u,v] of [[x,y],[X,Y]])this.quad([[u,v-h,z],[u,v-h,Z],[u,v,Z],[u,v,z]],
+      [[0,0],[Z-z,0],[Z-z,h],[0,h]],[(u===x?-1:1)*Math.sign(X-x),0,0],c,code);
+  }
   /** Close the soffit of overhanging members. Omit hidden foundation bottoms. */
   box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: number[], code: number, soffit=false) {
     const W = x1 - x0, D = z1 - z0, H = y1 - y0;

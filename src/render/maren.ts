@@ -95,12 +95,13 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
  const pitch=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(),fwd=new T.Vector3(),pt=new T.Vector3();
  let phase=0,fast=0,gait=0,lean=0,opened=0,wet=0,bank=0,breath=0,turn=0,priorYaw=NaN,runPitch=0;
  const hands=firstPerson(scene,limbs);
+ let rowing:number|undefined;
  let progress=1,wave=false,reachHand=0;
  function gesture(greeting:boolean){progress=0;wave=greeting;}
- return {group,wing,head,limbs,root,rig,hands,gesture,eye(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,now:number,motion:boolean){
-   hands.update(camera,visible,dt,st,phase,now,motion,reachHand,wave);
- },update(dt:number,st:Body,time:number,day=1){
-   sunlight.value=day;
+ return {step:()=>Math.floor(phase/PI),group,wing,head,limbs,root,rig,hands,gesture,eye(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,now:number,motion:boolean){
+   hands.update(camera,visible,dt,st,phase,now,motion,reachHand,wave,rowing);
+ },update(dt:number,st:Body,time:number,day=1,seated=false,oars?:number){
+   sunlight.value=day;rowing=oars;
    const mode=st.mode,ground=mode==='ground',climb=mode==='climb',float=mode==='glide',swim=mode==='swim';
    const lerp=(from:number,to:number,rate:number)=>from+(to-from)*(1-Math.exp(-rate*dt));
    progress=ground?Math.min(1,progress+dt/(wave?.94:.46)):1;
@@ -130,6 +131,7 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    const bob=-gait*(.032+.013*fast+(.029+.032*fast)*cos(phase*2))
      -(ground?Math.abs(lateral)*.08+Math.abs(incline)*.12*gait+(.083+.22*st.stagger)*Math.exp(-st.landed*15):0);
    root.position.y=.863+bob+wet*(-.119+.6*(1-cos(lean))+.024*breath)+opened*.03;
+   if(seated){root.position.y=.105;lean=oars===undefined?.032:.08+.123*sin(oars);}
    root.rotation.set(lean,0,bank,'ZXY');
    for(const l of limbs)l.thigh.position.y=0;
    spine.position.y=.006+.004*breath;wing.position.y=.81;
@@ -173,12 +175,16 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
        upper=-.28+rise*(.54*k-.17)+fall*.19;bend=.47+rise*(.45-.22*k)-fall*.22;
        reach=-.18-rise*(.36+.54*k)+fall*.16;fold=-.38-.43*rise;out=.42+fall*.52;
      }
+     if(seated){
+       upper=-1.58;bend=1.39;out=.13;
+       reach=oars===undefined?-.41:-.94-.32*sin(oars);fold=oars===undefined?-.82:-.64+.4*sin(oars);
+     }
      hand.rotation.x=lerp(hand.rotation.x,climb?.43:float?.34:swim?-.16:.08+.06*k,13);
      hand.rotation.z=lerp(hand.rotation.z,k*(float?-.35:swim?.17:-.058),12);
      upper=lerp(thigh.rotation.x,upper*(1-opened)+.23*opened,22);
      thigh.rotation.x=upper;knee.rotation.x=lerp(knee.rotation.x,bend*(1-opened)+.47*opened,24);
      foot.rotation.x=lerp(foot.rotation.x,ground?-upper-knee.rotation.x+lift*.26:.36,24);
-     if(ground&&opened<.12&&wet<.15){
+     if(ground&&!seated&&opened<.12&&wet<.15){
        const t=((q/(2*PI)%1)+1)%1, stride=1.23+Math.min(5,speed)*.335;
        const hold=.46-.23*fast, u=clamp((t-hold)/(1-hold),0,1);
        const forward=gait*stride*(t<hold?hold*.5-t:hold*(u*u*(3-2*u)-.5));

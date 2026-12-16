@@ -1,3 +1,4 @@
+import { cinder, floodwood, folds, glade, springBank } from './habitats.ts';
 import { rainShadow } from '../ring/rain-shadow.ts';
 // Shared canopy density for terrain colour, tree placement and grazing habitat.
 import { CIRC, HW, NX, NZ, DX } from './const.ts';
@@ -15,7 +16,8 @@ export function forestMap(world: WorldData) {
   for (let y = 0; y < FZ; y++) for (let x = 0; x < FX; x++) {
     const s = (x + 0.5) * DS, z = -HW + (y + 0.5) * DZ;
     const h = sampleField(world.height, s, z), w = sampleField(world.water, s, z);
-    if (w > h - 0.3 || h < 2.5) continue;
+    const bog=floodwood(s,z);
+    if (w > h - .3+bog*.84 || h < 2.5) continue;
     const gx = (sampleField(world.height, s + 8, z) - sampleField(world.height, s - 8, z)) / 16;
     const gz = (sampleField(world.height, s, z + 8) - sampleField(world.height, s, z - 8)) / 16;
     const slope = Math.hypot(gx, gz);
@@ -29,10 +31,20 @@ export function forestMap(world: WorldData) {
     d*=Math.max(0,1-rainShadow(s,z)*1.45);
     // The open bank of the downs is grazed; only the stream hollows
     // carry wood. In the vale the same sheltered flats close into canopy.
-    const pasture=ss(8140,9570,s)*ss(11500,10450,s)*ss(185,475,z);
+    const pasture=folds(s,z);
     const vale=ss(5480,6830,s)*ss(9210,8210,s);
     d=Math.max(d,vale*ss(-.16,.26,stands)*ss(.48,.16,slope)*ss(284,220,h)*.74);
-    d*=1-.98*pasture;
+    if(bog>0)d=Math.max(d,bog*(.53+.39*ss(-.32,.21,stands)));
+    if(s>14300&&s<15060&&z>0){
+      const spring=ss(129,79,springBank(s,z));
+      d=Math.max(d,spring*.87);
+    }
+    // Only the deep shaded folds carry copses. On the rolling bank,
+    // read the shape of the hills rather than a belt of mixed forest.
+    d*=1-pasture*(.99-.49*ss(.48,.79,stands));
+    d*=1-glade(s,z);
+    d*=1-cinder(s,z);
+    if(z< -486&&s>19376&&s<21268)d*=ss(.59,1,Math.hypot((s-20322)/946,(z+838)/352));
     if(s>80&&s<2820)d*=ss(9,21,h);
     if (R.index === 7) d *= 0.25;
     f[y * FX + x] = Math.round(Math.min(1, d) * 255);

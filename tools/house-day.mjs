@@ -32,7 +32,7 @@ try{
    const R=__dbg.RS,sim=R.residents,workers=sim.people.filter(w=>w.house);
    sim.visitor=null;
    const tasks=new Map(workers.map(w=>[w,new Set()])),motion=Array(8).fill(0),stops={},towns=new Set();
-   let jump=0,clipped=0,away=0,slept=0,conflicts=0;
+   let jump=0,worst=null,clipped=0,away=0,slept=0,conflicts=0;
    for(const w of workers){
      if(w.homeLife.trips.length)motion[w.v.index]++;
      for(const t of w.homeLife.trips){
@@ -55,7 +55,11 @@ try{
      const occupied=new Set();
      for(const [j,w] of workers.entries()){
        const point=prev[j];
-       if(i>5)jump=Math.max(jump,Math.hypot(w.s-point[0],w.z-point[1]));
+       const step=Math.hypot(w.s-point[0],w.z-point[1]);
+       if(i>5&&step>jump){
+         jump=step;
+         if(jump>.32)worst={step,i,s:w.house.s,z:w.house.z,at:[w.s,w.z],prev:[...point],t:w.t,path:w.path,task:w.task};
+       }
        point[0]=w.s;point[1]=w.z;
        tasks.get(w).add(w.task);
        if(w.task==='water'||w.task==='market'||w.task==='tally'){
@@ -68,7 +72,7 @@ try{
    }
    sim.update(.02,1500,0,-580);
    for(const [w,set] of tasks)if((set.has('water')||set.has('market')||set.has('tally'))&&set.has('rest')&&w.onStreet&&sim.people.includes(w))away++;
-   return {workers:workers.length,people:sim.people.length,motion,stops,clipped,conflicts,jump,towns:[...towns],away,slept,
+   return {workers:workers.length,people:sim.people.length,motion,stops,clipped,conflicts,jump,worst,towns:[...towns],away,slept,
       tasks:[...new Set([...tasks.values()].flatMap(s=>[...s]))],still:workers.filter(w=>w.task==='rest').length};
  });
  console.log(loom,report,errors);

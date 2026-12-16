@@ -58,13 +58,13 @@ export function advanceFlight(st:Body,dt:number,input:Input,surface:Surface,worl
   // A boosted frame can cover a house. Sweep at shoulder spacing where
   // there are buildings, at terrain spacing above the inhabited layer.
   const ds=offset(goal.s-st.s),dz=goal.z-st.z,dh=goal.h-P.eye-st.h;
-  const high=Math.min(st.h,st.h+dh)>520;
+  const high=Math.min(st.h,st.h+dh)>1080;
   const steps=Math.max(1,Math.ceil(Math.hypot(ds,dz,dh)/(high?4:.29)));
   for(let k=0;k<steps;k++){
     let s=wrap(st.s+ds/steps),z=st.z+dz/steps;
     const desired=st.h+dh/steps;
     let h=Math.max(desired,surface(s,z));
-    if(h<525){
+    if(h<1085){
       // Stop at the underside of a deck before resolving the sides.
       if(h>st.h&&masonry.eyeGap(st.s,st.z,h+1.83,.024)<0){
         h=st.h;drift.h=Math.min(0,drift.h);
@@ -72,7 +72,7 @@ export function advanceFlight(st:Body,dt:number,input:Input,surface:Surface,worl
       h=Math.max(h,world.ground(s,z,Math.max(st.h,h)));
       for(const q of rooms(s,z))if(nearRoom(q,s,z)){
         const [x,d]=roomLocal(q,s,z);
-        if(!insideRoom(q,x,d))continue;
+        if(q.room!.stairs||!insideRoom(q,x,d))continue;
         const limit=q.floor+CEILING-1.9,top=roomRoof(q,x,d,Infinity);
         if(st.h<=limit+.01&&h>limit){
           h=limit;drift.h=Math.min(0,drift.h);

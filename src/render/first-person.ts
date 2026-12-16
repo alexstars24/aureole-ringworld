@@ -22,7 +22,7 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
   });
   let previous='',landing=0;
   return {frame,update(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,
-      phase:number,now:number,motion:boolean,reach=0,wave=false){
+      phase:number,now:number,motion:boolean,reach=0,wave=false,rowing?:number){
     const reset=!frame.visible;
     frame.visible=visible;
     if(!visible)return;
@@ -35,7 +35,10 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
       const q=phase+(k<0?Math.PI:0),swing=Math.cos(q),lift=Math.sin(q);
       let x=side,y=k<0?-.55:-.263,z=.563,tilt=1.81,roll=-.12;
       const raised=st.mode==='glide';
-      if(raised){
+      if(rowing!==undefined){
+        x=side*.84;y=-.199+.036*Math.cos(rowing);z=.544+.063*Math.sin(rowing);
+        tilt=1.93+.23*Math.sin(rowing);roll=-.28;
+      }else if(raised){
         x=side*.96;y=-.177+st.bank*k*.075;z=.58;tilt=2.15;roll=-.13;
       }else if(st.mode==='mantle'){
         const lift=Math.sin(st.pull*Math.PI);
@@ -63,7 +66,8 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
       tip.lerp(target.set(k*x,y,-z),smooth);
       arm.rotation.set(T.MathUtils.lerp(arm.rotation.x,tilt,smooth),k*.31,roll*k,'YXZ');
       arm.position.copy(tip).sub(target.set(0,-.31,0).applyQuaternion(arm.quaternion));
-      hand.rotation.set(.12,0,k*.18);grip.visible=raised;
+      hand.rotation.set(.12,0,k*.18);grip.visible=raised||rowing!==undefined;
+      if(rowing!==undefined){grip.scale.setScalar(1.7);grip.rotation.y=Math.PI*.5;}
       bridle.visible=raised;
       if(raised){
         grip.scale.setScalar(1.34);grip.rotation.y=Math.PI*.5;

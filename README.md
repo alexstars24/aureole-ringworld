@@ -1,6 +1,6 @@
 # Ringworld
 
-Explore the inside of a continuous 24 km × 2.4 km ring. The road overhead is the road underfoot, twelve kilometres farther along. Walk the towns, watch the herds, swim out to the boats or take a wing down from the high passes. No prologue, errands or unlocks.
+Explore the inside of a continuous 24 km × 2.4 km ring. The road overhead is the road underfoot, twelve kilometres farther along. Walk the towns, watch the herds, take the oars or take a wing down from the high passes. No prologue, errands or unlocks.
 
 ## Read
 
@@ -26,7 +26,7 @@ Open **Ringworld.html** in a WebGPU-enabled desktop browser and select **Explore
 | Dive / release grip | C | B |
 | Grip steep terrain | R | LB |
 | Look closer / mark on release | Hold Q | Hold RB |
-| Greet, use a lamp, loom or well, lower the mill crossing | E | X |
+| Interact / board or leave a boat | E | X |
 | Map / pause | M / Tab | View / Menu |
 | Bearings and hints / hide display in flight | G | Left stick click |
 | Switch view / third-person zoom | P / wheel or + and − | D-pad left / up and down |
@@ -34,15 +34,17 @@ Open **Ringworld.html** in a WebGPU-enabled desktop browser and select **Explore
 
 **Settings.** Select **Controls** to see the live keyboard bindings or Xbox layout. Select a keyboard action, then press a key to reassign it. Conflicting keys swap. Use the left and right arrows or D-pad to adjust values. **Bearings & hints** hides place names, the pin indicator and brief swimming and climbing reminders without turning off sound captions or the mill control.
 
-**On foot.** Head towards a low wall or rail and jump to climb onto or vault it if there is a clear landing. At the waterline, face a low jetty and press forward and jump to pull up. Underwater, release the rise and dive controls to hold depth. Inside the settlements, walk straight through the open doorways. The 493 furnished rooms include cottages, raised homes, shops, stores, keeps, a mill, galleries and a council chamber. At Crownbridge, climb from the water landing to the west galleries or take the south return off the bridge street to the council chamber. Use flight to reach the balconies of the 55 watch chambers and two cistern rooms. Not every upper storey, shaft or ruin has an interior. The passing skiffs have rowers but cannot be boarded.
+**On foot.** Head towards a low wall or rail and jump to climb onto or vault it if there is a clear landing. At the waterline, face a low jetty and press forward and jump to pull up. Underwater, release the rise and dive controls to hold depth. Inside the settlements, walk straight through the open doorways. Through 516 doorways you can enter cottages, raised homes, shops, stores, keeps, a mill, galleries and a council chamber. At Crownbridge, climb from the water landing to the west galleries or take the south return off the bridge street to the council chamber. In 148 street buildings the timber stairs lead to working lofts and sleeping places. Face an upstairs window to work its shutters. The 55 watch chambers and two cistern rooms still require flight to their balconies. Not every shaft, tower or ruin has an interior.
 
-**Away from the road.** Follow the lower chalk strand out of Bellhaven, walk the bar at Thread Lake, cross the dry saddle between the Winnows, or pass between the two arms of the Split. In town, weavers lend their shuttles between passes. Look for awnings, the marked table above Crownbridge and the arcades beside the water offices. Households travel on local daylight even when you are elsewhere in the ring.
+**On the water.** In Bellhaven face the water and follow the left wooden jetty to the four low boarding steps. Look towards the empty green boat and press E / X to **Take oars**. Use W / S to row or back water, A / D to steer, or use the left stick. Look around independently. The close map shows the five rowing boats where they are, including the ones on Thread Lake, Cinder Sound, Sawwater and the Reed Shares. Swim to a passing rower at the surface and face the hull to **Board skiff** as a passenger. E / X steps off towards a nearby landing if possible. Jump to go over the side you're looking towards. A saved passage resumes on board. The large moored sailboats and freight barges are not steerable.
+
+**Away from the road.** Follow the lower chalk strand out of Bellhaven, walk the bar at Thread Lake, cross the dry saddle between the Winnows, or pass between the two arms of the Split. Look back at your tracks on a soft bank or approach a grazing Woolback at a walk (Alt / LT). Under the cedars, look for hares crossing the clear ground and tap a Bellcap stem in the dark. In town, weavers lend their shuttles between passes. Look for awnings, the marked table above Crownbridge and the arcades beside the water offices. Households travel on local daylight even when you are elsewhere in the ring.
 
 **From a height.** Step out and double-tap jump. The wing opens into your direction of travel. Look to steer, pitch down or hold dive to gain speed, and ease up or brake for a landing. Bank early at speed; folding the wing keeps your momentum. A wing only spends height. It cannot lift off from level ground. Hold the field glass to check the surface distance to a point and release to mark it on the map. The map retains up to 20 recent sightings.
 
 **Reading the map.** Drag or use WASD / the left stick. Zoom with the wheel, + and − or RB and LB. At street scale a pale notch shows the entrance. The lines on the hills are 12 metres apart in elevation. The map is a plan view: where streets overlap it does not separate levels. Press Q / X to pin the cursor or F / Y to fly there. **Show pin** brings a distant mark back into view. The bearing follows the camera during flight; passing overhead does not clear the mark. Land, climb or swim within five metres to reach it.
 
-**In town.** Face a passer-by to greet them. At the well, draw water and watch the crank and bucket. Inside, the little caged oil lamp stands on the back shelf or writing desk. Its light can be snuffed and relit; the house remembers even after a reload. Use E / X for all of these while standing on the ground. Turning off hints hides the local prompts.
+**In town.** Face a passer-by to greet them. Approach the open side of a bench, look down and press E / X to sit. You can use the field glass while seated. Start walking or interact again to stand. At the well, draw water and watch the crank and bucket. Inside, the little caged oil lamp stands on the back shelf or writing desk. Its light can be snuffed and relit; the house remembers even after a reload. Use E / X for all of these while standing on the ground. Turning off hints hides the local prompts.
 
 **Free flight.** You fly, not a detached eye. P / D-pad left switches between hands and the full traveller even in the air. Move level, using jump and dive to rise and descend. Sprint goes fast; walk gives fine control. Let go to coast briefly, or press the opposite direction to brake. Time, people, boats and herds keep moving. In the detailed map choose **Fly here** to jump above the cursor. On **Whole ring**, click inside either strip to open the detailed map at that point. In flight, selecting a town takes you above it. Leave flight to continue at the current location, facing the same way. Gravity resumes immediately: glide, fall, land or swim. A solid obstruction can move the traveller just clear of the obstacle. The pause menu offers **Return to safe ground** separately.
 

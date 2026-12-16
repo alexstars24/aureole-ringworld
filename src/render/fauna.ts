@@ -71,25 +71,63 @@ function woolbackGeometry(coarse = false) {
 
 /** Driftwing, 1 unit = 1 m, forward +z, span along x: slender body, swept membrane wings
  *  (segmented so they can flex), and a long ribbon tail. parts: 0 body, 1 wing, 2 tail */
-function driftwingGeometry() {
-  const g: G = { pos: [], nrm: [], part: [], idx: [] };
-  blob(g, [0, 0, 0.2], [0.35, 0.3, 1.7], 0);
-  blob(g, [0, 0.05, 1.8], [0.22, 0.2, 0.4], 0);
-  // wings: strips from root to tip, leading edge forward and swept, chord narrowing
-  const SEG = 8;
-  for (const sx of [-1, 1]) {
-    const base = g.pos.length / 3;
-    for (let i = 0; i <= SEG; i++) {
-      const t = i / SEG, x = sx * (0.3 + 6.2 * t), sweep = -1.6 * t * t, chord = 2.6 * (1 - t) + 0.5 * t;
-      const lead = 0.9 + sweep, trail = lead - chord * (1 - 0.25 * Math.sin(t * Math.PI));
-      g.pos.push(x, 0, lead, x, 0, trail); g.nrm.push(0, 1, 0, 0, 1, 0); g.part.push(1, 1);
+function driftwingGeometry(coarse:boolean) {
+  const g:G={coarse,pos:[],nrm:[],part:[],idx:[]};
+  blob(g,[0,0,.09],[.39,.32,1.51],0);
+  blob(g,[0,.044,1.38],[.206,.184,.552],0);
+  blob(g,[0,.13,1.86],[.225,.221,.31],0);
+  blob(g,[0,.077,2.19],[.154,.093,.302],3);
+  if(!coarse){
+    g.coarse=true;
+    blob(g,[0,-.14,.52],[.31,.21,.93],5);
+    for(const k of [-1,1]){
+      blob(g,[k*.184,.196,1.96],[.059,.052,.061],4);
+      blob(g,[k*.214,.218,1.997],[.011,.012,.014],5);
+      blob(g,[k*.093,.302,1.693],[.065,.058,.32],3);
+      blob(g,[k*.31,.068,.472],[.243,.212,.618],0);
     }
-    for (let i = 0; i < SEG; i++) { const a = base + i * 2; sx > 0 ? g.idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3) : g.idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   }
-  // the ribbon tail
-  const TS = 20, base = g.pos.length / 3;
-  for (let i = 0; i <= TS; i++) { const t = i / TS, z = -1.4 - 9 * t, w = 0.28 * (1 - t) + 0.12; g.pos.push(-w, 0, z, w, 0, z); g.nrm.push(0, 1, 0, 0, 1, 0); g.part.push(2, 2); }
-  for (let i = 0; i < TS; i++) { const a = base + i * 2; g.idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  function quad(a:number,b:number,c:number,d:number,k:number){
+    if(k>0)g.idx.push(a,b,c,c,d,a);else g.idx.push(a,d,c,c,b,a);
+  }
+  // Each spar carries an arched cross-section. At the outer hand the
+  // vanes separate. Fingers continue to flex with the wing above them.
+  for(const k of [-1,1]){
+    const spans=coarse?8:30,sections=coarse?2:6;
+    for(let i=0;i<=spans;i++){
+      const t=i/spans,x=.196+6.31*t,curve=Math.sin(t*Math.PI),sweep=1.003+.37*curve-1.84*t*t;
+      const chord=2.31-.97*t-.85*t*t;
+      for(let j=0;j<=sections;j++){
+        const v=j/sections,a=g.pos.length/3;
+        const camber=.17*Math.sin(v*Math.PI)*(1-.56*t);
+        g.pos.push(k*x,.36*curve+camber+.24*t**5,sweep-chord*v+(i%2?v**6*.087:0));
+        g.nrm.push(-k*.16*Math.cos(t*Math.PI),1,.27*Math.cos(v*Math.PI));g.part.push(1);
+        if(i&&j)quad(a-sections-2,a-1,a,a-sections-1,k);
+      }
+    }
+    if(!coarse)for(let j=0;j<9;j++){
+      const t=.67+j*.039,x=.196+t*6.31,curve=Math.sin(t*Math.PI),y=.36*curve+.24*t**5;
+      const z=1.003+.37*curve-1.84*t*t-(2.31-.97*t-.85*t*t)*.77;
+      const base=g.pos.length/3;
+      for(let i=0;i<=4;i++){
+        const u=i/4;
+        for(const side of [-1,1]){
+          g.pos.push(k*(x+u*(.18+.052*j)+side*.161*(1-u**3)),y+.127*u*u-.052*u,z-u*(.73+.24*Math.sin(j*.48)));
+          g.nrm.push(0,1,.14*u);g.part.push(1);
+        }
+        if(i){const a=base+2*i;quad(a-2,a-1,a+1,a,k);}
+      }
+    }
+    const base=g.pos.length/3,N=coarse?10:28;
+    for(let i=0;i<=N;i++){
+      const t=i/N,w=.174-.124*t+.131*Math.sin(Math.PI*t**7);
+      for(const side of [-1,1]){
+        g.pos.push(k*(.116+t*t*.56+side*w),-.103*Math.sin(t*5),-1.24-8.19*t);
+        g.nrm.push(0,1,0);g.part.push(2);
+      }
+      if(i){const a=base+2*i;quad(a-2,a-1,a+1,a,k);}
+    }
+  }
   return build(g);
 }
 
@@ -152,7 +190,7 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
     }
   }
   // herd grounds: stable patches across all eight regions, with locally validated members
-  type Beast = { s: number; z: number; hd: number; tx: number; tz: number; walk: number; phase: number; graze: number; t: number; coat: number; size: number };
+  type Beast = { calm:number; s: number; z: number; hd: number; tx: number; tz: number; walk: number; phase: number; graze: number; t: number; coat: number; size: number };
   type Herd = { s: number; z: number; beasts: Beast[]; elapsed:number; random:()=>number };
   const { grounds, safe: okAt } = grazing(world, forest, allow);
   const H = world.height, active = new Map<number, Herd>();
@@ -179,11 +217,21 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
     }
   }
   {
-    const geo = driftwingGeometry();
+    // The old paths used only the height of the circle centre: a bank
+    // could rise right through a wing on the far turn.
+    for(const b of birds)if(!b[7]){
+      for(let i=0;i<72;i++){
+        const a=i*Math.PI/36,s=b[0]+Math.cos(a)*b[2],z=b[1]+Math.sin(a)*b[2];
+        b[3]=Math.max(b[3],groundAt(s,z)+67,sampleField(world.water,s,z)+50);
+      }
+    }
+  }
+  const wings=[false,true].map(coarse=>{
+    const geo = driftwingGeometry(coarse);
     const nB = birds.length, bi = new Float32Array(nB * 4), bj = new Float32Array(nB * 4);
-    birds.forEach((b, i) => { bi.set([b[0], b[1], b[2], b[3]], i * 4); bj.set([b[4], b[5], b[6], b[7]||0], i * 4); });
+
     geo.setAttribute('di', new THREE.InstancedBufferAttribute(bi, 4)); geo.setAttribute('dj', new THREE.InstancedBufferAttribute(bj, 4));
-    geo.instanceCount = nB;
+    geo.instanceCount = 0;
     const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
     const di = attribute('di', 'vec4'), dj = attribute('dj', 'vec4');   // centre s, z, radius, altitude | phase, turn rate, rnd
     const p = positionGeometry, n = normalGeometry, part = attribute('part', 'float');
@@ -197,7 +245,7 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
     const cs=di.x.add(cos(ang).mul(di.z).mul(spread)),cz=di.y.add(sin(ang).mul(di.z).mul(spread));
     // flying tangent to the circle, banked into the turn
     const fwdS = sin(ang).negate().mul(dj.y.sign()), fwdZ = cos(ang).mul(dj.y.sign());
-    const bank = dj.y.sign().mul(0.35);
+    const bank = dj.y.sign().mul(.35).mul(spread);
     // wing flex (a slow glide flap now and then), tail ripple
     const ax = abs(p.x);
     const flap = sin(t.mul(1.6).add(dj.z.mul(9))).mul(smoothstep(0.6, 1.0, sin(t.mul(0.21).add(dj.z.mul(31))))).mul(0.18).add(0.06);
@@ -219,10 +267,13 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
     m.normalNode = transformNormalToView(nW);
     // ivory membranes with dark leading edges and fine ribs; a dusky body; the ribbon banded
     const ribs = sin(p.x.mul(5.5)).mul(0.5).add(0.5).pow(6);
-    const edge = smoothstep(0.35, 0.0, p.z.sub(float(0.9).sub(ax.div(6.5).pow(2).mul(1.6))).abs());
+    const u=ax.sub(.196).div(6.31);
+    const edge = smoothstep(0,.38,p.z.sub(float(1.003).add(sin(u.mul(Math.PI)).mul(.37)).sub(u.mul(u).mul(1.84))).abs()).oneMinus();
     const wingC = mix(vec3(0.5, 0.44, 0.32), vec3(0.08, 0.06, 0.05), max(edge, ribs.mul(0.5)));
     const tailC = mix(vec3(0.42, 0.2, 0.08), vec3(0.5, 0.44, 0.32), sin(tz.mul(2.2)).mul(0.5).add(0.5));
-    const col = select(part.equal(0), vec3(0.12, 0.1, 0.085), select(part.equal(1), wingC, tailC));
+    const feathers=mix(wingC,vec3(.074,.097,.089),smoothstep(4.2,6.62,ax));
+    const accents=select(part.equal(3),vec3(.54,.212,.045),select(part.equal(4),vec3(.006,.009,.007),vec3(.81,.744,.582)));
+    const col=select(part.equal(0),vec3(.067,.102,.096),select(part.equal(1),feathers,select(part.equal(2),tailC,accents)));
     m.colorNode = col;
     const day: any = varying(C.shadowFn({ P: C.bend(cs, alt, cz), L: C.uSun }), 'vDayDw');
     // the sun through the membrane when seen from below
@@ -230,7 +281,8 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
     const mesh = new THREE.Mesh(geo, m);
     mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = false;
     scene.add(mesh);
-  }
+    return {geo,bi,bj};
+  });
 
   return {
     shoals,birds,
@@ -240,13 +292,22 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
       const b = birds[i], om = b[5] * 9 / b[2], ang = b[4] + t * om;
       const L=C.uSun.value,el=L.y*Math.cos(b[0]/R)-L.x*Math.sin(b[0]/R)-b[6]*.05;
       const x=b[7]?THREE.MathUtils.smoothstep(el,.008,.112):1;
-      return [b[0]+Math.cos(ang)*b[2]*x,b[1]+Math.sin(ang)*b[2]*x,b[3]+(b[7]?54*x:0)+Math.sin(t*.05+b[6]*20)*25*x];
+      return [b[0]+Math.cos(ang)*b[2]*x,b[1]+Math.sin(ang)*b[2]*x,b[3]+(b[7]?54*x:0)+Math.sin(t*.05+b[6]*20)*25*x,
+        ang+Math.sign(b[5])*Math.PI/2,b[7]?.175+x*.222:1.6,Math.sign(b[5])*.35*x];
     },
     herds: active, pastures,
-    visitor:null as null|{s:number;z:number;h:number},
+    visitor:null as null|{s:number;z:number;h:number;speed?:number},
     update(seconds: number, camS: number, camZ: number) {
       const frame=Math.max(0,Math.min(seconds,.1));
       shoals.update(camS,camZ,C.uTime.value,this.visitor);
+      for(const w of wings)w.geo.instanceCount=0;
+      for(const [i,b] of birds.entries()){
+        const [x,z]=this.birdAt(i,C.uTime.value);
+        const w=wings[+(Math.hypot(offset(x-camS),z-camZ)>189)];
+        const o=w.geo.instanceCount++*4;
+        w.bi.set([b[0],b[1],b[2],b[3]],o);w.bj.set([b[4],b[5],b[6],b[7]||0],o);
+      }
+      for(const w of wings)for(const name of ['di','dj'])w.geo.attributes[name].needsUpdate=true;
       wN=0;for(const tier of tiers)tier.count=0;
       for(const [k,hd] of pastures.entries()){
         const gd=grounds[k],distance=Math.hypot(offset(hd.s-camS),hd.z-camZ);
@@ -261,7 +322,7 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
             const a = r() * 6.283, rr = 3 + 12 * Math.sqrt(r()), s = gd.s + Math.cos(a) * rr, z = gd.z + Math.sin(a) * rr;
             if (!okAt(s, z)) continue;
             const young = r() < 0.2;
-            beasts.push({ s, z, hd: r() * 6.283, tx: s, tz: z, walk: 0, phase: r() * 6, graze: r(), t: beasts.length%3===2?r()*3:0, coat: r() < 0.08 ? 0.97 : r() * 0.8, size: young ? 0.6 : 0.9 + 0.25 * r() });
+            beasts.push({ calm:0,s, z, hd: r() * 6.283, tx: s, tz: z, walk: 0, phase: r() * 6, graze: r(), t: beasts.length%3===2?r()*3:0, coat: r() < 0.08 ? 0.97 : r() * 0.8, size: young ? 0.6 : 0.9 + 0.25 * r() });
           }
           hd.beasts=beasts;
         }
@@ -275,8 +336,13 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
         for(const b of hd.beasts){
           b.t -= dt;
           const visitor=near?this.visitor:null;
-          const flush=visitor&&Math.abs(visitor.z-b.z)<8&&Math.abs(visitor.h-groundAt(b.s,b.z))<4&&
-            Math.hypot(offset(b.s-visitor.s),b.z-visitor.z)<7;
+          b.calm=Math.max(0,b.calm-dt);
+          const flush=b.calm===0&&visitor&&Math.abs(visitor.z-b.z)<8&&Math.abs(visitor.h-groundAt(b.s,b.z))<4&&
+            Math.hypot(offset(b.s-visitor.s),b.z-visitor.z)<((visitor.speed??4)>2.8?7:1.04*b.size);
+          if(b.calm>0){
+            b.t=.72;b.walk=0;
+            b.hd+=Math.sin(C.uTime.value*2.18)*.088*dt;
+          }
           // Regroup between short bouts of grazing. A nearby walker makes them
           // raise their heads, turn away, then bound towards a clear patch.
           if(flush&&b.walk!==2){b.walk=0;b.t=0;}
@@ -309,7 +375,7 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
             if (free&&okAt(ns, nz)) { b.s = ns; b.z = nz; } else { b.walk = 0; b.t = .45; }
             b.phase += v * dt * 5.5 / b.size;
           } else if(b.walk){b.walk=0;b.t=night?9+11*rand():1.5+2*rand();}
-          b.graze += ((b.walk||flush ? 0 : .76+.24*Math.sin(C.uTime.value*2.1+b.phase)) - b.graze) * Math.min(1, dt * 1.5);
+          b.graze += ((b.walk||flush ? 0 : b.calm>0?.19+.18*Math.sin(C.uTime.value*2.9): .76+.24*Math.sin(C.uTime.value*2.1+b.phase)) - b.graze) * Math.min(1, dt * 1.5);
           if (!near||wN >= MAXW) continue;
           const dx = Math.abs(b.s-camS), dzCam = b.z-camZ;
           const tier = tiers[+(Math.min(dx,CIRC-dx)**2+dzCam**2 > 100**2)], {wi,wj}=tier, o=tier.count++*4;

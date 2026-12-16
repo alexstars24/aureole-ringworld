@@ -1,4 +1,5 @@
-import { rainShadow } from '../ring/rain-shadow.ts';
+import { cinder, landmarks } from '../ring/habitats.ts';
+import { rainShadow, saltPan } from '../ring/rain-shadow.ts';
 import { CIRC,DX,HW,NX,NZ } from '../ring/const.ts';
 import { offset, seats, wrap, type Point, type Pose } from '../ring/country.ts';
 import { roadAt } from '../ring/trails.ts';
@@ -82,7 +83,8 @@ export function mapPointer(canvas:HTMLCanvasElement,cursor:Cursor,redraw:()=>voi
   };
 }
 
-function relief(w:WorldData){
+type Cover=(s:number,z:number)=>number;
+function relief(w:WorldData,canopy:Cover){
  const c=document.createElement('canvas');c.width=NX/2;c.height=NZ/2;
  const ctx=c.getContext('2d')!,im=ctx.createImageData(c.width,c.height);
  const {height:H,wet,water}=w;
@@ -93,9 +95,11 @@ function relief(w:WorldData){
    const contour=h%24<Math.abs(H[i-1]-h)*.84?.82:1;
    const pool=wet[i];
    const shore=pool&&(!wet[i-1]||!wet[i-NX]);
-   const dry=rainShadow((x*2+1.5)*DX,(y*2+1.5)*DX-HW);
-   const salt=y*2*DX<HW-500&&dry>.64&&h<282;
-   const rgb=pool?[45,101,105]:salt?[242,226,194]:[217-green*74-dry*9,195-green*26-dry*54,144-green*17-dry*57];
+   const s=(x*2+1.5)*DX,z=(y*2+1.5)*DX-HW;
+   const dry=rainShadow(s,z),wood=canopy(s,z),ash=cinder(s,z);
+   const salt=saltPan(s,z)>.55&&h<282;
+   const rgb=pool?h>360?[81,142,154]:[45,101,105]:salt||h>412?[242,226,194]:
+     [217-green*74-dry*9-wood*121-ash*86,195-green*26-dry*54-wood*63-ash*95,144-green*17-dry*57-wood*57-ash*55];
    const k=pool?((shore?1.8:1.29)-Math.min(.43,(water[i]-h)*.021)):(1+shade*.61)*contour;
    for(let n=0;n<3;n++)im.data[j+n]=rgb[n]*k+(Math.sin(i*1.781)*3.5);im.data[j+3]=255;
  }
@@ -164,9 +168,10 @@ function roof(ctx:Pen,q:House,unit:number){
 // independent layout of the towns, no second copy of their floor plans.
 type Plan={
   world:WorldData; base:HTMLCanvasElement; book:RecordBook;
+  launches:(Point&{yaw:number})[];
   villages:Village[]; houses:House[]; masonry:Masonry; decks:ReturnType<Masonry['decks']>;
 };
-function streets(ctx:Pen,{X,Y,unit}:ReturnType<typeof mapView>,{villages,houses,masonry,decks}:Plan){
+function streets(ctx:Pen,{X,Y,unit}:ReturnType<typeof mapView>,{villages,houses,masonry,decks,launches}:Plan){
   const inside=(x:number,y:number,r:number)=>x+r>=0&&x-r<=width&&y+r>=0&&y-r<=height;
   for(const village of villages){
     const {site,half,lanes,well}=village;
@@ -205,6 +210,19 @@ function streets(ctx:Pen,{X,Y,unit}:ReturnType<typeof mapView>,{villages,houses,
     ctx.rect(X(s-w/2),Y(z+(side<0?-leaf-approach:gap)),w/unit,(leaf+approach-gap)/unit);
   }
   ctx.fillStyle='#b89b70';ctx.fill();
+  // The launch itself is the mark. It stays where the visitor tied up.
+  for(const q of launches){
+    const x=X(q.s),y=Y(q.z),l=Math.max(12,2.55/unit);
+    if(!inside(x,y,l))continue;
+    ctx.save();ctx.translate(x,y);ctx.rotate(q.yaw);
+    ctx.beginPath();ctx.moveTo(l,0);
+    ctx.quadraticCurveTo(0,-.68*l,-l,-.17*l);
+    ctx.lineTo(-l,.17*l);ctx.quadraticCurveTo(0,.68*l,l,0);
+    ctx.fillStyle='#174847';ctx.fill();
+    ctx.lineWidth=2;ctx.strokeStyle='#ffe9b6';ctx.stroke();
+    ctx.fillStyle='#ffe9b6';ctx.fillRect(-1,-.36*l,2,.72*l);
+    ctx.restore();
+  }
   for(const q of houses){
     const x=X(q.s),y=Y(q.z),a=q.w/(2*unit),b=q.d/(2*unit);
     if(!inside(x,y,a+b))continue;
@@ -216,10 +234,10 @@ function streets(ctx:Pen,{X,Y,unit}:ReturnType<typeof mapView>,{villages,houses,
   }
 }
 
-export function fieldAtlas(world:WorldData,book:RecordBook,villages:Village[],houses:House[],masonry:Masonry){
+export function fieldAtlas(world:WorldData,book:RecordBook,villages:Village[],houses:House[],masonry:Masonry,canopy:Cover,launches:Plan["launches"]){
   let plan:Plan|undefined;
   return (canvas:HTMLCanvasElement,eye:Pose,cursor:Cursor|null,phi:number)=>{
-    plan??={world,base:relief(world),book,villages,houses,masonry,decks:masonry.decks()};
+    plan??={world,launches,base:relief(world,canopy),book,villages,houses,masonry,decks:masonry.decks()};
     if(cursor)drawMap(canvas,plan,eye,cursor,phi);
     else circuit(canvas,plan.base,book,eye,phi);
   };
@@ -265,6 +283,13 @@ function drawMap(canvas:HTMLCanvasElement,plan:Plan,st:Pose,cursor:Cursor,phi:nu
     ctx.font='44px Georgia';ctx.textAlign='center';ctx.strokeStyle='#f0dfb9';ctx.lineWidth=8;ctx.fillStyle='#1b3030';
     const edge=ctx.measureText(p.name).width/2+15,u=Math.max(edge,Math.min(width-edge,x));
     ctx.strokeText(p.name,u,label);ctx.fillText(p.name,u,label);
+  }
+  if(cursor.level===1)for(const {p,name} of landmarks){
+    const x=X(p.s),y=Y(p.z);
+    if(x<160||x>width-160||y<66||y>height-71||Math.hypot(x-width/2,y-height/2)<126)continue;
+    ctx.font='italic 32px Georgia';ctx.textAlign='center';
+    ctx.strokeStyle='#efe2bf';ctx.lineWidth=6;ctx.fillStyle='#304438';
+    ctx.strokeText(name,x,y);ctx.fillText(name,x,y);
   }
   for(const q of b.sightings)dot(q,6,'#a34b24');
   if(b.pin)mark(ctx,X(b.pin.s),Y(b.pin.z),18,red);

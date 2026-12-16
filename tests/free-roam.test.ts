@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import {readFileSync} from 'node:fs';
 import {inflateSync} from 'node:zlib';
 import {parseWorld,sampleField} from '../src/ring/field.ts';
-import {boatways,course,clearHull} from '../src/ring/boatways.ts';
+import {boatways,course,clearHull,launches,row,passenger} from '../src/ring/boatways.ts';
 import {layoutVillages,localToStrip} from '../src/ring/villages.ts';
 import {roomFloor,roomIndex,pushRoom,roomLocal,roomAt,blocksSight,CEILING} from '../src/ring/rooms.ts';
 import {rainShadow} from '../src/ring/rain-shadow.ts';
@@ -11,6 +11,31 @@ import {Scene,Vector3} from 'three/webgpu';
 import {createBoats} from '../src/render/boats.ts';
 import {createPlayer,idleInput} from '../src/game/player.ts';
 const world=parseWorld(inflateSync(readFileSync('src/assets/world.bin')),JSON.parse(readFileSync('src/assets/places.json','utf8')));
+
+it('fits all five launch keels and frees a stranded bow by backing water',()=>{
+  const depth=(s:number,z:number)=>sampleField(world.water,s,z)-sampleField(world.height,s,z);
+  for(const b of launches()){
+    for(const t of [-2.19,-1.26,0,1.26,2.19])
+      expect(depth(b.s+t*Math.cos(b.yaw),b.z+t*Math.sin(b.yaw))).toBeGreaterThan(.54);
+  }
+  const b=launches()[0],limit=b.s+8;
+  for(let i=0;i<120;i++)row(b,1/30,{moveX:0,moveY:1},(s,z,r)=>s+r<=limit);
+  expect(b.s).toBeGreaterThan(limit-3);
+  expect(b.s+2.19+.43).toBeLessThanOrEqual(limit);
+  for(let i=0;i<60;i++)row(b,1/30,{moveX:0,moveY:-1},(s,z,r)=>s+r<=limit);
+  expect(b.s).toBeLessThan(limit-5);
+});
+it('places an embarked passenger on the thwart and both exits clear through every turn',()=>{
+  for(const b of boatways)for(let t=0;t<250;t+=2.43){
+    const hull={...course(b,t),h:0};
+    const p=passenger(b,t);
+    expect(Math.hypot(p.s-hull.s,p.z-hull.z)).toBeCloseTo(1.35,5);
+    for(const k of [-1,1]){
+      const {s,z}=passenger(b,t,k);
+      expect(clearHull(s,z,.43,.35,1.8,hull)).toEqual([s,z]);
+    }
+  }
+});
 
 it('keeps moving palms on both handles through a complete stroke',()=>{
   const boats=createBoats(new Scene(),()=>2),boat=boats.fleet[0];

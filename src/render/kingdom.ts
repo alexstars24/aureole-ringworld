@@ -401,6 +401,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    body.add(s+x,z+d,3.2,9,h,h+2.41);
  }
  function bench(x:number,d:number,h:number){
+   body.benches.push({s:s+x,z:z+d,h:h+.53});
    block(x,d,3.21,.59,h+.42,h+.53,oak,6,true);
    block(x,d-.27,3.21,.078,h+.75,h+1.19,oak,6,true);
    for(const k of [-1,1]){
@@ -1069,6 +1070,11 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  at(1500,-474);
  for(const side of [-1,1]){
    pier(side*13.35,79,1.35,36,3.65);
+   if(side>0)for(let i=0;i<4;i++){
+     const top=1.17-i*.183;
+     block(13.35,97.2+.4*i,2.86,.4,top-.29,top,oak,6,true,true);
+     block(13.35,97.35+.4*i,2.86,.078,top,top+.012,trim,6);
+   }
    for(let i=0;i<6;i++)block(side*13,63.66+i*.68,3.54,.7,1.2,3.56-i*.39,trim,stone,true,true);
    boat(side*17.37,79,0,1.32,side<0?silk:jade);
    boat(side*9.65,91,0,.84,blue);
@@ -1091,7 +1097,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  block(0,-5.76,3.44,.13,24.92,26.77,oak,WOOD);
  body.add(4467,-19,9.3,3.45,15.5,25.22);
  // The long green at Cedarholt ends in a set of full-sized bridge frames.
- at(7500,-168);
+ at(seats[2].s,seats[2].z+80);
  for(const k of [-1,1]){
    timberFrame(k*10.2,3,91.4,10.5,21);
    logStack(k*11,-17,90);logStack(k*17.2,-18,90);

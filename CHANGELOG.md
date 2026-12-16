@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Astra · Lower repeated ridges, move Cedarholt, open inhabited lofts, ride or row skiffs, leave tracks, sit, work shutters and approach wildlife. Preserve held movement through flight transitions.
+
 - 2026-12-15 · Astra · Separate current design, the [roadmap](docs/ROADMAP.md) and [development history](docs/DEVLOG.md); index them from [Read](README.md#read).
 
 - 2026-12-15 · Astra · Cut new shores, lake paths and salt pans, open tower rooms, differentiate workshops and schedule shared errands around the eight settlements.

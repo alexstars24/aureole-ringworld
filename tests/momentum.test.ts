@@ -6,7 +6,7 @@ import {Controls,defaults} from '../src/game/controls.ts';
 const world={ground:()=>0,water:()=>-100,circ:24000,halfWidth:1200};
 const pad=(a:boolean,rt:boolean,x:number,z:number)=>({buttons:Array.from({length:8},(_,i)=>({value:0,pressed:i===0?a:i===7&&rt})),axes:[x,0,z,0]});
 
-it('independently releases held pad controls on leaving a survey or a menu',()=>{
+it('independently releases held pad controls on leaving a menu',()=>{
  const c=new Controls(defaults());c.poll(pad(true,true,.8,0));c.releaseHeld();
  c.poll(pad(false,true,.8,.91));expect(c.axes[2]).toBeGreaterThan(.7);expect(c.down('sprint')).toBe(false);
  c.poll(pad(true,true,-.8,0));expect(c.take('jump')).toBe(true);expect(c.axes[0]).toBeLessThan(-.5);
@@ -65,9 +65,22 @@ it('retains fresh movement and a quick tap ordered after the flight exit key in 
   const c=new Controls(defaults());
   c.keyboard('KeyW',true,true);c.keyboard('Space',true,true);c.keyboard('KeyF',true,true);
   c.keyboard('KeyF',false);c.keyboard('KeyD',true,true);c.keyboard('KeyV',true,true);c.keyboard('KeyV',false);
-  expect(c.take('survey')).toBe(true);c.releaseHeld();
-  expect(c.movement()).toEqual({moveX:1,moveY:0});expect(c.take('jump')).toBe(false);
+  expect(c.take('survey')).toBe(true);c.endFlight();
+  expect(c.movement()).toEqual({moveX:1,moveY:1});expect(c.take('jump')).toBe(false);
   expect(c.take('wing')).toBe(true);expect(c.take('wing')).toBe(false);
+});
+
+it('continues held remapped movement and stick input without transferring thrust',()=>{
+  const opt=defaults();opt.bind.north='KeyZ';
+  const c=new Controls(opt);
+  c.keyboard('KeyZ',true,true);c.keyboard('KeyF',true,true);
+  c.poll(pad(true,true,.8,0));c.endFlight();
+  for(let i=0;i<12;i++){
+    c.poll(pad(true,true,.8,0));const travel=c.travel({yaw:0,pitch:0});
+    expect(travel.moveY).toBe(1);expect(travel.moveX).toBeGreaterThan(.6);
+    expect(travel.sprint).toBe(true);expect(travel.jump||travel.jumpPressed).toBe(false);
+  }
+  c.keyboard('KeyZ',false);expect(c.movement().moveY).toBe(0);
 });
 
 it('spreads a climbing reach over the stroke, collides mid-pull and cancels on release',()=>{

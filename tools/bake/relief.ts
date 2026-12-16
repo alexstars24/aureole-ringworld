@@ -94,20 +94,60 @@ export function badlands(height:Float32Array,rivers:ReturnType<typeof valley>[])
     const s=(x+.5)*DX,bed=rivers[x];
     for(let y=NZ/2;y<NZ;y++){
       const z=(y+.5)*DX-HW,i=x+y*NX;
-      const dry=rainShadow(s,z,bed)*ss(6,38,height[i]-bed.level);
+      const lee=ss(13060,13740,s);
+      const dry=rainShadow(s,z,bed)*ss(1,38-lee*26,height[i]-bed.level);
       if(!dry)continue;
       const swale=fbm(s,z,51,3,130),wind=fbm(s,z,133,3,700),grain=fbm(s,z,447,3,88);
       const wave=(s*.72+z*.48+42*swale+13*wind)/94;
       const p=wave-Math.floor(wave),dune=ss(0,.73,p)*(1-ss(.73,1,p));
       const base=bed.level+103*(ss(12200,13650,s)-ss(12994,13014,s));
-      const basin=base+27+z*.042+18*swale+4*wind+dune*(9+6*wind)+.88*grain;
+      const basin=base+15+z*.019+11*swale+2*wind+dune*(5+3*wind)+.49*grain;
       const cap=fbm(s+swale*64,z+wind*28,79,3,444)+.05*grain;
       const exposure=cap+(z-740)*.00054+.17*Math.cos((s-12150)/360);
       const bench=ss(-.16,.13,exposure)*37+ss(.065,.174,exposure)*48+ss(.19,.25,exposure)*52;
       const crown=bench+ss(.24,.36,exposure)*(16+swale*14)+ss(.34,.41,exposure)*45;
-      const caps=1-ss(13050,14050,s)*.94;
+      const caps=.24*ss(11850,12430,s)*ss(13470,12840,s)*ss(480,806,z);
       const red=basin+caps*(crown+(1-dune)*ss(15,60,crown)*6);
-      height[i]+=dry*(red-height[i]);
+      // Migrating transverse dunes divide into crescents around the
+      // deflation hollows. Give them a long windward ramp and narrow
+      // slip face. Keep level passages between the waves of sand.
+      const train=(s+.38*z+56*Math.sin(z/137+s/244)+30*swale)/215;
+      const phase=train-Math.floor(train);
+      const lobe=.5+.5*Math.cos(z/82-s/345+swale*2.1);
+      const ridge=ss(.07,.69,phase)*(1-ss(.69,.98,phase));
+      const drift=ss(.18,.73,p)*(1-ss(.73,1,p));
+      const sand=base+10+.019*z+9*swale+1.46*wind+grain*.24+
+        ridge*(9+14*lobe+4*swale)+drift*(2.6+wind);
+      height[i]+=dry*(red+(sand-red)*lee-height[i]);
+    }
+  }
+}
+
+// Move loose soil down steep slopes. Protect surveyed abutments,
+// town floors and shorelines. One pass reads only the preceding surface.
+export function weatherSlopes(h:Float32Array,w:Float32Array,rivers:ReturnType<typeof valley>[]){
+  const weight=new Float32Array(h.length),prev=h.slice();
+  for(let x=0;x<NX;x++){
+    const s=(x+.5)*DX,town=seats[Math.floor(s/3000)],v=rivers[x];
+    for(let j=1;j<NZ-1;j++){
+      const i=j*NX+x,z=(j+.5)*DX-HW;
+      if(w[i]>-100||w[i-NX]>-100||w[i+NX]>-100||w[i-1]>-100||w[i+1]>-100||Math.abs(z-v.road)<23||Math.hypot(s-town.s,z-town.z)<town.r+25||
+        s>12450&&s<13700&&Math.abs(z)<515||s>15960&&s<16600&&Math.abs(z)<390||
+        Math.abs(s-18800)<68&&Math.abs(z+305)<115||
+        Math.abs(s-11418)<150&&Math.abs(z+467)<140||
+        Math.abs(s-1690)<56&&z< -1070||Math.abs(s-6880)<65&&Math.abs(z+166)<70)continue;
+      weight[i]=ss(22,48,Math.abs(z-v.road))*ss(town.r+25,town.r+69,Math.hypot(s-town.s,z-town.z));
+    }
+  }
+  for(let pass=0;pass<12;pass++){
+    prev.set(h);
+    for(let i=NX;i<h.length-NX;i++){
+      if(!weight[i])continue;
+      const x=i%NX,a=prev[x?i-1:i+NX-1],b=prev[x===NX-1?i-NX+1:i+1],c=prev[i-NX],d=prev[i+NX];
+      const peak=prev[i]-Math.min(a,b,c,d);
+      const flux=(a+b+c+d)*.25-prev[i];
+      // Only take material off a crest: preserve gullies and low passes.
+      h[i]+=Math.min(0,flux)*ss(1.2,4.5,peak)*weight[i]*.71;
     }
   }
 }

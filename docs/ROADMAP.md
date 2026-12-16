@@ -2,14 +2,14 @@
 
 Work in priority order. These are goals and acceptance checks. [Play](../README.md#play) describes what is available; the [development log](DEVLOG.md) records the tests.
 
-## Now — a continuous inhabited landscape
+## Now — different ways through the country
 
 | Priority | Work | Ready for review when |
 |---|---|---|
-| Land | Shape connected low routes, a sheltered forest floor and isolated high silhouettes. Reconsider town sites with their approaches. | Walk the forest run into a working yard, cross low country without repeated climbs and inspect the steepest slopes from the air. No perched lakes or broken roads. |
-| Buildings | Link floors by usable stairs, vary sections with use and improve close materials. | Approach from the street, climb, enter, turn and walk out again. Both views clear the ceiling and the steps. Report any remaining flight-only rooms. |
-| Life | Give woodland life a habitat, flying animals legible anatomy and nearby creatures physical presence. Add responses to touch. | Observe a route without approaching, interrupt it, leave and return. Inspect moving contact at walking height and in flight. |
-| Continuity | Keep held movement across flight changes. Stabilise the eye beside residents and moving shadows on the ground. | Hold a direction through both transitions. Turn beside moving people in open space and near a wall. Watch a shadow edge during slow motion and at rest. |
+| Geography | Keep both open plains and rolling country more extensive than any other single landscape. Replace repeated crags with distinct routes through and above the surface. | Measure coverage without double counting, then cross each new area in both directions. Compare walking views with the opposite shore. |
+| Movement | Develop a local riding animal with a place in working life. Relate tack, oars and wing rigging to what moves. | Approach on foot, mount, steer, stop safely and find the animal again. Check the body, hand contact and view in motion. |
+| Inhabited places | Give people and animals a reason to stop, interact, share space and return. Connect remaining occupied balconies to the ground. | Follow the same individual over a day. Visit the household and check its whole approach and return. |
+| Surfaces | Let a common breeze move water, foliage and cloth. Inspect timber, rock and plaster up close. | Motion is visible at rest without crawling grain, hard cuts or extra camera motion. Measure the cost. |
 
 ## Next — depth and polish
 

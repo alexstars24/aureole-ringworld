@@ -125,9 +125,13 @@ it('reserves long low banks for walking and real high relief at the divide',()=>
     if(b-a>100)r.steep++;
   }
   const fraction=(key:'steep'|'low')=>regions.reduce((n,r)=>n+r[key],0)/regions.reduce((n,r)=>n+r.dry,0);
-  expect(fraction('low')).toBeGreaterThan(.27);
-  expect(fraction('steep')).toBeLessThan(.32);
-  expect(regions[3].steep/regions[3].dry).toBeGreaterThan(.32);
+  expect(fraction('low')).toBeGreaterThan(.54);
+  expect(fraction('steep')).toBeLessThan(.115);
+  // A white summit above the pasture, not a quota for mountain slopes.
+  expect(ground(10858,-1162)).toBeGreaterThan(450);
+  expect(ground(10858,-1162)).toBeLessThan(660);
+  expect(ground(10500,-440)).toBeLessThan(210);
+  expect(regions[3].steep/regions[3].dry).toBeLessThan(.29);
   for(const i of [1,7])expect(regions[i].low/regions[i].dry).toBeGreaterThan(.65);
   expect(regions[7].water).toBeGreaterThan(regions[7].dry*.24);
 });

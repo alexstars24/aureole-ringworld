@@ -4,7 +4,11 @@ import type { House } from './villages.ts';
 import { mill, wrap } from './country.ts';
 import { clearBox } from './rooms.ts';
 import { CIRC } from './const.ts';
-export interface Block {x:number;z:number;a:number;b:number;bottom:number;top:number;round:boolean;deck:boolean;rise:number}
+export interface Shutter {
+  s:number;z:number;h:number;threshold:number;night?:boolean;open:boolean;slide:number;
+}
+export function boardTravel(w:Shutter){return 1.86*w.slide*w.slide*(3-2*w.slide);}
+export interface Block {lights?:Shutter[];indoor?:boolean;x:number;z:number;a:number;b:number;bottom:number;top:number;round:boolean;deck:boolean;rise:number}
 // Each half runs from the middle to the hinge, then along a fixed approach.
 export const crossing={...mill,h:22.1,width:5.3,leaf:26,approach:27};
 const {s:centre,h:deckHeight,leaf,approach}=crossing,half=crossing.width/2;
@@ -12,6 +16,8 @@ const cell=32,raised=1.17;
 const key=(i:number,j:number)=>(i+CIRC/cell)%(CIRC/cell)*2048+j;
 export class Masonry {
   rooms:House[]=[];
+  windows:Shutter[]=[];
+  benches:{s:number;z:number;h:number}[]=[];
   grid=new Map<number,Block[]>();
   bridge=false;
   private lowering=false;
@@ -25,16 +31,17 @@ export class Masonry {
     if(!this.angle)this.bridge=true;
     return started;
   }
-  add(x:number,z:number,width:number,depth:number,bottom:number,top:number,round=false,deck=false,rise=0){
+  add(x:number,z:number,width:number,depth:number,bottom:number,top:number,round=false,deck=false,rise=0):Block{
     const a=width/2,b=depth/2,box={x,z,a,b,bottom,top,round,deck,rise};
     for(let i=Math.floor((x-a-2)/cell);i<=Math.floor((x+a+2)/cell);i++) for(let j=Math.floor((z-b-2)/cell);j<=Math.floor((z+b+2)/cell);j++){
       const k=key(i,j);if(!this.grid.has(k))this.grid.set(k,[]);this.grid.get(k)!.push(box);
     }
+    return box;
   }
   // A long deck appears in many search cells. Draw it only once on a plan.
   decks(){
     const result=new Set<Block>();
-    for(const list of this.grid.values())for(const q of list)if(q.deck&&!q.rise)result.add(q);
+    for(const list of this.grid.values())for(const q of list)if(q.deck&&!q.rise&&!q.indoor)result.add(q);
     return result;
   }
   local(s:number,z:number){return this.grid.get(key(Math.floor(wrap(s)/cell),Math.floor(z/cell)));}
@@ -65,6 +72,10 @@ export class Masonry {
     for(const q of list){
       const x=Math.abs(s-q.x),d=Math.abs(z-q.z);
       if(x>q.a+2||d>q.b+2||h<q.bottom-1||h>q.top+1)continue;
+      // Only the field glass (a single ray) passes through the actual
+      // gap between boards and mullions. The orbit and body stay inside.
+      if(r===0&&q.lights&&x<1.9&&Math.abs(x-.917*Math.round(x/.917))>.058&&
+        q.lights.some(w=>Math.abs(h-w.h)<.715&&x<boardTravel(w)))continue;
       const top=q.top-q.rise*Math.min(1,Math.max(0,x-r)/q.a);
       const side=q.round?Math.hypot(x,d)-q.a:Math.max(x-q.a,d-q.b);
       gap=Math.min(gap,Math.max(side-r,(h-top-r)*3,(q.bottom-h-r)*3));

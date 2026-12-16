@@ -393,14 +393,15 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     // Raking boards under the roof edge, jettied king post and braces.
     B.box(-w/2,w/2,top-.14,top+.058,front-.022,front+.127,oak,JOINERY);
     for(const sign of [-1,1]){
-      const rake=(y:number,x:number,H:number,X:number,z:number,width:number,col:number[])=>{
-        const p=(t:number,h:number)=>[t*sign,h,z];
-        B.quad([p(x,y),p(X,H),p(X,H-width),p(x,y-width)],
-          [[0,0],[Math.hypot(X-x,H-y),0],[Math.hypot(X-x,H-y),width],[0,width]],[0,0,1],col,JOINERY);
-      };
-      rake(ridge+.043,0,eaveY+.043,ex,front+o,.194,paint);
-      rake(ridge-.102,0,eaveY-.102,ex,front+o+.012,.045,lime);
-      if(peak>1.16)rake(top+.068,0,top+peak*.43,w*.25,front+.071,.139,oak);
+      const run=sign*(D/2+o);
+      B.rake(0,ridge+.043,run,eaveY+.043,front+o-.132,front+o+.02,.218,paint);
+      B.rake(0,ridge-.107,run,eaveY-.107,front+o+.02,front+o+.05,.047,lime);
+      if(peak>1.16)B.rake(0,top+.122,sign*w*.25,top+peak*.43,front,front+.138,.148,oak);
+      // Purlin ends between the roof and the gable wall.
+      for(const fraction of [.29,.64,.88]){
+        const x=run*fraction,y=ridge-rise*fraction;
+        B.box(x-.073,x+.073,y-.161,y-.01,front-.04,front+o-.051,wood,JOINERY,true);
+      }
       if(peak>1.65){
         const x=sign*w*.245;
         B.box(x-.053,x+.053,top,top+peak*.506,front,front+.08,oak,JOINERY);

@@ -7,6 +7,7 @@ import {craftAt,roomRoof,CEILING} from '../src/ring/rooms.ts';
 import {valley} from '../src/ring/country.ts';
 import {ss} from '../src/ring/noise.ts';
 import {fishingGrounds,fishAt} from '../src/ring/shoals.ts';
+import {skid,haul,reedBank,cleft,split} from '../src/ring/habitats.ts';
 import {Neighbours} from '../src/game/neighbours.ts';
 
 const w=parseWorld(inflateSync(readFileSync('src/assets/world.bin')));
@@ -50,6 +51,41 @@ it('alternates exposed ribs and deep cuts and leaves no hanging water edges on t
       for(const [u,v] of [[x+4,y],[x-4,y],[x,y+4],[x,y-4]])if(D(u,v)<=0)lip=Math.min(lip,H(u,v)-h);
     }
     expect(lip).toBeGreaterThan(-.06);
+  }
+});
+it('holds the five inland water surfaces behind real banks',()=>{
+  for(const [s,z,h,depth] of [[10156,-894,439,20],[14680,746,271,7],[17222,764,188,22],[17743,-855,134,14],[20322,-838,53,3]]){
+    let lip=Infinity,deep=0;
+    for(let x=Math.floor((s-1000)/4)*4+2;x<s+1000;x+=4)
+      for(let y=Math.max(-1198,Math.floor((z-440)/4)*4+2);y<Math.min(1198,z+440);y+=4){
+        if(D(x,y)<=0||Math.abs(H(x,y)+D(x,y)-h)>.1)continue;
+        deep=Math.max(deep,D(x,y));
+        for(const [u,v] of [[x+4,y],[x-4,y],[x,y+4],[x,y-4]]){
+          if(D(u,v)<=0)lip=Math.min(lip,H(u,v)-h);
+        }
+      }
+    expect(lip).toBeGreaterThan(-.06);expect(deep).toBeGreaterThan(depth);
+  }
+});
+it('leaves the timber run, reed spine and both stone lanes continuous and dry',()=>{
+  const routes:[(x:number)=>number,number,number,boolean][]=[
+    [skid,6100,7820,false],[haul,-670,-408,true],[reedBank,19900,20700,false],
+    [cleft,17900,18520,false],[split,380,950,true],
+  ];
+  for(const [fn,start,end,across] of routes){
+    const at=(t:number):[number,number]=>across?[fn(t),t]:[t,fn(t)];
+    let wet=-Infinity,grade=0;
+    for(let t=start;t<end;t+=2){
+      const a=at(t),b=at(t+2);
+      wet=Math.max(wet,D(...a));
+      grade=Math.max(grade,Math.abs(H(...a)-H(...b))/Math.hypot(a[0]-b[0],a[1]-b[1]));
+    }
+    expect(wet).toBeLessThan(0);expect(grade).toBeLessThan(.19);
+  }
+  // A former blade of cliff ran straight across the low waterline here.
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    expect(Math.abs(H(2018,418)-H(2018+8*Math.cos(a),418+8*Math.sin(a)))).toBeLessThan(4);
   }
 });
 it('places entire shoal orbits under water and above the bed, including room to scatter',()=>{

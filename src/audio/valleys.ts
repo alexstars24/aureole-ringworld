@@ -99,6 +99,19 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    if(tag==='turn')tick(2860,.108,.16);
    if(tag==='mark'){note(81,c.currentTime,.72,.046,'bell');note(74,c.currentTime+.128,.62,.045,'bell');}
    if(tag==='mill'){for(let j=0;j<7;j++)tick(224+j*57,.37,.44,2,j*.22);tick(130,.87,.89,.8,1.74);}
+   if(tag==='cap'){
+     ring(c.currentTime,227,1.38,.082,0);
+     ring(c.currentTime+.62,456,2.72,.037,-.39);
+     ring(c.currentTime+1.73,339,3.15,.029,.54);
+   }
+   if(tag==='shutter'){
+     tick(361,.12,.19,.64);tick(298,.097,.57,.7,.11);
+     ring(c.currentTime+.81,186,.28,.041,.2);
+   }
+   if(tag==='oar'){
+     ring(c.currentTime,159,.22,.028,-.28);
+     tick(612,.12,.27,.43,.042,-.65);tick(807,.14,.35,.46,.092,.69);
+   }
    if(tag==='land'){tick(185,.37,.24,.98);tick(835,.15,.15,.84,.04);}
    if(tag==='bound'){note(62,c.currentTime+.04,1.9,.051,'bell');note(69,c.currentTime+.26,2.24,.044,'bell');play(4);}
    if(tag==='dawn'){note(74,c.currentTime,1.9,.034,'bell',.38);note(72,c.currentTime+.51,1.5,.034,'bell',-.34);}
@@ -252,10 +265,13 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
      const gain=Math.min(1.12,.46+st.speed*.135), shoe=side*.13;
      // Heel, sole, toe. Contact sounds belong to the surface underfoot.
      const [body,attack,scuff,level]={wood:[336,.189,1024,.052],wool:[247,.113,689,.02],stone:[489,.233,2136,.101],
+       sand:[259,.136,2674,.063],mud:[151,.19,746,.093],grit:[411,.157,3210,.084],
        grass:[223,.168,1656,.061],snow:[377,.121,2195,.073],needles:[348,.154,1833,.074],water:[894,.163,2360,.097]}[surface];
      tick(body*(.96+Math.random()*.096),attack*gain,swim?.48:.193,surface==='wood'?2.2:.92,0,shoe);
      tick(scuff*(.94+.12*Math.random()),level*gain,swim?.43:.19,1,.039,shoe*1.28);
      if(surface==='wood')ring(now+.027,173+side*9,.265,.027*gain,shoe);
+     if(surface==='mud')tick(516,.067*gain,.134,.87,.109,shoe);
+     if(surface==='grit'||surface==='sand')tick(1840+Math.random()*690,.075*gain,.214,surface==='sand'?.53:1.57,.074,shoe);
      if(surface==='stone')tick(1109,.094*gain,.079,2,.061,shoe);
      if(surface==='needles'||surface==='snow'||surface==='grass'){
        for(let i=0;i<3;i++)tick(1200+Math.random()*2000,level*gain*(i===0?.7:.38),.088,1.6,.044+i*.019,shoe);

@@ -1,3 +1,4 @@
+import { cinder, floodwood, glade, springBank } from '../ring/habitats.ts';
 import { rainShadow } from '../ring/rain-shadow.ts';
 // Trees: a forest map shared with the ground shader, two procedurally built species,
 // and deterministic placement refreshed around the camera.
@@ -176,14 +177,23 @@ function build(g: Geo) {
  * Broadleaf: a trunk that forks into limbs, each limb forking again, with leaf clumps along
  * the outer half of every twig. Detail 1 is near, 2 is for the opposite bank, 0 is the far canopy.
  */
-function broadleaf(seed: number, detail: number) {
+function broadleaf(seed: number, detail: number, alder=false) {
   const g = newGeo(), r = mulberry(seed);
   const lean = [(r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.06];
   const forkY = 0.32 + 0.1 * r();
   const top = [lean[0], forkY, lean[2]];
   limb(g, [0, -0.05, 0], top, 0.04, 0.03, detail ? 8 : 5);
   const crownC = [lean[0], 0.66, lean[2]], crownR = [0.36, 0.3, 0.36];
-  const leaf = [0.055, 0.09, 0.032];
+  const leaf = alder?[.072,.112,.043]:[0.055, 0.09, 0.032];
+  // Exposed knees in the drowned wood split just above the wet line.
+  // Root forks and drooping sprays live in the same close tree batch.
+  if(alder)for(let j=0;j<8;j++){
+    const a=j*2.4,l=.069+.069*r(),x=l*Math.cos(a),z=l*Math.sin(a);
+    const knee=[x,.038+.054*r(),z];
+    limb(g,[0,.115+.106*r(),0],knee,.022,.013,5);
+    limb(g,knee,[x*1.24,-.062,z*1.11],.013,.007,5);
+    if(j%2)limb(g,knee,[x*.81+z*.84,-.039,z-x*.57],.008,.005,4);
+  }
   const tips: [number[], number][] = [];
   const nLimbs = detail ? 5 : 4;
   for (let i = 0; i < nLimbs; i++) {
@@ -244,7 +254,18 @@ function broadleaf(seed: number, detail: number) {
       card(g, p, ax0.map(v => v * sz), ay0.map(v => v * sz), c, 0, crownN, crownAO);
     }
   };
-  for (const [p, w] of tips) spray(p, 0.26 * w);
+  for (const [p, w] of tips){
+    spray(p, 0.26 * w);
+    if(alder&&w===1){
+      const t=Math.atan2(p[2],p[0]),length=.22+.2*r();
+      for(const k of [-1,1]){
+        const q=t+.58*k;
+        const end=[p[0]+.071*Math.cos(q),p[1]-length*.38,p[2]+.071*Math.sin(q)];
+        card(g,end,[.152*Math.sin(q),0,-.152*Math.cos(q)],
+          [-.083*Math.cos(q),length,-.083*Math.sin(q)],leaf,0,crownN,crownAO);
+      }
+    }
+  }
   for (let i = 0; i < 16; i++) {
     const az = r() * Math.PI * 2, el = Math.asin(r() * 1.6 - 0.6), k = 0.7 + 0.25 * r();
     spray([crownC[0] + Math.cos(az) * Math.cos(el) * crownR[0] * k, crownC[1] + Math.sin(el) * crownR[1] * k, crownC[2] + Math.sin(az) * Math.cos(el) * crownR[2] * k], 0.22 + 0.06 * r());
@@ -263,7 +284,7 @@ function conifer(seed: number, detail: number) {
   const needle = [0.03, 0.06, 0.035];
   for (let t = 0; t < whorls; t++) {
     const f = t / whorls;                                        // 0 at the bottom
-    const y = 0.14 + f * 0.8, rad = 0.275 * Math.pow(1 - f, .87) + 0.026;
+    const y = 0.243 + f * 0.705, rad = 0.275 * Math.pow(1 - f, .87) + 0.026;
     const shade = 0.55 + 0.5 * f;                                 // lower whorls sit in shade
     if (!detail) {
       // One folded, textured fan replaces the hard polygon skirt. Its
@@ -379,7 +400,7 @@ export function standTint(s: any, z: any, k: number) {
 }
 export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, villages: Village[], detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: TreeCtx) {
   const fol = foliageTextures();
-  const kinds = [conifer(11, 1), conifer(37, 1), conifer(11, 0), broadleaf(23, 1), broadleaf(71, 1), broadleaf(23, 0), bush(5, 1), bush(43, 1, true), bush(5, 0), conifer(11,2), broadleaf(23,2)].map((geo, kind) => {
+  const kinds = [conifer(11, 1), conifer(37, 1), conifer(11, 0), broadleaf(23, 1), broadleaf(71, 1), broadleaf(23, 0), bush(5, 1), bush(43, 1, true), bush(5, 0), conifer(11,2), broadleaf(23,2), broadleaf(65,1,true)].map((geo, kind) => {
     const inst = new Float32Array(MAXT * 4), inst2 = new Float32Array(MAXT * 4);
     const a1 = new THREE.InstancedBufferAttribute(inst, 4), a2 = new THREE.InstancedBufferAttribute(inst2, 4);
     geo.setAttribute('ti', a1); geo.setAttribute('tj', a2); geo.instanceCount = 0;
@@ -394,7 +415,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const lx = p.x.mul(tj.y).add(sway), lz = p.z.mul(tj.y), ly = p.y;
     // Only the cheap outer models change scale. Use the player camera even in the shadow pass.
     let scale: any = ti.w;
-    if (kind % 3 === 2) {
+    if (kind===2 || kind===5 || kind===8) {
       const ds = ti.x.sub(C.uCamS.x).abs(), dist = length(vec2(ds.min(float(CIRC).sub(ds)), ti.y.sub(C.uCamS.y)));
       const end = (kind === 8 ? RB : RAD) - REFRESH;
       scale = ti.w.mul(float(1).sub(smoothstep(end - (kind === 8 ? 38 : 100), end, dist)));
@@ -432,14 +453,14 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
       // Restore average colour where transparent texels dilute a distant bough.
       const distant = kind === 2 || kind === 5;
       const needles = distant ? ft.r.div(ft.a.max(.3)) : ft.r;
-      const trunk = kind >= 9 || distant ? float(1) : mix(relief,float(1),smoothstep(7,27,dCam));
+      const trunk = kind === 9 || kind === 10 || distant ? float(1) : mix(relief,float(1),smoothstep(7,27,dCam));
       shadeT = select(isCard, needles.mul(1.35), trunk);
     }
     m.colorNode = col.mul(leafN).mul(shadeT);
     const day: any = varying(C.shadowFn({ P: C.bend(ti.x, ti.z.add(3), ti.y), L: C.uSun }), 'vDayTr' + kind);   // per vertex: constant over a tree
     const up = dot(nW, fr.up).mul(0.5).add(0.5);
     m.emissiveNode = col.mul(mix(float(1),shadeT,.78)).mul(ambient(day, up.mul(0.8).add(0.2), C.uSunE));   // a crown is lit from all round
-    const eye=visibleInstances(scene,geo,m,kind % 3 === 2 || kind>=9 ? C.layers.far : C.layers.near,'ti','tj');
+    const eye=visibleInstances(scene,geo,m,kind===2 || kind===5 || kind===8 || kind===9 || kind===10 ? C.layers.far : C.layers.near,'ti','tj');
     return { geo, inst, inst2, a1, a2, eye, n: 0 };
   });
   void smoothstep; void length;
@@ -450,11 +471,15 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
   let lastS = NaN, lastZ = NaN;
   const fAt = forestSampler(forest);
   const gardens = groves(world, villages);
+  // Keep a small halo beyond the largest camera boom and refresh span.
+  // The collision radius comes from the basal taper of the actual stem.
+  const trunks:{s:number;z:number;h:number;top:number;r:number}[]=[];
   return {
+    trunks,
     update(camS: number, camZ: number) {
       let ds = Math.abs(camS - lastS); ds = Math.min(ds, CIRC - ds);
       if (Math.hypot(ds, camZ - lastZ) < REFRESH) return;
-      lastS = camS; lastZ = camZ;
+      lastS = camS; lastZ = camZ;trunks.length=0;
       for (const k of kinds) k.n = 0;
       const c0 = Math.floor((camS - RAD) / CELL_S), c1 = Math.floor((camS + RAD) / CELL_S);
       const r0 = Math.max(0, Math.floor((camZ - RAD + HW) / CELL_Z)), r1 = Math.min(ROWS - 1, Math.floor((camZ + RAD + HW) / CELL_Z));
@@ -468,26 +493,30 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const f = fAt(s, z);
         // forests where the map says so, a scatter of single trees elsewhere
         const p = f * 0.85 + 0.012;
-        if ((h2 & 0xFFFF) / 65536 > p||rainShadow(s,z)>.68) continue;
+        if ((h2 & 0xFFFF) / 65536 > p||rainShadow(s,z)>.68||glade(s,z)>.72||cinder(s,z)>.71) continue;
+        const alder=floodwood(s,z)>.43;
+        const spring=s>14300&&s<15060&&springBank(s,z)<137;
         const h = sampleField(world.height, s, z);
-        if (sampleField(world.water, s, z) > h - 0.3 || h < 2 || s>80&&s<2820&&h<9.8) continue;
+        if (sampleField(world.water, s, z) > h + (alder?.58:-.3) || h < 2 || h>401 || s>80&&s<2820&&h<9.8) continue;
         const grade=Math.hypot(sampleField(world.height,s+3,z)-sampleField(world.height,s-3,z),
           sampleField(world.height,s,z+3)-sampleField(world.height,s,z-3))/6;
         if(grade>(f<.05?.64:1.24))continue;
         if (!allow(s, z, (h3 >>> 20) / 4096)) continue;
         const R = regionAt(s);
         const coldness = R.cold + Math.max(0, (h - 200) / 250);
-        const kind = (h3 & 0xFF) / 255 < (R.index===2?.67:.25) + 0.6 * Math.min(1, coldness) ? 0 : 1;
+        const kind = !alder&&!spring&&(h3 & 0xFF) / 255 < (R.index===2?.67:.25) + 0.6 * Math.min(1, coldness) ? 0 : 1;
         // detailed models near the camera (two shapes each), a cheaper one beyond NEAR_T
-        const K = kinds[canopy(kind,d,h2>>>31)]; if (K.n >= MAXT) continue;
+        const K = kinds[alder&&d<NEAR_T?11:canopy(kind,d,h2>>>31)]; if (K.n >= MAXT) continue;
         const r4 = ((h3 >>> 8) & 0xFFFF) / 65536, r5 = (h3 >>> 24) / 255;
-        const height = (kind === 0 ? (R.index===2?21:17) : 12) * (0.65 + 0.7 * r4) * (0.75 + 0.35 * f);
+        const height = (kind === 0 ? (R.index===2?24:17) : alder?10:spring?8:12) * (0.65 + 0.7 * r4) * (0.75 + 0.35 * f);
         const o = K.n * 4;
         // the ground carries fine relief only within about 230 m (full-detail terrain tiles);
         // beyond, sink trees into would-be dips rather than float them over smoothed ground
         const dh = detailAt(s, z), base = h + (d < 230 ? dh : Math.min(0, dh)) - .25 - grade*(d>230?1.24:.41);
         K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = base; K.inst[o + 3] = height;
         K.inst2[o] = r5 * 6.283; K.inst2[o + 1] = kind === 0 ? 0.85 + 0.3 * r4 : 0.9 + 0.5 * r5; K.inst2[o + 2] = (h2 >>> 16) / 65536;
+        if(d<86)trunks.push({s,z,h:base,top:height*(kind===0?.64:.35),
+          r:height*K.inst2[o+1]*(kind===0?.022:.037)});
         K.n++;
       }
       // Use the same distance meshes, shadows and instance buffers for the
@@ -501,6 +530,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const o=4*K.n++;
         K.inst.set([p.s,p.z,p.h,p.height],o);
         K.inst2.set([p.heading,p.width,p.tint,0],o);
+        if(d<86&&p.kind!==2)trunks.push({s:p.s,z:p.z,h:p.h,top:p.height*.39,r:p.height*p.width*.031});
       }
       // bushes: forest edges, understory, stream banks, scattered thickets on open ground
       const NCB = CIRC / CB;
@@ -517,7 +547,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const edge = f > 0.02 && f < 0.65 ? 1 - Math.abs(f - 0.3) / 0.35 : 0;
         const thicket = Math.max(0, fbm(s, z, 480, 2, 531) * 2.2 - 0.25);
         let p = 0.012 + 0.3 * edge + 0.1 * f + 0.22 * thicket;
-        if ((h2 & 0xFFFF) / 65536 > p) continue;
+        if ((h2 & 0xFFFF) / 65536 > p||cinder(s,z)>.67||glade(s,z)>.66) continue;
         const h = sampleField(world.height, s, z), wl = sampleField(world.water, s, z);
         if (wl > h - 0.25 || h < 1.5) continue;
         const sl = Math.abs(sampleField(world.height, s + 4, z) - sampleField(world.height, s - 4, z)) / 8 + Math.abs(sampleField(world.height, s, z + 4) - sampleField(world.height, s, z - 4)) / 8;
@@ -543,7 +573,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         k.geo.instanceCount = k.n;k.eye.populate();
       }
     },
-    trim(frustum:THREE.Frustum){for(const k of kinds)k.eye.trim(frustum);},
+    trim(frustum:THREE.Frustum,column:THREE.Frustum){for(const k of kinds)k.eye.trim(frustum,column);},
     count: () => kinds.reduce((a, k) => a + k.n, 0),
   };
 }

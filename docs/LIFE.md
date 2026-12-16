@@ -6,7 +6,7 @@ A return visit should find a familiar person at a plausible point in their day. 
 
 **Identity.** Keep a resident's proportions, clothing, trade and usual route consistent. Nine block-print profiles share the traveller's style. A task changes stance and what a person carries.
 
-**Daily rhythm.** Local light governs work and rest. A household worker finishes a bench pass and leaves through the actual door. A clear errand may lead to the well, a counter or the high measuring table. A busy station leads to another stop or a shorter porch trip. Return to the bench before departing on a new route. Darkness sends the next trip towards rest.
+**Daily rhythm.** Local light governs work and rest. A household worker finishes a bench pass and leaves through the actual door. A clear errand may lead to the well, a counter or the high measuring table. A busy station leads to another stop or a shorter porch trip. Return to the bench before departing on a new route. Darkness sends the next trip towards rest. Some workers go up the actual stair to the loft. Boards on the upper windows close as the street darkens, open with the morning and can be moved by hand between these changes.
 
 **Contact.** A greeting interrupts a walk briefly. A person using a shared crank needs the same space as the visitor. Moving bodies should have weight without throwing the view sideways. Match a visible stroke, the tool it moves and its sound.
 
@@ -16,12 +16,17 @@ Not everyone has a household itinerary. Bridge traffic, shoppers and ordinary wa
 
 | Life | Where to look and what should change |
 |---|---|
-| Woolbacks | Open grazing. Adults shift between patches; calves follow. Leave room to move away from a walker. |
-| Driftwings | Light wings and long tails above fields and reed beds. A call can draw the eye across the hollow. |
+| Woolbacks | Open grazing. Adults shift between patches; calves follow. A rush scatters them. Approach slowly from the side to stroke the coat and hear a response. |
+| Hares | Follow the light between the ferns. Hares pause at the ends of short feeding runs and bolt when disturbed. Their positions follow elapsed time; a scare is local to the visit. |
+| Driftwings | Fingered wings and forked tails above fields and reed beds. A call can draw the eye across the hollow. |
 | Silver fish | Deep, level freshwater. A swimmer parts a shoal; its feeding line persists out of view. |
-| Bellcaps and driftseed | Sheltered woodland and open meadows respectively. Use the scale of the cap and the movement of seed to distinguish the spaces. |
+| Bellcaps and driftseed | Sheltered woodland and open meadows respectively. Tap a stem to send a luminous pulse through neighbouring caps. |
 | Lamp-reeds | Roots under water, heads in air. The bank can glow at night while the deep lane stays dark. |
-| Skiffs | Rowers, oars, wakes and hulls follow navigable loops clear of piers. They cannot currently take passengers. |
+| Skiffs | Ten rowers carry passengers on closed routes. Five smaller uncrewed boats can be rowed. Crews are independent of the settlement cast. |
+
+## Places to pause
+
+The roadside benches, hospice seats and harbour green face an open view. Sit from the front and watch without stopping the clock. Stand on the ground you approached from. The field glass works from a bench and through an open upstairs light. Closing the shutters blocks the sightline.
 
 ## Return test
 

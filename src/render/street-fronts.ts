@@ -84,7 +84,12 @@ export function arcade(B:Builder,body:Masonry,q:House){
     for(const [lo,hi,size] of [[foot,y+.31,.32],[y+.31,y+.413,.29],[spring-.18,spring-.095,.267],[spring-.095,spring+.05,.34]]){
       B.box(x-size,x+size,lo,hi,outer-size,outer+size,slate,stone,true);
     }
-    B.box(x-.138,x+.138,spring+.9,cap,b,outer,slate,stone,true);
+    // The vault lands on a transverse rib and a pilaster at the back.
+    B.box(x-.154,x+.154,spring+.035,cap,b,outer,slate,stone,true);
+    B.box(x-.226,x+.226,spring-.095,spring+.07,b,outer,lime,STONE,true);
+    B.box(x-.19,x+.19,y-.31,spring,b,b+.16,lime,stone,true);
+    B.box(x-.32,x+.32,spring-.204,spring+.02,b,b+.357,slate,stone,true);
+    B.box(x-.247,x+.247,top,top+.28,outer-.22,outer+.24,lime,stone,true);
   }
   for(let i=0;i<3;i++){
     const middle=-A+(i+.5)*span,steps=13;
@@ -100,8 +105,28 @@ export function arcade(B:Builder,body:Masonry,q:House){
         B.quad([p(j,f),p(j+1,f),p(j+1,f,true),p(j,f,true)],uv,[0,0,k],col,stone);
       }
       const a=Math.PI*(j+.5)/steps;
-      B.quad([p(j,-.216),p(j,.216),p(j+1,.216),p(j+1,-.216)],uv,[Math.cos(a),-Math.sin(a),0],slate,stone);
+      const normal=[Math.cos(a),-Math.sin(a),0];
+      B.quad([p(j,-depth),p(j,.216),p(j+1,.216),p(j+1,-depth)],
+        [[0,0],[depth+.216,0],[depth+.216,.43],[0,.43]],normal,lime,stone);
+      // Cut individual wedge stones around the mouth, sharing the
+      // spring and crown of the vault. A proud key locks the centre.
+      const key=j===6,H=key?.339:.246,F=key?.381:.312;
+      const arch=(u:number,v:number,t:number)=>{
+        const q=Math.PI*u/steps;
+        return [middle-(span*.5-.154+v*.15)*Math.cos(q),spring+(1.18+v*H)*Math.sin(q),outer+t];
+      };
+      const l=j+.018,r=j+.982;
+      const block=key?cream:lime.map(c=>c*(.78+.21*Math.sin(2.42*j+seed*7)));
+      B.quad([arch(l,0,F),arch(r,0,F),arch(r,1,F),arch(l,1,F)],
+        [[0,0],[.46,0],[.46,H],[0,H]],[0,0,1],block,STONE);
+      B.quad([arch(l,0,.205),arch(l,0,F),arch(r,0,F),arch(r,0,.205)],uv,normal,block,STONE);
+      B.quad([arch(l,1,.205),arch(l,1,F),arch(r,1,F),arch(r,1,.205)],uv,normal.map(c=>-c),block,STONE);
+    }
+    for(const sign of sides){
+      const u=middle+sign*span*.386;
+      B.box(u-.098,u+.098,cap-.27,cap,outer+.219,outer+.398,slate,STONE,true);
     }
   }
+  B.box(-A-.41,A+.41,cap+.021,cap+.116,outer+.35,outer+.472,cream,STONE,true);
   B.at(s,z,Math.PI/2);
 }

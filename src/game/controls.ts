@@ -50,7 +50,7 @@ export class Controls {
   private activePad=-1;
   private blocked=new Set<number>();
   private parked:number[]=[];
-  private exitKey=false;
+
   private jumpAt=-Infinity;
   private press(a:Action){
     // Time physical edges, not rendered frames: two quick taps can land in one frame.
@@ -64,14 +64,22 @@ export class Controls {
   capture:Action|null=null;
   opts:Options;
   constructor(o:Options){this.opts=o;}
-  clear(){this.exitKey=false;this.jumpAt=-Infinity;this.held.clear();this.tap.clear();this.axes.fill(0);}
+  clear(){this.jumpAt=-Infinity;this.held.clear();this.tap.clear();this.axes.fill(0);}
   releaseHeld(){
     // Only quarantine the inputs crossing the mode boundary. A resting thumb
     // on RT must never lock out looking around, the menu, or another action.
     this.buttons.forEach((held,i)=>{if(held)this.blocked.add(i);});
     if(this.axes[0]||this.axes[1])this.parked=this.axes.slice(0,2);
-    if(!this.exitKey)this.clear();
-    this.exitKey=false;this.axes.fill(0);this.buttons=[];
+    this.clear();this.buttons=[];
+  }
+  // Keep steering, pace and look live. Only flight thrust must be released
+  // before it can become a jump or dive. Menus still require a neutral stick.
+  endFlight(){
+    for(const action of ['jump','down'] as const){
+      const i=layout[action].pad;
+      if(this.buttons[i]){this.blocked.add(i);this.buttons[i]=false;this.tap.delete(action);}
+    }
+    this.jumpAt=-Infinity;
   }
   keyboard(code:string,pressed:boolean,surveying=false){
     if(!pressed){this.held.delete(code);return;}
@@ -84,12 +92,13 @@ export class Controls {
       this.capture=null;return;
     }
     if(this.held.has(code))return;
-    // Key events have an order even when the display misses a frame. Drop
-    // old flight keys at F-down; keep a fresh run or jump pressed after F.
+    // Filter before the exit edge, not at frame end: a new jump or wing
+    // press may already have followed the toggle by the time we step.
     if(surveying&&code===this.opts.bind.survey){
-      const changeView=this.take('perspective');
-      this.clear();this.exitKey=true;
-      if(changeView)this.tap.add('perspective');
+      this.jumpAt=-Infinity;
+      for(const a of ['jump','down','wing'] as const){
+        this.held.delete(this.opts.bind[a]);this.tap.delete(a);
+      }
     }
     this.held.add(code);
     const a=actions.find(a=>this.opts.bind[a]===code);if(a)this.press(a);

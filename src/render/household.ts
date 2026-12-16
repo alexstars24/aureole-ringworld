@@ -1,20 +1,20 @@
 import { shade } from './street-fronts.ts';
-import { CEILING, LINTEL, craftAt, household, isPublicRoom, isStore, runnerHalfWidth } from '../ring/rooms.ts';
+import { CEILING, LINTEL, streetLight, craftAt, household, stairPlan, isPublicRoom, isStore, runnerHalfWidth } from '../ring/rooms.ts';
 import type { House } from '../ring/villages.ts';
 import type { Masonry } from '../ring/masonry.ts';
 import { hanging,threads,RUNNER } from './weavings.ts';
 import { stock,sill } from './workshop.ts';
-import { Builder, nearKey, GLASS, WALL, JOINERY, STONE, EMBER, WICK, CLOTH, WOOD } from './masonry-kit.ts';
+import { Builder, nearKey, WALL, JOINERY, STONE, EMBER, WICK, CLOTH, WOOD } from './masonry-kit.ts';
 
 const oak=[.177,.092,.044],ash=[.343,.195,.083],cream=[.74,.601,.4],stone=[.352,.325,.284],iron=[.059,.055,.05];
 const dyes=[[.35,.07,.032],[.045,.146,.139],[.091,.121,.239],[.47,.265,.062],[.169,.19,.084]];
 
-// A street building can have several upper storeys but only its ground storey
-// is occupied. Use the same collision plan and local joinery as the cottages.
+// Reserve the well before fitting any furniture to the shared ground plan.
 export function shop(B:Builder,body:Masonry,s:number,z:number,heading:number,w:number,d:number,
-  floor:number,approach:number,seed:number,trade:string,wall:number[],code:number,doorX=0){
+  floor:number,approach:number,seed:number,trade:string,wall:number[],code:number,doorX=0,levels=1,rise=CEILING){
   const q:House={s,z,heading,w,d,floor,seed,round:false,loft:false,ground:approach,stilts:0};
   q.room=household(q,trade,approach,undefined,doorX);body.rooms.push(q);
+  stairPlan(q,levels,rise);
   furnish(B,q,wall,code);
   return q;
 }
@@ -23,7 +23,10 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
   const {w,d,s,z,heading,floor:f,seed}=q,plan=q.room!,fit=plan.fit!,a=w/2,b=d/2;
   const {front,door,doorX,trade}=fit,cottage=trade==='cottage';
   const local=nearKey(s,z),area=Math.floor(s/3000)%8,regional=threads[area];
-  const dye=dyes[Math.floor(seed*419+area)%5].map((tone,i)=>tone*.7+regional[i]*.3);
+  const pigment=dyes[Math.floor(seed*419+area)%5];
+  const wash=area===0?[.176,.267,.246]:area===3?[.206,.108,.066]:regional;
+  const dye=wash.map((tone,i)=>tone*.66+pigment[i]*.22+stone[i]*.12);
+  const light=streetLight(q);
   const storage=isStore(trade),publicRoom=isPublicRoom(trade);
   const block=(x:number,y:number,t:number,width:number,height:number,depth:number,c=oak,m=JOINERY)=>
     B.box(x-width/2,x+width/2,f+y,f+y+height,t-depth/2,t+depth/2,c,m,true);
@@ -54,7 +57,7 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
     }
   }else{
     B.box(-a,a,cottage&&!q.stilts?q.ground-.35:f-.21,f,-b,b,ash,JOINERY,true);
-    block(0,CEILING-.07,0,w,.07,d,oak);
+    if(!plan.stairs)block(0,CEILING-.07,0,w,.07,d,oak);
     // Continuous metre UVs on both skins. A deeper sill and a wood reveal
     // close the edges, leaving clear lights between the bars, not blue paint.
     const lime=wall.map((c,i)=>c*.46+[.35,.29,.23][i]);
@@ -91,6 +94,14 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
   for(const [i,bounds] of plan.walls.entries()){
     if(bounds===fit.stove||(!q.round&&i<2))continue;
     const [l,r,lo,hi,back,end]=bounds;
+    if(i===3&&light){
+      const {left,right,low,high}=light;
+      B.box(l,left,f,f+hi,back,end,wall,code);
+      B.box(right,r,f,f+hi,back,end,wall,code);
+      B.box(left,right,f,f+low,back,end,wall,code);
+      B.box(left,right,f+high,f+hi,back,end,wall,code,true);
+      continue;
+    }
     if(i>=6){
       const x=(l+r)*.5,t=(back+end)*.5;
       B.at(s,z,heading,local);
@@ -130,7 +141,7 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
     block(x,.04,front+.062,.95,2.53,.1,dye);
     for(const y of [.37,1.96])block(x,y,front+.133,.92,.076,.048,iron,WOOD);
   }
-  if(doorX===0)shade(B,q,dye);
+  if(doorX===0)shade(B,q,area===3?regional:dye);
   // Share nearby detail batches in 40 m cells. Beds, shelves, pots and
   // blankets do not add hundreds of individual draw calls at street level.
   B.at(s,z,heading,local);
@@ -163,8 +174,8 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
         block(0,2.55,front+.234,.346,.349,.093,stone,STONE);
       }else if(area===0||area===5){
         // Salt-laden spray: a painted skirt and a fan of overlapping weatherboards.
-        for(let j=0;j<4;j++)block(-a*.5-door*.5,.022+j*.154,front+.077,a-door,.158,.109+j*.012,regional);
-        for(const j of [-1,1])block((a-.11)*j,0,front+.132,.177,2.86,.18,regional);
+        for(let j=0;j<4;j++)block(-a*.5-door*.5,.022+j*.154,front+.077,a-door,.158,.109+j*.012,dye);
+        for(const j of [-1,1])block((a-.11)*j,0,front+.132,.177,2.86,.18,dye);
       }else if(area===2||area===3){
         for(const j of [-1,1])for(let i=0;i<5;i++){
           const X=j*(a-.26-.145*i);
@@ -178,14 +189,27 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
         for(let i=-3;i<=3;i++)block(i*.165,2.776,front+.349,.073,.06,.035,cream,WOOD);
       }
     }
-    const space=a-door-.45;
-    if(space>1.04&&(cottage||trade==='terrace'||trade==='loft')){
-      const x=-(door+.15+space*.5),width=Math.min(space-.04,1.33);
-      block(x,.92,front+.056,width,1.284,.093,iron,GLASS);
-      if(area===0||area===4)for(let j=1;j<=3;j++)block(x+width*(j/4-.5),.944,front+.123,.028,1.22,.053,regional);
-      for(const h of [.912,1.686,2.18])block(x,h,front+.117,width+.109,.068,.124,ash);
-      block(x,.91,front+.112,.053,1.29,.076,ash);
-      sill(B,x,f+1.02,front+.156,width,Math.floor(seed*8061));
+    if(light){
+      const {x,w,low,high,bar}=light;
+      for(const j of [-1,1]){
+        block(x+j*w*.5,low,front-.057,.078,high-low,.29,oak);
+        block(x+j*(w*.5+.026),high-.16,front+.065,.135,.17,.17,ash);
+      }
+      block(x,low,front-.083,.064,high-low,.155,oak);
+      block(x,bar-.033,front-.082,w,.066,.151,oak);
+      block(x,high,front-.027,w+.293,.14,.371,oak);
+      block(x,high+.132,front+.117,w+.384,.056,.217,dye);
+      block(x,low-.125,front-.017,w+.245,.122,.558,stone,STONE);
+      if(seed<.57)sill(B,x,f+low,front+.11,w,Math.floor(seed*8061));
+      else if(area===0||area===3){
+        // The folded edge drapes over the outside of the deep work sill.
+        for(let k=0;k<4;k++){
+          const tone=k===2?dye:cream.map(a=>a*(.78+.057*k));
+          const z=front+.18+k*.018;
+          block(x+.029*Math.sin(k),low+k*.075,z-.13,w*(.79-.052*k),.07,.32,tone,CLOTH);
+        }
+        block(x+.09,low-.393,front+.282,w*.473,.39,.041,dye,CLOTH);
+      }
     }else if(a>3){
       block(-1.93,2.73,front+.106,1.14,.064,.144,ash);
       hanging(B,-1.93,f+2.77,front+.144,.934,1.79,area);
@@ -253,7 +277,8 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
       }
     }
   }
-  for(let z=-b+1;z<b-.2&&!q.round;z+=2.6)block(0,CEILING-.23,z,w-.32,.15,.18,ash);
+  const cut=plan.stairs?a-plan.stairs.edge:0;
+  for(let z=-b+1;z<b-.2&&!q.round;z+=2.6)block(-cut*.5,CEILING-.23,z,w-.32-cut,.15,.18,ash);
   if(!cottage){
     for(let j=-b+2;j<b-1;j+=5){
       block(0,2.68,j,.038,.59,.038,iron);

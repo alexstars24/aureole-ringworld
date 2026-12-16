@@ -17,12 +17,12 @@ The [two rivers](WORLD.md#what-the-builders-left) descend in opposite directions
 | The Long Lakes | The broken Red Selvage across from low tongues of gravel. | Follow the ribs at Sawwater to a flooded cut. |
 | The Reed Isles | A network of deep bends separated by very little dry land. | Compare the route on a bank with that of a boat. |
 
-## Design under review
+## Off the road
 
-These names belong to the terrain pass in progress, not the verified route list.
+These places share coordinates with the field atlas and in-game map. The water bodies, dry routes and woodland breaks are modelled in the ground itself.
 
-- **Alder Water（桤木泽） → The Timber Run（运木道）.** Reflections between root knees give way to a dry seam of light under cedar crowns. Keep a walkable line through the debris to the joining sheds.
-- **The Folds（叠丘） and The Sisters（双姊湖）.** Long grass backs beside a short climb to paired cold lakes. Localise snow and steep relief to a few silhouettes.
+- **Alder Water（桤木泽） → The Timber Run（运木道）.** Water between low wooded tongues gives way to a dry seam of light under cedar crowns. The central skid turns at a separate haul road into the joining sheds at Cedarholt.
+- **The Folds（叠丘） and The Sisters（双姊湖）.** Long grass backs beside a short climb to paired cold lakes. Snow and steep relief concentrate around the high saddle.
 - **Green Well（绿泉）.** A fringe of trees beyond a crescent dune marks a freshwater seep opposite the salt country.
 - **Cinder Sound（烬湾）, The Swallows（落水洼） and The Stone Lanes（石巷）.** A breach in a bed of imported filter stone, hollows cut down into a limestone table, then residual towers above a level floor. The ring needs no active volcano.
 - **The Reed Shares（苇圩） and The Hook（钩岬）.** A regular working bank opens into a branching delta behind a hooked beach.

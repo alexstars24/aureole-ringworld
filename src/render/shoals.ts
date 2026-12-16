@@ -51,8 +51,9 @@ export function createShoals(scene:T.Scene,world:WorldData,C:FaunaCtx){
   const c=attribute('tint','vec3');
   m.colorNode=c;m.emissiveNode=c.mul(.137);
   const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;scene.add(mesh);
-  return {sites,update(s:number,z:number,time:number,diver:null|{s:number;z:number;h:number}){
-    let count=0;
+  const near:ReturnType<typeof fishAt>[]=[];
+  return {sites,near,update(s:number,z:number,time:number,diver:null|{s:number;z:number;h:number}){
+    let count=0;near.length=0;
     for(const q of sites){
       if(Math.abs(q.z-z)>68||Math.abs(offset(q.s-s))>68)continue;
       for(let i=0;i<q.count&&count<poses.count;i++){
@@ -63,6 +64,7 @@ export function createShoals(scene:T.Scene,world:WorldData,C:FaunaCtx){
           b.h-=alarm*.94;
           b.s-=alarm*Math.sin(b.f)*Math.cos(b.phase);b.z+=alarm*Math.cos(b.f)*Math.cos(b.phase);
         }
+        if(diver&&Math.abs(offset(diver.s-b.s))<9&&Math.abs(diver.z-b.z)<9)near.push(b);
         poses.setXYZW(count++,b.s,b.z,b.h,b.f);
       }
     }

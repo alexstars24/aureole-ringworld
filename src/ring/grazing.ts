@@ -1,6 +1,7 @@
 import { CIRC, HW } from './const.ts';
 import { type WorldData, sampleField } from './field.ts';
 import { hash, mulberry, gnoise } from './noise.ts';
+import { cinder } from './habitats.ts';
 import { rainShadow } from './rain-shadow.ts';
 import { regionBlend } from './regions.ts';
 
@@ -10,7 +11,7 @@ export function grazing(world: WorldData, forest: (s: number, z: number) => numb
   const H = (s: number, z: number) => sampleField(world.height, s, z);
   const safe = (s: number, z: number) => {
     const h = H(s, z);
-    if (Math.abs(z) > HW - 45 || sampleField(world.water, s, z) >= h - 0.55 || h > 500 || rainShadow(s,z)>.54 || !allow(s, z) || forest(s, z) > 0.33) return false;
+    if (Math.abs(z) > HW - 45 || sampleField(world.water, s, z) >= h - 0.55 || h > 407 || cinder(s,z)>.55 || rainShadow(s,z)>.54 || !allow(s, z) || forest(s, z) > 0.33) return false;
     if (Math.max(Math.abs(H(s+4,z)-h), Math.abs(H(s-4,z)-h), Math.abs(H(s,z+4)-h), Math.abs(H(s,z-4)-h)) > 1.35) return false;
     return true;
   };

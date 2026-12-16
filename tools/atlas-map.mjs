@@ -1,3 +1,4 @@
+import { landmarks } from '../src/ring/habitats.ts';
 // Render the survey on the bake's actual relief, four unrolled sheets at equal scale. Run after npm run bake.
 import fs from 'node:fs'; import zlib from 'node:zlib'; import sharp from 'sharp';
 const a=JSON.parse(fs.readFileSync('src/assets/atlas.json')), raw=zlib.inflateSync(fs.readFileSync('src/assets/world.bin'));
@@ -5,14 +6,14 @@ const towns=JSON.parse(raw.subarray(4,4+raw.readUInt32LE(0))).towns;
 const w=620,h=248,pad=30,sep=25,dy=320,top=142, W=2*w+2*pad+sep,H=top+dy*2+43;
 const svg=[],layers=[],src='captures/bake/map.png';
 const text=(x,y,s,size=15,fill='#e4e0d0',font='Georgia',extra='')=>`<text x="${x}" y="${y}" font-family="${font}" font-size="${size}" fill="${fill}" ${extra}>${s}</text>`;
-const marker=(x,y,name)=>`<circle cx="${x}" cy="${Math.max(3,Math.min(h-3,y))}" r="4.2" fill="#fff5d7" stroke="#302d27" stroke-width="1.8"/>`+text(x+(x>w-175?-8:8),Math.max(18,Math.min(h-8,y-8)),name,17,'#fff9e1','Georgia',`text-anchor="${x>w-175?'end':'start'}" stroke="#302d27" stroke-width="2.8" paint-order="stroke"`);
+const marker=(x,y,name)=>`<circle cx="${x}" cy="${Math.max(3,Math.min(h-3,y))}" r="4.2" fill="#fff5d7" stroke="#302d27" stroke-width="1.8"/>`+text(x+(x>w-175?-8:8),Math.max(18,Math.min(h-8,y+(name==='The Sisters'?18:-8))),name,17,'#fff9e1','Georgia',`text-anchor="${x>w-175?'end':'start'}" stroke="#302d27" stroke-width="2.8" paint-order="stroke"`);
 const regions=['Chalkwater Bay  /  The Cornlands','Cedar Vale  /  The High Downs','Crown Gorge  /  The Seven Falls','The Long Lakes  /  The Reed Isles'];
 svg.push(text(pad,35,'FIELD ATLAS     /     THE BAND',15,'#d0a37d','Helvetica','letter-spacing="3"'),text(pad,81,'A whole world, unrolled',40),text(615,66,'Solid blue: upper valley river',16,'#95d9eb'),text(615,91,'Dashed ochre: course to the low lake',16,'#e3b483'));
 for(let k=0;k<4;k++){
  const left=pad+(k%2)*(w+sep), y0=top+Math.floor(k/2)*dy, s0=k*6000;
  const sx=s=>(s-s0)/6000*w, sy=z=>(z+1200)/2400*h;
  const route=(line,colour,dash)=>{const paths=[];for(let j=1;j<line.length;j++){const p=line[j-1],q=line[j];if(Math.abs(p.s-q.s)>12000)continue;paths.push(`M${sx(p.s).toFixed(1)},${sy(p.z).toFixed(1)}L${sx(q.s).toFixed(1)},${sy(q.z).toFixed(1)}`);}return `<path d="${paths.join(' ')}" fill="none" stroke="${colour}" stroke-width="${dash?1.9:2.4}" ${dash?'stroke-dasharray="3 2"':''}/>`;};
- const labels=[[{s:14912,z:-850},'The Winnows'],[{s:7040,z:708},'Thread Lake'],[{s:11945,z:732},'The Split'],[{s:20020,z:712},'Sawwater'],[a.summit,'The White Nail'],[a.range.mark,'The Red Selvage'],[a.lake.mark,'Needlewater'],[a.reach.to,'The Longwater · end']].filter(([p])=>Math.floor(p.s/6000)===k);
+ const labels=[...landmarks.map(({p,name})=>[p,name]),[a.summit,'The White Nail'],[a.range.mark,'The Red Selvage'],[a.lake.mark,'Needlewater'],[a.reach.to,'The Longwater · end']].filter(([p])=>Math.floor(p.s/6000)===k);
  const ts=towns.filter(t=>Math.floor(t.s/6000)===k);
  svg.push(text(left,y0-10,regions[k],20),text(left+w,y0-11,`${(s0/1000).toFixed(1)} – ${((s0+6000)/1000).toFixed(1)} km`,14,'#b9b6a7','Helvetica','text-anchor="end"'),`<svg x="${left}" y="${y0}" width="${w}" height="${h}" overflow="hidden">`,route(a.river.course,'#edb478',true),route(a.reach.course,'#94e4fc',false));
  for(const t of ts)svg.push(`<rect x="${sx(t.s)-2.5}" y="${sy(t.z)-2.5}" width="5" height="5" fill="#181a1a" stroke="#faf5d5"/>`);

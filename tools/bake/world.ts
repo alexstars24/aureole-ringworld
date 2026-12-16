@@ -1,10 +1,13 @@
 // Sculpt the whole country in the same coordinate system as the walking game.
 // Keep all flat water bodies exactly level. Reserve reliable walking grades for the
 // public road and level living space without chopping the mountain into disks.
+import { forestMap, forestSampler } from '../../src/ring/forest.ts';
+import { parseWorld } from '../../src/ring/field.ts';
+import { cinder, quarry } from '../../src/ring/habitats.ts';
 import { banks, backwater } from './banks.ts';
 import { landforms } from './landmarks.ts';
 import fs from 'node:fs';
-import { escarpments, terraces, badlands, sealMargins } from './relief.ts';
+import { escarpments, terraces, badlands, weatherSlopes, sealMargins } from './relief.ts';
 import zlib from 'node:zlib';
 import { NX,NZ,DX,HW,CIRC,H_MIN,H_SCALE } from '../../src/ring/const.ts';
 import { rainShadow, saltPan } from '../../src/ring/rain-shadow.ts';
@@ -35,7 +38,7 @@ function relief(s:number,z:number,v:ReturnType<typeof valley>) {
   const n=fbm(s,z,43,5,922), f=fbm(s,z,137,4,311), detail=fbm(s,z,290,3,82);
   const r=ridged(s+n*89,z+f*50,27,6,78);
   const nearTown=Math.max(at(1500,168,300),at(4500,140,230),at(13500,96,195),at(12800,85,200),at(16350,72,130));
-  const shore=Math.abs(z-centre)-width+(1-nearTown)*(n*width*.49+f*Math.min(55,width*.38)+detail*5);
+  const shore=Math.abs(z-centre)-width+(1-nearTown)*(n*Math.min(48,width*.34)+f*Math.min(17,width*.22)+detail*2);
   const foot=ss(12,575,shore+70*n+42*f), far=ss(260,1060,shore+120*n);
   const slope=1-.85*corn-.95*isles;
   const hills=foot*(50+122*n+19*f)+far*(96+380*r+42*detail);
@@ -46,12 +49,12 @@ function relief(s:number,z:number,v:ReturnType<typeof valley>) {
   h=Math.max(level+Math.max(0,shore)*.008+lift*(3+2*n),h);
   h+=ss(30,230,shore)*moor*(40+n*52+f*9);
   // Fault lines, terraces and the chalk headlands either side of Bellhaven.
-  const cliff=ss(38,76,shore+46*n+20*f);
-  h+=cliff*(stone*(66+24*f)+chalk*(1-at(1500,138,245))*(78+32*f));
+  const cliff=ss(64,218,shore+20*n+12*f);
+  h+=cliff*(stone*(32+9*f)+chalk*(1-at(1500,138,245))*(26+11*f));
   h+=crags*lift*(16+16*Math.tanh(2.7*Math.sin((h+8*n)*.129)));
   h+=ss(5,50,shore)*Math.max(0,f*6+n*4);
   if(shore<0) h=level-Math.min(-shore*.17,4+width*.056)*(1+.32*n+.2*f);
-  if(isles>0 && shore<50) h+=isles*ss(.12,.47,fbm(s,z,99,4,142)+.28*f)*ss(17,85,Math.abs(z-centre))*(4+width*.066);
+  if(isles>0 && shore<50) h+=isles*ss(.12,.47,fbm(s,z,99,4,142)+.28*f)*ss(17,85,Math.abs(z-centre))*(2+Math.min(width*.024,4));
   if(gorge>0) {
     // The river divides around the isolated spur. The two channels reunite
     // before the sluices. Leave both open beneath the masonry spring lines.
@@ -106,11 +109,14 @@ for(let x=0;x<NX;x++) {
     H[i]=relief(s,z,v);
     ACC[i]=Math.max(1,Math.pow(2,Math.max(0,11-Math.abs(z-v.centre)*9/(v.width+75)+fbm(s,z,180,2,75)*3)));
   }
-  roads[x]=Math.max(v.level+3,H[idx(x,Math.round((v.road+HW)/DX-.5))]);
 }
 escarpments(H,rivers);
 banks(H,rivers);
 badlands(H,rivers);
+// A road crosses the finished valley, not the buried rough rock.
+for(const [x,v] of rivers.entries()){
+  roads[x]=Math.max(v.level+3,H[idx(x,Math.round((v.road+HW)/DX-.5))]);
+}
 // Even out the road bed in longitude. Use the same profile on both sides of the seam.
 const grade=roads.slice();
 for(let x=0;x<NX;x++) {
@@ -180,6 +186,7 @@ for(let x=0;x<NX;x++) {
   }
 }
 landforms(H,W);
+weatherSlopes(H,W,rivers);
 terraces(H,W,rivers);
 // Cut the towpath *after* grading the towns. A forward/backward slope limit
 // stops the town pads forming artificial cliffs on the approaches. Two trips
@@ -213,7 +220,7 @@ function course(a:number,b:number) {
   for(let s=a;s>=b;s-=40){const p={s,z:+valley(s).centre.toFixed(2)},end=course.at(-1);if(end)metres+=Math.hypot(p.s-end.s,p.z-end.z);course.push(p);}
   return {course,from:course[0],to:course.at(-1),metres:Math.round(metres)};
 }
-const atlas={summit:peak(0,CIRC),range:{mark:peak(17500,19600)},lake:{mark:{s:13500,z:0},from:{s:13100,z:0},to:{s:14300,z:0}},river:course(12600,2600),reach:course(12240,2760)};
+const atlas={summit:peak(0,CIRC),range:{mark:peak(18620,19200)},lake:{mark:{s:13500,z:0},from:{s:13100,z:0},to:{s:14300,z:0}},river:course(12600,2600),reach:course(12240,2760)};
 fs.writeFileSync('src/assets/atlas.json',JSON.stringify(atlas,null,2)+'\n');
 // heights: quantised to u16, then planar prediction (left + up - upleft) so the residuals are small;
 // stored as low bytes then high bytes, which deflate compresses much better than interleaved
@@ -240,6 +247,7 @@ log('wrote src/assets/world.bin', (z.length / 1e6).toFixed(2), 'MB (raw', (raw.l
 {
   const sharp = (await import('sharp')).default;
   const img = Buffer.alloc(N * 3);
+  const canopy=forestSampler(forestMap(parseWorld(raw)));
   let hmin = 1e9, hmax = -1e9, water = 0;
   for (let y = 0; y < NZ; y++) for (let x = 0; x < NX; x++) {
     const i = y * NX + x, h = H[i]; hmin = Math.min(hmin, h); hmax = Math.max(hmax, h);
@@ -250,9 +258,14 @@ log('wrote src/assets/world.bin', (z.length / 1e6).toFixed(2), 'MB (raw', (raw.l
     if (W[i] > H[i]) { water++; const d = Math.min(1, (W[i] - H[i]) / 25); c = [30 - 20 * d, 110 - 60 * d, 140 - 40 * d]; }
     else if(h<282&&saltPan((x+.5)*DX,(y+.5)*DX-HW)>.55)c=[239,229,196];
     else if(rainShadow((x+.5)*DX,(y+.5)*DX-HW,rivers[x])>.48)c=Math.hypot(gx,gy)>.75?[174,83,51]:[221,163,95];
+    else if(quarry((x+.5)*DX,(y+.5)*DX-HW)>.5)c=[159,94,66];
     else if (h > 420 + 200 * (1 - R.cold)) c = [235, 238, 242];
     else if (Math.hypot(gx, gy) > 0.9) c = [120, 110, 100];
     else { const t = Math.min(1, h / 400); c = R.arid > 0.6 ? [190 - 30 * t, 110 - 10 * t, 70] : [70 + 90 * t + 60 * R.arid, 110 + 30 * t, 55 + 40 * t]; }
+    if(W[i]<=h){
+      const s=(x+.5)*DX,z=(y+.5)*DX-HW,trees=canopy(s,z),ash=cinder(s,z);
+      c=c.map((v,j)=>mix(mix(v,[27,65,44][j],trees),[72,55,51][j],ash));
+    }
     const o = i * 3; img[o] = Math.min(255, c[0] * shade); img[o + 1] = Math.min(255, c[1] * shade); img[o + 2] = Math.min(255, c[2] * shade);
   }
   for (const t of SITES) {

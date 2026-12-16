@@ -214,6 +214,12 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
           const end=l>0?l-.34:r+.34;
           const at=(x:number)=>localToStrip(house!.s,house!.z,house!.heading,x,z);
           bed=itinerary([path[0],path[1],at(0),at(end)],'rest',house.heading-Math.sign(end)*Math.PI/2);
+        }else if(house.room!.stairs){
+          // A worker finishes packing, crosses to the stair and returns
+          // along the same aisle in the morning. No out-of-view teleport.
+          const {edge,run}=house.room!.stairs,x=edge+.94,t=run*.5+.85;
+          const at=(x:number,z:number)=>localToStrip(house!.s,house!.z,house!.heading,x,z);
+          bed=itinerary([path[0],at(0,t),at(x,t),at(x,-t),at(0,-t),at(0,0),at(-house.w*.5+1.84,0)],'rest',house.heading+Math.PI/2);
         }
         w.homeLife={porch,trips,bed,index:k%6};w.trip=porch;
         if(trips.length&&w.seed<.48){
@@ -260,7 +266,15 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
     const h=groundAt(w.s,w.z);
     if(w.house){
       const [x,z]=roomLocal(w.house,w.s,w.z);
-      return Math.max(h,roomFloor(w.house,x,z,w.house.floor),masonry.support(w.s,w.z,w.house.floor));
+      const a=w.house.room!.stairs;
+      // Infer the current level from the path distance, even if the last
+      // drawn frame was on a different floor.
+      let foot=w.house.floor;
+      if(a&&w.trip?.stop==='rest'&&w.t>=w.cum[2]){
+        const u=w.t>=w.cum[3]?1:Math.max(0,Math.min(1,.5-z/a.run));
+        foot+=a.rise*u+.08;
+      }
+      return Math.max(h,roomFloor(w.house,x,z,foot),masonry.support(w.s,w.z,foot));
     }
     return w.v.index===0?Math.max(h,masonry.support(w.s,w.z,h+.22)):h;
   }
@@ -311,7 +325,9 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
           const near=v&&ahead>-.85&&ahead<3.1&&Math.abs(footHeight(w)-v.h)<2;
           const gap=w.house?Math.min(w.house.room!.fit!.door-.24,.79):1.14;
           const inside=w.house&&(w.t<w.cum[1]||w.trip?.stop==='rest');
-          const yieldTo=w.wave?w.dodge:inside?0:near?(across>0?-gap:gap):w.house?0:browsing?(w.t<w.b/2?-.92:.74):w.dir*.59;
+          // Keep the chosen side when the visitor turns on the centreline.
+          const away=Math.abs(across)<.31&&Math.abs(w.dodge)>.09?Math.sign(w.dodge):across>0?-1:1;
+          const yieldTo=w.wave?w.dodge:inside?0:near?away*gap:w.house?0:browsing?(w.t<w.b/2?-.92:.74):w.dir*.59;
           w.dodge+=Math.min(dt*2.9,Math.max(-dt*2.9,yieldTo-w.dodge));
           const wait=near&&ahead>0&&ahead<1.12&&Math.abs(across-w.dodge)<.59;
           if(w.pause>0)w.pause-=dt;
@@ -346,7 +362,9 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
             moving=-4+Math.sin(w.phase*speed)*(.56+.34*Math.cos(w.phase*.67));
           }
           if(w.house){
-            const q=w.house,[x,t]=roomLocal(q,w.s,w.z),[u,j]=pushRoom(q,x,t,.23,0,1.74);
+            const q=w.house,[x,t]=roomLocal(q,w.s,w.z);
+            const upstairs=q.room!.stairs&&w.trip?.stop==='rest'&&w.t>=w.cum[3];
+            const [u,j]=pushRoom(q,x,t,.23,upstairs?q.room!.stairs!.rise:0,1.74);
             if(x!==u||t!==j)[w.s,w.z]=localToStrip(q.s,q.z,q.heading,u,j);
           }
         } else w.f+=Math.sin(w.phase*.43+w.seed*13)*dt*.215;
@@ -354,6 +372,19 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
         if(v&&close<4&&close>.05&&Math.abs(v.h-w.height)<1.7&&w.idle&&w.post!=='smith'){
           const angle=Math.atan2(v.z-w.z,v.s-w.s)-w.f;
           w.f+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*5));
+        }
+        // A sidestep can otherwise move a face through the visitor's eye
+        // between the travel and render phases. Project onto the same
+        // shoulder radius as the travel solver; do not displace the eye.
+        if(v&&close<2&&Math.abs(v.h-w.height)<1.65&&!w.idle){
+          const x=w.s-v.s,z=w.z-v.z,d=Math.hypot(x,z),space=.371+.31*w.scale;
+          if(d<space&&d>.001){
+            const [s,t]=masonry.push(v.s+x*space/d,v.z+z*space/d,w.height,.245,1.75);
+            if(w.house){
+              const q=w.house,[u,j]=roomLocal(q,s,t);
+              [w.s,w.z]=localToStrip(q.s,q.z,q.heading,...pushRoom(q,u,j,.245,w.height-q.floor,1.75) as [number,number]);
+            }else{w.s=s;w.z=t;}
+          }
         }
         if(!w.onStreet||Math.abs(w.s-camS)>375)continue;
         if(w.wave>0&&w.wave<1.48)moving=2+w.wave/1.48;

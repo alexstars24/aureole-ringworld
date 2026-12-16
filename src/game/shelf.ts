@@ -10,6 +10,8 @@ type Checkpoint = Pose & {pitch?:number};
 export type RecordBook = {
   edition:number; clock:number; duration:number;
   unlit?:string[];
+  boats?:Pose[];
+  passage?:{index:number;yaw:number;pitch:number};
   ink:string[]; heard:string[]; towns:number[]; paths:[number,number][];
   pin:Pin|null; sightings:Pin[];
   rest:Checkpoint|null; previous?:Checkpoint;
@@ -88,6 +90,10 @@ export function resume():RecordBook {
     if(!v||v.edition!==3||!['ink','heard','towns','paths','sightings'].every(k=>Array.isArray(v[k])))return blank();
     if(![v.clock,v.duration].every(Number.isFinite))return blank();
     const situated=(p:Pose)=>p&&[p.s,p.z,p.h,p.yaw].every(Number.isFinite)&&p.s>=0&&p.s<CIRC&&Math.abs(p.z)<=HW&&p.h>-100&&p.h<=3700;
+    if(!Array.isArray(v.boats)||v.boats.length>12||!v.boats.every(situated))delete v.boats;
+    const ride=v.passage;
+    if(!ride||!Number.isInteger(ride.index)||ride.index<0||!Number.isFinite(ride.yaw)||
+       !Number.isFinite(ride.pitch)||Math.abs(ride.pitch)>Math.PI/2)delete v.passage;
     if(!situated(v.rest))v.rest=null;
     if(!situated(v.previous))delete v.previous;
     for(const p of [v.rest,v.previous,v.wingSave]){

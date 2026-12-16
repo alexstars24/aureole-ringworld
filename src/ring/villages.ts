@@ -153,6 +153,21 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
       lanes.push([[site.s,-631],[u,-631],[site.s+sign*111,-631]]);
     }
   }
+  if(index===2||index===3){
+    const {s,z}=site,woods=index===2;
+    lanes.length=0;
+    for(const sign of [-1,1]){
+      const x=(n:number)=>s+sign*n;
+      // Pass around the common hall, between the long sheds, then
+      // fan out along their doorways rather than ending in a wall.
+      lanes.push([[s,z],[x(14),z],[x(12),z-18],[x(6),z-28],[s,z-33]]);
+      lanes.push([[s,z-33],[x(19),z-(woods?37:25)],[x(42),z-(woods?26:33)],
+        [x(74),z-22],[x(91),z-27],[x(109),z-48],[x(118),z-74]]);
+      lanes.push([[x(51),z],[x(51),z+28],[x(59),z+46],[x(68),z+72],[x(88),z+87]]);
+    }
+    lanes.push([[s,z-33],[s,z-89],[s-3,z-121],[s-9,z-165]]);
+    for(const lane of lanes)fit(lane);
+  }
   if(index===4){
     // A pair of service streets connects the great courts to the common
     // road. The upper street climbs past the hall to the cut in the rock.
@@ -177,7 +192,7 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
   }
   // The common road enters all eight settlements. The court runs the
   // other way out of the green, from the public doorway to the water.
-  const end=[-431,-53,-139,-383,-221,-173,-206,-156][index];
+  const end=[-431,-53,site.z+109,-383,-221,-173,-206,-156][index];
   lanes.push([[site.s,site.z-13],[site.s,site.z+green],[site.s,end]]);
   const allPaths = [...lanes.map(p => ({ p, w: 2.6 })), ...spurs.map(p => ({ p, w: 1.7 }))];
   const distToPath = (s: number, z: number) => {
@@ -238,6 +253,13 @@ function layoutVillage(world: WorldData, site: TownSite, index: number): Village
     tryHouse(site.s + Math.cos(a) * d, site.z + Math.sin(a) * d, a + Math.PI + (r() - 0.5) * 0.3, 1);   // facing the green
   }
 
+  // Small cottages backing the return lanes leave the yard in front of
+  // each byre open. Use the same corner and road checks as the outer plots.
+  if(index===2||index===3)for(const side of [-1,1]){
+    for(const [u,v] of [[23,19],[36,16],[62,15],[76,11],[88,15],[102,18],[90,-9],[106,-13],[7,-117]]){
+      tryHouse(site.s+u*side,site.z+v,(v>0?-1:1)*Math.PI/2+.12*side,1);
+    }
+  }
   for(const q of houses){
     // A stilt house on a steep bank needs its stair on the high side. Round
     // walls can turn freely without changing the outline or touching a lane.

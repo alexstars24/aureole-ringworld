@@ -1,0 +1,210 @@
+// Stage the approaches only. Use normal inputs for the actual interactions
+// and a new browser profile so the release file cannot modify an owner save.
+import assert from 'node:assert/strict';
+import {mkdirSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+import {chromium} from 'playwright-core';
+import sharp from 'sharp';
+
+const out=process.argv[2]||'captures/life';
+mkdirSync(out,{recursive:true});
+const b=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist']});
+const p=await b.newPage({viewport:{width:1100,height:704}}),errors=[];
+p.on('pageerror',e=>errors.push(e.message));
+p.on('console',m=>{if(['warning','error'].includes(m.type()))errors.push(m.text().slice(0,320));});
+const begin=async()=>{
+  await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});
+  await p.click('#begin');
+};
+const wait=label=>p.waitForFunction(label=>__dbg.action()?.label===label,label,{timeout:4500});
+const frames=n=>p.evaluate(n=>new Promise(done=>{function frame(){if(--n<=0)done();else requestAnimationFrame(frame);}requestAnimationFrame(frame);}),n);
+const photo=async name=>{
+  const png=await p.screenshot({path:out+'/'+name+'.png'});
+  return (await sharp(png).extract({left:404,top:216,width:292,height:272}).greyscale().raw().toBuffer()).reduce((s,b)=>s+b,0)/(292*272);
+};
+try{
+  await p.goto(pathToFileURL(process.argv[3]||'Ringworld.html').href);
+  await begin();
+  await frames(6);
+  const stairs=await p.evaluate(()=>{
+    const d=__dbg,pl=d.player(),st=pl.st,fail=[];
+    let flights=0,count=0;
+    for(const q of d.RS.masonry.rooms){
+      if(!q.room.stairs)continue;
+      const {levels,rise,edge,run}=q.room.stairs;
+      const f=Math.sin(q.heading),x=edge+.94,end=run/2+.86;
+      count++;flights+=levels-1;
+      pl.resetMotion();
+      Object.assign(st,{s:q.s,z:q.z+f*(q.d*.5-.76),h:q.floor,yaw:q.heading+Math.PI});
+      const points=[[0,end,0],[x,end,0]];
+      for(let j=1;j<levels;j++){
+        points.push([x,-end,j],[0,-end,j]);
+        if(j<levels-1)points.push([0,end,j],[x,end,j]);
+      }
+      points.push(...points.slice(0,-1).reverse());
+      for(const [l,r,j] of points){
+        const s=q.s+l*f,z=q.z+r*f;
+        for(let i=0;i<210;i++){
+          if(Math.hypot(s-st.s,z-st.z)<.14)break;
+          pl.update(1/60,{moveX:0,moveY:1,camYaw:Math.atan2(z-st.z,s-st.s),sprint:false,walk:false,jump:false,jumpPressed:false,down:false});
+        }
+        if(Math.abs(st.h-q.floor-j*rise)>.04||Math.hypot(s-st.s,z-st.z)>.16){
+          fail.push({s:q.s,z:q.z,x,goal:[l,r,j],at:[(st.s-q.s)*f,(st.z-q.z)*f,st.h-q.floor]});break;
+        }
+      }
+    }
+    return {count,flights,failed:fail.length,first:fail.slice(0,4)};
+  });
+  console.log('Walk from door to top and back:',JSON.stringify(stairs));
+  for(const top of [false,true]){
+    await p.evaluate(top=>{
+      const d=__dbg,pl=d.player(),q=d.RS.masonry.rooms.find(q=>q.room.stairs);
+      const a=q.room.stairs,f=Math.sin(q.heading);
+      pl.resetMotion();
+      Object.assign(pl.st,{s:q.s+f*(top?0:a.edge+.8),z:q.z+f*(top?0:a.run*.5+1.13),h:q.floor+(top?a.rise*(a.levels-1):0)});
+      Object.assign(d.orbit,{yaw:q.heading+Math.PI,pitch:top?-.06:.24});d.sky(-.66);
+    },top);
+    await frames(39);await photo(top?'landing':'oak-stair');
+  }
+  const stats=await p.evaluate(()=>{
+    const d=__dbg,pl=d.player(),q=d.RS.masonry.rooms.find(q=>q.room.stairs);
+    const f=Math.sin(q.heading),a=q.room.stairs;
+    pl.resetMotion();
+    Object.assign(pl.st,{s:q.s,z:q.z-f*(q.d*.5-1.85),h:q.floor+(a.levels-1)*a.rise});
+    return {windows:d.RS.windows.length,caps:d.RS.bellcaps.length};
+  });
+  console.log(stats);assert.equal(stats.windows,stairs.flights);assert(stats.caps>0);
+  await wait('Close shutters');await p.keyboard.press('e');await wait('Open shutters');await frames(56);
+  await photo('closed');
+  const through=()=>p.evaluate(()=>{
+    const d=__dbg,p=d.traceSight(),st=d.player().st;
+    return p?Math.hypot(p.s-st.s,p.z-st.z):Infinity;
+  });
+  await p.evaluate(()=>{__dbg.player().st.s+=.42;__dbg.orbit.pitch=-.17;});
+  await frames(3);const closed=await through();
+  await wait('Open shutters');await p.keyboard.press('e');await wait('Close shutters');
+  await frames(63);
+  const open=await through();
+  console.log('Glassing through shutters:',{closed,open});
+  assert(closed<2.1&&open>closed+1);
+  const benches=await p.evaluate(()=>{
+    const d=__dbg,pl=d.player(),seats=d.RS.masonry.benches;
+    const blocked=[];
+    for(const b of seats){
+      pl.resetMotion();
+      Object.assign(pl.st,{s:b.s,z:b.z+1.38,h:d.solidGround(b.s,b.z+1.38,b.h),yaw:-Math.PI/2});
+      Object.assign(d.orbit,{yaw:-Math.PI/2,pitch:-.57});
+      if(d.action()?.label!=='Sit down')blocked.push([b.s,b.z,b.h,pl.st.h]);
+    }
+    d.sky(-.48);
+    return {count:seats.length,blocked};
+  });
+  console.log('Bench approaches:',benches);
+  await wait('Sit down');await p.keyboard.press('e');await wait('Stand up');
+  const rest=await p.evaluate(()=>__dbg.book.duration);
+  await frames(32);await photo('rest');
+  assert(await p.evaluate(t=>__dbg.sitting()&&__dbg.book.duration>t,rest));
+  await p.keyboard.down('w');await frames(12);await p.keyboard.up('w');
+  assert(await p.evaluate(()=>!__dbg.sitting()&&__dbg.player().st.mode==='ground'));
+  assert.deepEqual(benches.blocked,[]);
+  // Start on the pier, rather than placing the swimmer inside the hull.
+  await p.evaluate(()=>{
+    const d=__dbg,pl=d.player();
+    pl.resetMotion();Object.assign(pl.st,{s:1513.35,z:-375.87,h:.621,yaw:Math.PI/2});
+    Object.assign(d.orbit,{yaw:Math.PI/2,pitch:-.42});d.sky(-.68);
+  });
+  await frames(20);await photo('berth');
+  await wait('Take oars');await p.keyboard.press('e');await wait('Leave skiff');
+  await frames(8);await p.keyboard.press('e');
+  await p.waitForFunction(()=>!__dbg.aboard()&&__dbg.player().st.mode==='ground');
+  await p.evaluate(()=>__dbg.orbit.yaw=Math.PI/2);
+  await wait('Take oars');await p.keyboard.press('e');await wait('Leave skiff');
+  await p.keyboard.down('w');await frames(72);await p.keyboard.up('w');await photo('rowing');
+  const launch=()=>p.evaluate(()=>({...__dbg.RS.boats.dinghies[0].route}));
+  const cast=await launch();
+  console.log('Casting off:',cast);assert(cast.s>1515.3);
+  await p.keyboard.down('d');await frames(17);await p.keyboard.up('d');
+  assert((await launch()).yaw>.08);
+  await p.keyboard.press('p');await p.evaluate(()=>__dbg.orbit.yaw+=1.29);
+  await frames(23);await photo('from-bank');await p.keyboard.press('p');
+  const beforeReload=await launch();
+  await p.reload();await begin();await wait('Leave skiff');
+  const moored=await launch();
+  assert(Math.abs(moored.s-beforeReload.s)<1&&Math.abs(moored.yaw-beforeReload.yaw)<.02);
+  await p.keyboard.press('e');await p.waitForFunction(()=>!__dbg.aboard());
+  const all=await p.evaluate(()=>{
+    const d=__dbg,pl=d.player();
+    return d.RS.boats.fleet.map(v=>{
+      pl.resetMotion();
+      Object.assign(pl.st,{s:v.s-Math.sin(v.yaw)*1.47,z:v.z+Math.cos(v.yaw)*1.47,h:v.h-1.25,submerged:0,mode:'swim'});
+      Object.assign(d.orbit,{yaw:v.yaw-Math.PI/2,pitch:0});
+      return d.action()?.route===v.route;
+    });
+  });
+  assert.equal(all.filter(Boolean).length,10);
+  await p.evaluate(()=>__dbg.sky(-.72));
+  await wait('Board skiff');await p.keyboard.press('e');await wait('Leave skiff');
+  const ride=async()=>p.evaluate(()=>{
+    const d=__dbg,st=d.player().st,v=d.RS.boats.fleet.at(-1);
+    return {s:st.s,z:st.z,aboard:d.aboard(),error:Math.hypot(st.s-v.s-1.35*Math.cos(v.yaw),st.z-v.z-1.35*Math.sin(v.yaw))};
+  });
+  const start=await ride();await frames(27);await photo('passage');
+  await p.keyboard.press('p');await p.evaluate(()=>__dbg.orbit.yaw+=1.32);
+  await frames(24);await photo('aboard');
+  const end=await ride();
+  console.log('Boarding:',start,end);
+  assert(end.aboard&&end.error<.001&&Math.hypot(end.s-start.s,end.z-start.z)>1);
+  await p.reload();await begin();await wait('Leave skiff');
+  assert((await ride()).error<.001);
+  await p.keyboard.press('Space');await p.waitForFunction(()=>!__dbg.aboard()&&__dbg.player().st.mode==='swim');
+  await frames(16);await photo('entry');
+  await p.keyboard.press('p');
+  await p.evaluate(()=>{
+    const d=__dbg,pl=d.player(),s=14470,z=440;
+    pl.resetMotion();Object.assign(pl.st,{s,z,h:d.solidGround(s,z,425),yaw:0});
+    Object.assign(d.orbit,{yaw:0,pitch:-.27});d.sky(-.77);
+  });
+  await frames(16);await p.keyboard.down('w');await frames(104);await p.keyboard.up('w');await frames(14);
+  const trail=await p.evaluate(()=>{
+    const d=__dbg;Object.assign(d.orbit,{yaw:Math.PI,pitch:-.46});
+    return d.RS.traces.prints.filter(v=>v.w>=0).map(v=>[v.x,v.y]);
+  });
+  await frames(14);await photo('trail');
+  console.log('Footfalls:',trail.length);
+  assert(trail.length>=4);
+  const wool=await p.evaluate(()=>{
+    const d=__dbg,pl=d.player(),R=d.RS;
+    for(const herd of R.fauna.pastures)for(const b of herd.beasts){
+      if(b.walk||b.size<.85)continue;
+      const yaw=b.hd+Math.PI/2,x=b.s-1.56*Math.cos(yaw),z=b.z-1.56*Math.sin(yaw);
+      pl.resetMotion();Object.assign(pl.st,{s:x,z,h:R.groundAt(x,z),yaw});
+      Object.assign(d.orbit,{yaw,pitch:-.26});d.sky(-.46);return [x,z];
+    }
+  });
+  console.log('Pasture:',wool);
+  await wait('Stroke coat');await p.keyboard.press('e');await frames(9);await photo('wool');
+  assert(await p.evaluate(()=>[...__dbg.RS.fauna.herds.values()].some(h=>h.beasts.some(b=>b.calm>0))));
+  const grove=await p.evaluate(()=>{
+    const d=__dbg,pl=d.player(),R=d.RS;
+    for(const [s,z,h] of R.bellcaps){
+      if(h<14||s<6100||s>8490)continue;
+      for(let i=0;i<10;i++){
+        const yaw=i*.628;
+        const x=s-(h*.088+1.54)*Math.cos(yaw),y=z-(h*.088+1.54)*Math.sin(yaw);
+        pl.resetMotion();Object.assign(pl.st,{s:x,z:y,h:R.groundAt(x,y),yaw});
+        Object.assign(d.orbit,{yaw,pitch:.07});
+        if(d.action()?.label==='Tap stem'){d.sky(2.98);return [s,z,h];}
+      }
+    }
+  });
+  console.log('Stem:',grove);
+  await wait('Tap stem');await frames(32);await photo('quiet');
+  await p.keyboard.press('e');await frames(18);await photo('pulse');
+  const floor=await p.evaluate(()=>{
+    const wood=__dbg.RS.wood;
+    return {animals:wood.near.length,fern:wood.ferns.count,branches:wood.branches.count};
+  });
+  console.log('Woodland:',floor);assert(floor.fern>0&&floor.animals>0);
+  assert.equal(stairs.failed,0);assert(stairs.flights>140);
+  assert.deepEqual(errors,[]);
+}finally{await b.close();}

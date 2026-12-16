@@ -1,8 +1,8 @@
 import * as T from 'three/webgpu';
-import {attribute} from 'three/tsl';
+import {attribute,positionGeometry,vec3,mx_noise_float} from 'three/tsl';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {R,stripToWorld} from '../ring/const.ts';
-import {boatways,course} from '../ring/boatways.ts';
+import {boatways,course,launches} from '../ring/boatways.ts';
 import {blockResident} from './block-residents.ts';
 import {NEAR_CASTER} from './shadows.ts';
 
@@ -10,7 +10,9 @@ import {NEAR_CASTER} from './shadows.ts';
 // seated traveller have a shared local frame, even on the opposite shore.
 export function createBoats(scene:T.Scene,water:(s:number,z:number)=>number){
   const material=new T.MeshStandardNodeMaterial({vertexColors:true,roughness:.84,side:T.DoubleSide});
-  material.emissiveNode=attribute('color','vec3').mul(.18);
+  const grain=mx_noise_float(positionGeometry.mul(vec3(42,56,3.2))).mul(.17).add(1);
+  material.colorNode=vec3(grain);
+  material.emissiveNode=attribute('color','vec3').mul(grain).mul(.18);
   const parts:T.BufferGeometry[]=[];
   function paint(g:T.BufferGeometry,c:number){
     g.deleteAttribute('uv');
@@ -31,7 +33,7 @@ export function createBoats(scene:T.Scene,water:(s:number,z:number)=>number){
   const foam=new T.BufferGeometry(),points:number[]=[],tints:number[]=[];
   for(const k of [-1,1])for(let i=0;i<36;i++){
     const distance=i/6,alpha=.43*(1-distance/6);
-    for(const [aft,span] of [[0,0],[.152,0],[.147,.045+.033*Math.cos(i*3.4)]]){
+    for(const [aft,span] of [[0,0],[1/6,0],[1/6,.067],[0,0],[1/6,.067],[0,.067]]){
       const t=distance+aft;
       points.push(k*(.84+t*.274+span+.043*Math.cos(t*5)),.049,-.45-t);
       tints.push(.7,.95,1,alpha);
@@ -40,7 +42,7 @@ export function createBoats(scene:T.Scene,water:(s:number,z:number)=>number){
   foam.setAttribute('position',new T.Float32BufferAttribute(points,3));
   foam.setAttribute('color',new T.Float32BufferAttribute(tints,4));
   const froth=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide});
-  function skiff(colour:number){
+  function skiff(colour:number,empty=false){
     const root=new T.Group(),hull=new T.Group();root.add(hull);
     const ribs=[[-2.43,.07,.71],[-1.9,.58,.55],[-1.1,.86,.48],[0,.96,.46],[1.1,.88,.48],[1.91,.6,.59],[2.62,.045,.91]];
     for(const k of [-1,1])for(let i=1;i<ribs.length;i++){
@@ -51,9 +53,15 @@ export function createBoats(scene:T.Scene,water:(s:number,z:number)=>number){
         g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();paint(g,c);
       }
     }
+    // Stem, sternpost, bronze bands and a caulked plank bottom.
+    for(const [z,h] of [[2.55,.894],[-2.39,.696]]){
+      box(0,h*.43,z,.154,h*1.18,.17,oak);
+      for(const f of [.44,.93])box(0,h*f,z,.17,.045,.192,edge);
+    }
+    for(let j=-3;j<=3;j++)box(.168*j,.062,0,.16,.033,4.13-.36*Math.abs(j),j%2?oak:0x895233);
     for(const z of [-1.34,.18,1.35])box(0,.384,z,z===.18?1.68:1.29,.087,.36,edge);
     for(const k of [-1,1]){
-      box(k*.91,.505,-.22,.079,.21,.13,sole);
+      box(k*.91,.505,empty?.61:-.22,.079,.21,.13,sole);
       for(const z of [-1.55,1.54])box(k*.38,.247,z,.41,.35,.6,oak);
       for(const z of [-1.66,-1.42,1.42,1.66])box(k*.38,.266,z,.44,.36,.036,edge);
     }
@@ -84,13 +92,16 @@ export function createBoats(scene:T.Scene,water:(s:number,z:number)=>number){
       g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
       g.setIndex(index);g.computeVertexNormals();parts.push(g);return batch(hull);
     };
-    part(1); // batch the stationary legs with the hull
+    if(empty)batch(hull);
+    const legs=part(1);legs.visible=!empty;
     const rower=part(0);rower.position.set(0,.53,.18);
+    rower.visible=!empty;
     const arms=[2,4].map(id=>({upper:part(id),fore:part(id+1)}));
+    if(empty)for(const a of arms)a.upper.visible=a.fore.visible=false;
     const oars=[-1,1].map(k=>{
       box(k*.64,0,0,2.67,.057,.054,edge);box(k*1.76,0,0,.71,.073,.18,oak);
       box(k*1.96,0,0,.2,.076,.183,colour);box(-k*.54,0,0,.33,.071,.069,sole);
-      const oar=batch(hull);oar.position.set(k*.9,.53,-.23);return oar;
+      const oar=batch(hull);oar.position.set(k*.9,.53,empty?.61:-.23);return oar;
     });
     const wake=new T.Mesh(foam,froth);root.add(wake);
     return {root,hull,oars,rower,arms,wake};
@@ -99,6 +110,11 @@ export function createBoats(scene:T.Scene,water:(s:number,z:number)=>number){
     const craft=skiff([0x24605d,0x9e422b,0x304c6a,0x946325][i%4]);
     scene.add(craft.root);return {...craft,route,s:0,z:0,h:0,yaw:0};
   });
+  const dinghies=launches().map(route=>{
+    const craft=skiff(0x29615a,true);
+    scene.add(craft.root);return {...craft,route,s:route.s,z:route.z,h:water(route.s,route.z),yaw:route.yaw};
+  });
+  const all=[...fleet,...dinghies];
   // Solve each elbow in the boat frame. The bend pole points outwards
   // and aft of the shoulder. Each palm follows the actual moving handle.
   const down=new T.Vector3(0,-1,0),axis=new T.Vector3(),pole=new T.Vector3(),palm=new T.Vector3();
@@ -106,19 +122,22 @@ export function createBoats(scene:T.Scene,water:(s:number,z:number)=>number){
     axis.subVectors(to,mesh.position);mesh.scale.y=axis.length()/rest;
     mesh.quaternion.setFromUnitVectors(down,axis.normalize());
   }
-  return {fleet,update(eye:T.Vector3,time:number){
-    for(const craft of fleet){
-      const {route,root,hull,oars,rower}=craft,{s,z,yaw}=course(route,time),h=water(s,z);
+  return {fleet,dinghies,all,update(eye:T.Vector3,time:number){
+    for(const craft of all){
+      const {route,root,hull,oars,rower}=craft;
+      const {s,z,yaw}=Array.isArray(route)?course(route,time):route,h=water(s,z);
       craft.s=s;craft.z=z;craft.h=h;craft.yaw=yaw;
       root.position.set(...stripToWorld(s,h,z));root.visible=root.position.distanceToSquared(eye)<720**2;
       if(!root.visible)continue;
-      const stroke=time*3.16+route[5]*17;
+      const stroke=Array.isArray(route)?time*3.16+route[5]*17:route.stroke;
+      craft.wake.visible=Array.isArray(route)||route.speed>1.4;
       root.rotation.z=s/R;hull.rotation.set(.016*Math.sin(stroke),Math.PI/2-yaw,.027*Math.sin(stroke*.73),'YXZ');
       craft.wake.rotation.y=Math.PI/2-yaw;
       craft.wake.scale.x=1+.051*Math.sin(stroke);
       hull.position.y=.018*Math.sin(stroke*1.6);rower.rotation.x=.26*Math.sin(stroke)-.105;
       for(const [i,oar] of oars.entries()){
         const k=i*2-1;oar.rotation.set(0,k*.45*Math.sin(stroke),-k*(.217+.142*Math.cos(stroke)),'YXZ');
+        if(!Array.isArray(route))continue;
         const {upper,fore}=craft.arms[i],shoulder=upper.position;
         shoulder.set(k*.237,.485,0).applyQuaternion(rower.quaternion).add(rower.position);
         palm.set(-k*.54,0,0).applyQuaternion(oar.quaternion).add(oar.position);

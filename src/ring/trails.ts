@@ -1,5 +1,5 @@
 import { CIRC, DX, NX } from './const.ts';
-import { valley, wrap, offset } from './country.ts';
+import { seats, valley, wrap, offset } from './country.ts';
 import { onPlot, quarters } from './quarters.ts';
 import { ss } from './noise.ts';
 
@@ -19,7 +19,7 @@ export function reserved(s:number,z:number){
     (Math.abs(s-6880)<21&&Math.abs(z+166)<26) || (Math.abs(s-18800)<15&&Math.abs(z+290)<52) || (Math.abs(offset(s-12800))<70&&Math.abs(z)<360) ||
     (Math.abs(s-13500)<96&&Math.abs(z+360)<108) || (Math.abs(s-1500)<17&&z>-770&&z<-421) ||
     (Math.abs(s-4500)<10&&Math.abs(z)<147) || (Math.abs(s-4467)<18&&Math.abs(z+28)<28) ||
-    (Math.abs(s-7500)<27&&z>-210&&z<-116) || (Math.abs(s-10500)<42&&z>-409&&z<-349) ||
+    (Math.abs(s-seats[2].s)<27&&z>seats[2].z+38&&z<seats[2].z+132) || (Math.abs(s-10500)<42&&z>-409&&z<-349) ||
     (Math.abs(s-19500)<14&&z>-332&&z<-155) || (Math.abs(s-22500)<12&&z>-279&&z<-110) || (Math.abs(s-16356)<40&&Math.abs(z)<117);
 }
 // Warm ground by day, wind deflected up saddles after dark. Long valleys have

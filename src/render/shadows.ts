@@ -1,8 +1,7 @@
-// Sun shadows in two layers, combined in one custom shadow node:
-//  - far: one map over the whole ring (about 2.4 m per texel). It carries the shadows that
+// Sun shadows in three layers, combined in one custom shadow node:
+//  - far: one map over the whole ring (about 2 m per texel). It carries the shadows that
 //    only a ring has: the far side, the walls' cap, mountains a kilometre away.
-//  - near: a small map that follows the camera (about 9 cm per texel) for trees, rocks and,
-//    later, buildings and people. It looks along the same rays through the whole ring, so it
+//  - near: a small map that follows the camera (about 9 cm per texel) for trees, rocks buildings and people. It looks along the same rays through the whole ring, so it
 //    contains every caster the far map has, and simply replaces it near the camera.
 import * as THREE from 'three/webgpu';
 import { shadow, uniform, vec4, min, smoothstep, mix, shadowPositionWorld } from 'three/tsl';
@@ -59,13 +58,17 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
   };
   // bias is in depth units of a 21 km range: 0.00002 is about 0.4 m
   const far = make(4096, R + 300, -0.0002, 2);       // 2.4 m texels
-  const mid = make(4096, 900, -0.00003, 0.5);        // 0.44 m texels, covers every placed tree
-  const near = make(4096, 180, -0.000004, 0.12);     // 9 cm texels
+  const mid = make(3072, 765, -0.00003, 0.5);        // 0.44 m texels, covers every placed tree
+  const near = make(2048, 86, -0.000004, 0.12);     // 9 cm texels
   // trees and buildings stay out of the whole-ring map: its texels, stretched by a low sun,
   // would print them as long blocks.
   far.s.camera.layers.mask = 1 | (1<<SUN_LAND);
   mid.s.camera.layers.mask = far.s.camera.layers.mask | (1<<MID_CASTER) | (1<<SUN_MID);
-  near.s.camera.layers.mask = mid.s.camera.layers.mask | (1<<NEAR_CASTER) | (1<<SUN_NEAR);
+  near.s.camera.layers.mask = 1 | (1<<MID_CASTER) | (1<<NEAR_CASTER) | (1<<SUN_NEAR);
+  // A column through the entire ring, not a camera-distance test. A tree
+  // behind the eye or a slope high overhead can still cross the sun.
+  const column=new THREE.Frustum();
+
   camera.layers.enable(NEAR_CASTER); camera.layers.enable(MID_CASTER);
   sun.castShadow = true;
   (sun.shadow as any).shadowNode = new RingShadowNode(sun, [far, mid, near]);
@@ -74,10 +77,11 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
   const ex = new THREE.Vector3(), ey = new THREE.Vector3(), ez = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);
   const lastL = new THREE.Vector3();
   const follow = [{ L: mid, ahead: 250, moved: 120, slot: 1, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() },
-                  { L: near, ahead: 70, moved: 15, slot: 0, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() }];
+                  { L: near, ahead: 24, moved: 8, slot: 0, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() }];
   const f0 = new THREE.Vector3();
   let frame = 0;
   return {
+    column,
     /** L: unit vector toward the sun; cam, fwd: camera position and view direction (world). */
     update(L: THREE.Vector3, cam: THREE.Vector3, fwd: THREE.Vector3) {
       far.l.position.copy(L).multiplyScalar(2 * R); far.l.target.position.set(0, 0, 0);
@@ -85,9 +89,9 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
       // The sun turns 0.004 degrees a frame at normal speed. How far that moves a shadow depends
       // on its height: a shadow's length goes as 1/tan(elevation), so near dawn and dusk a long
       // shadow's tip slides metres per frame and a map refreshed only now and then makes it jump.
-      // Refresh cadence therefore follows the sun: every other frame when it is low (the three
-      // maps take turns, at most two per frame), rarely at midday (whole-ring map every 16th
-      // frame, the following maps every 4th). All three at once only when the sun jumps.
+      // Update the smaller near square every moving frame: feet, branches and
+      // the traveller's shadow must not freeze for three frames at midday.
+      // Stagger the expensive static landscape maps.
       const turned = L.distanceTo(lastL) > 5e-3;
       const camLen = Math.hypot(cam.x, cam.y) || 1, elev = Math.abs(Math.asin(Math.max(-1, Math.min(1, -(L.x * cam.x + L.y * cam.y) / camLen))));
       const low = elev < 0.12, midSun = elev < 0.3;
@@ -99,11 +103,17 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
         f0.copy(cam).addScaledVector(fwd, F.ahead);
         const a = Math.round(f0.dot(ex) / texel) * texel, b = Math.round(f0.dot(ey) / texel) * texel, d = f0.dot(ez);
         F.c.copy(ex).multiplyScalar(a).addScaledVector(ey, b).addScaledVector(ez, d);
-        if (turned || (fi + F.slot) % folEvery === 0 || F.c.distanceTo(F.last) > F.moved) {
+        if (F.L===near || turned || (fi + F.slot) % folEvery === 0 || F.c.distanceTo(F.last) > F.moved) {
           F.last.copy(F.c);
           F.L.l.position.copy(F.c).addScaledVector(L, 2 * R); F.L.l.target.position.copy(F.c);
           F.L.s.needsUpdate = true;
         }
+      }
+      const planes=column.planes;
+      for(const [i,axis] of [ex,ey,ez].entries()){
+        const half=i<2?near.half+2:DEPTH,centre=near.l.target.position.dot(axis);
+        planes[2*i].set(axis,half-centre);
+        planes[2*i+1].set(axis,-half-centre).negate();
       }
       for (const o of [far.l, far.l.target, mid.l, mid.l.target, near.l, near.l.target]) o.updateMatrixWorld();
       if (turned) lastL.copy(L);

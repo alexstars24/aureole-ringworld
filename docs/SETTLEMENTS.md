@@ -19,6 +19,8 @@ An occupied building should be enterable. An upper room needs a route from the g
 
 From the entrance, lead to a hearth, desk or working surface without walking through fittings. Leave room to pass a person. Check what is *over* the walker as carefully as the footing. Walk the whole approach, both door jambs and the way out.
 
+There are 459 lower entrances plus 55 high watch rooms and two cistern rooms. The latter 57 have balcony access in flight only. In the lower streets, 148 ranges have 408 additional stair flights; these internal landings do not count as separate houses. The stair occupies one side of the room. A parallel aisle takes a walker back to the start of the next flight. Leave the turn clear at both ends, even beside a bed.
+
 ## Variation that changes use
 
 Vary lot, depth, roof span, direction of access and relationship to a neighbour before changing colour. Put a loom where daylight reaches it. Keep a counter between seller and customer. Reserve gardens, drainage and the working aisle before placing clutter.

@@ -1,5 +1,6 @@
 import { wrap, offset } from '../ring/country.ts';
 import type { ShoreField } from '../ring/shore.ts';
+import { cinder } from '../ring/habitats.ts';
 import { rainShadow } from '../ring/rain-shadow.ts';
 // Rocks and boulders: a few procedurally cut stones, instanced around the camera on steep and
 // broken ground, scree below cliffs, river banks, and now and then in a meadow.
@@ -79,7 +80,8 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     let col: any = mix(grey, red, rj.z.max(0)).mul(detail);
     col=mix(col,vec3(.47,.424,.327).mul(detail),select(chalk,rj.z.negate(),float(0)));
     // moss and lichen on the tops in wet country
-    const mossW = smoothstep(0.35, 0.85, nS.y).mul(rj.w);
+    col=col.mul(rj.w.min(0).mul(.72).add(1));
+    const mossW = smoothstep(0.35, 0.85, nS.y).mul(rj.w.max(0));
     col = mix(col, vec3(0.06, 0.085, 0.03).mul(detail), mossW);
     m.colorNode = col;
     m.roughnessNode = float(0.9); m.metalnessNode = float(0);
@@ -90,14 +92,16 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     return { geo, inst, inst2, a1, a2, eye, n: 0 };
   });
 
+  const blocks:{s:number;z:number;h:number;r:number;top:number}[]=[];
   let lastS = NaN, lastZ = NaN;
   const H = world.height;
   const slopeAt = (s: number, z: number) => Math.hypot((sampleField(H, s + DX, z) - sampleField(H, s - DX, z)) / (2 * DX), (sampleField(H, s, z + DX) - sampleField(H, s, z - DX)) / (2 * DX));
   return {
+    blocks,
     update(camS: number, camZ: number) {
       let ds = Math.abs(camS - lastS); ds = Math.min(ds, CIRC - ds);
       if (Math.hypot(ds, camZ-lastZ) < 40) return;
-      lastS = camS; lastZ = camZ;
+      lastS = camS; lastZ = camZ;blocks.length=0;
       for (const k of kinds) k.n = 0;
       const NC = CIRC / CELL;
       const c0 = Math.floor((camS - RAD) / CELL), c1 = Math.floor((camS + RAD) / CELL);
@@ -112,7 +116,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         const depth = wl - h;
         if (depth > 12) continue; // silt dominates beyond the littoral shelf
         if(Math.abs(z)>HW-2)continue;
-        const sl = slopeAt(s, z), R = regionAt(s), dry=rainShadow(s,z);
+        const sl = slopeAt(s, z), R = regionAt(s), dry=rainShadow(s,z),ash=cinder(s,z);
         if (sl > 1.27) continue; // loose scree cannot sit on a sheer wall
         // A strand follows the local water contour, including the far bank
         // at the wrap seam. Keep clear stretches between the gravel patches.
@@ -129,7 +133,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
             if(rise<-.54||rise>.84||q.n>=MAXR||!allow(x,t,.71))continue;
             const base=q.n++*4;
             q.inst.set([x,t,y-scale*(.055+.42*sl),scale],base);
-            q.inst2.set([yaw,squash,.09+.27*(j%3),rise>0?.18:0],base);
+            q.inst2.set([yaw,squash,.09+.27*(j%3),ash>.05?-ash:rise>0?.18:0],base);
           }
         }
         // Low flakes break off along the same bedding. Bias their long
@@ -159,20 +163,25 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         const steep = Math.min(1, Math.max(0, (sl - 0.35) / 0.5));
         const scree = depth > -.2 ? 0 : Math.min(1, Math.max(0, (slopeAt(s, z + 12) + slopeAt(s, z - 12) + slopeAt(s + 12, z) + slopeAt(s - 12, z) - 2.4) / 1.5)) * (sl < 0.9 ? 1 : 0.3);
         const bank = flow > 7 && h - wl < 3 ? 0.35 : 0;
-        const wash=dry*(.079+.24*Math.max(0,fbm(s,z,1056,2,842)+.21));
+        const wash=ash*.21+dry*(.079+.24*Math.max(0,fbm(s,z,1056,2,842)+.21));
         const p = depth > -.2 ? Math.min(.32, .035 + .16*cluster + .12*steep) : Math.min(0.9, 0.75 * steep + 0.8 * scree + bank + 0.07 * cluster + 0.25 * R.terrace * steep + wash);
         if ((h2 & 0xFFFF) / 65536 > p) continue;
         if (!allow(s, z, (h3 >>> 12) / 1048576)) continue;
         const r4 = ((h2 >>> 16) & 0xFFFF) / 65536, r5 = (h3 & 0xFFFF) / 65536;
-        const big = r4 > 0.93 && sl > 0.48; // keep the walkable floor free of person-sized decorative boulders
-        const size = depth > -.2 ? .18 + 1.12*r5*r5 : (big ? 2.5 + 3 * r5 : 0.35 + 1.4 * r5 * r5) * (scree > 0.3 ? 0.8 : 1) * (1 + steep * 0.8);
+        const strand=Math.abs(sampleField(shore.dist,s,z))<43;
+        const big = !strand && r4 > 0.93 && sl > 0.48; // keep the walkable floor free of person-sized decorative boulders
+        const size = strand?.145+.69*r5*r5:depth > -.2 ? .18 + 1.12*r5*r5 : (big ? 2.5 + 3 * r5 : 0.35 + 1.4 * r5 * r5) * (scree > 0.3 ? 0.8 : 1) * (1 + steep * 0.8);
         if (d > Math.min(220,size*78+71)+40 && !(dry>.4&&d<162)) continue;
         const K = kinds[h3 % 3]; if (K.n >= MAXR) continue;
         const o = K.n * 4;
         K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = h + detailAt(s, z) - size * (0.22 + 0.5 * Math.min(1.2, sl));   // on a slope the downhill side would hang in the air
         K.inst[o + 3] = size;
         const wet = Math.min(1, Math.max(0, (flow - 4) / 6)) * 0.5 + forest(s, z) * 0.6 + (R.index === 2 || R.index === 7 ? 0.3 : 0);
-        K.inst2[o] = r4 * 40; K.inst2[o + 1] = (depth > -.2 ? .41 : .6) + 0.5 * ((h3 >>> 16) & 0xFF) / 255; K.inst2[o + 2] = chalk?-.62:Math.min(1, Math.max(R.arid * 1.2 - 0.2, R.terrace,dry)); K.inst2[o + 3] = Math.min(1, wet) * (1 - R.arid);
+        K.inst2[o] = r4 * 40; K.inst2[o + 1] = (depth > -.2 ? .41 : .6) + 0.5 * ((h3 >>> 16) & 0xFF) / 255; K.inst2[o + 2] = chalk?-.62:Math.min(1, Math.max(R.arid * 1.2 - 0.2, R.terrace,dry)); K.inst2[o + 3] = ash>.05?-ash:Math.min(1, wet) * (1 - R.arid);
+        if(d<86&&size>.84){
+          const top=size*.62*K.inst2[o+1];
+          if(K.inst[o+2]+top>h+.42)blocks.push({s,z,h:K.inst[o+2],top,r:size*.68});
+        }
         K.n++;
         // A broken parent leaves a short trail of chips. Seed off the fixed
         // terrain cell, not the camera. Every fragment has its own contact
@@ -215,7 +224,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         k.geo.instanceCount = k.n;k.eye.populate();
       }
     },
-    trim(frustum:THREE.Frustum){for(const k of kinds)k.eye.trim(frustum);},
+    trim(frustum:THREE.Frustum,column:THREE.Frustum){for(const k of kinds)k.eye.trim(frustum,column);},
     count: () => kinds.reduce((a, k) => a + k.n, 0),
   };
 }

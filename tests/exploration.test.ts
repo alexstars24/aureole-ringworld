@@ -141,6 +141,17 @@ it('keeps a wheel target under the pointer and a keyboard target on the same doo
   expect(c).toEqual({s,z,level:0});
 });
 
+it('rejects a corrupt boat list and ticket without discarding the walking save',()=>{
+  const rest={s:1650,z:511,h:12,yaw:1};
+  const book={...blank(),rest,boats:[{...rest,z:1300}],passage:{index:-1,yaw:.8,pitch:2}};
+  vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify(book)});
+  try{
+    expect(resume()).toEqual({...blank(),rest});
+    Object.assign(book,{boats:[rest],passage:{index:11,yaw:1.7,pitch:-.18}});
+    expect(resume()).toEqual(book);
+  }finally{vi.unstubAllGlobals();}
+});
+
 it('restores the view separately from glide momentum, leaving the safe position intact',()=>{
   const world={ground:()=>12,water:()=>0,circ:24000,halfWidth:1200};
   const book=blank(),player=createPlayer(world,8,4),look={yaw:1,pitch:.31};

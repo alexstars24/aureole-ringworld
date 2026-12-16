@@ -8,7 +8,7 @@ import { localToStrip, villageMaskAt } from './ring/villages.ts';
 import { Neighbours } from './game/neighbours.ts';
 import { gap,wrap,offset,type Point } from './ring/country.ts';
 import { crossing } from './ring/masonry.ts';
-import { clearHull } from './ring/boatways.ts';
+import { clearHull, passenger, row, type Voyage } from './ring/boatways.ts';
 import { locality } from './ring/atlas.ts';
 import { regionAt } from './ring/regions.ts';
 import { createScene, nearSpacing, type RingScene } from './render/scene.ts';
@@ -49,15 +49,27 @@ const currentDay=(s:number)=>ss(-.14,.32,Math.sin(phi-s/R));
 const display=createHud(controls),{caption,toast}=display;
 function signal(msg:string){if(msg==='turn')soundtrack?.cue('turn');else toast(msg);}
 let warned=false;
+let aboard:Voyage|null=null;
+// A roadside rest borrows the same seated body as a passage. Keep the
+// approach as the standing place; never save the bench as a walking floor.
+let footing:(Point&{h:number})|null=null;
+function stand(){
+ if(!footing)return;
+ Object.assign(player.st,footing,{yaw:orbit.yaw});footing=null;
+}
 function save(){
  if(manual)return;
  if(playing()){
    book.clock=phi;
-   if(cameraMode==='body')checkpoint(book,player.st,orbit,water(player.st.s,player.st.z));
+   book.boats=RS.boats.dinghies.map(({route:{s,z,yaw}})=>({s,z,yaw,h:water(s,z)}));
+   if(aboard)book.passage={index:RS.boats.all.findIndex(v=>v.route===aboard),yaw:orbit.yaw,pitch:orbit.pitch};
+   else delete book.passage;
+   if(cameraMode==='body'&&!aboard&&!footing)checkpoint(book,player.st,orbit,water(player.st.s,player.st.z));
  }
  if(!store(book,options)&&!warned){warned=true;toast('Local saves unavailable in this window');}
 }
 function restore(recover=false){
+ aboard=null;footing=null;
  orbit.pitch=options.firstPerson?-.055:-.155;
  restorePosition(book,player,physics,orbit,recover);
  tracking.reset(orbit.dist);
@@ -69,13 +81,22 @@ function enter(){
  const fresh=book.duration===0&&!book.rest;
  sound.start();if(!soundtrack)soundtrack=soundscape(sound.context(),(s,z,h)=>({
    interior:roomAt(rooms(s,z),s,z,h),
-   ground:RS.groundAt(s,z),canopy:RS.canopyAt(s,z),
+   ground:RS.groundAt(s,z),bank:RS.bankAt(s,z),canopy:RS.canopyAt(s,z),
    paved:(villageMaskAt(RS.villages,s,z)?.[0]??0)>101||Math.abs(h-RS.masonry.support(s,z,h))<.04,
  }));
  document.body.classList.add('playing');cameraMode='body';override=null;
  phi=fresh?skyFor(opening.s,-.78):book.clock;restore();
  if(fresh&&options.firstPerson)orbit.pitch=.13;
- stepPlayer(.001);render(.016);lock();
+ // The active-world clock resumes the rowers and feeding runs together.
+ simTime=book.duration;
+ const ticket=book.passage,boat=ticket&&RS.boats.all[ticket.index];
+ if(ticket&&boat){
+   aboard=boat.route;player.resetMotion();
+   player.st.yaw=passenger(aboard,simTime).yaw;
+   orbit.yaw=ticket.yaw;orbit.pitch=ticket.pitch;
+   ride(0);
+ }else stepPlayer(.001);
+ render(.016);lock();
 }
 /** CPU mirror of ringShadow in skyWgsl.ts: does world point P see the light? */
 function sunVisible(P: number[], L: number[]) {
@@ -114,9 +135,31 @@ const nearby=new Neighbours();
 function trackNeighbours(){
   nearby.clear();
   const p=player.st;
+  for(const [s,z,size] of RS.bellcaps)if(Math.abs(offset(s-p.s))<22&&Math.abs(z-p.z)<22){
+    nearby.add(s,z,RS.groundAt(s,z)-.35,size*.65,size*.088);
+  }
+  for(const t of RS.boulders)if(Math.abs(offset(t.s-p.s))<23&&Math.abs(t.z-p.z)<23)
+    nearby.add(t.s,t.z,t.h,t.top,t.r);
+  for(const t of RS.trunks){
+    if(Math.abs(offset(t.s-p.s))<21&&Math.abs(t.z-p.z)<21)nearby.add(t.s,t.z,t.h,t.top,t.r);
+  }
   for(const w of RS.residents.people){
     if(!w.onStreet||Math.abs(w.s-p.s)>21||Math.abs(w.z-p.z)>21)continue;
-    nearby.add(w.s,w.z,w.height,1.76*w.scale,.271*w.scale);
+    nearby.add(w.s,w.z,w.height,1.82*w.scale,.31*w.scale);
+  }
+  for(const b of RS.wood.near)nearby.add(b.s,b.z,b.h,.55*b.size,.263*b.size);
+  for(const b of RS.fauna.shoals.near)nearby.add(b.s,b.z,b.h-.083,.17,.125);
+  for(const [i,b] of RS.fauna.birds.entries()){
+    if(Math.abs(offset(b[0]-p.s))>b[2]+32||Math.abs(p.z-b[1])>b[2]+32)continue;
+    const [s,z,h,yaw,k,bank]=RS.fauna.birdAt(i,simTime);
+    if(Math.abs(h-p.h)>18||Math.abs(offset(s-p.s))>30||Math.abs(z-p.z)>30)continue;
+    const c=Math.cos(yaw)*k,v=Math.sin(yaw)*k;
+    for(const u of [-.88,0,.87,1.68])nearby.add(s+c*u,z+v*u,h-.32*k,k*.68,k*.41);
+    for(const sign of [-1,1])for(let j=1;j<=6;j++){
+      const x=sign*j*Math.cos(bank),y=h+k*(sign*j*Math.sin(bank)+.34*Math.sin(j/2));
+      const t=.38-.031*j*j;
+      nearby.add(s-v*x+c*t,z+c*x+v*t,y-.102*k,.28*k,(.86-j*.064)*k);
+    }
   }
   for(const herd of RS.fauna.herds.values())for(const b of herd.beasts){
     if(Math.abs(offset(b.s-p.s))>21||Math.abs(b.z-p.z)>21)continue;
@@ -160,7 +203,7 @@ function solidGround(s:number,z:number,h?:number){
   return Math.max(RS.groundAt(s,z),platform(s,z,h,true));
 }
 function collideHouses(s:number,z:number,r:number,h:number,bodyHeight=1.8):[number,number]{
-  for(const boat of RS.boats.fleet)if(Math.abs(s-boat.s)<3.4)[s,z]=clearHull(s,z,h,r,bodyHeight,boat);
+  for(const boat of RS.boats.all)if(Math.abs(offset(s-boat.s))<3.4)[s,z]=clearHull(s,z,h,r,bodyHeight,boat);
   [s,z]=RS.masonry.push(s,z,h,r,bodyHeight);
   for(const q of rooms(s,z))if(nearRoom(q,s,z)){
     const [x,d]=roomLocal(q,s,z),[nx,nd]=pushRoom(q,x,d,r,h-q.floor,bodyHeight);
@@ -187,14 +230,22 @@ function stepPlayer(dt:number){
  const st=player.st,ctl=controls;
  steer(dt);
  const oldH=st.h,oldMode=st.mode;
- player.update(dt,ctl.travel(orbit));
+ const input=ctl.travel(orbit);
+ if(footing){
+   if(input.jumpPressed||input.downPressed||Math.hypot(input.moveX,input.moveY)>.08)stand();
+   else{followBody(dt,oldH,oldMode);return;}
+ }
+ player.update(dt,input);
  for(const e of st.events){
    if(e==='open-wing')soundtrack?.cue('wing');
    if(e==='enter-water')soundtrack?.cue('water');
    if(e==='hard-landing'){caption('A heavy landing');soundtrack?.cue('land');}
  }
+  if(st.mode==='air'&&st.h>oldH&&RS.masonry.eyeGap(st.s,st.z,st.h+1.83,.024)<0){
+    st.h=oldH;st.vh=0;
+  }
   // A jump inside a room meets the underside; a glider above the roof is unaffected.
-  for (const q of rooms(st.s,st.z)) if (nearRoom(q,st.s,st.z) && oldH < q.floor+CEILING-1) {
+  for (const q of rooms(st.s,st.z)) if (!q.room!.stairs && nearRoom(q,st.s,st.z) && oldH < q.floor+CEILING-1) {
     const [x,z] = roomLocal(q,st.s,st.z);
     if (insideRoom(q,x,z) && st.h > q.floor+CEILING-1.9) {
       st.h = q.floor+CEILING-1.9; st.vh = Math.min(0,st.vh);
@@ -205,10 +256,20 @@ function stepPlayer(dt:number){
 }
 function followBody(dt:number,oldH:number,oldMode:Mode){
   const st=player.st;
-  hero.update(dt, st, simTime,currentDay(st.s));
+  const previous=hero.step();
+  const stroke=aboard&&!Array.isArray(aboard)?aboard.stroke:undefined;
+  const seated=!!(aboard||footing);
+  hero.update(dt,st,simTime,currentDay(st.s),seated,stroke);
+  if(st.mode==='ground'&&oldMode==='ground'&&!seated&&previous!==hero.step()&&st.speed>.4&&
+     Math.abs(st.h-RS.groundAt(st.s,st.z))<.09){
+    RS.traces.tread(st.s,st.z,Math.atan2(st.vz,st.vs),hero.step()%2?1:-1,simTime);
+  }
+  if(st.mode==='swim'&&st.submerged<.57&&(oldMode!=='swim'||st.speed>.42))
+    RS.traces.splash(st.s,st.z,simTime,oldMode==='swim'?.45:1.4);
+  if(aboard&&(Array.isArray(aboard)||Math.abs(aboard.speed)>.48))RS.traces.splash(st.s-3*Math.cos(st.yaw),st.z-3*Math.sin(st.yaw),simTime,.53);
   RS.residents.visitor=st;RS.fauna.visitor=st;
   const glass=!surveying()&&controls.down('mark');
-  const view=tracking.frame(dt,st,oldH,oldMode,orbit,glass?{...options,firstPerson:true}:options,hero.group.matrix.elements);
+  const view=tracking.frame(dt,st,oldH,oldMode,orbit,glass?{...options,firstPerson:true}:options,hero.group.matrix.elements,seated);
   Object.assign(cam,view.eye);
   hero.group.visible=view.visible;
   follow=view.transform;
@@ -275,6 +336,8 @@ function placePilot(view:Partial<View>){
  followBody(0,st.h,'flight');
 }
 function startSurvey(point?:Point){
+ stand();
+ if(aboard){if(!Array.isArray(aboard))aboard.speed=0;aboard=null;player.resetMotion();player.st.mode='air';}
  if(!surveying())save();
  const st=player.st;
  tracking.clearSamples();
@@ -294,7 +357,7 @@ function leaveSurvey(){
  st.mode=st.h<=floor+.04?'ground':'air';
  if(st.mode==='ground')st.h=floor;
  cameraMode='body';$('hud').hidden=false;$('toast').textContent='';
- controls.releaseHeld();mouse.reset();wasMarking=false;hudAcc=1;
+ controls.endFlight();mouse.reset();wasMarking=false;hudAcc=1;
  save();
 }
 function fly(dt:number){
@@ -318,7 +381,7 @@ function traceSight(){
      for(const q of rooms(s,z))if(nearRoom(q,s,z)&&h>=q.floor){
        const [u,v]=roomLocal(q,s,z);
        const roof=roomRoof(q,u,v,Infinity);
-       if(h<=roof&&h>=q.floor+CEILING-.12)height=0;
+       if(!q.room!.stairs&&h<=roof&&h>=q.floor+CEILING-.12)height=0;
        if(h<q.floor+CEILING&&blocksSight(q,u,v,h-q.floor))height=0;
      }
    }
@@ -345,22 +408,93 @@ function atCrossing(){
  const {s,z,h}=player.st;
  return !book.ink.includes('mill')&&Math.abs(h-crossing.h)<2.2&&Math.hypot(s-crossing.s,Math.abs(z)-(crossing.leaf+crossing.approach-6))<6;
 }
+function ride(dt:number){
+ if(!aboard)return;
+ const boat=aboard;
+ if(!Array.isArray(boat)){
+   const level=water(boat.s,boat.z);
+   const dipping=row(boat,dt,controls.movement(),(s,z,r)=>{
+     const h=water(s,z);
+     if(Math.abs(h-level)>.32||h-RS.groundAt(s,z)<.54||RS.masonry.eyeGap(s,z,h+.37,r)<0)return false;
+     for(const v of RS.boats.all){
+       if(v.route===boat||Math.abs(offset(s-v.s))>4)continue;
+       const [x,t]=clearHull(s,z,h-.1,r,1,v);
+       if(x!==s||z!==t)return false;
+     }
+     return true;
+   });
+   if(dipping){
+     soundtrack?.cue('oar');
+     const c=Math.cos(boat.yaw),u=Math.sin(boat.yaw);
+     for(const side of [-2.54,2.54])
+       RS.traces.splash(boat.s+1.25*c-side*u,boat.z+1.25*u+side*c,simTime,1);
+   }
+ }
+ const st=player.st,p=passenger(boat,simTime),oldH=st.h;
+ steer(dt);
+ const delta=p.yaw-st.yaw;
+ orbit.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta));
+ const stroke=Array.isArray(boat)?simTime*3.16+boat[5]*17:boat.stroke;
+ const bob=options.motion?.018*Math.sin(stroke*1.6)-.0216*Math.sin(stroke):0;
+ Object.assign(st,p,{h:water(p.s,p.z)+.427+bob});
+ followBody(dt,oldH,'ground');
+}
+function stepOff(jump:boolean){
+ if(!aboard)return;
+ const st=player.st,side=Math.sin(orbit.yaw-st.yaw)>=0?1:-1;
+ let exit=passenger(aboard,simTime,side);
+ const v=Array.isArray(aboard)?aboard[4]:aboard.speed;
+ const level=water(st.s,st.z);
+ // Prefer the landing on a normal dismount. A jump follows the eye.
+ const other=passenger(aboard,simTime,-side);
+ const deck=(p:Point)=>solidGround(p.s,p.z,level+1.27);
+ if(!jump&&deck(exit)<level&&deck(other)>level&&deck(other)<level+1.29)exit=other;
+ if(deck(exit)>level+1.36)exit=other;
+ if(!Array.isArray(aboard))aboard.speed=0;
+ aboard=null;player.resetMotion();
+ Object.assign(st,exit,{h:Math.max(level+.43,deck(exit)),mode:'air',vh:jump?3.2:0,
+   vs:v*Math.cos(exit.yaw),vz:v*Math.sin(exit.yaw)});
+}
 function action(){
  if(surveying()||controls.down('mark'))return null;
+ if(footing)return {label:'Stand up' as const};
+ if(aboard)return {label:'Leave skiff' as const};
  return atCrossing()?{label:'Lower bridge' as const}:withinReach(player.st,orbit,RS,rooms,book.unlit);
 }
 function interact(){
  const target=action();if(!target)return;
+ if(target.label==='Sit down'){
+   const {s,z,h}=player.st;
+   save();footing={s,z,h};player.resetMotion();
+   Object.assign(player.st,target.seat,{yaw:Math.PI/2});
+   orbit.yaw=Math.PI/2;orbit.pitch=-.068;
+   soundtrack?.cue('land');return;
+ }
+ if(target.label==='Stand up'){stand();return;}
  hero.gesture(target.label==='Greet');
- if(target.label==='Lower bridge'){
+ if(target.label==='Board skiff'||target.label==='Take oars'){
+   save();aboard=target.route;player.resetMotion();
+   orbit.yaw=player.st.yaw=passenger(aboard,simTime).yaw;
+   orbit.pitch=-.21;
+   soundtrack?.cue('land');caption('The boards creak underfoot');
+ }else if(target.label==='Leave skiff'){
+   stepOff(false);
+ }else if(target.label==='Lower bridge'){
    RS.masonry.release();book.ink.push('mill');save();
  }else if(target.label==='Greet'){
    RS.residents.greet(target.person);
+ }else if('window' in target){
+   target.window.open=!target.window.open;soundtrack?.cue('shutter');
+ }else if(target.label==='Tap stem'){
+   RS.tapCap(target.s,target.z);soundtrack?.cue('cap');caption('Hollow notes answer among the trees');
+ }else if(target.label==='Stroke coat'){
+   target.animal.calm=5.4;
+   sound.play({kind:'woolback',dist:2,pan:0,pitch:target.animal.size<.8?1.42:.91});
  }else if(target.label==='Pass shuttle'){
    target.loom.pass();soundtrack?.cue('shuttle');caption('Wood rattles against the loom');
  }else if(target.label==='Draw water'){
    target.well.draw();soundtrack?.cue('draw');caption('Rope creaks, then a splash');
- }else{
+ }else if('key' in target){
    const on=target.label==='Light lamp',keys=new Set(book.unlit);
    if(on)keys.delete(target.key);else keys.add(target.key);
    book.unlit=[...keys];RS.lamps.set(target.key,on);
@@ -381,7 +515,7 @@ function updateLocation(dt:number){
  display.crossing(name);
  $('perf').textContent=`${Math.round(fps)} fps`;
  if(!travelling)return;
- if(recordTravel(book,st,orbit,water(st.s,st.z),town))toast('Reached the mark');
+ if(!aboard&&!footing&&recordTravel(book,st,orbit,water(st.s,st.z),town))toast('Reached the mark');
  display.update(simTime,st,action()?.label,aim,aim?traceSight():null);
 }
 
@@ -391,7 +525,11 @@ function travel(dt:number){
  const marking=controls.down('mark'),tapped=controls.take('mark');
  if(!marking&&(wasMarking||tapped))sight();
  wasMarking=marking;
- stepPlayer(dt);
+ if(aboard){
+   const jump=controls.take('jump');
+   if(jump||controls.take('down'))stepOff(jump);
+ }
+ if(aboard)ride(dt);else stepPlayer(dt);
  saveAcc+=dt;
  if(saveAcc>5){saveAcc=0;save();}
 }
@@ -477,6 +615,17 @@ async function boot(){
  world=await loadWorld();const tLoad=performance.now();
  $('sub').textContent='Drawing the two shores…';
  RS=await createScene(cv,world);
+ // Restore only known craft on a still navigable surface. Ignore stale
+ // positions after a bake that has moved the shore or put up a pier.
+ for(const [i,b] of (book.boats??[]).entries()){
+   const craft=RS.boats.dinghies[i];
+   if(!craft||Math.abs(water(b.s,b.z)-b.h)>.36||b.h-RS.groundAt(b.s,b.z)<.5||
+     RS.masonry.eyeGap(b.s,b.z,b.h+.36,.94)<0){
+     if(book.passage?.index===i+RS.boats.fleet.length)delete book.passage;
+     continue;
+   }
+   Object.assign(craft.route,{s:b.s,z:b.z,yaw:b.yaw});
+ }
  const houses=[...RS.masonry.rooms,...RS.villages.flatMap(t=>t.houses)];
  rooms=roomIndex(houses);
  for(const key of book.unlit??[])RS.lamps.set(key,false);
@@ -487,7 +636,7 @@ async function boot(){
  player=createPlayer(physics,opening.s,opening.z);
  hero=createMaren(RS.scene,RS.uSunE,RS.surfaces.cloth);restore();hero.update(.02,player.st,0);
  menus=folio(book,controls,{
-   chart:fieldAtlas(world,book,RS.villages,houses,RS.masonry),
+   chart:fieldAtlas(world,book,RS.villages,houses,RS.masonry,RS.canopyAt,RS.boats.dinghies.map(v=>v.route)),
    pose:()=>({s:player.st.s,z:player.st.z,h:player.st.h,yaw:orbit.yaw}),
    flying:surveying,sun:()=>phi,save,restore:()=>restore(true),lock,signal,fly:startSurvey,leave:leaveSurvey,
  });
@@ -498,7 +647,7 @@ async function boot(){
  $('entries').hidden=false;$('sub').hidden=true;input();
   // debug hooks for tools/shots.mjs and tools/perf.mjs
   (window as any).__dbg = {
-    ready: true, book, controls, menus, save, sight, solidGround, collideHouses, stepPlayer, restore, action, interact, tLoad, world, RS, cam, surveying, placePilot, arm:tracking.arm, cameraLand:tracking.cameraLand, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
+    ready: true, sitting:()=>!!footing, aboard:()=>!!aboard, book, controls, menus, save, sight, traceSight, solidGround, collideHouses, stepPlayer, restore, action, interact, tLoad, world, RS, cam, surveying, placePilot, arm:tracking.arm, cameraLand:tracking.cameraLand, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
     /** s along the ring, z across, height above ground, yaw/pitch in degrees */
     setView(s: number, z: number, agl: number, yawDeg: number, pitchDeg: number) { cameraMode='fixed'; cam.s = wrap(s); cam.z = z; cam.h = ground(cam.s, z) + agl; cam.yaw = yawDeg * Math.PI / 180; cam.pitch = pitchDeg * Math.PI / 180; },
     setSky(p: number) { phi = p; override = null; }, skyFor, ground,

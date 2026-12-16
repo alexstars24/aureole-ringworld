@@ -1,3 +1,4 @@
+import { landmarks } from './habitats.ts';
 import survey from '../assets/atlas.json';
 import { CIRC } from './const.ts';
 import { gap, seats, type Point } from './country.ts';
@@ -5,10 +6,7 @@ import { regionAt } from './regions.ts';
 
 // Recognition at surveyed water, crest and headland: no quest, checklist or map unlock.
 const stations = [
-  { p:{s:14912,z:-850}, r:310, name:'The Winnows' },
-  { p:{s:7040,z:708}, r:288, name:'Thread Lake' },
-  { p:{s:11945,z:732}, r:303, name:'The Split' },
-  { p:{s:20020,z:712}, r:367, name:'Sawwater' },
+  ...landmarks,
   { p:survey.summit, r:110, name:'The White Nail' },
   { p:survey.range.mark, r:120, name:'The Red Selvage' },
   { p:survey.lake.mark, r:155, name:'Needlewater' },

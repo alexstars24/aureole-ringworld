@@ -3,6 +3,31 @@ import { homes } from '../src/ring/homes.ts';
 // Eye level and long views of the same country. Coordinates in metres on the
 // unrolled strip; angles in degrees, light in radians after local noon.
 const routes=[
+ ['alder-runs',4415,875,2.2,-24,-7,-0.48],
+ ['alder-high',4000,900,137,-14,-18,0.42],
+ ['wood-hollow',6645,-695,1.7,-11,3,-0.5],
+ ['wood-road',6460,-159,1.74,-13,1,0.59],
+ ['folds',9140,895,1.8,10,-4,-0.64],
+ ['folds-high',8520,770,83,8,-17,-0.69],
+ ['tarn',10130,-926,1.7,14,0,0.63],
+ ['tarn-high',9740,-982,268,11,-25,-0.67],
+ ['dune-road',14540,-265,1.74,-10,0,0.42],
+ ['erg',14400,826,1.71,24,4,-0.74],
+ ['spring-eye',14602,743,1.76,-6,-3,0.63],
+ ['oasis',14220,764,118,5,-23,-0.64],
+ ['cinder',17060,868,1.7,-8,-1,-0.47],
+ ['cinder-high',16790,771,328,3,-31,0.52],
+ ['karst',18265,695,1.75,-5,10,-0.38],
+ ['stone-maze',17800,811,198,-8,-18,0.5],
+ ['sink',17795,-863,12,33,-14,0.48],
+ ['sink-high',17500,-669,155,-11,-23,0.64],
+ ['delta',22134,752,1.71,24,0,0.71],
+ ['delta-high',22029,691,221,22,-27,0.73],
+ ['reed-beds',20322,-834,1.72,14,0,.49],
+ ['cuts-high',19915,-928,144,13,-18,.39],
+ ['timber-gate',7800,-430,1.71,90,4,-.49],
+ ['fold-yard',10512,-464,1.72,193,4,-.62],
+ ['timber-run',7686,-660,2.4,55,1,.41],
  ['chalk-level',1022,-436,1.7,195,1,.52],
  ['shore-shelf',882,-406,1.65,-23,3,.23],
  ['salt-walk',15165,-918,1.7,127,0,.51],
@@ -58,7 +83,7 @@ const routes=[
  ['quarry-isles',19414,802,260,-9,-16,-.28,true],
  ['mill-fields',3930,-547,163,7,-25,.39,true],
  ['cooking-fires',1462,-552,51,-33,-15,-.61,true],
- ['high-street',7502,-220,119,-148,-12,.41,true],
+ ['high-street',7802,-286,119,-148,-12,.41,true],
  ['evening-arch',1500,-412,9,0,81,2.95,true],
  ['star-field',1500,-540,7,96,46,3.06],
  ['chalk-treads',1220,490,119,17,-17,.72],
@@ -110,7 +135,7 @@ const routes=[
  ['wet-arcade',16494,33,148,193,14,.38,true],
  ['bridge-roofs',12607,-130,326,28,-12,-.33,true],
  ['mill-kilns',4549,-145,27,-104,8,.53,true],
- ['timber-street',7500,-198,96,-97,3,-.54,true],
+ ['timber-street',7800,-264,96,-97,3,-.54,true],
  ['sheep-houses',10485,-403,215,-91,-1,.44,true],
  ['stone-cutters',19458,-206,111,-77,-12,.67,true],
  ['boat-sheds',22525,-44,5,-68,5,-.71,true],
@@ -129,7 +154,7 @@ const routes=[
  ['harbour-night',1485,-536,4,-71,2,2.94],
  ['close-folio',1499,-594,28.6,-79,-5,-.25,true],
  ['long-lakes',19754,-518,203,39,-18,1.1],
- ['cedar-vale',7510,-280,116,15,-20,-.74],
+ ['cedar-vale',7810,-346,116,15,-20,-.74],
  ['approach',12612,-206,303,43,-6,-.86,true],
  ['bellhaven',1292,-374,124,-44,-23,.49,true],
 ];
@@ -139,3 +164,7 @@ for (const [i,t] of seats.entries()) {
      [`home-${i}`,q.s+.45,q.z+3.16,t.h+1.84,-94,-7,i%2?2.94:-.45,true]);
 }
 export const VANTAGES=routes.map(([name,s,z,h,y,p,delta,absolute])=>({name,code:`const d=__dbg;d.setSky(d.skyFor(${s},${delta}));d.setView(${s},${z},${h},${y},${p});${absolute?`d.setHeight(${h});`:''}`}));
+VANTAGES.push({name:'soaring',code:`const d=__dbg;
+ const [s,z,h,a]=d.RS.fauna.birdAt(32,0),look=a+2.54;
+ d.setSky(d.skyFor(s,-.46));d.setView(s-18*Math.cos(look),z-18*Math.sin(look),0,look*180/Math.PI,-11);
+ d.setHeight(h+3.5);`});

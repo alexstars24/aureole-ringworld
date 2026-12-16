@@ -29,9 +29,12 @@ for(const side of [-1,1]){
   }
   put(0,side*17,-39,11,12,side<0?8:5,'bell');
   for(let j=0;j<3;j++){
-    put(1,side*(30+17*j),-53,13,23,2+(j===1?2:0),'malt');
-    put(2,side*(22+21*j),-49,16,34,2+(j===0?1:0),'truss');
-    put(3,side*(25+18*j),-48,14,27,1,'byre');
+    put(1,side*(30+17*j),-51-j*5,13,23,2+(j===1?2:0),'malt');
+    // Narrow the throat at the end of the timber run; open out again
+    // between the flanking sheds, where a long beam can be turned.
+    put(2,side*[18,42,68][j],[-67,-52,-47][j],16,[42,29,33][j],j===0?3:2,'truss');
+    // Deep-set middle bays leave two sheltered pens on the hill side.
+    put(3,side*[24,43,64][j],[-47,-64,-44][j],14,[26,21,29][j],1,'byre');
     put(6,side*(29+20*j),67,16,27,2+j,'stone');
     put(7,side*(41+21*j),181,14,36,1,'slip');
   }

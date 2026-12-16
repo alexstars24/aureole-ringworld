@@ -56,6 +56,8 @@ The low lake opens into a broad reach. On one shore, old waterlines have cut lon
 
 The families moved from Linden settled in groups. A neighbour who had shared an oven in the old town was more useful than a clean break with the past. This is why some terrace names describe a spring, a slope or a vanished square rather than anything in the harbour. The people who caulk boats keep a second set of measures: a hull must fit the waters upriver, not just the water it is launched in.
 
+The little green boats at the low steps have no family mark. The weight of a load and the width of the steps set their common beam. A crew taking one away leaves it afloat on the same water, with both oars. A loaded barge or a boat under sail is never lent this way.
+
 Two lanes leave the harbour in the same direction. The cart road runs along the upper bench. Below it, walkers use the grain of the shore, crossing each cove at the narrowest bit of shingle. From the water, the unbroken pale stripe looks wide enough for a team. It is a succession of shelves at different heights. The two lowest bands date from before the last raising of the lake outlet.
 
 ### The Cornlands · Barleyford
@@ -63,6 +65,8 @@ Two lanes leave the harbour in the same direction. The cart road runs along the 
 The broad plain has low natural banks, two flights of river terraces and an old bend cut off from the main channel. The two tips of the bend point back to the river. The soft ground between them is left open when a drier strip has already been ploughed. Long holdings share a turning strip at the end of a group of furrows; they change direction together where the grade changes.
 
 The wheel turns beside a lifting crossing. The mill and the grain stores stand on opposite banks. High barges once required the whole opening; the smaller boats can pass under a lowered leaf. Mill rent is reckoned in days of turning. The obligation of a baker to supply bread does not stop with the wheel. A kitchen's account of a poor release is consequently quite different from the leaseholder's.
+
+Behind the former bend lies **Alder Water**. A line of dark trees there marks the ground wet enough to ruin a grain store. When the mill needs a new row of piles the cutters work from the water. The cut stumps throw up several slender stems, too small for piles but useful for binding a broken bank.
 
 The ditch on the landward side of the mill road gave up its earth to make the road. Cutting it deeper raised the road again but drowned the ends of several holdings. A strip that still touches the water owes the mill a day of bank work. A strip cut off by the new ditch owes none. At a bend in the levee the cut ends of three or four strips can be seen in a row.
 
@@ -72,11 +76,15 @@ The forest occupies long, rounded mounds. Moisture collects in the saddles and t
 
 The oldest work of the bridgewrights here is a planting plan. Beams of one span must mature together. Each cutting party sets aside timber for a crossing it will never see. A change in the court's preferred span could make three generations of planting unsuitable, which is why a forest mark appears beside the masons' marks on a new specification. The houses use short members and replaceable joints; the long straight grain goes down the road.
 
+Along **The Timber Run**, cutters leave a strip as wide as a turning beam, wider at the bends. The joining sheds stand at the last turn where a team can bring a log in end first. A beam that will not take that turn is squared in the woods. The forest hares favour the short green edges over the bare middle.
+
 At **Thread Lake**, a long drift of gravel barely clears the water. Stems caught along its crest point both ways: wind drives water over the bar from either side. The island trees were spared the ordinary cutting round. Carpenters wanted a stand of undisturbed wood against which to judge the growth of their planted hills.
 
 ### The High Downs · Highfold
 
 The White Nail rises on the road bank. Across the water the country opens into a tilted table of grass; long views return between folds. Snow collects in the lee of bare crests while the sunward pasture below dries to straw. Grazing keeps tree seedlings down on the open bank. The turf roofs on the sheltered side lie low in the wind.
+
+In **The Folds** an entire flock can vanish from sight in the trough immediately below a shepherd. The cold pools on the opposite ridge are **The Sisters**. Their shorelines are close in height, but one catches the first belt of light while the other remains under the snow bank. The herders name the pasture between them by the later thaw.
 
 Flocks are divided by the reach of a day's return to water. The common right is measured in nights under cover, not in acres. The old hospice continued to take in wet wool even after carts returned to the bridge. A coarse, smoke-dark length of cloth can be evidence of a hard winter: good fleece was then used for repairs rather than sold.
 
@@ -94,11 +102,17 @@ On the other descent, a line of limestone shelves breaks the ground behind the h
 
 A copy of a measure is made before the messenger leaves. The house keeps folded paper over the warm rooms, and the drying boards face the courts rather than the wet arcade. The records include ordinary meals, repairs and wages because those are the costs of keeping a measurement independent.
 
+At **Green Well** a seam of fresh water reaches the foot of a moving dune. Long roots hold the sand in a crescent around the pool. A salt carrier can take water there on the outward journey, but rinses a basket only after moving well away from the spring.
+
 Above the road, seepage from an old limestone bed ends in three pans called **The Winnows**. They have no river outlet. The shallow western floor dries first, leaving a pale skin that breaks under a heel. Two deeper pools hold brine. A narrow ochre back curves between them. Salt cutters cross there carrying light baskets in both hands. An old salt lease gives the cutters the crust but expressly leaves the clay to the potters. Digging through a pan could lose the next season’s water.
 
 ### The Long Lakes · Stonequay
 
 One bank bears the broken high edge called the Red Selvage. The other shelves slowly into long tongues of gravel. A load cut high above the lake can travel by gravity for most of the way to the water. Bringing an empty cradle back up the haulway is much cheaper than taking a dressed block over the pass.
+
+The dark rim of **Cinder Sound** is a bank of porous stone brought here as filter fill. A breach exposed the layers of coarse stone under the fine dressing. The old lake boatmen know the dark tongue in the water by touch: a pole catches on it long before it reaches the pale floor of the bay.
+
+On the far bank, buried water has eaten through the limestone under **The Swallows**. Old boundaries run straight to the lips of the hollows and resume on the other side. In **The Stone Lanes** the weaker rock is almost entirely gone. A narrow load can cross between the standing blocks; a long load must come out by the second cut.
 
 Stonequay sets aside its first sound blocks for the wet footings of the crossing. The smaller pieces become paving, coping and weights. A colour change across a kitchen floor can date a supply of offcuts more accurately than a family account. The old tall barges are drawn up here; the present trade goes in smaller loads.
 
@@ -107,6 +121,8 @@ The flooded workings called **Sawwater** still show how stone was taken. Thin un
 ### The Reed Isles · Reedwick
 
 The last descent spreads into branching runs. A low outer berm holds some channels apart even where only a few metres of grass separate them. A deep route by boat can be much longer than the distance between two landings. The sheds open toward the water; round houses on posts use a straight chord for the doorway and a conical roof to shed rain.
+
+A common bank separates the strips of **The Reed Shares**. Each family owes a length of that bank in good repair, even in a year of poor reed. Downstream a long tongue of gravel, **The Hook**, shelters the dividing channels. The ends shift enough that a prudent crew moors on the inside rather than shorten the homeward walk.
 
 Cutting rights follow a channel rather than a fixed parcel. A newly divided island belongs to the crews who can still reach it without dragging a laden boat through the roots. Last year's stems become roof bundles; living roots bind the next bank. Cutting too low can cost a family its landing.
 
@@ -128,7 +144,7 @@ Ringworld（环世界） is the game. The novel is *Ringworld*（环形世界）
 
 **Settlements.** Linden（椴树镇） is the partly submerged first settlement. The Kingdom of the Two Valleys（双谷王国） grew out of the reservoir compact. Its inhabited settlements in circuit order are Bellhaven（钟湾镇）, Barleyford（麦渡村）, Cedarholt（杉林村）, Highfold（高牧村）, Crownbridge（冠桥王城）, Seven Wells（七泉修院）, Stonequay（石埠镇） and Reedwick（苇汀村）. Water rises from the first to the fifth through buried pumps and flows back on the surface through both valleys. The roadside shelters are Tern Reach（燕鸥湾）, Two Stones（双石亭）, The Barley Mile（麦里亭）, Red Moss（红苔亭）, Ram’s Saddle（羊鞍岭）, The West Approach（西引道）, Water’s End（水尽亭）, Last Light（暮光亭）, The Weir（堰口亭）, The Deep Steps（深阶亭） and The Reed Watch（望苇亭）.
 
-**Landforms.** Thread Lake（丝湖）, The Split（双隘）, The Winnows（风筛盐池） and Sawwater（锯齿泽）. See [the circuit](#the-circuit) for local uses and their origins.
+**Landforms.** Alder Water（桤木泽）, The Timber Run（运木道）, Thread Lake（丝湖）, The Folds（叠丘）, The Sisters（双姊湖）, The Split（双隘）, Green Well（绿泉）, The Winnows（风筛盐池）, Cinder Sound（烬湾）, The Swallows（落水洼）, The Stone Lanes（石巷）, Sawwater（锯齿泽）, The Reed Shares（苇圩） and The Hook（钩岬）. See [the circuit](#the-circuit) for local uses and their origins.
 
 **Gazetteer.** The Two Valleys（双谷） is the country on both sides of the divide. The Red Selvage（赤缘山脉） is the broken escarpment above the lake. Woolbacks（绒背兽） graze the open banks. Bellcaps（钟伞菌） grow under the canopy and Lamp-reeds（灯芦） along the wet margins.
 

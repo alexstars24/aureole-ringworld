@@ -16,7 +16,14 @@ try {
     await p.evaluate(`(async()=>{${view.code}; await d.renderShot(1);})()`);
     const r=await p.evaluate(R=>{
       let terrain,water;
-      __dbgRS.scene.traverse(o=>{if(o.geometry?.isInstancedBufferGeometry && o.geometry.attributes.tile) { if(o.material.transparent) water=o.geometry; else terrain=o.geometry; }});
+      // The eye and the local shadow map each use a *subset*. Inspect
+      // all selected terrain tiles, not whichever subset was attached last.
+      __dbgRS.scene.traverse(o=>{
+        if(!o.geometry?.isInstancedBufferGeometry||!o.geometry.attributes.tile)return;
+        if(o.material.transparent)water=o.geometry;
+        else if(o.geometry.instanceCount===__dbgRS.tiles)terrain=o.geometry;
+      });
+      if(!terrain||!terrain.instanceCount||!water)throw new Error('Missing full terrain or water pass');
       const present=new Set(), keys=g=>g.attributes.tile;
       const key=(a,i)=>[a.getX(i),a.getY(i),a.getZ(i)].join('/');
       for(let i=0;i<water.instanceCount;i++) present.add(key(keys(water),i));

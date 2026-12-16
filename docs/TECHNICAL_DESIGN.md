@@ -6,8 +6,9 @@ A TypeScript application with Three.js WebGPU rendering, an offline terrain bake
 
 - **Change an action:** edit the row in `src/game/controls.ts`. It supplies the default key, controller button and label. `folio.ts` owns menu navigation.
 - **Change movement:** `src/game/player.ts` owns physics, substeps and travel events. Call `update` once per frame. `flight.ts` moves the same body under power; `follow.ts` resolves both camera views. Only one solver runs in a frame.
+- **Change water travel:** `src/ring/boatways.ts` owns hulls, courses, seats and rowing. `app.ts` supplies water, masonry, controls and the common follow step. The scene and the map read the same launch coordinates.
 - **Change a local action:** `src/game/reach.ts` checks aim and obstructions. `src/ring/rooms.ts` locates the lamp; `src/render/wells.ts` drives the crank, line and bucket.
-- **Change the country:** `tools/bake/landmarks.ts` shapes local drainage and route sections. Run `npm run bake`, `node tools/atlas-map.mjs`, then rebuild. [Reference studies](ART.md#banks-and-inhabited-streets) separate concept images from the disk views.
+- **Change the country:** `tools/bake/landmarks.ts` shapes local drainage and route sections. `src/ring/habitats.ts` aligns those routes with cover, maps and names. Run `npm run bake`, `node tools/atlas-map.mjs`, then rebuild. [Reference studies](ART.md#banks-and-inhabited-streets) separate concept images from the disk views.
 - **Change a neighbourhood:** `src/ring/errands.ts` plans paths once, `src/render/residents.ts` advances work and rest, `src/render/street-fronts.ts` builds porches and arcades. Keep the table and stopping points in the same coordinates.
 - **Change a map:** `src/game/atlas.ts` owns projection, picking and drawing. It reads the actual room list, lanes and masonry decks. `src/ring/atlas.ts` names locations for the map, field glass and travel captions. The mill span is defined in `src/ring/masonry.ts`.
 - **Change a save:** `src/game/shelf.ts` owns the edition 3 record, surface arrivals, safe positions, settings and migration. The parked story sheets in `journey.ts` and `palimpsest.ts` are outside the active game.
@@ -31,12 +32,13 @@ Keep lots clear of paths and gardens. Share doors, walls, supports and fittings 
 
 ## Saves
 
-`ringworld.two-shores.3` and `ringworld.settings.3` are separate local storage records. Keep the edition 3 journal fields intact even though story code is parked. Preserve lamp identifiers and bridge state. Save safe footing separately from a swim, fall or glide checkpoint. Powered flight leaves the recovery point alone. Only surface travel reaches a pin. Verify restart through page hide and reload with a temporary profile. Never overwrite the comparison build's data.
+`ringworld.two-shores.3` and `ringworld.settings.3` are separate local storage records. Keep the edition 3 journal fields intact even though story code is parked. Preserve lamp identifiers and bridge state. Save safe footing separately from a swim, fall or glide checkpoint. Powered flight leaves the recovery point alone. `boats` stores launch positions; `passage` identifies the current seat and view. Resume the route at the saved world duration. Reject dry positions after a rebake. Short-lived tracks, waves and animal reactions are not save data. Only surface travel reaches a pin. Verify restart through page hide and reload with a temporary profile. Never overwrite the comparison build's data.
 
 ## Rendering and performance
 
 Target 60 fps in ordinary travel and 95% of frames within 33.3 ms during a 20-minute forest and city run on the M4 Air. This is a target, not a measured guarantee. Compare matching views and interleave builds. Never benchmark while the owner may be playing.
 
+- Refresh the close shadow every frame. Test the light column through the ring, not the eye frustum. Keep the full terrain pass for the far map and for independent water checks.
 - Measure performance only in the real requestAnimationFrame loop. Three.js renders a scene pass at most once per animation frame, so calling render() many times in one task measures only post-processing; waiting for the GPU after every frame measures latency and low GPU clocks instead.
 - Three.js data textures are not sRGB-decoded; decode photographs in the shader.
 - Three.js WebGPU: shadow updates are per light (`light.shadow.autoUpdate/needsUpdate`); a shadow camera needs `updateProjectionMatrix()` after its bounds change; materials with a custom `positionNode` need `receivedShadowPositionNode`; inside a post pass the camera nodes refer to the pass's own camera.
@@ -66,6 +68,7 @@ Run `npm test` before committing. After gameplay changes rebuild the disk file. 
 ```sh
 node tools/filecheck.mjs captures/start  # start, walk, exit flight, glide, map and menu
 node tools/controls-check.mjs captures/controls  # bindings, zoom, drag, pin, flight, landing and restored view
+node tools/presence.mjs captures/presence # stairs both ways, shutters, rowing, passenger reload, tracks, grazing and woodland
 node tools/house-day.mjs captures/day    # shuttle, stops, errands away from the eye, rest, return
 node tools/door-sight.mjs captures/door  # actual triangles at the open thresholds
 node tools/close-pass.mjs captures/close # orbit by jambs, furniture, moving bodies

@@ -2,13 +2,15 @@
 // outside while the person is still in a doorway, so use the feet for this.
 import { seats, offset } from '../ring/country.ts';
 import { homes } from '../ring/homes.ts';
+import { rainShadow, saltPan } from '../ring/rain-shadow.ts';
+import { cinder, quarry } from '../ring/habitats.ts';
 import { roadAt } from '../ring/trails.ts';
 import { ss } from '../ring/noise.ts';
 import type { Body } from '../game/player.ts';
 
 import type { roomAt } from '../ring/rooms.ts';
 
-export type GroundProbe=(s:number,z:number,h:number)=>{interior?:ReturnType<typeof roomAt>;canopy:number; ground:number; paved:boolean};
+export type GroundProbe=(s:number,z:number,h:number)=>{interior?:ReturnType<typeof roomAt>;canopy:number; bank?:number; ground:number; paved:boolean};
 export function acoustics(st:Pick<Body,'s'|'z'|'h'|'mode'|'groundS'|'groundZ'>,area:number,probe?:GroundProbe){
   const {s,z,h}=st, t=seats[area], cottage=homes[area], land=probe?.(s,z,h),interior=land?.interior;
   const inHouse=(x:number,d:number)=>Math.abs(offset(s-x))<4.88&&Math.abs(z-d)<3.91&&h>t.h-.2&&h<t.h+3.4;
@@ -22,7 +24,9 @@ export function acoustics(st:Pick<Body,'s'|'z'|'h'|'mode'|'groundS'|'groundZ'>,a
   const canopy=land?.canopy??0, ground=land?.ground??h, height=Math.max(0,h-ground);
   const rock=land?.paved||road||steps||vault||gallery||Math.hypot(st.groundS,st.groundZ)>.53;
   const rug=interior?.rug??(room&&Math.abs(s-(domestic?cottage.s:t.s))<.65);
-  const surface=st.mode==='swim'?'water':rug?'wool':room||boards?'wood':rock?'stone':ground>420?'snow':canopy>.17?'needles':'grass';
+  const soft=(land?.bank??Infinity)<2.6?'mud':(land?.bank??Infinity)<6?'sand':cinder(s,z)>.4||quarry(s,z)>.45||saltPan(s,z)>.5?'grit':
+    rainShadow(s,z)>.56?'sand':canopy>.17?'needles':'grass';
+  const surface=st.mode==='swim'?'water':rug?'wool':room||boards?'wood':rock?'stone':ground>420?'snow':soft;
   return {domestic,hearth,room,vault,gallery,surface,canopy:canopy*(1-ss(8,63,height)),height} as const;
 }
 

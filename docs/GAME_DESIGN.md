@@ -19,6 +19,7 @@ The person owns position, momentum and senses. First person is the default, with
 |---|---|
 | Walk, run, climb | Vary pace continuously on a stick. Reach a clear landing over a low rail, grip a steep bank deliberately and let go immediately. |
 | Swim and dive | Cross the surface in either view. Hold depth with no rise or dive command. Pull out onto a reachable edge. |
+| Ride or row | A passenger can look about and leave mid-crossing. At the oars, steer the hull independently of the eye. A grounded bow should back out. A boat left behind becomes a reason to recognise that bank. |
 | Glide | Double-tap jump over a drop or use the wing control. Spend height, trade a dive for speed and keep momentum on folding. No powered ascent. |
 | Free flight | Steer the upright traveller. Look independently while coasting. Time continues. Leave at the current feet and heading; safe recovery is separate. |
 
@@ -29,6 +30,12 @@ The atlas connects the two directions around the ring to a street plan and its e
 ## Interface and access
 
 Keep the travel view quiet. Give an action the same name in settings, prompts and controller help. Allow keyboard reassignment, Xbox operation, sensitivity adjustment, reduced motion, independent music level and sound captions. Turning off hints should leave the world understandable.
+
+## Presence is a play criterion
+
+Judge a stretch without the display. Does it invite a detour? Does the next surface change how the traveller moves, sounds or leaves a trace? Does a living thing respond differently to haste and patience? Can an action change the route or the view, and is the result still there on turning back? Can the traveller leave partway through without a reset? A boat, for instance, should work all the way from steps to open water, over the side, back to shore and on a later visit.
+
+Observe a first outing and a return with no instructions. Record where the visitor chose to stop, doubled back, tried something that failed or ran out of reasons to explore. Counts of buildings and interactions cannot stand in for that observation.
 
 ## Review a change
 

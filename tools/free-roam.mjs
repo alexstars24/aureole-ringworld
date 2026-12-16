@@ -112,7 +112,7 @@ try{
  if(scan.bad.length)console.table(scan.bad.slice(0,14).map(o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,typeof v==='number'?+v.toFixed(2):v]))));
  console.table(scan.walks);console.log('Floor and wall conflicts:',scan.intrusions.length);
  assert.deepEqual(scan.intrusions,[]);assert(scan.walks.every(r=>r.ok));
- assert.equal(scan.towns,8);assert.equal(scan.count,493);
+ assert.equal(scan.towns,8);assert.equal(scan.count,516);
  assert.equal(scan.totals.watch,55);assert.equal(scan.totals.cistern,2);
  for(const [trade,n] of Object.entries({mill:1,keep:4,council:1,gallery:11,cloister:12}))assert.equal(scan.totals[trade],n,trade);assert.equal(scan.totals.hearth,16);
  console.log('Field rails crossed:',scan.vaulted,'of',scan.fences);assert(scan.fences>0);assert.equal(scan.vaulted,scan.fences);
@@ -179,11 +179,12 @@ try{
    }
    const tiles=await Promise.all(pictures.map(async(file,i)=>({input:await sharp(file).resize(450,275).png().toBuffer(),top:Math.floor(i/2)*275,left:i%2*450})));
    await sharp({create:{width:900,height:Math.ceil(pictures.length/2)*275,channels:3,background:'#201f1d'}}).composite(tiles).jpeg().toFile(`${out}/sheet.jpg`);
-   // Stage the end of a survey above the water just off the east pier. Leave
+   // Stage the end of a survey above the water just off the west pier.
+   // The east pier now has boarding steps here; presence.mjs walks off them. Leave
    // flight, surface, pull up, reload and mark the hill using real controls.
    await p.evaluate(()=>{
      const d=__dbg;d.setSky(d.skyFor(1513,-.65));
-     d.placePilot({s:1513.35,z:-376.53,h:6.2,yaw:-Math.PI/2,pitch:.05});
+     d.placePilot({s:1486.65,z:-376.53,h:6.2,yaw:-Math.PI/2,pitch:.05});
    });
    const mode=async m=>{try{await p.waitForFunction(m=>__dbg.player().st.mode===m,m,{timeout:4000});}
      catch(e){console.error('Expected',m,await p.evaluate(()=>({...__dbg.player().st})));throw e;}};
