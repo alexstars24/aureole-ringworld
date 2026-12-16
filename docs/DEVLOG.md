@@ -2,6 +2,13 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-16 · Where the strip closes · Astra
+
+- The ground already met geometrically. Texture axes and jitter corners did not agree at longitude zero, nor did the two path palettes. Use full turns for both axes of a rotated field. Blend the road material across all eight borders. Carry the gradient field through the end of the water strip, including wind drift. Break up the two crossing waves in the solar glint.
+- A second, physical grid occurred on the negative-z bank. Converting negative floating seeds to unsigned made unrelated plants take the same offsets, colours, orientations and heights. Give each cell a stable integer address. Only the displacement to the eye uses a local unrolled copy. Compare the same path from both directions.
+- On the disk build the 2-pixel contrast across the strand was 2.86 against a local 3.13 (formerly 42.41), the grass was 2.82 against 3.04 (formerly 7.19), the glint 0.40 against 0.45 (formerly 19.87). Wildflower residual repeat fell from 0.206 at 24 pixels to 0.042. At 104 m through the glass the lower sand band measured 0.017. Added these checks and the eight road edges to `tools/distance.mjs`. Use matched light, not a different time of day. The checks sample a small fraction of the circuit.
+- `npm run build`, `npm test` (157). Distance, look-flight, presence, water-entry and water-visibility passed. On four out-and-back flights across the join at z=-650, -418, 367 and 127 m, all 2,641 sampled animation frames had one covering land cut, the traveller's longitude and free flight. Wait for the first render after moving the pilot before sampling. Close-up driftseed heads still show the intersection of the two cards.
+
 ## 2026-12-16 · A faint second grid, paving in the sand and light on the joins · Astra
 
 - The lower part of a magnified view still repeated individual flecks. One shared jitter cell was larger than the small sand photograph. Keep a separate pitch for fine layers. At 1152 × 704, check the lower 872 × 286 as well as the centre, across, along and on both diagonals. Clip the high-pass residual at ±6 in that lower band so a few stones cannot mask the grid. At 104 m and 24° the strongest correlation on that band was 0.254 in the earlier desert, 0.104 after the first fix, 0.020 here. At 104 m and 60°: 0.196, 0.036, 0.039. The centre still has 2.17–2.54 grey levels of detail. The views share a site, not an unchanged height field across all three builds.

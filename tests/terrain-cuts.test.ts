@@ -5,7 +5,7 @@ import {Frustum, Vector3, PerspectiveCamera} from 'three/webgpu';
 import {CIRC, HW, R, DX, NX, NZ, stripToWorld} from '../src/ring/const.ts';
 import {parseWorld} from '../src/ring/field.ts';
 import {terrainCuts, cutReach, nearSpacing, GRID, MAX_TILES, tileBatch} from '../src/render/terrain-cuts.ts';
-import {meadowCells} from '../src/render/meadow-cells.ts';
+import {meadowCells,plantingGrid} from '../src/render/meadow-cells.ts';
 
 const world=parseWorld(inflateSync(readFileSync('src/assets/world.bin')));
 const select=terrainCuts(world);
@@ -47,6 +47,25 @@ it('refines relief and shores before flat country and returns to the identical c
   expect(at(14421,18).length).toBeGreaterThan(first.length);
   at(1,50);at(11125,48);
   expect(at(14421,66)).toEqual(first);
+});
+it('fits complete, distinct growing cells around the ring, even against the cold wall',()=>{
+  for(const pitch of [.30,.45,.55,.60]){
+    const {cols,step,zeroRow}=plantingGrid(pitch);
+    expect(step*cols).toBeCloseTo(CIRC,8);
+    const seed=(x:number,y:number)=>((zeroRow+y)*cols+(x+cols)%cols)*3;
+    const rows=Math.ceil((HW+44)/pitch);
+    expect(seed(0,-rows)).toBeGreaterThan(0);
+    expect(seed(cols-1,rows)+2).toBeLessThan(2**32);
+    const ids=new Set<number>();
+    for(let i=-70;i<70;i++){
+      for(let j=-rows;j< -rows+80;j++){
+        const key=seed(i,j);
+        if(key!==seed(i+cols,j))throw Error('Different seed after one turn');
+        ids.add(key);ids.add(key+1);ids.add(key+2);
+      }
+    }
+    expect(ids.size).toBe(140*80*3);
+  }
 });
 it('excludes only meadow cells wholly outside the sampled annulus after jitter',()=>{
   const step=.42,n=128,outer=24,inner=11;

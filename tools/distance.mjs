@@ -4,6 +4,8 @@ import {chromium} from 'playwright-core';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {stripToWorld as W, R, skyFor} from '../src/ring/const.ts';
+import {roadAt} from '../src/ring/trails.ts';
+import {REGION_LEN} from '../src/ring/regions.ts';
 import sharp from 'sharp';
 import assert from 'node:assert/strict';
 const out=process.argv[2]||'captures/distance';mkdirSync(out,{recursive:true});
@@ -40,6 +42,11 @@ function repetition(fine,width,height,angles){
   }
   return {dx,dy,peak:+best.toFixed(3)};
 }
+async function residual(png,left,top,width,height){
+  const img=sharp(png).extract({left,top,width,height}).greyscale();
+  const src=await img.clone().raw().toBuffer(),mean=await img.blur(2.2).raw().toBuffer();
+  return Float32Array.from(src,(v,i)=>v-mean[i]);
+}
 async function groundCheck(p){
   const s=15183,z=664;
   const samples=[];
@@ -53,21 +60,62 @@ async function groundCheck(p){
       return c.fov;
     },{s,z,height,fov});
     const png=await p.screenshot({path:out+'/grain-'+height+'-'+fov+'.png'});
-    const band=async(left,top,width,height)=>{
-      const img=sharp(png).extract({left,top,width,height}).greyscale();
-      const src=await img.clone().raw().toBuffer(),mean=await img.blur(2.2).raw().toBuffer();
-      return Float32Array.from(src,(v,i)=>v-mean[i]);
-    };
-    const fine=await band(384,240,384,224);
+    const fine=await residual(png,384,240,384,224);
     const {peak:repeat,dx:lag}=repetition(fine,384,224,[[1,0]]);
     const rms=Math.sqrt(fine.reduce((a,b)=>a+b*b,0)/fine.length);
-    const lower=await band(140,404,872,286);
+    const lower=await residual(png,140,404,872,286);
     const c=Math.SQRT1_2;
     const floor=repetition(lower.map(v=>Math.min(6,Math.max(-6,v))),872,286,[[1,0],[0,1],[c,c],[c,-c]]);
     const sample={height,lens,lag,repeat,rms:+rms.toFixed(3),floor};
     samples.push(sample);console.log('grain',sample);
   }
   return samples;
+}
+// Looking straight down, the join runs along row 352. At the specular
+// angle it crosses column 576. Compare to edges in the same material.
+function edgeContrast(raw,lo,hi,column){
+  const at=(i,j,k)=>raw[3*(column?i*1152+j:j*1152+i)+k];
+  const line=j=>{
+    let sum=0;
+    for(let i=lo;i<hi;i++)for(let k=0;k<3;k++)sum+=Math.abs(at(i,j+1,k)-at(i,j-1,k));
+    return sum/(3*(hi-lo));
+  };
+  const centre=column?576:352;
+  const scores=Array.from({length:100},(_,i)=>line(centre-50+i));
+  const join=(scores[49]+scores[50])/2;
+  const background=scores.sort((a,b)=>a-b)[50];
+  return {join:+join.toFixed(2),background:+background.toFixed(2)};
+}
+async function checkCircuit(p){
+  const capture=async(name,s,z,h,sun,yaw=0,pitch=-90,fov=62)=>{
+    await p.evaluate(async({s,z,h,sun,yaw,pitch,fov})=>{
+      const d=window.__dbg,c=d.RS.camera;
+      d.fixScale(1);d.setSky(d.skyFor(s,sun));d.setView(s,z,0,yaw,pitch);d.setHeight(h);
+      c.fov=fov;c.updateProjectionMatrix();d.hero().group.visible=false;
+      await d.renderShot(6,36);
+    },{s,z,h,sun,yaw,pitch,fov});
+    return p.screenshot({path:out+'/circuit-'+name+'.png'});
+  };
+  const rgb=png=>sharp(png).removeAlpha().raw().toBuffer();
+  const check=async(name,a,b,...view)=>{
+    const frame=await capture(name,...view);
+    const {join,background}=edgeContrast(await rgb(frame),a,b,name==='glint');
+    console.log('circuit',name,{join,background});
+    assert(join<Math.max(1,background*1.95),name+' material discontinuity');
+  };
+  await check('pasture',90,1040,0,639,165,.55);
+  await check('shore',138,219,0,389,35,.88);
+  await check('glint',20,684,0,105,4,0,90,-54,25);
+  const heights=[25,22,60,123,183,271,127,53];
+  for(const [i,h] of heights.entries()){
+    const s=i*REGION_LEN;
+    await check('path-'+i,540,612,s,roadAt(s),h,.61);
+  }
+  const buds=await capture('flowers',85,-960,27,.61);
+  const band=await residual(buds,140,130,872,286);
+  const grid=repetition(band.map(v=>Math.min(6,Math.max(-6,v))),872,286,[[1,0],[0,1]]);
+  console.log('flowers',grid);
+  assert(grid.peak<.13,'Ground cover has settled into a grid');
 }
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist']});
 const p=await browser.newPage({viewport:{width:1152,height:704}}),errors=[],stats=[];
@@ -117,5 +165,6 @@ try{
     writeFileSync(out+'/grain.json',JSON.stringify(grain,null,2));
     assert(grain.every(q=>q.repeat<.11&&q.floor.peak<.08&&q.rms>.5),'Repeating or missing sand texture');
   }
+  if(names.includes('plain'))await checkCircuit(p);
   writeFileSync(out+'/survey.json',JSON.stringify(stats,null,2));assert(stats.length);assert.deepEqual(errors,[]);
 }finally{await browser.close()}
