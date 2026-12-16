@@ -22,7 +22,9 @@ function material(C: Ctx) {
   const greeting=pj.y.greaterThan(1.5),carry=pose.z.greaterThan(.5),scale=pj.w;
   // A seated-height bench stroke uses both arms; a smith strikes with one.
   const bench=pj.y.lessThan(-2.5),work=pj.y.lessThan(0),mv=select(greeting,float(0),max(float(0),pj.y));
-  const wave=select(greeting,sin(pj.y.sub(2).mul(Math.PI)),float(0));
+  const speaking=pj.y.greaterThan(3.5);
+  const wave=select(greeting.and(speaking.not()),sin(pj.y.sub(2).mul(Math.PI)),float(0));
+  const accent=select(speaking,pj.y.sub(4),float(0));
   // gait: each leg swings from the hip and bends at the knee while it swings forward; arms
   // swing against the legs with a soft elbow
   const lp = pj.x.add(select(limb.equal(2).or(limb.equal(4)), float(Math.PI), float(0)));
@@ -33,7 +35,7 @@ function material(C: Ctx) {
   const kneeA=recovery.mul(recovery).mul(.76).mul(mv);
   const hipA=sweep.mul(mv).sub(kneeA.mul(.57));
   const striking=limb.equal(4);
-  const hello=select(striking.and(carry.not()),wave,float(0));
+  const hello=select(striking.and(carry.not()),wave.add(accent.mul(.316)),float(0));
   const stroke=pj.y.add(4);
   const reach=select(striking,stroke,stroke.mul(-.53));
   const shA = select(carry,float(-.42),select(bench,reach.mul(.31).sub(.546),select(work,select(striking,pj.y.add(.73),float(-.71)),sin(lp.add(Math.PI)).mul(0.37).mul(mv).add(sin(lp.mul(.58)).mul(.035))))).sub(hello.mul(1.37));
@@ -137,6 +139,8 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
         let moving=w.moving;
         if(Math.abs(w.s-camS)>375)continue;
         if(w.wave>0&&w.wave<1.48)moving=2+w.wave/1.48;
+        const speech=w.saying?Math.min(1,w.inflection*5,w.saying*6)*(.71-.29*Math.cos(w.inflection*16)):0;
+        if(w.saying&&moving>=0&&moving<.19)moving=4+speech;
         let dw = Math.abs(w.s - camS); dw = Math.min(dw, CIRC - dw);
         const distance=Math.hypot(dw,w.z-camZ);if(distance>375)continue;
         const artisan=w.house&&w.house.room!.fit!.trade==='cottage'?craftAt(w.house):null;
@@ -151,7 +155,8 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
         data[o+8]=w.look;data[o+9]=w.sleep;data[o+10]=w.cargo;
         data[o+11]=w.wave&&w.cargo?.16*Math.sin(w.wave*3.41)**2:
           moving<-2.5?.084+Math.sin(w.phase*1.73)*.04:
-          w.task==='visit'||w.task==='answer'?.078*(1+Math.sin(w.phase)):0;
+          w.saying?.066*speech:
+          w.task==='visit'||w.task==='answer'?.036*(1+Math.sin(w.phase)):0;
       }
       const bags=meshes[9].data;
       for(const rack of walkers.counters){

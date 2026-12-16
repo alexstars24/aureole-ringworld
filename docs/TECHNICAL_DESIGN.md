@@ -11,7 +11,7 @@ A TypeScript application with Three.js WebGPU rendering, an offline terrain bake
 - **Change a local action:** `src/game/reach.ts` checks aim and obstructions. `src/ring/rooms.ts` locates the lamp; `src/render/wells.ts` drives the crank, line and bucket.
 - **Change the country:** `tools/bake/landmarks.ts` shapes local drainage and route sections. `src/ring/habitats.ts` aligns those routes with cover, maps and names. Run `npm run bake`, `node tools/atlas-map.mjs`, then rebuild. [Reference studies](ART.md#banks-and-inhabited-streets) separate concept images from the disk views.
 - **Change a second surface:** `src/ring/formations.ts` locates the openings and pressure cycles; `tools/bake/basins.ts` cuts the beds. `src/ring/strata.ts` supplies the same signed, clipped triangles to masonry collision and `src/render/overhangs.ts`. `src/render/vault-light.ts` shades covered points, not the entire view. `src/ring/talus.ts` lays out individual blocks with shared contact volumes. `src/render/fracture.ts` produces nested faces and their parent positions for moving between rock resolutions. `src/ring/dunes.ts` defines the sand and sandstone used by the bake and the surface renderer. Keep navigation, water, planting and map in agreement across the lip. `src/ring/wind.ts` holds the periodic gust shared by the visual and audible wind.
-- **Change a neighbourhood:** `src/ring/errands.ts` plans paths once, `src/ring/households.ts` fits homes and shifts, `src/ring/townsfolk.ts` advances work and rest, `src/render/residents.ts` draws the near cast, `src/render/street-fronts.ts` builds porches and arcades. Keep the table and stopping points in the same coordinates.
+- **Change a neighbourhood:** `src/ring/errands.ts` plans paths once, `src/ring/households.ts` fits homes and shifts, `src/ring/townsfolk.ts` advances work and rest, `src/ring/conversation.ts` owns local topics and speech turns, `src/audio/voices.ts` synthesises calls, `src/render/residents.ts` draws the near cast, `src/render/street-fronts.ts` builds porches and arcades. Keep the table and stopping points in the same coordinates.
 - **Change a map:** `src/game/atlas.ts` owns projection, picking and drawing. It reads the actual room list, lanes and masonry decks. `src/ring/atlas.ts` names locations for the map, field glass and travel captions. The mill span is defined in `src/ring/masonry.ts`.
 - **Change a save:** `src/game/shelf.ts` owns the edition 3 record, surface arrivals, safe positions, settings and migration. The parked story sheets in `journey.ts` and `palimpsest.ts` are outside the active game.
 - `src/ui/` contains settings, bindings, transient feedback and the stylesheet. The release embeds the stylesheet from `index.html` alongside the application.
@@ -74,6 +74,7 @@ node tools/land-cover.mjs                 # area estimate and threshold sensitiv
 node tools/bridle.mjs captures/riding      # approach, saddle, ascent, saves, reins and flight
 node tools/wonders.mjs captures/wonders   # six returns, underground swim, collision and chime
 node tools/presence.mjs captures/presence # stairs both ways, shutters, rowing, passenger reload, tracks, grazing and woodland
+node tools/conversations.mjs captures/talk # visit, single speaker, choices, departure, pad and flight
 node tools/house-day.mjs captures/day    # shuttle, stops, errands away from the eye, rest, return
 node tools/door-sight.mjs captures/door  # actual triangles at the open thresholds
 node tools/close-pass.mjs captures/close # orbit by jambs, furniture, moving bodies
@@ -87,7 +88,7 @@ node tools/free-roam.mjs captures/roam   # centred and glancing entries, markets
 node tools/water-entry.mjs captures/water # flight, lake entry, depth hold and resurfacing in both views
 node tools/pad-trip.mjs captures/pad     # idle spare controller, disconnect and mid-glide reload
 node tools/score-check.mjs               # three airs in eight regions
-node tools/listen.mjs captures/audio     # nine stereo scenes and Across the Water
+node tools/listen.mjs captures/audio     # stereo scenes, wall attenuation, mute, Across the Water
 node tools/water-visibility.mjs Ringworld.html
 node tools/reel.mjs captures/reel --preview  # omit --preview to render 576 numbered frames
 node tools/shots.mjs survey captures/world build=Ringworld.html meshes=check

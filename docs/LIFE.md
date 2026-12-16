@@ -10,6 +10,8 @@ A return visit should find a familiar person at a plausible point in their day. 
 
 **Contact.** A greeting interrupts a walk briefly. A person using a shared crank needs the same space as the visitor. Moving bodies should have weight without throwing the view sideways. Match a visible stroke, the tool it moves and its sound.
 
+**Speech.** At an answered visit, let the two people exchange a call and a response before the parcel changes hands. Only an actual meeting has a voice. On greeting, let the intended listener finish the current utterance. A second approach through the same opening can turn into a short conversation with that one person while everyone else goes on with their day. Questions depend on work, cargo and local practice. When the visitor leaves, the interrupted walk continues. No conversation survives a save.
+
 **Exchange.** Each of the 216 townspeople, including the smiths, buyers, porters, mill workers and 22 keepers of shops on the span, has a distinct address and bed. A neighbour can call from the porch. Only someone at home and free to answer can come outside to receive them. A worker carries water back from the well. Stall ledges take two parcels each. Buyers can collect what someone else has left. These are movements of goods, not prices or a simulated economy.
 
 The street clock keeps running out of view. A compatible save carries the journey along each walk, task progress, station use and the stock left at a stall. A changed street plan starts new routines without erasing the traveller's journey.

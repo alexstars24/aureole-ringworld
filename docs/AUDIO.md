@@ -20,6 +20,10 @@ Three original eight-bar airs use bowed strings, harp and reed. The harbour give
 | Under limestone | Let footsteps, drips and pitched crystal strikes share a longer tail. Do not follow a silent roof with outdoor wind at full level. |
 | At work | Give striking, snuffing, drawing water, the shuttle and moving bridge different attacks and durations. Keep a distant mallet in phase with its visible source. |
 
+## At the doorstep
+
+A call, answer or greeting is a short voiced gesture, not a reading of the written line. A person's register stays recognisable while the vowels and stress change. Hide ambient speech text. Shift the sound across the listener as the view turns, reduce it through a wall and keep it at its real height. The shuttle and well sound only when their moving part actually starts. Boot strokes, parcels, the potter's turn, paper and weights carry less far than voices.
+
 ## Listening check
 
 The body locates the ear; looking around changes direction without moving the listener out of a room. Offer captions independently from hints. Compare music muted, environment alone and the full mix, including menu entry and return. Check stereo placement and intelligibility on laptop speakers. Offline levels catch clipping and excess bass; they cannot judge whether a tune wears out its welcome.

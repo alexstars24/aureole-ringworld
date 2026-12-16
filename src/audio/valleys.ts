@@ -6,6 +6,9 @@ import { valley, gap, offset } from '../ring/country.ts';
 import { workday,market } from '../ring/workday.ts';
 import { seats } from '../ring/country.ts';
 import { acoustics, resonances, type GroundProbe } from './landscape.ts';
+import { voices as streetVoices } from './voices.ts';
+import type { StreetNoise } from '../ring/conversation.ts';
+import type { Walker } from '../ring/townsfolk.ts';
 import type { Body } from '../game/player.ts';
 const tune=[ [69,2,72,1,74,3],[76,1,77,2,76,1,72,2],[74,2,69,2,67,2],[65,3,64,1,62,2],
  [62,1,65,1,69,1,72,2,74,1],[79,3,77,1,76,2],[72,1,74,2,69,1,67,2],[65,2,64,1,62,3] ];
@@ -84,6 +87,38 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    const a=offset(s-at.s),b=z-at.z;
    return (b*Math.cos(yaw)-a*Math.sin(yaw))/(Math.hypot(a,b)||1);
  };
+ const speak=streetVoices(c,bed,buffer);
+ function street(at:Listener,yaw:number,w:Pick<Walker,'s'|'z'|'height'|'seed'|'phase'|'pace'|'scale'>,kind:StreetNoise,wall:boolean){
+   const d=Math.hypot(gap(w,at),w.height-at.h),radius=kind==='step'?7:kind==='draw'?18:15;
+   if(d>=radius)return;
+   const pan=.84*orient(w.s,w.z,yaw,at);
+   const a=(wall?.138:1)*Math.min(1,(radius-d)*.28)/(1+(d/(kind==='step'?2.7:4.84))**2);
+   const hit=(hz:number,gain:number,duration:number,q:number,delay=0)=>tick(hz,gain*a,duration,q,delay,pan);
+   switch(kind){
+     case 'step':
+       hit(215/w.scale,.084*w.pace,.091,1.1);
+       hit(1364+Math.cos(w.phase)*168,.039*w.pace,.108,.63,.024);break;
+     case 'turn':
+       hit(682,.122,.48,3);hit(1620,.063,.45,1.75,.15);break;
+     case 'bind':
+       hit(3181,.083,.24,.72);hit(1913,.092,.16,1,.21);break;
+     case 'measure':
+       hit(614,.15,.092,2);hit(418,.094,.12,1.5,.26);break;
+     case 'load':
+       hit(221,.26,.183,1);hit(942,.096,.216,.7,.03);break;
+     case 'shuttle':case 'draw':mechanism(kind,hit);break;
+     default:speak(kind,w.seed,Math.floor(w.phase),a*.52,pan,wall);
+   }
+ }
+ function mechanism(kind:'shuttle'|'draw',hit:(hz:number,gain:number,duration:number,q:number,delay?:number)=>void){
+   if(kind==='shuttle'){
+     hit(738,.164,.086,1.8,.048);hit(1640,.092,.38,.38,.103);
+     hit(535,.211,.073,.84,.51);hit(296,.188,.13,1.5,.638);
+   }else{
+     for(const t of [0,.19,.38,.57,1.15,1.39,1.63,1.87,2.11])hit(352+59*Math.sin(5*t),.13,.18,4,t);
+     hit(780,.29,.43,.46,.74);hit(374,.23,.37,.72,.91);hit(244,.19,.21,1.2,2.89);
+   }
+ }
  let answering:boolean|'water'=false,phrase=0;
  function play(area:number,answer:boolean|'water'=false){begin=area;answering=answer;bar=0;beat=c.currentTime+.18;}
  let footing:ReturnType<typeof acoustics>['surface']='grass';
@@ -108,14 +143,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    }
    if(tag==='strike'){tick(3130,.17,.064,1.21);tick(1130,.15,.36,.5,.061);}
    if(tag==='snuff'){tick(1320,.14,.21,.42);tick(410,.15,.083,1.4,.078);}
-   if(tag==='shuttle'){
-     tick(738,.164,.086,1.8,.048);tick(1640,.092,.38,.38,.103);
-     tick(535,.211,.073,.84,.51);tick(296,.188,.13,1.5,.638);
-   }
-   if(tag==='draw'){
-     for(const t of [0,.19,.38,.57,1.15,1.39,1.63,1.87,2.11])tick(352+59*Math.sin(5*t),.13,.18,4,t);
-     tick(780,.29,.43,.46,.74);tick(374,.23,.37,.72,.91);tick(244,.19,.21,1.2,2.89);
-   }
+   if(tag==='shuttle'||tag==='draw')mechanism(tag,tick);
    if(tag==='wing'){tick(680,.46,.66);tick(2260,.19,.34,.88,.1);}
    if(tag==='water')tick(1136,.65,.84,.55);
    if(tag==='turn')tick(2860,.108,.16);
@@ -202,7 +230,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    bed.gain.setTargetAtTime(paused?.25:1,c.currentTime,.089);
    score.gain.setTargetAtTime(music*1.64,c.currentTime,.13);
  }
- return {play,cue,barAt,mix,hoof,update(st:Listener,yaw:number,area:number,day:number,muted:boolean,volume:number,music:number,caption?:(s:string)=>void,clock=c.currentTime,working=day>.46){
+ return {play,cue,barAt,mix,hoof,street,update(st:Listener,yaw:number,area:number,day:number,muted:boolean,volume:number,music:number,caption?:(s:string)=>void,clock=c.currentTime,working=day>.46){
    const now=c.currentTime,elapsed=Math.min(.25,now-lastSound);
    if(elapsed<.064)return;lastSound=now;
    mix(muted,volume,music);

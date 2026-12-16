@@ -24,6 +24,10 @@ The person owns position, momentum and senses. First person is the default, with
 | Glide | Double-tap jump over a drop or use the wing control. Spend height, trade a dive for speed and keep momentum on folding. No powered ascent. |
 | Free flight | Steer the upright traveller. Look independently while coasting. Time continues. Leave at the current feet and heading; safe recovery is separate. |
 
+## Conversation
+
+Let neighbours exchange a word without subtitles or signs overhead. A greeting is enough on a passing walk. A second deliberate action opens a private exchange with that person. Keep their work and the district in the answers. No required dialogue, camera cut or control lock.
+
 ## Finding a way
 
 The atlas connects the two directions around the ring to a street plan and its entrances. A pin identifies a surface location. Passing overhead does not count as arrival. The map cannot distinguish stacked storeys: use the street itself to show changes of level.

@@ -16,7 +16,7 @@ try{
     const scenes=[['port',0,1500,-432,4.1,'ground'],['fire',0,home.s-1.5,home.z,27.18,'ground'],
       ['forest',2,7740,-307,140,'ground'],['gallery',5,16361,-30,150,'ground'],
       ['lake',4,13503,-333,254.8,'swim'],['under',4,13503,-333,252,'swim'],['dry-chamber',1,2874,-805.6,13.5,'ground'],['river',1,2944,-776.6,8.75,'swim'],
-      ['sand',4,14330,1062,299,'ground'],['music',5,16361,-30,150,'ground'],['muted',0,1500,-432,4.1,'ground']];
+      ['sand',4,14330,1062,299,'ground'],['porch',0,1500,-580,27,'ground'],['closed',0,1500,-580,27,'ground'],['music',5,16361,-30,150,'ground'],['muted',0,1500,-432,4.1,'ground']];
     const tracks=[];
     for(const [name,area,s,z,h,mode] of scenes){
       let seed=6241;Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
@@ -32,6 +32,15 @@ try{
         for(let bar=0;bar<8;bar++)time=game.barAt(time,bar,area,'water');
       }else{
         const adjust=t=>{
+          if(name==='porch'||name==='closed'||name==='muted'){
+            game.mix(false,name==='muted'?0:.82,0);
+            const say={12:'call',26:'reply',44:'aside',52:'load',61:'hello',73:'say',89:'shuttle'}[Math.round(t*10)];
+            if(say){
+              const left=say==='call'||say==='aside'||say==='say';
+              game.street(pose,0,{s:s+1.23,z:z+(left?-1.4:1.4),height:h,seed:left?.21:.87,phase:t,pace:0,scale:1},say,name==='closed');
+            }
+            if(name!=='muted')return;
+          }
           pose.speed=t<3.3&&mode==='ground'?3.55:0;
           game.update(pose,-1.47+t*.19,area,.92,false,name==='muted'?0:.82,0,undefined,t,true);
         };
@@ -69,6 +78,8 @@ try{
   }
   const named=Object.fromEntries(raw.map(s=>[s.name,s]));
   wav(raw.slice(0,6),'Field-sound'); wav([named.music],'Across-the-water');
+  wav([named.porch],'At-the-door');
+  assert(named.porch.dB>named.closed.dB+12&&named.porch.diff>.25);
   wav([named['dry-chamber'],named.river,named.sand],'Limestone-and-sand');
   for(const q of raw.slice(0,-1))assert(q.peak<.9&&q.dB> -68&&q.low<.6,JSON.stringify([q.name,q.peak,q.dB,q.low]));
   assert(named.gallery.dB>named.forest.dB);

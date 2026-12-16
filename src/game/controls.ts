@@ -13,7 +13,7 @@ export const layout = {
   down: { key:'KeyC', pad:1, label:'Dive / descend / brake' },
   sprint: { key:'ShiftLeft', pad:7, label:'Sprint / fast stroke' },
   walk: { key:'AltLeft', pad:6, label:'Walk / slow' },
-  use: { key:'KeyE', pad:2, label:'Interact / greet' },
+  use: { key:'KeyE', pad:2, label:'Interact / speak' },
   mark: { key:'KeyQ', pad:5, label:'Look closer / mark' },
   atlas: { key:'KeyM', pad:8, label:'Field atlas' },
   guide: { key:'KeyG', pad:10, label:'Toggle bearings' },

@@ -2,6 +2,12 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-16 · Two voices at one door · Astra
+
+- A visitor and an available neighbour take alternating turns only within reach of one another. The home clock owns those turns even out of earshot. The traveller can greet one speaker without joining a group or starting a quest. Thirty-two local questions accompany work, parcel and bridge-dependent remarks. The private exchange is neither a menu nor a saved task. End it on departure, lost sight, flight, reset or a real pause. Names stay off the street. Corrected a line which implied a person was out even while they stood at the door.
+- Use the same opening for sight and sound, including the curved wall at Reedwick. Short original pitched syllables with breath and three moving resonances distinguish calls, greetings and answers. Not a voice-over. A wall reduces the voice. Work sounds include the actual start of a shuttle pass or draw. Contact positions for brief sounds are sampled at the onset, not re-panned over their tails.
+- Built and ran the disk game. `conversations` staged two actual visits in Bellhaven and Cedarholt, heard the right pair with no text, greeted one interlocutor, checked that only this person waited, asked about the local boats, walked away and checked a return to the route. Also tried LB, X, B and flight via standard gamepad injection. `living-world` passed. Earlier in this pass `house-day` and `free-roam` passed. The offline porch mix peaked at 0.154 and measured -38.77 dB versus -56.28 through the wall; mute zero. `npm test`: 146 tests. No physical pad, group dialogue or recorded speech.
+
 ## 2026-12-16 · Cut limestone, sand and the underground river · Astra
 
 - Used four original Sunburst studies for reference only. Prompts, decisions and contact sheet in [Art](ART.md#cut-rock-moving-sand-and-the-uphill-street). The earlier mouth had vertical black stripes, an exposed cylindrical wall and piles of plates. Attenuate light under real cover without flipping it on a hard boundary. Split the cut along the seams. Fracture the blocks across three resolutions from the same parent face. Put the foot of the scree against the actual slope. Keep tall rocks in masonry and the smaller cuts in the renderer.

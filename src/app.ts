@@ -18,7 +18,7 @@ import { soundscape } from './audio/valleys.ts';
 import { createPlayer,P,type Mode,type World,type Player } from './game/player.ts';
 import { createMaren } from './render/maren.ts';
 import { settings,resume,store,opening,checkpoint,recordTravel,restorePosition } from './game/shelf.ts';
-import { withinReach } from './game/reach.ts';
+import { withinReach, facing, acrossWall } from './game/reach.ts';
 import { Controls } from './game/controls.ts';
 import { advanceFlight,aerialView } from './game/flight.ts';
 import { MouseLook,type View } from './game/camera.ts';
@@ -75,6 +75,7 @@ function save(){
  if(!store(book,options)&&!warned){warned=true;toast('Local saves unavailable in this window');}
 }
 function restore(recover=false){
+ stopTalk();
  if(mounted)mounted.turn=mounted.speed=0;
  aboard=null;footing=null;mounted=null;
  orbit.pitch=options.firstPerson?-.055:-.155;
@@ -368,6 +369,7 @@ function placePilot(view:Partial<View>){
  followBody(0,st.h,'flight');
 }
 function startSurvey(point?:Point){
+ stopTalk();
  stand();
  if(mounted)dismount(true);
  if(aboard){if(!Array.isArray(aboard))aboard.speed=aboard.pull=aboard.turn=0;aboard=null;player.resetMotion();player.st.mode='air';}
@@ -523,8 +525,13 @@ function stepOff(jump:boolean){
  Object.assign(st,exit,{h:Math.max(level+.43,deck(exit)),mode:'air',vh:jump?3.2:0,
    vs:v*Math.cos(exit.yaw),vz:v*Math.sin(exit.yaw)});
 }
+function stopTalk(){
+ const talk=RS.residents.talk;
+ if(!talk.greeted)return;
+ talk.end();display.conversation(null);hudAcc=1;
+}
 function action(){
- if(surveying()||controls.down('mark'))return null;
+ if(surveying()||controls.down('mark')||RS.residents.talk.active)return null;
  if(mounted)return {label:'Dismount' as const};
  if(footing)return {label:'Stand up' as const};
  if(aboard)return {label:'Leave skiff' as const};
@@ -548,6 +555,9 @@ function interact(){
    soundtrack?.cue('land');return;
  }
  if(target.label==='Stand up'){stand();return;}
+ if(target.label==='Talk'){
+   RS.residents.talk.talk(target.person,RS.masonry.bridge);hudAcc=1;return;
+ }
  hero.gesture(target.label==='Greet');
  if(target.label==='Board skiff'||target.label==='Take oars'){
    save();aboard=target.route;player.resetMotion();
@@ -559,7 +569,7 @@ function interact(){
  }else if(target.label==='Lower bridge'){
    RS.masonry.release();book.ink.push('mill');save();
  }else if(target.label==='Greet'){
-   RS.residents.greet(target.person);
+   RS.residents.talk.greet(target.person);
  }else if('window' in target){
    target.window.open=!target.window.open;soundtrack?.cue('shutter');
  }else if('crystal' in target){
@@ -588,7 +598,11 @@ function interact(){
 function updateLocation(dt:number){
  const st=player.st,aim=controls.down('mark');
  const travelling=cameraMode==='body';
- if(travelling)display.meters(st,aim);
+ if(travelling){
+   const talk=RS.residents.talk;
+   if(talk.active&&(aim||!facing(st,orbit,talk.active.person,RS,rooms)))stopTalk();
+   display.meters(st,aim);display.conversation(talk.active);
+ }
  const here=st;
  display.direction(here,cam.yaw,book.pin);
  hudAcc+=dt;
@@ -604,7 +618,14 @@ function updateLocation(dt:number){
 
 function travel(dt:number){
  if(controls.take('guide')){options.guided=!options.guided;hudAcc=1;save();}
- if(controls.take('use'))interact();
+ const talk=RS.residents.talk;
+ if(talk.active){
+   const leave=controls.take('down')||controls.down('mark')||controls.tap.has('jump');
+   if(leave||!facing(player.st,orbit,talk.active.person,RS,rooms))stopTalk();
+   else if(controls.take('use'))talk.ask(0);
+   else if(controls.take('grab')&&talk.active.topics.length>1)talk.ask(1);
+   if(!talk.active)hudAcc=1;
+ }else if(controls.take('use'))interact();
  const marking=controls.down('mark'),tapped=controls.take('mark');
  if(!marking&&(wasMarking||tapped))sight();
  wasMarking=marking;
@@ -629,7 +650,7 @@ function frame(now:number){
    sound.volume((paused?.16:1)*volume);
  }
  if(paused){
-   mouse.reset();wasMarking=false;menus.padFrame(edges,dt);c.tap.clear();
+   stopTalk();mouse.reset();wasMarking=false;menus.padFrame(edges,dt);c.tap.clear();
    if(!menus.active&&!playing()){
      // Live establishing shot looks through the river arches, not at a static backdrop.
      simTime+=dt;cameraMode='fixed';hero.group.visible=false;
@@ -654,6 +675,11 @@ function frame(now:number){
  render(dt);
  updateLocation(dt);animalVoices(dt);
  const ear=player.st;
+ for(const {w,kind} of RS.residents.talk.onsets){
+   if(Math.abs(w.height-ear.h)>18)continue;
+   const wall=acrossWall(rooms(ear.s,ear.z),ear.s,ear.z,ear.h+P.eye,w.s,w.z,w.height+1.42*w.scale);
+   soundtrack?.street(ear,cam.yaw,w,kind,wall);
+ }
  soundtrack?.update(ear,cam.yaw,regionAt(ear.s).index,currentDay(ear.s),false,options.volume,options.music,caption,simTime,RS.residents.working);
  jsAcc+=performance.now()-before;
 }

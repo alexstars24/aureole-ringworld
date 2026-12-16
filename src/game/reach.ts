@@ -1,8 +1,9 @@
 // Resolve one physical action from the traveller's eye. Recompute on use,
 // not from the last HUD update. A third-person camera cannot reach around a
 // wall and the doorway still works when the arm retracts.
-import { lampKey,roomLamp,roomLocal,insideRoom,hitBox,nearRoom,type roomIndex } from '../ring/rooms.ts';
-import { localToStrip } from '../ring/villages.ts';
+import { lampKey,roomLamp,roomLocal,insideRoom,hitBox,nearRoom,type roomIndex,CEILING } from '../ring/rooms.ts';
+import { localToStrip,type House } from '../ring/villages.ts';
+import type { Walker } from '../ring/townsfolk.ts';
 import type { RingScene } from '../render/scene.ts';
 import type { Voyage } from '../ring/boatways.ts';
 import { vault } from '../ring/formations.ts';
@@ -20,7 +21,41 @@ type Target =
   | {label:'Tap stem';s:number;z:number}
   | {label:'Stroke coat';animal:{calm:number;size:number}}
   | {label:'Open shutters'|'Close shutters';window:RingScene['windows'][number]}
-  | {label:'Greet';person:RingScene['residents']['people'][number]};
+  | {label:'Greet'|'Talk';person:Walker};
+
+// A doorway is an opening for both voices and hands. In the round houses
+// test each intersection with the arc, not just whether one end is inside.
+export function acrossWall(houses:House[],s:number,z:number,eye:number,x:number,t:number,h:number){
+  for(const q of houses){
+    if(Math.max(eye,h)<q.floor||Math.min(eye,h)>q.floor+CEILING&&!q.room!.stairs)continue;
+    if(Math.abs(q.s-s)>Math.abs(x-s)+q.w+q.d||Math.abs(q.z-z)>Math.abs(t-z)+q.d+q.w)continue;
+    const [u,v]=roomLocal(q,s,z),[l,r]=roomLocal(q,x,t);
+    if(q.round){
+      const a=l-u,b=r-v,f=a*a+b*b,k=u*a+v*b;
+      const e=k*k-f*(u*u+v*v-q.w*q.w*.25);
+      if(f>0&&e>=0)for(const d of [(-k-Math.sqrt(e))/f,(-k+Math.sqrt(e))/f]){
+        if(d>=0&&d<=1&&(v+b*d<0||Math.abs(u+a*d)>q.room!.fit!.door))return true;
+      }
+    }
+    const start=[u,eye-q.floor,v],end=[l,h-q.floor,r];
+    for(const box of q.room!.walls)if(hitBox(box,start,end,.012)<1)return true;
+  }
+  return false;
+}
+
+function blocked(scene:RingScene,s:number,z:number,eye:number,a:number,b:number,c:number,d:number,trim=0){
+  for(let i=.08;i<d-trim;i+=.09){
+    const f=i/d;
+    if(scene.masonry.eyeGap(s+a*f,z+b*f,eye+c*f,.025)<0)return true;
+  }
+  return false;
+}
+export function facing(st:Body,look:{pitch:number;yaw:number},w:Walker,scene:RingScene,rooms:ReturnType<typeof roomIndex>){
+  const a=w.s-st.s,b=w.z-st.z,eye=st.h+P.eye,h=w.height+1.42*w.scale,c=h-eye,d=Math.hypot(a,b,c);
+  if(st.mode!=='ground'||w.sleep||w.task==='rest'||d>4.2||Math.abs(st.h-w.height)>1.64)return false;
+  const dot=(a*Math.cos(look.yaw)+b*Math.sin(look.yaw))*Math.cos(look.pitch)+c*Math.sin(look.pitch);
+  return dot>.34*d&&!acrossWall(rooms(st.s,st.z),st.s,st.z,eye,w.s,w.z,h)&&!blocked(scene,st.s,st.z,eye,a,b,c,d);
+}
 
 export function withinReach(st:Body,look:{pitch:number;yaw:number},scene:RingScene,
   rooms:ReturnType<typeof roomIndex>,unlit:string[]=[]):Target|null{
@@ -42,22 +77,12 @@ export function withinReach(st:Body,look:{pitch:number;yaw:number},scene:RingSce
   function consider(target:Target,x:number,t:number,h:number,range:number){
     const a=x-s,b=t-z,c=h-eye,d=Math.hypot(a,b,c);
     if(d>range||d<.09)return;
-    const aim=(a*dx+b*dz+c*dy)/d,score=d+4*(1-aim);
+    const aim=(a*dx+b*dz+c*dy)/d,score=d+4*(1-aim)-(target.label==='Talk'?.64:0);
     if(aim<.78||score>=best)return;
-    for(const q of local){
-      const [u,v]=roomLocal(q,s,z),[l,r]=roomLocal(q,x,t);
-      if(q.round&&insideRoom(q,u,v)!==insideRoom(q,l,r))return;
-      for(const box of q.room!.walls){
-        if(hitBox(box,[u,eye-q.floor,v],[l,h-q.floor,r],.012)<1)return;
-      }
-    }
+    if(acrossWall(local,s,z,eye,x,t,h))return;
     // The masonry registry includes the whole well cylinder. Test up to
     // the coping, not through that cylinder to the centre of its bucket.
-    const end=target.label==='Draw water'?d-1.15:d;
-    for(let i=.08;i<end;i+=.09){
-      const f=i/d;
-      if(scene.masonry.eyeGap(s+a*f,z+b*f,eye+c*f,.025)<0)return;
-    }
+    if(blocked(scene,s,z,eye,a,b,c,d,target.label==='Draw water'?1.15:0))return;
     best=score;result=target;
   }
   for(const q of local){
@@ -106,8 +131,8 @@ export function withinReach(st:Body,look:{pitch:number;yaw:number},scene:RingSce
   for(const well of scene.wells)if(!well.busy&&Math.abs(s-well.s)<3)
     consider({label:'Draw water',well},well.s,well.z,well.h+1.42,2.85);
   for(const person of scene.residents.people){
-    if(person.task==='rest'||person.wave>0||Math.abs(s-person.s)>3.6)continue;
-    consider({label:'Greet',person},person.s,person.z,person.height+1.42*person.scale,3.6);
+    if(person.task==='rest'||person.sleep||Math.abs(s-person.s)>3.6||Math.abs(st.h-person.height)>1.64)continue;
+    consider({label:scene.residents.talk.greeted===person?'Talk':'Greet',person},person.s,person.z,person.height+1.42*person.scale,3.6);
   }
   return result;
 }

@@ -1767,9 +1767,15 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       boards.update(sCam,camW.z,dt,localNight);
       residents.update(dt,sCam,night,camW.z,masonry.bridge,time,localNight);
       for(const worker of residents.people){
-        if(worker.draw){vill.wells[worker.v.index].draw();worker.draw=false;}
-        if(worker.task==='weave'&&worker.house&&!worker.wave&&worker.pause>.67&&worker.pace<.05&&Math.sin(worker.phase*2.74)>.58)
-          vill.looms.get(worker.house)?.pass();
+        if(worker.draw){
+          const well=vill.wells[worker.v.index];
+          if(!well.busy){well.draw();residents.talk.sound(worker,'draw');}
+          worker.draw=false;
+        }
+        if(worker.task==='weave'&&worker!==residents.talk.active?.person&&!worker.wave&&worker.pause>.82&&worker.pace<.05&&Math.sin(worker.phase*2.74)>.58){
+          const loom=vill.looms.get(worker.house);
+          if(loom&&!loom.busy){loom.pass();residents.talk.sound(worker,'shuttle');}
+        }
       }
       wood.update(sCam,camW.z,time,fauna.visitor,trees.trunks);
       fauna.update(dt,sCam,camW.z);lastT=time;

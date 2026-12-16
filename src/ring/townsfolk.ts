@@ -5,11 +5,13 @@ import { workday,browsingAngle } from './workday.ts';
 import { localToStrip,type House,type Village } from './villages.ts';
 import { craftAt,roomFloor,roomLocal,pushRoom,type Craft } from './rooms.ts';
 import { crossing,type Masonry } from './masonry.ts';
+import { StreetTalk, givenName } from './conversation.ts';
 import { mulberry } from './noise.ts';
 
 export type TownClock={layout:number;people:number[][];stock:number[]};
 type Task='travel'|'sort'|Destination|Craft;
 export interface Walker{
+  name:string; saying:number; inflection:number;
   house:House; v:Village; homeLife:Household; post:Post;
   trip:Trip; path:Trip['path']; cum:number[]; t:number; b:number; dir:number;
   task:Task; rounds:number; pause:number; pace:number; speed:number; moving:number;
@@ -107,7 +109,7 @@ function handover(w:Walker){
 function create(v:Village,home:Household,i:number,counters:Counter[]):Walker{
   const {post,house,porch}=home,r=mulberry(4242+v.index*397+i*61),seed=r();
   const robe=+((['marsh','lake','forest'].includes(v.site.kind)?.6:.35)>r());
-  const w:Walker={house,v,post,homeLife:home,trip:porch,path:porch.path,cum:porch.cum,t:0,b:0,dir:1,
+  const w:Walker={name:givenName(v.index,i),saying:0,inflection:0,house,v,post,homeLife:home,trip:porch,path:porch.path,cum:porch.cum,t:0,b:0,dir:1,
     task:'travel',rounds:0,pause:0,pace:0,speed:.97+.48*r(),moving:0,
     occupied:false,crossed:false,draw:false,cargo:0,handed:false,
     s:house.s,z:house.z,height:house.floor,f:house.heading,look:0,ds:0,dz:0,
@@ -145,7 +147,7 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
     counters.push(...plan.counters);
     return households(v,masonry.rooms,plan).map((home,i)=>create(v,home,i,plan.counters));
   });
-  const people=towns.flat();
+  const people=towns.flat(),talk=new StreetTalk();
   // Store progress on surveyed routes, never arbitrary saved locations.
   // A changed street layout discards only the town clock, not the journey.
   let layout=1;
@@ -159,7 +161,7 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
     const door=guest.trip.station!,host=residents.get(door);
     // A neighbour comes to the door only if actually at their bench.
     // If the house is empty, take the parcel home.
-    if(!host||dark||host.t!==0||!host.pause||host.wave||host.task==='rest'||host.trip===host.homeLife.run){
+    if(!host||dark||host.t!==0||!host.pause||host.wave||talk.active?.person===host||host.task==='rest'||host.trip===host.homeLife.run){
       guest.pause=2.8+guest.seed*2;
       return;
     }
@@ -182,7 +184,7 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
   }
 
   return {
-    people,counters,footHeight,count:people.length,working:false,
+    people,talk,counters,footHeight,count:people.length,working:false,
     remember():TownClock{
       return {layout,stock:counters.map(c=>c.station.stock),people:people.map((w,i)=>[
         routes[i].indexOf(w.trip),w.t,w.dir,w.pause,w.rounds,w.homeLife.index,w.cargo,+w.occupied,+w.handed,
@@ -204,27 +206,24 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
           booked.add(trip.station);
         }
       }
-      people.forEach(release);
+      talk.end();people.forEach(release);
       for(const [i,w] of people.entries()){
         const [id,t,dir,pause,rounds,index,cargo,busy,handed,sleep,phase,f,ds,dz,pace]=save.people[i],trip=routes[i][id];
         const h=w.homeLife;
         w.trip=trip;w.path=trip.path;w.cum=trip.cum;w.b=trip.cum.at(-1)!;
         h.index=index;w.occupied=!!busy;if(busy)trip.station!.occupied=true;
         w.task=!pause?'travel':!t&&trip!==h.run&&trip!==h.crossing?trade(w):trip.stop;
-        Object.assign(w,{t,dir,pause,rounds,cargo,handed:!!handed,crossed:trip===h.crossing,sleep,phase,f,ds,dz,pace,wave:0,draw:w.task==='water'});
+        Object.assign(w,{t,dir,pause,rounds,cargo,handed:!!handed,crossed:trip===h.crossing,sleep,phase,f,ds,dz,pace,wave:0,saying:0,inflection:0,draw:w.task==='water'&&pause>2.5});
         const [s,z]=position(w);w.s=s+ds;w.z=z+dz;w.height=footHeight(w);
       }
       counters.forEach((q,i)=>{q.station.stock=save.stock[i];});
       return true;
     },
     visitor:null as null|{s:number;z:number;h:number},
-    greet(w:Walker){
-      if(w.task==='rest'||w.wave>0)return;
-      w.wave=1.84;
-    },
     step(dt:number,camS:number,night:number,camZ=0,open=false,time=0,localNight?:number[]){
       dt=Math.max(0,Math.min(dt,.1));this.working=false;
       const v=this.visitor,work=workday(time);
+      talk.step(dt,v);
       for(const w of people){
         const dark=(localNight?.[w.v.index]??night)>.51+.134*w.seed;
         const {run,crossing}=w.homeLife;
@@ -232,19 +231,25 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
           const t=w.t;startShift(w,true);w.t=t;
         }
         if(w.occupied&&w.dir<0&&w.b-w.t>1.48)release(w);
-        if(w.wave>0)w.wave=Math.max(0,w.wave-dt);
+        w.saying=Math.max(0,w.saying-dt);
+        if(w.saying)w.inflection+=dt;
+        const held=w.wave>0||talk.active?.person===w;
+        if(held)w.wave=Math.max(0,w.wave-dt);
         else{
           w.pause=Math.max(0,w.pause-dt);
           if(w.task==='rest'&&dark)w.pause=2+w.seed*8;
           if(w.task==='forge'&&dark)w.pause=Math.min(w.pause,.35);
+          if(w.task==='visit')talk.exchange(w,residents.get(w.trip.station!),dt);
           if(!w.handed&&w.pause>0&&w.pause<2.17){
+            const load=w.cargo;
             if(w.task==='visit'){
               const host=residents.get(w.trip.station!);
-              if(host?.task==='answer'&&Math.hypot(host.s-w.s,host.z-w.z)<1.8){
+              if(host?.task==='answer'&&!host.wave&&talk.active?.person!==host&&Math.hypot(host.s-w.s,host.z-w.z)<1.8){
                 host.cargo=w.cargo;w.cargo=0;w.trip.station!.take++;
               }
             }
             handover(w);
+            if(load!==w.cargo&&w.task!=='water')talk.sound(w,'load');
           }
           if(dark&&w.dir>0&&w.task==='travel'&&w.trip.stop!=='rest'&&w.t>2.8){
             // Turn back before committing to the length of another street.
@@ -252,7 +257,7 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
           }
         }
         w.sleep=Math.max(0,Math.min(1,w.sleep+dt*(w.task==='rest'&&w.pause>1?.72:-1.1)));
-        if(w.pause<=0&&!w.wave&&w.task!=='travel'){
+        if(w.pause<=0&&!held&&w.task!=='travel'){
           if(!w.t&&w.trip!==run&&w.trip!==crossing)leaveHome(w,dark);
           else{w.task='travel';w.draw=false;}
         }
@@ -277,16 +282,16 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
             break;
           }
         }
-        if(!w.wave){
+        if(!held){
           if(side&&!inside&&w.post!=='span'&&w.post!=='miller'&&!street(px+sz*side,pz-cx*side,.3))side*=.26;
           const dx=sz*side-w.ds,dy=-cx*side-w.dz;
           const drift=Math.min(1,dt*1.19/Math.max(.001,Math.hypot(dx,dy)));
           w.ds+=dx*drift;w.dz+=dy*drift;
         }
         const remaining=w.dir>0?w.b-w.t:w.t;
-        const pace=w.pause||wait||w.wave?0:Math.sqrt(Math.min(1,remaining/.49));
+        const pace=w.pause||wait||held?0:Math.sqrt(Math.min(1,remaining/.49));
         w.pace+=(pace-w.pace)*(1-Math.exp(-dt*(pace<w.pace?17:8)));
-        if(!w.pause&&!w.wave){
+        if(!w.pause&&!held){
           w.t=Math.max(0,Math.min(w.b,w.t+w.dir*w.speed*dt*w.pace));
           if((w.dir>0?w.b-w.t:w.t)<.005){
             w.t=w.dir>0?w.b:0;arrive(w,dark,open);
@@ -294,23 +299,27 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
             if(w.task==='answer')w.pause=7.4;
           }
         }
+        const before=w.phase;
         w.phase+=dt*(w.pace>.05?w.speed*w.pace*Math.PI*2/(1.3*w.scale):2.2);
+        if(!held&&w.pace>.52&&Math.floor(before/Math.PI)!==Math.floor(w.phase/Math.PI))talk.sound(w,'step');
         w.moving=w.pace;
         const [s,z,a]=position(w),q=w.house;
         const bench=w.pause>.38&&!w.t&&w.trip!==run&&w.trip!==crossing;
-        const target=w.wave&&v?Math.atan2(v.z-w.z,v.s-w.s):w.task==='browse'?browsingAngle(w.dir,w.pause,w.phase):
+        const target=held&&v?Math.atan2(v.z-w.z,v.s-w.s):w.task==='browse'?browsingAngle(w.dir,w.pause,w.phase):
           bench?a+Math.PI:w.pause>.38?w.trip.face:a+(w.dir<0?Math.PI:0);
         const df=Math.atan2(Math.sin(target-w.f),Math.cos(target-w.f));
         w.f+=df*(1-Math.exp(-dt*6));
-        const glance=close&&!w.wave&&!w.sleep?Math.atan2(v.z-z,v.s-s)-w.f:0;
+        const glance=close&&!held&&!w.sleep&&w.task!=='visit'&&w.task!=='answer'?Math.atan2(v.z-z,v.s-s)-w.f:0;
         w.look+=((glance?clamp(Math.atan2(Math.sin(glance),Math.cos(glance)),.72):
           Math.sin(w.phase*.247+w.seed*22)*.088)-w.look)*(1-Math.exp(-dt*5));
-        if(w.task==='forge'&&!w.wave){
+        if(w.task==='forge'&&!held){
           this.working||=Math.abs(camS-w.s)<600;
           w.look*=work.rest;w.moving=-1.112-.82*work.raise;
-        }else if(w.pace<.12&&!w.wave&&(bench||w.draw||['water','market','tally','mill','quay','browse'].includes(w.task))){
+        }else if(w.pace<.12&&!held&&(bench||w.draw||['water','market','tally','mill','quay','browse'].includes(w.task))){
           const rate=w.task==='water'?1.31:w.task==='weave'?2.74:w.task==='measure'?1.18:w.task==='turn'?.69:1.78;
           w.moving=-4+Math.sin(w.phase*rate)*(.56+.34*Math.cos(w.phase*.67));
+          if((w.task==='measure'||w.task==='bind'||w.task==='turn')&&
+            Math.floor(before*rate/6.283)!==Math.floor(w.phase*rate/6.283))talk.sound(w,w.task);
         }
         w.s=s+w.ds;w.z=z+w.dz;
         if(inside||close||Math.abs(w.ds)+Math.abs(w.dz)>.01){

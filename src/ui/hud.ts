@@ -1,5 +1,6 @@
 import type { Controls, Action } from '../game/controls.ts';
 import type { Body } from '../game/player.ts';
+import type { StreetTalk } from '../ring/conversation.ts';
 import type { Pin } from '../game/shelf.ts';
 import { gap, offset, type Point } from '../ring/country.ts';
 
@@ -81,10 +82,29 @@ export function createHud(input:Controls){
     if(!stamina.hidden)stamina.style.transform=`scaleX(${st.stamina/100})`;
     if(!input.opts.captions&&$('subtitle').textContent)$('subtitle').textContent='';
   }
+  const exchange=$('exchange');
+  let spoken='',device=false;
+  function conversation(chat:StreetTalk['active']){
+    if(!chat){if(!exchange.hidden)exchange.hidden=true;return;}
+    if(!exchange.hidden&&chat.line===spoken&&device===input.pad)return;
+    exchange.hidden=false;device=input.pad;
+    $('speaker').textContent=chat.person.name;
+    $('reply').textContent=spoken=chat.line;
+    const choices=$('questions');
+    choices.replaceChildren();
+    const offer=(action:Action,text:string)=>{
+      const span=document.createElement('span'),key=document.createElement('kbd');
+      key.textContent=input.name(action);span.append(key,text);choices.append(span);
+    };
+    if(chat.topics[0])offer('use',chat.topics[0][0]);
+    if(chat.topics[1])offer('grab',chat.topics[1][0]);
+    offer(chat.topics.length?'down':'use','Farewell');
+  }
   function reset(){
+    conversation(null);
     sight.hidden=stamina.hidden=true;
     bearing.replaceChildren();bearing.removeAttribute('aria-label');
     $('subtitle').textContent='';prompt('');toast('');crossing('');
   }
-  return {toast,caption,crossing,direction,update,meters,reset};
+  return {toast,caption,crossing,direction,update,meters,reset,conversation};
 }

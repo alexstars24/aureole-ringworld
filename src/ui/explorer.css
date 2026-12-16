@@ -46,6 +46,22 @@ button.selected::before { content: '◇'; position: absolute; left: -1.14em; col
 #notices, #toast, #place, #bearing { filter: drop-shadow(0 1px 4px #07141988) }
 #notices, #toast, #bearing, #sight { position: absolute; left: 50%; transform: translateX(-50%); text-align: center }
 #notices { bottom: 13vh; display: grid; justify-items: center; width: 93vw; gap: 8px }
+#exchange {
+  position: absolute; inset: auto 0 0; padding: 2.3em 3vw max(1.2em,5vh);
+  text-align: center; background: linear-gradient(transparent, #071417c9 40%, #071417ee);
+}
+#exchange > :first-child {
+  margin: auto; max-width: 36em; font-size: clamp(18px,1.64vw,26px);
+  line-height: 1.36; text-wrap: balance;
+}
+#speaker { color: var(--brass); font-style: italic; margin-right: .7em }
+#questions { margin-top: .92em; display: flex; gap: .32em 2em; justify-content: center; flex-wrap: wrap }
+#questions span { color: var(--paper); text-wrap: balance }
+#hud:has(#exchange:not([hidden])) :is(#notices,#place) { display: none }
+@media (max-height: 480px) {
+  #exchange { padding: 1.3em .8em .6em }
+  #questions { margin-top: .4em; gap: .22em 1em }
+}
 #bearing { top: 4.5vh }
 #bearing i { display: block; margin: 0 auto 4px; width: 13px; height: 16px; background: var(--linen); clip-path: polygon(50% 0,100% 96%,50% 70%,0 96%) }
 #bearing:has(span:empty) i { height: 13px; clip-path: none; background: none; border: 2px solid; border-radius: 50% }
