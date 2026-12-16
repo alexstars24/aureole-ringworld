@@ -340,7 +340,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // sensitive to the metre-scale swells of gentle country too (in hills both saturate)
     return { ridge: smoothstep(0.0, 1.0, tS.div(1.6).add(tL.div(9))), hollow: smoothstep(0.0, 1.0, tS.div(-1.3).sub(tL.div(7))) };
   };
-  const meadowTint = (s: any, z: any, arid: any, cold: any, wet: any, pk?: any, land?: { gz: any; h: any; slope: any }) => {
+  const meadowTint = (s: any, z: any, arid: any, cold: any, wet: any, pk?: any, land?: { gz: any; h: any; slope: any; water?: any }) => {
     const q = vec2(s, z);
     const m1 = texture(noiseTex, ringUV(q,1700).add(0.31)).level(float(0)).r, m2 = texture(noiseTex, ringUV(q,3900).add(0.77)).level(float(0)).g;
     const m3 = texture(noiseTex, ringUV(q,800).add(0.53)).level(float(0)).b;
@@ -350,7 +350,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const sunward = land ? land.gz.mul(-3.0).clamp(-1, 1).mul(smoothstep(0.04, 0.25, land.slope)) : float(0);
     const alpine = land ? smoothstep(170.0, 320.0, land.h) : float(0);
     // ground water: lush within tens of metres of a lake or river, drier the further from any
-    const wd = texture(sTex, stripUV(s, z)).level(float(0)).r;
+    const wd = land?.water ?? texture(sTex, stripUV(s, z)).level(float(0)).r;
     const nearW = smoothstep(90.0, 8.0, wd).mul(step(0.0, wd)), farW = smoothstep(150.0, 450.0, wd);
     // the meadow types follow the land: tawny on ridges and dry upper slopes, deep green in the
     // hollows and along water; noise only shifts the boundaries, and they are wide
@@ -586,10 +586,20 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       return at(uv);
     };
     const farFade = smoothstep(1.12,.24,pixel);
-    const detail = (c: any, amount: number) => mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.35).sub(1).mul(farFade.mul(amount)).add(1);
+    // Skip a photograph only when its contribution is exactly zero.
+    // The physical ground cover beneath it remains at every distance.
+    const photo=(fade:any)=>(c:any,amount:number)=>Fn(()=>{
+      const v=vec3(1).toVar();
+      If(fade.greaterThan(0),()=>{
+        const mean=dot(c,vec3(.3,.55,.15));
+        v.addAssign(mix(vec3(mean),c,.35).sub(1).mul(fade.mul(amount)));
+      });
+      return v;
+    })();
+    const detail=photo(farFade);
     // Retire individual pebbles before an oblique footprint spans a patch.
     const groundFade = smoothstep(.29,.056,max(pixel,spacing.mul(.56)));
-    const detailG = (c: any, amount: number) => mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.35).sub(1).mul(groundFade.mul(amount)).add(1);
+    const detailG=photo(groundFade);
     // detail only: each photograph divided by its mean colour; the albedo is set per biome
     const col1 = (k: number, q: any, d: any, scale: number) => smp(gC,k,q,d,scale).rgb.div(vec3(gMean[k][0], gMean[k][1], gMean[k][2]));
     const nrm1 = (k: number, q: any, d: any, scale: number) => smp(gN, k, q, d, scale).xyz.mul(2).sub(1);
@@ -597,7 +607,12 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // Even the steep face of a dune consists of sand. The buried bedrock
     // shows through only where the same ribs were raised in the bake.
     const mantle=dune.mul(spur.oneMinus()).mul(smoothstep(.48,.94,arid));
-    const rockW = smoothstep(0.5, 0.9, slope.add(vari.mul(0.18)).add(vAmp.mul(0.12).mul(detailN(pN).abs()))).mul(mantle.oneMinus());
+    const fineRise=Fn(()=>{
+      const detail=float(0).toVar();
+      If(vAmp.greaterThan(0),()=>{detail.assign(vAmp.mul(.12).mul(detailN(pN).abs()));});
+      return detail;
+    })();
+    const rockW=smoothstep(.5,.9,slope.add(vari.mul(.18)).add(fineRise)).mul(mantle.oneMinus());
     // Wind strips the exposed brows. Snow persists in the grooves below
     // them and on the side facing away from the off-axis solar aperture.
     const catchment=pk.b.sub(.5).mul(-1.45).add(gz.div(slope.max(1)).mul(.25));
@@ -683,7 +698,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const alb=vec3(0).toVar();
       // A full layer of sand has no underlying grass to resolve. Skip
       // the meadow and flower reads together, including in the distance.
-      If(dryW.lessThan(1),()=>{
+      If(dryW.lessThan(1).and(ice.lessThan(1)).and(snowW.lessThan(1)).and(rockW.lessThan(1)),()=>{
         const grassAlb = mix(mix(vec3(0.085, 0.115, 0.035), vec3(0.045, 0.090, 0.022), wet.add(n2.mul(0.15)).clamp(0, 1)), vec3(0.24, 0.19, 0.09), arid.mul(0.85).add(n2.mul(0.07)).add(slope.mul(0.25)).clamp(0, 1)).toVar();   // (steep ground drier)
         // mid-scale life in a meadow: drier, yellower patches and lusher ones, a metre to a few
         // metres across (the photograph repeats every 4 m and the height grid is 4 m)
@@ -693,22 +708,25 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         // into a regular mottle, so they fade to their mean
         const tuftR = (k: number, off: number) => texture(noiseTex, rot(pN,k).add(off)).grad(rot(dq.xy,k),rot(dq.zw,k));
         const nearP = smoothstep(.56,.13,pixel);
-        const hue = mix(float(0.5), smoothstep(0.36, 0.64, tuft(26, 0.11).g.add(tuftR(35.7, 0.47).g).mul(0.5)), nearP);
-        const clumpN = mix(float(0.5), tuft(7.5, 0.71).b.add(tuftR(10.9, 0.23).b).mul(0.5).sub(0.5).mul(1.4).add(0.5), nearP);
-        grassAlb.assign(grassAlb.mul(mix(vec3(1.2, 1.05, 0.74), vec3(0.84, 1.05, 0.84), hue)).mul(clumpN.mul(0.5).add(0.75)));
-        grassAlb.assign(grassAlb.mul(meadowTint(s, z, arid, cold, wet, pk, { gz, h, slope })));
-        const g0 = vec3(1).toVar();
-        If(groundFade.greaterThan(ON), () => {
-          g0.assign(col1(L.grass,pN,dq,4));
+        const hue = float(.5).toVar(),clumpN = float(.5).toVar();
+        If(nearP.greaterThan(0),()=>{
+          hue.assign(mix(.5,smoothstep(.36,.64,tuft(26,.11).g.add(tuftR(35.7,.47).g).mul(.5)),nearP));
+          clumpN.assign(mix(.5,tuft(7.5,.71).b.add(tuftR(10.9,.23).b).mul(.5).sub(.5).mul(1.4).add(.5),nearP));
         });
-        alb.assign(grassAlb.mul(detailG(g0, 1.3)));
+        grassAlb.assign(grassAlb.mul(mix(vec3(1.2, 1.05, 0.74), vec3(0.84, 1.05, 0.84), hue)).mul(clumpN.mul(0.5).add(0.75)));
+        grassAlb.assign(grassAlb.mul(meadowTint(s, z, arid, cold, wet, pk, { gz, h, slope, water: SH.d })));
+        alb.assign(grassAlb.mul(detailG(col1(L.grass,pN,dq,4),1.3)));
         const pasture=max(rockW,dryW).oneMinus().mul(max(ice,snowBase).oneMinus());
         If(pasture.greaterThan(ON),()=>{alb.mulAssign(mix(vec3(1),windGrass(surface,wet),pasture));});
         // wildflower drifts as colour where single flowers are no longer drawn: only the strong
         // colours (yellow, poppy red, pink); white and blue ones read from afar as grey stains
-        const ffT = flowerField(pN, cold, arid, wet, dq);
-        const tint=select(ffT.sp.equal(1),vec3(.66,.46,.03),select(ffT.sp.equal(3),vec3(.62,.05,.025),vec3(.62,.20,.4)));
-        alb.assign(mix(alb, tint.mul(0.55), ffT.dens.mul(smoothstep(14.0, 34.0, dist)).mul(smoothstep(280.0, 90.0, dist)).mul(select(ffT.sp.equal(1).or(ffT.sp.equal(3)).or(ffT.sp.equal(4)), float(0.1), float(0)))));
+        If(dist.lessThan(280).and(dist.greaterThan(14)),()=>{
+          const ffT=flowerField(pN,cold,arid,wet,dq);
+          const tint=select(ffT.sp.equal(1),vec3(.66,.46,.03),select(ffT.sp.equal(3),vec3(.62,.05,.025),vec3(.62,.20,.4)));
+          const blooming=ffT.sp.equal(1).or(ffT.sp.equal(3)).or(ffT.sp.equal(4));
+          const density=ffT.dens.mul(smoothstep(14,34,dist)).mul(smoothstep(280,90,dist));
+          alb.assign(mix(alb,tint.mul(.55),density.mul(select(blooming,.1,0))));
+        });
       });
       If(dryW.greaterThan(ON), () => {
         const dryAlb = vec3(.34,.28,.2).toVar();
@@ -1014,7 +1032,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // Evaluate the common deposit before any biome branch needs a
     // component of it; otherwise the sand pass also inlines every layer.
     const shaded=dyed.mul(albedo).mul(tread).mul(contacts.factor(positionWorld,dist));
-    terrainMat.colorNode=shaded;
+    terrainMat.colorNode=Fn(()=>{
+      // Schedule gradients on both sides of material boundaries. Leaving
+      // them in a selective branch can sample a different mip at its edge.
+      dq.toConst();footprint.toConst();
+      dZH.toConst();dSH.toConst();dStrike.toConst();dShear.toConst();
+      return shaded;
+    })();
     const midN = nz4(pN.mul(0.12 / 8)).a.mul(.085).mul(lee.mul(-.93).add(1)).mul(float(1).sub(smoothstep(.32,1.1,pixel)));
     // slope of the fine relief, by central differences over 0.7 m
     const E = 0.7;
@@ -1023,7 +1047,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const delta=Fn(()=>{
       const fade=float(1).sub(smoothstep(.34,1.18,footprint));
       const grad=vec2(0).toVar();
-      If(fade.greaterThan(ON),()=>{
+      If(vAmp.greaterThan(0).and(fade.greaterThan(ON)),()=>{
         const rise=(a:any)=>detailN(pN.add(a)).sub(detailN(pN.sub(a)));
         grad.assign(vec2(rise(vec2(E,0)),rise(vec2(0,E))).mul(vAmp.mul(fade).div(2*E)));
       });
@@ -1665,7 +1689,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // Once a tap is sub-pixel, it can no longer measure a physical
     // crease. Never turn a distant slope into a field of dark pixels.
     const footprint=tmax.mul(uPx);
-    const contact=float(1).sub(min(.37,occlusion.mul(.205)).mul(smoothstep(.16,.064,footprint)));
+    const contact=float(1).toVar();
+    If(footprint.lessThan(.16),()=>{contact.subAssign(min(.37,occlusion.mul(.205)).mul(smoothstep(.16,.064,footprint)));});
     // The eye in a dark valley is also looking into the far shore's
     // noon. Compress only that bright solid arch, not stars, the solar disc
     // or lamps beside the eye. Retain colour in the pale sand and snow.

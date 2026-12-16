@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-16 · Astra · Recover time in the high views without losing the grain. Skip contributions of zero weight and cast opaque house shadows without sampling the façade.
+
 - 2026-12-16 · Astra · Keep timber joints and grain, slate, copper, reed and weathered stone readable on the skyline. Fit the west lights and stop room lamps leaking through solid walls.
 
 - 2026-12-16 · Astra · Carry wind-laid sand, gravel aprons, snow, sward and fractured stone through a change of scale. Test four patches from 42 to 870 m.

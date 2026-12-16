@@ -216,7 +216,9 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const painted=alb;
   // Schedule the shared samples before branching on the finish. Placing
   // them inside a chain of selects duplicated both reads and derivatives.
-  alb=Fn(()=>{
+  alb=Fn((builder:any)=>{
+    // House faces are opaque. The depth pass only needs their silhouette.
+    if(builder.material?.isShadowPassMaterial)return vec3(1);
     wash.toConst();metres.toConst();shift.toConst();uv.toConst();
     photo.toConst();pores.toConst();gain.toConst();
     return painted.mul(contacts.factor(positionWorld,dist));

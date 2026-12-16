@@ -46,6 +46,7 @@ export function groundCover(map:any,q:Field,k:Cover){
   const tuft=band(q,31,.981,.194,vec2(q.n2.mul(.037).add(bar.mul(4.31)),q.n1.mul(.091).sub(q.n2.mul(.027))));
   return Fn(()=>{
     const result=vec4(0).toVar();
+    q.lod.toConst();
     const take=(id:number,amount:any,pigment:number,bump:number,rough:number)=>{
       If(amount.greaterThan(.018),()=>{
         const cap=field(map,id);

@@ -2,6 +2,12 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-16 · Stop shading a hidden surface · Astra
+
+- At a distant meadow edge, four latent costs survived the disappearance of a feature. Stop reading the tiny ground photographs when the weight is zero, skip grass where an opaque layer is above it, skip displacement differences where the actual ground displacement is zero and skip the four contact taps beyond their last footprint. Establish the common gradients in uniform flow, before branching. Use the distance to the bank already read for the shore. House shadows need no texture to determine opacity. The extra 174 kB house fragment shader is absent from the captured depth programs.
+- Ran `npm run build` in place and `npm test` (163). At fixed 1920 × 1248 on the same machine, three fresh interleaved rounds with `tools/ab.mjs`, median ms/frame before → after: erg-look 33.4 → 29.7, ice-high 47.1 → 38.1, wet-meadow 35.6 → 33.4, cedar-shade 35.7 → 34.8, bridge-roofs 43.3 → 40.0, timber-street 23.9 → 20.8, bay-lane 18.7 → 17.7. Short samples; not a frame-rate guarantee.
+- Compared all 141 frames from `tools/distance.mjs` before/after. Average absolute RGB difference below 0.001 levels in 255 over the set. Both material bands on the four 555 m/24° sites agree to two decimals. In a held-key flight over sand (434 frames, 81 cut count changes) no missing patch under the traveller or eye drift. Light-study, look-flight, water-entry, water-visibility and filecheck passed. These guard the change in work, not the quality of trees in the same pictures.
+
 ## 2026-12-16 · The cut of a timber and the face of the town · Astra
 
 - Treat wood, joinery, cut ends, metal, glass, linen, crockery and paper as different surfaces. The kit follows the cut, not a global vertical. Fit the same boards through a stair opening. Carry loft openings, braces, a roof ridge, folded edges and gutter ends in the larger batch. Add a stone plinth below the lime, patches of exposed wall, actual petal tracery and a coloured plate behind the council lights. Oars, planking, shutters and looms use the moving finish. The exterior no longer borrows the interior lamp index. Look for it especially at loom and mill-kilns.
