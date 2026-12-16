@@ -14,7 +14,7 @@ for (const name of views) {
   const r = await p.evaluate(`(async () => { ${v.code}; const info = __dbgRS.renderer.info;
     await new Promise(r => setTimeout(r, 1500));
     const A = (o) => o.geometry.attributes;
-    const tag = (o) => o.name==='Distant crowns'?'crowns':!o.geometry.isInstancedBufferGeometry ? (A(o).bmeta ? 'houses' : A(o).abase ? 'anchors' : 'other') : A(o).ti ? 'trees' + o.geometry.index.count : A(o).tile ? (o.material.opacityNode ? 'water' : 'terrain') : A(o).fq ? 'flowers' : A(o).rq ? 'reeds' : A(o).bi ? 'bellcaps' : A(o).wi ? 'woolbacks' : A(o).di ? 'driftwings' : A(o).ri ? 'rocks' : A(o).pi ? 'people' : 'grass';
+    const tag = (o) => o.name==='Distant crowns'||o.name==='Woodland shade'?'crowns':!o.geometry.isInstancedBufferGeometry ? (A(o).bmeta ? 'houses' : A(o).abase ? 'anchors' : 'other') : A(o).ti ? 'trees' + o.geometry.index.count : A(o).tile ? (o.material.opacityNode ? 'water' : 'terrain') : A(o).fq ? 'flowers' : A(o).rq ? 'reeds' : A(o).bi ? 'bellcaps' : A(o).wi ? 'woolbacks' : A(o).di ? 'driftwings' : A(o).ri ? 'rocks' : A(o).pi ? 'people' : 'grass';
     const by = {}; if (!info.__u) { info.__u = info.update; }
     info.update = function (o, count, inst) { const k = tag(o); by[k] = (by[k] || 0) + (inst || 1) * count / 3; return info.__u.call(this, o, count, inst); };
     info.autoReset = false; info.reset(); const f0 = __dbg.frames();

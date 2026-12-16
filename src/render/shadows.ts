@@ -4,7 +4,7 @@
 //  - near: a small map that follows the camera (about 9 cm per texel) for trees, rocks buildings and people. It looks along the same rays through the whole ring, so it
 //    contains every caster the far map has, and simply replaces it near the camera.
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, uniformArray, float, dot, shadow, uniform, vec4, min, max, length, smoothstep, mix, shadowPositionWorld } from 'three/tsl';
+import { Fn, If, Loop, uniformArray, vec2, texture, float, dot, shadow, uniform, vec4, min, max, length, smoothstep, shadowPositionWorld } from 'three/tsl';
 import { R,HW,WALL_H,WALL_T,stripToWorld } from '../ring/const.ts';
 
 // Soft loss of skylight immediately under feet and hanging bellies,
@@ -60,6 +60,27 @@ export const NEAR_CASTER = 1, MID_CASTER = 3;
 // Full populations, reserved for light cameras, not the eye.
 export const SUN_LAND=2, SUN_NEAR=4, SUN_MID=5;
 
+// A fixed tent in light space keeps the shadow still under a moving
+// eye. Pair adjacent taps using the hardware's linear depth comparison.
+// The middle and far maps cover enough ground to resolve a whole slope:
+// widen the tent there so a grazing ray does not leave a serrated edge.
+function tent(size:number,wide:boolean) {
+  return ({depthTexture,shadowCoord:p}:any)=>{
+    const f=p.xy.mul(size).sub(.5).fract();
+    const l=f.mul(-2).add(3),r=f.mul(2).add(1);
+    const a=p.xy.sub(f.add(wide?1:0).add(f.oneMinus().div(l)).div(size));
+    const b=p.xy.add(f.oneMinus().add(wide?1:0).add(f.div(r)).div(size));
+    const c=p.xy.add(f.add(2).mul(.2).sub(f).div(size));
+    const see=(x:any,y:any)=>texture(depthTexture,vec2(x,y)).compare(p.z);
+    const row=(y:any)=>{
+      const outer=see(a.x,y).mul(l.x).add(see(b.x,y).mul(r.x));
+      return wide?outer.add(see(c.x,y).mul(5)):outer;
+    };
+    const outer=row(a.y).mul(l.y).add(row(b.y).mul(r.y));
+    return wide?outer.add(row(c.y).mul(5)).mul(1/81):outer.mul(1/16);
+  };
+}
+
 class Caster extends THREE.Object3D {
   target = new THREE.Object3D();
 }
@@ -74,17 +95,24 @@ class RingShadowNode extends THREE.ShadowBaseNode {
     // refresh flag lives on the shared LightShadow, so per-material copies would leave all
     // but the first stale.
     if (this.out) return this.out;
-    // start from the whole-ring map; each finer map replaces it inside its own square,
-    // fading over the last 12% of the square
-    let out: any = shadow(this.layers[0].l as any, this.layers[0].s as any);
-    for (const L of this.layers.slice(1)) {
-      const sh: any = shadow(L.l as any, L.s as any);
-      const uM: any = uniform(L.s.matrix);   // the same Matrix4 object, refreshed with the map
-      const c = uM.mul(vec4(shadowPositionWorld as any, 1)).xyz;
-      const edge = min(min(c.x, c.x.oneMinus()), min(c.y, c.y.oneMinus()));
-      out = mix(out, sh, smoothstep(0.0, 0.12, edge));
-    }
-    return (this.out = out.mul(trussLight(this.direction)));
+    const maps=this.layers.map(({l,s})=>shadow(l as any,s as any));
+    const cover=({s}:Layer)=>{
+      const c=uniform(s.matrix).mul(vec4(shadowPositionWorld as any,1)).xy;
+      const edge=min(min(c.x,c.x.oneMinus()),min(c.y,c.y.oneMinus()));
+      return smoothstep(0,.12,edge);
+    };
+    return this.out=Fn((builder:any)=>{
+      // Test against the true receiver position, including bent land.
+      // Most pixels need only one map. Blend just in the overlap.
+      this.setupShadowPosition(builder);
+      const mid=cover(this.layers[1]),near=cover(this.layers[2]);
+      const weights=[mid.oneMinus().mul(near.oneMinus()),mid.mul(near.oneMinus()),near];
+      const light=float(0).toVar();
+      weights.forEach((w,i)=>{
+        If(w.greaterThan(0),()=>{light.addAssign(w.mul(maps[i] as any));});
+      });
+      return light.mul(trussLight(this.direction));
+    })();
   }
 }
 
@@ -98,13 +126,14 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
     c.up.set(0, 0, 1);              // the sun is never along z (its tilt is fixed), so lookAt is stable
     c.updateProjectionMatrix();     // a shadow camera keeps its default 10 m box without this
     s.bias = bias; s.normalBias = normalBias; s.autoUpdate = false;
+    (s as any).filterNode=tent(size,half>100);
     (l as any).shadow = s;
     scene.add(l); scene.add(l.target);
     return { l, s, half, size };
   };
-  // bias is in depth units of a 21 km range: 0.00002 is about 0.4 m
-  const far = make(4096, R + 300, -0.0002, 2);       // 2.4 m texels
-  const mid = make(3072, 765, -0.00003, 0.5);        // 0.44 m texels, covers every placed tree
+  // Bias is in depth units across the full 17.3 km light volume.
+  const far = make(4096, R + 300, -0.0002, 2);       // 2.0 m texels
+  const mid = make(3072, 765, -0.00003, 0.5);        // 0.50 m texels
   const near = make(2048, 86, -0.000004, 0.12);     // 9 cm texels
   // trees and buildings stay out of the whole-ring map: its texels, stretched by a low sun,
   // would print them as long blocks.
@@ -121,7 +150,8 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
 
   // light-space basis for snapping the moving maps to whole texels (no shimmer as they follow)
   const ex = new THREE.Vector3(), ey = new THREE.Vector3(), ez = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);
-  const lastL = new THREE.Vector3();
+  const lastL = new THREE.Vector3(), farEye=new THREE.Vector3(), farAim=new THREE.Vector3();
+  let farFov=0;
   const follow = [{ L: mid, ahead: 250, moved: 120, slot: 1, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() },
                   { L: near, ahead: 24, moved: 8, slot: 0, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() }];
   const f0 = new THREE.Vector3();
@@ -129,7 +159,7 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
   return {
     column,midColumn,
     /** L: unit vector toward the sun; cam, fwd: camera position and view direction (world). */
-    update(L: THREE.Vector3, cam: THREE.Vector3, fwd: THREE.Vector3) {
+    update(L: THREE.Vector3, cam: THREE.Vector3, fwd: THREE.Vector3, fov:number) {
       far.l.position.copy(L).multiplyScalar(2 * R); far.l.target.position.set(0, 0, 0);
       ez.copy(L); ex.crossVectors(up, ez).normalize(); ey.crossVectors(ez, ex);
       // The sun turns 0.004 degrees a frame at normal speed. How far that moves a shadow depends
@@ -143,13 +173,20 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
       const low = elev < 0.12, midSun = elev < 0.3;
       const fi = frame++;
       const farEvery = low ? 4 : midSun ? 8 : 16, folEvery = low ? 2 : 4;
-      if (turned || fi % farEvery === 0) far.s.needsUpdate = true;
+      // A map jump or a new view through the glass changes the actual
+      // terrain in the far map. Never show the previous cut for 15 frames.
+      const changedCut=cam.distanceToSquared(farEye)>180*180||Math.abs(fov-farFov)>9||
+        (fov<53&&fwd.dot(farAim)<.88);
+      if (turned || changedCut || fi % farEvery === 0) {
+        far.s.needsUpdate=true;
+        farEye.copy(cam);farAim.copy(fwd);farFov=fov;
+      }
       for (const F of follow) {
         const texel = 2 * F.L.half / F.L.size;
         f0.copy(cam).addScaledVector(fwd, F.ahead);
         const a = Math.round(f0.dot(ex) / texel) * texel, b = Math.round(f0.dot(ey) / texel) * texel, d = f0.dot(ez);
         F.c.copy(ex).multiplyScalar(a).addScaledVector(ey, b).addScaledVector(ez, d);
-        if (F.L===near || turned || (fi + F.slot) % folEvery === 0 || F.c.distanceTo(F.last) > F.moved) {
+        if (F.L===near || turned || changedCut || (fi + F.slot) % folEvery === 0 || F.c.distanceTo(F.last) > F.moved) {
           F.last.copy(F.c);
           F.L.l.position.copy(F.c).addScaledVector(L, 2 * R); F.L.l.target.position.copy(F.c);
           F.L.s.needsUpdate = true;

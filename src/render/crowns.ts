@@ -2,8 +2,8 @@
 // Project the upright profile into its plan view as the eye rises. The
 // opposite bank and the overhead forest both take two triangles a tree.
 import * as T from 'three/webgpu';
-import {attribute,cameraPosition,cross,dot,float,mix,mx_noise_float,normalize,positionGeometry as p,
-  smoothstep,texture,transformNormalToView,varying,vec2,vec3} from 'three/tsl';
+import {attribute,cameraPosition,cameraProjectionMatrix,select,cross,dot,float,mix,mx_noise_float,normalize,positionGeometry as p,
+  smoothstep,texture,transformNormalToView,varying,vec2,vec3,vec4} from 'three/tsl';
 import { SUN_MID } from './shadows.ts';
 import {ambient} from './light.ts';
 import {STRIDE, FIR, forms, crownCount, PLANTED, type surveyStands} from '../ring/stands.ts';
@@ -74,8 +74,12 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   const id=form.w.mod(PLANTED).round(),broad=smoothstep(3,4,id);
   const habit=shape.element(id.toInt());
   const {t,up}=C.frame(root.x),base=C.bend(root.x,root.z,root.y);
-  const ray=normalize(cameraPosition.sub(base));
-  const side=normalize(cross(up,ray).add(t.mul(.00001))),rise=cross(ray,side);
+  // Each ray in the sunlight pass is parallel. A perspective-facing
+  // card there made the shade lean as the light's box followed the eye.
+  const ray=select(cameraProjectionMatrix.mul(vec4(0,0,0,1)).w.equal(1),C.uSun,normalize(cameraPosition.sub(base)));
+  const right=cross(up,ray);
+  const side=normalize(select(dot(right,right).lessThan(.00001),cross(vec3(0,0,1),ray),right));
+  const rise=cross(ray,side);
   const steep=dot(ray,up).abs(),elevated=smoothstep(.36,.947,steep);
   const w=form.y.mul(mix(.354,.477,broad)).mul(habit.y.mul(.49).add(1));
   const cap=mix(.451,.66,broad).add(habit.x.mul(.49));

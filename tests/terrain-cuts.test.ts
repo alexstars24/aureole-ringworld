@@ -1,10 +1,10 @@
 import {it, expect} from 'vitest';
 import {inflateSync} from 'node:zlib';
 import {readFileSync} from 'node:fs';
-import {Frustum, Vector3} from 'three/webgpu';
-import {CIRC, HW, DX, NX, NZ, stripToWorld} from '../src/ring/const.ts';
+import {Frustum, Vector3, PerspectiveCamera} from 'three/webgpu';
+import {CIRC, HW, R, DX, NX, NZ, stripToWorld} from '../src/ring/const.ts';
 import {parseWorld} from '../src/ring/field.ts';
-import {terrainCuts, cutReach, nearSpacing, GRID, MAX_TILES} from '../src/render/terrain-cuts.ts';
+import {terrainCuts, cutReach, nearSpacing, GRID, MAX_TILES, tileBatch} from '../src/render/terrain-cuts.ts';
 import {meadowCells} from '../src/render/meadow-cells.ts';
 
 const world=parseWorld(inflateSync(readFileSync('src/assets/world.bin')));
@@ -59,4 +59,59 @@ it('excludes only meadow cells wholly outside the sampled annulus after jitter',
     if(Math.hypot(Math.max(a-1,0),Math.max(b-1,0))*step<=outer&&Math.hypot(a+1,b+1)*step>=inner&&!kept.has(x+y*n))missing++;
   }
   expect(missing).toBe(0);
+});
+
+// Work from the actual instance attributes, independently of the cut
+// selection. Opposing sides must emit exactly the same non-empty segments.
+// This catches both T-junctions and disagreement within a single resolution.
+it('pairs every submitted edge through a change of lens, the rims and longitude zero',()=>{
+  const batch=tileBatch(),g=batch.geometry;
+  const tiles=g.getAttribute('tile'),folds=g.getAttribute('folds');
+  const view=new Frustum(),cam=new PerspectiveCamera(66,1.7,.2,12000);
+  let joined=0,folding=0;
+  for(const [s,z,h,angle] of [[1,-1199,58,0],[23997,1140,105,1.3],[366,966,440,-.5],
+    [11022,-934,521,.22],[14421,712,318,-1.6],[15800,810,1317,3.1],[2600,20,3300,.6]]){
+    cam.position.set(...stripToWorld(s,h,z));
+    cam.up.set(-Math.sin(s/R),Math.cos(s/R),0);
+    cam.lookAt(...stripToWorld(s+470*Math.cos(angle),h-164,z+470*Math.sin(angle)));
+    cam.updateMatrixWorld();
+    for(const fov of [66,35,18]){
+      cam.fov=fov;cam.updateProjectionMatrix();
+      view.setFromProjectionMatrix(cam.projectionMatrix.multiply(cam.matrixWorldInverse));
+      const leaves=select(cam.position,view,fov);
+      leaves.forEach(batch.add);batch.submit();
+      expect(g.instanceCount).toBe(leaves.length);
+      // All segment endpoints are positive in units of nearSpacing, with
+      // before/after vertices on the same side of the longitude wrap.
+      const ends=new Map<number,number>();
+      for(let i=0;i<g.instanceCount;i++){
+        const x=tiles.getX(i)/nearSpacing,y=(tiles.getY(i)+HW)/nearSpacing;
+        const stride=tiles.getZ(i)/(GRID*nearSpacing);
+        for(let side=0;side<4;side++){
+          const vertical=side<2,positive=side%2===1;
+          const start=vertical?y:x,span=GRID*stride;
+          let line=(vertical?x:y)+(positive?span:0);
+          if(vertical)line%=CIRC/nearSpacing;
+          else if(line===0||line===2*HW/nearSpacing)continue;
+          const weight=folds.getComponent(i,side);
+          if(weight>0&&weight<1)folding++;
+          let a=start;
+          for(let k=1;k<=GRID;k++){
+            const b=start+(k-weight*(k%2))*stride;
+            if(b===a)continue;
+            const key=(line+1)*32768+a;
+            const id=vertical?key:-key,sign=positive?1:-1;
+            if(ends.has(id)){
+              if(ends.get(id)!==-sign*b)throw new Error('Unpaired segment at '+[s,z,h,fov,i,side,a,b]);
+              ends.delete(id);joined++;
+            }else ends.set(id,sign*b);
+            a=b;
+          }
+        }
+      }
+      expect(ends.size).toBe(0);
+    }
+  }
+  expect(joined).toBeGreaterThan(100000);
+  expect(folding).toBeGreaterThan(500);
 });

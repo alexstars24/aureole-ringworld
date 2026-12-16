@@ -37,7 +37,7 @@ import { regionAt } from '../ring/regions.ts';
 import { fbm, hash as ihash } from '../ring/noise.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { COMMON, SKY, ATMO } from './skyWgsl.ts';
-import { terrainCuts, GRID, MAX_TILES } from './terrain-cuts.ts';
+import { terrainCuts, tileBatch, GRID, type Patch } from './terrain-cuts.ts';
 export { nearSpacing } from './terrain-cuts.ts';
 import { shoreField } from '../ring/shore.ts';
 import { createFalls, pressureLine } from './falls.ts';
@@ -137,6 +137,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // ---- uniforms shared by every material ----
   const uSun = uniform(new THREE.Vector3(1, 0, 0));
   const uPhi = uniform(0), uTime = uniform(0), uPx = uniform(0.001), uSunE = uniform(5.0);
+  const uCamPos=uniform(new THREE.Vector3());
   const uCamS = uniform(new THREE.Vector2());   // camera position on the strip (s, z)
 
   // ---- world textures ----
@@ -233,8 +234,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // Initially empty while fitting natural overhangs. The building
   // survey below then clears grass and fine bumps around its floors.
   const growth=new Uint8Array(NX*NZ*2);
+  // An integer number of pitches around the ring. Positions in the
+  // height pass and the CPU foot sampler must meet at longitude zero.
+  const finePitch=CIRC/Math.round(CIRC/17);
   const detailAt = (s: number, z: number) => {
-    const n = (nSample(s / 48, z / 48, 2) - 0.5) * 1.4 + (nSample(s / 17 + 0.31, z / 17 + 0.31, 1) - 0.5) * 0.6;
+    const n = (nSample(s / 48, z / 48, 2) - 0.5) * 1.4 + (nSample(s / finePitch + 0.31, z / finePitch + 0.31, 1) - 0.5) * 0.6;
     const h = sampleField(world.height, s, z), w = sampleField(world.water, s, z);
     const gxv = (sampleField(world.height, s + DX, z) - sampleField(world.height, s - DX, z)) / (2 * DX);
     const gzv = (sampleField(world.height, s, z + DX) - sampleField(world.height, s, z - DX)) / (2 * DX);
@@ -449,36 +453,26 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   };
 
   // ---- terrain ----
-  const tileData = new Float32Array(MAX_TILES * 4);
-  const tileAttr = new THREE.InstancedBufferAttribute(tileData, 4); tileAttr.setUsage(THREE.DynamicDrawUsage);
-  const makeTileGeom = (skirts = true) => {
-    const V = GRID + 1, gp: number[] = [], idx: number[] = [];
-    for (let y = 0; y < V; y++) for (let x = 0; x < V; x++) gp.push(x / GRID, y / GRID, 0);
-    for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) { const a = y * V + x; idx.push(a, a + V, a + 1, a + 1, a + V, a + V + 1); }
-    const edge = (fn: (i: number) => [number, number], flip: boolean) => {
-      const base = gp.length / 3;
-      for (let i = 0; i < V; i++) { const [x, y] = fn(i); gp.push(x / GRID, y / GRID, 1); }
-      for (let i = 0; i < GRID; i++) {
-        const [x0, y0] = fn(i), [x1, y1] = fn(i + 1), a = y0 * V + x0, b = y1 * V + x1;
-        if (flip) idx.push(a, b, base + i, b, base + i + 1, base + i); else idx.push(a, base + i, b, b, base + i, base + i + 1);
-      }
-    };
-    if (skirts) { edge(i => [i, 0], true); edge(i => [i, GRID], false); edge(i => [0, i], false); edge(i => [GRID, i], true); }
-    const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(gp.length), 3));
-    g.setAttribute('gp', new THREE.Float32BufferAttribute(gp, 3));
-    g.setAttribute('tile', tileAttr);
-    g.setIndex(idx); g.instanceCount = 0;
-    return g;
-  };
-  const tGeom = makeTileGeom(false);
-  const tile = attribute('tile', 'vec4'), gp = attribute('gp', 'vec3');
-  const sV = tile.x.add(gp.x.mul(tile.z)), zV = tile.y.add(gp.y.mul(tile.z));
+  // Odd coordinates collapse to a parent vertex. At a crossing of
+  // two odd rows take the upper end of the parent's descending diagonal.
+  // Collapse exactly (rather than leaving a collinear T junction): the
+  // shared raster edge is then the same even in backlit water.
+  const tile=attribute('tile','vec4'),edge=attribute('folds','vec4');
+  const gp=positionGeometry.xy,odd=gp.mod(2);
+  const weight=select(gp.x.equal(0),edge.x,select(gp.x.equal(GRID),edge.y,
+    select(gp.y.equal(0),edge.z,select(gp.y.equal(GRID),edge.w,tile.w))));
+  const shift=vec2(odd.x.negate(),odd.y.mul(odd.x.mul(2).sub(1)));
+  const mapped=(p:any)=>tile.xy.add(p.mul(tile.z.div(GRID)));
+  const here=mapped(gp),parent=mapped(gp.add(shift));
+  const reached=mapped(gp.add(shift.mul(weight)));
+  const sV=reached.x,zV=reached.y;
+  // Close the seam to exactly the same world position on each side.
+  // Keep unwrapped strip coordinates for texture interpolation.
+  const snapS=select(sV.equal(CIRC),float(0),sV);
   // Fine relief the 4 m height grid cannot hold: 2-8 m bumps, strongest on steep and rocky
-  // ground, faint on meadows, none at the water's edge. Only tiles fine enough to carry it
-  // get it (vertex spacing under 3 m), so coarse tiles never turn it into spikes.
+  // ground, faint on meadows, none at the water's edge.
   // detailAt() below is the same function on the CPU.
-  const detailN = (q: any) => texture(noiseTex, q.div(48)).level(float(0)).b.sub(0.5).mul(1.4).add(texture(noiseTex, q.div(17).add(0.31)).level(float(0)).g.sub(0.5).mul(0.6));
+  const detailN = (q: any) => texture(noiseTex, q.div(48)).level(float(0)).b.sub(0.5).mul(1.4).add(texture(noiseTex, q.div(finePitch).add(0.31)).level(float(0)).g.sub(0.5).mul(0.6));
   const detailAmp = (q: any, hBase: any) => {
     const gr = texture(gradTex, stripUV(q.x, q.y)).level(float(0));
     const wl = texture(wTex, stripUV(q.x, q.y)).level(float(0)).r;
@@ -487,23 +481,28 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     return mix(float(0.35), float(1.6), smoothstep(0.25, 0.8, length(vec2(gr.r, gr.g)))).mul(smoothstep(0.5, 3.0, hBase.sub(wl)))
       .mul(float(1).sub(max(max(vm.r, vm.g), vm.a).mul(0.85))).mul(float(1).sub(smoothstep(.08,.56,built)));
   };
-  // Odd coordinates bisect either a parent edge or its descending
-  // diagonal. Use the same interpolation for water and the ground.
   const fold=(map:THREE.DataTexture)=>Fn(()=>{
-    const height=(s:any,z:any)=>texture(map,stripUV(s,z)).level(float(0)).r;
-    const h=height(sV,zV).toVar();
-    If(tile.w.greaterThan(0),()=>{
-      const odd=gp.xy.mul(GRID).round().mod(2).mul(tile.z.div(GRID));
-      const a=height(sV.sub(odd.x),zV.add(odd.y)),b=height(sV.add(odd.x),zV.sub(odd.y));
-      h.assign(mix(h,a.add(b).mul(.5),tile.w));
+    const height=(q:any)=>texture(map,stripUV(q.x,q.y)).level(float(0)).r;
+    const h=height(here).toVar();
+    If(weight.greaterThan(0),()=>{
+      const coarse=height(parent);
+      h.assign(select(weight.equal(1),coarse,mix(h,coarse,weight)));
     });
     return h;
   })();
   const hBaseV=fold(hTex);
-  const ampV=detailAmp(vec2(sV,zV),hBaseV).mul(smoothstep(3.0,1.5,tile.z.div(GRID))).mul(tile.w.oneMinus());
-  const stripDist = (s: any, z: any) => length(vec2(s.sub(uCamS.x).add(CIRC / 2).mod(CIRC).sub(CIRC / 2), z.sub(uCamS.y)));
-  const hV0 = hBaseV.add(ampV.mul(detailN(vec2(sV, zV))));
-  const hV = hV0.sub(gp.z.mul(tile.z.mul(0.04).add(3)));   // skirts hang below tile edges to hide LOD cracks
+  // Ground detail is attached to a position, not to the tile. Fade it
+  // before the smallest cut can cross that position, including in flight.
+  const patchDistance=length(bend(snapS,hBaseV,zV).sub(uCamPos));
+  const footprint=vec2(snapS,zV);
+  const ampV=Fn(()=>{
+    const gain=float(0).toVar();
+    If(patchDistance.lessThan(105),()=>{
+      gain.assign(detailAmp(footprint,hBaseV).mul(smoothstep(105,54,patchDistance)));
+    });
+    return gain;
+  })();
+  const hV=hBaseV.add(ampV.mul(detailN(footprint)));
   const vStrip = varying(vec3(sV, hV, zV), 'vStrip');
   const vAmp = varying(ampV, 'vAmp');
   const substrate=varying(texture(forTex,stripUV(sV,zV)).level(float(0)).gba,'vSubstrate');
@@ -511,12 +510,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const traces=surfaceTraces();
   const soles=uniformArray(traces.prints,'vec4'),rings=uniformArray(traces.rings,'vec4');
   const terrainMat = new THREE.MeshStandardNodeMaterial();
-  terrainMat.positionNode = bend(sV, hV, zV);
-  // no skirts in the shadow maps: where a tile edge runs along a cliff, its skirt hangs in open
-  // air and prints a long straight shadow
-  (terrainMat as any).castShadowPositionNode = bend(sV, hV0, zV);
-  // shadow lookups must use the bent position too (the default path reads the raw geometry)
-  (terrainMat as any).receivedShadowPositionNode = varying(bend(sV, hV, zV), 'vWorldT');
+  const landPosition=bend(snapS,hV,zV);
+  terrainMat.positionNode=landPosition;
+  (terrainMat as any).castShadowPositionNode=landPosition;
+  (terrainMat as any).receivedShadowPositionNode=varying(landPosition,'vWorldT');
   {
     // Cost-conscious terrain shading: slope, drainage, forest and noise come from precomputed
     // textures (one sample each), and material layers with no weight here are not sampled at all.
@@ -560,13 +557,16 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const shear=vec2(z.mul(.824).sub(s.mul(.567)).add(n2.mul(6.23)),joint.add(h.mul(.31)));
     const dStrike=gradients(strike),dShear=gradients(shear);
     const rot = (q: any) => vec2(q.x.mul(0.8).sub(q.y.mul(0.6)), q.x.mul(0.6).add(q.y.mul(0.8)));
-    const scatter=soilSamples(pN);
+    // A single patch must be smaller than one repeat of its photograph.
+    // Fine sand shared the broad rock spacing, revealing one more copy
+    // of the same fleck at the bottom of a magnified view.
+    const scatter=soilSamples(pN.mul(1.42)),fines=soilSamples(pN.mul(3.07));
     const fracture=soilSamples(strike.mul(.068)),fault=soilSamples(shear.mul(.031));
     const rake=soilSamples(qSH.mul(.492)),across=soilSamples(qZH.mul(.492));
     const smp = (t: any, k: number, q: any, d: any, scale: number) => {
       const at=(xy:any)=>texture(t,xy).depth(int(k)).grad(d.xy.div(scale),d.zw.div(scale));
       const uv=q.div(scale);
-      if(q===pN&&scale<=8)return scatter(at,uv);
+      if(q===pN&&scale<=8)return (scale<2.5?fines:scatter)(at,uv);
       if(q===strike)return fracture(at,uv);
       if(q===shear)return fault(at,uv);
       if(q===qSH)return rake(at,uv);
@@ -636,7 +636,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // The fragment stage is already at the 16-texture limit. Interpolate
     // this slow field from the same vertices that flatten the doorways.
     const occupied=varying(texture(fTex,stripUV(sV,zV)).level(float(0)).g,'vApron');
-    const apron=smoothstep(.18,.8,occupied.add(n3f.mul(.24)).add(n2.mul(.19)))
+    // A broken edge belongs to an actual floor. Noise alone used to
+    // lay fragments of grey paving on open dunes and pasture.
+    const wearNoise=n3f.mul(.24).add(n2.mul(.19)).mul(smoothstep(0,.25,occupied));
+    const apron=smoothstep(.18,.8,occupied.add(wearNoise))
       .mul(float(1).sub(smoothstep(.23,.53,slope))).mul(smoothstep(.15,1.8,SH.above));
     const ashlar=apron.mul(float(1).sub(smoothstep(76,148,dist)));
     // Loose fragments in washed cuts and at the shoulder of a path.
@@ -696,7 +699,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
             });
             const speck=smoothstep(.117,.018,max(pixel,spacing.mul(.5)));
             If(speck.greaterThan(ON),()=>{
-              sand.mulAssign(detailG(col1(L.sand,pN,dq,1.73),.67).max(.53).sub(1).mul(speck).add(1));
+              sand.mulAssign(detailG(col1(L.sand,pN,dq,1.73),0.76).max(.53).sub(1).mul(speck).add(1));
             });
           });
           const comb=sin(ripplePhase).mul(.082).add(sin(ripplePhase.mul(2)).mul(.028)).mul(ripple);
@@ -1004,14 +1007,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     terrainMat.emissiveNode = shaded.mul(fill.add(lampLight(P, day))).add(villGlow).add(reedGlow);
   }
   // The height field behind the viewer is needed only in the sun passes.
-  const eyeTiles=makeTileGeom(),eyeData=new Float32Array(MAX_TILES*4);
-  const eyeAttr=new THREE.InstancedBufferAttribute(eyeData,4);eyeTiles.setAttribute('tile',eyeAttr);
-  const terrain=new THREE.Mesh(eyeTiles,terrainMat),caster=new THREE.Mesh(tGeom,terrainMat);
+  const landEye=tileBatch(),landSun=tileBatch(),landNear=tileBatch();
+  const terrain=new THREE.Mesh(landEye.geometry,terrainMat),caster=new THREE.Mesh(landSun.geometry,terrainMat);
   terrain.frustumCulled=false;terrain.receiveShadow=true;
   caster.frustumCulled=false;caster.castShadow=true;caster.layers.set(SUN_LAND);
-  const sunTiles=makeTileGeom(false),sunData=new THREE.InstancedBufferAttribute(new Float32Array(MAX_TILES*4),4);
-  sunTiles.setAttribute('tile',sunData);
-  const localCaster=new THREE.Mesh(sunTiles,terrainMat);
+  const localCaster=new THREE.Mesh(landNear.geometry,terrainMat);
   localCaster.layers.set(SUN_NEAR);localCaster.castShadow=true;localCaster.frustumCulled=false;
   scene.add(terrain,caster,localCaster);
 
@@ -1345,10 +1345,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   }
 
   // ---- water: same tiles, displaced to the water surface ----
-  const wGeom = makeTileGeom(false); // water never displaced the skirt duplicates: their triangles had zero area
-  const wTileData = new Float32Array(MAX_TILES * 4);
-  const wTileAttr = new THREE.InstancedBufferAttribute(wTileData, 4); wTileAttr.setUsage(THREE.DynamicDrawUsage);
-  wGeom.setAttribute('tile', wTileAttr);
+  const waterEye=tileBatch();
   const cover=terrainCuts(world);
   const eyeFrustum = new THREE.Frustum(), clipMatrix = new THREE.Matrix4();
   const waterMat = new THREE.MeshStandardNodeMaterial();
@@ -1356,14 +1353,14 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const wV=fold(wTex);
     // Long swells displace actual vertices, only in sufficiently deep
     // water. Fade them out before the coarse tile edges can split.
-    const windV=blown(sV,zV,uTime);
-    const driftV=sin(sV.mul(swell.s).add(zV.mul(swell.z)).sub(uTime.mul(swell.time)));
-    const fetch=smoothstep(.47,3.1,wV.sub(hBaseV)).mul(smoothstep(130,45,stripDist(sV,zV)));
+    const windV=blown(snapS,zV,uTime);
+    const driftV=sin(snapS.mul(swell.s).add(zV.mul(swell.z)).sub(uTime.mul(swell.time)));
+    const fetch=smoothstep(.47,3.1,wV.sub(hBaseV)).mul(smoothstep(105,45,patchDistance));
     const surfaceV=wV.add(driftV.mul(swell.height).mul(fetch).mul(windV));
     const vW = varying(vec3(sV, surfaceV, zV), 'vWater');
     const ruffle=varying(windV,'vGust');
-    waterMat.positionNode = bend(sV, surfaceV, zV);
-    (waterMat as any).receivedShadowPositionNode = varying(bend(sV, surfaceV, zV), 'vWorldW');
+    waterMat.positionNode = bend(snapS, surfaceV, zV);
+    (waterMat as any).receivedShadowPositionNode = varying(bend(snapS, surfaceV, zV), 'vWorldW');
     const s = vW.x, z = vW.z, pN = vec2(s, z);
     const t = uTime;
     // Use the level of the nearest open surface, not the hidden dry
@@ -1498,7 +1495,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const underside = max(foam, mix(float(0.84), float(0.045), smoothstep(0.62, 0.76, cosv))).mul(level);
     waterMat.opacityNode = select(face.lessThan(0),underside,topOpacity.mul(smoothstep(0,.086,depth)));
   }
-  const water = new THREE.Mesh(wGeom, waterMat);
+  const water = new THREE.Mesh(waterEye.geometry,waterMat);
   createFalls(scene, world, { bend, frame, uTime });
   const jets=pressureLine(scene,{bend,frame,uTime});
   water.frustumCulled = false; water.receiveShadow = true;
@@ -1652,7 +1649,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const col = sp.getTextureNode('output'), dep = sp.getTextureNode('depth');
   // the scene camera's matrices, explicitly: inside a post pass the built-in camera nodes
   // refer to the pass's own full-screen camera
-  const uInvProj = uniform(new THREE.Matrix4()), uCamWorld = uniform(new THREE.Matrix4()), uCamPos = uniform(new THREE.Vector3());
+  const uInvProj = uniform(new THREE.Matrix4()), uCamWorld = uniform(new THREE.Matrix4());
   const uUnder = uniform(0), uUnderDepth = uniform(0), uUnderLight = uniform(1);
   const shadeVault=vaultLight(masonry,groundAt);
   const composite = Fn(() => {
@@ -1718,31 +1715,24 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // ---- level of detail: quadtree over the strip, distances measured on the bent ring ----
   const camW = new THREE.Vector3();
   const previousEye = new THREE.Vector3(Infinity, Infinity, Infinity);
-  const tileBounds:THREE.Sphere[]=[];
+  let cuts:Patch[]=[];
   const previousClip = new THREE.Matrix4();
   const selectTiles = () => {
     camera.getWorldPosition(camW);
     clipMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     // A stationary view (reading, surveying, pausing) need not traverse/sort/re-upload
     // the same terrain and water every animation frame. A turn or zoom invalidates the view.
-    if (camW.equals(previousEye) && clipMatrix.equals(previousClip)) return tGeom.instanceCount;
+    if (camW.equals(previousEye) && clipMatrix.equals(previousClip)) return cuts.length;
     previousEye.copy(camW); previousClip.copy(clipMatrix);
     eyeFrustum.setFromProjectionMatrix(clipMatrix,camera.coordinateSystem,camera.reversedDepth);
-    const cuts=cover(camW,eyeFrustum,camera.fov);
-    let nw=0,ne=0;
-    const n=cuts.length;
-    for(let i=0;i<n;i++){
-      const {s,z,size,land,water,morph}=cuts[i];
-      tileBounds[i]=land;tileAttr.setXYZW(i,s,z,size,morph);
-      if(eyeFrustum.intersectsSphere(land))eyeAttr.setXYZW(ne++,s,z,size,morph);
-      if(water&&eyeFrustum.intersectsSphere(water))wTileAttr.setXYZW(nw++,s,z,size,morph);
+    cuts=cover(camW,eyeFrustum,camera.fov);
+    for(const q of cuts){
+      landSun.add(q);
+      if(eyeFrustum.intersectsSphere(q.land))landEye.add(q);
+      if(q.water&&eyeFrustum.intersectsSphere(q.water))waterEye.add(q);
     }
-    tileAttr.needsUpdate=true;tileAttr.clearUpdateRanges();tileAttr.addUpdateRange(0,n*4);
-    tGeom.instanceCount=n;
-    eyeTiles.instanceCount=ne;eyeAttr.needsUpdate=true;eyeAttr.clearUpdateRanges();eyeAttr.addUpdateRange(0,ne*4);
-    wTileAttr.needsUpdate = true; wTileAttr.clearUpdateRanges(); wTileAttr.addUpdateRange(0, nw * 4);
-    wGeom.instanceCount = nw;
-    return n;
+    landSun.submit();landEye.submit();waterEye.submit();
+    return cuts.length;
   };
 
   const rs: RingScene = {
@@ -1757,14 +1747,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       sun.intensity = 1.0 * uSunE.value / 5 * 3.2;
       rs.tiles = selectTiles();
       camera.getWorldDirection(vFwd);
-      sunShadows.update(vL.set(L[0], L[1], L[2]), camW, vFwd);
+      sunShadows.update(vL.set(L[0], L[1], L[2]), camW, vFwd, camera.fov);
       const beam=sunShadows.column;
-      let count=0;
-      for(let i=0;i<rs.tiles;i++)if(beam.intersectsSphere(tileBounds[i])){
-        sunData.setXYZW(count++,tileData[4*i],tileData[4*i+1],tileData[4*i+2],tileData[4*i+3]);
-      }
-      sunTiles.instanceCount=count;sunData.needsUpdate=true;
-      sunData.clearUpdateRanges();sunData.addUpdateRange(0,count*4);
+      for(const q of cuts)if(beam.intersectsSphere(q.land))landNear.add(q);
+      landNear.submit();
       const th=Math.atan2(camW.x,-camW.y),sCam=((th*R)%CIRC+CIRC)%CIRC;
       uGrassCell.value.set(Math.round(sCam/GSP),Math.round(camW.z/GSP));uCamS.value.set(sCam,camW.z);
       const dt=lastT<0?0:time-lastT;

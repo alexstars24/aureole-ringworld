@@ -9,9 +9,11 @@ export const GRID=24;
 const ROOT=2*HW, LEVELS=6, BLOCK=30, COLS=CIRC/BLOCK, ROWS=2*HW/BLOCK;
 export const nearSpacing=ROOT/(1<<LEVELS)/GRID;
 export const MAX_TILES=3072;
-type Patch={
+export type Patch={
   s:number;z:number;size:number;land:T.Sphere;water:T.Sphere|null;
-  relief:number;coast:boolean;children?:Patch[];d:number;morph:number
+  relief:number;coast:boolean;children?:Patch[];d:number;morph:number;
+  index:number;allow:number;
+  west:number;east:number;south:number;north:number
 };
 
 function sphere(s:number,z:number,size:number,lo:number,hi:number){
@@ -64,38 +66,108 @@ export function terrainCuts(world:Pick<WorldData,'height'|'water'>){
         }
       }
     }
-    return {s,z,size,relief,coast:cover===3,land:sphere(s,z,size,lo-7-size*.04,hi+4),
-      water:cover&1?sphere(s,z,size,bed-.3,peak+.3):null,d:0,morph:0};
+    return {s,z,size,relief,coast:cover===3,land:sphere(s,z,size,lo-3,hi+4),
+      water:cover&1?sphere(s,z,size,bed-.3,peak+.3):null,d:0,morph:0,
+      index:(z+HW)/size*(CIRC/size)+s/size,allow:Infinity,
+      west:0,east:0,south:0,north:0};
+  }
+  function divide(q:Patch){
+    if(q.children)return q.children;
+    const {s,z}=q,h=q.size/2;
+    return q.children=[patch(s,z,h),patch(s+h,z,h),patch(s,z+h,h),patch(s+h,z+h,h)];
   }
   const roots=Array.from({length:CIRC/ROOT},(_,i)=>patch(i*ROOT,-HW,ROOT));
   const leaves:Patch[]=[];
+  // Work breadth first so a patch knows how far its neighbours have
+  // unfolded before admitting a finer row. 0 is closed, 1 is fully open.
+  // Only the parents of the current level need a scratch grid.
+  const rows=1<<(LEVELS-1),open=new Float32Array(rows*rows*roots.length);
+  const even:Patch[]=[],odd:Patch[]=[];
+  const fold=(v:number)=>1-T.MathUtils.smoothstep(v,0,1);
+
   function select(eye:T.Vector3,view:T.Frustum,fov:number){
-    leaves.length=0;
     const zoom=Math.max(1,Math.min(1.86,Math.sqrt(.601/Math.tan(fov*Math.PI/360))));
-    let count=roots.length;
-    function visit(q:Patch,morph:number){
-      const {s,z,size,land,water}=q;
-      q.d=Math.max(0,eye.distanceTo(land.center)-land.radius);
-      if(size>nearSpacing*GRID&&count+3<=MAX_TILES&&morph===0){
-        const visible=view.intersectsSphere(land)||water&&view.intersectsSphere(water);
-        // Turning must not change the terrain in the light beam. Only
-        // looking through the glass needs extra refinement in front.
-        const edge=cutReach(size,q.relief,q.coast,visible?zoom:1);
-        if(q.d<edge){
-          // Introduce all four children on the parent's triangles, then
-          // unfold their additional rows. Never drop a far side for space.
-          count+=3;
-          const h=size/2;
-          const next=q.children??=[patch(s,z,h),patch(s+h,z,h),patch(s,z+h,h),patch(s+h,z+h,h)];
-          const weight=T.MathUtils.smoothstep(q.d,edge*.71,edge);
-          for(const child of next)visit(child,weight);
-          return;
+    let count=roots.length,level=roots;
+    leaves.length=0;
+    for(let depth=0;level.length;depth++){
+      const next=depth%2?odd:even;
+      next.length=0;
+      const height=1<<depth,width=height*roots.length;
+      if(depth<LEVELS)open.fill(0,0,width*height);
+      for(const q of level){
+        const {land,water,size}=q;
+        q.d=Math.max(0,eye.distanceTo(land.center)-land.radius);
+        if(depth===LEVELS||q.allow<=0||count+3>MAX_TILES){leaves.push(q);continue;}
+        // Blend the glass's extra resolving power outside the image.
+        // A hard frustum cut also changes visible shadows when turning.
+        let lens=1;
+        if(zoom>1){
+          let margin=0;
+          for(const plane of view.planes){
+            let reach=plane.distanceToPoint(land.center)+land.radius;
+            if(water)reach=Math.max(reach,plane.distanceToPoint(water.center)+water.radius);
+            margin=Math.min(margin,reach);
+          }
+          lens+=(zoom-1)*T.MathUtils.smoothstep(margin,-size,0);
+        }
+        const edge=cutReach(size,q.relief,q.coast,lens);
+        if(q.d>=edge){leaves.push(q);continue;}
+        open[q.index]=Math.min(q.allow,(edge-q.d)/(.29*edge));
+        count+=3;
+      }
+      if(depth===LEVELS)break;
+      for(const q of level){
+        const i=q.index,k=open[i];
+        if(!k)continue;
+        const x=i%width,west=open[x?i-1:i+width-1],east=open[x+1<width?i+1:i-width+1];
+        const south=i<width?k:open[i-width],north=i+width>=width*height?k:open[i+width];
+        const children=divide(q),m=fold(k);
+        for(let j=0;j<4;j++){
+          const child=children[j],a=Math.min(k,j&1?east:west),b=Math.min(k,j&2?north:south);
+          child.morph=m;
+          child.west=j&1?m:fold(a);child.east=j&1?fold(a):m;
+          child.south=j&2?m:fold(b);child.north=j&2?fold(b):m;
+          // The next cut starts only once both outside edges have
+          // reached full pitch. This also enforces the 2:1 limit.
+          child.allow=(Math.min(a,b)-1)*3;
+          next.push(child);
         }
       }
-      q.morph=morph;leaves.push(q);
+      level=next;
     }
-    for(const root of roots)visit(root,0);
     return leaves.sort((a,b)=>a.d-b.d);
   }
   return select;
+}
+
+// Identical topology in the eye, the two shadow populations and the
+// water. One interleaved upload per pass. No hidden vertical skirts.
+export function tileBatch(){
+  const v=GRID+1,g=new T.InstancedBufferGeometry();
+  const pos:number[]=[],index:number[]=[];
+  for(let y=0;y<=GRID;y++)for(let x=0;x<=GRID;x++){
+    pos.push(x,y,0);
+    if(x<GRID&&y<GRID){
+      const a=y*v+x;
+      index.push(a,a+v,a+1,a+1,a+v,a+v+1);
+    }
+  }
+  const stream=new T.InstancedInterleavedBuffer(new Float32Array(8*MAX_TILES),8).setUsage(T.DynamicDrawUsage);
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('tile',new T.InterleavedBufferAttribute(stream,4,0));
+  g.setAttribute('folds',new T.InterleavedBufferAttribute(stream,4,4));
+  g.setIndex(index);g.instanceCount=0;
+  let count=0;
+  function add(q:Patch){
+    const i=8*count++,a=stream.array;
+    a[i]=q.s;a[i+1]=q.z;a[i+2]=q.size;a[i+3]=q.morph;
+    a[i+4]=q.west;a[i+5]=q.east;a[i+6]=q.south;a[i+7]=q.north;
+  }
+  function submit(){
+    g.instanceCount=count;
+    stream.clearUpdateRanges();
+    if(count){stream.addUpdateRange(0,count*8);stream.needsUpdate=true;}
+    count=0;
+  }
+  return {geometry:g,add,submit};
 }

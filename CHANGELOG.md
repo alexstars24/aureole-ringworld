@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-16 · Astra · Remove a second sand repeat and stray paving from open country. Stitch land, water and sunlight at changing resolutions and steady the edges of low shadows.
+
 - 2026-12-16 · Astra · Join the tarns to the ice on foot, break up the rock-wall repeat and stop white triangles and bright seams on still water.
 
 - 2026-12-16 · Astra · Remove a dark band and the repeating sand grid. Carry the relief, planted avenues and ten distinct tree forms into the distance without drawing every stem.

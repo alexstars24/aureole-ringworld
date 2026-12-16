@@ -24,9 +24,22 @@ const sites=[
 ];
 const names=process.argv[4]?.split(',')||sites.map(q=>q[0]);
 const distances=process.argv[5]?.split(',').map(Number)||[240,480,625,1060,1940,480];
-// A vertical eye makes repetitions in the sand easy to measure. Remove
-// broad lighting first and correlate the remaining grain with itself
-// along the glass rim. Do not pass an empty, flat-coloured patch.
+// Bring out a repeating grain without testing the broad slope itself.
+// Clip single dark rocks so they cannot hide a fine regular pattern.
+function repetition(fine,width,height,angles){
+  let best=-1,dx=0,dy=0;
+  for(const [u,v] of angles)for(let gap=8;gap<=69;gap++){
+    const x=Math.round(u*gap),y=Math.round(v*gap);
+    let a=0,b=0,ab=0;
+    for(let j=Math.max(0,-y);j<height-Math.max(0,y);j+=2)for(let i=0;i<width-x;i+=2){
+      const p=fine[j*width+i],q=fine[(j+y)*width+i+x];
+      a+=p*p;b+=q*q;ab+=p*q;
+    }
+    const score=ab/Math.sqrt(a*b);
+    if(score>best){best=score;dx=x;dy=y;}
+  }
+  return {dx,dy,peak:+best.toFixed(3)};
+}
 async function groundCheck(p){
   const s=15183,z=664;
   const samples=[];
@@ -40,22 +53,18 @@ async function groundCheck(p){
       return c.fov;
     },{s,z,height,fov});
     const png=await p.screenshot({path:out+'/grain-'+height+'-'+fov+'.png'});
-    // No rocks on the middle part of the sand sheet.
-    const img=sharp(png).extract({left:384,top:240,width:384,height:224}).greyscale();
-    const src=await img.clone().raw().toBuffer(),mean=await img.blur(2.2).raw().toBuffer();
-    const fine=Float32Array.from(src,(v,i)=>v-mean[i]);
-    let best=-1,lag=0;
-    for(let gap=8;gap<=69;gap++){
-      let a=0,b=0,ab=0;
-      for(let j=0;j<224;j+=2)for(let i=0;i<384-gap;i+=2){
-        const x=fine[j*384+i],y=fine[j*384+i+gap];
-        a+=x*x;b+=y*y;ab+=x*y;
-      }
-      const score=ab/Math.sqrt(a*b);
-      if(score>best){best=score;lag=gap;}
-    }
+    const band=async(left,top,width,height)=>{
+      const img=sharp(png).extract({left,top,width,height}).greyscale();
+      const src=await img.clone().raw().toBuffer(),mean=await img.blur(2.2).raw().toBuffer();
+      return Float32Array.from(src,(v,i)=>v-mean[i]);
+    };
+    const fine=await band(384,240,384,224);
+    const {peak:repeat,dx:lag}=repetition(fine,384,224,[[1,0]]);
     const rms=Math.sqrt(fine.reduce((a,b)=>a+b*b,0)/fine.length);
-    const sample={height,lens,lag,repeat:+best.toFixed(3),rms:+rms.toFixed(3)};
+    const lower=await band(140,404,872,286);
+    const c=Math.SQRT1_2;
+    const floor=repetition(lower.map(v=>Math.min(6,Math.max(-6,v))),872,286,[[1,0],[0,1],[c,c],[c,-c]]);
+    const sample={height,lens,lag,repeat,rms:+rms.toFixed(3),floor};
     samples.push(sample);console.log('grain',sample);
   }
   return samples;
@@ -106,7 +115,7 @@ try{
   if(names.includes('sand')){
     const grain=await groundCheck(p);
     writeFileSync(out+'/grain.json',JSON.stringify(grain,null,2));
-    assert(grain.every(q=>q.repeat<.25&&q.rms>.1),'Repeating or missing sand texture');
+    assert(grain.every(q=>q.repeat<.11&&q.floor.peak<.08&&q.rms>.5),'Repeating or missing sand texture');
   }
   writeFileSync(out+'/survey.json',JSON.stringify(stats,null,2));assert(stats.length);assert.deepEqual(errors,[]);
 }finally{await browser.close()}
