@@ -27,6 +27,19 @@ These places share coordinates with the field atlas and in-game map. The water b
 - **Cinder Sound（烬湾）, The Swallows（落水洼） and The Stone Lanes（石巷）.** A breach in a bed of imported filter stone, hollows cut down into a limestone table, then residual towers above a level floor. The ring needs no active volcano.
 - **The Reed Shares（苇圩） and The Hook（钩岬）.** A regular working bank opens into a branching delta behind a hooked beach.
 
+## Where two surfaces meet
+
+| Place | What to look for | Return by |
+|---|---|---|
+| The Sounding Vaults | The first low opening leads under chalk to a footway, three crosscuts, a stream and three old roof falls. Tap the facets at a dry bank. | Swim beneath the roof. Look for roots around the same holes from above. |
+| The Hanging Nursery | A long stayed way from the low bank to rows of saplings. Stays run back to the rim. | Look through the central opening to find the pond; glide to the other shore or descend by the bridge. |
+| The Blue Stair | A stream of compressed ice crossing the older snowline. Look along the blue edges of the staggered cracks. | Follow the unbroken snow along their ends. Walking gives more purchase than running. |
+| The Keels | Wind exposes ochre fins. Their short, steep faces point the same way. | Follow the oblique cut through their long axes. |
+| The Breathers | Three pools above one another, separate lips of warm scale. Watch the pressure pass between them. | Skirt the long, dry shelf on the glass side. |
+| The White Orchard | Drowned tree rows cross the shore obliquely. Dark wood gives the old water mark. | Find the one dry cross-bank through the rows. |
+
+Use `node tools/land-cover.mjs` to check the broad mix. Each sample belongs to one class: water, snow, dryland, wetland or potential woodland first, then the remaining open country by local relief. These are estimates of the view from above, not a census of plants, and do not count a second floor twice.
+
 ## Test on foot
 
 Limit large climbs to places that earn the view. Check the local rise over a 200 m neighbourhood on dry land, separately from altitude. Inspect the worst slopes from below and across the ring. Reject isolated spikes, straight patch edges, perched water and repeating ridges. Follow a low route across each transition and the map seam. Contrast, curiosity and access decide the selection; flatness is a diagnostic.

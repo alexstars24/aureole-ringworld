@@ -19,4 +19,4 @@ Work in priority order. These are goals and acceptance checks. [Play](../README.
 
 ## Later
 
-Consider passages below a second surface, changing water levels and seasonal vegetation only when support, navigation and persistence can agree. [Story](STORY.md) remains on hold until requested.
+Consider extending the underground branches, changing water levels and seasonal vegetation only when support, navigation and persistence can agree. [Story](STORY.md) remains on hold until requested.

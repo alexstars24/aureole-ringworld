@@ -179,6 +179,13 @@ for(let x=0;x<NX;x++) {
       const edge=Math.max(Math.abs(s-12711)-17,Math.abs(z)-45);
       h=Math.min(h,mix(h,239-6*Math.abs(z)/13,1-ss(0,10,edge)));
     }
+    // The tilted pre-dam relief crosses the old clipping box on the
+    // shores. Return the sill to grade before ending open water.
+    if(s>=13014&&s<13610&&Math.abs(z)>180&&Math.abs(z)<693){
+      const inland=Math.abs(z-v.centre)-v.width*1.4-16;
+      const berm=v.level+Math.min(7,.166*(inland+42))+2*fbm(s,z,218,3,227);
+      h=mix(h,Math.max(h,berm),ss(178,210,Math.abs(z))*ss(693,536,Math.abs(z))*ss(z<0?13369:13610,z<0?13345:13420,s));
+    }
     H[i]=h;
     if(h<v.level-.025 && (backwater(s) || Math.abs(z-v.centre)<v.width*1.4+16 || (s>12500&&s<12996&&Math.abs(z)<198))) W[i]=v.level;
     if(s>=16352 && s<16368 && Math.abs(z)<235)W[i]=-100;
@@ -213,6 +220,16 @@ for(let x=0;x<NX;x++){
   }
 }
 sealMargins(H);
+// The final glass rows inherit the contributing water level as well as
+// the new height, so the last patch of a channel cannot break mid-water.
+for(let i=0;i<NX;i++)for(const dir of [-1,1]){
+  const edge=i+(dir>0?0:(NZ-1)*NX);
+  if(!backwater((i+.5)*DX))continue;
+  for(let j=2;j>=0;j--){
+    const k=edge+j*dir*NX;
+    W[k]=H[k]<rivers[i].level-.025?rivers[i].level:-100;
+  }
+}
 const pt=(i:number)=>({s:(i%NX+.5)*DX,z:(Math.floor(i/NX)+.5)*DX-HW});
 function peak(a:number,b:number){let j=-1;for(let i=0;i<N;i++)if(i%NX>=a/DX&&i%NX<b/DX&&(j<0||H[i]>H[j])) j=i; return {...pt(j),h:+H[j].toFixed(2)};}
 function course(a:number,b:number) {

@@ -16,6 +16,8 @@ Three original eight-bar airs use bowed strings, harp and reed. The harbour give
 | On soft ground | Separate loose grit, damp ground and dry sand from paving. Follow a boot print back to the step that made it. |
 | At the oars | A short splash belongs to the catch. Do not repeat it on the return or when coasting. |
 | Under cover | Shutters knock against their stops. A tapped stem has a hollow pitched answer unlike the sound of wood. |
+| At the three outlets | A quiet leak precedes each pulse. The far plume's rush follows its rise. |
+| Under limestone | Let footsteps, drips and pitched crystal strikes share a longer tail. Do not follow a silent roof with outdoor wind at full level. |
 | At work | Give striking, snuffing, drawing water, the shuttle and moving bridge different attacks and durations. Keep a distant mallet in phase with its visible source. |
 
 ## Listening check

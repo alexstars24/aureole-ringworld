@@ -9,6 +9,7 @@ A TypeScript application with Three.js WebGPU rendering, an offline terrain bake
 - **Change water travel:** `src/ring/boatways.ts` owns hulls, courses, seats and rowing. `app.ts` supplies water, masonry, controls and the common follow step. The scene and the map read the same launch coordinates.
 - **Change a local action:** `src/game/reach.ts` checks aim and obstructions. `src/ring/rooms.ts` locates the lamp; `src/render/wells.ts` drives the crank, line and bucket.
 - **Change the country:** `tools/bake/landmarks.ts` shapes local drainage and route sections. `src/ring/habitats.ts` aligns those routes with cover, maps and names. Run `npm run bake`, `node tools/atlas-map.mjs`, then rebuild. [Reference studies](ART.md#banks-and-inhabited-streets) separate concept images from the disk views.
+- **Change a second surface:** `src/ring/formations.ts` locates the openings and pressure cycles; `tools/bake/basins.ts` cuts the beds. `src/ring/strata.ts` supplies the same signed, clipped triangles to masonry collision and `src/render/overhangs.ts`. Keep navigation, water, planting and map in agreement across the lip. `src/ring/wind.ts` holds the periodic gust shared by the visual and audible wind.
 - **Change a neighbourhood:** `src/ring/errands.ts` plans paths once, `src/render/residents.ts` advances work and rest, `src/render/street-fronts.ts` builds porches and arcades. Keep the table and stopping points in the same coordinates.
 - **Change a map:** `src/game/atlas.ts` owns projection, picking and drawing. It reads the actual room list, lanes and masonry decks. `src/ring/atlas.ts` names locations for the map, field glass and travel captions. The mill span is defined in `src/ring/masonry.ts`.
 - **Change a save:** `src/game/shelf.ts` owns the edition 3 record, surface arrivals, safe positions, settings and migration. The parked story sheets in `journey.ts` and `palimpsest.ts` are outside the active game.
@@ -68,6 +69,8 @@ Run `npm test` before committing. After gameplay changes rebuild the disk file. 
 ```sh
 node tools/filecheck.mjs captures/start  # start, walk, exit flight, glide, map and menu
 node tools/controls-check.mjs captures/controls  # bindings, zoom, drag, pin, flight, landing and restored view
+node tools/land-cover.mjs                 # area estimate and threshold sensitivity
+node tools/wonders.mjs captures/wonders   # six returns, underground swim, collision and chime
 node tools/presence.mjs captures/presence # stairs both ways, shutters, rowing, passenger reload, tracks, grazing and woodland
 node tools/house-day.mjs captures/day    # shuttle, stops, errands away from the eye, rest, return
 node tools/door-sight.mjs captures/door  # actual triangles at the open thresholds

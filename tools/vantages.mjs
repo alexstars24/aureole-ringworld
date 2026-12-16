@@ -3,6 +3,24 @@ import { homes } from '../src/ring/homes.ts';
 // Eye level and long views of the same country. Coordinates in metres on the
 // unrolled strip; angles in degrees, light in radians after local noon.
 const routes=[
+ ['gallery-mouth',2804,-808,1.72,1,7,-.4],
+ ['gallery-eye',2946,-825,1.78,17,10,.32],
+ ['gallery-pool',3011,-786,1.8,40,15,-.61],
+ ['gallery-high',2727,-822,187,9,-29,-.61],
+ ['gallery-roof',2886,-818,48,4,-11,.4,true],
+ ['seed-bank',5680,687,2,52,26,-.7],
+ ['seed-bridge',5504,792,61.1,0,12,-.53,true],
+ ['seed-below',5687,717,42,39,29,-.38,true],
+ ['seed-bed',5708,792,111.75,8,1,-.53,true],
+ ['seed-high',5470,613,244,31,-18,-.52],
+ ['ice-run',10926,-960,1.8,7,-8,.64],
+ ['ice-high',11389,-821,277,-166,-17,.66],
+ ['keel-road',13388,834,1.76,25,8,-.72],
+ ['keel-high',13060,645,212,24,-23,.52],
+ ['breath',15805,731,1.76,49,5,-.49],
+ ['breath-high',15623,670,158,28,-27,-.55],
+ ['white-trees',21365,-800,2.4,6,0,-.62],
+ ['orchard-high',21150,-811,133,9,-19,.41],
  ['alder-runs',4415,875,2.2,-24,-7,-0.48],
  ['alder-high',4000,900,137,-14,-18,0.42],
  ['wood-hollow',6645,-695,1.7,-11,3,-0.5],
@@ -164,6 +182,7 @@ for (const [i,t] of seats.entries()) {
      [`home-${i}`,q.s+.45,q.z+3.16,t.h+1.84,-94,-7,i%2?2.94:-.45,true]);
 }
 export const VANTAGES=routes.map(([name,s,z,h,y,p,delta,absolute])=>({name,code:`const d=__dbg;d.setSky(d.skyFor(${s},${delta}));d.setView(${s},${z},${h},${y},${p});${absolute?`d.setHeight(${h});`:''}`}));
+VANTAGES.push({name:'blow',seconds:7,code:"const d=__dbg;d.setSky(d.skyFor(15826,-.65));d.setView(15792,723,1.72,44,12);"});
 VANTAGES.push({name:'soaring',code:`const d=__dbg;
  const [s,z,h,a]=d.RS.fauna.birdAt(32,0),look=a+2.54;
  d.setSky(d.skyFor(s,-.46));d.setView(s-18*Math.cos(look),z-18*Math.sin(look),0,look*180/Math.PI,-11);

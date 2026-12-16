@@ -1,3 +1,4 @@
+import { blown } from './wind.ts';
 import { cinder, floodwood, glade, springBank } from '../ring/habitats.ts';
 import { rainShadow } from '../ring/rain-shadow.ts';
 // Trees: a forest map shared with the ground shader, two procedurally built species,
@@ -12,6 +13,7 @@ import { sampleField, type WorldData } from '../ring/data.ts';
 import { regionAt } from '../ring/regions.ts';
 import { fbm, hash, mulberry } from '../ring/noise.ts';
 
+import type { Stratum } from '../ring/strata.ts';
 import { groves } from '../ring/groves.ts';
 import type { Village } from '../ring/villages.ts';
 import { forestSampler } from '../ring/forest.ts';
@@ -398,7 +400,7 @@ export function standTint(s: any, z: any, k: number) {
   t = mix(t, vec3(2.0, 0.95, 0.5), copper.mul(0.75));
   return mix(vec3(1), t, k);
 }
-export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, villages: Village[], detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: TreeCtx) {
+export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, villages: Village[], detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: TreeCtx, beds:Stratum[]=[]) {
   const fol = foliageTextures();
   const kinds = [conifer(11, 1), conifer(37, 1), conifer(11, 0), broadleaf(23, 1), broadleaf(71, 1), broadleaf(23, 0), bush(5, 1), bush(43, 1, true), bush(5, 0), conifer(11,2), broadleaf(23,2), broadleaf(65,1,true)].map((geo, kind) => {
     const inst = new Float32Array(MAXT * 4), inst2 = new Float32Array(MAXT * 4);
@@ -411,8 +413,11 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const p = positionGeometry, n = normalGeometry;
     const ca = cos(tj.x), sa = sin(tj.x);
     // sway: the crown moves, the base stays
-    const sway = sin(C.uTime.mul(0.9).add(ti.x.mul(0.05)).add(ti.y.mul(0.07))).mul(p.y.mul(p.y)).mul(0.012);
-    const lx = p.x.mul(tj.y).add(sway), lz = p.z.mul(tj.y), ly = p.y;
+    const flex = p.y.mul(p.y);
+    const flutter=sin(C.uTime.mul(2.61).add(ti.y.mul(.73)).add(p.x.mul(7)).sub(p.z.mul(4)));
+    const sway=blown(ti.x,ti.y,C.uTime).sub(.27).mul(kind>=6&&kind<=8?.084:.031)
+      .add(flutter.mul(kind>=6&&kind<=8?.013:.003)).mul(flex);
+    const lx = p.x.mul(tj.y), lz = p.z.mul(tj.y), ly = p.y;
     // Only the cheap outer models change scale. Use the player camera even in the shadow pass.
     let scale: any = ti.w;
     if (kind===2 || kind===5 || kind===8) {
@@ -420,7 +425,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
       const end = (kind === 8 ? RB : RAD) - REFRESH;
       scale = ti.w.mul(float(1).sub(smoothstep(end - (kind === 8 ? 38 : 100), end, dist)));
     }
-    const dS = ca.mul(lx).sub(sa.mul(lz)).mul(scale), dZ = sa.mul(lx).add(ca.mul(lz)).mul(scale), dH = ly.mul(scale);
+    const dS = ca.mul(lx).sub(sa.mul(lz)).add(sway).mul(scale), dZ = sa.mul(lx).add(ca.mul(lz)).add(sway.mul(.31)).mul(scale), dH = ly.mul(scale);
     m.positionNode = C.bend(ti.x.add(dS), ti.z.add(dH), ti.y.add(dZ));
     (m as any).receivedShadowPositionNode = varying(C.bend(ti.x.add(dS), ti.z.add(dH), ti.y.add(dZ)), 'vWorldTr' + kind);
     const fr = C.frame(ti.x);
@@ -470,7 +475,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
   const canopy=(species:number,d:number,variant:number)=>d<NEAR_T ? species*3+variant : d<139 ? 9+species : species*3+2;
   let lastS = NaN, lastZ = NaN;
   const fAt = forestSampler(forest);
-  const gardens = groves(world, villages);
+  const gardens = groves(world, villages,beds);
   // Keep a small halo beyond the largest camera boom and refresh span.
   // The collision radius comes from the basal taper of the actual stem.
   const trunks:{s:number;z:number;h:number;top:number;r:number}[]=[];

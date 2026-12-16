@@ -1,5 +1,7 @@
 // Original score: three eight-bar airs, arranged by place and light. Resonators and
 // envelopes are generated locally. Schedule a bar ahead against the audio clock.
+import { vents, discharge } from '../ring/formations.ts';
+import { airAt } from '../ring/wind.ts';
 import { valley, gap, offset } from '../ring/country.ts';
 import { workday,market } from '../ring/workday.ts';
 import { seats } from '../ring/country.ts';
@@ -44,7 +46,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  }
  const ring=resonances(c,bed);
  const leaves=noiseLayer(3320,1.06),branches=noiseLayer(764,1.77),fire=noiseLayer(546,1.3),surf=noiseLayer(636,.63),thunder=noiseLayer(216,1.22);
- let nextSpark=0,nextRustle=0,nextBell=5;
+ let nextDrop=0,nextSpark=0,nextRustle=0,nextBell=5;
  const wind=noiseLayer(386,.83),rush=noiseLayer(1060,.82),river=noiseLayer(2580,.57),cloth=noiseLayer(684,2.02);
  function tick(hz:number,loud:number,duration:number,q=1,delay=0,direction=0){
    const t=c.currentTime+.01+delay,src=c.createBufferSource(),bp=c.createBiquadFilter(),env=c.createGain();
@@ -83,7 +85,15 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  };
  let answering:boolean|'water'=false,phrase=0;
  function play(area:number,answer:boolean|'water'=false){begin=area;answering=answer;bar=0;beat=c.currentTime+.18;}
- function cue(tag:string){
+ function cue(tag:string,size=1){
+   if(tag==='crystal'){
+     const root=987/Math.sqrt(size);
+     tick(1934,.073,.113,2.43);
+     ring(c.currentTime+.008,root,2.31,.071,0);
+     ring(c.currentTime+.012,root*2.032,.87,.024,.1);
+     ring(c.currentTime+.197,root*.994,1.42,.023,-.74);
+     ring(c.currentTime+.452,root*1.003,1.29,.012,.61);
+   }
    if(tag==='strike'){tick(3130,.17,.064,1.21);tick(1130,.15,.36,.5,.061);}
    if(tag==='snuff'){tick(1320,.14,.21,.42);tick(410,.15,.083,1.4,.078);}
    if(tag==='shuttle'){
@@ -191,16 +201,22 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    const wheel=distance(4467,-19,20),spring=distance(14480,-76,260);
    const pan=Math.cos(yaw)*Math.sign(v.centre-st.z)*.75;
    const fallsPan=orient(16368,0,yaw,st),env=acoustics(st,area,probe);
-   const {room:inRoom,vault,gallery,surface,canopy}=env;
+   const {room:inRoom,vault,gallery,cave,surface,canopy}=env;
    const town=seats[area],shop=distance(town.s+market.counter,town.z+market.z,town.h+1),workPan=orient(town.s+market.counter,town.z+market.z,yaw,st);
-   const outside=inRoom?.19:gallery?.65:1;
+   const outside=inRoom?.19:cave?.24:gallery?.65:1;
    const str=outside/(1+(shop/12)**2);
    const {strike,paddle}=workday(clock);
-   const stoneHall=vault||gallery,under=st.submerged>.32;
-   echo.delayTime.setTargetAtTime(inRoom?.029:gallery?.077:vault?.149:.224,now,.12);
+   const stoneHall=vault||gallery||cave,under=st.submerged>.32;
+   echo.delayTime.setTargetAtTime(inRoom?.029:cave?.117:gallery?.077:vault?.149:.224,now,.12);
    echoGain.gain.setTargetAtTime(under?.004:stoneHall?.28:falls<60?.16:inRoom?.074:.02,now,.22);
    reflected.gain.setTargetAtTime(under?.065:stoneHall?.266:inRoom?.089:.144,now,.47);
-   const air=(.71+.24*sin(clock*.71)+.14*sin(clock*1.91+area));
+   const air=.29+.86*airAt(st.s,st.z,clock);
+   if(cave&&now>nextDrop&&!under){
+     nextDrop=now+.35+Math.random()*2.18;
+     const pan=Math.random()*1.6-.8;
+     tick(2790,.027,.061,1.36,.005,pan);
+     ring(now+.021,712+Math.random()*460,.24,.011,pan);
+   }
    const shelter=1-.56*canopy, high=Math.min(1,env.height/90);
    const shore=outside/(1+(d/15)**2), hearth=env.hearth;
    const firePan=hearth?orient(hearth.s,hearth.z,yaw,st):0;
@@ -253,8 +269,16 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    previousHit=strike;previousPaddle=paddle;
    wind((.068*air*shelter+.025*high+(flying?.115:0))*(.69+.31*day)*outside,.18*sin(now*.18),now);
    const violence=1/(1+(falls/62)**2),sink=under?.29:1;
-   rush((flying?.039+Math.max(0,-st.vh)*.006:0)+.18*violence*outside,fallsPan,now);
-   thunder(.17*violence*outside*(.9+.1*sin(clock*1.61)),fallsPan*.47,now);
+   let steam=0,plume=0;
+   for(const v of vents){
+     const range=distance(v.s,v.z,v.h);
+     if(range>210)continue;
+     const force=discharge(clock-range/340,v.delay)*Math.sqrt(v.jet/32)/(1+(range/42)**2);
+     if(force>steam){steam=force;plume=orient(v.s,v.z,yaw,st);}
+   }
+   const source=steam>violence?plume:fallsPan;
+   rush((flying?.039+Math.max(0,-st.vh)*.006:0)+(.18*violence+.31*steam)*outside,source,now);
+   thunder((.17*violence+.21*steam)*outside*(.9+.1*sin(clock*1.61)),source*.47,now);
    const rising=(.12+.092*Math.cos(clock*2.41))/(1+(spring/12)**2);
    river((.061/(1+d/21)+.104*violence+rising)*outside,spring<38?orient(14480,-76,yaw,st):falls<90?fallsPan:pan,now);
    cloth(flying?.058+.024*Math.sin(6*now):0,-.24,now);
@@ -265,13 +289,14 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
      const gain=Math.min(1.12,.46+st.speed*.135), shoe=side*.13;
      // Heel, sole, toe. Contact sounds belong to the surface underfoot.
      const [body,attack,scuff,level]={wood:[336,.189,1024,.052],wool:[247,.113,689,.02],stone:[489,.233,2136,.101],
-       sand:[259,.136,2674,.063],mud:[151,.19,746,.093],grit:[411,.157,3210,.084],
+       ice:[676,.137,3813,.092],sand:[259,.136,2674,.063],mud:[151,.19,746,.093],grit:[411,.157,3210,.084],
        grass:[223,.168,1656,.061],snow:[377,.121,2195,.073],needles:[348,.154,1833,.074],water:[894,.163,2360,.097]}[surface];
      tick(body*(.96+Math.random()*.096),attack*gain,swim?.48:.193,surface==='wood'?2.2:.92,0,shoe);
      tick(scuff*(.94+.12*Math.random()),level*gain,swim?.43:.19,1,.039,shoe*1.28);
      if(surface==='wood')ring(now+.027,173+side*9,.265,.027*gain,shoe);
      if(surface==='mud')tick(516,.067*gain,.134,.87,.109,shoe);
      if(surface==='grit'||surface==='sand')tick(1840+Math.random()*690,.075*gain,.214,surface==='sand'?.53:1.57,.074,shoe);
+     if(surface==='ice')ring(now+.027,473+side*13,.148,.021*gain,shoe);
      if(surface==='stone')tick(1109,.094*gain,.079,2,.061,shoe);
      if(surface==='needles'||surface==='snow'||surface==='grass'){
        for(let i=0;i<3;i++)tick(1200+Math.random()*2000,level*gain*(i===0?.7:.38),.088,1.6,.044+i*.019,shoe);

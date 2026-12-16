@@ -1,3 +1,4 @@
+import { blueIce, garden, mineral, vault } from '../ring/formations.ts';
 import { cinder, landmarks } from '../ring/habitats.ts';
 import { rainShadow, saltPan } from '../ring/rain-shadow.ts';
 import { CIRC,DX,HW,NX,NZ } from '../ring/const.ts';
@@ -98,7 +99,7 @@ function relief(w:WorldData,canopy:Cover){
    const s=(x*2+1.5)*DX,z=(y*2+1.5)*DX-HW;
    const dry=rainShadow(s,z),wood=canopy(s,z),ash=cinder(s,z);
    const salt=saltPan(s,z)>.55&&h<282;
-   const rgb=pool?h>360?[81,142,154]:[45,101,105]:salt||h>412?[242,226,194]:
+   const rgb=pool?h>360||mineral(s,z)>.45?[81,142,154]:[45,101,105]:blueIce(s,z)>.45?[176,215,217]:salt||h>412?[242,226,194]:
      [217-green*74-dry*9-wood*121-ash*86,195-green*26-dry*54-wood*63-ash*95,144-green*17-dry*57-wood*57-ash*55];
    const k=pool?((shore?1.8:1.29)-Math.min(.43,(water[i]-h)*.021)):(1+shade*.61)*contour;
    for(let n=0;n<3;n++)im.data[j+n]=rgb[n]*k+(Math.sin(i*1.781)*3.5);im.data[j+3]=255;
@@ -169,6 +170,7 @@ function roof(ctx:Pen,q:House,unit:number){
 type Plan={
   world:WorldData; base:HTMLCanvasElement; book:RecordBook;
   launches:(Point&{yaw:number})[];
+  upper:{origin:Point;radius:number;outline:Path2D;soil:boolean;hollow:boolean}[];
   villages:Village[]; houses:House[]; masonry:Masonry; decks:ReturnType<Masonry['decks']>;
 };
 function streets(ctx:Pen,{X,Y,unit}:ReturnType<typeof mapView>,{villages,houses,masonry,decks,launches}:Plan){
@@ -234,10 +236,24 @@ function streets(ctx:Pen,{X,Y,unit}:ReturnType<typeof mapView>,{villages,houses,
   }
 }
 
+// The contour lines are cut from the walkable layers. Draw the outside
+// edges and openings, but keep the watercourse readable through the rock.
+function overhead(bodies:Masonry){
+  return bodies.strata.map(b=>{
+    const outline=new Path2D();
+    b.faces((_,side)=>{
+      if(!side)return;
+      const [a,c]=side;
+      outline.moveTo(a.x,a.z);outline.lineTo(c.x,c.z);
+    });
+    return {origin:b.origin,outline,radius:b.step*b.cols/2,soil:b.origin===garden,hollow:b.origin===vault};
+  });
+}
+
 export function fieldAtlas(world:WorldData,book:RecordBook,villages:Village[],houses:House[],masonry:Masonry,canopy:Cover,launches:Plan["launches"]){
   let plan:Plan|undefined;
   return (canvas:HTMLCanvasElement,eye:Pose,cursor:Cursor|null,phi:number)=>{
-    plan??={world,launches,base:relief(world,canopy),book,villages,houses,masonry,decks:masonry.decks()};
+    plan??={world,launches,upper:overhead(masonry),base:relief(world,canopy),book,villages,houses,masonry,decks:masonry.decks()};
     if(cursor)drawMap(canvas,plan,eye,cursor,phi);
     else circuit(canvas,plan.base,book,eye,phi);
   };
@@ -266,6 +282,14 @@ function drawMap(canvas:HTMLCanvasElement,plan:Plan,st:Pose,cursor:Cursor,phi:nu
   for(let s=mid-span/2-DX;s<=mid+span/2+DX;s+=DX)ctx.lineTo(X(s),Y(roadAt(s)));
   ctx.lineJoin='round';
   stroke('#936840',Math.max(7,4.2/unit+3));stroke('#ffe9b6',Math.max(4,4.2/unit));
+  if(cursor.level>=1)for(const {origin:p,outline,radius,soil,hollow} of plan.upper){
+    const x=X(p.s),y=Y(p.z),r=radius/unit;
+    if(x+r<0||x-r>width||y+r<0||y-r>height)continue;
+    ctx.save();ctx.translate(x,y);ctx.scale(1/unit,1/unit);
+    ctx.strokeStyle=hollow?'#5847379c':soil?'#f2c379':'#783f29';
+    ctx.lineWidth=(hollow?2.3:3.8)*unit;ctx.lineCap='round';ctx.stroke(outline);
+    ctx.restore();
+  }
   if(cursor.level>=2)streets(ctx,view,plan);
   ctx.fillStyle=red;
   for(const [s,z] of b.paths){

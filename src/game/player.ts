@@ -3,6 +3,7 @@
 // platformer physics; the renderer bends the result onto the ring. No drawing in this file.
 //
 // Free flight supplies a separate force law; gravity and gliding use update().
+import { blueIce } from '../ring/formations.ts';
 import {findLedge,overLedge,type Ledge} from './ledge.ts';
 
 export type Mode = 'ground' | 'air' | 'glide' | 'swim' | 'climb' | 'mantle' | 'flight';
@@ -266,7 +267,11 @@ export function createPlayer(w: World, s0: number, z0: number) {
         const cosine=(st.vs*ts+st.vz*tz)/Math.max(.001,st.speed*Math.hypot(ts,tz));
         const turn=Math.min(1,Math.max(0,(1-cosine)*.5));
         const brake=mag<.05?Math.max(1.65,Math.min(2.45,st.speed*.35)):1+.92*turn;
-        const travel=stride(st,ts,tz,P.accel*(st.dash>0?3:brake),dt);
+        // A foot slides over blue ice until the next edge bites. Walking
+        // deliberately gives more purchase than attempting a sprint turn.
+        const ice=blueIce(st.s,st.z);
+        const grip=P.accel*(st.dash>0?3:brake);
+        const travel=stride(st,ts,tz,grip*(1-ice)+ice*(inp.walk?14:mag<.05?3.68:6.45),dt);
         if(mag>.015)turnToward(Math.atan2(wz,ws),st.speed<.9?21:14+7*turn,dt);
         st.s=wrap(st.s+travel.s);st.z+=travel.z;
         const g2 = w.ground(st.s, st.z, st.h);

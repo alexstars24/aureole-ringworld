@@ -1,5 +1,6 @@
 // Listen to the same ground and rooms as the walker. The camera can move
 // outside while the person is still in a doorway, so use the feet for this.
+import { vault as cap, mineral, garden, blueIce, throat } from '../ring/formations.ts';
 import { seats, offset } from '../ring/country.ts';
 import { homes } from '../ring/homes.ts';
 import { rainShadow, saltPan } from '../ring/rain-shadow.ts';
@@ -19,15 +20,18 @@ export function acoustics(st:Pick<Body,'s'|'z'|'h'|'mode'|'groundS'|'groundZ'>,a
   const vault=Math.abs(s-12800)<23&&Math.abs(z)<228&&Math.abs(h-272)<6;
   const gallery=Math.abs(s-16361)<6&&Math.abs(z)<69&&h>=149&&h<166;
   const pier=Math.abs(s-1500)<13&&z> -477&&z< -410&&Math.abs(h-4.1)<.48;
-  const boards=pier||Math.abs(s-4500)<3&&Math.abs(z)<53&&h>21||Math.abs(s-22500)<24&&Math.abs(z+111)<52&&h>2;
+  const x=s-cap.s,y=z-cap.z;
+  const cave=Math.abs(x)<176&&Math.abs(y)<64&&h<34&&throat(x,y)>0;
+  const stairs=st.h>53&&s>garden.s-300&&s<garden.s-76&&Math.abs(z-garden.z)<2.53;
+  const boards=stairs||pier||Math.abs(s-4500)<3&&Math.abs(z)<53&&h>21||Math.abs(s-22500)<24&&Math.abs(z+111)<52&&h>2;
   const road=Math.abs(roadAt(s)-z)<2.45, steps=Math.abs(s-1500)<4&&z< -481&&z> -548;
   const canopy=land?.canopy??0, ground=land?.ground??h, height=Math.max(0,h-ground);
-  const rock=land?.paved||road||steps||vault||gallery||Math.hypot(st.groundS,st.groundZ)>.53;
+  const rock=cave||mineral(s,z)>.35||land?.paved||road||steps||vault||gallery||Math.hypot(st.groundS,st.groundZ)>.53;
   const rug=interior?.rug??(room&&Math.abs(s-(domestic?cottage.s:t.s))<.65);
   const soft=(land?.bank??Infinity)<2.6?'mud':(land?.bank??Infinity)<6?'sand':cinder(s,z)>.4||quarry(s,z)>.45||saltPan(s,z)>.5?'grit':
     rainShadow(s,z)>.56?'sand':canopy>.17?'needles':'grass';
-  const surface=st.mode==='swim'?'water':rug?'wool':room||boards?'wood':rock?'stone':ground>420?'snow':soft;
-  return {domestic,hearth,room,vault,gallery,surface,canopy:canopy*(1-ss(8,63,height)),height} as const;
+  const surface=st.mode==='swim'?'water':rug?'wool':room||boards?'wood':blueIce(s,z)>.64?'ice':rock?'stone':ground>420?'snow':soft;
+  return {domestic,hearth,room,vault,cave,gallery,surface,canopy:canopy*(1-ss(8,63,height)),height} as const;
 }
 
 // Small modal sounds: wood flexing, metal cooling and the two cast bells.

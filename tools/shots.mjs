@@ -27,7 +27,7 @@ for (const v of VANTAGES) {
   const t0 = Date.now();
   const r = await p.evaluate(`(async () => { ${v.code}; const dd = __dbg;
     if (dd.renderFull) { const x = dd.renderFull(10); return x; }
-    return await dd.renderShot(); })()`).catch(e => 'EVAL ERR ' + e.message);
+    return await dd.renderShot(6,${v.seconds??'undefined'}); })()`).catch(e => 'EVAL ERR ' + e.message);
   if (typeof r === 'string' && r.startsWith('EVAL ERR')) throw Error(r);
   if(args.meshes) { // A single staged frame: geometry counts, not a timing benchmark.
     const sample = await p.evaluate(()=>{ let waterTiles=0,waterTris=0,rocks=0,zeroSized=0;

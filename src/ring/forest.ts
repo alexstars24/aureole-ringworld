@@ -1,3 +1,4 @@
+import { openRock } from './formations.ts';
 import { cinder, floodwood, folds, glade, springBank } from './habitats.ts';
 import { rainShadow } from '../ring/rain-shadow.ts';
 // Shared canopy density for terrain colour, tree placement and grazing habitat.
@@ -44,6 +45,7 @@ export function forestMap(world: WorldData) {
     d*=1-pasture*(.99-.49*ss(.48,.79,stands));
     d*=1-glade(s,z);
     d*=1-cinder(s,z);
+    d*=1-openRock(s,z);
     if(z< -486&&s>19376&&s<21268)d*=ss(.59,1,Math.hypot((s-20322)/946,(z+838)/352));
     if(s>80&&s<2820)d*=ss(9,21,h);
     if (R.index === 7) d *= 0.25;

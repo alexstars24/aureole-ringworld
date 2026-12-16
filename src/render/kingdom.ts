@@ -1,5 +1,6 @@
 // An original architectural kit. The silhouette is built from the same piers,
 // vaults and stairs that the player can stand on, not a painted distant city.
+import { upperGround } from './overhangs.ts';
 import { charterFront } from './charter-front.ts';
 import { wares } from './workshop.ts';
 import { Builder, nearKey, STONE, WALL, WOOD, GLOW, GLASS, ROOF } from './masonry-kit.ts';
@@ -18,6 +19,7 @@ const chalk=[.61,.55,.43], base=[.27,.245,.21], trim=[.75,.655,.48], slate=[.052
  ink=[.025,.033,.042], silk=[.48,.048,.027], moss=[.20,.236,.158],blue=[.05,.127,.20];
 const stone=WALL+8;
 export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place[],body:Masonry) {
+ upperGround(B,body,floor);
  buildQuarters(B,body,floor);
  fieldEdges(B,body,floor);
  const rand=mulberry(633);

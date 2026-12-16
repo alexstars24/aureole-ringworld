@@ -5,6 +5,7 @@ import { lampKey,roomLamp,roomLocal,insideRoom,hitBox,nearRoom,type roomIndex } 
 import { localToStrip } from '../ring/villages.ts';
 import type { RingScene } from '../render/scene.ts';
 import type { Voyage } from '../ring/boatways.ts';
+import { vault } from '../ring/formations.ts';
 import { offset } from '../ring/country.ts';
 import { P,type Body } from './player.ts';
 
@@ -14,6 +15,7 @@ type Target =
   | {label:'Light lamp'|'Snuff lamp';key:string}
   | {label:'Pass shuttle';loom:NonNullable<ReturnType<RingScene['looms']['get']>>}
   | {label:'Draw water';well:RingScene['wells'][number]}
+  | {label:'Sound crystal';crystal:RingScene['masonry']['chimes'][number]}
   | {label:'Tap stem';s:number;z:number}
   | {label:'Stroke coat';animal:{calm:number;size:number}}
   | {label:'Open shutters'|'Close shutters';window:RingScene['windows'][number]}
@@ -76,6 +78,12 @@ export function withinReach(st:Body,look:{pitch:number;yaw:number},scene:RingSce
     if(z<=b.z+.33||z>b.z+1.88||Math.abs(b.s-s)>1.74||Math.abs(b.h-st.h-.53)>.4)continue;
     const x=Math.max(b.s-1.12,Math.min(b.s+1.12,s));
     consider({label:'Sit down',seat:{s:x,z:b.z+.091,h:b.h}},x,b.z+.21,b.h+.12,2.24);
+  }
+  if(Math.abs(s-vault.s)<190)for(const q of scene.masonry.chimes){
+    const a=s-q.s,b=z-q.z,d=Math.hypot(a,b);
+    if(d>q.r+2.2||d<.01)continue;
+    const edge=(q.r+.06)/d;
+    consider({label:'Sound crystal',crystal:q},q.s+a*edge,q.z+b*edge,q.h,2.24);
   }
   for(const [x,y,size] of scene.bellcaps){
     const d=Math.hypot(s-x,z-y),r=size*.088;

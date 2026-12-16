@@ -485,6 +485,9 @@ function interact(){
    RS.residents.greet(target.person);
  }else if('window' in target){
    target.window.open=!target.window.open;soundtrack?.cue('shutter');
+ }else if('crystal' in target){
+   RS.chime(target.crystal);soundtrack?.cue('crystal',target.crystal.length);
+   caption('A clear note travels down the vault');
  }else if(target.label==='Tap stem'){
    RS.tapCap(target.s,target.z);soundtrack?.cue('cap');caption('Hollow notes answer among the trees');
  }else if(target.label==='Stroke coat'){

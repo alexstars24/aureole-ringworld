@@ -4,7 +4,9 @@
 // lower) gets a curtain from the lip down to the pool: white ropes of water pouring down,
 // thinner at the lip, torn at the edges, with spray where it lands.
 import * as THREE from 'three/webgpu';
-import { attribute, vec2, vec3, float, varying, smoothstep, mx_noise_float, transformNormalToView, max, mix, normalize, length, positionWorld, cameraPosition } from 'three/tsl';
+import { discharge, springs, vents } from '../ring/formations.ts';
+import { blown } from './wind.ts';
+import { attribute, uniform, select, sin, vec2, vec3, float, varying, smoothstep, mx_noise_float, transformNormalToView, max, mix, normalize, length, positionWorld, cameraPosition } from 'three/tsl';
 import { NX, NZ, DX, HW, stripToWorld } from '../ring/const.ts';
 import { mulberry } from '../ring/noise.ts';
 import type { WorldData } from '../ring/data.ts';
@@ -128,4 +130,51 @@ function plungeMist(scene: THREE.Scene, C: FallCtx, races: number[][]) {
   m.colorNode=vec3(.48,.58,.62);
   m.opacityNode=smoothstep(.99,.05,edge).mul(smoothstep(1,.56,length(f.xy))).mul(.41).mul(fade);
   const mesh=new THREE.Mesh(g,m);mesh.renderOrder=2;scene.add(mesh);
+}
+
+// The three ponds share a pressure trunk. The rising water, loose vapour
+// and delayed sound read the same world clock even on the first visit.
+export function pressureLine(scene:THREE.Scene,C:FallCtx){
+  const r=mulberry(7789),pos:number[]=[],fan:number[]=[],source:number[]=[],idx:number[]=[];
+  for(const [i,v] of vents.entries())for(let j=0;j<38;j++){
+    const gas=j>=21;
+    const a=r()*6.28,px=Math.cos(a),pz=Math.sin(a);
+    const w=gas?.8+1.67*r():.17+.88*r(),x=r()*(gas?8:1.31),l=r();
+    const strand=gas?2+5*r():v.jet*(1-l*l*.89);
+    const n=gas?3:8;
+    for(let k=0;k<=n;k++){
+      const y=k/n,fork=x+(gas?1.3*y:(.11+.27*l)*y*y*v.jet);
+      for(const b of [-1,1]){
+        const width=w*b*(gas?1+1.7*y:.68+y*.95);
+        pos.push(v.s+px*fork-pz*width,v.h-.16,v.z+pz*fork+px*width);
+        fan.push(b,y,i*43+j);source.push(i,strand,Number(gas));
+      }
+      if(k){const p=pos.length/3;idx.push(p-4,p-3,p-2,p-2,p-3,p-1);}
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('sprayFan',new THREE.Float32BufferAttribute(fan,3));
+  g.setAttribute('sprayHead',new THREE.Float32BufferAttribute(source,3));
+  g.setIndex(idx);
+  g.boundingSphere=new THREE.Sphere(new THREE.Vector3(...stripToWorld(springs.s,235,springs.z)),128);
+  const m=new THREE.MeshBasicNodeMaterial({side:THREE.DoubleSide,transparent:true,depthWrite:false});
+  const p=attribute('position','vec3'),f=attribute('sprayFan','vec3'),row=attribute('sprayHead','vec3');
+  const head=uniform(new THREE.Vector3());
+  const pressure=select(row.x.lessThan(.5),head.x,select(row.x.lessThan(1.5),head.y,head.z));
+  const time=C.uTime,smoke=row.z,drift=blown(p.x,p.z,time);
+  const pulse=sin(f.z.mul(41).add(f.y.mul(2)).sub(time.mul(4.7))).mul(.117).add(1);
+  const jet=mix(pressure.mul(pulse),pressure.mul(.78).add(.64),smoke);
+  const height=row.y.mul(f.y).mul(jet);
+  const lean=height.mul(f.y).mul(drift.mul(.45).add(.28)).mul(mix(.21,2.25,smoke));
+  m.positionNode=C.bend(p.x.add(lean),p.y.add(height),p.z.add(lean.mul(.33)));
+  const uv=varying(f,'vSprayJet'),gas=varying(smoke,'vVapour');
+  const ripple=mx_noise_float(vec2(uv.x.mul(2.23).add(uv.z).sub(time.mul(.5)),uv.y.mul(8).sub(time.mul(mix(3.6,.82,gas)))));
+  const edge=uv.x.abs().add(ripple.mul(.29)),end=uv.y.add(ripple.mul(.13));
+  const a=smoothstep(1,.22,edge).mul(smoothstep(1,.32,end)).mul(smoothstep(.27,3,length(positionWorld.sub(cameraPosition))));
+  m.colorNode=vec3(.635,.802,.851).mul(ripple.mul(.32).add(.92));
+  m.opacityNode=a.mul(mix(varying(pressure,'vPress').mul(.81),.17,gas));
+  m.forceSinglePass=true;
+  const mesh=new THREE.Mesh(g,m);mesh.renderOrder=3;scene.add(mesh);
+  return (t:number)=>{for(const [i,v] of vents.entries())head.value.setComponent(i,discharge(t,v.delay));};
 }

@@ -1,11 +1,27 @@
 // Sun shadows in three layers, combined in one custom shadow node:
 //  - far: one map over the whole ring (about 2 m per texel). It carries the shadows that
-//    only a ring has: the far side, the walls' cap, mountains a kilometre away.
+//    only a ring has: the far side, mountains a kilometre away. The cap is analytic.
 //  - near: a small map that follows the camera (about 9 cm per texel) for trees, rocks buildings and people. It looks along the same rays through the whole ring, so it
 //    contains every caster the far map has, and simply replaces it near the camera.
 import * as THREE from 'three/webgpu';
-import { shadow, uniform, vec4, min, smoothstep, mix, shadowPositionWorld } from 'three/tsl';
-import { R } from '../ring/const.ts';
+import { shadow, uniform, vec4, min, max, length, smoothstep, mix, shadowPositionWorld } from 'three/tsl';
+import { R,HW,WALL_H,WALL_T } from '../ring/const.ts';
+
+export const CAP_DEPTH=40;
+// The sun always enters through +z. Intersect the ray at both faces of
+// the transparent wall and test the radial interval against the solid
+// cap. Its penumbra should widen on the ground as the receiver recedes.
+// A sampled map made the kilometre-long band jump in rigid blocks.
+function trussLight(L:any){
+  const P:any=shadowPositionWorld;
+  const t=L.z.reciprocal().mul(P.z.negate().add(HW)).max(0);
+  const a=P.xy.add(L.xy.mul(t)),b=a.add(L.xy.mul(L.z.reciprocal().mul(WALL_T)));
+  const inner=R-WALL_H,r1=length(a),r2=length(b);
+  const width=t.mul(.012).add(.6);
+  const dusk=smoothstep(width.negate(),width,max(r1,r2).sub(inner));
+  const dawn=smoothstep(width.negate(),width,min(r1,r2).sub(inner+CAP_DEPTH));
+  return dusk.sub(dawn).oneMinus();
+}
 
 const DEPTH = 4 * R + 2000;            // every caster along a ray through the ring
 /** Layers for objects kept out of some maps: detailed casters (near map only) and cheap distant
@@ -21,7 +37,7 @@ type Layer = { l: Caster; s: THREE.LightShadow; half: number; size: number };
 
 class RingShadowNode extends THREE.ShadowBaseNode {
   private out: any = null;
-  constructor(light: THREE.DirectionalLight, private layers: Layer[]) { super(light); }
+  constructor(light: THREE.DirectionalLight, private layers: Layer[],private direction:any) { super(light); }
   updateBefore() { return undefined; /* the maps are scheduled by createSunShadows().update */ }
   setup() {
     // Built once and shared by every material: each shadow() node owns its own map, and the
@@ -38,11 +54,11 @@ class RingShadowNode extends THREE.ShadowBaseNode {
       const edge = min(min(c.x, c.x.oneMinus()), min(c.y, c.y.oneMinus()));
       out = mix(out, sh, smoothstep(0.0, 0.12, edge));
     }
-    return (this.out = out);
+    return (this.out = out.mul(trussLight(this.direction)));
   }
 }
 
-export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight, camera: THREE.Camera) {
+export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight, camera: THREE.Camera, direction:any) {
   const make = (size: number, half: number, bias: number, normalBias: number): Layer => {
     const l = new Caster(); l.castShadow = true;
     const s = sun.shadow.clone();
@@ -71,7 +87,7 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
 
   camera.layers.enable(NEAR_CASTER); camera.layers.enable(MID_CASTER);
   sun.castShadow = true;
-  (sun.shadow as any).shadowNode = new RingShadowNode(sun, [far, mid, near]);
+  (sun.shadow as any).shadowNode = new RingShadowNode(sun, [far, mid, near],direction);
 
   // light-space basis for snapping the moving maps to whole texels (no shimmer as they follow)
   const ex = new THREE.Vector3(), ey = new THREE.Vector3(), ez = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);

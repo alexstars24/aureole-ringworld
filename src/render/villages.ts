@@ -3,20 +3,21 @@
 // roofs and windows are patterned in the shader; windows and lanterns light up at night, so
 // from the far side a village reads as a faint cluster of warm points.
 import * as THREE from 'three/webgpu';
-import { dFdx, dFdy, cross, normalViewGeometry, positionView, attribute, vec3, vec2, float, int, varying, normalize, mix, smoothstep, fract, floor, abs, sin, max, min, length, positionWorld, cameraPosition, dot, select, hash, round, clamp, step, texture, uniformArray } from 'three/tsl';
-import { Builder, nearKey, CLOTH, EMBER, WICK, FRONT, GLASS, GLOW, JOINERY, ROOF, STONE, WALL, WOOD } from './masonry-kit.ts';
+import { dFdx, dFdy, cross, normalViewGeometry, positionView, attribute, vec3, vec2, float, int, varying, normalize, mix, smoothstep, fract, floor, abs, sin, max, min, length, positionWorld, cameraPosition, dot, select, hash, round, clamp, step, texture, uniform, uniformArray } from 'three/tsl';
+import { Builder, nearKey, CLOTH, EMBER, WICK, FRONT, GLASS, GLOW, JOINERY, ROOF, STONE, CALCITE, KARST, EARTH, WALL, WOOD } from './masonry-kit.ts';
 import { hearths } from './hearths.ts';
 import { shuttle } from './shuttles.ts';
 import { well } from './wells.ts';
 import { windlass } from './workshop.ts';
 import { WEAVE,RUNNER } from './weavings.ts';
-import { WEAVE_LAYER } from './surfaces.ts';
+import { WEAVE_LAYER, KARST_LAYER, EARTH_LAYER } from './surfaces.ts';
 import { interior } from './interiors.ts';
 import { ambient } from './light.ts';
 import { R, CIRC,stripToWorld } from '../ring/const.ts';
 import { REGION_LEN } from '../ring/regions.ts';
 import { furnish } from './household.ts';
 import { CEILING, DOOR, LINTEL, craftAt, roomLamp, lampKey } from '../ring/rooms.ts';
+import type { Chime } from '../ring/masonry.ts';
 import { localToStrip, type Village, type House } from '../ring/villages.ts';
 
 // Night light. Every lantern, door lamp and lit window lights the ground around it; the light
@@ -572,9 +573,13 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   const layer=select(fired,4,select(brick,5,select(timber.or(roof),3,select(flat,2,select(rough,1,0)))));
   const scale=select(fired,4.35,select(brick,1.95,select(timber,1.04,select(flat,2.9,select(rough,3.5,3.74)))));
   const runner=code.equal(RUNNER),woven=code.equal(WEAVE).or(runner);
-  const uv=select(woven,vec2(u,vv),vec2(u,vv).div(scale).add(vec2(seed.mul(.73),seed.mul(.46))));
-  const photo=texture(C.stone,uv).depth(int(select(woven,WEAVE_LAYER,layer)));
-  const gain=select(winFrame,0,select(timber,.63,select(stone,.85,select(fired.or(brick),.94,select(roof.or(isWall),.33,0)))));
+  const calcite=code.equal(CALCITE),rock=code.equal(KARST),soil=code.equal(EARTH);
+  const natural=rock.or(soil).or(calcite);
+  const scale0=select(rock,8.6,select(soil,5.4,select(calcite,1.6,scale)));
+  const uv=select(woven,vec2(u,vv),vec2(u,vv).div(scale0).add(vec2(seed.mul(.73),seed.mul(.46))));
+  const scan=select(rock.or(calcite),KARST_LAYER,select(soil,EARTH_LAYER,layer));
+  const photo=texture(C.stone,uv).depth(int(select(woven,WEAVE_LAYER,scan)));
+  const gain=select(calcite,.12,select(winFrame,0,select(timber,.63,select(stone,.85,select(fired.or(brick),.94,select(roof.or(isWall),.33,0))))));
   const stain=sin(surface.mul(.23).add(vv.mul(.741))).mul(.045).add(sin(surface.mul(1.51).add(vv.mul(1.7))).mul(.036));
   alb=select(isWall.or(kind.equal(ROOF)),alb.mul(stain.add(.97)),alb);
   // Use the same quarried stone at a completely different scale for
@@ -590,9 +595,14 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   // Split fibres and small inclusions, offset from the larger dressed
   // faces. Keep the scan's grain along the length of the joinery.
   const localUV=select(timber,vec2(u.mul(2.69),vv.mul(.742)),vec2(u,vv).mul(1.23));
-  const pores=texture(C.stone,localUV.add(seed.mul(.169))).depth(int(select(timber,3,1)));
-  const tooth=select(timber,.54,select(stone.or(brick),.46,select(fired,.27,0))).mul(sharp);
+  const pores=texture(C.stone,localUV.add(seed.mul(.169))).depth(int(select(natural,scan,select(timber,3,1))));
+  const tooth=select(calcite,.09,select(timber,.54,select(stone.or(brick),.46,select(fired,.27,0)))).mul(sharp);
   alb=alb.mul(pores.b.sub(.5).mul(tooth).add(1));
+  const bed=sin(weatherUV.y.mul(3.25).add(rain.mul(6))).mul(.17).add(1);
+  // The calcareous crust follows strata. A crystal has polished planes
+  // with a faint milky inclusion, not miniature blocks of dressed stone.
+  const growth=sin(weatherUV.y.mul(12.8).add(photo.b.mul(2.72))).mul(.043).add(.982);
+  alb=alb.mul(select(rock,bed.mul(1.05),select(soil,rain.mul(.55).add(1.17),select(calcite,growth,1))));
   const yarn=photo.r.mul(vec3(.82,.67,.42)).add(photo.g.mul(vec3(.62,.295,.061))).add(photo.b.mul(bcol).mul(1.35));
   const wool=mix(bcol.mul(.77),vec3(.53,.343,.149),photo.a.sub(.095).max(0));
   alb=select(woven,select(runner,wool,yarn),alb);
@@ -616,7 +626,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   alb=select(pane,mix(reflected,vec3(.023,.027,.028),lead),alb);
   m.colorNode = alb;
   const roughness=select(timber,.76,select(fired,.68,.915)).add(photo.b.sub(.5).mul(.36).mul(gain)).clamp(.56,1);
-  m.roughnessNode = select(pane, float(0.32), roughness); m.metalnessNode = select(pat.equal(5).and(kind.lessThan(3)), float(0.3), float(0));
+  m.roughnessNode = select(pane.or(calcite), float(0.32), roughness); m.metalnessNode = select(pat.equal(5).and(kind.lessThan(3)), float(0.3), float(0));
   // ---- light: ambient as everywhere, and at night warm windows and lanterns ----
   const P = positionWorld, up = normalize(vec3(P.x.negate(), P.y.negate(), 0));
   const day: any = varying(C.shadowFn({ P: positionWorld, L: C.uSun }), 'vDayV');
@@ -677,7 +687,16 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   const burning=code.equal(WICK);
   const lamps = litSurface.add(select(burning,warm.mul(oil.w).mul(2.13),vec3(0))).add(select(burning,vec3(0),glow).mul(night).mul(smoothstep(0.0, 1.0, night).mul(0.9).add(0.1)));
   const litInterior=code.equal(EMBER);
-  m.emissiveNode=lamps.add(select(litInterior,warm.mul(bcol.g.mul(1.63).add(.67)),vec3(0)));
+  const sheen=select(calcite,bcol.mul(.19).mul(dot(view,attribute('normal','vec3')).abs().oneMinus().mul(.83).add(.17)),vec3(0));
+  // Colonies on the crystals flash along a struck seam. Delayed light
+  // belongs to simulation time and stops with the pause menu.
+  const blow=uniform(new THREE.Vector4(0,0,0,-1e5));
+  const distance=length(positionWorld.sub(blow.xyz)),age=C.uTime.sub(blow.w).sub(distance.mul(.023));
+  const flare=smoothstep(-.052,.09,age).mul(float(1).sub(smoothstep(.09,1.41,age)))
+    .mul(float(1).sub(smoothstep(3,41,distance)));
+  const answer=varying(select(calcite,flare.mul(bcol.g),float(0)),'vChime');
+  const chime=(q:Chime)=>blow.value.set(...stripToWorld(q.s,q.h,q.z),C.uTime.value);
+  m.emissiveNode=lamps.add(sheen).add(answer.mul(vec3(.17,.55,.45)).mul(growth)).add(select(litInterior,warm.mul(bcol.g.mul(1.63).add(.67)),vec3(0)));
   const fittings:{child:THREE.Mesh;radius2:number}[]=[];
   const mesh=new THREE.Group(),tiles=new Map<number,number[]>();
   for(const {key,start,end} of B.ranges){
@@ -705,7 +724,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
     for(const shuttle of moving)if(shuttle.busy)shuttle.step(dt);
     for(const {child,radius2} of fittings)child.visible=child.geometry.boundingSphere!.center.distanceToSquared(eye)<radius2;
   }
-  return { mesh, roomsNear, wells, looms, lampsByRoom, vertices: data.pos.length / 3, lampAt, lampAtP };
+  return { mesh, roomsNear, chime, wells, looms, lampsByRoom, vertices: data.pos.length / 3, lampAt, lampAtP };
 }
 
 /** The night light maps: per village a LM x LM half-float RG map over the village mask's square,

@@ -1,6 +1,7 @@
 // Whole watersheds with deliberately different ways through them. These are
 // replacements for the bed underfoot, not props or surface paint. H and W
 // also feed the far shore, foot collision, vegetation, swimmers and the atlas.
+import { sculptBasins } from './basins.ts';
 import { cleft, split, springBank, reedBank } from '../../src/ring/habitats.ts';
 import { valley } from '../../src/ring/country.ts';
 import { DX, HW, NX } from '../../src/ring/const.ts';
@@ -8,7 +9,7 @@ import { fbm,ss } from '../../src/ring/noise.ts';
 
 const mix=(a:number,b:number,f:number)=>a+(b-a)*f;
 export function landforms(H:Float32Array,W:Float32Array){
-  function patch(x:number,y:number,a:number,b:number,datum:number,
+  function patch(x:number,y:number,a:number,b:number,level:number|((u:number,v:number)=>number),
     shape:(u:number,v:number,n:number,g:number)=>number,rounded=false){
     for(let j=Math.floor((y+HW-b)/DX);j<(y+HW+b)/DX;j++)
       for(let i=Math.floor((x-a)/DX);i<(x+a)/DX;i++){
@@ -19,6 +20,7 @@ export function landforms(H:Float32Array,W:Float32Array){
         const edge=rounded?Math.hypot(u/a,v/b):((u/a)**4+(v/b)**4)**.25;
         const margin=Math.min(a-Math.abs(u),b-Math.abs(v));
         const f=ss(0,21,margin)*(1-ss(rounded?.61:.71,1,edge+n*(rounded?.057:.123)));
+        const datum=typeof level==='number'?level:level(u,v);
         if(!f||W[k]>-100&&datum===-100)continue;
         const h=shape(u,v,n,g);
         H[k]=mix(H[k],h,f);
@@ -170,7 +172,7 @@ export function landforms(H:Float32Array,W:Float32Array){
   // Cut reed beds, in lots measured from the common bank. The first
   // cross ditch starts one strip further along on the other side. A
   // visitor can walk the whole spine or turn out to either collector.
-  patch(20322,-838,946,352,53,(u,v,n,g)=>{
+  patch(20322,-838,946,352,(u,v)=>Math.hypot(u/946,v/352)<.68?53:-100,(u,v,n,g)=>{
     const t=v-838-reedBank(20322+u);
     const shift=u+.28*t+(t>0?41:0);
     const ditch=Math.abs(Math.sin((shift+13*Math.sin(shift/174))/34));
@@ -191,6 +193,7 @@ export function landforms(H:Float32Array,W:Float32Array){
     const terrace=ss(142,197,q+65*n)*(7+6*g)+ss(-127,-225,q+n*36)*(11+9*n);
     return 78.1+terrace+1.84*n+g*.9+ss(.8,0,fade)*(6+21*n)-fade*cut*(9+6*n);
   });
+  sculptBasins(patch);
 }
 
 // Build the inhabited bank in cross-section, from water to road to backland.

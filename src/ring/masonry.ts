@@ -1,9 +1,11 @@
 // Multiple walkable levels in one ground sample. The building kit registers
 // real dimensions here, in metres. Each query only visits the local column.
+import type { Stratum } from './strata.ts';
 import type { House } from './villages.ts';
 import { mill, wrap } from './country.ts';
 import { clearBox } from './rooms.ts';
 import { CIRC } from './const.ts';
+export interface Chime {s:number;z:number;h:number;r:number;length:number}
 export interface Shutter {
   s:number;z:number;h:number;threshold:number;night?:boolean;open:boolean;slide:number;
 }
@@ -15,8 +17,10 @@ const {s:centre,h:deckHeight,leaf,approach}=crossing,half=crossing.width/2;
 const cell=32,raised=1.17;
 const key=(i:number,j:number)=>(i+CIRC/cell)%(CIRC/cell)*2048+j;
 export class Masonry {
+  strata:Stratum[]=[];
   rooms:House[]=[];
   windows:Shutter[]=[];
+  chimes:Chime[]=[];
   benches:{s:number;z:number;h:number}[]=[];
   grid=new Map<number,Block[]>();
   bridge=false;
@@ -47,6 +51,10 @@ export class Masonry {
   local(s:number,z:number){return this.grid.get(key(Math.floor(wrap(s)/cell),Math.floor(z/cell)));}
   support(s:number,z:number,h:number){
     let y=(this.bridge||Math.abs(z)>=leaf) && Math.abs(s-centre)<half && Math.abs(z)<=leaf+approach && h>deckHeight-1.3 ? deckHeight : -Infinity;
+    for(const bed of this.strata){
+      const q=bed.at(s,z);
+      if(q&&q.edge>=0&&h>=q.high-.42)y=Math.max(y,q.high);
+    }
     const list=this.local(s,z);if(!list)return y;
     for(const q of list){
       const x=s-q.x,d=z-q.z;
@@ -68,6 +76,10 @@ export class Masonry {
       gap=Math.min(gap,Math.max(lateral,-d-r,d-leaf*Math.cos(angle)-r,
         h-deckHeight-leaf*Math.sin(angle)-r,across-r,-.4-r-across));
     }
+    for(const bed of this.strata){
+      const q=bed.at(s,z);
+      if(q)gap=Math.min(gap,Math.max(-q.edge-r,h-q.high-r,q.low-h-r));
+    }
     const list=this.local(s,z);if(!list)return gap;
     for(const q of list){
       const x=Math.abs(s-q.x),d=Math.abs(z-q.z);
@@ -88,6 +100,7 @@ export class Masonry {
     if(!this.bridge&&Math.abs(s-centre)<half+r&&Math.abs(Math.abs(z)-leaf)<r+.5&&h+height>deckHeight-.4&&h<deckHeight+leaf*Math.sin(this.angle)){
       z=Math.sign(z)*(leaf+r+.01);
     }
+    for(const bed of this.strata)if(bed.at(s,z))[s,z]=bed.avoid(s,z,h,r,height);
     const list=this.local(s,z);if(!list)return [s,z];
     for(const q of list){
       const top=q.top-q.rise*Math.min(1,Math.abs(s-q.x)/q.a);

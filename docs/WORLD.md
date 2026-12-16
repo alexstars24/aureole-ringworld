@@ -70,6 +70,10 @@ Behind the former bend lies **Alder Water**. A line of dark trees there marks th
 
 The ditch on the landward side of the mill road gave up its earth to make the road. Cutting it deeper raised the road again but drowned the ends of several holdings. A strip that still touches the water owes the mill a day of bank work. A strip cut off by the new ditch owes none. At a bend in the levee the cut ends of three or four strips can be seen in a row.
 
+At the bay end of the fields, slightly sour water found two beds of soft stone under a harder cap. Three joints link the passages in **The Sounding Vaults**. The lower branch still carries the seep. In the dry one a person can walk under the roots of trees, except where part of the cap fell in. A pale film lives on the wet calcite, feeding on the seep. A knock starts a quick pulse of light in the film. In a colony the pulse travels from growth to growth, well behind the sound. Children used to walk the galleries in pairs, one above, one below, and try to arrive at each opening together.
+
+The gardeners of Barleyford have two answers to a flood. Seed grain goes as high as a person can carry it. The best cuttings go higher. **The Hanging Nursery** is the last of the builders' suspended beds. Stays to the rim and a pair of raking masts take the weight of a thin ribbed shell, soil and trees. The great hole through the bed limits the load of rainwater. Its runoff falls back into the irrigation pond. No second nursery is possible with the timber ropes of the present day. Even the gardeners who quarrel most bitterly over a field send someone to clear the brass drains.
+
 ### Cedar Vale · Cedarholt
 
 The forest occupies long, rounded mounds. Moisture collects in the saddles and the lower ends of neighbouring stands run together. From the road a clearing can seem to end against a wall of trees. From above it continues between two ridges.
@@ -88,6 +92,8 @@ In **The Folds** an entire flock can vanish from sight in the trough immediately
 
 Flocks are divided by the reach of a day's return to water. The common right is measured in nights under cover, not in acres. The old hospice continued to take in wet wool even after carts returned to the bridge. A coarse, smoke-dark length of cloth can be evidence of a hard winter: good fleece was then used for repairs rather than sold.
 
+There is snow below the crest where by rights it ought to melt first. A powered cold trunk of the old works draws heat out of the collecting beds on the backslope. Fine spray and drift accumulate against it. Compressed ice creeps away, cracking across the fall line at **The Blue Stair**. The herds take the firmer shoulder past the ends of the cracks. A patch of thaw is a better warning of trouble with the works than a warm noon.
+
 ### Crown Gorge · Crownbridge
 
 The river splits around a stone spur below the dam. At water level the city is mostly piers, arches and the undersides of streets. Higher up, shops share the crossing with a watercourse raised on a second row of arches. The palace and council chambers occupy the spur. The towers stand on the outboard buttresses. The foundations of a guard tower are below the floors of its neighbouring shops. Looking out from a shop door, only the upper part of the tower is visible.
@@ -95,6 +101,8 @@ The river splits around a stone spur below the dam. At water level the city is m
 Behind the dry bank the red cap rock breaks into isolated tables. Sand gathers beyond them in long ridges with a short slip face. A western wall can weather to bare red stone while sand lies against the sheltered door on the other side. The reservoir above the gorge is called Needlewater. The high end of Linden's street remains dry; its well and lower foundations lie under the water.
 
 Two hollows known together as **The Split** run side by side through the sandstone. A short crosscut joins them. Wool from the downs arrives dusty even when it has come through the shaded arm. It is weighed twice, once in the upper street on arrival and again after washing. The old yard table has a dark strip let into the stone. A measure of cloth can be checked against its cuts without taking it down into the wet court.
+
+The old filter yards were roofed with alternating hard and friable deposits, laid down wet and later exposed. On the dry reach a steady draught off the glass has stripped the soft bands. The blunt ends of **The Keels** face into it. On the ground the easiest route runs across the fins, through the break left by a former feeder. From high on the other side of the ring it is the long, parallel shadows that show first.
 
 ### The Seven Falls · Seven Wells
 
@@ -105,6 +113,8 @@ A copy of a measure is made before the messenger leaves. The house keeps folded 
 At **Green Well** a seam of fresh water reaches the foot of a moving dune. Long roots hold the sand in a crescent around the pool. A salt carrier can take water there on the outward journey, but rinses a basket only after moving well away from the spring.
 
 Above the road, seepage from an old limestone bed ends in three pans called **The Winnows**. They have no river outlet. The shallow western floor dries first, leaving a pale skin that breaks under a heel. Two deeper pools hold brine. A narrow ochre back curves between them. Salt cutters cross there carrying light baskets in both hands. An old salt lease gives the cutters the crust but expressly leaves the clay to the potters. Digging through a pan could lose the next season’s water.
+
+Heat taken from the upper beds is carried to a different reach by circulating water. In the deep works the surplus goes through the hull to the outside radiators. A warmer branch of the return water surfaces here in three pressure relief bowls, **The Breathers**. The tallest jet rises in the middle bowl. The faint cough before the release is air in the head of the line, not steam. The cups that harden at the lips are mineral scale. Well keepers compare the time between the three plumes with the timing of the spillway.
 
 ### The Long Lakes · Stonequay
 
@@ -126,6 +136,8 @@ A common bank separates the strips of **The Reed Shares**. Each family owes a le
 
 Cutting rights follow a channel rather than a fixed parcel. A newly divided island belongs to the crews who can still reach it without dragging a laden boat through the roots. Last year's stems become roof bundles; living roots bind the next bank. Cutting too low can cost a family its landing.
 
+The low line of trees at **The White Orchard** is older than the channels it now marks. The last fruit harvest came in the year the reed crews agreed to stop a leaking drain to save the next two plots. The people upstream won the right to cut the new reeds; the growers kept the high crossing and the wood. Only the upper forks have bleached. A sailor who sees a line of nests and dark bark under the white knows how far below the surface the old beds run.
+
 ## Living things
 
 Lamp-reeds hold a faint amber colour in the seed heads after dark. Their roots need drowned soil and their stalks must reach the air. They do poorly in the deep channels, even where both banks appear bright. Bellcaps make their own shade beneath the trees. Woolbacks move in small groups between dry footing and soft grazing. The six legs let a heavy animal shift its weight without taking its whole body off the ground.
@@ -144,7 +156,7 @@ Ringworld（环世界） is the game. The novel is *Ringworld*（环形世界）
 
 **Settlements.** Linden（椴树镇） is the partly submerged first settlement. The Kingdom of the Two Valleys（双谷王国） grew out of the reservoir compact. Its inhabited settlements in circuit order are Bellhaven（钟湾镇）, Barleyford（麦渡村）, Cedarholt（杉林村）, Highfold（高牧村）, Crownbridge（冠桥王城）, Seven Wells（七泉修院）, Stonequay（石埠镇） and Reedwick（苇汀村）. Water rises from the first to the fifth through buried pumps and flows back on the surface through both valleys. The roadside shelters are Tern Reach（燕鸥湾）, Two Stones（双石亭）, The Barley Mile（麦里亭）, Red Moss（红苔亭）, Ram’s Saddle（羊鞍岭）, The West Approach（西引道）, Water’s End（水尽亭）, Last Light（暮光亭）, The Weir（堰口亭）, The Deep Steps（深阶亭） and The Reed Watch（望苇亭）.
 
-**Landforms.** Alder Water（桤木泽）, The Timber Run（运木道）, Thread Lake（丝湖）, The Folds（叠丘）, The Sisters（双姊湖）, The Split（双隘）, Green Well（绿泉）, The Winnows（风筛盐池）, Cinder Sound（烬湾）, The Swallows（落水洼）, The Stone Lanes（石巷）, Sawwater（锯齿泽）, The Reed Shares（苇圩） and The Hook（钩岬）. See [the circuit](#the-circuit) for local uses and their origins.
+**Landforms.** The Sounding Vaults（回声石窟）, The Hanging Nursery（悬圃）, The Blue Stair（蓝冰阶）, The Keels（龙骨岩）, The Breathers（息泉）, The White Orchard（白枝果园）, Alder Water（桤木泽）, The Timber Run（运木道）, Thread Lake（丝湖）, The Folds（叠丘）, The Sisters（双姊湖）, The Split（双隘）, Green Well（绿泉）, The Winnows（风筛盐池）, Cinder Sound（烬湾）, The Swallows（落水洼）, The Stone Lanes（石巷）, Sawwater（锯齿泽）, The Reed Shares（苇圩） and The Hook（钩岬）. See [the circuit](#the-circuit) for local uses and their origins.
 
 **Gazetteer.** The Two Valleys（双谷） is the country on both sides of the divide. The Red Selvage（赤缘山脉） is the broken escarpment above the lake. Woolbacks（绒背兽） graze the open banks. Bellcaps（钟伞菌） grow under the canopy and Lamp-reeds（灯芦） along the wet margins.
 

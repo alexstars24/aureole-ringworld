@@ -1,5 +1,6 @@
 // Survey coordinates shared by the sculpt and the living cover. None of
 // these boundaries is a gameplay trigger; even the sheltered paths taper.
+import { formations } from './formations.ts';
 import { ss } from './noise.ts';
 
 export function floodwood(s:number,z:number){
@@ -43,6 +44,7 @@ export function quarry(s:number,z:number){
 
 // Shared survey sheet and walking captions.
 export const landmarks = [
+  ...formations,
   { p:{s:4388,z:846}, r:416, name:'Alder Water' },
   { p:{s:6658,z:-702}, r:402, name:'The Timber Run' },
   { p:{s:9110,z:701}, r:467, name:'The Folds' },

@@ -6,7 +6,13 @@ const towns=JSON.parse(raw.subarray(4,4+raw.readUInt32LE(0))).towns;
 const w=620,h=248,pad=30,sep=25,dy=320,top=142, W=2*w+2*pad+sep,H=top+dy*2+43;
 const svg=[],layers=[],src='captures/bake/map.png';
 const text=(x,y,s,size=15,fill='#e4e0d0',font='Georgia',extra='')=>`<text x="${x}" y="${y}" font-family="${font}" font-size="${size}" fill="${fill}" ${extra}>${s}</text>`;
-const marker=(x,y,name)=>`<circle cx="${x}" cy="${Math.max(3,Math.min(h-3,y))}" r="4.2" fill="#fff5d7" stroke="#302d27" stroke-width="1.8"/>`+text(x+(x>w-175?-8:8),Math.max(18,Math.min(h-8,y+(name==='The Sisters'?18:-8))),name,17,'#fff9e1','Georgia',`text-anchor="${x>w-175?'end':'start'}" stroke="#302d27" stroke-width="2.8" paint-order="stroke"`);
+const marker=(x,y,name)=>{
+ const dy={'The Sisters':18,'The Blue Stair':43,'The White Orchard':20,'The Hanging Nursery':21,
+   'The Breathers':21,'Cinder Sound':-16,'The White Nail':-8}[name]??-8;
+ const end=x>w-175;
+ return `<circle cx="${x}" cy="${Math.max(3,Math.min(h-3,y))}" r="4.2" fill="#fff5d7" stroke="#302d27" stroke-width="1.8"/>`+
+   text(x+(end?-8:8),Math.max(18,Math.min(h-8,y+dy)),name,17,'#fff9e1','Georgia',`text-anchor="${end?'end':'start'}" stroke="#302d27" stroke-width="2.8" paint-order="stroke"`);
+};
 const regions=['Chalkwater Bay  /  The Cornlands','Cedar Vale  /  The High Downs','Crown Gorge  /  The Seven Falls','The Long Lakes  /  The Reed Isles'];
 svg.push(text(pad,35,'FIELD ATLAS     /     THE BAND',15,'#d0a37d','Helvetica','letter-spacing="3"'),text(pad,81,'A whole world, unrolled',40),text(615,66,'Solid blue: upper valley river',16,'#95d9eb'),text(615,91,'Dashed ochre: course to the low lake',16,'#e3b483'));
 for(let k=0;k<4;k++){

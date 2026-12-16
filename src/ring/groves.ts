@@ -1,6 +1,8 @@
 // Planted rows, courtyard trees and stands on the talus. Positions use
 // strip metres like the building plots, never the position of the viewer.
 import { type WorldData, sampleField } from './field.ts';
+import { garden, vault, openRock } from './formations.ts';
+import type { Stratum } from './strata.ts';
 import { mulberry } from './noise.ts';
 import { onPlot, quarters } from './quarters.ts';
 import { seats } from './country.ts';
@@ -8,12 +10,13 @@ import { villageMaskAt, type Village } from './villages.ts';
 import { roadAt } from './trails.ts';
 
 interface Tree {s:number; z:number; h:number; height:number; kind:number; width:number; heading:number; tint:number}
-export function groves(world:WorldData, villages:Village[]) {
+export function groves(world:WorldData, villages:Village[], beds:Stratum[]=[]) {
   const items:Tree[]=[], r=mulberry(5443);
   const ground=(s:number,z:number)=>sampleField(world.height,s,z);
   function tree(s:number,z:number,height:number,kind=0,width=1,roof?:number) {
     const town=Math.floor(s/3000), h=ground(s,z);
     if(roof===undefined){
+      if(openRock(s,z)>.3)return;
       if(town===0&&Math.abs(Math.abs(s-1500)-52.8)<6&&z> -561) return;
       if(h<2 || h<sampleField(world.water,s,z)+.45)return;
       const grade=Math.hypot(ground(s+3,z)-ground(s-3,z),ground(s,z+3)-ground(s,z-3))/6;
@@ -94,6 +97,24 @@ export function groves(world:WorldData, villages:Village[]) {
       const z=roadAt(s)+7+i*8.2+r();
       if(r()<.11||villageMaskAt(villages,s,z)?.[0])continue;
       tree(s+r(),z,5+2.1*r(),1,1.08);
+    }
+  }
+  // Saplings are pricked out in rows on the suspended, walkable bed;
+  // roots on the limestone stop at the actual lips of the skylights.
+  for(const bed of beds){
+    if(bed.origin===garden){
+      for(const sign of [-1,1])for(let j=0;j<3;j++)for(let i=-7;i<=7;i++){
+        const s=garden.s+i*9.2+2*r(),z=garden.z+sign*(8+8.3*j+1.7*r());
+        const section=bed.at(s,z);
+        if(!section||section.edge<3)continue;
+        const bush=j===0&&i%3!==0;
+        tree(s,z,(bush?2.6:7+j*3)*(.73+.51*r()),bush?2:i%4===0?0:1,.85+r()*.2,section.high);
+      }
+    }
+    if(bed.origin===vault)for(let i=0;i<158;i++){
+      const s=vault.s+332*r()-166,z=vault.z+99*r()-50,section=bed.at(s,z);
+      if(!section||section.edge<4||ground(s,z)>section.high-.6||Math.abs(z-vault.z+18)<5)continue;
+      tree(s,z,r()<.82?2.7:7,i%5?2:1,.74+r()*.39,section.high);
     }
   }
   // Screen the final planted positions as well as wild vegetation. Filtering
