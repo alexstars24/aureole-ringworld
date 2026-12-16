@@ -1,0 +1,186 @@
+# Development log
+
+Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
+
+## 2026-12-15 · Documentation structure · Astra
+
+The previous world index mixed several settings with a paused personal story. Consolidated the independent gazetteer and glossary in [World](WORLD.md); separated design, verification, future work and the history below. Kept all six [visual briefs](ART.md#banks-and-inhabited-streets). The [landscape study](#landscape-study) is design research, not release evidence. Checked the 16 documents and 92 local links, six briefs and 100 landscape candidates. All 121 tests passed in the working tree (including terrain work in progress). Documentation only; no new disk build in this step.
+
+## 2026-12-15 · The chalk road, shared workyards and inland pans · Astra
+
+- Six original land and street studies, with prompts, are in [Environment studies](ART.md#banks-and-inhabited-streets). They are references, not frames. The first high-quality generation lost its connection without returning a file. Six medium-quality files were received. Nothing from the project was uploaded. Captured 46 views of the new disk game and eight matched approaches to the preceding build. At eye level the first low bank was a broad white ribbon dotted with trees and the pans were two round holes. Thinned the canopy on the chalk, split the benches, sheared the salt bowls together, changed the contact textures and brought the shore into the walk.
+- Ran `npm run bake`, `node tools/atlas-map.mjs` and `npm run build`. The travel DEM, collision, water, cover and atlas share one release. The road now has a low chalk approach on either side of Bellhaven, a raised mill levee between flooded cuts, and low fans on both approaches to the quarry country. On sampled stretches the chalk road is 6.7–10.6 m above water rather than climbing past 100 m. The Winnows have two wet pans and a dry pan. Far bank: broken chalk ridge, Thread Lake and its walkable bar, the two arms and connecting cut at the Split, flooded cuts at Sawwater. Added the local uses to [the setting](WORLD.md). No plot changes.
+- 201 cottages now vary in section, roof direction, material repairs, shop openings, awnings, shutters, timber knees and use. Stone arcades stand outside court and cloister workshops. A first attempt at the worn flagstones exceeded the 16 sampled texture limit; the final terrain interpolates occupancy from its existing vertex inputs. The screenshot script now fails on rendering errors. The 55 watch chambers and two cistern rooms bring the room total to 493. The tower landings are reached in flight, not by stairs from the ground. Other upper storeys and structural piers remain closed. A body probe missed hanging stonework crossing the door of 29 towers; moved the cornice above the lintel and added a rendered-triangle regression check. All 493 thresholds passed the body, jamb, lamp and sight checks; the latter found no cuts in 319,362 candidate ray/triangle tests. Not an exhaustive test of every possible approach.
+- Of 205 residents, 88 have a home work station. The planner found outdoor errands for 69 of those people: 52 routes to wells, 50 to counters and 17 to the upper measuring table. The remaining households keep shorter routes rather than cross obstructions. People carry bundles, approach the actual work and rest as the light fails. Reserve a single crank and separate counter positions. The avatar can operate any of 55 loom shuttles with E or X. In the 680-second staged test, the observer stayed away, all eight towns used common stations, 57 individual workers completed an outdoor stop and a night rest, 88 rested and none remained asleep after morning. Zero simultaneous uses at the same stop and zero masonry hits on the sampled outdoor legs. This is not general crowd separation or a persistent economy. Ordinary walkers and bridge traffic still follow shorter routines. Grouped grazers follow daylight, calves follow adults, and 331 submerged fish schools give way to swimmers. No off-session simulation.
+- The player and camera now use nearby moving volumes; resolve the fixed walls last. In the same 5,400 one-degree camera steps at a jamb, wall, bed and corners, the largest one-step retraction changed from 0.621 m to 0.097 m, with 15 then zero cuts over 0.19 m. One additional 360° sweep per subject measured 0.103 m beside a resident and 0.059 m beside a grazer. Rendered doorway turn p95 16.8 ms. No claim about all corners, frame rates or devices. The glide smoke test now samples the actual F key event, not an earlier frame during fast ascent.
+- 121 tests in 19 files. Disk checks: house-day, living-world, close-pass, free-roam, door-sight, filecheck, routes, look-flight, pad-trip, controls-check, poses, water-entry, light-study, water-visibility, listen and score-check. Six water views had zero missing samples. Synthetic Xbox only. The in-game play check covered the landing, walking, flight, wing, map and pause. Short interleaved 2×1.5 s measurements at fixed 0.75 scale and device scale 2, before the last counter-reservation edit: bay-lane 16.7/16.7 → 16.9/16.9 ms; bridge-roofs 31.3/26.4 → 29.4/28.9; wet-meadow 24.2/24.7 → 24.6/24.6. New build load samples for those views: 1.70/1.86/1.52 M triangles and 124/63/66 calls. The full city at a distance is still heavy. No extended thermal run or hand-held pad test. Fine shore fracture, less repetitive upper streets, additional ways to reach the tower rooms, and less mechanical transitions between jobs remain open. Defer new movement tuning until world review.
+
+## 2026-12-15 · Two river valleys and a traveller in the air · Astra
+
+- The owner wants presence, one free exploration activity and no plot. The current independent setting is in [The Two Valleys](WORLD.md). The older expedition material stays archived. The compact, land law and trades explain the places; they are not simulated economic or seasonal systems.
+- Reshaped the two banks independently, preserving the high divide, headworks, road, crossings and town sites. Chalk benches, old river bend, floodplain fields, cedar ridges, grazed downs, limestone steps, dune basin, gravel spits and branching reed channels. Crops, bushes and stones consult the same long-field footprint. The marsh uses sheltered mud and reed colour instead of a sand outline. Ran `npm run bake` and `node tools/atlas-map.mjs`; keep the ignored world and places outputs together.
+- Compared 20 m grids before and after. Among dry centres, relief in the surrounding 200 m square (clipped at the glass) exceeded 100 m at 61.0% then 22.1%, and was below 25 m at 9.7% then 33.6%. Water at all sampled centres: 9.9% then 11.9%. A first sculpt joined the road but put a 24.90 m step across the outer bank. Matched the underlying chalk on both sides and tapered the short road wiggle. Largest vertical change across the final 4 m wrap is 0.86 m over all 600 rows. Added relief and wrap tests.
+- Flight now steers the same body as walking. Sweep powered motion past rooms and decks; share the eye, camera arm, movement and hand poses across views. Exit restores gravity at the boots. An atlas flight jumps above the selected coordinate. The detached eye is for staged views only. Flight does not overwrite the safe return point. The wing still spends height.
+- Lamp reach exposed two guard towers through shop walls. Moved the paired towers onto outboard footings. Added independent lamps on shelves and desks, hearth flues and smoke, working well drums and buckets, hand gestures and short sound cues. Lamp state uses the existing edition 3 save. Local daylight controls shifts; people turn and wave back, and distant walks and herds advance during play. Remote animals update less often. There is no off-session population simulation or saved actor history.
+- Rebuilt the disk file with `npm run build`. Inspected 27 fixed views including the star field, evening arch, marsh and field rows. Compared matched views and moving approaches. Light study passed all 18 views; the two dusk patches measured 0.5 and 1.75 at full scale, 0.75 and 1.25 at 0.6 scale (90th percentile luma residual). The distant land, smoke, interior light pools and reed tops are approximations.
+- Chrome with fresh profiles: `living-world` selected 436 unique lamps from staged indoor points, none through the rear wall. In one cottage E changed the crop mean from 183.5 to 82.8; reloaded, relit and checked that ascent stopped under the roof. Drew water at the well, greeted a walker and saw the route resume. During the well check 53 distant walkers and 208 animal phases advanced. `free-roam` passed room approaches, four stair and gallery trips, 42 rails, eight markets and ten skiff routes. `routes`: 48,000 road points, 27 approaches. `water-visibility`: no missing tiles at 4,491 samples, including 31 distant. Both views passed `water-entry`.
+- `look-flight`: 9,600 poses, no sampled masonry intrusion, minimum terrain clearance 0.400 m. Three moving turns had a 16.7 ms median, worst frame 33.3 ms, no visibility flips. `controls-check`, `pad-trip`, `poses`, `listen`, `score-check` and `filecheck` passed; the latter logged no warnings or errors. 113 tests in 18 files passed. These are sampled checks with synthetic controller input and offline audio measurements, not a physical pad, speaker audition or thermal endurance run. No external assets, dependencies or story added.
+
+## 2026-12-15 · Stable light along the sky ray · Astra
+
+- In the disk build, the near-dusk river and sky were peppered with bright and dark pixels. Integrate the illuminated fraction of each half interval across the projected shadow of the rim instead of querying one jittered point. No image blur or extra pass.
+- Same camera over the river: 90th percentile luma residual against opposite neighbours three pixels away went from 13.5 to 1 in sky and 8 to 1.25 on water (8-bit levels at 1×). Added both patches at 1× and 0.6× to light-study. Inspected 12 flight views, including comparison to a temporary many-sample reference. All 18 exposure checks and filecheck passed on the disk build. No frame-time comparison or claim about other causes of shimmer.
+
+## 2026-12-14 · Street access and navigation · Astra
+
+- On the previous disk build, a 35 cm body aimed 25 cm inside either jamb stopped at all 872 staged approaches. Round the moving contact, not the buildings. Rooms, fittings and projecting masonry share the closest-point calculation. Circular walls end at the actual opening. The council piers were the last two failures. All 872 passed on the new file as well as the 436 centred entries and exits. This checks those approach lines, not every diagonal or crowd encounter.
+- The same descent in the two disk files lost a pin at h=125.66 m in the air, then kept it. The bearing now turns with the eye and remains available in free flight. Only ground, climbing and swimming count for the path, town visits and arrival. The saved pin is still a surface coordinate; vertically stacked destinations share it. The map and field glass use the same place names.
+
+Separated controls, atlas, camera and save handling to keep one owner per rule. A quick tap could end entirely between frames; physical edges now survive to the next step. The west stair and both high returns needed complete route checks, not isolated doors. The full progression of movement tests is in the archive.
+
+## 2026-12-13 · Open exploration · Astra
+
+The original block-print cast replaced inconsistent human trials; the comparison file was retired without overwriting its browser data. Direct exploration replaced the journal flow. Keep historic saves readable. The first 418 door round trips were staged; they did not prove every approach was walkable. Ten skiffs, household interiors and working streets made time in flight matter.
+
+## 2026-12-12 · A smaller inhabited ring · Astra
+
+A single open activity gave the 24 km country a more coherent scale than several separate games. Retained the curved terrain and lighting machinery; replaced the geography, travel, sound and presentation. Earlier pitches and the industrial harbour premise did not fit. Rooftop communication made little sense over local distances. The personal survey prototype belongs to history, not active requirements.
+
+## November 2026 · Earlier prototype
+
+The 30 km study established the curved water bounds, dive camera, surface bake and thermal measurement lessons used in [technical design](TECHNICAL_DESIGN.md). Its travellers, anchors and progression were retired. Keep the [empty frame](concepts/empty-frame-street.jpg), [hanging sea](concepts/hanging-sea-quay.jpg) and [underside](concepts/underside-road.jpg) images as design history only.
+
+## Archive
+
+The complete pre-migration documents are in Git at `05ab61b`. To inspect without replacing working files, run `git show 05ab61b:docs/NOTES.md`. The same revision retains the previous proposal, setting treatments, discarded pitches, V2 plan and original environment studies. For measured runs use the original dated entry and build, not a later count.
+
+## Landscape study
+
+<details>
+<summary>Design research · 100 alternatives, six comparisons and town siting</summary>
+
+### A hundred possibilities
+
+This is a design inventory, not a claim about the release. Include the existing country as alternatives to expanding it. Within each row move from one formation process to the next; changing the colour of a grass blade is not a candidate.
+
+| No. | Land | What would change underfoot or ahead |
+|---:|---|---|
+| 01 | Alluvial plain | Dry, nearly uninterrupted silt on both banks |
+| 02 | Natural levee | One dry crest above parallel wet ground |
+| 03 | Point bars | Sand on the inside of a river bend, a scoured bank opposite |
+| 04 | Cutoff meander | Follow an almost closed loop of still water |
+| 05 | Anastomosing river | Several permanent deep channels around wooded islands |
+| 06 | Braided outwash | Wade between shifting lines of pale gravel |
+| 07 | Crevasse splay | A single breach spreads shallow fingers over an old field |
+| 08 | Abandoned river terrace | A long elbow above a younger, narrower river |
+| 09 | Delta with an outer spit | Cross a widening fan behind a hooked beach |
+| 10 | Blind wash | A dry channel dwindling into sand before it reaches a river |
+| 11 | Waterlogged alder wood | Walk through shallow water between root knees |
+| 12 | String mire | Step across alternating narrow peat bars and wet flarks |
+| 13 | Raised bog | A low moss dome with a wet moat and dry centre |
+| 14 | Rush fen | Knee-deep water with lanes visible only by the reed heads |
+| 15 | Sedge tussock marsh | Isolated dry clumps, irregular openings in the water |
+| 16 | Floating peat islands | A surface that yields to the weight of a walker |
+| 17 | Spring marsh | Branching clear rills staining the surrounding ground |
+| 18 | Wooded bayou | Dense low limbs over a winding deep channel |
+| 19 | Seasonal mudflat | Sun-dried polygons interrupted by wet animal paths |
+| 20 | Wet prairie | Open, periodically flooded grazing without tall cover |
+| 21 | Longshore strand | A nearly horizontal walk between surf and grass |
+| 22 | Shell ridges | Parallel white lines at the limits of past high water |
+| 23 | Tombolo | Gravel link to a former island with water on both sides |
+| 24 | Barrier lagoon | Calm sheltered water behind an unbroken beach |
+| 25 | Shingle cusp | A pebbled triangle reaching far into the bay |
+| 26 | Wave-cut pavement | Shallow rock pools in benches of soft stone |
+| 27 | Blowout dunes | Wind-cut corridors leading down to the water |
+| 28 | Drowned woodland | Bare tree tops standing beyond a new shoreline |
+| 29 | Reef table | Wade over a rocky shelf above a sudden blue drop |
+| 30 | Coastal stacks | Isolated remnants of a headland with coves in between |
+| 31 | Closed lowland hardwood | High canopy, broad trunks, dim level floor |
+| 32 | Open oak savanna | Widely spaced spreading crowns over dry pasture |
+| 33 | Old cedar timber slide | Follow an open run through dense tall wood |
+| 34 | Birch succession | Strips of white bark on recent clearings |
+| 35 | Burn scar | A field of black snags and fresh ground growth |
+| 36 | Coppice stools | Multi-stem rings and paths wide enough to haul a bundle |
+| 37 | Windthrow corridor | Fallen trunks aligned across a gap in mature forest |
+| 38 | Gallery forest | A ribbon of trees that reveals water at a distance |
+| 39 | Forest pools | Find the next clearing by reflections between trunks |
+| 40 | Elfin woodland | Windswept low trees on a bare exposed shoulder |
+| 41 | Shortgrass steppe | A long horizon with little cover above the ankle |
+| 42 | Tallgrass sea | Grass hides the next few steps, seed heads show the wind |
+| 43 | Heather heath | Low woody cover with sandy bare paths |
+| 44 | Loess table | Deep fertile dust, nearly level until a sunken road cuts through |
+| 45 | Wildflower flush | Short-lived carpet along a retreating wet margin |
+| 46 | Drumlin trains | Walk the troughs between elongated rounded hills |
+| 47 | Rolling chalk downs | Long convex sheep walks and open shoulders |
+| 48 | Dry valley | A footprint of old drainage without a stream |
+| 49 | Terracettes | Small stock paths carried along contours |
+| 50 | Fan aprons | Broad gravel fans coalescing below a rare steep range |
+| 51 | Desert pavement | An almost level armour of dark wind-polished stones |
+| 52 | Crescent dune field | Walk between two horns and up the windward ramp |
+| 53 | Longitudinal dunes | A choice of parallel sand valleys |
+| 54 | Star dune | Several ridges meeting at a single crest |
+| 55 | Seep oasis | A grove and pool at the lowest point in a sand hollow |
+| 56 | Clay pan | A smooth reflective floor in a shallow closed basin |
+| 57 | Saline flats | A crust, two wet pans and a dry saddle |
+| 58 | Yardangs | Parallel ribs of harder clay among wind-cut passages |
+| 59 | Gypsum flowers | Isolated rosettes in an otherwise empty pale flat |
+| 60 | Desert varnish plain | Dark exposed surfaces cut by pale flash-flood lines |
+| 61 | Limestone pavement | Broad blocks split by narrow deep joints |
+| 62 | Tower karst | Navigate a level floor between isolated towers |
+| 63 | Doline field | Descend from intact flat cap rock into sink ponds |
+| 64 | Polje | A long flat enclosed floor drained through a swallow hole |
+| 65 | Travertine pans | A sequence of shallow pools held by scalloped sills |
+| 66 | Tufa curtains | Permeable rock walls below a line of springs |
+| 67 | Stone bridge | One path over another, both exposed to daylight |
+| 68 | Blind cave | An entrance with no second daylight exit |
+| 69 | River cave | Follow a current underground and emerge downstream |
+| 70 | Split slot | Turn from a dry cut into a second one through a low notch |
+| 71 | Scoria lake | A breached cone, a black strand and an isolated plug |
+| 72 | Basalt pavement | Jointed planar blocks with shallow pools in the low joints |
+| 73 | Lava ropes | A dark flat broken by frozen overlapping folds |
+| 74 | Lava tube skylights | Open pits offering glimpses of a lower passage |
+| 75 | Ash field | Fine powder blown into the lee of larger stones |
+| 76 | Columnar headland | Vertical joints in the exposed ends of a flow |
+| 77 | Geothermal terrace | Vents and thin veils of steam above several hot springs |
+| 78 | Pumice raft | Floating debris collecting on one side of a pool |
+| 79 | Spatter ramparts | A broken low ridge around a fissure |
+| 80 | Obsidian strand | A black pebbled curve between two weathered flows |
+| 81 | Twin cirque lakes | A narrow moraine across cold high water |
+| 82 | Snow saddle | A low passage over the watershed between two shaded bowls |
+| 83 | Kettle plain | Ponds left by isolated blocks of melting ice |
+| 84 | Esker | A single winding dry ridge across wet ground |
+| 85 | Boulder train | Dark erratics in a line across polished rock |
+| 86 | Glacial trough | Flat bottom, steep flanks and a distant opening |
+| 87 | Stone stripes | Sorted stones and fine soil forming parallel bands |
+| 88 | Frost polygons | Level ground outlined by shallow ice wedges |
+| 89 | Ice shelf | A low overhang at the edge of open water |
+| 90 | Scree tongue | A wedge of mobile stone below a single crag |
+| 91 | Reed polders | Low rectangular beds divided by ditches with dry crossings |
+| 92 | Irrigation stairs | Flat cultivated beds one step above their neighbours |
+| 93 | Quarry fingers | Drowned cuts and long winding dry ribs |
+| 94 | Abandoned orchard | Ordered fruit trees interrupted by wild seedlings |
+| 95 | Hay commons | A level area kept open by cutting rather than poor soil |
+| 96 | Sunken cart road | The path material outlives the soil on either side |
+| 97 | Reservoir ghost shore | A line of foundations just below the water |
+| 98 | Hull-rib seep lines | Straight wet seams where old drains meet the shell |
+| 99 | Condensation gardens | A strip of moist ground in the shadow of the glass |
+| 100 | Exposed lining | A missing patch of fill reveals the continuous supporting bed |
+
+### Selection for this pass
+
+Two alternatives can both be beautiful and still duplicate one another. These are the comparisons that determined the cut:
+
+| Approach | Selection and the experience it earns | What lost the comparison |
+|---|---|---|
+| Grain country | **11 over 13.** Light on water through dark trunks, then a channel visible down its length only after walking into the wood. A flooded forest makes a stronger change from the open mill fields than another bare surface. | A bog dome barely reads from the towpath. |
+| Cedar bank | **33 with 31.** Follow a seam of daylight through a roof of green. See the tall joining sheds where the seam divides; emerge between them into a yard open towards the water. Walking back, the timber frames point out the cut in the wood. | 37 would be another obstacle course. |
+| Sheep country | **46 beside 41, then 81.** Let the skyline disappear and reappear over low overlapping backs. Keep one white summit. The reward for a climb is an unexpected walk between two blue waters. | A continuous trough (86) would put a wall back behind every pasture. |
+| Dry country | **52 and 55 opposite 57.** A broken fringe of trees above the next dune leads down into a sheltered hollow. Across the river the white pans suggest water from afar but one is entirely dry. | Another giant dune (54) would compete with the existing slots and hide the grove. |
+| Below the falls | **71 and 63, then 62.** Enter through the missing part of a dark rim to see an island. Beyond it the same pale rock is legible in reverse on the two banks: holes in a table, towers in a clearing. Follow one joint into the other. | 76 would repeat the towers. A thermal vent needs its own explanation and material behaviour here. |
+| Return to the bay | **91 then 09 with 24.** Walk a line of cut reed beds along their common bank. Compare the regular work of many households with the hooked outer shingle and branching channels beyond it. | 14 alone would look too much like the wet meadows upstream. |
+
+**Siting.** Keep the crossing, falls, cranes and grain mill attached to the water that gives them a purpose. Move the timber settlement with its road and frame yard to the forest run. Pull the middle sheep sheds back from the lane to form working courts. Keep the two harbour stair streets clear by the granaries. A moved street must still work for residents, doorways, gardens and a person on foot.
+
+**Held for later.** A second ground level (67–69, 74, 89), moving support (16, 78), seasonal water or succession (19, 34, 35, 45) would require their own physical systems. The numbers above identify ideas, not a count of finished locations. See [landscapes](LANDSCAPES.md) for the current selection.
+
+</details>

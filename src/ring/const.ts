@@ -9,7 +9,7 @@ export const DAY_LENGTH = 24 * 60;          // seconds per full turn of the sky
 // Light enters the ring through its sides. The rim walls are glass in a structural frame, so
 // only the far side of the ring can block the light: at 35 degrees each point sees the sun for
 // 40-50% of the day, with long low-sun hours. (Opaque 1 km walls would allow only 20-26% and
-// leave a 580 m strip beside one wall in permanent shade; see docs/NOTES.md.)
+// leave a 580 m strip beside one wall in permanent shade; see docs/TECHNICAL_DESIGN.md.)
 export const SUN_TILT = 35 * Math.PI / 180;
 
 // baked terrain grid (see tools/bake/world.ts)

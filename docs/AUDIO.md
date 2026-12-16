@@ -1,0 +1,22 @@
+# Audio direction
+
+A bend in a river should be audible before it becomes visible. Give the listener time to locate a wheel or a pair of harbour bells between phrases of music. Let the sound of a place change as the body enters a room, dives, or rises above the canopy.
+
+## Score
+
+Three original eight-bar airs use bowed strings, harp and reed. The harbour gives the shared tune more space; at court the steps come in pairs. In the upland reply a reed answers the harp after its pickup. In *Across the Water* a descending call floats over a held fifth. Keep the rests and regional tempi. Leave stretches of travel to the environment.
+
+## Sound in a place
+
+| Listener | What should be audible |
+|---|---|
+| Lane to house | A step changes from paving to boards to wool. The near fire comes forward and the reflection shortens. |
+| Bridge to water | The arch gives a longer return. A dive softens outside activity. A wheel stroke should coincide with a passing paddle. |
+| Forest to open sky | Leaves thin with height. Wind and wing cloth tell speed without covering the landing. |
+| At work | Give striking, snuffing, drawing water, the shuttle and moving bridge different attacks and durations. Keep a distant mallet in phase with its visible source. |
+
+## Listening check
+
+The body locates the ear; looking around changes direction without moving the listener out of a room. Offer captions independently from hints. Compare music muted, environment alone and the full mix, including menu entry and return. Check stereo placement and intelligibility on laptop speakers. Offline levels catch clipping and excess bass; they cannot judge whether a tune wears out its welcome.
+
+[Instruments and checks](TECHNICAL_DESIGN.md#verification) · [Provenance](../ASSETS.md)

@@ -1,0 +1,91 @@
+# Technical design
+
+A TypeScript application with Three.js WebGPU rendering, an offline terrain bake, custom movement and Web Audio synthesis. The desktop browser must expose WebGPU. Vite inlines the script, CSS, font and game data into one disk file. [Build instructions](../README.md#build) · [Observed results](DEVLOG.md)
+
+## Ownership
+
+- **Change an action:** edit the row in `src/game/controls.ts`. It supplies the default key, controller button and label. `folio.ts` owns menu navigation.
+- **Change movement:** `src/game/player.ts` owns physics, substeps and travel events. Call `update` once per frame. `flight.ts` moves the same body under power; `follow.ts` resolves both camera views. Only one solver runs in a frame.
+- **Change a local action:** `src/game/reach.ts` checks aim and obstructions. `src/ring/rooms.ts` locates the lamp; `src/render/wells.ts` drives the crank, line and bucket.
+- **Change the country:** `tools/bake/landmarks.ts` shapes local drainage and route sections. Run `npm run bake`, `node tools/atlas-map.mjs`, then rebuild. [Reference studies](ART.md#banks-and-inhabited-streets) separate concept images from the disk views.
+- **Change a neighbourhood:** `src/ring/errands.ts` plans paths once, `src/render/residents.ts` advances work and rest, `src/render/street-fronts.ts` builds porches and arcades. Keep the table and stopping points in the same coordinates.
+- **Change a map:** `src/game/atlas.ts` owns projection, picking and drawing. It reads the actual room list, lanes and masonry decks. `src/ring/atlas.ts` names locations for the map, field glass and travel captions. The mill span is defined in `src/ring/masonry.ts`.
+- **Change a save:** `src/game/shelf.ts` owns the edition 3 record, surface arrivals, safe positions, settings and migration. The parked story sheets in `journey.ts` and `palimpsest.ts` are outside the active game.
+- `src/ui/` contains settings, bindings, transient feedback and the stylesheet. The release embeds the stylesheet from `index.html` alongside the application.
+- `src/ring/` describes the country and collision. `tools/bake/` compiles relief and sites to local `src/assets/world.bin` and `places.json`.
+- `src/render/` builds the WebGPU scene, articulated traveller, towns, resident population and wildlife. `src/audio/` synthesises the score and environment. `masonry-kit.ts` assembles paged building meshes. `workshop.ts`, `weavings.ts` and `charter-front.ts` supply the merchandise, textiles and council entrance.
+
+## Frame and movement
+
+Read physical edges before deciding mode. An active menu pauses play. Otherwise advance the clock and moving bridge, collect nearby bodies, resolve exactly one travel mode, update the shared pose and camera, render, then update travel records and the soundscape. Manual screenshot cameras cannot stand in for travel checks. Keep held travel separate from one-shot buttons and menu input.
+
+Use the eye direction independently of the camera arm. Solve from the final body pose; reset stair smoothing in a fall. Recheck fixed obstructions after moving contacts. Do not transfer boom displacement to the feet on leaving flight. Field glass, map and local prompts share the same location names.
+
+## Geography and buildings
+
+In `src/ring/const.ts`, s wraps over 24,000 m, z spans ±1,200 m and h increases towards the axis. The 4 m grid is 6,000 × 600 samples. The sky period is 24 minutes of active play, independent of rotation for gravity. Light enters at 35° through framed glass. Use shortest wrapped offsets even at the map cut.
+
+Shape both banks in `tools/bake/banks.ts`. Keep the river, road and seats aligned with `src/ring/country.ts`. Compile relief and places together. The two large generated outputs are ignored; the survey JSON and illustrated atlas are tracked. Regenerate both after a geography change.
+
+Keep lots clear of paths and gardens. Share doors, walls, supports and fittings between `rooms.ts`, the masonry registry and `src/render/household.ts`. Round contact at rectangular corners; test glancing entries. Suppress fine relief under floors on CPU and GPU, not only in the bake. The counter, visitors, wear and sound share `src/ring/workday.ts`. Check every skiff course for depth and pier clearance.
+
+## Saves
+
+`ringworld.two-shores.3` and `ringworld.settings.3` are separate local storage records. Keep the edition 3 journal fields intact even though story code is parked. Preserve lamp identifiers and bridge state. Save safe footing separately from a swim, fall or glide checkpoint. Powered flight leaves the recovery point alone. Only surface travel reaches a pin. Verify restart through page hide and reload with a temporary profile. Never overwrite the comparison build's data.
+
+## Rendering and performance
+
+Target 60 fps in ordinary travel and 95% of frames within 33.3 ms during a 20-minute forest and city run on the M4 Air. This is a target, not a measured guarantee. Compare matching views and interleave builds. Never benchmark while the owner may be playing.
+
+- Measure performance only in the real requestAnimationFrame loop. Three.js renders a scene pass at most once per animation frame, so calling render() many times in one task measures only post-processing; waiting for the GPU after every frame measures latency and low GPU clocks instead.
+- Three.js data textures are not sRGB-decoded; decode photographs in the shader.
+- Three.js WebGPU: shadow updates are per light (`light.shadow.autoUpdate/needsUpdate`); a shadow camera needs `updateProjectionMatrix()` after its bounds change; materials with a custom `positionNode` need `receivedShadowPositionNode`; inside a post pass the camera nodes refer to the pass's own camera.
+- Latch one-shot controls on keydown, consume them once in the simulation, ignore OS repeats, and clear them on blur. A press and release can both happen between frames.
+- On Apple GPUs, timestamp queries per pass overlap; attribute time by the gaps between consecutive pass ends.
+- WGSL: derivatives and implicit-LOD sampling must sit in uniform control flow; `target`, `meta` and `fn` are reserved words (also as attribute names); use an own `sstep` because `smoothstep` with reversed edges is undefined on some backends.
+- A page opened from disk cannot load neighbouring files; everything the build needs must be inlined.
+- Ridged noise combined with slope-based erosion needs a smooth absolute value, or heights jump along ridge crests.
+- Level-of-detail distance must be the identical expression on CPU and GPU, or neighbouring tiles disagree.
+- Screen-space derivatives of large or wrapped coordinates are garbage; derive filter widths from the precise coordinate.
+- Pure metering overexposes daylight; cap exposure by whether the camera itself is sunlit.
+- Stars must sit far below the daytime sky's radiance; night emissive averages near 0.05, or cities turn into glowing slabs.
+- For laptop speakers keep less than about 60% of the energy below 150 Hz.
+- The fanless laptop throttles within minutes of benchmarking; frame times drift by 2x. Judge cost by triangles per frame and by interleaved A/B, not by sequential runs.
+- For distant scenery, cull the **curved** bounds of non-shadow-casting water against the actual camera, never against along-strip distance. The land overhead is kilometres away by road and can still be in the centre of a walking view. Check directly overhead as well as along the arch.
+- Grids over the ring must divide the current circumference exactly; derive the count from `CIRC`.
+- Per-instance work belongs in a compute pass (`instancedArray`), not in every vertex: grass did its ground rules in all 42 vertices of each tuft.
+- Compile shaders behind the title (`renderer.compileAsync`), or the first frames freeze.
+- Strip coordinates (s, h, z) are not metric off the ground: a metre of s is (R − h) / R metres in the world, and near the axis the frame turns within a few metres. Lay out anything three-dimensional around a point (the camera boom) in world space.
+- Per-instance geometry needs `InstancedBufferGeometry`; a varying of max(|x|, |z|) is useless (take the absolute values per pixel).
+- To find what causes a visual flaw, switch parts off one at a time and look; guessing from photographs cost hours (the canyon-floor grid was an 18 m noise repeat).
+
+## Verification
+
+Run `npm test` before committing. After gameplay changes rebuild the disk file. Use installed Chrome, isolated profiles and scratch output; run GPU checks sequentially. Check the relevant paths in actual motion as well as staged views. `score-check` and `listen` exercise source audio offline. Controller injection does not verify a physical pad.
+
+```sh
+node tools/filecheck.mjs captures/start  # start, walk, exit flight, glide, map and menu
+node tools/controls-check.mjs captures/controls  # bindings, zoom, drag, pin, flight, landing and restored view
+node tools/house-day.mjs captures/day    # shuttle, stops, errands away from the eye, rest, return
+node tools/door-sight.mjs captures/door  # actual triangles at the open thresholds
+node tools/close-pass.mjs captures/close # orbit by jambs, furniture, moving bodies
+node tools/look-flight.mjs captures/look  # walking turns, sky views, clearances and free flight
+node tools/poses.mjs captures/poses      # current traveller and support-plane clearance
+node tools/routes.mjs captures/routes    # road centre every half metre and local approaches
+node tools/light-study.mjs captures/lighting
+node tools/inspect-game.mjs captures/views views
+node tools/living-world.mjs captures/life # local actions, offscreen movement, lamp save, indoor flight
+node tools/free-roam.mjs captures/roam   # centred and glancing entries, markets, boats, vaults, jetty, field glass and saves
+node tools/water-entry.mjs captures/water # flight, lake entry, depth hold and resurfacing in both views
+node tools/pad-trip.mjs captures/pad     # idle spare controller, disconnect and mid-glide reload
+node tools/score-check.mjs               # three airs in eight regions
+node tools/listen.mjs captures/audio     # six stereo scenes and Across the Water
+node tools/water-visibility.mjs Ringworld.html
+node tools/reel.mjs captures/reel --preview  # omit --preview to render 576 numbered frames
+node tools/shots.mjs survey captures/world build=Ringworld.html meshes=check
+ADAPT=1 node tools/fps.mjs 4 Ringworld.html
+node tools/load.mjs Ringworld.html forest-floor-eye,bridge-street
+node tools/endurance.mjs 1200             # real-time 20 minute thermal test
+```
+
+The door tests stage approaches; add continuous walks from street to upper room and back. Compare fixed views against [the art studies](ART.md#banks-and-inhabited-streets). `tools/validate-journey.mjs` targets the paused story. Earlier 30 km utilities may assume retired coordinates or models.

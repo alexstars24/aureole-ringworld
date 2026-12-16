@@ -4,7 +4,7 @@ The current traveller, folding wing, landmarks, heraldry, field atlas and score 
 
 ## Banks and street sections · 2026-12-15
 
-Six new text-only Sunburst studies of the shore, floodplain, mineral pans, awnings, weaving yard and water court. The reduced contact sheet `docs/concepts/bank-studies.jpg` is design reference only. See [briefs and decisions](docs/ENVIRONMENT-STUDIES.md) for the prompts and corresponding staged views. No source image was uploaded. The shipping file uses the existing material library, original geometry and synthesis; none of these six photographs or their pixels is used as a game texture.
+Six new text-only Sunburst studies of the shore, floodplain, mineral pans, awnings, weaving yard and water court. The reduced contact sheet `docs/concepts/bank-studies.jpg` is design reference only. See [briefs and decisions](docs/ART.md#banks-and-inhabited-streets) for the prompts and corresponding staged views. No source image was uploaded. The shipping file uses the existing material library, original geometry and synthesis; none of these six photographs or their pixels is used as a game texture.
 
 ## Environment and sound · 2026-12-13
 

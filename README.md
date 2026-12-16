@@ -2,6 +2,17 @@
 
 Explore the inside of a continuous 24 km × 2.4 km ring. The road overhead is the road underfoot, twelve kilometres farther along. Walk the towns, watch the herds, swim out to the boats or take a wing down from the high passes. No prologue, errands or unlocks.
 
+## Read
+
+| Question | Start here |
+|---|---|
+| What is the game? | [Game design](docs/GAME_DESIGN.md) · [World](docs/WORLD.md) |
+| How is the country lived in? | [Landscapes](docs/LANDSCAPES.md) · [Settlements](docs/SETTLEMENTS.md) · [Life](docs/LIFE.md) |
+| What should it look and sound like? | [Art and reference studies](docs/ART.md) · [Audio](docs/AUDIO.md) · [Concepts](docs/concepts/) |
+| What's next? | [Roadmap](docs/ROADMAP.md) · [Story — on hold](docs/STORY.md) |
+| What changed and why? | [Changelog](CHANGELOG.md) · [Development log and evidence](docs/DEVLOG.md) |
+| Where do I work? | [Technical design and tests](docs/TECHNICAL_DESIGN.md) · [Credits](ASSETS.md) · [Collaboration](AGENTS.md) |
+
 ## Play
 
 Open **Ringworld.html** in a WebGPU-enabled desktop browser and select **Explore**. The single offline file is generated locally, not checked into Git. Continue in the same browser profile at the same file location. Existing saves and settings are retained. New saves also remember where you were looking. First person is the default; change it in **Settings → Camera view** or while playing.
@@ -37,52 +48,15 @@ Open **Ringworld.html** in a WebGPU-enabled desktop browser and select **Explore
 
 **Across the water.** Beyond the river and reservoir opposite Crownbridge, the woodland gives way to red cliffs and bands of wind-shaped sand. On the map, look for the ochre basin beyond the wet fringe.
 
-## Build and verify
+## Build
 
 ```sh
 npm ci
 npm run bake                     # required on a clean checkout
-node tools/atlas-map.mjs          # regenerate the illustrated survey if geography changed
-npm run dev                       # optional, for development
+node tools/atlas-map.mjs          # refresh the illustration after geography changes
 npm test
-npm run build                     # typecheck and write a single self-contained Ringworld.html
-node tools/filecheck.mjs captures/start  # start, walk, exit flight, glide, map and menu
-node tools/controls-check.mjs captures/controls  # bindings, zoom, drag, pin, flight, landing and restored view
-node tools/house-day.mjs captures/day    # shuttle, stops, errands away from the eye, rest, return
-node tools/door-sight.mjs captures/door  # actual triangles at the open thresholds
-node tools/close-pass.mjs captures/close # orbit by jambs, furniture, moving bodies
-node tools/look-flight.mjs captures/look  # walking turns, sky views, clearances and free flight
-node tools/poses.mjs captures/poses      # current traveller and support-plane clearance
-node tools/routes.mjs captures/routes    # road centre every half metre and 27 local approaches
-node tools/light-study.mjs captures/lighting
-node tools/inspect-game.mjs captures/views views
-node tools/living-world.mjs captures/life # local actions, offscreen movement, lamp save, indoor flight
-node tools/free-roam.mjs captures/roam   # centred and glancing entries, markets, boats, vaults, jetty, field glass and saves
-node tools/water-entry.mjs captures/water # flight, lake entry, depth hold and resurfacing in both views
-node tools/pad-trip.mjs captures/pad     # idle spare controller, disconnect and mid-glide reload
-node tools/score-check.mjs               # three airs in eight regions
-node tools/listen.mjs captures/audio     # six stereo scenes and Across the Water
-node tools/water-visibility.mjs Ringworld.html
-node tools/reel.mjs captures/reel --preview  # omit --preview to render 576 numbered frames
-node tools/shots.mjs survey captures/world build=Ringworld.html meshes=check
-ADAPT=1 node tools/fps.mjs 4 Ringworld.html
-node tools/load.mjs Ringworld.html forest-floor-eye,bridge-street
-node tools/endurance.mjs 1200             # real-time 20 minute thermal test
+npm run build                     # typecheck and generate Ringworld.html
+node tools/filecheck.mjs captures/start
 ```
 
-The browser checks use installed Google Chrome. Use `RINGWORLD_OUTPUT=captures/review.html npm run build` with an existing output directory to preview without replacing the player's file. Run `npm run build` for the normal disk release. Material photographs are already packed; the optional surface bake is documented in [asset credits](ASSETS.md). The doorway check stages each approach before moving through it both ways, samples ground under the floors and checks fittings against walls. Four additional round trips test entire stair and gallery routes, staging only the start of each itinerary. It is not a continuous walk around the ring. `tools/validate-journey.mjs` targets the paused narrative build; older V2 utilities can also assume retired coordinates or models.
-
-## Project map
-
-- [Plan](docs/PLAN.md), [setting](docs/TWO-VALLEYS.md), [glossary and archived studies](docs/WORLD.md), [milestone log and known limitations](docs/NOTES.md), [asset credits](ASSETS.md).
-- `src/app.ts` runs one frame: read input, advance movement, render, update location and sound. The title and staged shots use a separate fixed view.
-- **Change an action:** edit the row in `src/game/controls.ts`. It supplies the default key, controller button and label. `folio.ts` owns menu navigation.
-- **Change movement:** `src/game/player.ts` owns physics, substeps and travel events. Call `update` once per frame. `flight.ts` moves the same body under power; `follow.ts` resolves both camera views. Only one solver runs in a frame.
-- **Change a local action:** `src/game/reach.ts` checks aim and obstructions. `src/ring/rooms.ts` locates the lamp; `src/render/wells.ts` drives the crank, line and bucket.
-- **Change the country:** `tools/bake/landmarks.ts` shapes local drainage and route sections. Run `npm run bake`, `node tools/atlas-map.mjs`, then rebuild. [Reference studies](docs/ENVIRONMENT-STUDIES.md) separate concept images from the disk views.
-- **Change a neighbourhood:** `src/ring/errands.ts` plans paths once, `src/render/residents.ts` advances work and rest, `src/render/street-fronts.ts` builds porches and arcades. Keep the table and stopping points in the same coordinates.
-- **Change a map:** `src/game/atlas.ts` owns projection, picking and drawing. It reads the actual room list, lanes and masonry decks. `src/ring/atlas.ts` names locations for the map, field glass and travel captions. The mill span is defined in `src/ring/masonry.ts`.
-- **Change a save:** `src/game/shelf.ts` owns the edition 3 record, surface arrivals, safe positions, settings and migration. The parked story sheets in `journey.ts` and `palimpsest.ts` are outside the active game.
-- `src/ui/` contains settings, bindings, transient feedback and the stylesheet. The release embeds the stylesheet from `index.html` alongside the application.
-- `src/ring/` describes the country and collision. `tools/bake/` compiles relief and sites to local `src/assets/world.bin` and `places.json`.
-- `src/render/` builds the WebGPU scene, articulated traveller, towns, resident population and wildlife. `src/audio/` synthesises the score and environment. `masonry-kit.ts` assembles paged building meshes. `workshop.ts`, `weavings.ts` and `charter-front.ts` supply the merchandise, textiles and council entrance.
+Use Node with TypeScript stripping (tested with Node 26) and installed Google Chrome for browser checks. Use `npm run dev` for local development. With an existing output directory, `RINGWORLD_OUTPUT=captures/review.html npm run build` leaves the player's file alone. See [verification by feature](docs/TECHNICAL_DESIGN.md#verification) before shipping.

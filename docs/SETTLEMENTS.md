@@ -1,0 +1,26 @@
+# Settlements
+
+The [history of the eight settlements](WORLD.md#the-circuit) explains why people live here. This document sets out how buildings meet the ground, how a stranger gets inside and what each street should reveal.
+
+| Settlement | Approach and silhouette | What the building has to accommodate |
+|---|---|---|
+| Bellhaven | White terraces between paired cliff keeps. See water through the lanes. | Quay stairs, dry stores above spray, lime over coarse stone, replaceable shutters and shaded sailcloth bays. |
+| Barleyford | Low fields give way to a wheel and a break in the road. | Flour must reach raised dry floors. Keep a clear apron between the crossing and the stores. |
+| Cedarholt | A timber road between long joining sheds. | Beams need a straight approach and turning space. Use short timber for pegged braces and repairs. |
+| Highfold | Low eaves step back from windward pasture around sheltered courts. | Stock needs a gate, wool a dry bench, and both a clear route past the drying cloth. |
+| Crownbridge | Two great openings frame the valley below an inhabited bridge. | A public street, a higher watercourse and a route down to the piers. Keep tower foundations outside shops. |
+| Seven Wells | A shaded line of openings cuts across the falls. | Separate the wet arcade from paper stores and a sheltered place to take readings. |
+| Stonequay | Align lifting frames and long roofs with the descent to the lake. | A loaded cradle needs a clear way down. Dress blocks beside the yard; reuse the offcuts at thresholds. |
+| Reedwick | Pile houses and sheds turn towards channels. | A straight door in a round wall opens onto a landing. Leave room for reeds to dry and for a hull to turn. |
+
+## Access standard
+
+An occupied building should be enterable. An upper room needs a route from the ground: a stair with a bottom approach, continuous support, headroom and a usable return. A landing reached only in flight is unfinished access. A structural pier, sealed water main or collapsed ruin can be solid when the reason is visible.
+
+From the entrance, lead to a hearth, desk or working surface without walking through fittings. Leave room to pass a person. Check what is *over* the walker as carefully as the footing. Walk the whole approach, both door jambs and the way out.
+
+## Variation that changes use
+
+Vary lot, depth, roof span, direction of access and relationship to a neighbour before changing colour. Put a loom where daylight reaches it. Keep a counter between seller and customer. Reserve gardens, drainage and the working aisle before placing clutter.
+
+[Construction studies](ART.md#banks-and-inhabited-streets) · [Household routines](LIFE.md) · [Verification](TECHNICAL_DESIGN.md#verification)

@@ -1,0 +1,30 @@
+# Life
+
+A return visit should find a familiar person at a plausible point in their day. The basis of continuity is elapsed time in the running world. Distance can reduce the cost of drawing or updating a resident. Closing the game does not simulate days of absence.
+
+## Households and streets
+
+**Identity.** Keep a resident's proportions, clothing, trade and usual route consistent. Nine block-print profiles share the traveller's style. A task changes stance and what a person carries.
+
+**Daily rhythm.** Local light governs work and rest. A household worker finishes a bench pass and leaves through the actual door. A clear errand may lead to the well, a counter or the high measuring table. A busy station leads to another stop or a shorter porch trip. Return to the bench before departing on a new route. Darkness sends the next trip towards rest.
+
+**Contact.** A greeting interrupts a walk briefly. A person using a shared crank needs the same space as the visitor. Moving bodies should have weight without throwing the view sideways. Match a visible stroke, the tool it moves and its sound.
+
+Not everyone has a household itinerary. Bridge traffic, shoppers and ordinary walkers use shorter routines. Bundles identify work; the game does not track prices, stock, family trees or individual histories between sessions.
+
+## Habitat
+
+| Life | Where to look and what should change |
+|---|---|
+| Woolbacks | Open grazing. Adults shift between patches; calves follow. Leave room to move away from a walker. |
+| Driftwings | Light wings and long tails above fields and reed beds. A call can draw the eye across the hollow. |
+| Silver fish | Deep, level freshwater. A swimmer parts a shoal; its feeding line persists out of view. |
+| Bellcaps and driftseed | Sheltered woodland and open meadows respectively. Use the scale of the cap and the movement of seed to distinguish the spaces. |
+| Lamp-reeds | Roots under water, heads in air. The bank can glow at night while the deep lane stays dark. |
+| Skiffs | Rowers, oars, wakes and hulls follow navigable loops clear of piers. They cannot currently take passengers. |
+
+## Return test
+
+Watch a worker leave. Go elsewhere, revisit as the light changes, and look for a plausible place along the route. Check that a shared station is released, a sleeping worker wakes, distant herds advance and nearby bodies do not intersect masonry. Compare a new visit with a reload: only [saved state](TECHNICAL_DESIGN.md#saves) survives the latter.
+
+[Local customs](WORLD.md#living-things) · [Street layout](SETTLEMENTS.md) · [Measured scope](DEVLOG.md)
