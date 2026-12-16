@@ -5,44 +5,12 @@ import { firstPerson } from './first-person.ts';
 import { blockTraveller } from './block-traveller.ts';
 import { threads } from './surfaces.ts';
 import { ambient,lampLight } from './light.ts';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {ashWing,tailoring} from './wing.ts';
 import { R,stripToWorld } from '../ring/const.ts';
 import type { Body } from '../game/player.ts';
-import { NEAR_CASTER } from './shadows.ts';
+import { loom } from '../ring/boatways.ts';
 
 const PI=Math.PI,sin=Math.sin,cos=Math.cos,clamp=T.MathUtils.clamp;
-const C={brass:0xc89752,rust:0x54261d,leather:0x503328,edge:0x744530};
-function joint(parent:T.Group,x:number,y:number,z:number){const o=new T.Group();o.position.set(x,y,z);parent.add(o);return o;}
-function tailoring(material:T.Material){
- const batch=new Map<T.Group,T.BufferGeometry[]>();
- function piece(parent:T.Group,g:T.BufferGeometry,c:number){
-   const geo=g, count=geo.attributes.position.count;
-   geo.deleteAttribute('uv');
-   // The traveller already carries hand-painted colours. Only the wing and rig
-   // need a flat colour and a material tag for silk, leather or brass.
-   const surface=new Float32Array(count*3);
-   if(!geo.attributes.color){
-     const col=new T.Color(c),data=new Float32Array(count*3);
-     const brass=c===C.brass,leather=c===C.leather||c===C.edge;
-     for(let i=0;i<data.length;i+=3){
-       col.toArray(data,i);
-       surface[i]=+(!brass&&!leather);surface[i+1]=+leather;surface[i+2]=+brass;
-     }
-     geo.setAttribute('color',new T.BufferAttribute(data,3));
-   }
-   geo.setAttribute('fabric',new T.BufferAttribute(surface,3));
-   if(!batch.has(parent))batch.set(parent,[]);batch.get(parent)!.push(geo);
- }
- function bead(o:T.Group,c:number,x:number,y:number,z:number,w:number,h:number,d:number,tilt=0,roll=0){
-   piece(o,new T.SphereGeometry(1,14,10).scale(w,h,d).rotateX(tilt).rotateZ(roll).translate(x,y,z),c);
- }
- function seam(o:T.Group,c:number,rad:number,...pts:number[][]){
-   const curve=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)));
-   piece(o,new T.TubeGeometry(curve,Math.max(4,4*pts.length),rad,5,false),c);
- }
- function finish(){for(const [j,gs] of batch){const m=new T.Mesh(mergeGeometries(gs),material);j.add(m);m.castShadow=m.receiveShadow=true;m.layers.set(NEAR_CASTER);}}
- return {piece,bead,seam,finish};
-}
 
 export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
  const mat=new T.MeshStandardNodeMaterial({vertexColors:true,roughness:.83,side:T.DoubleSide});
@@ -56,53 +24,52 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
  mat.metalnessNode=metal.select(.57,0);
  mat.colorNode=vec3(weave);
  mat.emissiveNode=attribute('color','vec3').mul(weave).mul(ambient(sunlight,skyView,energy).add(lampLight(positionWorld,sunlight,float(.5))).add(.045));
- const kit=tailoring(mat),{bead,seam,finish,piece}=kit;
+ const kit=tailoring(mat),{finish}=kit;
  const group=new T.Group();group.name='Maren';group.matrixAutoUpdate=false;scene.add(group);
  const {root,spine,head,eyes,tail,bag,scarf,limbs}=blockTraveller(group,kit);
- // Each rib carries a curved, two-tone silk panel, with ivory edge binding.
- const wing=joint(root,0,1.68,-.13);
- for(const k of [-1,1]){
-   const point=(u:number,v:number)=>[k*(u*2.48+.025),.28*sin(u*PI)-.22*u*u+.125*sin(v*PI)*(1-u*.63),.48-.78*u-v*(1.43-.94*u)];
-   const N=10;
-   for(let j=0;j<N;j++){
-     const u=j/N,w=(j+1)/N;
-     for(let t=0;t<6;t++){
-       const a=t/6,b=(t+1)/6;
-       const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([point(u,a),point(w,a),point(w,b),point(u,b)].flat(),3));g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();
-       piece(wing,g,t===5?C.rust:t===0?0xd2713f:j%3?0xc54929:0xab3727);
-     }
-     seam(wing,C.edge,.012,point(u,0),point(u,.5),point(u,1));
-     for(const v of [0,.87,1])seam(wing,v===0?C.leather:C.brass,v===0?.024:.012,point(u,v),point((u+w)/2,v),point(w,v));
-   }
-   seam(wing,C.leather,.018,[0,-.44,0],point(.4,.3),point(.88,.35));
-   seam(wing,C.brass,.007,[k*.16,-.43,.08],point(.76,.1));
- }
- // Fit the bridle after posing so the palms stay on the grips through banks.
- const lineDir=new T.Vector3(),anchor=new T.Vector3(),axis=new T.Vector3(0,1,0);
- const rig=limbs.map(({hand,k})=>{
-   const grip=joint(hand,0,-.056,.026);
-   seam(grip,C.edge,.017,[0,0,-.103],[0,0,.101]);
-   for(const i of [-1,1])bead(grip,C.brass,0,0,i*.091,.021,.021,.016);
-   const cords=[.12,.61].map((u,j)=>{
-     const cord=joint(root,0,0,0),v=.25;
-     piece(cord,new T.CylinderGeometry(.007,.012,1,6).translate(0,.5,0),C.edge);
-     const end=new T.Vector3(k*(u*2.48+.025),.28*sin(u*PI)-.22*u*u+.125*sin(v*PI)*(1-u*.63),.48-.78*u-v*(1.43-.94*u));
-     return {cord,end,offset:j?.094:-.094};
-   });
-   return {grip,cords};
- });
+ const sail=ashWing(root,limbs,kit),{wing,rig}=sail;
  finish();
+ const collar=spine.children.filter(o=>o instanceof T.Mesh);
  const pitch=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(),fwd=new T.Vector3(),pt=new T.Vector3();
  let phase=0,fast=0,gait=0,lean=0,opened=0,wet=0,bank=0,breath=0,turn=0,priorYaw=NaN,runPitch=0;
  const hands=firstPerson(scene,limbs);
- let rowing:number|undefined;
+ let rowing:number|undefined,sitting=false;
+ const down=new T.Vector3(0,-1,0),delta=new T.Vector3(),target=new T.Vector3(),hinge=new T.Vector3(),pole=new T.Vector3();
+ const inverse=new T.Quaternion();
+ function takeOars(oars:T.Mesh[]){
+   // Fit each glove between the actual collars. Solve in the shoulder
+   // frame after posing the hull so even a single backing oar stays held.
+   for(const [i,{arm,elbow,hand,k}] of limbs.entries()){
+     target.set(-k*loom,0,0);
+     spine.worldToLocal(oars[i].localToWorld(target));
+     delta.subVectors(target,arm.position);const d=delta.length();delta.normalize();
+     const extension=Math.max(1,d/.59),a=.288*extension,b=.302*extension;
+     const along=(a*a-b*b+d*d)/(2*Math.max(d,.001));
+     pole.set(k*.58,-1,-.56);pole.addScaledVector(delta,-pole.dot(delta)).normalize();
+     hinge.copy(arm.position).addScaledVector(delta,along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)));
+     arm.quaternion.setFromUnitVectors(down,delta.subVectors(hinge,arm.position).normalize());
+     arm.scale.setScalar(extension);
+     elbow.quaternion.setFromUnitVectors(down,delta.subVectors(target,hinge).normalize()).premultiply(inverse.copy(arm.quaternion).invert());
+     hand.rotation.set(0,0,0);
+   }
+ }
  let progress=1,wave=false,reachHand=0;
  function gesture(greeting:boolean){progress=0;wave=greeting;}
- return {hand:(side:number)=>hands.frame.visible?hands.hand(side):group.visible?limbs.find(v=>v.k===side)?.hand:undefined,
+ return {takeOars,hand:(side:number)=>hands.frame.visible?hands.hand(side):group.visible?limbs.find(v=>v.k===side)?.hand:undefined,
    step:()=>Math.floor(phase/PI),group,wing,head,limbs,root,rig,hands,gesture,eye(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,now:number,motion:boolean){
-   hands.update(camera,visible,dt,st,phase,now,motion,reachHand,wave,rowing);
+   // The same moving hands and knees are visible at a seated eye.
+   // Only the head would intersect the near plane. In the field glass
+   // the traveller stays hidden, as on foot.
+   const present=sitting&&visible;
+   head.visible=bag.visible=scarf.visible=!present;
+   for(const c of collar)c.visible=!present;
+   if(present)group.visible=true;
+   hands.update(camera,visible&&!present,dt,st,phase,now,motion,reachHand,wave);
  },update(dt:number,st:Body,time:number,day=1,seated=false,oars?:number){
-   sunlight.value=day;rowing=oars;
+   if(rowing!==undefined&&oars===undefined)for(const {arm,elbow} of limbs){
+     arm.scale.setScalar(1);arm.rotation.set(-.68,0,0);elbow.rotation.set(-.42,0,0);
+   }
+   sunlight.value=day;rowing=oars;sitting=seated&&st.mode!=='ride';
    const mode=st.mode,ground=mode==='ground',climb=mode==='climb',float=mode==='glide',swim=mode==='swim';
    const lerp=(from:number,to:number,rate:number)=>from+(to-from)*(1-Math.exp(-rate*dt));
    progress=ground?Math.min(1,progress+dt/(wave?.94:.46)):1;
@@ -136,7 +103,7 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    if(seated){root.position.y=.105;lean=riding?.059+.095*clamp(speed/12,0,1):oars===undefined?.032:.08+.123*sin(oars);}
    root.rotation.set(lean,0,bank,'ZXY');
    for(const l of limbs)l.thigh.position.y=0;
-   spine.position.y=.006+.004*breath;wing.position.y=.81;
+   spine.position.y=.006+.004*breath;
    spine.rotation.y=.174*gait*cos(phase-.16)-turn*.131+wet*.19*sin(phase);
    spine.rotation.x=runPitch*.21*gait+(ground?.097*Math.exp(-st.landed*9):0);
    spine.rotation.z=.043*gait*sin(phase)+turn*(.056+.085*fast)+wet*.093*sin(phase);
@@ -150,7 +117,6 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    scarf.rotation.set(.008+gait*(.2+.28*fast)+opened*1.04+wind*.72-wet*.085+breeze, .11*sin(time*3.8),-.27+.15*sin(time*3.3)+.11*gait*sin(phase)-.34*turn);
    const blink=clamp(1-Math.abs(time%4.56-1.77)*13,0,1);
    eyes.scale.y=1-.965*blink;eyes.position.y=.076-.0035*blink;
-   wing.visible=opened>.018;wing.scale.set(Math.max(.001,opened),opened,opened);wing.rotation.x=-lean+.036*sin(4*time);
    for(const {k,thigh,knee,foot,arm,elbow,hand} of limbs){
      const q=phase+(k>0?PI:0),c=cos(q),lift=Math.max(0,sin(q));
      let upper=-.09+gait*(-c*(.51+.36*fast)-.08),bend=.16+gait*(lift*(.71+.75*fast)+.04);
@@ -178,7 +144,7 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
        reach=-.18-rise*(.36+.54*k)+fall*.16;fold=-.38-.43*rise;out=.42+fall*.52;
      }
      if(seated){
-       upper=-1.58;bend=1.39;out=.13;
+       upper=-1.72-lean;bend=1.31;out=.13;
        reach=oars===undefined?-.41:-.94-.32*sin(oars);fold=oars===undefined?-.82:-.64+.4*sin(oars);
      }
      if(riding){
@@ -221,19 +187,6 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
      arm.rotation.order='ZXY';arm.rotation.x=lerp(arm.rotation.x,reach*(1-opened)-.34*opened,20);
      arm.rotation.z=lerp(arm.rotation.z,k*(out*(1-opened)+1.48*opened),20);elbow.rotation.x=lerp(elbow.rotation.x,fold*(1-opened)-.29*opened,19);
    }
-   for(const {grip,cords} of rig){
-     grip.visible=opened>.66;
-     if(grip.visible){
-       wing.updateMatrix();grip.scale.setScalar((opened-.66)/.34);
-       for(let o:T.Object3D=grip;o!==root;o=o.parent!)o.updateMatrix();
-     }
-     for(const {cord,end,offset} of cords){
-       cord.visible=grip.visible;if(!cord.visible)continue;
-       anchor.set(0,0,offset);
-       for(let o:T.Object3D=grip;o!==root;o=o.parent!)anchor.applyMatrix4(o.matrix);
-       lineDir.copy(end).applyMatrix4(wing.matrix).sub(anchor);
-       cord.position.copy(anchor);cord.scale.y=lineDir.length();cord.quaternion.setFromUnitVectors(axis,lineDir.normalize());
-     }
-   }
+   sail.update(st,opened,lean,time);
  }};
 }

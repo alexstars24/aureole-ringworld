@@ -3,6 +3,7 @@ import { shutters } from './shutters.ts';
 import { woodland } from './woodland.ts';
 import { longFields } from '../ring/fields.ts';
 import { cinder, glade, quarry } from '../ring/habitats.ts';
+import { swell } from '../ring/wind.ts';
 import { blown } from './wind.ts';
 import { openRock, blueIce, mineral, vault, keels, garden } from '../ring/formations.ts';
 import { rainShadow, waterMeadow } from '../ring/rain-shadow.ts';
@@ -1299,9 +1300,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // Long swells displace actual vertices, only in sufficiently deep
     // water. Fade them out before the coarse tile edges can split.
     const windV=blown(sV,zV,uTime);
-    const driftV=sin(sV.mul(6.2831853*1294/CIRC).add(zV.mul(.095)).sub(uTime.mul(1.62)));
+    const driftV=sin(sV.mul(swell.s).add(zV.mul(swell.z)).sub(uTime.mul(swell.time)));
     const fetch=smoothstep(.47,3.1,wV.sub(hBaseV)).mul(smoothstep(130,45,stripDist(sV,zV)));
-    const surfaceV=wV.add(driftV.mul(.048).mul(fetch).mul(windV));
+    const surfaceV=wV.add(driftV.mul(swell.height).mul(fetch).mul(windV));
     const vW = varying(vec3(sV, surfaceV, zV), 'vWater');
     const ruffle=varying(windV,'vGust');
     waterMat.positionNode = bend(sV, surfaceV, zV);
@@ -1571,7 +1572,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const [x,d] = masonry.push(s,z,h,radius,1.8);
       return x === s && d === z;
     });
-  const boats=createBoats(scene,(s,z)=>sampleField(world.water,s,z));
+  const boats=createBoats(scene,(s,z)=>sampleField(world.water,s,z),surfaces.stone,
+    (s,z,h)=>Math.max(groundAt(s,z),masonry.support(s,z,h+1)));
   const fauna = createFauna(scene, world, fSampler, groundAt, (ts, tz) => villageAllows(villages, ts, tz, 'rock', 0.99) && !reserved(ts,tz) && openRock(ts,tz)<.33, { bend, frame, shadowFn, uSun, uSunE, uTime, uPx, layer: NEAR_CASTER });
   let lastT = -1;
 

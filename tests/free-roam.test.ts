@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import {readFileSync} from 'node:fs';
 import {inflateSync} from 'node:zlib';
 import {parseWorld,sampleField} from '../src/ring/field.ts';
-import {boatways,course,clearHull,launches,row,passenger} from '../src/ring/boatways.ts';
+import {boatways,course,clearHull,launches,row,passenger,passing,rippleAtBlade,rocking} from '../src/ring/boatways.ts';
 import {layoutVillages,localToStrip} from '../src/ring/villages.ts';
 import {roomFloor,roomIndex,pushRoom,roomLocal,roomAt,blocksSight,CEILING} from '../src/ring/rooms.ts';
 import {rainShadow} from '../src/ring/rain-shadow.ts';
@@ -49,6 +49,45 @@ it('keeps moving palms on both handles through a complete stroke',()=>{
       expect(upper.localToWorld(new Vector3(0,-.235,0)).distanceTo(fore.getWorldPosition(new Vector3()))).toBeLessThan(.001);
     }
   }
+});
+it('diverts the crew and its passenger round a launch on a straight or in a turn',()=>{
+  for(const b of boatways){
+    const [,,a,r,v]=b,period=(4*a+2*Math.PI*r)/v;
+    for(const at of [0,.25,.58,.84]){
+      const launch={...launches()[0],...course(b,period*at)};
+      const pilot=passing(b,[launch]);
+      let last=pilot.at(0),nearest=Infinity,maxSpeed=0,error=0;
+      for(let i=1;i<period*18;i++){
+        const t=i/18,p=pilot.at(t),seat=passenger(b,t,0,p);
+        nearest=Math.min(nearest,Math.hypot(p.s-launch.s,p.z-launch.z));
+        maxSpeed=Math.max(maxSpeed,18*Math.hypot(p.s-last.s,p.z-last.z));
+        error=Math.max(error,Math.abs(Math.hypot(seat.s-p.s,seat.z-p.z)-1.35));
+        last=p;
+      }
+      expect(nearest).toBeGreaterThan(6);
+      expect(maxSpeed).toBeLessThan(6);
+      expect(error).toBeLessThan(1e-6);expect(pilot.late()).toBe(0);
+    }
+  }
+});
+it('uses the actual blade tip for a splash and the shared swell when stopped',()=>{
+  const boats=createBoats(new Scene(),()=>2),q=boats.dinghies[0],b=q.route;
+  b.yaw=.87;
+  let count=0,error=0;
+  for(let i=0;i<240;i++){
+    const mask=row(b,1/60,{moveY:i<120?1:0,moveX:i>=120?1:0},()=>true);
+    if(!mask)continue;
+    boats.update(new Vector3(...stripToWorld(b.s,2,b.z)),i/60);
+    for(const [j,k] of [-1,1].entries())if(mask&(j+1)){
+      const p=rippleAtBlade(b,k),w=new Vector3(...stripToWorld(p.s,2,p.z));
+      const tip=q.oars[j].localToWorld(new Vector3(k*2.057,0,0));
+      error=Math.max(error,tip.distanceTo(w));count++;
+    }
+  }
+  expect(count).toBeGreaterThanOrEqual(4);expect(error).toBeLessThan(.19);
+  const p=rocking(1450,3,0,0,1,0),n=rocking(1450,3,0,1,1,0);
+  expect(p.heave).not.toBe(n.heave);
+  expect(rocking(1450+24000,3,0,0,1,0).heave).toBeCloseTo(p.heave,7);
 });
 it('keeps the last two terrain rows continuous at both glass edges and the dry belt off the town',()=>{
   let max=0;

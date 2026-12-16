@@ -45,8 +45,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  function banner(x:number,d:number,y:number,H:number,col=silk){
     block(x,d,.11,.11,y,y+H,oak,WOOD);shaft(x,d,.145,y+H,y+H+.27,gold);
     block(x+H*.126,d,H*.27,.042,y+H*.9,y+H*.93,gold);
-    block(x+H*.132,d,H*.23,.045,y+H*.28,y+H*.9,col,WOOD);
-    for(const f of [.34,.81])block(x+H*.132,d,H*.23,.06,y+H*f,y+H*(f+.025),gold,WOOD);
+    B.cloth.push({s:s+x+H*.147,z:z+d,y:y+H*.906,w:H*.23,h:H*.62,dye:col});
  }
  // The awning and its counter are part of the silhouette. Only the goods
  // are cropped to street distance.
@@ -56,13 +55,8 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      block(ox,d+k*w*.48,.105,.105,y-.2,y+2.54,oak,WOOD);
      block(ox,d+k*w*.48,.155,.155,y+2.52,y+2.67,gold,WOOD);
    }
-   for(let j=0;j<9;j++){
-     const l=d+w*(j/9-.5),r=l+w/9,c=j%2?dye:trim;
-     const a=y+3.23,b=y+2.42;
-     B.quad([[x,a,l],[x,a,r],[ox,b,r],[ox,b,l]],[[0,0],[w/9,0],[w/9,2.4],[0,2.4]],[side*.34,.94,0],c,WOOD);
-     block(ox,(l+r)/2,.033,r-l,b-.19,b,c,WOOD);
-     B.tri([[ox,b-.185,l],[ox,b-.185,r],[ox,b-.32,(l+r)/2]],[[0,0],[1,0],[.5,1]],[side,0,0],c,WOOD);
-   }
+   block(ox,d,.078,w, y+2.348,y+2.422,oak,WOOD);
+   B.cloth.push({s:s+x,z:z+d,y:y+3.23,w,h:.81,dye,side});
    const table=x+side*(market.back-market.counter);
    block(table,d,.88,w*.86,y,y+.93,oak,WOOD,true);
    block(table,d,1.03,w*.91,y+.9,y+.98,base,WOOD);

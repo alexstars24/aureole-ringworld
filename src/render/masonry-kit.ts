@@ -1,4 +1,5 @@
 // Shared geometry in the tangent frame of a house, bent onto the ring on emission.
+import type { Sheet } from './cloth.ts';
 import { R } from '../ring/const.ts';
 import { localToStrip, type House } from '../ring/villages.ts';
 
@@ -17,6 +18,7 @@ function page(n:number){
 }
 export function nearKey(s:number,z:number){return -1000000-Math.floor(s/40)*64-Math.floor((z+1200)/40);}
 export class Builder {
+  cloth:Sheet[]=[];
   idx: number[] = [];
   private pages:ReturnType<typeof page>[]=[];
   private count=0;

@@ -1,5 +1,6 @@
 import { wrap,offset } from './country.ts';
 import { HW } from './const.ts';
+import { airAt, swell } from './wind.ts';
 
 // Closed routes on broad, navigable stretches. The two long sides of each run
 // are joined by half circles so speed is continuous even at the landing.
@@ -34,15 +35,104 @@ export function clearHull(s:number,z:number,h:number,r:number,height:number,
 // Small uncrewed boats on the harbour steps and at the lake crossings.
 export function launches(){
   return [[1513.35,-374,0],[7028,712,1.36],[17203,778,2.62],[20016,696,-1.71],[20330,-854,-1.27]]
-    .map(([s,z,yaw])=>({s,z,yaw,speed:0,stroke:-1.7}));
+    .map(([s,z,yaw])=>({s,z,yaw,speed:0,stroke:-1.7,pull:0,turn:0}));
 }
 export type Launch=ReturnType<typeof launches>[number];
 export type Voyage=number[]|Launch;
 
-export function passenger(boat:Voyage,time:number,side=0){
-  const {s,z,yaw}=Array.isArray(boat)?course(boat,time):boat,c=Math.cos(yaw),v=Math.sin(yaw);
+// The length of the inboard loom, and the bronze rowlock centres.
+export const loom=.54, lock={span:.895,height:.596,aft:-.234,bow:.555};
+export function sweep(k:number,stroke:number,pull=1){
+  const power=Math.abs(pull),yaw=k*.395*(Math.sin(stroke)*power+.72*(1-power));
+  // On the drive the blade is below the water. Feather the broad side
+  // parallel to the surface on the return, or while resting at the quay.
+  const angle=.098+.127*power+.154*pull*Math.cos(stroke);
+  return {yaw,angle,feather:k*Math.min(1,Math.max(0,(angle-.09)*5.2))*1.36};
+}
+export function rippleAtBlade(b:Launch,k:number,reach=2.057){
+  const {yaw,angle}=sweep(k,b.stroke,b.pull+k*b.turn);
+  const span=reach*Math.cos(angle);
+  const along=lock.bow-k*span*Math.sin(yaw),side=-k*(lock.span+span*Math.cos(yaw));
+  const c=Math.cos(b.yaw),v=Math.sin(b.yaw);
+  return {s:wrap(b.s+along*c-side*v),z:b.z+along*v+side*c};
+}
+
+// Use the water's wave train, damped by the keel and the load. The eye
+// follows the height of its own seat, never the full roll of the hull.
+export function rocking(s:number,z:number,yaw:number,t:number,stroke:number,effort:number){
+  const p=s*swell.s+z*swell.z-t*swell.time,wind=airAt(s,z,t);
+  const gradient=wind*swell.height*Math.cos(p),c=Math.cos(yaw),v=Math.sin(yaw);
+  const heave=wind*swell.height*.81*Math.sin(p)+effort*.006*Math.sin(stroke*2);
+  const pitch=-gradient*(c*swell.s+v*swell.z)+effort*.013*Math.sin(stroke);
+  const roll=gradient*(v*swell.s-c*swell.z)+.013*wind*Math.sin(1.24*t+z);
+  return {heave,pitch,roll};
+}
+
+type Heading={s:number;z:number;yaw:number};
+export function passenger(boat:Voyage,time:number,side=0,at?:Heading){
+  const {s,z,yaw}=at??(Array.isArray(boat)?course(boat,time):boat),c=Math.cos(yaw),v=Math.sin(yaw);
   const seat=Array.isArray(boat)?1.35:.18;
   return {s:wrap(s+seat*c-1.76*side*v),z:z+seat*v+1.76*side*c,yaw};
+}
+
+export function afloat(boat:Voyage,pose:Heading&{speed:number},t:number){
+  const {s,z,yaw,speed}=pose;
+  const stroke=Array.isArray(boat)?t*3.16+boat[5]*17:boat.stroke;
+  const effort=Array.isArray(boat)?+(speed>0):Math.abs(boat.pull)+Math.abs(boat.turn);
+  return {stroke,effort,...rocking(s,z,yaw,t,stroke,effort)};
+}
+
+// A crew keeps to its circuit until a borrowed boat is left in the lane.
+// The signed distance to the whole capsule (not just to its current tangent)
+// chooses a side of the obstruction even at the tightest turn.
+export function passing(track:number[],loans:Launch[]){
+  const [x,y,a,r,speed]=track;
+  let previous=NaN,slide=0,delay=0,helm=0;
+  const offsetAt=(p:Heading)=>{
+    let target=0;
+    for(const b of loans){
+      if(Math.abs(b.s-p.s)>22||Math.abs(b.z-p.z)>22)continue;
+      const lane=r-Math.hypot(Math.max(0,Math.abs(b.s-x)-a),b.z-y);
+      if(Math.abs(lane)>6.2)continue;
+      const w=Math.min(1,Math.max(0,(22-Math.hypot(b.s-p.s,b.z-p.z))/15));
+      target=(lane>0?-1:1)*(6.2-Math.abs(lane))*w*w*(3-2*w);
+    }
+    return target;
+  };
+  const move=(t:number,d?:number)=>{
+    const p=course(track,t),v=d??offsetAt(p);
+    p.s-=v*Math.sin(p.yaw);p.z+=v*Math.cos(p.yaw);return p;
+  };
+  let pose={...course(track,0),speed};
+  return {at(time:number,late?:number){
+    if(previous===time&&late===undefined)return pose;
+    const dt=time-previous;
+    const start=late!==undefined||!Number.isFinite(dt)||dt<0||dt>.28;
+    if(start)delay=late??0;
+    previous=time;
+    const t=time-delay,base=course(track,t),desired=offsetAt(base);
+    const step=Math.max(-dt*3,Math.min(dt*3,desired-slide));
+    const slip=start?desired:slide+step;
+    let yaw=base.yaw;
+    if(Math.abs(slip)>.001){
+      const a=move(t-.42),b=move(t+.42);yaw=Math.atan2(b.z-a.z,b.s-a.s);
+    }
+    const turn=Math.atan2(Math.sin(yaw-helm),Math.cos(yaw-helm));
+    const next=move(t,slip);
+    // A last-instant crossing can change the side after the helmsman
+    // committed. Give way; do not push the other hull through a quay.
+    if(!start&&loans.some(b=>Math.abs(b.s-next.s)<4&&Math.hypot(b.s-next.s,b.z-next.z)<3.52)){
+      delay+=dt;
+      // A crossed bow can still slip sideways once the other boat stops.
+      const clear=move(t-dt,slip);
+      if(loans.every(b=>Math.hypot(b.s-clear.s,b.z-clear.z)>=Math.min(3.52,Math.hypot(b.s-pose.s,b.z-pose.z)))){
+        slide=slip;pose.s=clear.s;pose.z=clear.z;
+      }
+      pose.speed=0;return pose;
+    }
+    slide=slip;helm=start?yaw:helm+Math.min(dt,Math.max(-dt,turn));
+    pose={s:next.s,z:next.z,yaw:helm,speed};return pose;
+  },late:()=>delay};
 }
 
 // Integrate the keel and sweep both ends. A blocked bow can still reverse;
@@ -50,9 +140,12 @@ export function passenger(boat:Voyage,time:number,side=0){
 export function row(b:Launch,dt:number,move:{moveX:number;moveY:number},
   wet:(s:number,z:number,r:number)=>boolean){
   const effort=Math.min(1,Math.hypot(move.moveX,move.moveY));
-  const old=b.stroke;
+  const old=b.stroke,norm=Math.max(.001,Math.abs(move.moveY)+Math.abs(move.moveX));
+  const grip=1-Math.exp(-dt*16);
+  b.pull+=(move.moveY/norm-b.pull)*grip;
+  b.turn+=(move.moveX/norm-b.turn)*grip;
   b.stroke+=dt*effort*3.82;
-  const drive=move.moveY*(move.moveY<0?2.8:5.34)*(.94+.23*Math.sin(b.stroke));
+  const drive=move.moveY*(move.moveY<0?2.8:5.34)*(.94+.23*Math.sign(move.moveY)*Math.cos(b.stroke));
   b.speed+=(drive-b.speed)*(1-Math.exp(-dt*(effort?1.72:.81)));
   const clear=(s:number,z:number,yaw:number)=>{
     for(const d of [0,1.26,-1.26,2.19,-2.19]){
@@ -68,6 +161,15 @@ export function row(b:Launch,dt:number,move:{moveX:number;moveY:number},
     const s=wrap(b.s+Math.cos(b.yaw)*b.speed*dt/n),z=b.z+Math.sin(b.yaw)*b.speed*dt/n;
     if(clear(s,z,b.yaw)){b.s=s;b.z=z;}else b.speed=0;
   }
-  // A single catch when the blades enter, not another on the recovery.
-  return Math.floor((b.stroke+1)/(2*Math.PI))!==Math.floor((old+1)/(2*Math.PI));
+  // In a turn one blade drives and the other backs water. Count the two
+  // catches independently, including a blade re-entering after a rest.
+  let catches=0;
+  for(const k of [-1,1]){
+    const force=b.pull+k*b.turn;
+    if(Math.abs(force)<.48)continue;
+    const phase=force<0?Math.PI:0;
+    const entered=(t:number)=>Math.floor((t+1.1+phase)/(2*Math.PI));
+    if(entered(b.stroke)!==entered(old))catches|=k>0?2:1;
+  }
+  return catches;
 }

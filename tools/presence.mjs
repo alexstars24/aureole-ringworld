@@ -119,7 +119,25 @@ try{
   await p.waitForFunction(()=>!__dbg.aboard()&&__dbg.player().st.mode==='ground');
   await p.evaluate(()=>__dbg.orbit.yaw=Math.PI/2);
   await wait('Take oars');await p.keyboard.press('e');await wait('Leave skiff');
-  await p.keyboard.down('w');await frames(72);await p.keyboard.up('w');await photo('rowing');
+  await p.keyboard.down('w');
+  const palmGap=await p.evaluate(async()=>{
+    const d=__dbg,v=d.RS.boats.dinghies[0];
+    let gap=0;
+    for(let j=0;j<72;j++){
+      await new Promise(requestAnimationFrame);
+      for(const [i,{hand,k}] of d.hero().limbs.entries()){
+        const palm=hand.localToWorld(hand.position.clone().set(0,-.057,0));
+        const grip=v.oars[i].localToWorld(hand.position.clone().set(-k*.54,0,0));
+        gap=Math.max(gap,palm.distanceTo(grip));
+      }
+    }
+    return gap;
+  });
+  console.log('Oar grip slip:',palmGap);
+  assert(palmGap<.001);
+  await photo('rowing');await p.keyboard.up('w');
+  await p.evaluate(()=>__dbg.orbit.pitch=-.724);
+  await photo('rowing-down');await p.evaluate(()=>__dbg.orbit.pitch=-.27);
   const launch=()=>p.evaluate(()=>({...__dbg.RS.boats.dinghies[0].route}));
   const cast=await launch();
   console.log('Casting off:',cast);assert(cast.s>1515.3);

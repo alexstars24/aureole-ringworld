@@ -11,6 +11,7 @@ export type RecordBook = {
   edition:number; clock:number; duration:number;
   unlit?:string[];
   boats?:Pose[];
+  delays?:number[];
   stock?:Pose[];
   saddle?:{index:number;yaw:number;pitch:number};
   passage?:{index:number;yaw:number;pitch:number};
@@ -93,6 +94,7 @@ export function resume():RecordBook {
     if(![v.clock,v.duration].every(Number.isFinite))return blank();
     const situated=(p:Pose)=>p&&[p.s,p.z,p.h,p.yaw].every(Number.isFinite)&&p.s>=0&&p.s<CIRC&&Math.abs(p.z)<=HW&&p.h>-100&&p.h<=3700;
     if(!Array.isArray(v.boats)||v.boats.length>12||!v.boats.every(situated))delete v.boats;
+    if(!Array.isArray(v.delays)||v.delays.length>32||!v.delays.every((n:number)=>Number.isFinite(n)&&n>=0&&n<=v.duration))delete v.delays;
     if(!Array.isArray(v.stock)||v.stock.length>16||!v.stock.every(situated))delete v.stock;
     for(const key of ['passage','saddle']){
       const ride=v[key];

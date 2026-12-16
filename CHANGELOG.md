@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Astra · Fit boat planks, oars, riding hands and a flexing wing to actual contact points. Town cloth shares the wind.
+
 - 2026-12-15 · Astra · Ride and leave nine saddled Woolbacks. Follow six-foot prints, stroke a muzzle, return to the same saddle and keep the view clear during travel.
 
 - 2026-12-15 · Astra · Add six traversable landscapes, including a cave stream and a suspended orchard. Link foliage, sound and water to the wind, and replace hanging shorelines.

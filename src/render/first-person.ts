@@ -14,15 +14,18 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
   const arms=limbs.map(({elbow,k})=>{
     const arm=elbow.clone(),hand=arm.children[0],grip=hand.children[0];
     // A visible bridle leads from the end fittings towards the wing.
-    const bridle=new T.Mesh(new T.CylinderGeometry(.003,.006,1,5).translate(0,.5,0),new T.MeshBasicMaterial({color:0x815636}));
-    frame.add(bridle);
+    const bridle=[-1,1].map(i=>{
+      const line=new T.Mesh(new T.CylinderGeometry(.0022,.0043,1,6).translate(0,.5,0),
+        new T.MeshStandardMaterial({color:i<0?0x8c5532:0x644029,roughness:.81,emissive:0x1b0c08}));
+      frame.add(line);return line;
+    });
     arm.traverse(m=>{m.castShadow=false;m.layers.set(0);});
     frame.add(arm);
     return {k,arm,hand,grip,bridle,tip:new T.Vector3(),target:new T.Vector3()};
   });
   let previous='',landing=0;
   return {frame,hand:(side:number)=>arms.find(a=>a.k===-side)?.hand,update(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,
-      phase:number,now:number,motion:boolean,reach=0,wave=false,rowing?:number){
+      phase:number,now:number,motion:boolean,reach=0,wave=false){
     const reset=!frame.visible;
     frame.visible=visible;
     if(!visible)return;
@@ -38,9 +41,6 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
       if(st.mode==='ride'){
         x=side*.73;y=-.207+(motion?.007*Math.sin(now*3+k*.24):0);z=.587;
         tilt=1.92;roll=-.26;
-      }else if(rowing!==undefined){
-        x=side*.84;y=-.199+.036*Math.cos(rowing);z=.544+.063*Math.sin(rowing);
-        tilt=1.93+.23*Math.sin(rowing);roll=-.28;
       }else if(raised){
         x=side*.96;y=-.177+st.bank*k*.075;z=.58;tilt=2.15;roll=-.13;
       }else if(st.mode==='mantle'){
@@ -69,14 +69,15 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
       tip.lerp(target.set(k*x,y,-z),smooth);
       arm.rotation.set(T.MathUtils.lerp(arm.rotation.x,tilt,smooth),k*.31,roll*k,'YXZ');
       arm.position.copy(tip).sub(target.set(0,-.31,0).applyQuaternion(arm.quaternion));
-      hand.rotation.set(.12,0,k*.18);grip.visible=raised||rowing!==undefined;
-      if(rowing!==undefined){grip.scale.setScalar(1.7);grip.rotation.y=Math.PI*.5;}
-      bridle.visible=raised;
+      hand.rotation.set(.12,0,k*.18);grip.visible=raised;
+      for(const line of bridle)line.visible=raised;
       if(raised){
-        grip.scale.setScalar(1.34);grip.rotation.y=Math.PI*.5;
-        bridle.position.set(0,0,k*.091);
-        for(let o:T.Object3D=grip;o!==frame;o=o.parent!){o.updateMatrix();bridle.position.applyMatrix4(o.matrix);}
-        bridle.rotation.z=-k*(.32+.045*st.bank);
+        grip.scale.setScalar(1.27);grip.rotation.y=Math.PI*.5;
+        for(const [i,line] of bridle.entries()){
+          line.position.set(0,0,k*(i?.102:-.102));
+          for(let o:T.Object3D=grip;o!==frame;o=o.parent!){o.updateMatrix();line.position.applyMatrix4(o.matrix);}
+          line.rotation.z=-k*((i?.42:.135)+.065*st.bank);
+        }
       }
     }
   }};

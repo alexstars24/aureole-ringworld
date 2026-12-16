@@ -2,6 +2,12 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Hands, wind and passage · Astra
+
+- Rebuilt the lapstrake hull, forward seating, ties and hardware. First-person rowing originally duplicated two grips in camera space. A trial hiding all but the forearms left the sleeves hanging when looking down. Show the seated arms, hands and knees from the same pose as the exterior view. Cut away the passenger's foredeck to make room for boots. Close fittings are a separate range on shared geometry, and empty launches no longer carry an invisible crew. The two blades can back and drive separately. Bank clearance lifts them at a jetty. The skipper takes a detour around a moored launch and yields to an abrupt crossing. Short delays survive a reload. Not a full vessel or rope simulation; the tests do not cover every moving interception or a blade under every overhang.
+- On the wing, ribs, curved panels, edge bindings and bridle eyes use one cut; the halves flex on their common yoke. Added regional pennants and double-hemmed market canopies. Only the outdoor cloth has a separate moving vertex pass. No change to the height cost of gliding. A keyboard trip left flight, opened the wing by a double tap, banked over Bellhaven and looked back from first person.
+- `npm run build`, `npm test` (138 tests). On-disk `poses`, `free-roam`, `presence`; also `pad-trip` before the final passenger footwell change. Checked 225 rig poses, 72 live rowing frames and two passage reloads. Largest line or grip slip below 0.001 m. Four parked obstructions per course on ten circuits in the source test: clearance over 6 m centre-to-centre. Recheck performance after settlement work.
+
 ## 2026-12-15 · The public relay · Astra
 
 - The road breed follows from [the second crossing](WORLD.md#the-second-crossing). The pad, panniers, hands on the reins, grazing, horn hooks and hoof contact are built locally. Eight roadside stations, one animal on the starting approach. A laid rein means stay. There is no simulation of a hired rider taking an animal while it is away.

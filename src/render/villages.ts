@@ -5,6 +5,7 @@
 import * as THREE from 'three/webgpu';
 import { dFdx, dFdy, cross, normalViewGeometry, positionView, attribute, vec3, vec2, float, int, varying, normalize, mix, smoothstep, fract, floor, abs, sin, max, min, length, positionWorld, cameraPosition, dot, select, hash, round, clamp, step, texture, uniform, uniformArray } from 'three/tsl';
 import { Builder, nearKey, CLOTH, EMBER, WICK, FRONT, GLASS, GLOW, JOINERY, ROOF, STONE, CALCITE, KARST, EARTH, WALL, WOOD } from './masonry-kit.ts';
+import { hangCloth } from './cloth.ts';
 import { hearths } from './hearths.ts';
 import { shuttle } from './shuttles.ts';
 import { well } from './wells.ts';
@@ -476,6 +477,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { con
   }
   hearths(scene,flues,C.uSun,C.uTime);
   extra?.(B);
+  hangCloth(scene,B.cloth,C);
   const g = new THREE.BufferGeometry(), data=B.finish();
   g.setAttribute('position', new THREE.BufferAttribute(data.pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(data.nrm, 3));

@@ -8,6 +8,12 @@ Build a plausible country around a single extraordinary sight: the landscape ret
 - **Walking in:** alternate shelter and long views. Keep the shape of a headland, a pair of keeps and a gallery distinct in silhouette. Let a stair, doorway or rower give the eye a human measure.
 - **Within reach:** place joints according to load and grain, stains below ironwork, wear at a hand or foot and a damp margin beside water. Match texture scale across corners. Preserve detail inside a shaded door while the sky is in view. Compare the same surface in motion at two render scales.
 
+## Cloth, wood and motion
+
+The boats have a common mould. The high foredeck holds a coiled line on a loan boat; leave a footwell ahead of a passenger. Shape joints according to the load. The wood grain follows the planks, the pivot goes through the leather at the lock, and both gloves follow the sweep. Resolve the boat's whole silhouette at a distance before adding the close lashings, clinch nails and inlay.
+
+Ash ribs frame scalloped panels. The two halves flex at the yoke; the four lines end at their moving ferrules. In a town, carry the weaving over from the room to the standard above the square. The same gust crosses the trees, water, wing and cloth. The crossbar and canopy rails stay still.
+
 ## People and interface
 
 Keep the original block-print traveller and nine resident profiles. Shared dyes, coherent joints, weight on the floor, contact shadow and the same light as surrounding stone bind them to the landscape. Resist extra facial detail that belongs to a different style. First-person sleeves and third-person cloth should agree.

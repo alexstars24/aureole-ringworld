@@ -56,7 +56,7 @@ The low lake opens into a broad reach. On one shore, old waterlines have cut lon
 
 The families moved from Linden settled in groups. A neighbour who had shared an oven in the old town was more useful than a clean break with the past. This is why some terrace names describe a spring, a slope or a vanished square rather than anything in the harbour. The people who caulk boats keep a second set of measures: a hull must fit the waters upriver, not just the water it is launched in.
 
-The little green boats at the low steps have no family mark. The weight of a load and the width of the steps set their common beam. A crew taking one away leaves it afloat on the same water, with both oars. A loaded barge or a boat under sail is never lent this way.
+The little green boats at the low steps have no family mark. The weight of a load and the width of the steps set their common beam. A crew taking one away leaves it afloat on the same water, with both oars. On the loan boats a long foredeck takes the towing line. A ferryman needs that space for a second pair of feet. The short deck and the three brass studs on each side of the forward seat mark a passage boat. A loaded barge or a boat under sail is never lent this way.
 
 Two lanes leave the harbour in the same direction. The cart road runs along the upper bench. Below it, walkers use the grain of the shore, crossing each cove at the narrowest bit of shingle. From the water, the unbroken pale stripe looks wide enough for a team. It is a succession of shelves at different heights. The two lowest bands date from before the last raising of the lake outlet.
 

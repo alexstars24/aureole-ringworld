@@ -9,7 +9,7 @@ import { Neighbours } from './game/neighbours.ts';
 import { gap,wrap,offset,type Point } from './ring/country.ts';
 import { crossing } from './ring/masonry.ts';
 import { footing as hoofGround, alight, saddleTop, ride as lope, seatRise, saddleHeight, type Mount, type Path } from './ring/bridle.ts';
-import { clearHull, passenger, row, type Voyage } from './ring/boatways.ts';
+import { clearHull, rippleAtBlade, row, type Voyage } from './ring/boatways.ts';
 import { locality } from './ring/atlas.ts';
 import { regionAt } from './ring/regions.ts';
 import { createScene, nearSpacing, type RingScene } from './render/scene.ts';
@@ -62,6 +62,7 @@ function save(){
  if(manual)return;
  if(playing()){
    book.clock=phi;
+   book.delays=RS.boats.fleet.map(v=>v.pilot.late());
    book.boats=RS.boats.dinghies.map(({route:{s,z,yaw}})=>({s,z,yaw,h:water(s,z)}));
    book.stock=RS.mounts.animals.map(({s,z,h,yaw})=>({s,z,h,yaw}));
    if(mounted)book.saddle={index:RS.mounts.animals.indexOf(mounted),yaw:orbit.yaw,pitch:orbit.pitch};
@@ -94,6 +95,7 @@ function enter(){
  if(fresh&&options.firstPerson)orbit.pitch=.13;
  // The active-world clock resumes the rowers and feeding runs together.
  simTime=book.duration;
+ RS.boats.fleet.forEach((v,i)=>v.pilot.at(simTime,book.delays?.[i]??0));
  const ticket=book.passage,boat=ticket&&RS.boats.all[ticket.index];
  const last=book.saddle,m=last&&RS.mounts.animals[last.index];
  if(last&&m){
@@ -103,7 +105,7 @@ function enter(){
    rideOverland(0);
  }else if(ticket&&boat){
    aboard=boat.route;player.resetMotion();
-   player.st.yaw=passenger(aboard,simTime).yaw;
+   player.st.yaw=RS.boats.seat(aboard,simTime).yaw;
    orbit.yaw=ticket.yaw;orbit.pitch=ticket.pitch;
    rowBoat(0);
  }else stepPlayer(.001);
@@ -311,10 +313,14 @@ function render(dt: number) {
     lens.updateProjectionMatrix();
   }
   placeCamera();
+  RS.update(phi, simTime);
+  if(aboard&&!Array.isArray(aboard)){
+    const craft=RS.boats.dinghies.find(v=>v.route===aboard);
+    if(craft)hero.takeOars(craft.oars);
+  }
   const reins=!mounted||Math.cos(cam.yaw-mounted.yaw)>.59&&Math.abs(cam.pitch)<1.02;
   hero.eye(lens,reins&&cameraMode!=='fixed'&&options.firstPerson&&playing()&&(surveying()||!controls.down('mark'))&&lens.fov>58,dt,player.st,simTime,options.motion);
   RS.mounts.update(simTime,cam,mounted,solidGround,hero.hand);
-  RS.update(phi, simTime);
   updateExposure(dt);
   RS.render();
 }
@@ -358,7 +364,7 @@ function placePilot(view:Partial<View>){
 function startSurvey(point?:Point){
  stand();
  if(mounted)dismount(true);
- if(aboard){if(!Array.isArray(aboard))aboard.speed=0;aboard=null;player.resetMotion();player.st.mode='air';}
+ if(aboard){if(!Array.isArray(aboard))aboard.speed=aboard.pull=aboard.turn=0;aboard=null;player.resetMotion();player.st.mode='air';}
  if(!surveying())save();
  const st=player.st;
  tracking.clearSamples();
@@ -480,32 +486,33 @@ function rowBoat(dt:number){
    });
    if(dipping){
      soundtrack?.cue('oar');
-     const c=Math.cos(boat.yaw),u=Math.sin(boat.yaw);
-     for(const side of [-2.54,2.54])
-       RS.traces.splash(boat.s+1.25*c-side*u,boat.z+1.25*u+side*c,simTime,1);
+     for(const k of [-1,1])if((dipping&(k>0?2:1))&&!RS.boats.highBank(boat,k,level)){
+       const {s,z}=rippleAtBlade(boat,k);RS.traces.splash(s,z,simTime,1);
+     }
    }
  }
- const st=player.st,p=passenger(boat,simTime),oldH=st.h;
+ const st=player.st,p=RS.boats.seat(boat,simTime),oldH=st.h;
  steer(dt);
  const delta=p.yaw-st.yaw;
  orbit.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta));
- const stroke=Array.isArray(boat)?simTime*3.16+boat[5]*17:boat.stroke;
- const bob=options.motion?.018*Math.sin(stroke*1.6)-.0216*Math.sin(stroke):0;
+ const seat=Array.isArray(boat)?1.35:.18;
+ const {heave,pitch}=RS.boats.motion(boat,simTime);
+ const bob=options.motion?heave-seat*pitch:0;
  Object.assign(st,p,{h:water(p.s,p.z)+.427+bob});
  followBody(dt,oldH,'ground');
 }
 function stepOff(jump:boolean){
  if(!aboard)return;
  const st=player.st,side=Math.sin(orbit.yaw-st.yaw)>=0?1:-1;
- let exit=passenger(aboard,simTime,side);
- const v=Array.isArray(aboard)?aboard[4]:aboard.speed;
+ let exit=RS.boats.seat(aboard,simTime,side);
+ const v=RS.boats.at(aboard,simTime).speed;
  const level=water(st.s,st.z);
  // Prefer the landing on a normal dismount. A jump follows the eye.
- const other=passenger(aboard,simTime,-side);
+ const other=RS.boats.seat(aboard,simTime,-side);
  const deck=(p:Point)=>solidGround(p.s,p.z,level+1.27);
  if(!jump&&deck(exit)<level&&deck(other)>level&&deck(other)<level+1.29)exit=other;
  if(deck(exit)>level+1.36)exit=other;
- if(!Array.isArray(aboard))aboard.speed=0;
+ if(!Array.isArray(aboard))aboard.speed=aboard.pull=aboard.turn=0;
  aboard=null;player.resetMotion();
  Object.assign(st,exit,{h:Math.max(level+.43,deck(exit)),mode:'air',vh:jump?3.2:0,
    vs:v*Math.cos(exit.yaw),vz:v*Math.sin(exit.yaw)});
@@ -538,8 +545,8 @@ function interact(){
  hero.gesture(target.label==='Greet');
  if(target.label==='Board skiff'||target.label==='Take oars'){
    save();aboard=target.route;player.resetMotion();
-   orbit.yaw=player.st.yaw=passenger(aboard,simTime).yaw;
-   orbit.pitch=-.21;
+   orbit.yaw=player.st.yaw=RS.boats.seat(aboard,simTime).yaw;
+   orbit.pitch=Array.isArray(aboard)?-.21:-.38;
    soundtrack?.cue('land');caption('The boards creak underfoot');
  }else if(target.label==='Leave skiff'){
    stepOff(false);

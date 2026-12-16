@@ -10,6 +10,28 @@ const p=await b.newPage({viewport:{width:840,height:850}});const errors=[];
 p.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
 p.on('console',m=>{if(['error','warning'].includes(m.type())){errors.push(m.text());if(errors.length<4)console.error(m.text().slice(0,500));}});
 await p.goto(pathToFileURL(process.argv[3]||'Ringworld.html').href+'?manual');await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:75000});
+const rigging=await p.evaluate(()=>{
+ const d=__dbg,m=d.hero(),st=d.player().st;
+ Object.assign(st,{s:1460,z:-364,h:83,mode:'glide',groundS:0,groundZ:0,yaw:0,speed:18,vh:-3});
+ let slip=0,min=1,max=-1;
+ for(let i=0;i<225;i++){
+   st.bank=.4*Math.sin(i*.13);m.update(1/60,st,i/60);m.group.updateMatrixWorld(true);
+   for(const {sail,grip,cords} of m.rig){
+     if(!grip.visible)continue;
+     min=Math.min(min,sail.rotation.z);max=Math.max(max,sail.rotation.z);
+     for(const {cord,end,offset} of cords){
+       const load=grip.localToWorld(end.clone().set(0,0,offset));
+       const at=sail.localToWorld(end.clone());
+       slip=Math.max(slip,load.distanceTo(cord.getWorldPosition(end.clone())),
+         at.distanceTo(cord.localToWorld(end.clone().set(0,1,0))));
+     }
+   }
+ }
+ Object.assign(st,{mode:'flight',bank:0,vh:0});m.update(1/60,st,4);
+ return {slip,min,max,stowed:!m.wing.visible&&m.rig.every(({grip})=>!grip.visible)};
+});
+console.log('Flying lines:',rigging);
+assert(rigging.slip<.0005&&rigging.min<-.032&&rigging.max>.032&&rigging.stowed);
 const stats=await p.evaluate(()=>{
  const d=__dbg,m=d.hero(),st=d.player().st,R=24000/(Math.PI*2),all=[];
  for(const [speed,gs,gz] of [[0,0,0],[1.7,0,0],[4.7,0,0],[6.5,0,0],[1.7,.29,0],[4.7,-.26,0],[4.7,0,.3]]){

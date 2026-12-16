@@ -110,6 +110,10 @@ export function patternSheet(){
   return bytes;
 }
 
+export function weaveUV(area:number,u:number,t:number){
+  return [(area%4+(4+184*u)/192)/4,((area>>2)+(4+376*t)/384)/2];
+}
+
 // A single continuous design across folded strips. The top corners sit on
 // the rail; the longer central threads hang lower under their own weight.
 export function hanging(B:Builder,x:number,top:number,z:number,w:number,h:number,area:number,
@@ -119,7 +123,7 @@ export function hanging(B:Builder,x:number,top:number,z:number,w:number,h:number
     const u=i/count,along=(u-.5)*w,depth=fold*Math.sin(i*1.93)*(.58+t*.42);
     return [x+dx*along-dz*depth,top-t*h-sag*4*u*(1-u),z+dz*along+dx*depth];
   };
-  const uv=(i:number,t:number)=>[(area%4+(4+184*i/count)/192)/4,((area>>2)+(4+376*t)/384)/2];
+  const uv=(i:number,t:number)=>weaveUV(area,i/count,t);
   for(let i=0;i<count;i++){
     const a=point(i,0),b=point(i+1,0),X=b[0]-a[0],Z=b[2]-a[2],len=Math.hypot(X,Z);
     B.quad([a,point(i,1),point(i+1,1),b],[uv(i,0),uv(i,1),uv(i+1,1),uv(i+1,0)],[-Z/len,0,X/len],
