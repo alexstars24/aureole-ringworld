@@ -117,23 +117,35 @@ async function materials(p){
   return rows;
 }
 
-// Measured pieces of a gable, its roof and the council wall. Keep the
-// same apparent size through a second, diagnostic long lens to isolate
-// a distance cut from the ordinary loss of subpixel detail. The main
-// circuit above still looks at the entire street through a normal lens.
-async function buildings(p){
-  const rows=[],rect={left:552,top:328,width:48,height:48};
-  const sites=[
+// Hold a small patch in the centre of a diagnostic long lens. Test
+// the material, not the edge of its silhouette. Normal lenses are
+// covered in the main circuit; these are NOT player zoom settings.
+function buildings(p){
+  return patches(p,[
     ['oak',7779.24,-360,104.64,-.046,1,.155,-.58],
     ['slate',7787.1,-369,105.58,1,1,.75,.46],
     ['stone',12719,14.63,313.77,-1,.13,.48,-.55],
-  ];
+  ],[[6,48],[21,52],[53,31],[110,14],[222,8],[362,5],[110,14]]);
+}
+async function woodland(p){
+  // A single exposed tree on the plain. It is particularly easy to
+  // mistake the changing background for detail on the stem itself.
+  const tree=(name,h)=>[name,9394.67,861.15,h,-1,-.13,.156,.76];
+  const stem=await patches(p,[tree('rind',122.75)],
+    [[2,62],[32,7],[82,3],[155,1.8],[238,1.25],[313,1],[438,.8],[82,3]],.7);
+  const crown=await patches(p,[tree('crown',129.24)],
+    [[12,55],[44,16],[136,5.1],[239,3],[313,2.4],[438,1.9],[136,5.1]]);
+  return [...stem,...crown];
+}
+async function patches(p,sites,lenses,minimum=1.45){
+  const rows=[],rect={left:552,top:328,width:48,height:48};
+  const revisit=lenses.at(-1)[0];
   for(const [name,s,z,h,ds,dz,dh,sun] of sites){
     const length=Math.hypot(ds,dz,dh);
     let reference;
-    for(const [distance,fov] of [[6,48],[21,52],[53,31],[110,14],[222,8],[362,5],[110,14]]){
+    for(const [distance,fov] of lenses){
       const q=distance/length,x=s+ds*q,y=h+dh*q,t=z+dz*q;
-      const back=distance===110&&reference;
+      const back=distance===revisit&&reference;
       const label=name+'-'+distance+'-'+fov+(back?'-return':'');
       await p.evaluate(async({x,t,y,pos,aim,up,phi,fov})=>{
         const d=window.__dbg,c=d.RS.camera;
@@ -143,7 +155,7 @@ async function buildings(p){
       },{x,t,y,pos:W(x,y,t),aim:W(s,h,z),up:[-Math.sin(x/R),Math.cos(x/R),0],phi:skyFor(s,sun),fov});
       const png=await p.screenshot({path:out+'/cut-'+label+'.png'});
       const row={label,...await frequencies(png,rect)};
-      if(distance===110){
+      if(distance===revisit){
         const spot=await sharp(png).extract(rect).greyscale().raw().toBuffer();
         if(back){
           row.delta=spot.reduce((total,v,i)=>total+Math.abs(v-reference[i]),0)/spot.length;
@@ -152,7 +164,7 @@ async function buildings(p){
         reference=spot;
       }
       console.log(label,row.fine,row.middle);
-      assert(row.fine>1.45&&row.middle>1.15,label+' lost local structure');
+      assert(row.fine>minimum&&row.middle>1.15,label+' lost local structure');
       rows.push(row);
     }
   }
@@ -280,6 +292,9 @@ try{
   if(names.includes('plain'))await checkCircuit(p);
   if(['sand','ice','plain'].every(n=>names.includes(n))){
     writeFileSync(out+'/surfaces.json',JSON.stringify(await materials(p),null,2));
+  }
+  if(names.includes('wood')){
+    writeFileSync(out+'/woodland.json',JSON.stringify(await woodland(p),null,2));
   }
   if(['city','wood'].every(n=>names.includes(n))){
     writeFileSync(out+'/buildings.json',JSON.stringify(await buildings(p),null,2));

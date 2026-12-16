@@ -2,12 +2,13 @@
 // Project the upright profile into its plan view as the eye rises. The
 // opposite bank and the overhead forest both take two triangles a tree.
 import * as T from 'three/webgpu';
-import {attribute,cameraPosition,cameraProjectionMatrix,select,cross,dot,float,mix,normalize,positionGeometry as p,
+import {Fn,attribute,cameraPosition,cameraProjectionMatrix,select,cross,dot,float,mix,normalize,positionGeometry as p,
   smoothstep,texture,transformNormalToView,varying,vec2,vec3,vec4} from 'three/tsl';
+import {sidebearing,plateSpan,breadth} from './branching.ts';
 import { ringNoise } from './land-grain.ts';
 import { SUN_MID } from './shadows.ts';
 import {ambient} from './light.ts';
-import {STRIDE, FIR, forms, crownCount, PLANTED, type surveyStands} from '../ring/stands.ts';
+import {STRIDE, crownCount, PLANTED, type surveyStands} from '../ring/stands.ts';
 import type {TreeCtx} from './trees.ts';
 
 /** Colour of a stand of trees at strip (s, z): k how strongly it shows (conifers less) */
@@ -19,44 +20,6 @@ export function standTint(s: any, z: any, k: any) {
   t = mix(t, vec3(0.72, 0.82, 0.92), dark.mul(0.7));
   t = mix(t, vec3(2.0, 0.95, 0.5), copper.mul(0.75));
   return mix(vec3(1), t, k);
-}
-
-// All layers are in stem coordinates (y=0 at the root, y=1 at the tip).
-export function crownProfile(cx:OffscreenCanvasRenderingContext2D, id:number, r:()=>number){
-  const form=forms[id],fir=form.kind===FIR;
-  const twig=(x:number,y:number,u:number,v:number,w:number,l:number)=>{
-    const t=Math.round(255*Math.min(1,l));
-    cx.lineWidth=w;cx.strokeStyle='rgb('+t+',0,0)';
-    cx.beginPath();cx.moveTo(x,y);cx.lineTo(u,v);cx.stroke();
-  };
-  cx.lineCap='round';
-  const at=(height:number)=>height+(255-height)*form.y;
-  twig(128,-2,128,fir?239:at(146),fir?8:11,.41);
-  if(fir)for(let j=0;j<15;j++){
-    const tip=at(249-j*13.3);
-    if(id===2&&(j===9||j===11||j===14))continue;
-    for(const k of [-1,1]){
-      const breadth=(10+7.3*j)*(.69+.33*r())*(id===3?(k>0?1.13:.68):1);
-      if((id===2||id===3)&&j>3&&r()<.21)continue;
-      for(let b=0;b<3;b++){
-        const n=breadth*(.67+.33*r()),sag=n*(.21+.27*r())*(1-form.y)+3,base=tip-10*r();
-        twig(128,base,128+k*n,base-sag,4,.34);
-        for(let i=0;i<23;i++){
-          const f=i/23,y=base-sag*f,x=128+k*n*f;
-          twig(x,y,x+k*(4+10*r()),y-1-15*r(),2.8+r()*4,.42+.39*r()+.18*f-.009*j);
-        }
-      }
-    }
-  }else{
-    for(let j=0;j<31;j++){
-      const a=2.4*j,d=Math.sqrt(j/31),x=128+Math.cos(a)*d*(81+16*r()),y=at(168+Math.sin(a)*d*(51+13*r()));
-      twig(128,at(85),x,y,5-2*d,.32);
-      for(let i=0;i<90;i++){
-        const angle=6.283*r(),reach=28*Math.sqrt(r()),u=x+Math.cos(angle)*reach,v=y+Math.sin(angle)*reach*.81*(1-form.y);
-        twig(u,v,u+7*r(),v+(id===9?-(14+23*r()):8*r()),3+r()*9,.41+.3*r()+(v-92)/590);
-      }
-    }
-  }
 }
 
 type Survey=ReturnType<typeof surveyStands>;
@@ -82,40 +45,74 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   const side=normalize(select(dot(right,right).lessThan(.00001),cross(vec3(0,0,1),ray),right));
   const rise=cross(ray,side);
   const steep=dot(ray,up).abs(),elevated=smoothstep(.36,.947,steep);
-  const w=form.y.mul(mix(.354,.477,broad)).mul(habit.y.mul(.49).add(1));
-  const cap=mix(.451,.66,broad).add(habit.x.mul(.49));
-  const axis=mix(.506,cap,elevated);
-  const horizontal=side.mul(p.x.mul(w)),vertical=rise.mul(p.y.mul(mix(.531,w,elevated)));
+  const w=form.y.mul(mix(breadth(true),breadth(false),broad)).mul(habit.y.mul(.52).add(1));
+  const cap=mix(.52,.68,broad).add(habit.x.mul(.36));
+  const axis=mix(.5,cap,elevated);
+  const projected=steep.mul(steep).oneMinus().max(.29).sqrt().mul(plateSpan*.5);
+  const horizontal=side.mul(p.x.mul(w)),vertical=rise.mul(p.y.mul(mix(projected,w,elevated)));
   const dx=form.x.cos(),dz=form.x.sin();
   const along=t.mul(dx).add(vec3(0,0,dz)),across=t.mul(dz.negate()).add(vec3(0,0,dx));
   const tilt=habit.z.mul(form.z.mul(.46).add(.77));
   const center=base.add(up.add(along.mul(tilt)).mul(root.w).mul(axis));
-  const sweep=along.mul(p.y.mul(.5).mul(tilt).mul(elevated.oneMinus()));
+  const sweep=along.mul(p.y.mul(plateSpan*.5).mul(tilt).mul(elevated.oneMinus()));
   const pos=center.add(horizontal.add(vertical).add(sweep).mul(root.w));
-  const lateral=side.mul(p.x).add(rise.mul(p.y));
-  const normal=normalize(lateral.add(up.mul(.68)).add(ray.mul(.5)));
+  const flat=cross(up,side).mul(select(dot(up,ray).lessThan(0),-1,1));
+  const lateral=side.mul(p.x).add(flat.mul(p.y));
   const material=new T.MeshLambertNodeMaterial({side:T.DoubleSide});
   material.positionNode=pos;
-  (material as any).receivedShadowPositionNode=varying(pos,'crownWorld');
-  material.normalNode=transformNormalToView(varying(normal,'crownNormal'));
-  const uv=p.xy.mul(.5).add(.5);
-  const sideInk=texture(fol,uv).depth(id.add(4).toInt());
-  // At the zenith the stem no longer defines screen up. Turn the sample
-  // back into the tree's own bearing so it does not spin under a flyer.
-  const plan=varying(vec2(dot(lateral,along),dot(lateral,across)).mul(.5).add(.5),'crownPlan');
-  const topInk=texture(fol,plan).depth(float(3).sub(broad).round().toInt());
-  const ink=mix(sideInk,topInk,varying(elevated,'crownPitch'));
-  // Recover the mean leaf colour from premultiplied texels as they
-  // become smaller than the eye can resolve.
-  (material as any).maskNode=ink.a.greaterThan(.28);
-  const hue=mix(vec3(.85,1,.8),vec3(1.2,1.1,.85),form.z);
+  // A view-facing sheet can intersect its own sun-facing sheet. Receive
+  // light at the sunward surface of the same crown, never behind the
+  // tree's own casting plane. Neighbours and nearby walls can still shade it.
+  const sunPitch=smoothstep(.36,.947,dot(C.uSun,up).abs());
+  const shift=up.add(along.mul(tilt)).mul(root.w).mul(mix(.5,cap,sunPitch));
+  const occluder=base.add(shift);
+  const inset=dot(occluder.sub(pos),C.uSun).add(tilt.abs().mul(root.w).mul(.49)).max(0);
+  (material as any).receivedShadowPositionNode=varying(pos.add(C.uSun.mul(inset)),'crownWorld');
+  // Project both upright prints about the planted axis. Any reversal
+  // happens while that profile has zero weight, not halfway through a
+  // turn. A plan under the eye keeps the bearing of the actual limbs.
+  const angle=id.mul(sidebearing(1)-sidebearing(0)).add(sidebearing(0));
+  const u=along.mul(angle.cos()).sub(across.mul(angle.sin()));
+  const v=along.mul(angle.sin()).add(across.mul(angle.cos()));
+  const face=varying(side,'boughSide'),sky=varying(vec3(up),'boughUp');
+  const arc=vec2(dot(side,u),dot(side,v).negate());
+  const signs=varying(arc.sign(),'boughSigns');
+  const turn=varying(smoothstep(-.55,.55,arc.y.abs().sub(arc.x.abs())),'boughTurn');
+  const pitch=varying(elevated,'crownPitch');
+  const uv=(sign:typeof signs.x)=>vec2(p.x.mul(sign),p.y).mul(.5).add(.5);
+  const front=texture(fol,uv(signs.x)).depth(id.add(4).toInt());
+  const flank=texture(fol,uv(signs.y)).depth(id.add(4+PLANTED).toInt());
+  const sideInk=mix(front,flank,turn);
+  const plan=varying(vec2(dot(lateral,u),dot(lateral,v)).mul(.5).add(.5),'crownPlan');
+  const topInk=texture(fol,plan).depth(id.add(4+2*PLANTED).toInt());
+  const ink=mix(sideInk,topInk,pitch);
+  (material as any).maskNode=ink.a.greaterThan(.322);
+  // Both pigment and normals are premultiplied by coverage. A filtered
+  // tip should not go black when half a pixel sees the sky.
+  const mean=ink.rgb.div(ink.a.max(.31));
+  const bark=float(1).sub(smoothstep(.09,.28,mean.b));
+  const read=(v:typeof front)=>v.gb.sub(vec2(.5,.56).mul(v.a));
+  const a=mix(read(front).mul(vec2(signs.x,1)),read(flank).mul(vec2(signs.y,1)),turn);
+  const b=read(topInk);
+  const look=varying(ray,'boughEye');
+  const sideN=face.mul(a.x.mul(1.94)).add(sky.mul(a.y.mul(2.13).add(sideInk.a.mul(.34))))
+    .add(look.mul(sideInk.a.mul(.63)));
+  const aboveN=varying(vec3(u),'boughAlong').mul(b.x.mul(2.06))
+    .add(varying(vec3(v),'boughAcross').mul(b.y.mul(2.06))).add(sky.mul(topInk.a.mul(.72)));
+  const tip=mix(sideN,aboveN,pitch).add(sky.mul(.008));
+  const normal=normalize(mix(tip,face.mul(a.x.mul(1.54)).add(look.mul(.54)).add(sky.mul(.092)),bark));
+  material.normalNode=transformNormalToView(normal);
+  const hue=mix(vec3(.84,.94,.85),vec3(1.18,1.08,.96),form.z);
   const dye=standTint(root.x,root.y,mix(.4,1,broad));
-  const leaf=mix(vec3(.041,.073,.031),vec3(.056,.092,.034),broad);
-  const tint=leaf.mul(hue).mul(dye).mul(paint.element(id.toInt())).mul(p.y.mul(.29).mul(elevated.oneMinus()).add(.94));
-  const colour=varying(tint,'crownColour').mul(ink.r.div(ink.a.max(.31)).mul(1.38));
-  const day=C.shadowFn({P:center,L:C.uSun});
-  material.colorNode=colour;
-  material.emissiveNode=colour.mul(varying(ambient(day,dot(normal,up).mul(.4).add(.6),C.uSunE),'crownSky'));
+  const leaf=mix(vec3(.046,.075,.032),vec3(.067,.101,.033),broad);
+  const tint=leaf.mul(hue).mul(dye).mul(paint.element(id.toInt())).mul(p.y.mul(.19).mul(elevated.oneMinus()).add(1));
+  const leafCol=varying(vec3(tint),'crownColour').mul(mean.r.mul(1.26).max(.285));
+  const colour=mix(leafCol,vec3(.107,.072,.042).mul(mean.r.mul(1.45).max(.2)),bark);
+  const day=varying(float(C.shadowFn({P:center,L:C.uSun})),'crownDay');
+  const light=dot(normal,sky).mul(.37).add(.63);
+  material.colorNode=Fn((builder:any)=>builder.material?.isShadowPassMaterial?vec3(1):colour)();
+  material.emissiveNode=colour.mul(ambient(day,light,C.uSunE)
+    .add(vec3(.079,.111,.036).mul(light).mul(day)));
   const {geo,data:buffer}=geometry();buffer.setUsage(T.DynamicDrawUsage);
   const mesh=new T.Mesh(geo,material);
   mesh.name='Distant crowns';mesh.frustumCulled=false;mesh.receiveShadow=true;

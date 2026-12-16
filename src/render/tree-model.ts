@@ -1,0 +1,252 @@
+// One metre in the tree's frame. Only replace twigs by sprays as
+// the eye recedes; do not move an elbow or pick a different leader.
+import * as THREE from 'three/webgpu';
+import {mulberry} from '../ring/noise.ts';
+import {broadPlan,firPlan,between,sum,turn,type Point} from './branching.ts';
+
+export const WALK=0,BANK=1,RIDGE=2;
+type Geo = { pos: number[]; nrm: number[]; col: number[]; uvc: number[]; idx: number[]; fixed?: boolean };
+const newGeo = (): Geo => ({ pos: [], nrm: [], col: [], uvc: [], idx: [] });
+/** uvc: UV, foliage layer + 1 (0 = wood) and whether rooted below the moving crown. */
+const pushV = (g: Geo, p: number[], n: number[], c: number[], uvc = [0, 0, 0]) => { g.pos.push(...p); g.nrm.push(...n); g.col.push(...c); g.uvc.push(...uvc,g.fixed?1:0); return g.pos.length / 3 - 1; };
+const norm = (v: number[]) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const BARK = [.121, .086, .061];
+
+/** Tapered tube along a straight segment (branches and trunks). */
+function limb(g: Geo, a: number[], b: number[], r0: number, r1: number, sides: number, col = BARK) {
+  const d = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+  const ref = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  const u = norm([d[1] * ref[2] - d[2] * ref[1], d[2] * ref[0] - d[0] * ref[2], d[0] * ref[1] - d[1] * ref[0]]);
+  const v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
+  const base = g.pos.length / 3;
+  const rise=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]),phase=a[0]*4+a[2]*6;
+  for (let k = 0; k <= sides; k++) {
+    const t = k / sides * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), n = [u[0] * c + v[0] * s, u[1] * c + v[1] * s, u[2] * c + v[2] * s];
+    pushV(g, [a[0] + n[0] * r0, a[1] + n[1] * r0, a[2] + n[2] * r0], n, col.map(x => x * 0.83),[k/sides+phase,a[1],0]);
+    pushV(g, [b[0] + n[0] * r1, b[1] + n[1] * r1, b[2] + n[2] * r1], n, col,[k/sides+phase,a[1]+rise,0]);
+  }
+  for (let k = 0; k < sides; k++) { const q = base + k * 2; g.idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
+}
+
+// A closed seam needs two identical samples at 0 and 1. Leave the
+// fluting in the surface as well as the outline of the foot.
+function bole(g:Geo,seed:number,top:Point,rad:number,neck:number,cut:number){
+  const fir=top[1]>.7,r=mulberry(seed*7);
+  const low=cut===WALK?[-.084,.012,.045,.093,.144]:[-.056,.061];
+  const rings=cut===RIDGE?[-.032,.19,top[1]]:low.concat(fir?[.218,.371,.642,top[1]]:[.244,top[1]]);
+  const sides=cut===WALK?13:cut===BANK?7:5,stride=sides+1;
+  const folds=Array.from({length:sides},(_,i)=>Math.sin(4.22*i)*.086+.133*(r()-.5));
+  for(const y of rings){
+    const t=y/top[1],a=seed*.7+.26*t,base=g.pos.length/3;
+    const foot=Math.max(0,1-y/.118);
+    const thick=(1-.07*t)*((1-t)*rad+t*neck)*(1+.43*foot*foot);
+    const bend=Math.sin(t*Math.PI)*rad;
+    const x=top[0]*t+bend*.22,z=top[2]*t-bend*.163;
+    g.fixed=y<=.093;
+    for(let i=0;i<=sides;i++){
+      const f=folds[i%sides],angle=a+Math.PI*2*(i%sides)/sides;
+      const width=thick*(1+f*(.43+.95*foot)),ca=Math.cos(angle),sa=Math.sin(angle);
+      const bark=BARK.map(c=>c*(1.02-.42*foot+f*1.87-.14*t));
+      pushV(g,[x+width*ca,y,z+width*sa],norm([ca,foot*.19+.035,sa]),bark,[i/sides,y,0]);
+      const k=base+i;
+      if(base&&i<sides)g.idx.push(k-stride,k,k+1-stride,k,k+1,k+1-stride);
+    }
+  }
+  g.fixed=false;
+}
+
+// Roots taper into the soil rather than ending at a horizontal cut. Keep
+// these below the low spray; they belong only to the walking-height cut.
+function rootFlare(g:Geo,seed:number,rad:number,scale:number) {
+  const r=mulberry(seed+805);
+  g.fixed=true;
+  for(let i=0;i<6;i++){
+    const a=i*2.4+.37*r(),run=rad*(1.84+1.97*r()),x=run*Math.cos(a),z=run*Math.sin(a);
+    const knee=[x*.54,.009+r()*.006,z*.54];
+    limb(g,[0,(.034+r()*.036)*scale,0],knee,rad*.72,rad*.367,4);
+    limb(g,knee,[x+z*.28,-.052,z-x*.22],rad*.367,rad*.137,4);
+  }
+  g.fixed=false;
+}
+
+/** One foliage card: a quad of the given size, its normals taken from the crown (soft mass). */
+function card(g: Geo, c: number[], ax: number[], ay: number[], col: number[], layer: number, normalAt: (p: number[]) => number[], aoAt: (p: number[]) => number) {
+  const base = g.pos.length / 3;
+  const bent=layer===2;
+  for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+    const P = [c[0] + ax[0] * (u - 0.5) + ay[0] * (v - 0.5), c[1] + ax[1] * (u - 0.5) + ay[1] * (v - 0.5), c[2] + ax[2] * (u - 0.5) + ay[2] * (v - 0.5)];
+    pushV(g, P, normalAt(P), col.map(x => x * aoAt(P)), [u, v, layer + 1]);
+  }
+  if(bent){
+    // An outside spray bulges toward the light. Seen edge-on, a flat
+    // cross would draw straight bright swords through a rounded tree.
+    const up=normalAt(c),depth=.097*Math.hypot(...ax);
+    const heart=c.map((x,i)=>x+up[i]*depth);
+    const m=pushV(g,heart,normalAt(heart),col.map(x=>x*aoAt(heart)),[.5,.5,layer+1]);
+    for(let j=0;j<4;j++)g.idx.push(base+j,base+(j+1)%4,m);
+  }else g.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+}
+function build(g: Geo) {
+  const b = new THREE.InstancedBufferGeometry();
+  b.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3));
+  b.setAttribute('normal', new THREE.Float32BufferAttribute(g.nrm, 3));
+  b.setAttribute('vcol', new THREE.Float32BufferAttribute(g.col, 3));
+  b.setAttribute('uvc', new THREE.Float32BufferAttribute(g.uvc, 4));
+  b.setIndex(g.idx);
+  return b;
+}
+
+
+// Cross the pair above each end with a nearly horizontal spray. A
+// returning traveller sees the same gap between neighbouring forks.
+export function broadleaf(seed:number,cut:number,alder=false){
+  const g=newGeo(),{head,arms,leader}=broadPlan(seed),r=mulberry(seed*103);
+  bole(g,seed,head,.037,.026,cut);
+  limb(g,head,leader,.022,.004,cut===WALK?7:4);
+  if(cut===WALK&&!alder)rootFlare(g,seed,.04,1);
+  if(alder&&cut!==RIDGE){
+    const w=mulberry(seed*17);
+    g.fixed=true;
+    for(let i=0;i<8;i++){
+      const a=i*2.4,l=.069+.069*w(),knee=turn(a,l,.038+.054*w());
+      limb(g,[0,.115+.106*w(),0],knee,.022,.013,5);
+      limb(g,knee,turn(a,l*1.25,-.062),.013,.007,5);
+      if(i%2)limb(g,knee,turn(a-.83,l*1.09,-.039),.008,.005,4);
+    }
+    g.fixed=false;
+  }
+  const colour=alder?[.061,.102,.049]:[.066,.097,.034];
+  const fine=mulberry(seed+611);
+  function spray(p:Point,radius:number,dye:number,core=false){
+    const angle=6.283*r(),leaf=colour.map(c=>c*dye);
+    const size=radius*2.47,sy=size*.772;
+    const outward=(q:number[])=>norm([q[0]*2.7+(q[0]-p[0])/radius,(q[1]-.544)*3.1+(q[1]-p[1])/radius,q[2]*2.7+(q[2]-p[2])/radius]);
+    const ao=(q:number[])=>Math.min(1.32,.18+.64*q[1]+1.18*Math.hypot(q[0],q[2]));
+    // Even the coarsest bough has the breadth of its terminal fan.
+    const n=core?2:3;
+    for(let j=0;j<n;j++){
+      const a=angle+2.09*j,tilt=(j===2?.17:j===1?1.02:-1.09)+(r()-.5)*.46;
+      card(g,p,turn(a,size,sy*(r()-.5)*.51),turn(a+1.571,size*Math.cos(tilt),sy*Math.sin(tilt)),leaf,2,outward,ao);
+    }
+    if(cut===RIDGE)return;
+    const count=cut===BANK?(core?0:4):(core?3:10);
+    for(let i=0;i<count;i++){
+      const a=angle+i*2.4,tilt=fine()*1.88-.94;
+      const tip=sum(p,turn(a,radius*.86*Math.cos(tilt),radius*.705*Math.sin(tilt)));
+      const h=radius*(.91+fine()*.58),b=a+fine()*1.22,lean=fine()*1.13-.84;
+      if(cut===WALK&&!core&&i%2===0)limb(g,p,tip,.0036,.0011,3);
+      card(g,tip,turn(b+.9,h,.17*h),turn(b-.64,h*Math.sin(lean),h*Math.cos(lean)),
+        leaf.map(v=>v*(.96+.25*fine())),0,outward,ao);
+    }
+  }
+  for(const {from,shoulder,fork,pair} of arms){
+    const sides=cut===WALK?7:3;
+    limb(g,from,between(from,shoulder,1.075),.018,.014,sides);
+    limb(g,between(shoulder,fork,-.069),fork,.014,.01,sides);
+    for(const {end,heart,size,dye} of pair){
+      limb(g,between(fork,end,-.043),end,.01,.003,cut===WALK?5:3);
+      if(cut===WALK){
+        // Leave a lateral spur exposed between the two flushes.
+        const endAngle=Math.atan2(end[2]-fork[2],end[0]-fork[0]);
+        const twig=sum(heart,turn(endAngle+.87,.073,.039));
+        limb(g,heart,twig,.005,.0014,4);
+        card(g,twig,turn(endAngle,.115,.043),turn(endAngle+1.57,.083,.108),
+          colour,0,()=>norm(turn(endAngle,1,.5)),()=>.83);
+      }
+      spray(heart,size*.81,dye*.74,true);
+      spray(end,size,dye);
+      if(!alder)continue;
+      const a=Math.atan2(end[2],end[0]),length=.19+.115*r();
+      for(const k of [-1,1]){
+        const b=a+.56*k;
+        card(g,sum(end,turn(b,.066,-.39*length)),turn(b+1.57,.128,0),turn(b,-.08,length),
+          colour,0,()=>turn(b,1,.22),p=>p[1]*.81+.52);
+      }
+    }
+  }
+  spray(leader,.128,1.05);
+  spray([head[0],.644,head[2]],.151,.78,true);
+  return build(g);
+}
+
+// A cedar branch folds down either side of its midrib. The outside
+// drops furthest; the fresh spray at the very tip curls back up.
+export function conifer(seed:number,cut:number){
+  const g=newGeo(),r=mulberry(seed*389);
+  bole(g,seed,[0,.986,0],.022,.003,cut);
+  if(cut===WALK){
+    rootFlare(g,seed,.023,.73);
+    for(let i=0;i<7;i++){
+      const a=i*2.4+.26*r(),y=.126+r()*.326,l=.019+.034*r();
+      limb(g,[0,y,0],turn(a,l,y+.038*r()),.005,.0012,5);
+    }
+  }
+  const needle=[.046,.079,.039];
+  for(const {arms,f} of firPlan(seed)){
+    for(const {root,elbow,tip,angle,length,drop,long,dye} of arms){
+      if(cut===RIDGE&&!long)continue;
+      const reach=length+.013,wide=length*.476+.016;
+      const twigs=needle.map(v=>v*dye*(.96+.24*f));
+      const outward=(p:number[])=>norm([p[0]*4,.55+f*.12,p[2]*4]);
+      const ao=(p:number[])=>.45+Math.min(.96,.97*Math.hypot(p[0],p[2])/reach);
+      if(cut===WALK&&f<.67){
+        limb(g,root,elbow,.0042,.0019,4);
+        if(long)limb(g,elbow,between(elbow,tip,.65),.0021,.0008,3);
+      }
+      const side=angle+Math.PI*.5;
+      // The full-length print includes side-shoots and their smaller
+      // needles. A second view of a hanging spray breaks the flat edge.
+      const c=between(root,tip,.514);
+      c[1]+=.009*(1-f);
+      const tilt=Math.sin(angle*4.3);
+      card(g,c,turn(angle,reach,-drop),turn(side,wide,wide*(tilt*.56-.14)),twigs,3,outward,ao);
+      if(cut===RIDGE)continue;
+      const q=between(elbow,tip,.08);
+      q[1]-=wide*.138;
+      card(g,q,turn(angle,reach*.87,-drop*.8),turn(side,-wide*.43*tilt,wide*.68),twigs,3,outward,ao);
+      if(cut!==WALK||!long||f>.71)continue;
+      for(let j=0;j<6;j++){
+        const t=(j+.65+r()*.61)/7;
+        const sag=wide*(.25+.42*r())*(1-.49*t),outer=(j%2?1:-1)*wide*(.39+.25*r())*(1.23-.56*t);
+        const on=t<.56?between(root,elbow,t/.56):between(elbow,tip,(t-.56)/.44);
+        const tuft=sum(on,turn(side,.5*outer,-sag*.5));
+        const hue=1.08+r()*.18;
+        card(g,tuft,turn(side,outer,-sag),turn(angle,wide*.59,.031),
+          twigs.map(x=>x*hue),1,outward,ao);
+      }
+    }
+  }
+  for(let i=0;i<5;i++){
+    const a=i*2.4,t=i/5;
+    card(g,turn(a,.009,.919+.053*t),turn(a,.062-.042*t,.094-.036*t),
+      turn(a+1.57,.1-.061*t,.011),needle,3,()=>norm(turn(a,1,.85)),()=>1.27);
+  }
+  return build(g);
+}
+
+// A few arched stems carry the same open lobes at either distance.
+// Use smaller leaves on a shrub than on a mature tree.
+export function bush(seed:number,cut:number,twig=false){
+  const g=newGeo(),r=mulberry(seed),fine=mulberry(seed*2);
+  const leaf=twig?[.045,.069,.036]:[.071,.108,.037];
+  const nrm=(p:number[])=>norm([p[0],p[1]-.29,p[2]]);
+  const ao=(p:number[])=>.47+.59*p[1]+.31*Math.hypot(p[0],p[2]);
+  for(let i=0;i<10;i++){
+    const a=i*2.4+.43*r(),l=.142+.314*r();
+    const toe=turn(a,l*.76,.31+r()*.22),tip=turn(a,l,.903-l*.66-.18*r());
+    if(cut===WALK){
+      limb(g,[0,-.092,0],toe,.023,.009,4);limb(g,toe,tip,.009,.003,3);
+    }else if(i%2===0)limb(g,[0,-.092,0],tip,.028,.012,3);
+    if(i<5)card(g,toe,turn(a+1.57,.62,0),turn(a,.39,.82),leaf,twig?3:2,nrm,ao);
+    const sz=.4+.26*r(),tint=.67+.79*r(),c=leaf.map(x=>x*tint);
+    for(const k of [-1,1])card(g,tip,turn(a+1.54+k*.32,sz,.084),
+      turn(a,sz*k*.62,-sz*.76),c,twig?3:2,nrm,ao);
+    if(cut!==WALK)continue;
+    for(let j=0;j<6;j++){
+      const b=a+j*2.4,q=sum(tip,turn(b,.181,.25*fine()-.121));
+      const v=.23+fine()*.23;
+      card(g,q,turn(b,v,.15*fine()),turn(b+1.57,v*(fine()-.5),v),c,twig?1:0,nrm,ao);
+    }
+  }
+  return build(g);
+}

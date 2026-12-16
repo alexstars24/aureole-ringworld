@@ -1,4 +1,7 @@
 import { expect, it } from 'vitest';
+import sharp from 'sharp';
+import {WALK,BANK,RIDGE,broadleaf,conifer,bush} from '../src/render/tree-model.ts';
+import {spruceSeed,oakSeed,alderSeed,projections} from '../src/render/branching.ts';
 import { CIRC, HW, NX, NZ, stripToWorld } from '../src/ring/const.ts';
 import { ALDER, BROAD, FIR, PLANTED, crownCount, forms, habit, range2, shadeRoot, treeForm } from '../src/ring/stands.ts';
 import { FX, FZ, forestSampler } from '../src/ring/forest.ts';
@@ -57,4 +60,54 @@ it('keeps the tallest distant silhouettes and brings back smaller ones through t
   expect(crownCount(ranked,4100,24)).toBeGreaterThan(distant);
   expect(crownCount(ranked,4700,60)).toBeLessThanOrEqual(distant);
   expect(crownCount(new Float32Array(0),40,60)).toBe(0);
+});
+
+it('keeps roots below grade and registers bark and leaf coordinates on every cut',()=>{
+  for(const cut of [WALK,BANK,RIDGE]){
+    const wood=[...spruceSeed.map(q=>conifer(q,cut)),...oakSeed.map(q=>broadleaf(q,cut)),
+      broadleaf(alderSeed,cut,true),bush(5,cut),bush(43,cut,true)];
+    for(const g of wood){
+      const {position,normal,uvc}=g.attributes;
+      expect([position.count,normal.count]).toEqual([uvc.count,uvc.count]);
+      for(const a of [position,normal,uvc])expect(a.array.every(Number.isFinite)).toBe(true);
+      const indices=g.index!.array;
+      expect(Math.max(...indices)).toBeLessThan(position.count);
+      let stem=0,green=0;
+      for(let i=0;i<indices.length;i+=3){
+        const layer=uvc.getZ(indices[i]);
+        if(uvc.getZ(indices[i+1])!==layer||uvc.getZ(indices[i+2])!==layer)
+          throw Error('Interpolating a texture layer across a limb');
+        if(layer===0)stem++;
+        else if(layer>=1&&layer<=4)green++;
+      }
+      expect(Math.min(stem,green)).toBeGreaterThan(0);
+      g.computeBoundingBox();
+      expect(g.boundingBox!.min.y).toBeLessThan(0);
+      expect(g.boundingBox!.max.y).toBeGreaterThan(.86);
+      expect(g.boundingBox!.max.y).toBeLessThan(1.22);
+      g.dispose();
+    }
+  }
+});
+it('preserves bark, normals, open sky and uncut silhouettes in the distant prints',async()=>{
+  const {data,info}=await sharp('src/assets/surfaces/branching.png').ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  const size=info.width,n=size*size;
+  expect(info.height).toBe(size*forms.length*projections);
+  for(let i=0;i<forms.length*projections;i++){
+    const values=new Set<number>(),slopes=new Set<number>();
+    let clipped=0,solid=0;
+    for(let k=0;k<n;k++){
+      const p=4*(i*n+k);
+      if(data[p+3]<80)continue;
+      solid++;
+      if(k%size===0||k%size===size-1||k>=n-size)clipped++;
+      if(data[p+2]<32&&data[p+3]>240)values.add(data[p]);
+      if(data[p+2]>76&&data[p+3]>240)slopes.add(data[p+1]);
+    }
+    expect(clipped).toBe(0);
+    expect(solid/n).toBeGreaterThan(.11);
+    expect(solid/n).toBeLessThan(.62);
+    expect(slopes.size).toBeGreaterThan(10);
+    if(i<2*forms.length)expect(values.size).toBeGreaterThan(2);
+  }
 });

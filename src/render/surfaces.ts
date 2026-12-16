@@ -4,7 +4,8 @@ import * as T from 'three/webgpu';
 import { patternSheet } from './weavings.ts';
 import { positionGeometry, texture, vec2, vec3, sin, float, mix, int, attribute, select, dFdx, dFdy, normalViewGeometry, positionView, cross, dot, max, normalize } from 'three/tsl';
 export const WEAVE_LAYER=6, KARST_LAYER=7, EARTH_LAYER=8, FISSURE_LAYER=9;
-export const HEARTWOOD=10, SLATE=11, REED=12, WEATHER=13, FABRICS=14, ROSE_LAYER=15;
+export const HEARTWOOD=10, SLATE=11, REED=12, WEATHER=13, FABRICS=14, ROSE_LAYER=15, RIND=16;
+import crownSource from '../assets/surfaces/branching.png?inline';
 import rockColour from '../assets/ground/rock_face_c.jpg?inline';
 import rockNormal from '../assets/ground/rock_face_n.jpg?inline';
 import cliffColour from '../assets/ground/cliff_side_c.jpg?inline';
@@ -22,9 +23,16 @@ function finish<Tex extends T.Texture>(t:Tex){
   t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.anisotropy=4;
   t.minFilter=T.LinearMipMapLinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;return t;
 }
+async function decodeCrowns(){
+  const bitmap=await createImageBitmap(await (await fetch(crownSource)).blob(),{colorSpaceConversion:'none'});
+  const {width,height}=bitmap;
+  const ctx=new OffscreenCanvas(width,height).getContext('2d')!;
+  ctx.drawImage(bitmap,0,0);bitmap.close();
+  return ctx.getImageData(0,0,width,height).data;
+}
 export async function loadSurfaces(){
   const names=['white_sandstone_blocks_02','castle_wall_slates','cobblestone_floor_03','rough_wood','roof_tiles','brick_wall_02'];
-  const stride=768*768*4,layers=ROSE_LAYER+1,pixels=new Uint8Array(stride*layers);
+  const stride=768*768*4,layers=RIND+1,pixels=new Uint8Array(stride*layers);
   // Rock and soil over a void use the terrain scans, not paving slabs.
   // Pack into the existing array: no extra material, sampler or draw.
   async function bed(layer:number,colour:string,normal:string){
@@ -39,13 +47,13 @@ export async function loadSurfaces(){
       pixels[o+i+3]=255;
     }
   }
-  const finishes=['heartwood','split_slate','bound_reed','rainwash','tailoring','west_light'];
-  const [fabric]=await Promise.all([decode('tailoring',512),
+  const finishes=['heartwood','split_slate','bound_reed','rainwash','tailoring','west_light','rind'];
+  const [fabric,crowns]=await Promise.all([decode('tailoring',512),decodeCrowns(),
     ...finishes.map(async(k,i)=>pixels.set(await decode(k,768),(HEARTWOOD+i)*stride)),
     ...names.map(async(k,i)=>pixels.set(await decode(k,768),i*stride)),
     bed(KARST_LAYER,cliffColour,cliffNormal),bed(EARTH_LAYER,soilColour,soilNormal),bed(FISSURE_LAYER,rockColour,rockNormal)]);
   pixels.set(patternSheet(),WEAVE_LAYER*768*768*4);
-  return {stone:finish(new T.DataArrayTexture(pixels,768,768,layers)),cloth:finish(new T.DataTexture(new Uint8Array(fabric.buffer),512,512))};
+  return {crowns,stone:finish(new T.DataArrayTexture(pixels,768,768,layers)),cloth:finish(new T.DataTexture(new Uint8Array(fabric.buffer),512,512))};
 }
 // Sample before the joint transform, so the weave moves with the sleeve.
 export function threads(map:T.DataTexture,cloth:any,leather:any,linen:any){

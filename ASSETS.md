@@ -2,9 +2,13 @@
 
 The current traveller, folding wing, landmarks, heraldry, field atlas and score are original procedural work. The Rocketbox bodies and motion files below belong to the retired two-traveller build and are not loaded by the current game. The terrain, architecture and clothing use the licensed surface photographs listed below. The faces are original geometry and vertex colour, with no portrait maps. No model or audio download is required to play.
 
+## Living wood · 2026-12-16
+
+`rind.jpg` is an original bark relief with branch collars and scales. After running `node tools/bake/finishes.ts`, run `node tools/bake/crowns.ts` to project the same bark and the game's branching plans into `branching.png`. The three 256 px projections of each habit encode pigment, surface direction and coverage. They contain no fixed sunlight. Both files are tracked. Smaller sprays and leaves are drawn at startup.
+
 ## Wood, stone and glass · 2026-12-16
 
-`node tools/bake/finishes.ts` draws five original 768 px plates in `src/assets/surfaces/`. The oak, overlapping slate and bound reed plates are dye-neutral with two slope channels. `rainwash.jpg` stores broad value, runoff and lichen masks. `west_light.jpg` holds the twelve coloured sectors of the council windows. The game builds the raised surrounds separately. These are tracked; regenerating the photographic scans below does not regenerate these plates.
+`node tools/bake/finishes.ts` draws the bark and five original architectural 768 px plates in `src/assets/surfaces/`. The oak, overlapping slate and bound reed plates are dye-neutral with two slope channels. `rainwash.jpg` stores broad value, runoff and lichen masks. `west_light.jpg` holds the twelve coloured sectors of the council windows. The game builds the raised surrounds separately. These are tracked; regenerating the photographic scans below does not regenerate these plates.
 
 ## Ground at several scales · 2026-12-16
 

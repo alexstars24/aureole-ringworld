@@ -74,6 +74,37 @@ async function heartwood(){
   });
 }
 
+// Two metres round a mature tree. The scales part over a branch collar
+// and reunite along the grain. Use the same furrows for relief and tone:
+// dark crevices and lifted edges survive beyond the fine paper flakes.
+async function rind(){
+  const r=mulberry(2047),curl=field(),collar=field();
+  for(let j=0;j<8;j++){
+    const a=N*r(),b=N*r(),rx=5+r()**2*24,ry=rx*(.69+.4*r()),angle=r()-.5;
+    for(let y=Math.floor(b-5*ry);y<b+5*ry;y++)for(let x=Math.floor(a-5*rx);x<a+5*rx;x++){
+      const u=(x-a)/rx+(y-b)*angle/ry,v=(y-b)/ry,q=at(x,y);
+      const d=Math.hypot(u,v)+noise(x,y,80,70,4)*.31+noise(x,y,26,22,15)*.17;
+      const rim=ss(1.35,.9,d)*ss(.67,1,d);
+      curl[q]-=rx*u*1.16*Math.exp(-.48*u*u-.27*v*v);
+      collar[q]+=rim*.55-ss(.91,.55,d)*(.64+noise(x,y,62,41,36)*.27)-ss(.21,0,Math.abs(d-1.38))*.43;
+    }
+  }
+  await paint('rind',131,103,(x,y,k)=>{
+    const d=noise(x,y,6,6,2021),flake=noise(x,y,123,82,281);
+    const p=noise(x,y,337,248,37),u=x+curl[k]+d*11+noise(x,y,17,15,21)*4+noise(x,y,46,49,35)*1.7+.58*flake;
+    const seam=Math.abs(noise(u,y,26,6,211)+noise(u,y,67,15,25)*.22+flake*.069+p*.044);
+    const fissure=ss(.16,.019,seam),lip=ss(.245,.072,Math.abs(seam-.209));
+    const ridge=noise(u,y,18,4,219),soft=noise(u,y,6,3,213),pin=noise(u,y,227,21,62);
+    const check=noise(u,y,97,14,307),brittle=noise(u,y,132,41,53);
+    const crack=ss(.62,1,Math.abs(check)+.14*pin)*ss(-.4,.65,soft);
+    const silver=ss(.48,.93,flake+.25*p+noise(u,y,23,26,91)*.53);
+    const scars=collar[k]-.82*fissure+.18*lip-.68*crack;
+    const h=scars+.14*pin+.11*p+.19*brittle+.15*check+.17*flake+.24*ridge+.15*silver;
+    const v=.64*scars+.24*ridge+.15*soft+.08*d+.17*pin+.14*check+.26*silver+.19*brittle+.13*p+.12*flake;
+    return [h,v];
+  });
+}
+
 // Splitting slates. Each course overlaps the nails of the preceding
 // one. The dipped corner, broken toe and long mineral vein belong to
 // the same stone as its value and its normal.
@@ -182,4 +213,4 @@ async function westLight(){
   await save('west_light',pixels);
 }
 
-await heartwood();await slate();await reed();await patina();await westLight();
+await heartwood();await slate();await reed();await patina();await westLight();await rind();

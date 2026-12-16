@@ -16,6 +16,7 @@ Begin with the job of the object and its dimensions in metres. Identify the load
 | Material | Within reach | As the detail shrinks |
 |---|---|---|
 | Timber | The end of a beam, tear-out, knots, fitted joints | Grain along the member, adjacent boards of different ages, sun-bleached runs and sheltered ends |
+| Living wood | Root flares, torn collars, damp bark, hanging sprays | The open fork below the crown, breaks between whorls, individual stands and their cast shade |
 | Stone and lime | Chipped arris, mortar and aggregate | Courses, repairs, the high dry face, streaks below a sill and the splash line at the foot |
 | Roof | Broken slate toes, the stalks in a bundle or folded copper | Courses on the slope, strips of repair, and the line of discharge below an eave |
 | Sand | Loose grains and small ripples | Sand tongues across the windward face, smooth slip faces, gravel lag and the contours of the dunes |
