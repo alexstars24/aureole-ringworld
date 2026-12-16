@@ -19,7 +19,8 @@ The person owns position, momentum and senses. First person is the default, with
 |---|---|
 | Walk, run, climb | Vary pace continuously on a stick. Reach a clear landing over a low rail, grip a steep bank deliberately and let go immediately. |
 | Swim and dive | Cross the surface in either view. Hold depth with no rise or dive command. Pull out onto a reachable edge. |
-| Ride or row | A passenger can look about and leave mid-crossing. At the oars, steer the hull independently of the eye. A grounded bow should back out. A boat left behind becomes a reason to recognise that bank. |
+| Ride overland | Approach the saddle or muzzle. Six feet must find a dry line before a turn or descent. Follow the eye independently of the reins. Leave the animal in a place that can be found again. |
+| Board or row | A passenger can look about and leave mid-crossing. At the oars, steer the hull independently of the eye. A grounded bow should back out. A boat left behind becomes a reason to recognise that bank. |
 | Glide | Double-tap jump over a drop or use the wing control. Spend height, trade a dive for speed and keep momentum on folding. No powered ascent. |
 | Free flight | Steer the upright traveller. Look independently while coasting. Time continues. Leave at the current feet and heading; safe recovery is separate. |
 

@@ -17,6 +17,7 @@ import { R, CIRC,stripToWorld } from '../ring/const.ts';
 import { REGION_LEN } from '../ring/regions.ts';
 import { furnish } from './household.ts';
 import { CEILING, DOOR, LINTEL, craftAt, roomLamp, lampKey } from '../ring/rooms.ts';
+import type { softContacts } from './shadows.ts';
 import type { Chime } from '../ring/masonry.ts';
 import { localToStrip, type Village, type House } from '../ring/villages.ts';
 
@@ -441,7 +442,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
 }
 
 /** extra: more buildings in the same mesh and material (the places between the towns) */
-export function createVillages(scene: THREE.Scene, villages: Village[], C: { stone: THREE.DataArrayTexture; shadowFn: any; uSun: any; uSunE: any; uTime:any; layer: number }, groundAt: (s: number, z: number) => number, extra?: (B: Builder) => void) {
+export function createVillages(scene: THREE.Scene, villages: Village[], C: { contacts:ReturnType<typeof softContacts>; stone: THREE.DataArrayTexture; shadowFn: any; uSun: any; uSunE: any; uTime:any; layer: number }, groundAt: (s: number, z: number) => number, extra?: (B: Builder) => void) {
   const B = new Builder(),wells:ReturnType<typeof well>[]=[];
   const looms=new Map<House,ReturnType<typeof shuttle>>();
   const lightsOf: Light[][] = [],flues:number[]=[];
@@ -624,6 +625,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { sto
   const reflected=mix(vec3(.014,.022,.026),vec3(.089,.136,.158),sky)
     .mul(sin(vv.mul(2.6).add(u.mul(.89))).mul(.19).add(.93));
   alb=select(pane,mix(reflected,vec3(.023,.027,.028),lead),alb);
+  alb=alb.mul(C.contacts.factor(positionWorld,dist));
   m.colorNode = alb;
   const roughness=select(timber,.76,select(fired,.68,.915)).add(photo.b.sub(.5).mul(.36).mul(gain)).clamp(.56,1);
   m.roughnessNode = select(pane.or(calcite), float(0.32), roughness); m.metalnessNode = select(pat.equal(5).and(kind.lessThan(3)), float(0.3), float(0));

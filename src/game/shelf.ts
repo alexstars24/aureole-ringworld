@@ -11,6 +11,8 @@ export type RecordBook = {
   edition:number; clock:number; duration:number;
   unlit?:string[];
   boats?:Pose[];
+  stock?:Pose[];
+  saddle?:{index:number;yaw:number;pitch:number};
   passage?:{index:number;yaw:number;pitch:number};
   ink:string[]; heard:string[]; towns:number[]; paths:[number,number][];
   pin:Pin|null; sightings:Pin[];
@@ -35,7 +37,7 @@ function rememberGround(book:RecordBook,st:Body,look:Look,water:number){
 export function recordTravel(book:RecordBook,st:Body,look:Look,water:number,town:number){
   // A map pin is a surface location. Passing above it on a wing or
   // falling towards it after leaving free flight isn't an arrival.
-  if(st.mode!=='ground'&&st.mode!=='swim'&&st.mode!=='climb')return false;
+  if(st.mode!=='ground'&&st.mode!=='swim'&&st.mode!=='climb'&&st.mode!=='ride')return false;
   if(town>=0&&!book.towns.includes(town)&&Math.abs(st.h-seats[town].h)<105)book.towns.push(town);
   const prev=book.paths.at(-1);
   if(!prev||gap(st,{s:prev[0],z:prev[1]})>12){
@@ -91,9 +93,13 @@ export function resume():RecordBook {
     if(![v.clock,v.duration].every(Number.isFinite))return blank();
     const situated=(p:Pose)=>p&&[p.s,p.z,p.h,p.yaw].every(Number.isFinite)&&p.s>=0&&p.s<CIRC&&Math.abs(p.z)<=HW&&p.h>-100&&p.h<=3700;
     if(!Array.isArray(v.boats)||v.boats.length>12||!v.boats.every(situated))delete v.boats;
-    const ride=v.passage;
-    if(!ride||!Number.isInteger(ride.index)||ride.index<0||!Number.isFinite(ride.yaw)||
-       !Number.isFinite(ride.pitch)||Math.abs(ride.pitch)>Math.PI/2)delete v.passage;
+    if(!Array.isArray(v.stock)||v.stock.length>16||!v.stock.every(situated))delete v.stock;
+    for(const key of ['passage','saddle']){
+      const ride=v[key];
+      if(!ride||!Number.isInteger(ride.index)||ride.index<0||!Number.isFinite(ride.yaw)||
+         !Number.isFinite(ride.pitch)||Math.abs(ride.pitch)>Math.PI/2)delete v[key];
+    }
+    if(!v.stock?.[v.saddle?.index]||v.passage)delete v.saddle;
     if(!situated(v.rest))v.rest=null;
     if(!situated(v.previous))delete v.previous;
     for(const p of [v.rest,v.previous,v.wingSave]){

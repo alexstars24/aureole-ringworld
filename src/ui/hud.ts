@@ -6,7 +6,7 @@ import { gap, offset, type Point } from '../ring/country.ts';
 export const $=(id:string)=>document.getElementById(id)!;
 export const distance=(d:number)=>d>999?`${(d/1000).toFixed(1)} km`:`${Math.round(d)} m`;
 
-type Hint = 'swim'|'climb'|'slope';
+type Hint = 'swim'|'climb'|'slope'|'seat';
 
 // Use play time. A pause cannot eat the hint, nor can a momentary loss of
 // footing restart it over and over on the same bank.
@@ -62,11 +62,14 @@ export function createHud(input:Controls){
     $('prompt').innerHTML=lastPrompt=html;
   }
   function update(time:number,st:Body,action:string|undefined,aim:boolean,focus:Point|null){
-    const hint=hints(time,!input.opts.guided||aim||action?null:
+    // The way out is always available, but it should not sit across
+    // the view for the entire crossing, ride or rest.
+    const seated=action==='Dismount'||action==='Leave skiff'||action==='Stand up';
+    const hint=hints(time,!input.opts.guided||aim?null:seated?'seat':action?null:
       st.mode==='swim'||st.mode==='climb'?st.mode:
       st.mode==='ground'&&Math.hypot(st.groundS,st.groundZ)>.9?'slope':null);
     if(aim)prompt(focus?distance(gap(st,focus)):'');
-    else if(action&&(input.opts.guided||action==='Lower bridge'))prompt(key('use')+action);
+    else if(action&&(!seated||hint==='seat')&&(input.opts.guided||action==='Lower bridge'))prompt(key('use')+action);
     else if(hint==='swim')prompt(key('down')+'Dive　'+key('jump')+'Rise');
     else if(hint==='climb')prompt(key('down')+'Let go');
     else if(hint==='slope')prompt(key('grab')+'Grip slope');

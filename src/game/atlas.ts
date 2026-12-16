@@ -170,10 +170,11 @@ function roof(ctx:Pen,q:House,unit:number){
 type Plan={
   world:WorldData; base:HTMLCanvasElement; book:RecordBook;
   launches:(Point&{yaw:number})[];
+  stock:Point[];
   upper:{origin:Point;radius:number;outline:Path2D;soil:boolean;hollow:boolean}[];
   villages:Village[]; houses:House[]; masonry:Masonry; decks:ReturnType<Masonry['decks']>;
 };
-function streets(ctx:Pen,{X,Y,unit}:ReturnType<typeof mapView>,{villages,houses,masonry,decks,launches}:Plan){
+function streets(ctx:Pen,{X,Y,unit}:ReturnType<typeof mapView>,{villages,houses,masonry,decks,launches,stock}:Plan){
   const inside=(x:number,y:number,r:number)=>x+r>=0&&x-r<=width&&y+r>=0&&y-r<=height;
   for(const village of villages){
     const {site,half,lanes,well}=village;
@@ -212,6 +213,19 @@ function streets(ctx:Pen,{X,Y,unit}:ReturnType<typeof mapView>,{villages,houses,
     ctx.rect(X(s-w/2),Y(z+(side<0?-leaf-approach:gap)),w/unit,(leaf+approach-gap)/unit);
   }
   ctx.fillStyle='#b89b70';ctx.fill();
+  // Six sewn loops on the saddle pad, at the actual waiting place.
+  for(const q of stock){
+    const x=X(q.s),y=Y(q.z),l=Math.max(6,1.5/unit);
+    if(!inside(x,y,l*2))continue;
+    ctx.save();ctx.translate(x,y);
+    ctx.fillStyle='#622f20';ctx.strokeStyle='#fff1bc';ctx.lineWidth=1.7;
+    ctx.beginPath();ctx.moveTo(0,-l*1.48);ctx.lineTo(l,0);ctx.lineTo(0,l*1.48);ctx.lineTo(-l,0);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle='#fff1bc';
+    for(const k of [-1,1])for(const j of [-1,0,1]){
+      ctx.beginPath();ctx.arc(k*l*.25,j*l*.43,l*.139,0,2*Math.PI);ctx.fill();
+    }
+    ctx.restore();
+  }
   // The launch itself is the mark. It stays where the visitor tied up.
   for(const q of launches){
     const x=X(q.s),y=Y(q.z),l=Math.max(12,2.55/unit);
@@ -250,10 +264,10 @@ function overhead(bodies:Masonry){
   });
 }
 
-export function fieldAtlas(world:WorldData,book:RecordBook,villages:Village[],houses:House[],masonry:Masonry,canopy:Cover,launches:Plan["launches"]){
+export function fieldAtlas(world:WorldData,book:RecordBook,villages:Village[],houses:House[],masonry:Masonry,canopy:Cover,launches:Plan["launches"],stock:Point[]=[]){
   let plan:Plan|undefined;
   return (canvas:HTMLCanvasElement,eye:Pose,cursor:Cursor|null,phi:number)=>{
-    plan??={world,launches,upper:overhead(masonry),base:relief(world,canopy),book,villages,houses,masonry,decks:masonry.decks()};
+    plan??={world,launches,stock,upper:overhead(masonry),base:relief(world,canopy),book,villages,houses,masonry,decks:masonry.decks()};
     if(cursor)drawMap(canvas,plan,eye,cursor,phi);
     else circuit(canvas,plan.base,book,eye,phi);
   };

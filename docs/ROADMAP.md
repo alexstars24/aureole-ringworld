@@ -6,8 +6,8 @@ Work in priority order. These are goals and acceptance checks. [Play](../README.
 
 | Priority | Work | Ready for review when |
 |---|---|---|
-| Geography | Keep both open plains and rolling country more extensive than any other single landscape. Replace repeated crags with distinct routes through and above the surface. | Measure coverage without double counting, then cross each new area in both directions. Compare walking views with the opposite shore. |
-| Movement | Develop a local riding animal with a place in working life. Relate tack, oars and wing rigging to what moves. | Approach on foot, mount, steer, stop safely and find the animal again. Check the body, hand contact and view in motion. |
+| Geography | Keep both open plains and rolling country more extensive than any other single landscape. Look for abrupt transitions on detours between the upper and lower walks. | Measure coverage without double counting, then cross each new area in both directions. Compare walking views with the opposite shore. |
+| Movement | Review the relay stands, approach, steering and hand positions over longer mixed routes. Relate tack, oars and wing rigging to what moves. | Approach on foot, mount, steer, stop safely and find the animal again. Check the body, hand contact and view in motion. |
 | Inhabited places | Give people and animals a reason to stop, interact, share space and return. Connect remaining occupied balconies to the ground. | Follow the same individual over a day. Visit the household and check its whole approach and return. |
 | Surfaces | Let a common breeze move water, foliage and cloth. Inspect timber, rock and plaster up close. | Motion is visible at rest without crawling grain, hard cuts or extra camera motion. Measure the cost. |
 

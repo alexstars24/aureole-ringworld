@@ -4,8 +4,34 @@
 //  - near: a small map that follows the camera (about 9 cm per texel) for trees, rocks buildings and people. It looks along the same rays through the whole ring, so it
 //    contains every caster the far map has, and simply replaces it near the camera.
 import * as THREE from 'three/webgpu';
-import { shadow, uniform, vec4, min, max, length, smoothstep, mix, shadowPositionWorld } from 'three/tsl';
-import { R,HW,WALL_H,WALL_T } from '../ring/const.ts';
+import { Fn, If, Loop, uniformArray, float, dot, shadow, uniform, vec4, min, max, length, smoothstep, mix, shadowPositionWorld } from 'three/tsl';
+import { R,HW,WALL_H,WALL_T,stripToWorld } from '../ring/const.ts';
+
+// Soft loss of skylight immediately under feet and hanging bellies,
+// independent of the direct sun. Test only close receivers against a
+// bounded list of contacts. Using the world point (including height)
+// keeps the shade on the correct side of a deck, without floating cards.
+export function softContacts(){
+  const data=Array.from({length:12},()=>new THREE.Vector4());
+  const patch=uniformArray(data,'vec4'),count=uniform(0,'int');
+  function add(s:number,z:number,h:number,r:number){
+    if(count.value>=data.length)return;
+    data[count.value++].set(...stripToWorld(s,h+.05,z),1/(r*r));
+  }
+  function factor(P:any,dist:any){
+    return Fn(()=>{
+      const occ=float(0).toVar();
+      If(dist.lessThan(15).and(count.greaterThan(0)),()=>{
+        Loop(count,({i})=>{
+          const q=(patch as any).element(i),d=P.sub(q.xyz);
+          occ.assign(max(occ,float(1).sub(dot(d,d).mul(q.w))));
+        });
+      });
+      return float(1).sub(occ.mul(occ).mul(.43).mul(smoothstep(15,10,dist)));
+    })();
+  }
+  return {add,factor,clear(){count.value=0;}};
+}
 
 export const CAP_DEPTH=40;
 // The sun always enters through +z. Intersect the ray at both faces of

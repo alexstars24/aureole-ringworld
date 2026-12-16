@@ -11,6 +11,7 @@ import { P,type Body } from './player.ts';
 
 type Target =
   | {label:'Board skiff'|'Take oars';route:Voyage}
+  | {label:'Ride Woolback'|'Scratch muzzle';mount:RingScene['mounts']['animals'][number]}
   | {label:'Sit down';seat:{s:number;z:number;h:number}}
   | {label:'Light lamp'|'Snuff lamp';key:string}
   | {label:'Pass shuttle';loom:NonNullable<ReturnType<RingScene['looms']['get']>>}
@@ -71,6 +72,14 @@ export function withinReach(st:Body,look:{pitch:number;yaw:number},scene:RingSce
   if(local.some(q=>q.room!.stairs&&st.h>q.floor+2))for(const w of scene.windows){
     if(Math.abs(w.s-s)>3||Math.abs(w.z-z)>3||Math.abs(w.h-eye)>.72)continue;
     consider({label:w.open?'Close shutters':'Open shutters',window:w},w.s,w.z,w.h,2.46);
+  }
+  for(const m of scene.mounts.animals){
+    const a=offset(s-m.s),b=z-m.z;
+    if(Math.abs(a)>4||Math.abs(b)>4||Math.abs(m.h-st.h)>2.31)continue;
+    const c=Math.cos(m.yaw),v=Math.sin(m.yaw);
+    if(a*c+b*v>1.13)consider({label:'Scratch muzzle',mount:m},s-a+1.58*c,m.z+1.58*v,m.h+1.46,2.11);
+    // A rider needs a route back onto a saddle left inside a narrow lane.
+    consider({label:'Ride Woolback',mount:m},s-a,m.z,m.h+1.48,2.8);
   }
   for(const b of scene.masonry.benches){
     // The back is solid. Approach from the clear side and sit on the

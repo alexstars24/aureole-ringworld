@@ -21,7 +21,7 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
     return {k,arm,hand,grip,bridle,tip:new T.Vector3(),target:new T.Vector3()};
   });
   let previous='',landing=0;
-  return {frame,update(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,
+  return {frame,hand:(side:number)=>arms.find(a=>a.k===-side)?.hand,update(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,
       phase:number,now:number,motion:boolean,reach=0,wave=false,rowing?:number){
     const reset=!frame.visible;
     frame.visible=visible;
@@ -35,7 +35,10 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
       const q=phase+(k<0?Math.PI:0),swing=Math.cos(q),lift=Math.sin(q);
       let x=side,y=k<0?-.55:-.263,z=.563,tilt=1.81,roll=-.12;
       const raised=st.mode==='glide';
-      if(rowing!==undefined){
+      if(st.mode==='ride'){
+        x=side*.73;y=-.207+(motion?.007*Math.sin(now*3+k*.24):0);z=.587;
+        tilt=1.92;roll=-.26;
+      }else if(rowing!==undefined){
         x=side*.84;y=-.199+.036*Math.cos(rowing);z=.544+.063*Math.sin(rowing);
         tilt=1.93+.23*Math.sin(rowing);roll=-.28;
       }else if(raised){

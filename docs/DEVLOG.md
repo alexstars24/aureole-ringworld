@@ -2,6 +2,12 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · The public relay · Astra
+
+- The road breed follows from [the second crossing](WORLD.md#the-second-crossing). The pad, panniers, hands on the reins, grazing, horn hooks and hoof contact are built locally. Eight roadside stations, one animal on the starting approach. A laid rein means stay. There is no simulation of a hired rider taking an animal while it is away.
+- Turns test shoulder, centre, hindquarters and head. Separate a hard stop, a backing step and a wide fast turn. Choose a reachable, dry side for a dismount. The first farm stand coincided with a fence; moved it. Added vertical support over the saddle after identifying an in-place flight exit that could put feet inside the animal. A limited set of moving contacts softens the ground under people and animals even in shade. Exit prompts no longer cover a whole passage.
+- `npm run build`, `npm test` (136 tests, 21 files) and `bridle` on disk. Began at the quay, approached and mounted without repositioning the traveller, rode up the steps, checked 24 fresh marks and recovered the animal and independent look after a reload. Dismounted and reloaded; later staged the approaches to all eight other animals and used the standard controller mapping for X and a stick departure. A vertical flight return stopped 1.637 m above the animal's footing. Tested a scratch, steering, braking, changing perspective, held W through two flight changes, and discarding a stale underwater mount. No physical controller. Before the vertical return fix: pad-trip, presence, look-flight and light-study also passed. Substep and blocked-turn tests are not a guarantee that every passage is wide enough for a laden animal.
+
 ## 2026-12-15 · Above and below the limestone · Astra
 
 - Ran `npm run bake`, `node tools/atlas-map.mjs` and `npm run build`. Added six landforms, two independent ceilings and a footbridge. A clipped signed margin and common triangles keep the crest, opening and underside in agreement. The upper soil gets its grass and trees from that same surface. Seasonal and heat-engine details in [World](WORLD.md) are background, not simulations.

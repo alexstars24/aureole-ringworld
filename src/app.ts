@@ -8,6 +8,7 @@ import { localToStrip, villageMaskAt } from './ring/villages.ts';
 import { Neighbours } from './game/neighbours.ts';
 import { gap,wrap,offset,type Point } from './ring/country.ts';
 import { crossing } from './ring/masonry.ts';
+import { footing as hoofGround, alight, saddleTop, ride as lope, seatRise, saddleHeight, type Mount, type Path } from './ring/bridle.ts';
 import { clearHull, passenger, row, type Voyage } from './ring/boatways.ts';
 import { locality } from './ring/atlas.ts';
 import { regionAt } from './ring/regions.ts';
@@ -49,7 +50,7 @@ const currentDay=(s:number)=>ss(-.14,.32,Math.sin(phi-s/R));
 const display=createHud(controls),{caption,toast}=display;
 function signal(msg:string){if(msg==='turn')soundtrack?.cue('turn');else toast(msg);}
 let warned=false;
-let aboard:Voyage|null=null;
+let aboard:Voyage|null=null,mounted:Mount|null=null;
 // A roadside rest borrows the same seated body as a passage. Keep the
 // approach as the standing place; never save the bench as a walking floor.
 let footing:(Point&{h:number})|null=null;
@@ -62,14 +63,18 @@ function save(){
  if(playing()){
    book.clock=phi;
    book.boats=RS.boats.dinghies.map(({route:{s,z,yaw}})=>({s,z,yaw,h:water(s,z)}));
+   book.stock=RS.mounts.animals.map(({s,z,h,yaw})=>({s,z,h,yaw}));
+   if(mounted)book.saddle={index:RS.mounts.animals.indexOf(mounted),yaw:orbit.yaw,pitch:orbit.pitch};
+   else delete book.saddle;
    if(aboard)book.passage={index:RS.boats.all.findIndex(v=>v.route===aboard),yaw:orbit.yaw,pitch:orbit.pitch};
    else delete book.passage;
-   if(cameraMode==='body'&&!aboard&&!footing)checkpoint(book,player.st,orbit,water(player.st.s,player.st.z));
+   if(cameraMode==='body'&&!aboard&&!footing&&!mounted)checkpoint(book,player.st,orbit,water(player.st.s,player.st.z));
  }
  if(!store(book,options)&&!warned){warned=true;toast('Local saves unavailable in this window');}
 }
 function restore(recover=false){
- aboard=null;footing=null;
+ if(mounted)mounted.turn=mounted.speed=0;
+ aboard=null;footing=null;mounted=null;
  orbit.pitch=options.firstPerson?-.055:-.155;
  restorePosition(book,player,physics,orbit,recover);
  tracking.reset(orbit.dist);
@@ -90,11 +95,17 @@ function enter(){
  // The active-world clock resumes the rowers and feeding runs together.
  simTime=book.duration;
  const ticket=book.passage,boat=ticket&&RS.boats.all[ticket.index];
- if(ticket&&boat){
+ const last=book.saddle,m=last&&RS.mounts.animals[last.index];
+ if(last&&m){
+   mounted=m;
+   player.resetMotion();player.st.yaw=m.yaw;
+   orbit.yaw=last.yaw;orbit.pitch=last.pitch;
+   rideOverland(0);
+ }else if(ticket&&boat){
    aboard=boat.route;player.resetMotion();
    player.st.yaw=passenger(aboard,simTime).yaw;
    orbit.yaw=ticket.yaw;orbit.pitch=ticket.pitch;
-   ride(0);
+   rowBoat(0);
  }else stepPlayer(.001);
  render(.016);lock();
 }
@@ -161,6 +172,12 @@ function trackNeighbours(){
       nearby.add(s-v*x+c*t,z+c*x+v*t,y-.102*k,.28*k,(.86-j*.064)*k);
     }
   }
+  for(const m of RS.mounts.animals){
+    if(m===mounted||Math.abs(offset(m.s-p.s))>21||Math.abs(m.z-p.z)>21)continue;
+    for(const x of [-.71,0,.71,1.46]){
+      nearby.add(m.s+x*Math.cos(m.yaw),m.z+x*Math.sin(m.yaw),m.h,x>1?1.94:1.61,x>1?.314:.549);
+    }
+  }
   for(const herd of RS.fauna.herds.values())for(const b of herd.beasts){
     if(Math.abs(offset(b.s-p.s))>21||Math.abs(b.z-p.z)>21)continue;
     const k=b.size,x=k*Math.cos(b.hd),y=k*Math.sin(b.hd),floor=RS.groundAt(b.s,b.z);
@@ -192,6 +209,7 @@ function placeCamera() {
 
 function platform(s:number,z:number,h?:number,includeRoof=false){
   let support=h===undefined?-Infinity:RS.masonry.support(s,z,h);
+  if(h!==undefined&&!mounted)support=Math.max(support,saddleTop(RS.mounts.animals,s,z,h));
   for(const q of rooms(s,z))if(nearRoom(q,s,z)){
     const [x,d]=roomLocal(q,s,z);
     support=Math.max(support,roomFloor(q,x,d,h));
@@ -258,7 +276,7 @@ function followBody(dt:number,oldH:number,oldMode:Mode){
   const st=player.st;
   const previous=hero.step();
   const stroke=aboard&&!Array.isArray(aboard)?aboard.stroke:undefined;
-  const seated=!!(aboard||footing);
+  const seated=!!(aboard||footing||mounted);
   hero.update(dt,st,simTime,currentDay(st.s),seated,stroke);
   if(st.mode==='ground'&&oldMode==='ground'&&!seated&&previous!==hero.step()&&st.speed>.4&&
      Math.abs(st.h-RS.groundAt(st.s,st.z))<.09){
@@ -267,7 +285,7 @@ function followBody(dt:number,oldH:number,oldMode:Mode){
   if(st.mode==='swim'&&st.submerged<.57&&(oldMode!=='swim'||st.speed>.42))
     RS.traces.splash(st.s,st.z,simTime,oldMode==='swim'?.45:1.4);
   if(aboard&&(Array.isArray(aboard)||Math.abs(aboard.speed)>.48))RS.traces.splash(st.s-3*Math.cos(st.yaw),st.z-3*Math.sin(st.yaw),simTime,.53);
-  RS.residents.visitor=st;RS.fauna.visitor=st;
+  RS.residents.visitor=mounted??st;RS.fauna.visitor=mounted??st;
   const glass=!surveying()&&controls.down('mark');
   const view=tracking.frame(dt,st,oldH,oldMode,orbit,glass?{...options,firstPerson:true}:options,hero.group.matrix.elements,seated);
   Object.assign(cam,view.eye);
@@ -293,7 +311,9 @@ function render(dt: number) {
     lens.updateProjectionMatrix();
   }
   placeCamera();
-  hero.eye(lens,cameraMode!=='fixed'&&options.firstPerson&&playing()&&(surveying()||!controls.down('mark'))&&lens.fov>58,dt,player.st,simTime,options.motion);
+  const reins=!mounted||Math.cos(cam.yaw-mounted.yaw)>.59&&Math.abs(cam.pitch)<1.02;
+  hero.eye(lens,reins&&cameraMode!=='fixed'&&options.firstPerson&&playing()&&(surveying()||!controls.down('mark'))&&lens.fov>58,dt,player.st,simTime,options.motion);
+  RS.mounts.update(simTime,cam,mounted,solidGround,hero.hand);
   RS.update(phi, simTime);
   updateExposure(dt);
   RS.render();
@@ -337,6 +357,7 @@ function placePilot(view:Partial<View>){
 }
 function startSurvey(point?:Point){
  stand();
+ if(mounted)dismount(true);
  if(aboard){if(!Array.isArray(aboard))aboard.speed=0;aboard=null;player.resetMotion();player.st.mode='air';}
  if(!surveying())save();
  const st=player.st;
@@ -408,7 +429,41 @@ function atCrossing(){
  const {s,z,h}=player.st;
  return !book.ink.includes('mill')&&Math.abs(h-crossing.h)<2.2&&Math.hypot(s-crossing.s,Math.abs(z)-(crossing.leaf+crossing.approach-6))<6;
 }
-function ride(dt:number){
+const bridlePath:Path={ground:solidGround,water,blocked(s,z,h,r,height,a,b){
+ const [x,y]=collideHouses(s,z,r,h,height);
+ if(Math.abs(x-s)+Math.abs(y-z)>.001)return true;
+ const [u,v]=nearby.slide(s,z,r,h,a,b);
+ return Math.abs(u-s)+Math.abs(v-z)>.001;
+}};
+function rideOverland(dt:number){
+ const m=mounted!;
+ const st=player.st,oldH=st.h,yaw=m.yaw;
+ steer(dt);
+ lope(m,dt,controls.travel(orbit),bridlePath,(s,z,a,side,row)=>{
+   const h=RS.groundAt(s,z);
+   if(Math.abs(m.h-h)<1.08){
+     if(water(s,z)>h+.014)RS.traces.splash(s,z,simTime,.67);
+     else RS.traces.cleft(s,z,a,simTime);
+   }
+   soundtrack?.hoof(side,row,Math.abs(m.speed));
+ });
+ orbit.yaw+=m.yaw-yaw;
+ Object.assign(st,{mode:'ride',s:m.s,z:m.z,yaw:m.yaw,h:m.h+saddleHeight+(options.motion?seatRise(m):0),
+   speed:Math.abs(m.speed),vs:m.speed*Math.cos(m.yaw),vz:m.speed*Math.sin(m.yaw)});
+ followBody(dt,oldH,'ride');
+}
+function dismount(fly=false){
+ const m=mounted!;
+ const exit=alight(bridlePath,m,orbit.yaw);
+ if(!fly&&!exit){toast('Find room to step down');return;}
+ m.speed=m.turn=0;mounted=null;player.resetMotion();
+ // Launch from above the saddle, never from the middle of the animal.
+ if(fly)Object.assign(player.st,{mode:'air',h:m.h+2.07,yaw:orbit.yaw});
+ else Object.assign(player.st,exit);
+ trackNeighbours();
+ soundtrack?.cue('tack');
+}
+function rowBoat(dt:number){
  if(!aboard)return;
  const boat=aboard;
  if(!Array.isArray(boat)){
@@ -457,12 +512,21 @@ function stepOff(jump:boolean){
 }
 function action(){
  if(surveying()||controls.down('mark'))return null;
+ if(mounted)return {label:'Dismount' as const};
  if(footing)return {label:'Stand up' as const};
  if(aboard)return {label:'Leave skiff' as const};
  return atCrossing()?{label:'Lower bridge' as const}:withinReach(player.st,orbit,RS,rooms,book.unlit);
 }
 function interact(){
  const target=action();if(!target)return;
+ if(target.label==='Dismount'){dismount();hudAcc=1;return;}
+ if(target.label==='Ride Woolback'){
+   save();player.resetMotion();mounted=target.mount;
+   orbit.yaw=player.st.yaw=mounted.yaw;
+   orbit.pitch=options.firstPerson?-.112:-.216;
+   trackNeighbours();soundtrack?.cue('tack');hudAcc=1;
+   return;
+ }
  if(target.label==='Sit down'){
    const {s,z,h}=player.st;
    save();footing={s,z,h};player.resetMotion();
@@ -490,6 +554,9 @@ function interact(){
    caption('A clear note travels down the vault');
  }else if(target.label==='Tap stem'){
    RS.tapCap(target.s,target.z);soundtrack?.cue('cap');caption('Hollow notes answer among the trees');
+ }else if(target.label==='Scratch muzzle'){
+   target.mount.attention=simTime+3.4;
+   sound.play({kind:'woolback',dist:1.7,pan:0,pitch:1.14});
  }else if(target.label==='Stroke coat'){
    target.animal.calm=5.4;
    sound.play({kind:'woolback',dist:2,pan:0,pitch:target.animal.size<.8?1.42:.91});
@@ -532,7 +599,7 @@ function travel(dt:number){
    const jump=controls.take('jump');
    if(jump||controls.take('down'))stepOff(jump);
  }
- if(aboard)ride(dt);else stepPlayer(dt);
+ if(mounted)rideOverland(dt);else if(aboard)rowBoat(dt);else stepPlayer(dt);
  saveAcc+=dt;
  if(saveAcc>5){saveAcc=0;save();}
 }
@@ -636,10 +703,20 @@ async function boot(){
  resize();addEventListener('resize',resize);RS.masonry.bridge=book.ink.includes('mill');
  tracking=createFollow({nearSpacing,rooms,terrain:(s,z)=>RS.groundAt(s,z),water,
    eyeGap:(s,z,h,r)=>Math.min(RS.masonry.eyeGap(s,z,h,r),nearby.gap(s,z,h,r))});
+ for(const [i,m] of RS.mounts.animals.entries()){
+   const saved=book.stock?.[i];
+   const support=saved&&hoofGround(bridlePath,saved);
+   if(saved&&support)Object.assign(m,{s:saved.s,z:saved.z,yaw:saved.yaw},support);
+   else{
+     if(book.saddle?.index===i)delete book.saddle;
+     m.h=solidGround(m.s,m.z);
+     Object.assign(m,hoofGround(bridlePath,m));
+   }
+ }
  player=createPlayer(physics,opening.s,opening.z);
  hero=createMaren(RS.scene,RS.uSunE,RS.surfaces.cloth);restore();hero.update(.02,player.st,0);
  menus=folio(book,controls,{
-   chart:fieldAtlas(world,book,RS.villages,houses,RS.masonry,RS.canopyAt,RS.boats.dinghies.map(v=>v.route)),
+   chart:fieldAtlas(world,book,RS.villages,houses,RS.masonry,RS.canopyAt,RS.boats.dinghies.map(v=>v.route),RS.mounts.animals),
    pose:()=>({s:player.st.s,z:player.st.z,h:player.st.h,yaw:orbit.yaw}),
    flying:surveying,sun:()=>phi,save,restore:()=>restore(true),lock,signal,fly:startSurvey,leave:leaveSurvey,
  });
@@ -650,7 +727,7 @@ async function boot(){
  $('entries').hidden=false;$('sub').hidden=true;input();
   // debug hooks for tools/shots.mjs and tools/perf.mjs
   (window as any).__dbg = {
-    ready: true, sitting:()=>!!footing, aboard:()=>!!aboard, book, controls, menus, save, sight, traceSight, solidGround, collideHouses, stepPlayer, restore, action, interact, tLoad, world, RS, cam, surveying, placePilot, arm:tracking.arm, cameraLand:tracking.cameraLand, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
+    ready: true, sitting:()=>!!footing, mounted:()=>mounted, hoofGround:(p:Mount)=>hoofGround(bridlePath,p), aboard:()=>!!aboard, book, controls, menus, save, sight, traceSight, solidGround, collideHouses, stepPlayer, restore, action, interact, tLoad, world, RS, cam, surveying, placePilot, arm:tracking.arm, cameraLand:tracking.cameraLand, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
     /** s along the ring, z across, height above ground, yaw/pitch in degrees */
     setView(s: number, z: number, agl: number, yawDeg: number, pitchDeg: number) { cameraMode='fixed'; cam.s = wrap(s); cam.z = z; cam.h = ground(cam.s, z) + agl; cam.yaw = yawDeg * Math.PI / 180; cam.pitch = pitchDeg * Math.PI / 180; },
     setSky(p: number) { phi = p; override = null; }, skyFor, ground,

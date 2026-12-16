@@ -49,7 +49,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
       // A stable eye at the body's horizontal centre. Looking straight up or
       // down, banking and running never displace it into a wall or the ground.
       // Keep the eye just above the waterline on the surface, then follow depth.
-      const eye=seated?.87:swimming?P.swimDepth+(P.eye-P.swimDepth)*surfaceSwim:P.eye+lag;
+      const eye=st.mode==='ride'?.94:seated?.87:swimming?P.swimDepth+(P.eye-P.swimDepth)*surfaceSwim:P.eye+lag;
       const h=Math.max(st.h+eye,floor(st.s,st.z)+.4);
       visible=false;clearTime=.12;fromEye=true;
       return {eye:{s:st.s,z:st.z,h,yaw:orbit.yaw,pitch:orbit.pitch},visible,transform:null};
@@ -71,7 +71,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
       const m=bodyMatrix;
       for(let i=0;i<3;i++)pivot[i]=m[12+i]+U[i]*1.45;
     }
-    const normalReach=orbit.dist*(st.mode==='glide'?(options.motion?1.48:1.23):1);
+    const normalReach=orbit.dist*(st.mode==='ride'?1.29:st.mode==='glide'?(options.motion?1.48:1.23):1);
     const above=ss(.06,1.02,orbit.pitch);
     const reach=normalReach+(1.15-normalReach)*above;
     if(fromEye){framing=boom=reach;fromEye=false;}

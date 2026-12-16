@@ -6,7 +6,7 @@
 import { blueIce } from '../ring/formations.ts';
 import {findLedge,overLedge,type Ledge} from './ledge.ts';
 
-export type Mode = 'ground' | 'air' | 'glide' | 'swim' | 'climb' | 'mantle' | 'flight';
+export type Mode = 'ground' | 'air' | 'glide' | 'swim' | 'climb' | 'mantle' | 'flight' | 'ride';
 
 export interface World {
   /** ground height under (s, z), including the fine relief; with the body's height h, also what it

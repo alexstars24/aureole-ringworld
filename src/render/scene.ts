@@ -1,3 +1,4 @@
+import { packStock } from './pack-animal.ts';
 import { shutters } from './shutters.ts';
 import { woodland } from './woodland.ts';
 import { longFields } from '../ring/fields.ts';
@@ -52,7 +53,7 @@ import { createBellcaps } from './flora.ts';
 import { createBoats } from './boats.ts';
 import { createFauna } from './fauna.ts';
 import { REGION_LEN } from '../ring/regions.ts';
-import { createSunShadows, CAP_DEPTH, NEAR_CASTER, MID_CASTER, SUN_LAND, SUN_NEAR } from './shadows.ts';
+import { createSunShadows, softContacts, CAP_DEPTH, NEAR_CASTER, MID_CASTER, SUN_LAND, SUN_NEAR } from './shadows.ts';
 
 const GRID = 24;              // quads per tile edge
 const MAX_TILES = 1024;
@@ -89,6 +90,7 @@ export interface RingScene {
   windows: ReturnType<typeof shutters>['windows'];
   wood:ReturnType<typeof woodland>;
   traces: ReturnType<typeof surfaceTraces>;
+  mounts: ReturnType<typeof packStock>;
   boulders:ReturnType<typeof createRocks>['blocks'];
   trunks:ReturnType<typeof createTrees>["trunks"];
   groundAt(s: number, z: number): number;
@@ -106,7 +108,12 @@ function surfaceTraces(){
   let foot=0,wave=0,last=-10;
   return {prints,rings,
     tread(s:number,z:number,yaw:number,side:number,time:number){
-      prints[foot++%prints.length].set(s-.114*side*Math.sin(yaw),z+.114*side*Math.cos(yaw),yaw+.064*side,time);
+      prints[foot++%prints.length].set(s-.114*side*Math.sin(yaw),z+.114*side*Math.cos(yaw),Math.atan2(Math.sin(yaw),Math.cos(yaw))+.064*side,time);
+    },
+    cleft(s:number,z:number,yaw:number,time:number){
+      // The direction is modulo 2π. One extra turn outside the range
+      // [-π,π] distinguishes a cloven print without another uniform.
+      prints[foot++%prints.length].set(s,z,Math.atan2(Math.sin(yaw),Math.cos(yaw))+4*Math.PI,time);
     },
     splash(s:number,z:number,time:number,force:number){
       if(time-last<.32 && force<1)return;
@@ -369,8 +376,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   };
   const bend = (s: any, h: any, z: any) => { const th = s.div(R), r = float(R).sub(h); return vec3(sin(th).mul(r), cos(th).mul(r).negate(), z); };
   // the houses first: their lamps and windows make the night light the other materials read
-  const masonry = new Masonry();
-  const vill = createVillages(scene, villages, { stone:surfaces.stone, shadowFn, uSun, uSunE, uTime, layer: MID_CASTER }, (ts, tz) => sampleField(world.height, ts, tz), B => kingdom(B,(x,z)=>sampleField(world.height,x,z),world.places,masonry));
+  const masonry = new Masonry(),contacts=softContacts();
+  const vill = createVillages(scene, villages, { contacts,stone:surfaces.stone, shadowFn, uSun, uSunE, uTime, layer: MID_CASTER }, (ts, tz) => sampleField(world.height, ts, tz), B => kingdom(B,(x,z)=>sampleField(world.height,x,z),world.places,masonry));
   // The grass compute pass needs drainage and ground occupancy together.
   // Cover the actual rotated floor slabs, including remote keeps and mills
   // outside the ordinary village masks. Do not clear grass under high bridges.
@@ -867,7 +874,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
             const c=cos(stamp.z),v=sin(stamp.z),x=ds.mul(c).add(d.y.mul(v)),y=d.y.mul(c).sub(ds.mul(v));
             const toe=length(vec2(x.sub(.062).div(.091),y.div(.057)));
             const heel=length(vec2(x.add(.094).div(.056),y.div(.046)));
-            const f=min(toe,heel),keep=smoothstep(38,80,age).oneMinus();
+            const cleft=length(vec2(x.div(.104),y.abs().sub(.043).sub(x.mul(.11)).div(.033)));
+            const f=select(stamp.z.greaterThan(6),cleft,min(toe,heel)),keep=smoothstep(38,80,age).oneMinus();
             pressed.assign(max(pressed,smoothstep(.62,1.13,f).oneMinus().mul(keep)));
             rim.assign(max(rim,smoothstep(.02,.25,f.sub(1.13).abs()).oneMinus().mul(keep)));
           });
@@ -878,7 +886,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const alb = albedo.mul(float(1).sub(shelter)).mul(tread);
     // A moving, low-frequency penumbra breaks up broad sunlit slopes.
     const cloud=texture(noiseTex,pN.div(1820).add(vec2(uTime.mul(.0016),.162))).level(float(0)).g;
-    terrainMat.colorNode = alb.mul(mix(1,.694,smoothstep(.44,.76,cloud)));
+    const shaded=alb.mul(contacts.factor(positionWorld,dist));
+    terrainMat.colorNode = shaded.mul(mix(1,.694,smoothstep(.44,.76,cloud)));
     const midN = nz4(pN.mul(0.12 / 8)).a.mul(0.12);
     // slope of the fine relief, by central differences over 0.7 m
     const E = 0.7;
@@ -903,7 +912,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       If(day.lessThan(0.99).and(rg.a.greaterThan(0.15)), () => { g.assign(vec3(1.0, 0.5, 0.14).mul(reedZone(h, texture(wTex, uvS).level(float(0)).r, rg.a, pN)).mul(float(1).sub(day)).mul(smoothstep(35.0, 120.0, dist)).mul(0.035)); });
       return g;
     })();
-    terrainMat.emissiveNode = alb.mul(ambient(day, upness, uSunE).add(lampLight(P, day))).add(villGlow).add(reedGlow);
+    terrainMat.emissiveNode = shaded.mul(ambient(day, upness, uSunE).add(lampLight(P, day))).add(villGlow).add(reedGlow);
   }
   // The height field behind the viewer is needed only in the sun passes.
   const eyeTiles=makeTileGeom(),eyeData=new Float32Array(MAX_TILES*4);
@@ -1692,7 +1701,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const rs: RingScene = {
     renderer, scene, camera, pipeline, tiles: 0, trees: () => trees.count(), shadows: sunShadows,
     surfaces, chime:vill.chime, looms:vill.looms,wells:vill.wells, lamps:vill.lampsByRoom, residents, canopyAt:fSampler, bellcaps: bellcaps.list, tapCap:bellcaps.tap, bankAt:(s,z)=>sampleField(shore.dist,s,z), boats, fauna, uSunE, villages, places: world.places, masonry,
-    groundAt,traces,wood,windows:boards.windows,boulders:rocks.blocks,trunks:trees.trunks,
+    groundAt,traces,mounts:packStock(scene,surfaces.cloth,uSunE,shadowFn,uSun),wood,windows:boards.windows,boulders:rocks.blocks,trunks:trees.trunks,
     update(phi, time) {
       const L = sunDir(phi);
       uSun.value.set(L[0], L[1], L[2]); uPhi.value = phi; uTime.value = time;jets(time);
@@ -1730,6 +1739,18 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       }
       wood.update(sCam,camW.z,time,fauna.visitor,trees.trunks);
       fauna.update(dt,sCam,camW.z);lastT=time;
+      contacts.clear();
+      const close=(s:number,z:number)=>Math.abs(s-sCam)<17&&Math.abs(z-camW.z)<17;
+      const visitor=residents.visitor;
+      if(visitor&&close(visitor.s,visitor.z))contacts.add(visitor.s,visitor.z,visitor.h,.61);
+      for(const m of rs.mounts.animals)if(close(m.s,m.z)){
+        for(const t of [-.68,0,.68])
+          contacts.add(m.s+t*Math.cos(m.yaw),m.z+t*Math.sin(m.yaw),m.h+t*Math.sin(m.pitch),.877);
+      }
+      for(const p of residents.people)if(p.onStreet&&close(p.s,p.z))contacts.add(p.s,p.z,p.height,.61*p.scale);
+      for(const herd of fauna.herds.values())for(const q of herd.beasts)if(close(q.s,q.z))
+        contacts.add(q.s,q.z,groundAt(q.s,q.z),q.size*1.22);
+      for(const q of wood.near)if(close(q.s,q.z))contacts.add(q.s,q.z,q.h,q.size*.45);
       const agl=R-Math.hypot(camW.x,camW.y)-sampleField(world.height,sCam,camW.z);
       uGrassFade.value=1-THREE.MathUtils.smoothstep(agl,60,160);
       for(const g of grassMeshes)g.visible=uGrassFade.value>.001;

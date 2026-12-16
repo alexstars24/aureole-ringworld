@@ -85,7 +85,18 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  };
  let answering:boolean|'water'=false,phrase=0;
  function play(area:number,answer:boolean|'water'=false){begin=area;answering=answer;bar=0;beat=c.currentTime+.18;}
+ let footing:ReturnType<typeof acoustics>['surface']='grass';
+ function hoof(side:number,row:number,speed:number){
+   const force=(.54+.46*Math.min(1,speed/8))*(.82+row*.25);
+   const hard=footing==='stone'||footing==='wood'||footing==='ice';
+   tick((hard?368:137)*(1+.15*row),.111*force,.132,hard?2.72:1.18,0,-.17*side);
+   tick(hard?1551:697,(hard?.076:.036)*force,.089,1.3,.012,-.25*side);
+   if(row>0&&side>0)tick(3442,.031*force,.165,2.21,.068,.23);
+ }
  function cue(tag:string,size=1){
+   if(tag==='tack'){
+     tick(297,.13,.173,1.76);tick(992,.077,.142,2.7,.16);ring(c.currentTime+.09,1283,.226,.012,.21);
+   }
    if(tag==='crystal'){
      const root=987/Math.sqrt(size);
      tick(1934,.073,.113,2.43);
@@ -190,7 +201,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    bed.gain.setTargetAtTime(paused?.25:1,c.currentTime,.089);
    score.gain.setTargetAtTime(music*1.64,c.currentTime,.13);
  }
- return {play,cue,barAt,mix,update(st:Listener,yaw:number,area:number,day:number,muted:boolean,volume:number,music:number,caption?:(s:string)=>void,clock=c.currentTime,working=day>.46){
+ return {play,cue,barAt,mix,hoof,update(st:Listener,yaw:number,area:number,day:number,muted:boolean,volume:number,music:number,caption?:(s:string)=>void,clock=c.currentTime,working=day>.46){
    const now=c.currentTime,elapsed=Math.min(.25,now-lastSound);
    if(elapsed<.064)return;lastSound=now;
    mix(muted,volume,music);
@@ -202,6 +213,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    const pan=Math.cos(yaw)*Math.sign(v.centre-st.z)*.75;
    const fallsPan=orient(16368,0,yaw,st),env=acoustics(st,area,probe);
    const {room:inRoom,vault,gallery,cave,surface,canopy}=env;
+   footing=surface;
    const town=seats[area],shop=distance(town.s+market.counter,town.z+market.z,town.h+1),workPan=orient(town.s+market.counter,town.z+market.z,yaw,st);
    const outside=inRoom?.19:cave?.24:gallery?.65:1;
    const str=outside/(1+(shop/12)**2);

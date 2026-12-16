@@ -22,6 +22,7 @@ Not everyone has a household itinerary. Bridge traffic, shoppers and ordinary wa
 | Silver fish | Deep, level freshwater. A swimmer parts a shoal; its feeding line persists out of view. |
 | Bellcaps and driftseed | Sheltered woodland and open meadows respectively. Tap a stem to send a luminous pulse through neighbouring caps. |
 | Lamp-reeds | Roots under water, heads in air. The bank can glow at night while the deep lane stays dark. |
+| Road Woolbacks | Nine trained animals share a rideable gait but have distinct coat and cloth dyes. Approach the muzzle for a response or the blanket to ride. Reins laid over the saddle mean stay; a free herd behaves differently. |
 | Skiffs | Ten rowers carry passengers on closed routes. Five smaller uncrewed boats can be rowed. Crews are independent of the settlement cast. |
 
 ## Places to pause

@@ -142,6 +142,10 @@ The low line of trees at **The White Orchard** is older than the channels it now
 
 Lamp-reeds hold a faint amber colour in the seed heads after dark. Their roots need drowned soil and their stalks must reach the air. They do poorly in the deep channels, even where both banks appear bright. Bellcaps make their own shade beneath the trees. Woolbacks move in small groups between dry footing and soft grazing. The six legs let a heavy animal shift its weight without taking its whole body off the ground.
 
+At Highfold, the first animals trusted on the broken road carried wool downhill and two baskets of sand uphill. No one needed the sand. The animals needed to get used to the different pull of a descending and a climbing load. A long-bodied line with a quiet middle stride became the **road Woolbacks**. Shearers clip a saddle patch between the shoulders and rump. The two low panniers hang between the rear pairs of legs; a single heavy sack across the shoulders would interfere with the forelegs on the stairs. Three pairs of pale stitches on a pad mean that the keeper has entered the animal in the public relay.
+
+This obligation goes back to the toll dispute. The bridge was of little public use if only the richest households could move quickly enough to appeal a bad water measure before the next release. Eight wayside stands and one further stand at the harbour share animals. A rider who lays the reins over the horn can leave a Woolback untied. It has learnt to crop within reach until someone takes them up again. A string of six narrow, cleft prints across a wet bank often ends in a fan of cropped grass.
+
 Little silver fish gather over the deep, cooler seams in the freshwater beds. A shoal breaks downwards at a swimmer’s shadow, then folds back along the same feeding line. On the salt road people use the absence of these fish to distinguish the shallows from a freshwater spring.
 
 Boatmen say the white birds have followed a single morning since the first harbour opened. There are several colonies. Each lifts as the light reaches its own ledge, while a second flock is still settling on the other side of the world. It is possible to see the morning pass from one to the next in the sky.
@@ -158,7 +162,7 @@ Ringworld（环世界） is the game. The novel is *Ringworld*（环形世界）
 
 **Landforms.** The Sounding Vaults（回声石窟）, The Hanging Nursery（悬圃）, The Blue Stair（蓝冰阶）, The Keels（龙骨岩）, The Breathers（息泉）, The White Orchard（白枝果园）, Alder Water（桤木泽）, The Timber Run（运木道）, Thread Lake（丝湖）, The Folds（叠丘）, The Sisters（双姊湖）, The Split（双隘）, Green Well（绿泉）, The Winnows（风筛盐池）, Cinder Sound（烬湾）, The Swallows（落水洼）, The Stone Lanes（石巷）, Sawwater（锯齿泽）, The Reed Shares（苇圩） and The Hook（钩岬）. See [the circuit](#the-circuit) for local uses and their origins.
 
-**Gazetteer.** The Two Valleys（双谷） is the country on both sides of the divide. The Red Selvage（赤缘山脉） is the broken escarpment above the lake. Woolbacks（绒背兽） graze the open banks. Bellcaps（钟伞菌） grow under the canopy and Lamp-reeds（灯芦） along the wet margins.
+**Gazetteer.** The Two Valleys（双谷） is the country on both sides of the divide. The Red Selvage（赤缘山脉） is the broken escarpment above the lake. Woolbacks（绒背兽） graze the open banks. Road Woolbacks（驿绒背兽） are the trained line. Bellcaps（钟伞菌） grow under the canopy and Lamp-reeds（灯芦） along the wet margins.
 
 The third air is *Across the Water*（隔水相望）. The Linden Guesthouse（椴树客舍） is in Bellhaven（钟湾镇）.
 
