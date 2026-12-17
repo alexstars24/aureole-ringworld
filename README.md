@@ -1,5 +1,7 @@
 # Ringworld
 
+**[Play Ringworld in your browser](https://alexstars24.github.io/aureole-ringworld/)** · Desktop browser with WebGPU
+
 Explore the inside of a continuous 24 km × 2.4 km ring. The road overhead is the road underfoot, twelve kilometres farther along. Walk the towns, watch the herds, take the oars or take a wing down from the high passes. No prologue, errands or unlocks.
 
 ## Read
@@ -15,7 +17,7 @@ Explore the inside of a continuous 24 km × 2.4 km ring. The road overhead is th
 
 ## Play
 
-Open **Ringworld.html** in a WebGPU-enabled desktop browser and select **Explore**. The single offline file is generated locally, not checked into Git. Continue in the same browser profile at the same file location. Existing saves and settings are retained. New saves also remember where you were looking. First person is the default; change it in **Settings → Camera view** or while playing.
+Open the game above and select **Explore**. Return in the same browser profile and select **Continue**. Progress and settings are stored in the browser, not in a GitHub account. The offline **Ringworld.html** keeps a separate save at its original file location. First person is the default; change it in **Settings → Camera view** or while playing.
 
 | Action | Keyboard / mouse | Xbox |
 |---|---|---|
@@ -68,3 +70,5 @@ node tools/filecheck.mjs captures/start
 ```
 
 Use Node with TypeScript stripping (tested with Node 26) and installed Google Chrome for browser checks. Use `npm run dev` for local development. With an existing output directory, `RINGWORLD_OUTPUT=captures/review.html npm run build` leaves the player's file alone. See [verification by feature](docs/TECHNICAL_DESIGN.md#verification) before shipping.
+
+**Publishing.** [Publish Ringworld](.github/workflows/pages.yml) runs on game, build and test changes pushed to `codex/ringworld-directions`. It bakes the geography from scratch, runs the tests and publishes the standalone build as `index.html` on GitHub Pages. Documentation-only pushes skip deployment. The generated HTML stays out of Git.

@@ -5,7 +5,8 @@ Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMA
 ## 2026-12-16 · Browser release · Astra
 
 - Enabled Pages in workflow mode and allowed `codex/ringworld-directions` in the deployment environment. Build from the lockfile, bake missing geography, run tests and write only the standalone game into the site directory. Only the deployment job can publish.
-- All 173 tests passed locally. The staged index and the offline release matched byte for byte (14,877,022 bytes). The hosted build and live browser check follow the first push.
+- All 173 tests passed locally. The staged index and the offline release matched byte for byte (14,877,022 bytes). [First deployment](https://github.com/alexstars24/aureole-ringworld/actions/runs/49983402301) passed. The public HTTPS response returned 200. Only the compressed world stream differed from disk; all 18,000,734 inflated bytes matched. Added the live address to the repository homepage field.
+- Fresh headless Chrome profile on the public URL: Explore, walk from z = -470.7 to -492.32, open and close the map, reload and Continue. Same position, no page errors. No mobile or other browser coverage. Browser storage is separate from the offline release.
 
 ## 2026-12-16 · Two pastures above Highfold · Astra
 
