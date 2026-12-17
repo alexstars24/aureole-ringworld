@@ -76,6 +76,7 @@ export function shade(B:Builder,q:House,colour:number[]){
   const reach=stall?1.66:timber?1.15:1.02+lot*.42;
   const width=timber?a-.07:Math.min(a-.09,door+.64+lot*2.48);
   const h=y+2.76,F=t+reach;
+  q.room!.trim.push([-width,width,2.56,3.21,t,F+.075]);
   const arm=width-.17;
   // A pair of triangular knees, face board and an unbroken fascia.
   for(const k of sides){

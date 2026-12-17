@@ -122,7 +122,8 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
       trim(false);return;
     }
     const entry=rural||kiln||floor(s,z+b+1.3)>=floor(s,z-b-1.3)?1:-1;
-    box(0,0,w,d,bottom,base-.06,marl,STONE);
+    // Project the footing beyond the cut edge of the boards, never through it.
+    box(0,0,w+.084,d+.084,bottom,base-.21,marl,STONE);
     const q=shop(B,body,s,z,entry*Math.PI/2,w,d,base,floor(s,z+entry*(b+1.3)),seed,trade,wall,code,0,storeys,story);
     if(court)arcade(B,body,q);
     B.at(s,z,Math.PI/2);
@@ -162,11 +163,11 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         piece(-a,edge,-b,b,y-.16,y,oak);
         piece(edge,a,-b,-half,y-.16,y,oak);
         piece(edge,a,half,b,y-.16,y,oak);
+        body.stairs(false,s+entry*(a+edge-.15)*.5,z+entry*half,z-entry*half,a-.15-edge,y-story,y,n,y-story-.25,.25);
         for(let i=0;i<n;i++){
           const t=half-step*i,top=y-(n-i-1)*story/n;
           piece(edge,a-.15,t-step,t,top-.25,top,i%3?oak:[.192,.107,.051],WOOD,false);
-          body.add(s+entry*(a+edge-.15)*.5,z+entry*(t-step*.5),a-.15-edge,step+.0001,top-.25,top,false,true).indoor=true;
-          if(i%3===0)piece(edge,edge+.116,t-.1,t,top,top+.94,oak,WOOD,false);
+          if(i%3===0)piece(edge+.012,edge+.107,t-.1,t,top,top+.94,oak,WOOD,false);
         }
         // Rotate the builder to cut the two sloping oak rails in elevation.
         B.at(s,z,q.heading+Math.PI/2,nearKey(s,z));

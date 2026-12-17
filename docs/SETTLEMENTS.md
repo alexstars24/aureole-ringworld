@@ -13,6 +13,12 @@ The [history of the eight settlements](WORLD.md#the-circuit) explains why people
 | Stonequay | Align lifting frames and long roofs with the descent to the lake. | A loaded cradle needs a clear way down. Dress blocks beside the yard; reuse the offcuts at thresholds. |
 | Reedwick | Pile houses and sheds turn towards channels. | A straight door in a round wall opens onto a landing. Leave room for reeds to dry and for a hull to turn. |
 
+## Court of the Keys
+
+At Crownbridge keep the public crossing clear. Turn towards the reservoir from either side of the central bridge. Two broad stairs climb past the outlying towers to a common court. Below it, stone piers and vaults leave the channels open. Above, four small domes flank the tall copper roof of the hearing hall. The open sides let someone sitting in the galleries see the approaches.
+
+Walk between the two galleries, through the lower arches, across the inlaid sun and up the four steps of the dais. The open eye overhead and the different keys set into the chair should be legible from the hall. The [history of the two keys](WORLD.md#crown-gorge--crownbridge) explains the separate approaches. Hearings and distributions of grain belong to the setting, not a running court simulation.
+
 ## Access standard
 
 An occupied building should be enterable. An upper room needs a route from the ground: a stair with a bottom approach, continuous support, headroom and a usable return. A landing reached only in flight is unfinished access. A structural pier, sealed water main or collapsed ruin can be solid when the reason is visible.

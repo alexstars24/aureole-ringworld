@@ -1,7 +1,7 @@
 // Listen to the same ground and rooms as the walker. The camera can move
 // outside while the person is still in a doorway, so use the feet for this.
 import { saddleHeight } from '../ring/bridle.ts';
-import { sandSea, sandstone, windBed } from '../ring/dunes.ts';
+import { windDeposit } from '../ring/dunes.ts';
 import { vault as cap, mineral, garden, blueIce, stream, returnPool, throat } from '../ring/formations.ts';
 import { seats, offset } from '../ring/country.ts';
 import { homes } from '../ring/homes.ts';
@@ -31,8 +31,8 @@ export function acoustics(st:Pick<Body,'s'|'z'|'h'|'mode'|'groundS'|'groundZ'>,a
   const channel=Math.abs(river-z)<=Math.abs(pool-z)?river:pool;
   const torrent=nearCave&&h<29?ss(206,169,Math.abs(x))/(1+((channel-z)/12)**2+((h-10)/8)**2):0;
   const arid=rainShadow(s,z);
-  const drift=arid>.5?sandSea(s,z)*ss(2,11,windBed(s,z)):0;
-  const grit=arid>.5&&sandstone(s,z)>3.7;
+  const {mobile:drift,bare}=windDeposit(s,z,arid>.5?1:0);
+  const grit=bare>.48;
   const stairs=st.h>53&&s>garden.s-300&&s<garden.s-76&&Math.abs(z-garden.z)<2.53;
   const boards=stairs||pier||Math.abs(s-4500)<3&&Math.abs(z)<53&&h>21||Math.abs(s-22500)<24&&Math.abs(z+111)<52&&h>2;
   const road=Math.abs(roadAt(s)-z)<2.45, steps=Math.abs(s-1500)<4&&z< -481&&z> -548;

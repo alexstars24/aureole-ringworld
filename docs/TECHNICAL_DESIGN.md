@@ -6,6 +6,7 @@ A TypeScript application with Three.js WebGPU rendering, an offline terrain bake
 
 - **Change an action:** edit the row in `src/game/controls.ts`. It supplies the default key, controller button and label. `folio.ts` owns menu navigation.
 - **Change movement:** `src/game/player.ts` owns physics, substeps and travel events. Call `update` once per frame. `flight.ts` moves the same body under power; `follow.ts` resolves both camera views. Only one solver runs in a frame.
+- **Change swimming:** `src/render/swimming.ts` gives the sleeves in `first-person.ts` and the body in `maren.ts` a common stroke. Drive it from travel through the water, including vertical motion. Check the body angle as well as the actual depth.
 - **Change land riding:** `src/ring/bridle.ts` owns relay stands, six-foot gait, ground tests, steering and clear dismount. `src/render/pack-animal.ts` shares two sets of jointed geometry and dyes the coats and blankets locally. The same distance phase sets feet, hoofbeats and soft-ground prints.
 - **Change water travel:** `src/ring/boatways.ts` owns hulls, courses, seats and rowing. `app.ts` supplies water, masonry, controls and the common follow step. The scene and the map read the same launch coordinates. The crew and their passenger use the same pilot. `boatwright.ts` makes the shared moulds. `wing.ts` fits lines to the moving panels; outdoor cloth uses the same wind as the water without giving all masonry a moving vertex path.
 - **Change a local action:** `src/game/reach.ts` checks aim and obstructions. `src/ring/rooms.ts` locates the lamp; `src/render/wells.ts` drives the crank, line and bucket.
@@ -28,6 +29,10 @@ Read physical edges before deciding mode. An active menu pauses play. Otherwise 
 Use the eye direction independently of the camera arm. Solve from the final body pose; reset stair smoothing in a fall. Recheck fixed obstructions after moving contacts. Do not transfer boom displacement to the feet on leaving flight. Field glass, map and local prompts share the same location names.
 
 ## Geography and buildings
+
+`src/ring/spillway.ts` locates the seven raised channels, their partitions and the brink above the dry gallery. Use the height of the traveller or listener to choose the layer. The bed survey in `field.ts` describes the lower surface only. Keep the channels in `scene.ts`, the masonry in `kingdom.ts` and the drop in `falls.ts` on that one section.
+
+`palace.ts` builds the two approaches and hearing hall at Crownbridge. `vault.ts` returns each arch into the stone and reports the occupied spans. For a dome register annular sections, not solid cylinders. For stairs draw the treads separately but register a single run in `src/ring/masonry.ts`: support, underside, foot angle and lens clearance all use its grade. Check the landing on descent. Keep projecting door trim in `Room.trim` for the lens, separate from walls that stop the body.
 
 `turf.ts` lays planted courses between the roof stops. Check the free hems of the street standards against the full eave, not the footprint. `masonry-kit.ts` measures each cut in metres. Keep the cross-grain in U, fibres in V and the mark of the cut in `meta2.x` for timber. On a wall this channel instead stores the width of a row of shuttered lights (zero for actual openings). `meta2.y` is a finish seed or a negative interior lamp index; do not mix those across a face. `house-skin.ts` filters against the projected footprint, independent of range. Queue the shared samples before selecting finishes. `surfaces.ts` decodes the plates and shares the moving finish between shutter and boat; `villages.ts` applies house lighting. See [asset sources](../ASSETS.md).
 
@@ -79,10 +84,10 @@ node tools/controls-check.mjs captures/controls  # bindings, zoom, drag, pin, fl
 node tools/land-cover.mjs                 # area estimate and threshold sensitivity
 node tools/bridle.mjs captures/riding      # approach, saddle, ascent, saves, reins and flight
 node tools/wonders.mjs captures/wonders   # six returns, underground swim, collision and chime
-node tools/presence.mjs captures/presence # stairs both ways, shutters, rowing, passenger reload, tracks, grazing and woodland
+node tools/presence.mjs captures/presence # stair access and eye motion, both palace approaches, shutters, boats, tracks, grazing and woodland
 node tools/conversations.mjs captures/talk # visit, single speaker, choices, departure, pad and flight
 node tools/house-day.mjs captures/day    # shuttle, stops, errands away from the eye, rest, return
-node tools/door-sight.mjs captures/door  # actual triangles at the open thresholds
+node tools/door-sight.mjs captures/door  # threshold triangles and deck clearance under shop floors
 node tools/close-pass.mjs captures/close # orbit by jambs, furniture, moving bodies
 node tools/look-flight.mjs captures/look  # walking turns, sky views, clearances and free flight
 node tools/poses.mjs captures/poses      # current traveller and support-plane clearance

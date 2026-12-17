@@ -6,7 +6,7 @@ import type { Place, Ember } from './places.ts';
 
 export interface WorldData {
   height: Float32Array;   // NX * NZ, metres above sea level
-  water: Float32Array;    // water surface; 3 m below ground where dry
+  water: Float32Array;    // surface extended under banks; always below dry samples
   wet: Uint8Array;        // 1 where there is open water
   flow: Uint8Array;       // log2(drainage area in cells) * 12
   towns: TownSite[];      // levelled town plots, one per region (header v3)
@@ -38,14 +38,29 @@ export function parseWorld(raw: Uint8Array, places: { places: Place[]; embers: E
     height[i] = H_MIN + qH[i] * H_SCALE;
     if (qW[i]) { water[i] = H_MIN + qW[i] * H_SCALE; wet[i] = 1; }
   }
-  // dry ground: the hidden water level lies 3 m below the lowest dry ground around the texel, so
-  // that filtering never lifts it above the surface where heights jump (cliffs: the triangles
-  // and the bilinear lookup disagree by up to a quarter of the step)
+  // Hold the local water plane through the first dry sample. Interpolating
+  // towards a buried copy of the terrain bent lakes down at shallow banks
+  // and pulled the river up the dam. A dry sample below the head (e.g. a
+  // cut behind a spillway) must stay dry. Only original wet cells may seed
+  // a level; never propagate through the divider into the next basin.
   for (let y = 0; y < NZ; y++) for (let x = 0; x < NX; x++) {
     const i = y * NX + x; if (wet[i]) continue;
-    let m = height[i];
-    for (let oy = -1; oy <= 1; oy++) { const yy = y + oy; if (yy < 0 || yy >= NZ) continue; for (let ox = -1; ox <= 1; ox++) { const j = yy * NX + (x + ox + NX) % NX; if (!wet[j] && height[j] < m) m = height[j]; } }
-    water[i] = m - 3;
+    let m = height[i], level = Infinity, best = 3;
+    for (let oy = -1; oy <= 1; oy++) {
+      const yy = y + oy;
+      if (yy < 0 || yy >= NZ) continue;
+      for (let ox = -1; ox <= 1; ox++) {
+        const j = yy * NX + (x + ox + NX) % NX;
+        if (!wet[j]) { m = Math.min(m, height[j]); continue; }
+        // A river runs along the strip. Prefer the same cross-section
+        // over an upstream or downstream sample, then the lower level.
+        const rank = ox === 0 ? 0 : oy === 0 ? 1 : 2;
+        if (rank < best || (rank === best && water[j] < level)) {
+          best = rank; level = water[j];
+        }
+      }
+    }
+    water[i] = best < 3 ? Math.min(level, height[i] - H_SCALE) : m - 3;
   }
   return { height, water, wet, flow, towns: head.towns ?? [], places: places.places, embers: places.embers };
 }

@@ -95,7 +95,7 @@ function relief(s:number,z:number,v:ReturnType<typeof valley>) {
     // A dry passage in the rock behind the falls; the feeding river and
     // plunge pool are separate horizontal surfaces rather than a steep ramp.
     if(s<16352) h=196;
-    else if(s<16356)h=199;
+    else if(s<16356)h=200.04;
     else if(s<16368)h=149;
     else h=141+f*2;
   }
@@ -159,6 +159,10 @@ for(let x=0;x<NX;x++) {
       const d=Math.abs(z), grade=149.85+.36*Math.max(0,d-71)-.0011*Math.max(0,d-135)**2-(z>0?.13:0)*Math.max(0,d-124);
       h=mix(h,grade,(1-ss(5.8,13,Math.abs(s-16361)))*(1-ss(204,258,d))*ss(60,67,d));
     }
+    // Finish the headrace at the actual lip under the seven sheets.
+    // Carry the sill past the last wet sample on either side; otherwise
+    // the two footpath cuts notch its corners ten metres below the pool.
+    if(s>=16352 && s<16356 && Math.abs(z)<68)h=200.04;
     // Keep the high river inside the headrace. It formerly filled the
     // walking cut with two vertical strips of water beyond the spillways.
     if(s>=16346 && s<16352 && Math.abs(z)>63 && Math.abs(z)<132)h=Math.max(h,200.74);

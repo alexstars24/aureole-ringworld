@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu';
 import type { blockTraveller } from './block-traveller.ts';
+import { stroke } from './swimming.ts';
 import type { Body } from '../game/player.ts';
 
 type Limbs=ReturnType<typeof blockTraveller>['limbs'];
@@ -25,7 +26,7 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
   });
   let previous='',landing=0;
   return {frame,hand:(side:number)=>arms.find(a=>a.k===-side)?.hand,update(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,
-      phase:number,now:number,motion:boolean,reach=0,wave=false){
+      phase:number,now:number,motion:boolean,reach=0,wave=false,drive=0){
     const reset=!frame.visible;
     frame.visible=visible;
     if(!visible)return;
@@ -49,7 +50,10 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
       }else if(st.mode==='climb'){
         y=-.07+.17*swing;z=.5+.04*lift;x=side*.91;tilt=2.22+.24*swing;
       }else if(st.mode==='swim'){
-        const reach=.5+.5*swing;z=.39+.27*reach;y=-.255+.11*lift;x=side*(1.14-.52*reach);tilt=1.75+.22*lift;
+        const beat=stroke(phase,drive);
+        z=.395+.38*beat.reach;y=-.314+.128*beat.reach-.052*beat.pull;
+        x=side*(.57+.92*beat.sweep-.21*beat.reach);
+        tilt=1.64+.28*beat.reach;roll=-.26+.47*beat.sweep;
       }else if(st.mode==='flight'){
         const drift=motion?clamp(st.vh/20,-1,1):0;
         x=side*.99;y=-.262+.029*k-.036*drift+(motion?.006*Math.sin(now*2.36+k):0);

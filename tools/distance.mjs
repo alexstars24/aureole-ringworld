@@ -93,6 +93,60 @@ async function frequencies(frame,area={left:384,top:232,width:384,height:240}){
   return {fine:measure(src,small),middle:measure(small,big)};
 }
 
+// Fine contrast alone admitted fields of yellow islands and grey sand.
+// Compare whole stands at a fixed sun. Use the less colourful tenth of
+// the field as well as the centre so a few bright cells can't rescue it.
+async function country(frame,land,label,height){
+  const width=680,heightPx=450,left=236,top=118;
+  const tiles=await sharp(frame).extract({left,top,width,height:heightPx})
+    .resize(17,9,{fit:'fill'}).removeAlpha().raw().toBuffer();
+  const colour=[];
+  for(let i=0;i<tiles.length;i+=3)
+    colour.push(tiles[i+1]-tiles[i+(land==='grass'?0:2)]);
+  colour.sort((a,b)=>a-b);
+  const tenth=colour[15],median=colour[76];
+  if(land==='grass')assert(tenth>12,label+' lost green cover');
+  else assert(tenth>30&&tenth>median*.78,label+' lost the warm sand mantle');
+  if(height!==104)return {tenth,median};
+
+  // Scan oblique rows too. A field can pass the sand checks and repeat
+  // on a different axis only under the sward.
+  const residuals=await residual(frame,left,top,width,heightPx);
+  const directions=Array.from({length:12},(_,i)=>{
+    const a=(i-5)*Math.PI/12;
+    return [Math.cos(a),Math.sin(a)];
+  });
+  const grid=repetition(residuals.map(x=>Math.min(6,Math.max(-6,x))),width,heightPx,directions);
+  assert(grid.peak<.08,label+' has a regular grid '+JSON.stringify(grid));
+  return {tenth,median,grid};
+}
+
+// Look along a slip face. A pair of depth taps measuring unequal lengths
+// on the same plane used to leave parallel dark strokes at grazing angles.
+async function grazing(p){
+  for(const sun of [.73,-.64]){
+    await p.evaluate(async sun=>{
+      const d=__dbg,c=d.RS.camera;
+      d.fixScale(1);d.setSky(d.skyFor(14301,sun));
+      d.setView(14301,630,0,70,-26);d.setHeight(300.89);
+      c.fov=62;c.updateProjectionMatrix();d.hero().group.visible=false;
+      await d.renderShot(6,36);
+    },sun);
+    const frame=await p.screenshot({path:out+'/slope-'+sun+'.png'});
+    const pixels=await residual(frame,0,0,1152,704);
+    let total=0,dark=0;
+    for(let x=150;x<928;x++){
+      const y=Math.round(555-.546*x);
+      for(let j=y-32;j<=y+32;j++){
+        if(pixels[j*1152+x]<-6)dark++;
+        total++;
+      }
+    }
+    console.log('grazing',sun,{dark,total});
+    assert(dark<total*.036,'Striping on a smooth slip face');
+  }
+}
+
 async function materials(p){
   await p.addStyleTag({content:'#title,#keys,#hud,#markers,#help,#codex,.ui{display:none!important}'});
   const rows=[];
@@ -106,7 +160,9 @@ async function materials(p){
         await d.renderShot(5,18);
       },{s,z,light,height,fov,scale});
       const frame=await p.screenshot({path:out+'/surface-'+label+'.png'});
-      const row={label,...await frequencies(frame)};
+      const whole=(land==='sand'||land==='grass')&&fov===60&&scale===1&&[104,252,555].includes(height)
+        ?await country(frame,land,label,height):undefined;
+      const row={label,...await frequencies(frame),whole};
       // A loose floor, not a target for maximising high-frequency noise.
       // The centre of these four frames is land even at the widest lens.
       const limit=scale*(land==='snow'?1.62:land==='grass'?2.26:1);
@@ -291,6 +347,7 @@ try{
   }
   if(names.includes('sand')){
     const grain=await groundCheck(p);
+    await grazing(p);
     writeFileSync(out+'/grain.json',JSON.stringify(grain,null,2));
     assert(grain.every(q=>q.repeat<.11&&q.floor.peak<.08&&q.rms>.5),'Repeating or missing sand texture');
   }

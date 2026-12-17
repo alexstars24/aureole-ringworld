@@ -7,6 +7,7 @@ import { CEILING, blocksSight, insideRoom, roomAt, nearRoom, roomLocal, roomFloo
 import { localToStrip, villageMaskAt } from './ring/villages.ts';
 import { Neighbours } from './game/neighbours.ts';
 import { gap,wrap,offset,type Point } from './ring/country.ts';
+import { channelAt } from './ring/spillway.ts';
 import { crossing } from './ring/masonry.ts';
 import { footing as hoofGround, alight, saddleTop, ride as lope, seatRise, saddleHeight, type Mount, type Path } from './ring/bridle.ts';
 import { clearHull, rippleAtBlade, row, type Voyage } from './ring/boatways.ts';
@@ -127,7 +128,7 @@ let voiceT = 0;
 function animalVoices(dt: number) {
   voiceT += dt; if (voiceT < 0.25 || !sound.running) return;
   const step = voiceT; voiceT = 0;
-  const surface=water(cam.s,cam.z);
+  const surface=water(cam.s,cam.z,cam.h);
   sound.listenerDepth(surface>RS.groundAt(cam.s,cam.z)+.05?surface-cam.h:0);
   const rs = Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
   const at = (s: number, z: number, h: number) => {
@@ -145,7 +146,7 @@ function animalVoices(dt: number) {
   }
 }
 
-function water(s:number,z:number){return sampleField(world.water,s,z);}
+function water(s:number,z:number,h=player?.st.h??0){return channelAt(s,z,h)??sampleField(world.water,s,z);}
 function ground(s:number,z:number){return Math.max(RS.groundAt(s,z),water(s,z));}
 const nearby=new Neighbours();
 function trackNeighbours(){
@@ -286,6 +287,12 @@ function followBody(dt:number,oldH:number,oldMode:Mode){
   const previous=hero.step();
   const stroke=aboard&&!Array.isArray(aboard)?aboard.stroke:undefined;
   const seated=!!(aboard||footing||mounted);
+  // On stairs the controller deliberately ignores cliff sliding. The
+  // planted boot still needs the grade, including when walking down.
+  if(st.mode==='ground'&&!seated){
+    const stair=RS.masonry.stairAt(st.s,st.z,st.h);
+    if(stair){st.groundS=stair.across?stair.grade:0;st.groundZ=stair.across?0:stair.grade;}
+  }
   hero.update(dt,st,simTime,currentDay(st.s),seated,stroke);
   if(st.mode==='ground'&&oldMode==='ground'&&!seated&&previous!==hero.step()&&st.speed>.4&&
      Math.abs(st.h-RS.groundAt(st.s,st.z))<.09){

@@ -15,7 +15,7 @@ export function desertBed(map:any,p:any,dq:any){
   const uv=p.sub(vec2(s,z)).mul(scale);
   return Fn(()=>{
     const bed=vec3(0).toVar();
-    If(uv.x.greaterThan(0).and(uv.x.lessThan(1)).and(uv.y.greaterThan(0)),()=>{
+    If(uv.x.greaterThan(0).and(uv.x.lessThan(1)).and(uv.y.greaterThan(0)).and(uv.y.lessThan(1)),()=>{
       bed.assign(texture(map,uv).depth(int(WIND_SURVEY)).grad(dq.xy.mul(scale),dq.zw.mul(scale)).rgb);
     });
     return bed;
@@ -56,10 +56,10 @@ export function groundCover(map:any,q:Field,k:Cover){
         result.addAssign(vec4(shape.mul(bump),value.mul(pigment),value.mul(rough)).mul(amount));
       });
     };
-    take(BED.wind,sand.mul(k.slip.mul(-.63).add(1)).mul(k.lag.mul(-.7).add(1)),.092,.119,.07);
+    take(BED.wind,sand.mul(k.slip.mul(-.52).add(1)).mul(k.lag.mul(-.27).add(1)),.088,.115,.059);
     take(BED.firn,fresh,.14,.216,-.083);
-    take(BED.lea,sward.sub(crowns.mul(.69)),.284,.164,.06);
-    take(BED.shards,rubble.add(crowns.mul(.71)).add(k.lag.mul(.659)),.215,.211,.073);
+    take(BED.lea,sward.sub(crowns.mul(.69)),.299,.182,.06);
+    take(BED.shards,rubble.add(crowns.mul(.71)).add(k.lag.mul(.18)),.215,.211,.073);
     return result.mul(float(1).sub(k.work.mul(.58))).mul(k.water.mul(-.61).add(1));
   })();
 }

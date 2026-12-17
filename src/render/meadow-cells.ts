@@ -99,6 +99,24 @@ export function tuftGeometry(blades:number,segments:number,breadth:number){
     const root=.015+.086*rng(),lean=.036+.193*age;
     const tall=1-.26*age+.24*(rng()-.5),w=breadth*(.6+.57*rng());
     const twist=1.7*(rng()-.5);
+    // One bent culm per close tuft. Lower joints have a fine stem;
+    // the narrow head stands above the blades in mature stands.
+    if(segments>1&&b===blades-1){
+      const heading=a+.87;
+      const joint=(u:number,w:number,part:number)=>{
+        const r=.042+u*(.063+.048*u);
+        for(const side of [-1,1]){
+          pos.push(Math.cos(a)*r-Math.sin(heading)*w*side,u,Math.sin(a)*r+Math.cos(heading)*w*side);
+          fold.push(Math.min(1,u),side*.61,part);
+        }
+        if(u){
+          const k=pos.length/3;
+          idx.push(k-4,k-3,k-2,k-3,k-1,k-2);
+        }
+      };
+      joint(0,.004,1.2);joint(.87,.003,1.2);joint(.98,.009,1.5);joint(1.16,.0015,1.5);
+      continue;
+    }
     function at(u:number,side:number){
       const r=root+lean*u*(.47+.67*u);
       const x=Math.cos(a)*r,z=Math.sin(a)*r,t=a+twist*(.32+u);

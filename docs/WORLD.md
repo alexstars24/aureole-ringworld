@@ -40,13 +40,17 @@ The high basin had one narrow gorge that could take the pressure of a dam. A rai
 
 The work occupied a generation. Quarry households gave dressed blocks, the cedar settlements supplied long beams, and the cornlands fed people who had left their own fields to cut the spillways. The woman who directed the work gave up her house in Linden with the others. At the dedication the settlements entrusted her with two keys, the right to levy grain for a permanent crew, and the authority to decide between competing claims on a single release. She became the first queen of the Kingdom of the Two Valleys. Her household inherited the obligations with the keys.
 
+One key opened the winding house of the sluices. The other opened the common grain store. A household summoned to work on a breach was owed bread from the day it left its fields. In the oldest accounts the names of the people paid in grain are written on the back of the order to open the water.
+
 The court at Crownbridge keeps the signed deed of surrender. The religious house at Seven Wells kept the bread list for the removal. It is much longer. Tenants, apprentices and families lodging over somebody else's shop could be fed from the common store without being entitled to sign. Their descendants sing the names of the missing households in the harbour lament. The court procession and the lament commemorate the same event. Neither account can replace the other.
 
 ### The second crossing
 
 A later court put a toll on the new stone bridge to pay for an enlargement of the palace. Drovers took the high road. A hospice on the ridge acquired a second stable, then a weaving room; innkeepers below lost more in a season than the toll brought in. The settlement of the dispute made the centre of the bridge a public street. Shops could rent the bays on its sides, but a cart had to be able to pass without opening a gate.
 
-Today the crown maintains the sluices and the public crossings. Each settlement chooses its own mill leases, grazing rights and rules of apprenticeship. Seven Wells publishes the water measures independently of the court. In a dry interval the millers want a short strong release, the boatmen a shallow continuous one, and the reed cutters a fall in the level before it rises again. None can be satisfied by a promise of the same total volume.
+Three towns keep the royal road. Cedarholt supplies spans, Highfold keeps the pack teams and Crownbridge maintains the lifts and masonry. The crown appoints their road wardens, keeps their granaries and can call out their repair crews. Elsewhere the compact binds the settlements only on water and public crossings. Each settlement chooses its own mill leases, grazing rights and rules of apprenticeship.
+
+Seven Wells publishes the water measures independently of the court. In a dry interval the millers want a short strong release, the boatmen a shallow continuous one, and the reed cutters a fall in the level before it rises again. None can be satisfied by a promise of the same total volume.
 
 ## The circuit
 
@@ -99,6 +103,8 @@ There is snow below the crest where by rights it ought to melt first. A powered 
 The river splits around a stone spur below the dam. At water level the city is mostly piers, arches and the undersides of streets. Higher up, shops share the crossing with a watercourse raised on a second row of arches. The palace and council chambers occupy the spur. The towers stand on the outboard buttresses. The foundations of a guard tower are below the floors of its neighbouring shops. Looking out from a shop door, only the upper part of the tower is visible.
 
 Behind the dry bank the red cap rock breaks into isolated tables. Sand gathers beyond them in long ridges with a short slip face. A western wall can weather to bare red stone while sand lies against the sheltered door on the other side. The reservoir above the gorge is called Needlewater. The high end of Linden's street remains dry; its well and lower foundations lie under the water.
+
+On the reservoir side of the bridge, two stairs rise to the **Court of the Keys**. One gallery sheltered the households bringing a claim for water. The other was where the road wardens counted out grain. After the toll dispute the court built over the galleries instead of enclosing the street. The galleries still have separate stairs, but both lead to the same open hall. From either bench a petitioner can see who goes in. The two keys on the back of the oak seat have different teeth.
 
 Two hollows known together as **The Split** run side by side through the sandstone. A short crosscut joins them. Wool from the downs arrives dusty even when it has come through the shaded arm. It is weighed twice, once in the upper street on arrival and again after washing. The old yard table has a dark strip let into the stone. A measure of cloth can be checked against its cuts without taking it down into the wet court.
 
@@ -161,6 +167,8 @@ On the green, work is set by the light on that street. A mallet is laid down at 
 Ringworld（环世界） is the game. The novel is *Ringworld*（环形世界）. In-world text is in English.
 
 **Current geography.** Chalkwater Bay（白垩湾）, The Cornlands（谷田平原）, Cedar Vale（杉林谷）, The High Downs（高牧原）, Crown Gorge（冠峡）, The Seven Falls（七瀑）, The Long Lakes（长湖群）, The Reed Isles（芦苇群岛）. The Veil（气幕） spans the opening above the glass. Needlewater（针湖） is the upper reservoir.
+
+**Royal precinct.** The Court of the Keys（双钥宫） is the palace at Crownbridge. Its emblems are the keys of the sluices and the grain store.
 
 **Settlements.** Linden（椴树镇） is the partly submerged first settlement. The Kingdom of the Two Valleys（双谷王国） grew out of the reservoir compact. Its inhabited settlements in circuit order are Bellhaven（钟湾镇）, Barleyford（麦渡村）, Cedarholt（杉林村）, Highfold（高牧村）, Crownbridge（冠桥王城）, Seven Wells（七泉修院）, Stonequay（石埠镇） and Reedwick（苇汀村）. Water rises from the first to the fifth through buried pumps and flows back on the surface through both valleys. The roadside shelters are Tern Reach（燕鸥湾）, Two Stones（双石亭）, The Barley Mile（麦里亭）, Red Moss（红苔亭）, Ram’s Saddle（羊鞍岭）, The West Approach（西引道）, Water’s End（水尽亭）, Last Light（暮光亭）, The Weir（堰口亭）, The Deep Steps（深阶亭） and The Reed Watch（望苇亭）.
 

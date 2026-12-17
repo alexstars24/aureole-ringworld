@@ -50,19 +50,16 @@ function grain(q:Surface,[a,b]:readonly [number,number],x:number,y:number,bend:a
 }
 const across=[.943,.333] as const;
 
-// Sorting changes the colour of the sand slightly. A sun-facing and
-// sun-averted slope have the same material, including at the brink.
-export function duneGrain(q:Surface,lee:any){
-  const sweep=grain(q,across,.0019,.0061,vec2(q.n1.mul(.08),q.h.mul(.002)),.32);
-  const fan=grain(q,across,.0091,.029,vec2(sweep.g.mul(.13),sweep.a.mul(.08)),.12);
-  const sorted=smoothstep(-.47,.59,sweep.r.mul(.81).add(fan.b.mul(.39)).add(sweep.g.mul(.43)));
-  const sand=mix(vec3(.437,.228,.101),vec3(.483,.279,.143),sorted);
-  // A little of the small surface language survives outside the range
-  // of individual grains. Veils bend around the lee rather than striping
-  // the entire slope in one direction.
-  const veil=grain(q,across,.052,.117,vec2(fan.g.mul(.22),fan.a.mul(.23)),.03);
-  const wisp=veil.b.mul(.041).add(veil.g.mul(.024)).mul(smoothstep(1.65,.15,q.pixel));
-  return mix(vec3(.399,.225,.117),sand,lee).mul(fan.r.mul(.041).add(sweep.a.mul(.022)).add(wisp).add(1));
+// A light drift thins along the direction of transport. A smooth slip
+// face and a brushed windward face are still made of the same sand.
+// Reserve the darkest grains for individual fragments at the foot.
+export function duneGrain(q:Surface,lee:any,slip:any){
+  // Sorting varies over the dune as a whole. The finer filaments and
+  // the direction of their relief share the same plate in groundCover.
+  const light=grain(q,across,.00147,.00351,vec2(q.n1.mul(.053),q.h.mul(.0024)),.37);
+  const tips=smoothstep(-.31,.87,light.b.add(q.n1.mul(.24))).mul(slip.mul(-.63).add(1));
+  const face=mix(vec3(.477,.244,.096),vec3(.512,.277,.121),tips);
+  return mix(vec3(.394,.21,.108),face,lee);
 }
 
 export function glacierGrain(q:Surface,slope:any,catchment:any){
@@ -92,13 +89,35 @@ export function glacierGrain(q:Surface,slope:any,catchment:any){
   return mix(cold,vec3(.117,.152,.158).mul(fracture.g.mul(.46).add(1)),moraine.mul(.85));
 }
 
-export function windGrass(q:Surface,wet:any){
-  const flow=vec2(q.n1.mul(.086),q.n2.mul(.073).add(q.n1.mul(.17)));
-  const ley=grain(q,[.85,-.527],.0032,.0112,flow,.59);
-  const tufts=grain(q,across,.021,.043,vec2(ley.g.mul(.14),ley.a.mul(.19)),.36);
-  const heads=smoothstep(-.41,.43,ley.a.mul(.64).add(ley.g.mul(.34)).add(tufts.b.mul(.54)).sub(wet.mul(.29)));
-  const dye=mix(vec3(.789,.911,.945),vec3(1.21,1.072,.843),heads);
-  return dye.mul(ley.r.mul(.154).add(tufts.r.mul(.157)).add(1));
+// The eye above the field sees the same leaf as the eye in it. Vary its
+// value along the slope and at the water's edge. Reserve straw for soil
+// that is actually drying out, and keep it distinct from harvested grain.
+export function meadowColour(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,water:any,h:any,gz:any,slope:any){
+  const edge=smoothstep(136,9,water);
+  const exposed=gz.mul(-2.5).clamp(-1,1).mul(smoothstep(.025,.28,slope));
+  const drain=lie.ridge.mul(.38).sub(lie.hollow.mul(.41)).add(exposed.mul(.24));
+  const moisture=wet.mul(.32).add(edge.mul(.43)).sub(drain);
+  const thin=smoothstep(.22,.8,arid.add(slope.mul(.23)).sub(moisture.mul(.34)));
+  const upland=smoothstep(161,358,h).mul(cold.mul(2.8).min(1));
+  const bank=mix(vec3(.091,.165,.046),vec3(.043,.111,.046),smoothstep(-.16,.85,moisture));
+  const lea=mix(bank,vec3(.129,.188,.064),thin);
+  const fell=mix(lea,vec3(.103,.144,.08),upland.mul(.69));
+  return mix(fell,vec3(.218,.163,.078),smoothstep(.43,.78,arid.sub(moisture.mul(.15))));
+}
+
+// Lines of seed heads follow a prevailing wind. Broad changes in leaf
+// colour belong to the soil above, not to the phase of a texture.
+export function windGrass(q:Surface,gust:any){
+  const flow=vec2(q.n1.mul(.046),q.n2.mul(.016).add(q.n1.mul(.089)));
+  const lay=grain(q,across,.00143,.0092,flow,.59);
+  const tufts=grain(q,[.88,.475],.013,.069,vec2(lay.g.mul(.085),lay.a.mul(.15)),.36);
+  const tips=lay.g.mul(.64).add(tufts.b.mul(.73));
+  // Longer leaves turn their paler undersides to the wind. Break up
+  // each front at the stand scale; leave a short sward almost still.
+  const ears=smoothstep(.04,.9,tips);
+  const turn=gust.sub(.5).mul(ears.mul(.17).add(.033)).mul(smoothstep(1.63,.46,q.pixel));
+  return lay.r.mul(.102).add(tufts.r.mul(.134))
+    .add(smoothstep(.31,.92,tips).mul(.162)).add(turn).add(.978);
 }
 
 // Several harvester passes between headlands remain visible after

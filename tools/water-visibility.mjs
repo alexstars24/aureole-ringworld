@@ -11,7 +11,7 @@ try {
   const p=await chrome.newPage(), url=pathToFileURL(path.resolve(process.argv[2] || 'Ringworld.html'));
   url.searchParams.set('manual',''); await p.goto(url.href); await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});
   let total=0,distant=0;
-  for(const name of ['waterline','drowned-well','river-arches','long-lakes','arch-from-harbour-dawn','far-side-overhead-noon']) {
+  for(const name of ['waterline','sluice-eye','sluice-dusk','drowned-well','river-arches','long-lakes','arch-from-harbour-dawn','far-side-overhead-noon']) {
     const view=VANTAGES.find(v=>v.name===name);
     await p.evaluate(`(async()=>{${view.code}; await d.renderShot(1);})()`);
     const r=await p.evaluate(R=>{
@@ -26,7 +26,12 @@ try {
       if(!terrain||!terrain.instanceCount||!water)throw new Error('Missing full terrain or water pass');
       const present=new Set(), keys=g=>g.attributes.tile;
       const key=(a,i)=>[a.getX(i),a.getY(i),a.getZ(i)].join('/');
-      for(let i=0;i<water.instanceCount;i++) present.add(key(keys(water),i));
+      const channels=new Set();
+      for(let i=0;i<water.instanceCount;i++){
+        const t=keys(water);
+        if(t.getW(i)<0)channels.add(t.getY(i));
+        else present.add(key(t,i));
+      }
       let visible=0,far=0,missing=0; const {world,sampleField}=__dbgWorld,{camera}=__dbgRS,vec=camera.position.clone(), a=keys(terrain);
       for(let i=0;i<terrain.instanceCount;i++){
         const retained=present.has(key(a,i));
@@ -38,8 +43,9 @@ try {
           visible++; if(dist>6000)far++; if(!retained)missing++;
         }
       }
-      return {visible,far,missing};
+      return {visible,far,missing,channels:channels.size};
     },R);
+    if(name.startsWith('sluice'))assert.equal(r.channels,7);
     console.log(name,r); assert.equal(r.missing,0); total+=r.visible; distant+=r.far;
   }
   assert(total>100 && distant>0,'Expected wet samples both near the camera and across the ring');

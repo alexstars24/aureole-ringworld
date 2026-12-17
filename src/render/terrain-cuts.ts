@@ -40,7 +40,7 @@ export function terrainCuts(world:Pick<WorldData,'height'|'water'>){
     const h=world.height[i],w=world.water[i];
     low[b]=Math.min(low[b],h);high[b]=Math.max(high[b],h);
     bottom[b]=Math.min(bottom[b],w);top[b]=Math.max(top[b],w);
-    wet[b]|=w>h-1.5?1:2;
+    wet[b]|=w>h?1:2;
   }
   function patch(s:number,z:number,size:number):Patch{
     let lo=Infinity,hi=-Infinity,bed=Infinity,peak=-Infinity,relief=0,cover=0;
@@ -61,7 +61,7 @@ export function terrainCuts(world:Pick<WorldData,'height'|'water'>){
       for(let y=Math.max(0,Math.floor((z+HW)/DX-.5));y<=Math.min(NZ-1,Math.ceil((z+HW+size)/DX-.5));y++){
         for(let x=Math.floor(s/DX-.5);x<=Math.ceil((s+size)/DX-.5);x++){
           const i=y*NX+(x+NX)%NX,w=world.water[i];
-          cover|=w>world.height[i]-1.5?1:2;
+          cover|=w>world.height[i]?1:2;
           bed=Math.min(bed,w);peak=Math.max(peak,w);
         }
       }
@@ -142,7 +142,7 @@ export function terrainCuts(world:Pick<WorldData,'height'|'water'>){
 
 // Identical topology in the eye, the two shadow populations and the
 // water. One interleaved upload per pass. No hidden vertical skirts.
-export function tileBatch(){
+export function tileBatch(extra=0){
   const v=GRID+1,g=new T.InstancedBufferGeometry();
   const pos:number[]=[],index:number[]=[];
   for(let y=0;y<=GRID;y++)for(let x=0;x<=GRID;x++){
@@ -152,7 +152,7 @@ export function tileBatch(){
       index.push(a,a+v,a+1,a+1,a+v,a+v+1);
     }
   }
-  const stream=new T.InstancedInterleavedBuffer(new Float32Array(8*MAX_TILES),8).setUsage(T.DynamicDrawUsage);
+  const stream=new T.InstancedInterleavedBuffer(new Float32Array(8*(MAX_TILES+extra)),8).setUsage(T.DynamicDrawUsage);
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   g.setAttribute('tile',new T.InterleavedBufferAttribute(stream,4,0));
   g.setAttribute('folds',new T.InterleavedBufferAttribute(stream,4,4));
@@ -163,11 +163,16 @@ export function tileBatch(){
     a[i]=q.s;a[i+1]=q.z;a[i+2]=q.size;a[i+3]=q.morph;
     a[i+4]=q.west;a[i+5]=q.east;a[i+6]=q.south;a[i+7]=q.north;
   }
+  // A fixed rectangular water course above a second surface. Negative
+  // morph stores its width and the four edge weights become the section.
+  function channel(s:number,z:number,run:number,width:number,start:number,crest:number,end:number,bed:number){
+    stream.array.set([s,z,run,-width,start,crest,end,bed],8*count++);
+  }
   function submit(){
     g.instanceCount=count;
     stream.clearUpdateRanges();
     if(count){stream.addUpdateRange(0,count*8);stream.needsUpdate=true;}
     count=0;
   }
-  return {geometry:g,add,submit};
+  return {geometry:g,add,channel,submit};
 }

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import sharp from 'sharp';
-import { windDeposit, windSurvey } from '../src/ring/dunes.ts';
+import { acoustics } from '../src/audio/landscape.ts';
+import { windDeposit, windSurvey, duneSection, sandstone } from '../src/ring/dunes.ts';
 
 const n = 512;
 async function plate(name:string) {
@@ -34,6 +35,21 @@ describe('Ground seen across the ring',()=>{
         dot+=x*y;aa+=x*x;bb+=y*y;
       }
       expect(Math.abs(dot/Math.sqrt(aa*bb))).toBeLessThan(.25);
+    }
+  });
+
+  it('covers buried ribs on both banks, including the sound underfoot',()=>{
+    for(const [s,z,rock] of [[15104,964,false],[15072,988,true],[14500,-408,false],[14432,-380,true]] as const){
+      // All four points have substantial sandstone below the surface.
+      expect(sandstone(s,z)).toBeGreaterThan(10);
+      const bed=duneSection(s,z,z<0?'road':'high');
+      expect(bed.exposed>0).toBe(rock);
+      const {mobile,bare}=windDeposit(s,z);
+      expect(mobile).toBe(rock?0:1);
+      expect(bare).toBe(rock?1:0);
+      const heard=acoustics({s,z,h:bed.height+(z<0?12:280),mode:'ground',groundS:0,groundZ:0},4);
+      expect(heard.surface).toBe(rock?'grit':'sand');
+      expect(heard.drift).toBe(mobile);
     }
   });
 

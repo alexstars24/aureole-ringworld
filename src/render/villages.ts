@@ -166,7 +166,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
   // stilts and the deck they carry
   if (h.stilts > 0) {
     const px = h.round ? h.w / 2 * 0.7 : h.w / 2 - 0.3, pz = h.round ? h.w / 2 * 0.7 : h.d / 2 - 0.3;
-    for (const [x, z] of [[-px, -pz], [px, -pz], [px, pz], [-px, pz], [0, -pz], [0, pz]]) B.box(x - 0.13, x + 0.13, h.ground - 1.5, fl, z - 0.13, z + 0.13, wood, WOOD);
+    for (const [x, z] of [[-px, -pz], [px, -pz], [px, pz], [-px, pz], [0, -pz], [0, pz]]) B.box(x - 0.13, x + 0.13, h.ground - 1.5, fl-.047, z - 0.13, z + 0.13, wood, WOOD);
   }
   const simple=h.room!.fit;
   if(simple){
@@ -190,7 +190,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     const z = d/2, x = w/2, linen = [0.58,0.54,0.39];
     B.room=h;
     publicShell(B,h,wallC,st.wallPat,base);
-    B.box(-x,x,fl-0.35,fl,-z,z,[.29,.212,.146],JOINERY);
+    B.box(-x,x,fl-0.35,fl,-z,z-.022,[.29,.212,.146],JOINERY);
     B.box(-DOOR,DOOR,fl+LINTEL,top,z-0.17,z,wood,JOINERY);
     B.quad([[-DOOR,fl+LINTEL,z-.17],[DOOR,fl+LINTEL,z-.17],[DOOR,fl+LINTEL,z],[-DOOR,fl+LINTEL,z]],
       [[0,0],[2*DOOR,0],[2*DOOR,.17],[0,.17]],[0,-1,0],wood,JOINERY);
@@ -290,8 +290,10 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
       }
     };
     gable(fl+2.94,2.19,1.46,paint);
+    h.room.trim.push([-2.19,2.19,2.815,3.16,zz,zz+1.46]);
     for(const k of [-1,1]){
       const u=k*1.68;
+      h.room.trim.push([u-.16,u+.16,0,3.13,zz+1.05,zz+1.36]);
       B.box(u-.137,u+.137,base,fl+3.13,zz+1.07,zz+1.345,oak,JOINERY);
       for(const a of [.04,.49,2.32,2.78])B.box(u-.198,u+.198,fl+a,fl+a+.155,zz+1.015,zz+1.412,a>2?lime:stone,a>2?WOOD:STONE);
       const x=k*3.23;
@@ -342,6 +344,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     B.room=undefined;B.at(h.s,h.z,h.heading);
     for(const sign of [-1,1])doorLamp(sign*1.843,d/2,true);
     B.box(-DOOR,DOOR,Math.min(base,fl-.4),fl-.1,d/2,d/2+.85,stone,STONE);
+    B.box(-DOOR-.018,DOOR+.018,fl-.14,fl+.009,d/2-.13,d/2+.046,wood,JOINERY,true);
   }
   if (st.roofKind === 'flat') {
     // flat roof with a low parapet, a cloth awning over the door

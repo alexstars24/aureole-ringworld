@@ -5,6 +5,7 @@ import {parseWorld,sampleField} from '../src/ring/field.ts';
 import {CIRC,NX,NZ} from '../src/ring/const.ts';
 import {vault,gallery,stream,hollow,returnPool,balcony,crossings,garden,vents,discharge,ice,keels,orchard,flowLine,tarns,divideLine,snowPass} from '../src/ring/formations.ts';
 import {caveCap,upperPassage,footbridge,seedBed} from '../src/ring/strata.ts';
+import {channelAt,dividers,races,raceFloor,inlet,brink} from '../src/ring/spillway.ts';
 import {Masonry} from '../src/ring/masonry.ts';
 import {airAt} from '../src/ring/wind.ts';
 import {createPlayer,idleInput} from '../src/game/player.ts';
@@ -19,18 +20,32 @@ const h=(s:number,z:number)=>sampleField(world.height,s,z);
 const d=(s:number,z:number)=>sampleField(world.water,s,z)-h(s,z);
 
 it('keeps ponds, stream, orchard, reservoir and rim against a bank at their own level',()=>{
-  // The cut behind the seven pouring curtains is dry on purpose.
-  let drop=0;
+  let drop=0,climb=0,sag=0,edges=0;
   for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){
     const k=j*NX+i;
-    if(!world.wet[k]||i*4+2===16350&&Math.abs(j*4-1198)<64)continue;
+    if(!world.wet[k])continue;
     for(const q of [j*NX+(i+1)%NX,j*NX+(i+NX-1)%NX,k+NX,k-NX]){
-      if(q>=0&&q<world.height.length&&!world.wet[q])drop=Math.max(drop,world.water[k]-world.height[q]);
+      if(q<0||q>=world.height.length||world.wet[q])continue;
+      drop=Math.max(drop,world.water[k]-world.height[q]);
+      // Solve for the shoreline on each bilinearly interpolated edge.
+      // Testing only wet samples misses a wall of rising water at a dam.
+      const depth=world.water[k]-world.height[k],bank=world.height[q]-world.water[q];
+      if(bank<=0)throw Error('Flooded dry sample at '+q);
+      const rise=(world.water[q]-world.water[k])*depth/(depth+bank);
+      climb=Math.max(climb,rise);sag=Math.max(sag,-rise);edges++;
     }
   }
   // An unfed 13 m water face beside Needlewater and a 4 m cliff by
   // the glass both escaped tests on selected lakes alone.
+  expect(edges).toBeGreaterThan(45000);
   expect(drop).toBeLessThan(.61);
+  expect(Math.max(climb,sag)).toBeLessThan(.61);
+  // The head and tail cannot share a level through the masonry.
+  for(const z of [-14,2,14]){
+    expect(sampleField(world.water,12990.32,z)).toBeCloseTo(152,1);
+    expect(sampleField(world.water,13017.15,z)).toBeCloseTo(255,1);
+  }
+  for(const z of [-62,2,62])expect(sampleField(world.water,16353,z)).toBeCloseTo(200,1);
   for(const v of vents){
     expect(d(v.s,v.z)).toBeGreaterThan(4);
     expect(h(v.s,v.z)+d(v.s,v.z)).toBeCloseTo(v.h,1);
@@ -207,4 +222,21 @@ it('joins both ends of the moraine to the old pass and the ice shoulder on foot'
   expect(Math.abs(ice.z+flowLine(-224)+71-snowPass(ice.s-224))).toBeLessThan(1);
   expect(d(tarns.s-110,tarns.z)).toBeGreaterThan(9);
   expect(d(tarns.s+133,tarns.z)).toBeGreaterThan(9);
+});
+
+it('keeps seven shallow races between their piers and out of the dry gallery underneath',()=>{
+  expect(races.length).toBe(7);
+  for(const [i,[z,width]] of races.entries()){
+    const [left,w]=dividers[i],[right,d]=dividers[i+1];
+    expect(z-width/2).toBeCloseTo(left+w/2);
+    expect(z+width/2).toBeCloseTo(right-d/2);
+    for(const s of [inlet,inlet+2,brink]){
+      const surface=channelAt(s,z,raceFloor)!;
+      expect(surface-raceFloor).toBeGreaterThan(.33);
+      expect(surface-raceFloor).toBeLessThan(.6);
+      expect(channelAt(s,left,201)).toBeUndefined();
+      expect(channelAt(s,z,151.6)).toBeUndefined();
+    }
+    expect(channelAt(brink+.01,z,200)).toBeUndefined();
+  }
 });

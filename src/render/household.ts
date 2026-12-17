@@ -1,5 +1,5 @@
 import { shade } from './street-fronts.ts';
-import { CEILING, LINTEL, streetLight, craftAt, household, stairPlan, isPublicRoom, isStore, runnerHalfWidth } from '../ring/rooms.ts';
+import { CEILING, streetLight, craftAt, household, stairPlan, isPublicRoom, isStore, runnerHalfWidth } from '../ring/rooms.ts';
 import type { House } from '../ring/villages.ts';
 import type { Masonry } from '../ring/masonry.ts';
 import { hanging,threads,RUNNER } from './weavings.ts';
@@ -145,8 +145,11 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
   }
   B.room=undefined;
   for(const [l,r,lo,hi,back,end] of fit.steps)B.box(l,r,f+lo,f+hi,back,end,stone,STONE);
-  for(const k of [-1,1])block(doorX+k*(door+.01),0,front,.14,LINTEL,.36);
-  block(doorX,LINTEL-.05,front,door*2+.4,.18,.48,ash);
+  // A single sill bridges the stone and the sawn ends of the floor.
+  // Recess the post feet into it; do not lay end grain flush on a floor.
+  block(doorX,-.101,front-.036,door*2+.19,.113,.255,ash);
+  for(const [l,r,y,top,u,v] of plan.trim)
+    B.box(l,r,f+y-(y===0?.018:0),f+top,u,v,y===0?oak:ash,JOINERY,true);
   // A raised lintel, strapped plank door swung against the front wall.
   if(!q.round&&a>door+1.08&&trade!=='bridge'&&trade!=='council'){
     const x=doorX+door+.56;
@@ -182,7 +185,7 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
         // Alternating courses and a cut keystone above the square reveal.
         for(const j of [-1,1])for(let i=0;i<7;i++)block(j*(door+.14),.012+i*.373,front+.074,
           .187+.036*(i%2),.36,.226,i%2?stone:wall,WALL+8);
-        block(0,2.55,front+.234,.346,.349,.093,stone,STONE);
+        block(0,2.55,front+.271,.346,.349,.12,stone,STONE);
       }else if(area===0||area===5){
         // Salt-laden spray: a painted skirt and a fan of overlapping weatherboards.
         for(let j=0;j<4;j++)block(-a*.5-door*.5,.022+j*.154,front+.077,a-door,.158,.109+j*.012,dye);
@@ -203,12 +206,12 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
     if(light){
       const {x,w,low,high,bar}=light;
       for(const j of [-1,1]){
-        block(x+j*w*.5,low,front-.057,.078,high-low,.29,oak);
+        block(x+j*w*.5,low-.012,front-.057,.078,high-low+.016,.29,oak);
         block(x+j*(w*.5+.026),high-.16,front+.065,.135,.17,.17,ash);
       }
       block(x,low,front-.083,.064,high-low,.155,oak);
       block(x,bar-.033,front-.082,w,.066,.151,oak);
-      block(x,high,front-.027,w+.293,.14,.371,oak);
+      block(x,high-.011,front-.027,w+.293,.14,.371,oak);
       block(x,high+.132,front+.117,w+.384,.056,.217,dye);
       block(x,low-.125,front-.017,w+.245,.122,.558,stone,STONE);
       if(seed<.57)sill(B,x,f+low,front+.11,w,Math.floor(seed*8061));

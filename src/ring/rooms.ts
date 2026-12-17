@@ -5,6 +5,9 @@ import { CIRC } from './const.ts';
 export const DOOR = 1.12, LINTEL = 2.65, CEILING = 3.35;
 export type Box = [number, number, number, number, number, number]; // x0,x1,y0,y1,z0,z1
 export interface Room {
+  // Projecting trim above and beside the opening can catch a following
+  // camera even when the person fits underneath it.
+  trim:Box[];
   fit?:{trade:string;door:number;doorX:number;front:number;steps:Box[];windows:number[];runner:number;style?:Style;stove?:Box};
   stairs?:{rise:number;levels:number;edge:number;run:number};
   partition?:boolean;plan?:number;domestic?:boolean;
@@ -12,7 +15,7 @@ export interface Room {
 }
 export function makeRoom(w: number, d: number, name: string, pitch = 0, hip = false): Room {
   const x = w/2, z = d/2, t = 0.16;
-  return { name, pitch, hip, walls: [[-x,-x+t,0,CEILING,-z,z],[x-t,x,0,CEILING,-z,z],[-x,x,0,CEILING,-z,-z+t],
+  return { name, pitch, hip, trim:[], walls: [[-x,-x+t,0,CEILING,-z,z],[x-t,x,0,CEILING,-z,z],[-x,x,0,CEILING,-z,-z+t],
     [-x,-DOOR,0,CEILING,z-t,z],[DOOR,x,0,CEILING,z-t,z],[-DOOR,DOOR,LINTEL,CEILING,z-t,z]],
     furniture: [[-x+0.25,-x+0.79,0,0.49,-z+0.6,z-0.6],[-1.24,1.24,0,0.92,-z+0.26,-z+1.14],
       [x-0.91,x-0.25,0,0.8,-z+0.48,-z+1.72]] };
@@ -75,6 +78,11 @@ export function household(q:House,trade:string,approach:number,style?:Style,door
   const height=CEILING;
   plan.walls=round?[]:[[-a,-a+.16,0,height,-b,b],[a-.16,a,0,height,-b,b],[-a,a,0,height,-b,-b+.16],
     [-a,doorX-door,0,height,b-.16,b],[doorX+door,a,0,height,b-.16,b]];
+  for(const k of [-1,1]){
+    const x=doorX+k*(door+.01);
+    plan.trim.push([x-.07,x+.07,0,LINTEL,front-.18,front+.18]);
+  }
+  plan.trim.push([doorX-door-.2,doorX+door+.2,LINTEL-.05,LINTEL+.13,front-.24,front+.24]);
   plan.walls.push([doorX-door,doorX+door,LINTEL,height,front-.16,front]);
   const side=q.seed<.5?1:-1;
   const set=(x:number,z:number,w:number,d:number,h:number):Box=>[side*x-w/2,side*x+w/2,0,h,z-d/2,z+d/2];

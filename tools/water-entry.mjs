@@ -34,12 +34,21 @@ try{
     assert(Math.abs(await p.evaluate(()=>__dbg.player().st.h)-(surface-1.25))<.04);
     await key.up('c');await key.down('c');await key.down('w');
     await p.waitForFunction(h=>__dbg.player().st.submerged>2&&__dbg.cam.h<h-.6,surface,{timeout:12000});
-    await key.up('c');await key.up('w');await key.press('v');
+    // Verify the rig rather than inferring a swimming pose from depth.
+    const pitch=()=>p.evaluate(()=>__dbg.hero().root.rotation.x);
+    const diving=await pitch();
+    await key.up('c');
+    await p.waitForFunction(()=>Math.abs(__dbg.player().st.vh)<.07);
+    const level=await pitch();
+    assert(diving>1.95&&level>1.42&&level<1.74,JSON.stringify({diving,level}));
+    if(out)await p.screenshot({path:out+'/'+view+'-stroke.png'});
+    await key.up('w');await key.press('v');
     await wait(()=>Math.abs(__dbg.player().st.vh)<.03);
     const depth=await p.evaluate(()=>__dbg.player().st.submerged);
     await p.waitForTimeout(250);
     assert(Math.abs(await p.evaluate(()=>__dbg.player().st.submerged)-depth)<.02&&depth>2);
     if(out)await p.screenshot({path:out+'/'+view+'-dive.png'});
+    await p.waitForFunction(()=>__dbg.hero().root.rotation.x<.36);
     await key.down('Space');
     await wait(()=>__dbg.player().st.mode==='swim'&&__dbg.player().st.submerged===0);
     await key.up('Space');

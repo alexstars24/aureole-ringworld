@@ -1,6 +1,7 @@
 // Maren • block-print traveller, articulated rig and folding ash wing.
 import * as T from 'three/webgpu';
 import { attribute, uniform, dot, float, normalWorld, positionWorld, normalize, vec3 } from 'three/tsl';
+import { stroke, swimPitch } from './swimming.ts';
 import { firstPerson } from './first-person.ts';
 import { blockTraveller } from './block-traveller.ts';
 import { threads } from './surfaces.ts';
@@ -31,7 +32,7 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
  finish();
  const collar=spine.children.filter(o=>o instanceof T.Mesh);
  const pitch=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(),fwd=new T.Vector3(),pt=new T.Vector3();
- let phase=0,fast=0,gait=0,lean=0,opened=0,wet=0,bank=0,breath=0,turn=0,priorYaw=NaN,runPitch=0;
+ let phase=0,fast=0,gait=0,lean=0,opened=0,wet=0,drive=0,bank=0,breath=0,turn=0,priorYaw=NaN,runPitch=0;
  const hands=firstPerson(scene,limbs);
  let rowing:number|undefined,sitting=false;
  const down=new T.Vector3(0,-1,0),delta=new T.Vector3(),target=new T.Vector3(),hinge=new T.Vector3(),pole=new T.Vector3();
@@ -64,7 +65,7 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    head.visible=bag.visible=scarf.visible=!present;
    for(const c of collar)c.visible=!present;
    if(present)group.visible=true;
-   hands.update(camera,visible&&!present,dt,st,phase,now,motion,reachHand,wave);
+   hands.update(camera,visible&&!present,dt,st,phase,now,motion,reachHand,wave,drive);
  },update(dt:number,st:Body,time:number,day=1,seated=false,oars?:number){
    if(rowing!==undefined&&oars===undefined)for(const {arm,elbow} of limbs){
      arm.scale.setScalar(1);arm.rotation.set(-.68,0,0);elbow.rotation.set(-.42,0,0);
@@ -75,13 +76,16 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    progress=ground?Math.min(1,progress+dt/(wave?.94:.46)):1;
    reachHand=sin(PI*progress)**2;
    const speed=st.speed,flight=mode==='flight',wind=flight?clamp(speed/22,0,1):0;
+   const pace=swim?Math.hypot(speed,st.vh):0;
+   drive=lerp(drive,clamp(pace/1.24,0,1),7);
    if(flight)opened=0;
    if(climb)phase=st.climbPhase*2*PI;
-   else if(ground||swim)phase+=dt*2*PI*(swim?.53+speed*.26:speed/(1.23+Math.min(5,speed)*.335));
+   else if(ground||swim)phase+=dt*2*PI*(swim?.45+pace*.181:speed/(1.23+Math.min(5,speed)*.335));
    gait=lerp(gait,ground?Math.min(1,speed/1.2):0,18);fast=lerp(fast,ground?clamp((speed-1.9)*.42,0,1):0,9);
    opened=lerp(opened,float?1:0,10);wet=lerp(wet,swim?1:0,9);
    const pull=mode==='mantle'?sin(PI*st.pull):0;
-   lean=lerp(lean,pull?.48*pull:swim?clamp(speed*.69,.08,1.23):float?.59+clamp(-st.vh*.03,-.2,.4):climb?.17:flight?.14*wind:gait*.138*fast,9);
+   const beat=stroke(phase,drive),deep=swim?clamp(st.submerged/1.06,0,1):0;
+   lean=lerp(lean,pull?.48*pull:swim?swimPitch(speed,st.vh,st.submerged,drive,beat.pull):float?.59+clamp(-st.vh*.03,-.2,.4):climb?.17:flight?.14*wind:gait*.138*fast,9);
    const rotation=Number.isFinite(priorYaw)?st.yaw-priorYaw:0;priorYaw=st.yaw;
    const turning=clamp(Math.atan2(sin(rotation),cos(rotation))/Math.max(.001,dt),-5,5);
    turn=lerp(turn,ground&&speed>.35?turning*.2:0,13);
@@ -98,19 +102,22 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    const lateral=clamp(st.groundS*sin(yaw)-st.groundZ*cos(yaw),-.67,.67);
    const bob=-gait*(.032+.013*fast+(.029+.032*fast)*cos(phase*2))
      -(ground?Math.abs(lateral)*.08+Math.abs(incline)*.12*gait+(.083+.22*st.stagger)*Math.exp(-st.landed*15):0);
-   root.position.y=.863+bob+wet*(-.119+.6*(1-cos(lean))+.024*breath)+opened*.03;
+   // Keep the chin above the water while treading or drawing breath.
+   // Below the surface rotate around the chest, not around the feet.
+   const hips=1.321-(.54-.31*deep)*cos(lean)+.014*breath+.036*beat.pull*drive;
+   root.position.y=.863+bob+wet*(hips-.863)+opened*.03;
    const riding=mode==='ride';
    if(seated){root.position.y=.105;lean=riding?.059+.095*clamp(speed/12,0,1):oars===undefined?.032:.08+.123*sin(oars);}
    root.rotation.set(lean,0,bank,'ZXY');
    for(const l of limbs)l.thigh.position.y=0;
    spine.position.y=.006+.004*breath;
-   spine.rotation.y=.174*gait*cos(phase-.16)-turn*.131+wet*.19*sin(phase);
+   spine.rotation.y=.174*gait*cos(phase-.16)-turn*.131+wet*.053*(1-drive)*sin(phase);
    spine.rotation.x=runPitch*.21*gait+(ground?.097*Math.exp(-st.landed*9):0);
-   spine.rotation.z=.043*gait*sin(phase)+turn*(.056+.085*fast)+wet*.093*sin(phase);
+   spine.rotation.z=.043*gait*sin(phase)+turn*(.056+.085*fast)+wet*.04*sin(phase);
    bag.rotation.x=-.08+.091*gait*sin(phase*2-.46)+.167*opened;
    bag.rotation.z=-.17-.042*gait*sin(phase-.21)-turn*.052;
    const look=ground?(1-gait)*Math.sin(time*.87)*Math.max(0,Math.cos(time*.63)):0;
-   head.rotation.set(-lean*(.73+.28*wet)-spine.rotation.x*.54+.023*breath-(climb?.18:0),
+   head.rotation.set(-lean*.73*(1-wet)-wet*Math.min(lean*.9,.99-.65*deep)-spine.rotation.x*.54+.023*breath-(climb?.18:0),
      .037*sin(time*1.36)-spine.rotation.y*.61-.21*turn+.128*look,-bank*.32-.072*turn-.033*look);
    const breeze=.047*sin(time*3.9)+.036*sin(time*6.1+.3);
    tail.rotation.set(.12+(.1*sin(phase-.54)+.17*fast)*gait+opened*.64+wet*.56+wind*.35,0,.085*sin(time*2.6)+gait*.17*sin(phase-.36)-turn*.28);
@@ -128,9 +135,12 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
        upper=-.09-pull*(k>0?1.65:.66);bend=.16+pull*(k>0?1.58:1.09);
      }
      if(swim){
-       const stroke=clamp(speed*.85,0,1);
-       upper=.28+.28*c;bend=.53-.35*sin(q);
-       reach=-.39-.22*c-stroke*(1.03+1.12*c);fold=-.59+.25*sin(q);out=.82+.37*sin(q);
+       const tread=1-drive;
+       upper=tread*(-.34-.23*c)-drive*(.094+.67*beat.kick);
+       bend=tread*(.72+.31*sin(q))+drive*(.14+1.24*beat.kick);
+       reach=tread*(-.7-.16*c)-drive*(2.83-1.95*beat.pull);
+       fold=tread*(-.63-.18*sin(q))-drive*(.11+1.32*beat.pull);
+       out=.087+.97*beat.sweep;
      }
      if(flight){
        upper=-.11+.095*k+.12*wind+.028*sin(time*2.2+k);bend=.32-.12*k+.23*wind;
@@ -153,13 +163,13 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
      }
      thigh.rotation.order='YXZ';
      thigh.position.x=k*(riding?.165:.092);
-     thigh.rotation.z=riding?k*.92:0;
-     knee.rotation.z=riding?-k*.88:0;
+     thigh.rotation.z=riding?k*.92:k*wet*(.12+.36*beat.kick);
+     knee.rotation.z=riding?-k*.88:-k*wet*.19*beat.kick;
      hand.rotation.x=lerp(hand.rotation.x,climb?.43:float?.34:swim?-.16:.08+.06*k,13);
      hand.rotation.z=lerp(hand.rotation.z,k*(float?-.35:swim?.17:-.058),12);
      upper=lerp(thigh.rotation.x,upper*(1-opened)+.23*opened,22);
      thigh.rotation.x=upper;knee.rotation.x=lerp(knee.rotation.x,bend*(1-opened)+.47*opened,24);
-     foot.rotation.x=lerp(foot.rotation.x,riding?-.32:ground?-upper-knee.rotation.x+lift*.26:.36,24);
+     foot.rotation.x=lerp(foot.rotation.x,riding?-.32:swim?.41+drive*(.42-.61*beat.kick):ground?-upper-knee.rotation.x+lift*.26:.36,24);
      if(ground&&!seated&&opened<.12&&wet<.15){
        const t=((q/(2*PI)%1)+1)%1, stride=1.23+Math.min(5,speed)*.335;
        const hold=.46-.23*fast, u=clamp((t-hold)/(1-hold),0,1);
@@ -184,7 +194,7 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
        fold+=((wave?-1.18+.19*sin(progress*19):-.34)-fold)*reachHand;
        out+=((wave?.43:.16)-out)*reachHand;
      }
-     arm.rotation.order='ZXY';arm.rotation.x=lerp(arm.rotation.x,reach*(1-opened)-.34*opened,20);
+     arm.rotation.order=swim?'XYZ':'ZXY';arm.rotation.x=lerp(arm.rotation.x,reach*(1-opened)-.34*opened,20);
      arm.rotation.z=lerp(arm.rotation.z,k*(out*(1-opened)+1.48*opened),20);elbow.rotation.x=lerp(elbow.rotation.x,fold*(1-opened)-.29*opened,19);
    }
    sail.update(st,opened,lean,time);

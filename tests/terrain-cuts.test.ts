@@ -104,7 +104,7 @@ it('joins the flower heads and blade tips without a crossing card, under the old
   const fine=stalk(true),far=stalk(false);
   const tris=(near*fine.index!.count+(cells.length/2-near)*far.index!.count)/3;
   expect(tris).toBeLessThan(62000);
-  for(const g of [fine,far,tuftGeometry(14,2,.014),tuftGeometry(3,1,.079)]){
+  for(const g of [fine,far,tuftGeometry(11,2,.014),tuftGeometry(4,2,.032),tuftGeometry(3,1,.067)]){
     const a=g.getAttribute('position'),index=g.index!.array,ids=new Set(index);
     expect(ids.size).toBe(a.count);
     expect(Math.max(...ids)).toBe(a.count-1);

@@ -22,6 +22,8 @@ Read the shared instructions in `~/Desktop/Info/AI/` first. Work on `codex/ringw
 
 **Review priorities.** Identify the landforms, settlements and livelihoods. The owner rejected rooftop signalling as disproportionate to local distances. Give character control, architecture, believable people, sound and smooth performance priority over the main plot. Present the audiovisual direction before that plot.
 
+**Continuity in motion.** A traversable doorway or stair can still flicker or shake. Check the visible surfaces against the collision profile and measure the moving eye in both directions and both views. Run `tools/door-sight.mjs`, `tools/presence.mjs` and `tools/close-pass.mjs` on the rebuilt file.
+
 ## Maintaining the project
 
 - [Game design](docs/GAME_DESIGN.md) sets the experience. [World](docs/WORLD.md) owns the independent 24 km × 2.4 km setting and glossary. Character history stays in [Story](docs/STORY.md). Use the specialist documents in [Read](README.md#read) for decisions about particular places, life and the senses. Do not turn an idea into a requirement or present a design as shipped.

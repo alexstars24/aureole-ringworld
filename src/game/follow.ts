@@ -40,7 +40,10 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     // Only filter changes in the support under our feet. Integrating a fall
     // here used to store 31 cm of hidden lift and apply it all on touchdown.
     const step=oldMode==='ground'&&st.mode==='ground'?st.h-oldH:0;
-    lag=Math.max(-.31,Math.min(.31,(lag-step)*Math.exp(-dt*13)));
+    // Integrate a constant grade over the whole display interval. Treating
+    // it as a jump at frame start makes the eye surge on longer frames.
+    const k=dt*18,decay=Math.exp(-k);
+    lag=st.mode==='ground'?Math.max(-.31,Math.min(.31,lag*decay-step*(k?(1-decay)/k:1))):0;
     vertices.clear();
     const swimming=st.mode==='swim',surfaceSwim=swimming?1-ss(.03,.92,st.submerged):0;
     const floor=swimming?cameraLand:drySurface;
@@ -73,12 +76,28 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     }
     const normalReach=orbit.dist*(st.mode==='ride'?1.29:st.mode==='glide'?(options.motion?1.48:1.23):1);
     const above=ss(.06,1.02,orbit.pitch);
-    const reach=normalReach+(1.15-normalReach)*above;
+    let reach=normalReach+(1.15-normalReach)*above;
+    // Frame a stairwell from inside the bay. Otherwise the boom keeps
+    // reaching back over the landing and retracting at its trailing edge.
+    // Blend on approach, including from the return aisle on upper floors.
+    const nearby=rooms(st.s,st.z);
+    if((st.mode==='ground'||st.mode==='air')&&reach>2.25)for(const q of nearby){
+      const flight=q.room!.stairs;
+      if(!flight||!nearRoom(q,st.s,st.z,4+Math.max(q.w,q.d)/2))continue;
+      const [x,z]=roomLocal(q,st.s,st.z),y=st.h-q.floor;
+      const distance=Math.max(flight.edge-x,x-q.w/2,Math.abs(z)-flight.run/2,-y,y-flight.rise*(flight.levels-1));
+      reach=Math.min(reach,2.25+(normalReach-2.25)*ss(1,4,distance));
+    }
     if(fromEye){framing=boom=reach;fromEye=false;}
     framing+=(reach-framing)*(1-Math.exp(-dt*7.8));
     // Keep the arm above the player's feet. The lens can still aim at the zenith.
     const drop=(.74-.58*surfaceSwim)*(1-.81*above);
-    const arm=direction(armPitch(orbit.pitch,framing,drop)),aim=direction(orbit.pitch);
+    // A horizontal swimmer seen straight down the spine is just two
+    // boots. Raise the arm, not the aim, leaving room to cross the
+    // interface once and to look straight up or down under water.
+    const lift=swimming?(surfaceSwim*.11+ss(1.4,3.8,st.submerged)*.235)
+      *(1-ss(.1,.95,Math.abs(orbit.pitch)))*ss(1.7,4,framing):0;
+    const arm=direction(armPitch(orbit.pitch,framing,drop)-lift),aim=direction(orbit.pitch);
     const at=(d:number)=>{
       const x=pivot[0]-arm[0]*d,y=pivot[1]-arm[1]*d,z=pivot[2]-arm[2]*d;
       return {x,y,s:wrap(Math.atan2(x,-y)*R),h:R-Math.hypot(x,y),z};
@@ -87,10 +106,10 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     let limit=framing;
     // Exact cuts through thin door frames, floors and room fittings. Use the
     // same original segment for every room, including adjacent buildings.
-    for(const q of rooms(st.s,st.z))if(nearRoom(q,st.s,st.z,framing+Math.max(q.w,q.d))){
+    for(const q of nearby)if(nearRoom(q,st.s,st.z,framing+Math.max(q.w,q.d))){
       const [x,z]=roomLocal(q,st.s,st.z),[ex,ez]=roomLocal(q,tip.s,tip.z);
       const a=[x,tH-q.floor,z],b=[ex,tip.h-q.floor,ez];let t=1;
-      for(const boxes of [q.room!.walls,q.room!.furniture])for(const box of boxes)t=Math.min(t,hitBox(box,a,b,.17));
+      for(const boxes of [q.room!.walls,q.room!.furniture,q.room!.trim])for(const box of boxes)t=Math.min(t,hitBox(box,a,b,.17));
       if(!q.round)t=Math.min(t,q.room!.stairs?1:hitBox([-q.w/2,q.w/2,CEILING-.1,CEILING+.1,-q.d/2,q.d/2],a,b,.17),
         hitBox([-q.w/2,q.w/2,-.35,0,-q.d/2,q.d/2],a,b,.17));
       if(t<1)limit=Math.min(limit,Math.max(0,framing*t-.03));
@@ -110,7 +129,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
         const side=q.round?Math.hypot(x,k)-q.w*.5:Math.max(Math.abs(x)-q.w*.5,Math.abs(k)-q.d*.5);
         gap=Math.min(gap,q.room!.stairs?Infinity:Math.max(side,CEILING-.1-y,y-CEILING-.1)-.17,
           Math.max(side,-.35-y,y)-.17);
-        for(const boxes of [q.room!.walls,q.room!.furniture])for(const [l,r,b,t,back,front] of boxes){
+        for(const boxes of [q.room!.walls,q.room!.furniture,q.room!.trim])for(const [l,r,b,t,back,front] of boxes){
           gap=Math.min(gap,Math.max(l-x,x-r,b-y,y-t,back-k,k-front)-.17);
         }
       }

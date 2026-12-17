@@ -56,6 +56,57 @@ try{
     return {count,flights,failed:fail.length,first:fail.slice(0,4)};
   });
   console.log('Walk from door to top and back:',JSON.stringify(stairs));
+  // A completed climb can still lurch on every tread. Sample the eye in
+  // both directions, excluding the turns and the initial acceleration.
+  const motion=await p.evaluate(()=>{
+    const d=__dbg,pl=d.player(),q=d.RS.masonry.rooms.find(q=>q.room.stairs?.levels>=3);
+    const {run,rise,edge}=q.room.stairs,f=Math.sin(q.heading),out=[];
+    const first=d.controls.opts.firstPerson;
+    for(const perspective of [true,false])for(const sign of [1,-1]){
+      const start=q.z+f*sign*(run/2+.67),yaw=-q.heading*sign;
+      pl.resetMotion();Object.assign(pl.st,{s:q.s+f*(edge+.93),z:start,h:q.floor+(sign>0?0:rise),yaw});
+      d.controls.opts.firstPerson=perspective;
+      Object.assign(d.orbit,{yaw,pitch:-.15,dist:4.8});
+      for(let i=0;i<20;i++)d.stepPlayer(1/30);
+      d.controls.keyboard('KeyW',true);
+      let n=0,err=0,prev=0,jitter=0;
+      for(let j=0;j<90;j++){
+        const old=d.cam.h,z=pl.st.z,arm=d.arm();
+        d.stepPlayer(1/60);
+        const along=-sign*f*(pl.st.z-q.z),delta=d.cam.h-old;
+        if(along>-.5&&along<run*.5-.55){
+          err=Math.max(err,Math.abs(pl.st.h-q.floor-rise*(.5+along*sign/run)-rise/(2*Math.ceil(rise/.211))));
+          if(n)jitter=Math.max(jitter,Math.abs(delta-prev));
+          prev=delta;n++;
+          if(Math.abs(pl.st.z-z)<.03||Math.abs(arm-d.arm())>.3)throw Error('Stair travel interrupted');
+        }
+      }
+      d.controls.keyboard('KeyW',false);
+      out.push({perspective,sign,n,err,jitter});
+    }
+    d.controls.opts.firstPerson=first;
+    return out;
+  });
+  console.log('Stair profile and maximum successive eye-step difference (m):',motion);
+  for(const r of motion)assert(r.n>24&&r.err<.001&&r.jitter<.002);
+  const paths=await p.evaluate(()=>{
+    const d=__dbg,p=d.player(),st=p.st,ends=[];
+    for(const side of [-1,1]){
+      p.resetMotion();Object.assign(st,{s:12800,z:side*44.3,h:272.14,yaw:0});
+      const way=[[12885,side*44.3],[12885,0],[12930,0]];
+      for(const [s,z] of [...way,...way.slice(0,-1).reverse(),[12800,side*44.3]]){
+        for(let i=0;i<1300&&Math.hypot(st.s-s,st.z-z)>.12;i++){
+          p.update(1/60,{moveX:0,moveY:1,camYaw:Math.atan2(z-st.z,s-st.s)});
+          if(st.mode!=='ground')throw Error('Lost palace stair at '+[st.s,st.z,st.h]);
+        }
+        if(Math.hypot(st.s-s,st.z-z)>.15)throw Error('Blocked palace approach at '+[st.s,st.z,st.h]);
+        if(s===12930)ends.push(st.h);
+      }
+    }
+    return ends;
+  });
+  console.log('Bridge to dais and back, both stairs:',paths);
+  assert(paths.length===2&&paths.every(h=>Math.abs(h-284.97)<.001));
   for(const top of [false,true]){
     await p.evaluate(top=>{
       const d=__dbg,pl=d.player(),q=d.RS.masonry.rooms.find(q=>q.room.stairs);

@@ -1,7 +1,7 @@
 // A geomorphic pass over the continuous strip. All horizontal noise periods
 // divide the circumference. Work from the unmodified valley so that a ridge
 // cannot move its own watershed as the bake walks along a row.
-import { windBed, sandstone, sandSea } from '../../src/ring/dunes.ts';
+import { duneSection, sandstone, sandSea } from '../../src/ring/dunes.ts';
 import { rainShadow } from '../../src/ring/rain-shadow.ts';
 import { DX, HW, NX, NZ } from '../../src/ring/const.ts';
 import { offset, seats, type valley } from '../../src/ring/country.ts';
@@ -109,10 +109,8 @@ export function badlands(height:Float32Array,rivers:ReturnType<typeof valley>[])
       const crown=bench+ss(.24,.36,exposure)*(16+swale*14)+ss(.34,.41,exposure)*45;
       const caps=.24*ss(11850,12430,s)*ss(13470,12840,s)*ss(480,806,z);
       const red=basin+caps*(crown+(1-dune)*ss(15,60,crown)*6);
-      const bedrock=sandstone(s,z);
-      const stoss=lee?windBed(s,z):0;
       const sand=base+8+.017*z+3.8*swale+.54*wind+grain*.071+
-        Math.max(stoss,bedrock+.2*stoss)+Math.min(stoss,bedrock)*.16;
+        (lee?duneSection(s,z,'high').height:0);
       height[i]+=dry*(red+(sand-red)*lee-height[i]);
     }
   }

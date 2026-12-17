@@ -40,14 +40,17 @@ async function plate(kind:'wind'|'firn'|'lea'|'shards',seed:number){
     }
   }
   if(kind==='wind'){
-    // A gentle climb, a hooked brink, sand falling down a short face.
-    const crescent:Stamp=(x,y,k)=>{
-      const u=x+.23-y*y*(.57+.42*k);
-      const lip=ss(-.68,0,u)*ss(.23+.17*k,0,u)*ss(.96,.26,Math.abs(y));
-      return [lip*(.49+.51*k),lip*(.29+k)-.36*ss(.27,0,Math.abs(u+.42))];
+    // Short, curved ripples split and overlap. Keep fine pigment
+    // parallel to their brinks instead of crossing the relief with
+    // a second set of long lines at right angles.
+    const lip:Stamp=(x,y,k)=>{
+      const a=Math.abs(y),f=ss(.96,.29,a);
+      const d=x+.17-y*y*(.27+k*.34)+.083*Math.sin(6*y+19*k);
+      const r=ss(-.54,0,d)*ss(.12+.21*k,0,d)*f;
+      return [r*(.41+.71*k),(r*(.42+k)-.23*ss(.36,0,Math.abs(d+.36))*f)];
     };
-    sow(220,32,1.86,.62,crescent);
-    sow(680,10,1.78,.81,crescent);
+    sow(510,18,1.42,.69,lip);
+    sow(2600,6,1.7,.87,lip);
   }else if(kind==='firn'){
     // Sheltered snow tails and the abrupt lip of the crust they overlap.
     const tail:Stamp=(x,y,k)=>{
@@ -85,9 +88,15 @@ async function plate(kind:'wind'|'firn'|'lea'|'shards',seed:number){
     const i=Math.floor(u),j=Math.floor(v),dx=u-i,dz=v-j;
     const read=(f:Float32Array)=>(f[at(i,j)]*(1-dx)+f[at(i+1,j)]*dx)*(1-dz)
       +(f[at(i,j+1)]*(1-dx)+f[at(i+1,j+1)]*dx)*dz;
+    const flake=noise(seed+29,x,y,229),cover=.62+.38*noise(seed+5,x,y,9,14);
+    if(kind==='wind'){
+      const ridge=noise(seed,u,v,57,29),dust=noise(seed+19,u,v,154,118);
+      H[k]=read(h)*cover+.101*ridge+.127*dust+.077*flake;
+      V[k]=read(dye)*cover+.129*ridge+.155*dust+.122*flake;
+      continue;
+    }
     const track=noise(seed,u,v,flows?9:21,flows?64:35);
     const thin=noise(seed+15,u,v,flows?34:105,flows?188:161);
-    const flake=noise(seed+29,x,y,229),cover=.62+.38*noise(seed+5,x,y,9,14);
     H[k]=read(h)*cover+.29*a+.18*track+.087*thin+.05*flake;
     V[k]=read(dye)*cover+.32*a+.16*b+.28*track+.14*thin+.11*flake;
   }

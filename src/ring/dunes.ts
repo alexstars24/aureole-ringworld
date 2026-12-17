@@ -15,10 +15,22 @@ export function sandSea(s:number,z:number){
 // sides of the dry reaches so its mip levels cannot expose a false rim.
 export const windSurvey={s:12700,z:-820,length:3700,width:2120} as const;
 
+// A thin cap of blown sand stays on the stone. The two banks have
+// different sections; the lower road sometimes crosses latitude zero.
+// Compare the two surfaces before adding their common foundation.
+export function duneSection(s:number,z:number,bank:'high'|'road'){
+  const drift=windBed(s,z),rock=sandstone(s,z);
+  const rib=rock+(bank==='road'?.21:.2)*drift;
+  const base=bank==='road'?0:.16*Math.min(drift,rock);
+  return {height:Math.max(drift,rib)+base,drift,exposed:rib-drift};
+}
+
 export function windDeposit(s:number,z:number,dry=1){
   const wind=dry>.2?sandSea(s,z):0;
-  const bare=wind?Math.min(1,sandstone(s,z)/4):0;
-  const mobile=wind?Math.min(1,windBed(s,z)/5)*wind*(1-bare):0;
+  if(!wind)return {wind:0,bare:0,mobile:0};
+  const {drift,exposed}=duneSection(s,z,z<0?'road':'high');
+  const bare=ss(1.7,9.6,exposed);
+  const mobile=wind*ss(.16,5,drift)*(1-bare);
   return {wind,bare,mobile};
 }
 
