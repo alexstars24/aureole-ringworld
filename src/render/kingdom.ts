@@ -48,10 +48,14 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
        [Math.cos(m)/norm,slope/norm,Math.sin(m)/norm],c,cladding(c));
    }
  }
- function banner(x:number,d:number,y:number,H:number,col=silk){
-    block(x,d,.11,.11,y,y+H,oak,WOOD);shaft(x,d,.145,y+H,y+H+.27,gold);
-    block(x+H*.126,d,H*.27,.042,y+H*.9,y+H*.93,gold);
-    B.cloth.push({s:s+x+H*.147,z:z+d,y:y+H*.906,w:H*.23,h:H*.62,dye:col});
+ function banner(x:number,d:number,y:number,H:number,col=silk,hand=1){
+    const top=y+H;
+    block(x,d,.11,.11,y,top,oak,WOOD);
+    shaft(x,d,.108,top-.102,top+.038,gold);
+    taper(x,d,.148,.036,top+.038,top+.205,gold);
+    taper(x,d,.036,0,top+.205,top+.278,gold);
+    block(x+hand*H*.126,d,H*.308,.057,y+H*.9,y+H*.93,gold,METAL);
+    B.cloth.push({s:s+x+hand*H*.147,z:z+d,y:y+H*.906,w:H*.23,h:H*.62,dye:col});
  }
  // The awning and its counter are part of the silhouette. Only the goods
  // are cropped to street distance.
@@ -1284,10 +1288,17 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
        for(const q of [.08,.67])shaft(x,d,.57,g+q,g+q+.075,base,false,9);
      }
    }
-   // All public doors share the same ochre pennant and a pair of lanterns.
+   // The deeper eaves reach 0.81 m into the green. Allow for the wind
+   // at the free hem as well and turn the sheets out from the porch.
    for(const sign of [-1,1]){
-     banner(sign*3.6,-12.32,t.h,4.1,sign>0?blue:silk);
-     block(sign*1.9,-12.66,.32,.29,t.h+2.02,t.h+2.56,gold,GLOW);
+     const u=sign*3.43,v=-11.32,h=floor(t.s+u,t.z+v);
+     banner(u,v,h,4.1,sign>0?blue:silk,sign);
+     block(u,v,.38,.38,h-.16,h+.27,base,stone);
+     block(u,v,.284,.284,h+.27,h+.369,trim,STONE);
+     block(u,v,.192,.192,h+.369,h+.521,ink,METAL);
+     for(const k of [.543,3.57,3.846])block(u,v,.143,.143,h+k,h+k+.045,gold,METAL);
+     body.add(t.s+u,t.z+v,.38,.38,h-.16,h+.369);
+     body.add(t.s+u,t.z+v,.13,.13,h+.369,h+4.31,true);
    }
  }
 }

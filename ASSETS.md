@@ -2,6 +2,10 @@
 
 The current traveller, folding wing, landmarks, heraldry, field atlas and score are original procedural work. The Rocketbox bodies and motion files below belong to the retired two-traveller build and are not loaded by the current game. The terrain, architecture and clothing use the licensed surface photographs listed below. The faces are original geometry and vertex colour, with no portrait maps. No model or audio download is required to play.
 
+## Caps and turf · 2026-12-16
+
+`node tools/bake/finishes.ts` also draws the cap skin, a fan of gills with the stem on the same plate, and the growing face of the planted roof. These three original, tracked plates in `src/assets/surfaces/` store value and two directions of relief. The folds, torn veil, projecting turf, turf stops and window gardens are built in the game.
+
 ## Living wood · 2026-12-16
 
 `rind.jpg` is an original bark relief with branch collars and scales. After running `node tools/bake/finishes.ts`, run `node tools/bake/crowns.ts` to project the same bark and the game's branching plans into `branching.png`. The three 256 px projections of each habit encode pigment, surface direction and coverage. They contain no fixed sunlight. Both files are tracked. Smaller sprays and leaves are drawn at startup.

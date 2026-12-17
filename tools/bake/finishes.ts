@@ -105,6 +105,130 @@ async function rind(){
   });
 }
 
+
+// Spread the upper skin on a disc. Its centre is the crown, its edge
+// follows the slightly torn hem. Clusters of veil fragments weather away
+// towards the outside. The dark lips are open cracks, not fixed shadows.
+async function pileus(){
+  const rng=mulberry(3519),flake=field(),curl=field();
+  for(let group=0;group<164;group++){
+    const a=TAU*rng(),r=.425*N*Math.sqrt(rng()),size=3.2+rng()**2*13;
+    const count=3+Math.floor(7*rng()),cx=.5*N+Math.cos(a)*r,cy=.5*N+Math.sin(a)*r;
+    for(let j=0;j<count;j++){
+      const u=cx+size*4.6*(rng()-.5),v=cy+size*4.6*(rng()-.5),angle=a+rng()-.5;
+      const w=size*(j?.15+.48*rng():1),h=w*(.39+.51*rng());
+      const depth=.59+.41*rng(),c=Math.cos(angle),s=Math.sin(angle);
+      for(let y=Math.floor(v-1.8*w);y<v+1.81*w;y++)for(let x=Math.floor(u-1.8*w);x<u+1.81*w;x++){
+        const dx=((x-u)*c+(y-v)*s)/h,dz=((y-v)*c-(x-u)*s)/w;
+        const tooth=noise(x,y,105,105,29)*.22+noise(x,y,253,241,45)*.15+.119*rnd(x,y,14);
+        const q=Math.hypot(dx,dz)+tooth+.086*Math.sin(7*dz+2*dx);
+        const k=at(x,y),m=depth*ss(1.12,.81,q);
+        flake[k]=Math.max(flake[k],m);
+        curl[k]=Math.max(curl[k],m*(.62+.28*dx)+.16*ss(.25,0,Math.abs(q-.97)));
+      }
+    }
+  }
+  await paint('cap_skin',111,111,(x,y,i)=>{
+    const dx=x+.5-N*.5,dz=y+.5-N*.5,theta=Math.atan2(dz,dx)/TAU;
+    const reach=Math.hypot(dx,dz)/(.468*N),a=theta*N;
+    const haze=noise(x,y,11,10,213),speck=noise(x,y,139,156,67),dust=noise(x,y,348,358,414);
+    const d=noise(x,y,33,37,771),f=noise(x,y,89,115,741),k=haze*.35+d*.19+speck*.171+f*.18+dust*.13;
+    const fan=a+noise(x,y,7,7,733)*3.2+.65*f+.41*speck;
+    const rad=noise(fan,reach*N,136,7,102),split=noise(fan,reach*N,59,11,84);
+    const folds=ss(.16,.99,reach)*(.25*rad+.29*split+.21*noise(fan,reach*N,24,2,151));
+    const rim=ss(.91,.99,reach+.018*k);
+    const seam=Math.abs(split+.13*f+.068*dust);
+    const check=ss(.116,.006,seam)*ss(.7,.98,reach+.13*rad);
+    const veil=ss(.87,.53,reach+.14*d)*ss(-.81,.43,haze-.31*f+.34);
+    const plaque=flake[i]*veil;
+    const height=.29*k+.15*speck+.13*dust+.54*folds-.41*check+curl[i]*veil*.84;
+    return [height,k+.64*folds-.52*check+.24*rim+plaque*1.46+.17*curl[i]];
+  });
+}
+
+// One repeat around a fluted stem; the lower half is an expanding fan
+// of thin gills. New blades enter between old ones towards the outside.
+async function lamellae(){
+  await paint('gill_fan',105,82,(x,y)=>{
+    const broad=noise(x,y,9,4,98),chip=noise(x,y,217,111,73),fuzz=noise(x,y,337,392,31);
+    const grain=noise(x,y,72,71,412),u=x+broad*4.6+chip*.45+grain*.78+noise(x,y,45,7,27)*2;
+    if(y<N*.5){
+      const r=y/(.5*N),n=26;
+      const q=u*n/N,j=roll(Math.floor(q),n),t=roll(q,1);
+      const start=rnd(j,0,132)*.44+.14;
+      const short=ss(start,start+.09,r+.036*broad);
+      const offset=.5+(rnd(j,1,131)-.5)*.193;
+      const lip=(v:number)=>ss(.18,.036,v);
+      const main=lip(Math.min(t,1-t)),half=short*lip(Math.abs(t-offset)*1.42);
+      const split=ss(.74,1,r)*lip(Math.abs(t-.24)*2.63);
+      const folds=main+.795*half+.56*split;
+      const value=.14*chip+.09*fuzz+.088*grain+.14*broad+.23*(rnd(j,3,138)-.5);
+      return [.88*folds+value*.48,value+folds*1.14-.31];
+    }
+    const v=(y-.5*N)*2;
+    const bend=u+noise(x,y,6,5,44)*9+noise(x,y,29,11,611)*3.27;
+    const fluting=noise(bend,v,21,4,624),thread=noise(bend,v,238,11,81);
+    const tears=noise(bend,v,97,6,19)+.32*thread+.217*chip;
+    const fibre=ss(.54,.87,tears),cut=ss(.47,.91,-tears);
+    const p=.36*fluting+.26*broad+.18*thread+.08*grain+.08*chip+.07*fuzz;
+    return [.68*p+.35*fibre-.49*cut,p+.33*fibre-.54*cut];
+  });
+}
+
+
+// Tightly rooted sod, cut into staggered lengths. Fresh repairs show
+// dark seams. Older lengths close up as the blades grow into one another.
+async function sod(){
+  const r=mulberry(7591),blades=field(),thatch=field(),pad=field();
+  // Short spreading hummocks creep across the older joins.
+  for(let i=0;i<1390;i++){
+    const a=N*r(),b=N*r(),rx=4+18*r()**2,ry=rx*(.57+r()*.74);
+    for(let y=Math.floor(b-ry);y<=b+ry;y++)for(let x=Math.floor(a-rx);x<=a+rx;x++){
+      const d=Math.hypot((x-a)/rx,(y-b)/ry);
+      pad[at(x,y)]+=ss(1,.12,d);
+    }
+  }
+  for(let i=0;i<7600;i++){
+    const a=N*r(),b=N*r(),wind=noise(a,b,7,9,78);
+    const hue=(r()-.27)*.57,reach=5+12*r(),angle=-1.32+.69*wind+.46*(r()-.5);
+    for(let j=0;j<12;j++){
+      const x=a+(r()-.5)*11,y=b+(r()-.5)*8;
+      const v=angle+(r()-.5)*2.45,c=Math.cos(v),s=Math.sin(v);
+      const len=reach*(.3+.7*r()),tone=hue+r()*.44-.19;
+      for(let k=0;k<len;k++){
+        const u=k/len,p=x+k*(c-.14*u),q=y+k*s;
+        const l=Math.floor(p),m=Math.floor(q),e=p-l,f=q-m;
+        const touch=(ix:number,iy:number,t:number)=>{
+          const h=at(ix,iy);
+          blades[h]+=t*(.17+.24*u);
+          thatch[h]+=t*(tone+.34*u-.22);
+        };
+        touch(l,m,(1-e)*(1-f));touch(l+1,m,e*(1-f));touch(l,m+1,(1-e)*f);touch(l+1,m+1,e*f);
+      }
+    }
+  }
+  await paint('cut_sod',92,95,(x,y,k)=>{
+    const broad=noise(x,y,7,8,610),dry=noise(x,y,27,24,211);
+    const moss=noise(x,y,61,67,73),grit=noise(x,y,164,185,613),pin=noise(x,y,361,372,102);
+    const rough=2.8*grit+3.1*moss+pin;
+    const v=(y+12*noise(x,y,9,4,74)+6*dry+rough)*10/N;
+    const j=roll(Math.floor(v),10),t=roll(v,1);
+    const n=5+Math.floor(4*rnd(j,1,116));
+    const u=(x+19*noise(x,y,6,7,35)+8*broad+4*dry+rough)*n/N+rnd(j,0,84);
+    const i=roll(Math.floor(u),n);
+    const edge=Math.abs(u-Math.round(u))*N/n;
+    const breakage=rnd(i,j,31),patch=breakage-.5;
+    const joint=Math.min(Math.min(t,1-t)*N/10,edge);
+    const bind=ss(-.06,-.62,broad+.51*dry+.27*patch+.33*pad[k]);
+    const lip=ss(11,1,joint)*(.16+bind)-ss(15,6,Math.abs(joint-11))*.21;
+    const seam=ss(4.9,.231,joint)*(.11+bind);
+    const protrude=.127*grit+.157*moss+.1*pin+.27*dry+.51*blades[k]+.46*pad[k];
+    const h=protrude-.48*lip-.31*seam+.081*patch;
+    return [h,.24*patch+.267*dry+.173*broad+.14*moss+.106*pin+.089*grit+.38*pad[k]
+      +.74*thatch[k]+.11*blades[k]-.304*seam-.164*lip];
+  });
+}
+
 // Splitting slates. Each course overlaps the nails of the preceding
 // one. The dipped corner, broken toe and long mineral vein belong to
 // the same stone as its value and its normal.
@@ -214,3 +338,4 @@ async function westLight(){
 }
 
 await heartwood();await slate();await reed();await patina();await westLight();await rind();
+await pileus();await lamellae();await sod();

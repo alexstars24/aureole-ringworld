@@ -1,5 +1,7 @@
 import {expect,it} from 'vitest';
 import * as T from 'three/webgpu';
+import {bellBands,bellCuts} from '../src/render/bellcap';
+import {R} from '../src/ring/const';
 import {visibleInstances} from '../src/render/visible';
 import {NEAR_CASTER,MID_CASTER} from '../src/render/shadows';
 
@@ -32,4 +34,49 @@ it('casts off-camera trees into the local sun column without submitting the enti
   expect(view.geometry.instanceCount).toBe(0);
   expect(near.geometry.instanceCount).toBe(1);
   expect(near.geometry.getAttribute('ti').getY(0)).toBe(8);
+});
+
+it('keeps the cap, gills and stem joined on their parent and at full relief',()=>{
+  for(const mesh of bellCuts()){
+    const {position:p,normal:n,rest:r}=mesh.attributes,tri=mesh.index!.array;
+    const step=16*mesh.userData.n+1;
+    const point=(a:typeof p,i:number)=>new T.Vector3(a.getX(i),a.getY(i),a.getZ(i));
+    let gap=0,orientation=Infinity;
+    for(const a of [p,r]){
+      for(let i=0;i<p.count;i+=step){
+        gap=Math.max(gap,point(a,i).distanceTo(point(a,i+step-1)));
+      }
+      for(const start of mesh.userData.first.slice(1)){
+        for(let i=start;i<start+step;i++)gap=Math.max(gap,point(a,i).distanceTo(point(a,i-step)));
+      }
+    }
+    for(let i=0;i<tri.length;i+=3){
+      const a=tri[i],b=tri[i+1],c=tri[i+2],v=point(p,a);
+      const face=point(p,b).sub(v).cross(point(p,c).sub(v));
+      const outward=point(n,a).add(point(n,b)).add(point(n,c));
+      orientation=Math.min(orientation,face.dot(outward));
+    }
+    expect(gap).toBeLessThan(1e-6);
+    expect(orientation).toBeGreaterThan(0);
+  }
+});
+
+it('refines the eye in the glass without refining either sunlight column',()=>{
+  const scene=new T.Scene(),[source,...cuts]=bellCuts();
+  source.setAttribute('bi',new T.InstancedBufferAttribute(new Float32Array([0,0,0,10,0,300,0,10]),4));
+  source.setAttribute('bj',new T.InstancedBufferAttribute(new Float32Array(8),4));source.instanceCount=2;
+  const v=visibleInstances(scene,source,new T.MeshBasicMaterial(),MID_CASTER,'bi','bj',{cuts,bands:bellBands},'column');
+  const eye=new T.Frustum(),near=new T.Frustum(),mid=new T.Frustum();
+  eye.intersectsSphere=()=>true;near.intersectsSphere=b=>b.center.z<50;mid.intersectsSphere=b=>b.center.z>50;
+  const camera=new T.Vector3(0,-R,100);
+  v.populate();
+  const counts=(zoom:number)=>{
+    v.trim(eye,near,camera,mid,zoom);
+    return (scene.children as T.Mesh<T.InstancedBufferGeometry>[]).map(a=>a.geometry.instanceCount);
+  };
+  expect(counts(1)).toEqual([1,1,0,1,1]);
+  expect(counts(3)).toEqual([0,1,1,1,1]);
+  expect(counts(1)).toEqual([1,1,0,1,1]);
+  const middle=scene.children.at(-1) as T.Mesh<T.InstancedBufferGeometry>;
+  expect(middle.geometry.getAttribute('bi').getY(0)).toBe(300);
 });

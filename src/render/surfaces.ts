@@ -4,7 +4,7 @@ import * as T from 'three/webgpu';
 import { patternSheet } from './weavings.ts';
 import { positionGeometry, texture, vec2, vec3, sin, float, mix, int, attribute, select, dFdx, dFdy, normalViewGeometry, positionView, cross, dot, max, normalize } from 'three/tsl';
 export const WEAVE_LAYER=6, KARST_LAYER=7, EARTH_LAYER=8, FISSURE_LAYER=9;
-export const HEARTWOOD=10, SLATE=11, REED=12, WEATHER=13, FABRICS=14, ROSE_LAYER=15, RIND=16;
+export const HEARTWOOD=10, SLATE=11, REED=12, WEATHER=13, FABRICS=14, ROSE_LAYER=15, RIND=16, CAP=17, GILLS=18, SOD=19;
 import crownSource from '../assets/surfaces/branching.png?inline';
 import rockColour from '../assets/ground/rock_face_c.jpg?inline';
 import rockNormal from '../assets/ground/rock_face_n.jpg?inline';
@@ -32,7 +32,7 @@ async function decodeCrowns(){
 }
 export async function loadSurfaces(){
   const names=['white_sandstone_blocks_02','castle_wall_slates','cobblestone_floor_03','rough_wood','roof_tiles','brick_wall_02'];
-  const stride=768*768*4,layers=RIND+1,pixels=new Uint8Array(stride*layers);
+  const stride=768*768*4,layers=SOD+1,pixels=new Uint8Array(stride*layers);
   // Rock and soil over a void use the terrain scans, not paving slabs.
   // Pack into the existing array: no extra material, sampler or draw.
   async function bed(layer:number,colour:string,normal:string){
@@ -47,7 +47,7 @@ export async function loadSurfaces(){
       pixels[o+i+3]=255;
     }
   }
-  const finishes=['heartwood','split_slate','bound_reed','rainwash','tailoring','west_light','rind'];
+  const finishes=['heartwood','split_slate','bound_reed','rainwash','tailoring','west_light','rind','cap_skin','gill_fan','cut_sod'];
   const [fabric,crowns]=await Promise.all([decode('tailoring',512),decodeCrowns(),
     ...finishes.map(async(k,i)=>pixels.set(await decode(k,768),(HEARTWOOD+i)*stride)),
     ...names.map(async(k,i)=>pixels.set(await decode(k,768),i*stride)),
@@ -65,8 +65,8 @@ export function threads(map:T.DataTexture,cloth:any,leather:any,linen:any){
 
 // Cotangent frame from metre coordinates, including mirrored courses.
 // Avoid normalising a singular mapping (the point of a fan or a cap).
-export function reliefNormal(du:any,dv:any,tilt:any){
-  const N=normalViewGeometry,dx=cross(dFdy(positionView),N),dy=cross(N,dFdx(positionView));
+export function reliefNormal(du:any,dv:any,tilt:any,N:any=normalViewGeometry){
+  const dx=cross(dFdy(positionView),N),dy=cross(N,dFdx(positionView));
   const u=dx.mul(du.x).add(dy.mul(dv.x)),v=dx.mul(du.y).add(dy.mul(dv.y));
   const norm=max(dot(u,u),dot(v,v)).max(1e-13).sqrt();
   return normalize(N.add(u.mul(tilt.x).add(v.mul(tilt.y)).div(norm)));

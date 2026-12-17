@@ -2,6 +2,13 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-16 · The eye under a cap and a planted eave · Astra
+
+- The earlier cap drew square chips with a fixed step. Use a single fluted section with three joined surfaces. Fit the finer geometry and its skin back to the parent triangle as the viewer retreats. Only the eye needs the finer cuts. Preserve the planted sites, collision stem and tap. Added tests for winding, common edges and independent eye and sun selections.
+- The green roof was a flat wash. A first cut in rectangular sod blocks still read as a grid. Stagger the edges and turn the turf up at the ridge, leaving a few shoots above the retaining timbers. Move the public standards beyond the full eave and turn the cloth outwards. Plant the pole, replace the exposed luminous block with a housed light and fit pots with soil and leaves to the sills.
+- Ran `node tools/bake/finishes.ts`, `npm run bake` (world, places, atlas hashes unchanged), `npm run build`, `npm test` (167). Disk checks: distance (now including 11 cap and roof frames), free-roam, door-sight, presence, routes, close-pass, house-day, look-flight, filecheck. At 362 m in a diagnostic 2.5° view of planted roof the two local bands went from 1.72/1.56 to 4.72/5.72. Inspected the moving view on a held-key flight through the timber street and back (987 frames, 124 terrain count changes, zero eye drift).
+- Three fresh interleaved rounds, 1920 × 1248, medians before → after (ms): cedar-shade 35.6 → 37.2, forest-floor-eye 32.7 → 32.0, cedar-vale 26.7 → 28.6, timber-street 25.4 → 25.4. One browser startup timed out before the final pair; on rerunning those two separately bridge-roofs was 41.7 → 41.7, folds-high 33.1 → 33.1. Slow frames in the thick wood still matter. A small patch can pass the contrast check while the country as a whole looks discoloured. Inspect the open downs and the sand basin independently.
+
 ## 2026-12-16 · A fork survives the far bank · Astra
 
 - A gap showed up between the last fork and its leaves at the ridge cut. Keep the paired tips and bend the elbow at every range. Give bark its own closed coordinates, rind, undercut scales and root fluting. Use an open print on the youngest shoots. A flat crossed spray was drawing lines like blades across the crown in the glass; bow the larger sprays and stagger their angles.

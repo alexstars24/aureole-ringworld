@@ -1,9 +1,10 @@
 // Street sections, all measurements in the outward-facing frame of the door.
 // The brackets on the houses hang from the wall. The much deeper arcades
 // under the water offices actually stand on the street.
-import { Builder, JOINERY, WOOD, STONE, WALL, LINEN, METAL, nearKey } from './masonry-kit.ts';
+import { Builder, JOINERY, WOOD, STONE, WALL, LINEN, METAL, LANTERN, GLAZE, nearKey } from './masonry-kit.ts';
 import type { Masonry } from '../ring/masonry.ts';
 import type { House } from '../ring/villages.ts';
+import { hash, mulberry } from '../ring/noise.ts';
 import { craftAt } from '../ring/rooms.ts';
 
 const oak=[.163,.086,.043],cream=[.62,.524,.37],lime=[.56,.492,.375],slate=[.238,.22,.186];
@@ -182,4 +183,75 @@ export function arcade(B:Builder,body:Masonry,q:House){
   }
   B.box(-A-.41,A+.41,cap+.021,cap+.116,outer+.35,outer+.472,cream,STONE,true);
   B.at(s,z,Math.PI/2);
+}
+
+// A section through a turned vessel or folded metal hood. The last
+// half-open course can face back into the pot, down to the earth.
+type Course=[radius:number,rise:number,dye:number[],code:number];
+function vessel(b:Builder,x:number,y:number,z:number,n:number,base:number,start:number,profile:Course[]){
+  for(let j=0;j<n;j++){
+    const a=j*2*Math.PI/n,t=(j+1)*2*Math.PI/n,m=(a+t)/2;
+    const point=(r:number,h:number,q:number)=>[x+Math.cos(q)*r,y+h,z+Math.sin(q)*r];
+    let r=base,h=start;
+    for(const [w,v,dye,code] of profile){
+      const dr=w-r,dy=v-h,inv=1/Math.hypot(dr,dy);
+      const normal=[Math.cos(m)*dy*inv,-dr*inv,Math.sin(m)*dy*inv];
+      const p=[point(r,h,t),point(r,h,a),point(w,v,a),point(w,v,t)];
+      const u=[[t*r,h],[a*r,h],[a*w,v],[t*w,v]];
+      if(!w){p.pop();u.pop();}
+      if(!r){p.shift();u.shift();}
+      if(p.length===3)b.tri(p,u,normal,dye,code);
+      else b.quad(p,u,normal,dye,code);
+      r=w;h=v;
+    }
+  }
+}
+
+// A square taper of smoke-coloured glass below a folded hood. The
+// hanging point is the end of the bracket, not the centre of the light.
+export function pendant(b:Builder,x:number,top:number,z:number,size:number){
+  const iron=[.075,.063,.045],brass=[.347,.182,.047],horn=[.491,.332,.162];
+  const r=size,h=top-3.46*r;
+  const cap:Course[]=[[1.1*r,.27*r,iron,METAL],[.96*r,.39*r,brass,METAL],
+    [1.16*r,2.41*r,horn,LANTERN],[1.39*r,2.48*r,brass,METAL],
+    [1.37*r,2.58*r,iron,METAL],[.34*r,3.11*r,iron,METAL],[.16*r,3.12*r,brass,METAL],[0,3.24*r,iron,METAL]];
+  vessel(b,x,h,z,4,0,0,cap);
+  for(const [u,v] of [[1,0],[0,1],[-1,0],[0,-1]]){
+    const corner=(level:number,reach:number,k:number)=>[x+r*(u*reach-v*k),h+level*r,z+r*(v*reach+u*k)];
+    b.quad([corner(.29,1.01,.083),corner(.29,1.01,-.083),corner(2.51,1.21,-.083),corner(2.51,1.21,.083)],
+      [[0,0],[.026,0],[.026,r*2.22],[0,r*2.22]],[u,0,v],iron,METAL);
+  }
+  b.box(x-.021,x+.021,top-.461*r,top+.023,z-.021,z+.021,brass,METAL,true);
+}
+
+// The same local glaze returns on the lip, but the plants have been
+// separated and re-potted at different ages. Leave the glass behind them.
+export function sillGarden(b:Builder,q:House,x:number,front:number,paint:number[]){
+  const r=mulberry(hash(Math.round(q.s+x),Math.round(q.z),501));
+  const count=3+Math.floor(r()*3),soil=[.046,.028,.013],terra=[.312,.105,.042];
+  const y=q.floor+.962;
+  const key=-1000-48*Math.floor(q.s/75)-Math.floor((q.z+1200)/75);
+  b.at(q.s,q.z,q.heading,key);
+  for(let i=0;i<count;i++){
+    const u=x+(i-(count-1)*.5)*1.27/count+.03*(r()-.5),d=front+.18+.02*(r()-.5);
+    const radius=.086+.034*r(),h=radius*(1.27+.57*r());
+    const c=i%2&&r()>.26?paint:terra.map(v=>v*(.71+.56*r())),bead=r()>.51?cream:c;
+    vessel(b,u,y,d,9,radius*.67,0,[
+      [.92*radius,.79*h,c,GLAZE],[radius,.806*h,bead,GLAZE],[radius,h,c,GLAZE],
+      [.819*radius,h,bead,GLAZE],[.8*radius,.887*h,c,GLAZE],[0,.887*h,soil,GLAZE]]);
+    const rot=r()*6,leaves=9+Math.floor(r()*9),length=.107+r()*.174;
+    const leaf=r()>.34?[.098,.19,.049]:[.049,.159,.114];
+    for(let j=0;j<leaves;j++){
+      const a=j*2.4+rot,reach=radius*(.64+.87*r()),l=.014+.013*r();
+      const height=length*(.39+.57*r()),t=y+h*.84;
+      const p=(s:number,k:number,m:number)=>[u+reach*s*Math.cos(a)-l*k*Math.sin(a),t+height*m,d+reach*s*Math.sin(a)+l*k*Math.cos(a)];
+      const tail=p(.17,0,0),tip=p(1,0,.46+height*2),crease=p(.63,0,.71);
+      for(const k of sides){
+        const tint=leaf.map((v,i)=>v*(.69+r()*.27+.24*k)+(i===0?.04:0));
+        b.quad([p(.61,k,.62),tip,crease,tail],[[l,h],[0,h*1.7],[0,h],[0,0]],
+          [k*.61*Math.sin(a),.797,-k*.61*Math.cos(a)],tint,LINEN);
+      }
+    }
+  }
+  b.at(q.s,q.z,q.heading);
 }

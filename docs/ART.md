@@ -18,7 +18,8 @@ Begin with the job of the object and its dimensions in metres. Identify the load
 | Timber | The end of a beam, tear-out, knots, fitted joints | Grain along the member, adjacent boards of different ages, sun-bleached runs and sheltered ends |
 | Living wood | Root flares, torn collars, damp bark, hanging sprays | The open fork below the crown, breaks between whorls, individual stands and their cast shade |
 | Stone and lime | Chipped arris, mortar and aggregate | Courses, repairs, the high dry face, streaks below a sill and the splash line at the foot |
-| Roof | Broken slate toes, the stalks in a bundle or folded copper | Courses on the slope, strips of repair, and the line of discharge below an eave |
+| Roof | Broken slate toes, bundled stalks, folded copper, cut roots and live growth between turf stops | Courses on the slope, strips of repair, and the line of discharge below an eave |
+| Bellcap | Scattered scales, torn veil and the fan of short and long gills | Fluting above the roots, folded lip and the light coming through it |
 | Sand | Loose grains and small ripples | Sand tongues across the windward face, smooth slip faces, gravel lag and the contours of the dunes |
 | Snow and ice | Granules, a brittle lip, translucent ice | Scoured streaks, trapped snow, drift tails and exposed cuts along a moving tongue |
 | Grass | A split blade, folded leaves, a tuft pushed down by a boot | Stands of different height, windrows, flowering drifts and dry shoulders following the actual slope |

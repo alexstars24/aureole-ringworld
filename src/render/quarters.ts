@@ -2,6 +2,7 @@
 // roof trusses and flood marks all live in the same masonry batches as the
 // streets; there is no distant city model and no scenery behind the glass.
 import { Builder, nearKey, LINEN, GLASS, WALL, WOOD, ROOF, STONE, METAL, JOINERY } from './masonry-kit.ts';
+import { turfRoof } from './turf.ts';
 import { arcade } from './street-fronts.ts';
 import { shop } from './household.ts';
 import { CEILING } from '../ring/rooms.ts';
@@ -78,12 +79,15 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         B.quad(q,uv,[k*h/sl,run/sl,0],c,mat);
         box(edge,t,.16,2*length,y-.29,y+.05,oak,WOOD);
         if(!open)B.tri([[x-half*k,y,t+k*deep],[x+half*k,y,t+k*deep],[x,y+h,t+k*deep]],[[0,0],[width,0],[half,h]],[0,0,k],wall,code);
-        for(const side of signs){
+        if(cover!==lichen)for(const side of signs){
           const f=t+side*length;
           B.quad([[edge,y-.27,f],[edge,y+.04,f],[x,y+h+.04,f],[x,y+h-.27,f]],[[0,0],[.31,0],[.31,sl],[0,sl]],[0,0,side],oak,WOOD);
         }
       }
-      box(x,t,.29,2*length+.38,y+h-.17,y+h+.11,c,mat);
+      if(cover===lichen){
+        turfRoof(B,s+x,z+t,0,y,h,length,run,length,c);
+        B.at(s,z,Math.PI/2);
+      }else box(x,t,.29,2*length+.38,y+h-.17,y+h+.11,c,mat);
     }
     // The dock sheds are open clear through to the water. Mooring piles
     // carry two narrow walks; there is no invisible building in the channel.

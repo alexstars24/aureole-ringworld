@@ -120,12 +120,15 @@ async function materials(p){
 // Hold a small patch in the centre of a diagnostic long lens. Test
 // the material, not the edge of its silhouette. Normal lenses are
 // covered in the main circuit; these are NOT player zoom settings.
-function buildings(p){
-  return patches(p,[
+async function buildings(p){
+  const walls=await patches(p,[
     ['oak',7779.24,-360,104.64,-.046,1,.155,-.58],
     ['slate',7787.1,-369,105.58,1,1,.75,.46],
     ['stone',12719,14.63,313.77,-1,.13,.48,-.55],
   ],[[6,48],[21,52],[53,31],[110,14],[222,8],[362,5],[110,14]]);
+  const roof=await patches(p,[['sod',7798.1,-328.44,94.75,-.046,1,.44,-.58]],
+    [[3,62],[21,33],[110,8],[222,4],[362,2.5],[110,8]]);
+  return [...walls,...roof];
 }
 async function woodland(p){
   // A single exposed tree on the plain. It is particularly easy to
@@ -135,7 +138,9 @@ async function woodland(p){
     [[2,62],[32,7],[82,3],[155,1.8],[238,1.25],[313,1],[438,.8],[82,3]],.7);
   const crown=await patches(p,[tree('crown',129.24)],
     [[12,55],[44,16],[136,5.1],[239,3],[313,2.4],[438,1.9],[136,5.1]]);
-  return [...stem,...crown];
+  const cap=await patches(p,[['rim',6531.33,-147.15,58.71,-1,-.07,.413,.59]],
+    [[26,62],[82,19],[456,3.6],[935,1.76],[82,19]]);
+  return [...stem,...crown,...cap];
 }
 async function patches(p,sites,lenses,minimum=1.45){
   const rows=[],rect={left:552,top:328,width:48,height:48};

@@ -1,37 +1,22 @@
-import { visibleInstances } from './visible.ts';
-import { rainShadow } from '../ring/rain-shadow.ts';
-// Native plants of the Band (docs/WORLD.md, "Living things"). Bellcaps: fungi the size of
-// houses in the Old Forest and wet hollows, pale stems under broad bell caps whose gills glow
-// green at night. Placed once for the whole ring (they are landmarks, seen from far away).
+// Bellcaps form small families in wet, sheltered places. A fruiting
+// body remains on the same root from the far rim to the touch of a hand.
 import * as THREE from 'three/webgpu';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { attribute, vec3, float, sin, cos, varying, uniform, normalize, transformNormalToView, mix, smoothstep, positionGeometry, normalGeometry, dot, select, abs, fract, uv, max } from 'three/tsl';
+import { Fn, attribute, vec2, vec3, float, sin, cos, varying, uniform, normalize, transformNormalToView,
+  mix, smoothstep, positionGeometry, normalGeometry, select, uv, texture, int, cameraPosition,
+  length, dFdx, dFdy } from 'three/tsl';
 import { ambient } from './light.ts';
+import { visibleInstances } from './visible.ts';
+import { bellBands, bellCuts } from './bellcap.ts';
+import { CAP, GILLS, WEATHER, RIND, FISSURE_LAYER, reliefNormal } from './surfaces.ts';
 import { CIRC, HW, DX, NX, NZ } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { regionAt } from '../ring/regions.ts';
+import { rainShadow } from '../ring/rain-shadow.ts';
 import { hash, fbm } from '../ring/noise.ts';
 
-export interface FloraCtx { bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; uTime: any; layer: number }
-
-/** One bellcap 1 unit tall: a flared stem, a bell cap with a lip, and the gilled underside. */
-function bellcapGeometry() {
-  const SEG = 20;
-  const lathe = (pts: number[][], part: number) => {
-    const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), SEG);
-    g.setAttribute('part', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count).fill(part), 1));
-    return g;
-  };
-  const stem = lathe([[0.0, -0.06], [0.16, -0.06], [0.11, 0.03], [0.075, 0.18], [0.07, 0.42], [0.085, 0.62], [0.11, 0.7], [0.0, 0.71]], 0);
-  // the cap, from the lip up to the crown (the lathe winds outward-facing for rising points)
-  const cap = lathe([[0.5, 0.5], [0.53, 0.52], [0.52, 0.58], [0.47, 0.7], [0.39, 0.82], [0.27, 0.92], [0.13, 0.98], [0.0, 1.0]], 1);
-  // underside: from the stem out to the lip, facing down
-  const gills = lathe([[0.05, 0.68], [0.1, 0.67], [0.25, 0.62], [0.4, 0.55], [0.5, 0.5]], 2);
-  const g = mergeGeometries([stem, cap, gills])!;
-  const b = new THREE.InstancedBufferGeometry();
-  for (const k of ['position', 'normal', 'uv', 'part']) b.setAttribute(k, g.attributes[k]);
-  b.setIndex(g.index);
-  return b;
+export interface FloraCtx {
+  bend:(s:any,h:any,z:any)=>any; frame:(s:any)=>{t:any;up:any}; shadowFn:any;
+  uSun:any; uSunE:any; uTime:any; layer:number; surfaces:THREE.DataArrayTexture;
 }
 
 export function createBellcaps(scene: THREE.Scene, world: WorldData, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: FloraCtx) {
@@ -61,9 +46,7 @@ export function createBellcaps(scene: THREE.Scene, world: WorldData, forest: (s:
       list.push([ks, kz, 2.5 + 5 * r(20 + k), r(2), r(30 + k)]);
     }
   }
-  // all bellcaps are placed once; those within 900 m are drawn (the trees around them end at 720 m) (refreshed as the camera moves)
-  const n = list.length;
-  const geo = bellcapGeometry();
+  const n=list.length,[geo,...cuts]=bellCuts();
   const all = new Float32Array(n * 4), all2 = new Float32Array(n * 4);
   list.forEach(([s, z, size, tint, rr], i) => {
     const h = sampleField(world.height, s, z) + detailAt(s, z);
@@ -72,77 +55,102 @@ export function createBellcaps(scene: THREE.Scene, world: WorldData, forest: (s:
     // heading, cap width, colour, lean
     all2.set([rr * 6.283, 0.85 + 0.45 * ((rr * 7.3) % 1), tint, (rr * 13.7) % 1], i * 4);
   });
-  const inst = new Float32Array(n * 4), inst2 = new Float32Array(n * 4);
-  const A1 = new THREE.InstancedBufferAttribute(inst, 4), A2 = new THREE.InstancedBufferAttribute(inst2, 4);
-  geo.setAttribute('bi', A1); geo.setAttribute('bj', A2);
-  geo.instanceCount = 0;
-  let lastS = 1e9, lastZ = 1e9;
-  const refresh = (camS: number, camZ: number) => {
-    let d0 = Math.abs(camS - lastS); d0 = Math.min(d0, CIRC - d0);
-    if (d0 < 40 && Math.abs(camZ - lastZ) < 40) return;
-    lastS = camS; lastZ = camZ;
-    let k = 0;
-    for (let i = 0; i < n; i++) {
-      let d = Math.abs(all[i * 4] - camS); d = Math.min(d, CIRC - d);
-      const dd = Math.hypot(d, all[i * 4 + 1] - camZ);
-      if (dd > 900) continue;
-      inst.set(all.subarray(i * 4, i * 4 + 4), k * 4); inst2.set(all2.subarray(i * 4, i * 4 + 4), k * 4);
-      inst[k * 4 + 3] *= Math.min(1, (900 - dd) / 150);   // grow in at the edge of the range
-      k++;
-    }
-    A1.needsUpdate = true; A2.needsUpdate = true; geo.instanceCount = k;visible.populate();
-  };
+  geo.setAttribute('bi',new THREE.InstancedBufferAttribute(all,4));
+  geo.setAttribute('bj',new THREE.InstancedBufferAttribute(all2,4));
+  geo.instanceCount=n;
 
-  const m = new THREE.MeshStandardNodeMaterial();
-  const bi = attribute('bi', 'vec4'), bj = attribute('bj', 'vec4');
-  const p = positionGeometry, nrm = normalGeometry, part = attribute('part', 'float');
-  const ca = cos(bj.x), sa = sin(bj.x);
-  // the cap widens per instance; the whole thing leans a little, more toward the top
-  const capW = select(part.greaterThan(0.5), bj.y, float(1));
-  const lean = p.y.mul(p.y).mul(bj.w.sub(0.5).mul(0.25));
-  const lx = p.x.mul(capW).add(lean), lz = p.z.mul(capW);
-  const dS = ca.mul(lx).sub(sa.mul(lz)).mul(bi.w), dZ = sa.mul(lx).add(ca.mul(lz)).mul(bi.w), dH = p.y.mul(bi.w);
-  m.positionNode = C.bend(bi.x.add(dS), bi.z.add(dH), bi.y.add(dZ));
-  (m as any).receivedShadowPositionNode = varying(C.bend(bi.x.add(dS), bi.z.add(dH), bi.y.add(dZ)), 'vWorldBc');
-  const fr = C.frame(bi.x);
-  const nL = normalize(vec3(nrm.x.div(capW), nrm.y, nrm.z.div(capW)));
-  const nS = vec3(ca.mul(nL.x).sub(sa.mul(nL.z)), nL.y, sa.mul(nL.x).add(ca.mul(nL.z)));
-  const nW = normalize(fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z)));
-  m.normalNode = transformNormalToView(nW);
-  const u = uv().x, v = uv().y, partF: any = varying(part, 'vPartBc');
-  // stem: cream with long fibres; cap: ochre, rust or a pale grey-violet, flecked with scales;
-  // gills: fine radial plates
-  const fib = sin(u.mul(6.283 * 40).add(sin(v.mul(17)).mul(2))).mul(0.5).add(0.5);
-  const stemCol = vec3(0.46, 0.43, 0.36).mul(fib.mul(0.15).add(0.85)).mul(smoothstep(0.0, 0.12, p.y).mul(0.35).add(0.65));
-  const capBase = mix(mix(vec3(0.34, 0.25, 0.15), vec3(0.29, 0.14, 0.085), smoothstep(0.3, 0.6, bj.z)), vec3(0.29, 0.26, 0.30), smoothstep(0.7, 0.9, bj.z));
-  const fleck = smoothstep(0.82, 0.9, fract(sin(u.mul(173).floor().mul(12.9898).add(v.mul(41).floor().mul(78.233))).mul(43758.5453)));
-  const capCol = mix(capBase.mul(v.mul(0.35).add(0.75)), vec3(0.62, 0.58, 0.5), fleck.mul(smoothstep(0.3, 0.9, v)).mul(0.6));
-  const plates = abs(sin(u.mul(6.283 * 72))).pow(1.5);
-  const gillCol = vec3(0.3, 0.27, 0.22).mul(plates.mul(0.5).add(0.5));
-  const col = select(partF.lessThan(0.5), stemCol, select(partF.lessThan(1.5), capCol, gillCol));
-  m.colorNode = col;
-  m.roughnessNode = select(partF.lessThan(1.5).and(partF.greaterThan(0.5)), float(0.55), float(0.85));
-  m.metalnessNode = float(0);
-  const day: any = varying(C.shadowFn({ P: C.bend(bi.x, bi.z.add(bi.w), bi.y), L: C.uSun }), 'vDayBc');
-  const up = dot(nW, fr.up).mul(0.5).add(0.5);
-  // the gills glow a cold green once the Eye's light is gone, brightest near the stem, breathing slowly
-  const night = float(1).sub(day);
-  const breathe = sin(C.uTime.mul(0.4).add(bi.x.mul(0.01))).mul(0.15).add(0.85);
-  const glow = vec3(0.22, 1.0, 0.55).mul(plates.mul(0.8).add(0.2)).mul(smoothstep(1.0, 0.0, v).mul(0.7).add(0.3)).mul(night).mul(breathe).mul(0.07);
-  // The struck stem pulses first, then the fruiting bodies on the same
-  // patch. Attenuate by distance so the next grove stays asleep.
+  const m=new THREE.MeshStandardNodeMaterial();
+  const bi=attribute('bi','vec4'),bj=attribute('bj','vec4'),panel=attribute('panel','vec2');
+  const rest=attribute('rest','vec4'),coarse=attribute('smoothBell','vec4');
+  const centre=C.bend(bi.x,bi.z.add(bi.w.mul(.45)),bi.y),zoom=uniform(1);
+  const relative=length(centre.sub(cameraPosition)).div(bi.w.mul(panel.y.max(1)).mul(zoom));
+  const refine=smoothstep(.62,1,relative).oneMinus();
+  const p=mix(rest.xyz,positionGeometry,refine);
+  const nrm=mix(coarse.xyz,normalGeometry,refine);
+  const cut=varying(mix(vec2(rest.w,coarse.w),uv(),refine),'vBellCut');
+  const ca=cos(bj.x),sa=sin(bj.x);
+  const width=mix(1,bj.y,smoothstep(.487,.637,p.y));
+  const lean=bj.w.sub(.5).mul(.22);
+  const lx=p.x.mul(width).add(p.y.mul(p.y).mul(lean)),lz=p.z.mul(width);
+  const ds=ca.mul(lx).sub(sa.mul(lz)).mul(bi.w),dz=sa.mul(lx).add(ca.mul(lz)).mul(bi.w);
+  const pos=C.bend(bi.x.add(ds),bi.z.add(p.y.mul(bi.w)),bi.y.add(dz));
+  m.positionNode=pos;
+  (m as any).receivedShadowPositionNode=varying(pos,'vWorldBc');
+  const fr=C.frame(bi.x);
+  const nx=nrm.x.div(width),nz=nrm.z.div(width);
+  const ny=nrm.y.sub(nx.mul(p.y).mul(lean).mul(2));
+  const nW=normalize(varying(fr.t.mul(ca.mul(nx).sub(sa.mul(nz))).add(fr.up.mul(ny))
+    .add(vec3(0,0,sa.mul(nx).add(ca.mul(nz)))),'vBellNormal'));
+
+  const region=varying(panel.x,'vBellPart'),stalk=region.lessThan(.5),hat=region.greaterThan(1.5);
+  const gills=stalk.or(hat).not(),height=varying(p.y,'vBellHeight');
+  const q=varying(vec3(lx,p.y,lz).mul(bi.w),'vBellPosition');
+  // Rotate the entire veil around the crown rather than wrapping the
+  // angle in a fragment. The last fragments meet without a line or pole.
+  const turn=bj.x.mul(3.47),c=cos(turn),s=sin(turn);
+  const dx=cut.x.sub(.5),dy=cut.y.sub(.5);
+  const disc=vec2(dx.mul(c).sub(dy.mul(s)),dx.mul(s).add(dy.mul(c))).add(.5);
+  const coord=select(hat,disc,cut.add(vec2(bj.w,0)));
+  const skin=texture(C.surfaces,coord).depth(int(select(hat,CAP,GILLS)));
+  const uv0=vec2(q.x.add(q.y.mul(.61)),q.z.sub(q.y.mul(.87))).add(bi.xy.mul(.219));
+  const bloom=texture(C.surfaces,uv0.mul(.157)).depth(int(WEATHER));
+  // Fine scales at hand distance. Close the repeats around the stalk
+  // and follow the veil back on itself at the lip of the collar.
+  const turnCount=bi.w.mul(.128).ceil();
+  const poreUV=select(stalk,vec2(cut.x.mul(turnCount),cut.y.mul(bi.w).mul(1.47)),coord.mul(bi.w.mul(1.83)));
+  const pin=texture(C.surfaces,poreUV).depth(int(select(stalk,RIND,FISSURE_LAYER)));
+  const value=skin.b.sub(.5),dew=bloom.r.sub(.5),speck=pin.b.sub(.5);
+  const veins=value.mul(1.29).add(speck.mul(.89)).add(dew.mul(.24)).add(1).clamp(.35,1.79);
+  const stem=mix(vec3(.135,.071,.029),vec3(.446,.339,.207),
+    smoothstep(-.03,.24,height.add(dew.mul(.13)).add(value.mul(.06))))
+    .mul(veins).mul(smoothstep(.48,.658,height).mul(-.38).add(1));
+  const radial=length(cut.sub(.5)).mul(1/.468);
+  const ochre=vec3(.406,.214,.083),rust=vec3(.323,.091,.036),smoke=vec3(.216,.151,.207);
+  const base=mix(mix(ochre,rust,smoothstep(.28,.65,bj.z)),smoke,smoothstep(.7,.9,bj.z));
+  const thin=smoothstep(.63,1.04,radial.add(value.mul(.086)).add(dew.mul(.11)));
+  const pale=smoothstep(.18,.44,value.sub(dew.mul(.15))).mul(smoothstep(.57,.91,radial).oneMinus());
+  const blush=mix(base,vec3(.584,.394,.208),thin.mul(.612));
+  const cap=mix(blush.mul(veins).mul(dew.mul(.49).add(radial.mul(.25)).add(.803)),
+    vec3(.628,.5,.326).mul(speck.mul(.41).add(1)),pale.mul(.877));
+  const plates=smoothstep(-.179,.307,value);
+  const blade=mix(vec3(.186,.103,.054),vec3(.433,.292,.161),plates)
+    .mul(dew.mul(.407).add(speck.mul(.6)).add(.82).add(cut.y.mul(.58)));
+  const col=select(stalk,stem,select(hat,cap,blade));
+  m.colorNode=Fn((builder:any)=>{
+    if(builder.material?.isShadowPassMaterial)return vec3(1);
+    skin.toConst();bloom.toConst();pin.toConst();
+    return col;
+  })();
+  const tilt=skin.rg.sub(.5).mul(select(hat,1.21,1.72)).add(pin.rg.sub(.5).mul(select(stalk,1.22,.72)));
+  m.normalNode=reliefNormal(dFdx(coord),dFdy(coord),tilt,transformNormalToView(nW));
+  m.roughnessNode=select(hat,dew.mul(.276).add(.61).add(pale.mul(.186)),.861);
+  m.metalnessNode=float(0);
+
+  const day:any=varying(C.shadowFn({P:C.bend(bi.x,bi.z.add(bi.w),bi.y),L:C.uSun}),'vDayBc');
+  const up=varying(ny.mul(.5).add(.5),'vBellUp').clamp(0,1);
+  const night=float(1).sub(day);
+  const breathe=sin(C.uTime.mul(.4).add(bi.x.mul(.01))).mul(.15).add(.85);
+  const light=plates.mul(.81).add(.19);
+  const glow=vec3(.22,1,.55).mul(light).mul(smoothstep(.02,.49,cut.y).mul(-.63).add(1))
+    .mul(night).mul(breathe).mul(.089);
+  // Tap the stem and the pulse travels to its own rim and the family
+  // round about. The ordinary glow fades in daylight, the pulse does not.
   const tapped=uniform(new THREE.Vector3(0,0,-100));
-  const radius=bi.xy.sub(tapped.xy).length(),age=C.uTime.sub(tapped.z).sub(radius.mul(.145)).sub(p.y.mul(.72));
+  const ds0=bi.x.sub(tapped.x).abs();
+  const radius=length(vec2(ds0.min(float(CIRC).sub(ds0)),bi.y.sub(tapped.y)));
+  const age=C.uTime.sub(tapped.z).sub(radius.mul(.145)).sub(height.mul(.72));
   const flash=smoothstep(0,.34,age).mul(smoothstep(.5,3.7,age).oneMinus()).mul(smoothstep(12,36,radius).oneMinus());
-  m.emissiveNode = col.mul(ambient(day, up, C.uSunE))
-    .add(vec3(.027,.328,.162).mul(flash).mul(plates.mul(.65).add(.35))
-      .mul(select(partF.lessThan(.5),fib.mul(.33).add(.13),float(1)))).add(select(partF.greaterThan(1.5), glow, vec3(0)))
-    // a faint green spill on the stem under the cap
-    .add(select(partF.lessThan(0.5), vec3(0.1, 0.45, 0.25).mul(smoothstep(0.35, 0.68, p.y)).mul(night).mul(0.03), vec3(0)));
-  void max;
-  const visible=visibleInstances(scene,geo,m,C.layer,'bi','bj');
-  function update(s:number,z:number,eye:THREE.Frustum,column:THREE.Frustum){
-    refresh(s,z);visible.trim(eye,column);
+  const transmitted=vec3(.071,.034,.011).mul(day).mul(light).mul(smoothstep(.16,.49,cut.y));
+  const spill=vec3(.1,.45,.25).mul(smoothstep(.33,.65,height)).mul(night).mul(.041);
+  m.emissiveNode=col.mul(ambient(day,up,C.uSunE))
+    .add(vec3(.027,.328,.162).mul(flash).mul(select(stalk,light.mul(.37).add(.09),light)))
+    .add(select(gills,glow.add(transmitted),select(stalk,spill,vec3(0))));
+
+  const visible=visibleInstances(scene,geo,m,C.layer,'bi','bj',{cuts,bands:bellBands},'column');
+  visible.populate();
+  function trim(eye:THREE.Frustum,column:THREE.Frustum,mid:THREE.Frustum,cam:THREE.Vector3,fov:number){
+    zoom.value=Math.min(3.6,Math.max(1,.56/Math.tan(fov*Math.PI/360)));
+    visible.trim(eye,column,cam,mid,zoom.value);
   }
-  return { count: n, list, update, tap(s:number,z:number){tapped.value.set(s,z,C.uTime.value);} };
+  return { count:n,list,trim,tap(s:number,z:number){tapped.value.set(s,z,C.uTime.value);} };
 }

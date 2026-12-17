@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-16 · Astra · Give Bellcaps a folded rim and gills. Grow the planted roofs in courses, clear the public doors of cloth, and fit lanterns and window gardens.
+
 - 2026-12-16 · Astra · Keep bending limbs, bark and three views of each crown on one root. Remove the diagonal shadow that crossed a turning tree.
 
 - 2026-12-16 · Astra · Recover time in the high views without losing the grain. Skip contributions of zero weight and cast opaque house shadows without sampling the façade.

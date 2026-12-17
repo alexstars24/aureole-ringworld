@@ -4,12 +4,13 @@
 // from the far side a village reads as a faint cluster of warm points.
 import * as THREE from 'three/webgpu';
 import { attribute, vec3, vec2, float, int, varying, normalize, mix, smoothstep, floor, abs, max, length, positionWorld, dot, select, hash, round, step, texture, uniform, uniformArray } from 'three/tsl';
-import { Builder, nearKey, CLOTH, EMBER, WICK, GLASS, GLOW, JOINERY, ROOF, STONE, WALL, WOOD, METAL, GLAZE, LINEN, PAPER } from './masonry-kit.ts';
+import { Builder, nearKey, CLOTH, EMBER, WICK, GLASS, GLOW, LANTERN, JOINERY, ROOF, STONE, WALL, WOOD, METAL, GLAZE, LINEN, PAPER } from './masonry-kit.ts';
 import { hangCloth } from './cloth.ts';
 import { hearths } from './hearths.ts';
 import { shuttle } from './shuttles.ts';
 import { well } from './wells.ts';
-import { eaves } from './street-fronts.ts';
+import { turfRoof } from './turf.ts';
+import { eaves, pendant, sillGarden } from './street-fronts.ts';
 import { windlass } from './workshop.ts';
 import { houseSkin } from './house-skin.ts';
 import { interior } from './interiors.ts';
@@ -152,13 +153,15 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
   const wood = [0.20, 0.14, 0.09], stone = [0.32, 0.31, 0.29];
   const wallCode = (k: number) => k + 8 * st.wallPat, roofCode = ROOF + 8 * st.roofPat;
   const fl = h.floor, base = h.stilts > 0 ? fl : h.ground - 0.5, wh = CEILING, top = fl + wh;   // cottages: low walls, big roofs
-  // a lamp by the door of most houses
-  const doorLamp = (X: number, Z: number) => {
-    if (hashU(h.seed * 9.7e5) > 0.65) return;
-    B.box(X - 0.04, X + 0.04, fl + 2.3, fl + 2.38, Z - 0.02, Z + 0.24, [0.17, 0.12, 0.08], WOOD);
-    B.box(X - 0.1, X + 0.1, fl + 1.95, fl + 2.25, Z + 0.1, Z + 0.3, [0.9, 0.75, 0.45], GLOW);
-    const [ls, lz] = localToStrip(h.s, h.z, f, X, Z + 0.2);
-    lights.push({ s: ls, z: lz, y: fl + 2.1, ns: 0, nz: 0, I: 0.55, win: false });
+  // Keep the bracket, flame and light on the ground in one place.
+  const doorLamp = (x:number,wall:number,hall=false)=>{
+    if(!hall&&hashU(h.seed*9.7e5)>.65)return;
+    const size=hall?.182:.116,top=fl+(hall?2.59:2.356),z=wall+(hall?.376:.22);
+    B.box(x-.039,x+.039,top,top+.063,wall-.048,z+.058,wood,WOOD,true);
+    B.box(x-.066,x+.066,top-.211,top+.076,wall-.061,wall+.068,wood,WOOD);
+    pendant(B,x,top,z,size);
+    const [ls,lz]=localToStrip(h.s,h.z,f,x,z);
+    lights.push({s:ls,z:lz,y:top-size*2.11,ns:0,nz:0,I:hall?.82:.55,win:false});
   };
   // stilts and the deck they carry
   if (h.stilts > 0) {
@@ -304,11 +307,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
       }
       B.box(x-.89,x+.89,fl+.812,fl+.962,zz-.03,zz+.3,lime,STONE);
       B.box(x-.84,x+.84,fl+2.39,fl+2.57,zz,zz+.25,lintel,STONE);
-      for(let j=-2;j<=2;j++){
-        const u=x+j*.248;
-        B.cyl(u,zz+.174,.118,fl+.968,fl+1.103,7,[.4,.191,.091],GLAZE);
-        B.cyl(u,zz+.174,.11,fl+1.103,fl+1.213+.089*Math.cos(j*7),7,j%2?[.118,.213,.063]:[.271,.294,.047],WOOD);
-      }
+      sillGarden(B,h,x,zz,paint);
     }
     B.box(-1.86,1.86,fl+2.82,fl+3.02,zz+1.112,zz+1.395,oak,JOINERY);
     // From across the green, identify an open door by shape as well as dye.
@@ -341,7 +340,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
       }
     }
     B.room=undefined;B.at(h.s,h.z,h.heading);
-    doorLamp(DOOR+.36,d/2);
+    for(const sign of [-1,1])doorLamp(sign*1.843,d/2,true);
     B.box(-DOOR,DOOR,Math.min(base,fl-.4),fl-.1,d/2,d/2+.85,stone,STONE);
   }
   if (st.roofKind === 'flat') {
@@ -364,7 +363,8 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
   const eaveY = top - o * Math.tan(pitch), sl = Math.hypot(D / 2 + o, rise), cp = Math.cos(pitch), sp = Math.sin(pitch);
   const hip = st.roofKind === 'hip', rx = hip ? Math.max(0, W / 2 - D / 2) : W / 2 + o;
   const ex = W / 2 + o;
-  if(rx>.09)B.box(-rx-.07,rx+.07,ridge-.09,ridge+.145,-.145,.145,roofC.map(c=>c*.69),roofCode);
+  if(st.roofPat===2)turfRoof(B,h.s,h.z,st.streetGable?f+Math.PI/2:f,eaveY,rise,ex,D/2+o,rx,roofC);
+  else if(rx>.09)B.box(-rx-.07,rx+.07,ridge-.09,ridge+.145,-.145,.145,roofC.map(c=>c*.69),roofCode);
   for(const sign of [-1,1]){
     B.box(-ex-.044,ex+.044,eaveY-.128,eaveY+.029,sign*(D/2+o)-.073,sign*(D/2+o)+.073,oak,JOINERY);
     if(!simple||h.loft)for(let j=0;j<7;j++){
@@ -384,9 +384,9 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
       const seed = rnd();
       B.tri([[sx * W / 2, top, sx * D / 2], [sx * W / 2, top, -sx * D / 2], [sx * W / 2, ridge, 0]], [[0, wh], [D, wh], [D / 2, wh + ridge - top]], [sx, 0, 0], wallC, wallCode(WALL), h.room ? 0 : D, seed);
     }
-    if (st.roofKind === 'turf' || st.roofPat === 1 || st.roofPat === 4) {
-      // turf sits on a timber edge; thatch is a thick bundle at the eaves
-      const edge = st.roofKind === 'turf' ? wood : roofC.map(x => x * 0.75), ec = st.roofKind === 'turf' ? WOOD : roofCode, et = st.roofKind === 'turf' ? 0.25 : 0.35;
+    if (st.roofPat === 1 || st.roofPat === 4) {
+      // The thatcher binds a thick bundle at the eaves.
+      const edge=roofC.map(x=>x*.75),ec=roofCode,et=.35;
       B.box(-ex, ex, eaveY - et, eaveY, D / 2 + o - 0.25, D / 2 + o, edge, ec);
       B.box(-ex, ex, eaveY - et, eaveY, -D / 2 - o, -D / 2 - o + 0.25, edge, ec);
     }
@@ -398,8 +398,8 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     B.box(-w/2,w/2,top-.14,top+.058,front-.022,front+.127,oak,JOINERY);
     for(const sign of [-1,1]){
       const run=sign*(D/2+o);
-      B.rake(0,ridge+.043,run,eaveY+.043,front+o-.132,front+o+.02,.218,paint);
-      B.rake(0,ridge-.107,run,eaveY-.107,front+o+.02,front+o+.05,.047,lime);
+      if(st.roofPat!==2)B.rake(0,ridge+.043,run,eaveY+.043,front+o-.132,front+o+.02,.218,paint);
+      B.rake(0,ridge-.107,run,eaveY-.107,front+o+.018,front+o+.058,.047,lime);
       if(peak>1.16)B.rake(0,top+.122,sign*w*.25,top+peak*.43,front,front+.138,.148,oak);
       // Purlin ends between the roof and the gable wall.
       for(const fraction of [.29,.64,.88]){
@@ -471,9 +471,9 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { con
       const y = groundAt(L.s, L.z);
       B.box(-0.07, 0.07, y - 0.3, y + 2.5, -0.07, 0.07, [0.17, 0.12, 0.08], WOOD);
       B.box(-0.05, 0.6, y + 2.35, y + 2.45, -0.04, 0.04, [0.17, 0.12, 0.08], WOOD);
-      B.box(0.42, 0.68, y + 1.95, y + 2.3, -0.13, 0.13, [0.9, 0.75, 0.45], GLOW);
-      const [ls, lz] = localToStrip(L.s, L.z, 0, 0.55, 0);
-      lights.push({ s: ls, z: lz, y: y + 2.1, ns: 0, nz: 0, I: 1, win: false });
+      pendant(B,.55,y+2.35,0,.137);
+      const [ls,lz]=localToStrip(L.s,L.z,0,.55,0);
+      lights.push({s:ls,z:lz,y:y+2.35-.137*2.11,ns:0,nz:0,I:1,win:false});
     }
   }
   hearths(scene,flues,C.uSun,C.uTime);
@@ -501,8 +501,9 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { con
   const nUp = dot(normalize(attribute('normal', 'vec3')), up).mul(0.5).add(0.5);
   const amb = alb.mul(ambient(day, nUp, C.uSunE));
   const backlit=select(glass,.201,lit).mul(2.27).mul(lead.mul(-.93).add(1)).mul(ripple);
+  const flame=float(1).sub(smoothstep(.051,.268,vv.sub(.177).abs())).mul(2.47).add(.81);
   const glow=select(rose,enamel.mul(vec3(1.41,1.19,.831)),
-    select(pane,warm.mul(backlit).mul(bcol.g.mul(.95).add(.718)),select(kind.equal(GLOW),warm.mul(6.1),vec3(0))));
+    select(pane,warm.mul(backlit).mul(bcol.g.mul(.95).add(.718)),select(kind.equal(GLOW),warm.mul(select(code.equal(LANTERN),flame,6.1)),vec3(0))));
   const wallness = float(1).sub(abs(dot(normalize(attribute('normal', 'vec3')), up)));
   const pool = lampAtP(positionWorld, wallness).mul(night);
   // A little floor plan per type of room. Occlusion comes from the same

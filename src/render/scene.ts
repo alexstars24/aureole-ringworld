@@ -1628,7 +1628,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // ---- trees ----
   // ---- native plants (flora.ts): bellcaps first, so trees keep clear of their stems ----
   const wildGround = (s:number,z:number) => !reserved(s,z) && !crofts.cultivated(s,z) && openRock(s,z)<.23;
-  const bellcaps = createBellcaps(scene, world, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && wildGround(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uTime, layer: MID_CASTER });
+  const bellcaps = createBellcaps(scene, world, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && wildGround(ts,tz), { surfaces:surfaces.stone, bend, frame, shadowFn, uSun, uSunE, uTime, layer: MID_CASTER });
   const capBuckets = new Map<number, number[][]>();
   for (const b of bellcaps.list) { const k = Math.floor(b[0] / 100); if (!capBuckets.has(k)) capBuckets.set(k, []); capBuckets.get(k)!.push(b); }
   const nearBellcap = (ts: number, tz: number) => {
@@ -1775,7 +1775,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const dt=lastT<0?0:time-lastT;
       updateSeal(camW,camera.fov);
       boats.update(camW,time);vill.roomsNear(camW,dt);works(sCam,time);trees.update(sCam,camW.z,camW,camera.fov);rocks.update(sCam,camW.z);
-      trees.trim(eyeFrustum,beam,sunShadows.midColumn,camW,camera.fov);rocks.trim(eyeFrustum,beam,camW);bellcaps.update(sCam,camW.z,eyeFrustum,beam);
+      trees.trim(eyeFrustum,beam,sunShadows.midColumn,camW,camera.fov);rocks.trim(eyeFrustum,beam,camW);
+      bellcaps.trim(eyeFrustum,beam,sunShadows.midColumn,camW,camera.fov);
       const el=-L[0]*Math.sin(th)+L[1]*Math.cos(th);
       const night=1-sunLit([camW.x,camW.y,camW.z],L)*THREE.MathUtils.smoothstep(el,-.04,.12);
       const localNight=villages.map(({site:v})=>{

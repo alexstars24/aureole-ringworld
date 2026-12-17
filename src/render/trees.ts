@@ -234,7 +234,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const inst=new Float32Array(limit*4),inst2=new Float32Array(limit*4);
     const a1=new THREE.InstancedBufferAttribute(inst,4),a2=new THREE.InstancedBufferAttribute(inst2,4);
     geo.setAttribute('ti',a1);geo.setAttribute('tj',a2);geo.instanceCount=0;
-    const eye=visibleInstances(scene,geo,m,cut===WALK?C.layers.near:C.layers.far,'ti','tj',undefined,!small);
+    const eye=visibleInstances(scene,geo,m,cut===WALK?C.layers.near:C.layers.far,'ti','tj',undefined,small?'stand':'proxy');
     return {geo,inst,inst2,a1,a2,eye,limit,n:0};
   }
   const trees=[WALK,BANK,RIDGE].map(cut=>[
