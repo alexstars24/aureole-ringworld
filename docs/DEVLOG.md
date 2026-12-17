@@ -2,6 +2,11 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-16 · Browser release · Astra
+
+- Enabled Pages in workflow mode and allowed `codex/ringworld-directions` in the deployment environment. Build from the lockfile, bake missing geography, run tests and write only the standalone game into the site directory. Only the deployment job can publish.
+- All 173 tests passed locally. The staged index and the offline release matched byte for byte (14,877,022 bytes). The hosted build and live browser check follow the first push.
+
 ## 2026-12-16 · Two pastures above Highfold · Astra
 
 - Keep the low bank green and let one broad front of standing hay follow the shoulder toward the sand. The same survey places open-grown trees, limits flowers and colours both the ground and the individual shoots. The field atlas reads it too. No change to heights, water courses or saved state.
