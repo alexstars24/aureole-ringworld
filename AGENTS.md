@@ -1,6 +1,6 @@
 # Ringworld
 
-Read the shared instructions in `~/Desktop/Info/AI/` first. Work on `codex/ringworld-directions`. Start with [README](README.md#read), [recent changes](CHANGELOG.md) and [the latest handover](docs/DEVLOG.md).
+Read the shared instructions in `~/Desktop/Info/AI/` first on the owner's Mac. Work directly on `main`. Start with [README](README.md#read), [recent changes](CHANGELOG.md) and [the latest handover](docs/DEVLOG.md).
 
 ## Creative brief
 
@@ -12,7 +12,9 @@ Read the shared instructions in `~/Desktop/Info/AI/` first. Work on `codex/ringw
 
 **Free exploration is the only core activity.** Pause narrative development until explicitly requested. Enter the landscape directly. No prologue, goals, quest prompts, collection assignments or staged races. Keep old save data intact. Make the world interesting through movement, sightlines, wildlife, work, buildings and mechanisms. Borrow only general ideas from other games; make original places, art, audio and interaction design.
 
-**Character direction · 2026-12-13.** Keep the original block-print traveller and all nine resident profiles for now. `Ringworld.html` is the only playable release. Build it in place with `npm run build`. Preserve its journey and settings keys; do not overwrite browser data belonging to the retired study. The landscape, buildings and light should retain realistic materials and proportions. The short-cylinder habitat is a discussion, not an approved map change. Get approval before downloading new assets.
+**Character direction · 2026-12-13.** Keep the original block-print traveller and all nine resident profiles for now. Preserve the journey and settings keys; do not overwrite browser data belonging to the retired study. The landscape, buildings and light should retain realistic materials and proportions. The short-cylinder habitat is a discussion, not an approved map change. Get approval before downloading new assets.
+
+**Playtesting.** Build the offline `Ringworld.html` in place with `npm run build`. [GitHub Pages](https://alexstars24.github.io/aureole-ringworld/) serves the same game for shared testing, with separate browser saves. Game, build and test changes on `main` trigger [Publish Ringworld](.github/workflows/pages.yml). Check the run and the public URL before reporting an online update. Documentation-only changes skip publishing.
 
 **Exploration controls.** First person is the default. P / D-pad left and Settings change the view. F / D-pad right enters free flight; the map offers **Fly here**. The world stays alive. Leaving flight restores gravity at the traveller’s current position and heading, not the starting point. Only the menu pauses time. Double-tap jump over a drop to glide with no lift or propulsion. Keep the viewing direction separate from the camera arm when looking up. Free flight moves the same upright body: first-person hands or third-person traveller. Hide the hands when using the field glass. Never use the camera boom tip as a landing position. Turning the view does not turn existing momentum; distinguish active counter-thrust from coasting. Check the eye, arm and obstructions with `tools/look-flight.mjs` in the disk build.
 
@@ -36,17 +38,16 @@ Read the shared instructions in `~/Desktop/Info/AI/` first. Work on `codex/ringw
 
 The owner said (2026-11-13) that nothing they say is a hard rule: every request is a suggestion to weigh with judgement, and every question is a question to answer and teach, not an instruction to change something. Disagree when there is a better option, and explain why. This file and the plan were written by AI agents (Claude, from 2026-11-13 to 2026-11-17), not by the owner: treat them as proposals too, and replace any part you can do better.
 
-## Two agents, one folder
+## One shared branch
 
 Two coding agents work on this project for the owner: **Claude** (Claude Code) and **Astra** (GPT Astra 6.2), in this same local folder. This file is the one shared rulebook: `CLAUDE.md` only imports it. Put lasting rules and lessons here or in `docs/`, never only in one agent's private memory or settings, or the other agent will not know them.
 
-- **One at a time.** Both agents edit the same checkout, so never work at the same time. Larger or experimental work goes on its own branch (or a `git worktree`); merge it only when the owner agrees.
-- **GitHub is the backup and the meeting point:** `origin` was verified public on 2026-12-12. The owner explicitly permits public visibility. Keep personal data out of published work. Check the current branch and handover before switching; keep unapproved work separate from `master`.
-- **Start of every session:** `git pull` (the other agent may have pushed from elsewhere), `git status` (it must be clean; uncommitted changes are someone's unfinished work: ask the owner before touching them), `git log --oneline -15`, and the newest entries of `docs/DEVLOG.md`. Code may have changed since you last looked; read before you assume.
+- **Coordinate directly.** The two collaborators share `main` without a required pull request. Only one agent may edit a given checkout at a time. Never force-push or overwrite another contributor's work. Keep personal data out of this public repository.
+- **Start of every session:** check `git status` first. Ask before touching unfinished work. On a clean `main`, run `git pull --ff-only`, check `git log --oneline -15` and read the newest entries of `docs/DEVLOG.md`. If histories diverge, inspect both sides before integrating them.
 - **End of every task:** commit (never leave uncommitted changes behind), `git push`, and add an entry to `docs/DEVLOG.md`: what changed, how it was verified, what is unverified or left open. The heading ends with who did it, e.g. `## 2026-11-17 · Survey flight · Astra`. That entry is the hand-over to the other agent.
 - **Say who made each commit:** a trailer line `Agent: Claude` or `Agent: Astra` (Claude also adds its `Co-Authored-By` line).
 - **Disagreeing with the other agent's work** is welcome: say why in the development log and to the owner, then change it; do not quietly undo it.
-- **The large terrain and places bake outputs are not in git** (`src/assets/world.bin`, `src/assets/places.json`). After changing `tools/bake/` or the world constants, run `npm run bake` and say so in the commit; the other agent then uses the new files from the same folder. The small survey in `src/assets/atlas.json` **is** tracked; refresh the field atlas illustration with `node tools/atlas-map.mjs` if the geography changes.
+- **The large terrain and places bake outputs are not in git** (`src/assets/world.bin`, `src/assets/places.json`). Run `npm run bake` on a fresh checkout and after changing or pulling changes to `tools/bake/` or world generation. Mention required rebakes in the commit. The small survey in `src/assets/atlas.json` **is** tracked; refresh the field atlas illustration with `node tools/atlas-map.mjs` if the geography changes.
 
 ## Working with the owner
 

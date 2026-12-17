@@ -2,6 +2,11 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-17 · One branch for both collaborators · Astra
+
+- Both older tips were ancestors of `ab3dd5a`: the old default was 51 commits behind and the atlas branch 47 behind. No open pull requests. Fast-forwarded the default and renamed it to `main` on GitHub without rewriting history. Local tracking, the Pages environment and publication trigger now target `main`.
+- No changes to the game, hosted path or save keys. Keep the old development refs until the first publication from `main` is verified.
+
 ## 2026-12-16 · Browser release · Astra
 
 - Enabled Pages in workflow mode and allowed `codex/ringworld-directions` in the deployment environment. Build from the lockfile, bake missing geography, run tests and write only the standalone game into the site directory. Only the deployment job can publish.

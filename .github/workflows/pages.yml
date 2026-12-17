@@ -2,7 +2,7 @@ name: Publish Ringworld
 
 on:
   push:
-    branches: [codex/ringworld-directions]
+    branches: [main]
     paths:
       - 'src/**'
       - 'tools/bake/**'

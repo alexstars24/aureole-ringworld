@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-17 · Astra · Use one shared `main` for development and the GitHub Pages playtest so fresh clones start on the current game.
+
 - 2026-12-16 · Astra · Build and publish the tested game to GitHub Pages from the exploration branch.
 
 - 2026-12-16 · Astra · Carry green pasture into tall golden savanna above Highfold. Match the map, crowns and grass at both distances. Share the sky and wave work and skip hidden soil and interior lighting.

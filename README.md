@@ -60,6 +60,8 @@ Open the game above and select **Explore**. Return in the same browser profile a
 
 ## Build
 
+We work directly on `main`. Run `git pull --ff-only` before editing, agree on who is changing what, then test, commit and push. Never force-push over someone else's work.
+
 ```sh
 npm ci
 npm run bake                     # required on a clean checkout
@@ -71,4 +73,4 @@ node tools/filecheck.mjs captures/start
 
 Use Node with TypeScript stripping (tested with Node 26) and installed Google Chrome for browser checks. Use `npm run dev` for local development. With an existing output directory, `RINGWORLD_OUTPUT=captures/review.html npm run build` leaves the player's file alone. See [verification by feature](docs/TECHNICAL_DESIGN.md#verification) before shipping.
 
-**Publishing.** [Publish Ringworld](.github/workflows/pages.yml) runs on game, build and test changes pushed to `codex/ringworld-directions`. It bakes the geography from scratch, runs the tests and publishes the standalone build as `index.html` on GitHub Pages. Documentation-only pushes skip deployment. The generated HTML stays out of Git.
+**Publishing.** [Publish Ringworld](.github/workflows/pages.yml) runs on game, build and test changes pushed to `main`. It bakes the geography from scratch, runs the tests and publishes the standalone build as `index.html` on GitHub Pages. Documentation-only pushes skip deployment. The generated HTML stays out of Git.
