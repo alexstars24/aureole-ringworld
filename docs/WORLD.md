@@ -92,6 +92,8 @@ At **Thread Lake**, a long drift of gravel barely clears the water. Stems caught
 
 The White Nail rises on the road bank. Across the water the country opens into a tilted table of grass; long views return between folds. Snow collects in the lee of bare crests while the sunward pasture below dries to straw. Grazing keeps tree seedlings down on the open bank. The turf roofs on the sheltered side lie low in the wind.
 
+The two pastures feed the same flocks at different times. The short green sward follows the river and the damp backs of **The Folds**. Farther upwater the wind dries the exposed shoulder long before it dries the roots. A second, taller grass ripens there, gold above the knee and olive at the sheath. Trees that survive the browsing years spread out above the reach of a ewe. Highfold leaves this standing hay for the return from the high lakes; a family that cuts the last of it must bring fodder to the hospice.
+
 In **The Folds** an entire flock can vanish from sight in the trough immediately below a shepherd. The cold pools on the opposite ridge are **The Sisters**. Their shorelines are close in height, but one catches the first belt of light while the other remains under the snow bank. The herders name the pasture between them by the later thaw.
 
 Flocks are divided by the reach of a day's return to water. The common right is measured in nights under cover, not in acres. The old hospice continued to take in wet wool even after carts returned to the bridge. A coarse, smoke-dark length of cloth can be evidence of a hard winter: good fleece was then used for repairs rather than sold.

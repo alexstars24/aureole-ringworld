@@ -92,32 +92,41 @@ export function glacierGrain(q:Surface,slope:any,catchment:any){
 // The eye above the field sees the same leaf as the eye in it. Vary its
 // value along the slope and at the water's edge. Reserve straw for soil
 // that is actually drying out, and keep it distinct from harvested grain.
-export function meadowColour(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,water:any,h:any,gz:any,slope:any){
+export function meadowColour(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,water:any,h:any,gz:any,slope:any,straw:any){
   const edge=smoothstep(136,9,water);
   const exposed=gz.mul(-2.5).clamp(-1,1).mul(smoothstep(.025,.28,slope));
-  const drain=lie.ridge.mul(.38).sub(lie.hollow.mul(.41)).add(exposed.mul(.24));
-  const moisture=wet.mul(.32).add(edge.mul(.43)).sub(drain);
-  const thin=smoothstep(.22,.8,arid.add(slope.mul(.23)).sub(moisture.mul(.34)));
+  // Water darkens roots. Small gullies should not turn a stand into
+  // a second species or bleach the sunward faces of individual tufts.
+  const drain=lie.ridge.mul(.13).sub(lie.hollow.mul(.14)).add(exposed.mul(.075));
+  const moisture=wet.mul(.11).add(edge.mul(.59)).sub(drain);
+  const thin=smoothstep(.27,.84,arid.add(slope.mul(.12)).sub(moisture.mul(.18)));
   const upland=smoothstep(161,358,h).mul(cold.mul(2.8).min(1));
-  const bank=mix(vec3(.091,.165,.046),vec3(.043,.111,.046),smoothstep(-.16,.85,moisture));
+  const bank=mix(vec3(.086,.161,.047),vec3(.047,.116,.046),smoothstep(-.32,.85,moisture));
   const lea=mix(bank,vec3(.129,.188,.064),thin);
   const fell=mix(lea,vec3(.103,.144,.08),upland.mul(.69));
-  return mix(fell,vec3(.218,.163,.078),smoothstep(.43,.78,arid.sub(moisture.mul(.15))));
+  const green=mix(fell,vec3(.218,.163,.078),smoothstep(.43,.78,arid.sub(moisture.mul(.15))));
+  const hay=mix(vec3(.357,.225,.056),vec3(.274,.192,.051),moisture.add(.38).clamp(0,1));
+  return mix(green,hay,straw);
 }
 
 // Lines of seed heads follow a prevailing wind. Broad changes in leaf
 // colour belong to the soil above, not to the phase of a texture.
 export function windGrass(q:Surface,gust:any){
-  const flow=vec2(q.n1.mul(.046),q.n2.mul(.016).add(q.n1.mul(.089)));
-  const lay=grain(q,across,.00143,.0092,flow,.59);
-  const tufts=grain(q,[.88,.475],.013,.069,vec2(lay.g.mul(.085),lay.a.mul(.15)),.36);
+  const flow=vec2(q.n1.mul(.018),q.n1.mul(.035));
+  const lay=grain(q,across,.00091,.0076,flow,.59);
+  const tufts=grain(q,[.88,.475],.029,.073,vec2(lay.g.mul(.056),lay.a.mul(.118)),.36);
   const tips=lay.g.mul(.64).add(tufts.b.mul(.73));
   // Longer leaves turn their paler undersides to the wind. Break up
   // each front at the stand scale; leave a short sward almost still.
   const ears=smoothstep(.04,.9,tips);
   const turn=gust.sub(.5).mul(ears.mul(.17).add(.033)).mul(smoothstep(1.63,.46,q.pixel));
-  return lay.r.mul(.102).add(tufts.r.mul(.134))
-    .add(smoothstep(.31,.92,tips).mul(.162)).add(turn).add(.978);
+  // The sides of a windrow reflect differently. Narrow, uneven
+  // highlights run with the lay, instead of circular changes of dye.
+  const rows=grain(q,[.916,.401],.0103,.021,vec2(lay.a.mul(.122),lay.r.mul(.128)),.74);
+  const comb=rows.r.sub(rows.b).mul(.122).add(tufts.r.sub(tufts.a).mul(.168))
+    .mul(smoothstep(.045,.225,q.pixel).mul(.51).add(.49));
+  return lay.r.mul(.047).add(comb)
+    .add(smoothstep(.31,.92,tips).mul(.067)).add(turn).add(.992);
 }
 
 // Several harvester passes between headlands remain visible after

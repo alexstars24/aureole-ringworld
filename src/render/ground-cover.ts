@@ -7,7 +7,7 @@ import { BED, WIND_SURVEY } from './ground.ts';
 import { ringUV } from './land-grain.ts';
 
 type Field={p:any;h:any;n1:any;n2:any;dq:any;lod:any};
-type Cover={lee:any;lag:any;slip:any;snow:any;dry:any;stone:any;wood:any;water:any;work:any};
+type Cover={canopy:any;lee:any;lag:any;slip:any;snow:any;dry:any;stone:any;wood:any;water:any;work:any};
 
 export function desertBed(map:any,p:any,dq:any){
   const {s,z,length,width}=windSurvey;
@@ -52,13 +52,13 @@ export function groundCover(map:any,q:Field,k:Cover){
         const cap=field(map,id);
         const detail=stand(map,id).add(tuft(map,id).mul(.84));
         const shape=detail.xy.add(cap.xy.mul(.31));
-        const value=detail.z.add(cap.z.mul(.57));
+        const value=detail.z.add(cap.z.mul(id===BED.lea?.21:.57));
         result.addAssign(vec4(shape.mul(bump),value.mul(pigment),value.mul(rough)).mul(amount));
       });
     };
     take(BED.wind,sand.mul(k.slip.mul(-.52).add(1)).mul(k.lag.mul(-.27).add(1)),.088,.115,.059);
     take(BED.firn,fresh,.14,.216,-.083);
-    take(BED.lea,sward.sub(crowns.mul(.69)),.299,.182,.06);
+    take(BED.lea,sward.sub(crowns.mul(.69)).mul(k.canopy),.222,.261,.05);
     take(BED.shards,rubble.add(crowns.mul(.71)).add(k.lag.mul(.18)),.215,.211,.073);
     return result.mul(float(1).sub(k.work.mul(.58))).mul(k.water.mul(-.61).add(1));
   })();

@@ -3,7 +3,7 @@
 // roofs and windows are patterned in the shader; windows and lanterns light up at night, so
 // from the far side a village reads as a faint cluster of warm points.
 import * as THREE from 'three/webgpu';
-import { attribute, vec3, vec2, float, int, varying, normalize, mix, smoothstep, floor, abs, max, length, positionWorld, dot, select, hash, round, step, texture, uniform, uniformArray } from 'three/tsl';
+import { Fn, If, attribute, vec3, vec2, float, int, varying, normalize, mix, smoothstep, floor, abs, max, length, positionWorld, dot, select, hash, round, step, texture, uniform, uniformArray } from 'three/tsl';
 import { Builder, nearKey, CLOTH, EMBER, WICK, GLASS, GLOW, LANTERN, JOINERY, ROOF, STONE, WALL, WOOD, METAL, GLAZE, LINEN, PAPER } from './masonry-kit.ts';
 import { hangCloth } from './cloth.ts';
 import { hearths } from './hearths.ts';
@@ -508,7 +508,11 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { con
   const glow=select(rose,enamel.mul(vec3(1.41,1.19,.831)),
     select(pane,warm.mul(backlit).mul(bcol.g.mul(.95).add(.718)),select(kind.equal(GLOW),warm.mul(select(code.equal(LANTERN),flame,6.1)),vec3(0))));
   const wallness = float(1).sub(abs(dot(normalize(attribute('normal', 'vec3')), up)));
-  const pool = lampAtP(positionWorld, wallness).mul(night);
+  const pool=Fn(()=>{
+    const spill=vec3(0).toVar();
+    If(night.greaterThan(0),()=>{spill.assign(lampAtP(P,wallness).mul(night));});
+    return spill;
+  })();
   // A little floor plan per type of room. Occlusion comes from the same
   // footprints used for walking, not from a decal in front of the camera.
   const shade=floorShade(villages.flatMap(v=>v.houses.filter(h=>h.room&&!h.room.fit&&(v.index===0||h.room.domestic))),[...B.plans.keys()]);
@@ -553,9 +557,15 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { con
   const skylight=vec3(.42,.62,.88).mul(float(.89).div(dot(window,window).add(1.46))).mul(day);
   const illumination=warm.mul(select(lot,fire,lamp).add(lamplight).mul(night.mul(.36).add(.69))).add(skylight);
   const sheltered=amb.mul(.72).add(alb.mul(pool.min(.27))).add(alb.mul(illumination)).mul(contact).mul(coving);
-  const litSurface=mix(amb.add(alb.mul(pool)),sheltered,indoor);
-  const burning=code.equal(WICK);
-  const lamps = litSurface.add(select(burning,warm.mul(oil.w).mul(2.13),vec3(0))).add(select(burning,vec3(0),glow).mul(night).mul(smoothstep(0.0, 1.0, night).mul(0.9).add(0.1)));
+  // The masonry batch also contains interiors. Only their fragments
+  // need the floor plan, hearth, window and individual lamp lookup.
+  const lamps=Fn(()=>{
+    const light=amb.add(alb.mul(pool)).toVar();
+    If(indoor.greaterThan(0),()=>{light.assign(sheltered);});
+    If(code.equal(WICK),()=>{light.addAssign(warm.mul(oil.w).mul(2.13));})
+      .Else(()=>{light.addAssign(glow.mul(night).mul(smoothstep(0,1,night).mul(.9).add(.1)));});
+    return light;
+  })();
   const litInterior=code.equal(EMBER);
   const sheen=select(calcite,bcol.mul(.19).mul(dot(view,attribute('normal','vec3')).abs().oneMinus().mul(.83).add(.17)),vec3(0));
   // Colonies on the crystals flash along a struck seam. Delayed light

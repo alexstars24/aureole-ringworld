@@ -123,16 +123,22 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32) -> vec4f {
   let phR = 3.0 / (16.0 * PI) * (1.0 + mu * mu);
   let g = 0.78; let phM = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
   let ext = sR + vec3f(sM * 1.1);
-  let n = 6;
-  let dt = (t1 - t0) / f32(n);
   var S = vec3f(0.0); var T = vec3f(1.0);
   // Project the view ray along the sun onto the sunward opening. Inside
   // its circle the air is lit. The sun's fixed tilt keeps sun.z positive.
   let slope = sun.xy / sun.z;
   let projected = rd.xy - rd.z * slope;
-  let stride = projected * dt;
   var rim = ro.xy + (HW + WALL_T - ro.z) * slope + projected * t0;
   var entry = RR - length(rim);
+  // For a nearby wall or water surface in uniform light the three
+  // density samples of one interval already resolve the valley layer.
+  // A bound on the projected path keeps six intervals whenever the
+  // ray might graze the rim, even with both ends in shadow.
+  let span = t1 - t0;
+  let safe = abs(entry) > span * length(projected) + 48.;
+  let n = select(6, select(1, 2, span > 90.), safe && span < 235.);
+  let dt = span / f32(n);
+  let stride = projected * dt;
   // Integrate the damp valley layer separately from the thin high air.
   // Only spend a short path in it when looking across the axis. Sample
   // density at the ends too: a long ray can skip both valley floors.

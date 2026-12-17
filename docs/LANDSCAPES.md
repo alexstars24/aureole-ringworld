@@ -11,7 +11,7 @@ The [two rivers](WORLD.md#what-the-builders-left) descend in opposite directions
 | Chalkwater Bay | A low shoreline under pale, cut steps opposite a resistant headland. | Find the lowest continuous shelf between broken inlets. |
 | The Cornlands | A working plain, a former meander and narrow raised strips. | Follow the mill levee between shallow cuts. |
 | Cedar Vale | Connected shade on one bank, a clearing at Thread Lake on the other. | Cross the gravel bar and see the forest from the water. |
-| The High Downs | Convex pasture against one high crest, the White Nail. | A low fold conceals the next valley until its last few steps. |
+| The High Downs | A green plain rises to a golden savanna across from the White Nail. | Follow the green river margin beneath the spreading crowns, or take the higher line through the seed heads toward the dunes. |
 | Crown Gorge | A steep interruption in the river, red slots and a dry basin. | Cross between the two arms of the Split; compare sheltered sand with the exposed edge. |
 | The Seven Falls | Wet limestone ledges and isolated saline hollows. | Walk the saddle at the Winnows, or pass behind falling water. |
 | The Long Lakes | The broken Red Selvage across from low tongues of gravel. | Follow the ribs at Sawwater to a flooded cut. |

@@ -7,6 +7,7 @@ import {stripToWorld as W, R, skyFor} from '../src/ring/const.ts';
 import {roadAt} from '../src/ring/trails.ts';
 import {REGION_LEN} from '../src/ring/regions.ts';
 import sharp from 'sharp';
+import {VANTAGES} from './vantages.mjs';
 import assert from 'node:assert/strict';
 const out=process.argv[2]||'captures/distance';mkdirSync(out,{recursive:true});
 const sites=[
@@ -102,10 +103,11 @@ async function country(frame,land,label,height){
     .resize(17,9,{fit:'fill'}).removeAlpha().raw().toBuffer();
   const colour=[];
   for(let i=0;i<tiles.length;i+=3)
-    colour.push(tiles[i+1]-tiles[i+(land==='grass'?0:2)]);
+    colour.push(land==='straw'?tiles[i]-tiles[i+1]:tiles[i+1]-tiles[i+(land==='grass'?0:2)]);
   colour.sort((a,b)=>a-b);
   const tenth=colour[15],median=colour[76];
   if(land==='grass')assert(tenth>12,label+' lost green cover');
+  else if(land==='straw')assert(tenth>10&&tenth>median*.65,label+' lost the standing gold');
   else assert(tenth>30&&tenth>median*.78,label+' lost the warm sand mantle');
   if(height!==104)return {tenth,median};
 
@@ -147,10 +149,28 @@ async function grazing(p){
   }
 }
 
+// Grain can pass its lower limits while the whole field looks stained.
+// Measure the tree-free foreground, filtering out blades and the broad
+// fall of light over the hill. Keep this independent of the detail floor.
+async function pasture(p){
+  const view=VANTAGES.find(v=>v.name==='open-downs');
+  await p.evaluate(`(async()=>{${view.code}
+    d.fixScale(1);d.RS.camera.fov=62;d.RS.camera.updateProjectionMatrix();
+    d.hero().group.visible=false;await d.renderShot(6,18);
+  })()`);
+  const frame=await p.screenshot({path:out+'/open-downs.png'});
+  const turf=sharp(frame).extract({left:237,top:508,width:648,height:178}).greyscale();
+  const [near,far]=await Promise.all([8,49].map(r=>turf.clone().blur(r).raw().toBuffer()));
+  const rms=Math.sqrt(near.reduce((sum,v,i)=>sum+(v-far[i])**2,0)/near.length);
+  console.log('open-downs mid-scale contrast',rms.toFixed(2));
+  assert(rms<3.5,'Broad patches returned beneath the grass');
+}
+
 async function materials(p){
   await p.addStyleTag({content:'#title,#keys,#hud,#markers,#help,#codex,.ui{display:none!important}'});
+  await pasture(p);
   const rows=[];
-  for(const [land,s,z,light] of [['sand',15183,664,.61],['crest',14260,644,-.69],['snow',10427,-861,-.59],['grass',9200,845,.83]]){
+  for(const [land,s,z,light] of [['sand',15183,664,.61],['crest',14260,644,-.69],['snow',10427,-861,-.59],['grass',9200,845,.83],['straw',10650,790,.83]]){
     for(const [height,fov,scale=1] of [[42,60],[104,60],[252,60],[555,60],[870,60],[555,24],[555,60,.65]]){
       const label=land+'-'+height+'-'+fov+(scale===1?'':'-reduced');
       await p.evaluate(async({s,z,light,height,fov,scale})=>{
@@ -160,12 +180,12 @@ async function materials(p){
         await d.renderShot(5,18);
       },{s,z,light,height,fov,scale});
       const frame=await p.screenshot({path:out+'/surface-'+label+'.png'});
-      const whole=(land==='sand'||land==='grass')&&fov===60&&scale===1&&[104,252,555].includes(height)
+      const whole=['sand','grass','straw'].includes(land)&&fov===60&&scale===1&&[104,252,555].includes(height)
         ?await country(frame,land,label,height):undefined;
       const row={label,...await frequencies(frame),whole};
       // A loose floor, not a target for maximising high-frequency noise.
-      // The centre of these four frames is land even at the widest lens.
-      const limit=scale*(land==='snow'?1.62:land==='grass'?2.26:1);
+      // The centre of these frames is land even at the widest lens.
+      const limit=scale*(land==='snow'?1.62:(land==='grass'||land==='straw')?2.26:1);
       assert(row.fine>limit&&row.middle>limit,label+' lost a visible scale of detail');
       rows.push(row);console.log(label,row.fine,row.middle);
     }

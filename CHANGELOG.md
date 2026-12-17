@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-16 · Astra · Carry green pasture into tall golden savanna above Highfold. Match the map, crowns and grass at both distances. Share the sky and wave work and skip hidden soil and interior lighting.
+
 - 2026-12-16 · Astra · Clear flickering sills, steady stairs and coordinate swimming in both views. Open the Court of the Keys, carry water over the spillway and restore meadow and dune colour at distance.
 
 - 2026-12-16 · Astra · Give Bellcaps a folded rim and gills. Grow the planted roofs in courses, clear the public doors of cloth, and fit lanterns and window gardens.

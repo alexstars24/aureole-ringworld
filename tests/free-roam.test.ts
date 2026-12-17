@@ -5,7 +5,8 @@ import {parseWorld,sampleField} from '../src/ring/field.ts';
 import {boatways,course,clearHull,launches,row,passenger,passing,rippleAtBlade,rocking} from '../src/ring/boatways.ts';
 import {layoutVillages,localToStrip} from '../src/ring/villages.ts';
 import {roomFloor,roomIndex,pushRoom,roomLocal,roomAt,blocksSight,CEILING} from '../src/ring/rooms.ts';
-import {rainShadow} from '../src/ring/rain-shadow.ts';
+import {valley} from '../src/ring/country.ts';
+import {rainShadow,savanna} from '../src/ring/rain-shadow.ts';
 import {DX,HW,NX,NZ,stripToWorld} from '../src/ring/const.ts';
 import {Scene,Vector3} from 'three/webgpu';
 import {createBoats} from '../src/render/boats.ts';
@@ -97,6 +98,29 @@ it('keeps the last two terrain rows continuous at both glass edges and the dry b
   }
   expect(max).toBeLessThan(.025);expect(sampleField(world.height,0,HW)).toBeCloseTo(sampleField(world.height,NX*DX,HW));
   expect(rainShadow(12550,720)).toBeGreaterThan(.9);expect(rainShadow(12800,275)).toBe(0);
+});
+it('ripens once across each high pasture, leaving the river and the opposite bank green',()=>{
+  for(let z=600;z<=HW;z+=40){
+    let last=savanna(9500,z),jump=0,back=0;
+    expect(last).toBe(0);
+    for(let s=9504;s<=10700;s+=4){
+      const next=savanna(s,z);
+      jump=Math.max(jump,next-last);back=Math.max(back,last-next);
+      last=next;
+    }
+    expect(last).toBe(1);
+    expect(back).toBe(0);
+    expect(jump).toBeLessThan(.015);
+  }
+  for(let s=9500;s<=12500;s+=16){
+    const {centre,width}=valley(s);
+    expect(savanna(s,centre+width)).toBe(0);
+    expect(savanna(s,-750)).toBe(0);
+  }
+  expect(savanna(9930,870)).toBe(0);
+  expect(savanna(10380,778)).toBeGreaterThan(.99);
+  expect(savanna(10650,790)).toBe(1);
+  expect(savanna(18906,778)).toBe(0);
 });
 it('uses the same floor outline, hearth and window posts for rooms in any orientation',()=>{
   const houses=layoutVillages(world).flatMap(v=>v.houses);

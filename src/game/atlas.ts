@@ -1,6 +1,6 @@
 import { blueIce, garden, mineral, vault } from '../ring/formations.ts';
 import { cinder, landmarks } from '../ring/habitats.ts';
-import { rainShadow, saltPan } from '../ring/rain-shadow.ts';
+import { rainShadow, saltPan, savanna } from '../ring/rain-shadow.ts';
 import { CIRC,DX,HW,NX,NZ } from '../ring/const.ts';
 import { offset, seats, wrap, type Point, type Pose } from '../ring/country.ts';
 import { roadAt } from '../ring/trails.ts';
@@ -98,9 +98,10 @@ function relief(w:WorldData,canopy:Cover){
    const shore=pool&&(!wet[i-1]||!wet[i-NX]);
    const s=(x*2+1.5)*DX,z=(y*2+1.5)*DX-HW;
    const dry=rainShadow(s,z),wood=canopy(s,z),ash=cinder(s,z);
+   const hay=savanna(s,z)*(1-dry);
    const salt=saltPan(s,z)>.55&&h<282;
    const rgb=pool?h>360||mineral(s,z)>.45?[81,142,154]:[45,101,105]:blueIce(s,z)>.45?[176,215,217]:salt||h>412?[242,226,194]:
-     [217-green*74-dry*9-wood*121-ash*86,195-green*26-dry*54-wood*63-ash*95,144-green*17-dry*57-wood*57-ash*55];
+     [217-green*74-dry*9-wood*121-ash*86+hay*24,195-green*26-dry*54-wood*63-ash*95-hay*5,144-green*17-dry*57-wood*57-ash*55-hay*33];
    const k=pool?((shore?1.8:1.29)-Math.min(.43,(water[i]-h)*.021)):(1+shade*.61)*contour;
    for(let n=0;n<3;n++)im.data[j+n]=rgb[n]*k+(Math.sin(i*1.781)*3.5);im.data[j+3]=255;
  }

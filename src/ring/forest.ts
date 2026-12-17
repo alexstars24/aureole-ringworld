@@ -1,6 +1,6 @@
 import { openRock } from './formations.ts';
 import { cinder, floodwood, folds, glade, springBank } from './habitats.ts';
-import { rainShadow } from '../ring/rain-shadow.ts';
+import { rainShadow, savanna } from './rain-shadow.ts';
 // Shared canopy density for terrain colour, tree placement and grazing habitat.
 import { CIRC, HW, NX, NZ, DX } from './const.ts';
 import { sampleField, type WorldData } from './field.ts';
@@ -43,6 +43,7 @@ export function forestMap(world: WorldData) {
     // Only the deep shaded folds carry copses. On the rolling bank,
     // read the shape of the hills rather than a belt of mixed forest.
     d*=1-pasture*(.99-.49*ss(.48,.79,stands));
+    d*=1-.91*savanna(s,z);
     d*=1-glade(s,z);
     d*=1-cinder(s,z);
     d*=1-openRock(s,z);

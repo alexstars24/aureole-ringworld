@@ -2,6 +2,18 @@ import { floodwood, springBank } from './habitats.ts';
 import { valley } from './country.ts';
 import { fbm, ss } from './noise.ts';
 
+// The outer grass table drains towards the river. Beyond the last
+// melt-fed fold the grass sets seed standing. One long front follows
+// the shoulder, not a threshold on each tuft's drainage or exposure.
+export function savanna(s:number,z:number){
+  if(s<9500||s>12500||z<50)return 0;
+  const {centre,width}=valley(s);
+  const bank=z-centre-width;
+  const brow=s+z*.24+62*Math.sin(z/145)+34*Math.sin(z/87);
+  const margin=bank+44*Math.sin(s/187)+16*Math.sin(s/76);
+  return ss(10130,10540,brow)*ss(12500,11870,s)*ss(65,345,margin)*ss(50,290,z);
+}
+
 // Continuous moisture masks used by the plant scatter, relief and atlas.
 export function saltPan(s:number,z:number){
   if(s<13800||s>16000||z> -505)return 0;
