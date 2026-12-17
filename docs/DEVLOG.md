@@ -5,7 +5,8 @@ Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMA
 ## 2026-12-17 · One branch for both collaborators · Astra
 
 - Both older tips were ancestors of `ab3dd5a`: the old default was 51 commits behind and the atlas branch 47 behind. No open pull requests. Fast-forwarded the default and renamed it to `main` on GitHub without rewriting history. Local tracking, the Pages environment and publication trigger now target `main`.
-- No changes to the game, hosted path or save keys. Keep the old development refs until the first publication from `main` is verified.
+- All 173 tests passed locally. [First main deployment](https://github.com/alexstars24/aureole-ringworld/actions/runs/50051475165) passed. The existing URL returned 200 and matched the disk build after decompressing the world. A fresh Chrome session entered and walked three metres with no page errors. No game or save changes.
+- Removed the merged branches after the live check, with exact remote tip checks to protect concurrent pushes. Verified only `main` remains locally, on GitHub and in the Pages deployment policy. Existing clones on other computers were not changed; on a clean checkout use `git fetch origin` then `git switch main`.
 
 ## 2026-12-16 · Browser release · Astra
 
