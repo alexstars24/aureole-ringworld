@@ -53,4 +53,3 @@ export function valley(s:number) {
 export const reservoir = {s:13500,z:-332};
 export const upperBend = {s:13500,z:-414};
 export const mill = {s:4500,z:0};
-export const citadel = {s:12800,z:0,h:272};

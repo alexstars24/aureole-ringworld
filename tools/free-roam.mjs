@@ -112,8 +112,8 @@ try{
  if(scan.bad.length)console.table(scan.bad.slice(0,14).map(o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,typeof v==='number'?+v.toFixed(2):v]))));
  console.table(scan.walks);console.log('Floor and wall conflicts:',scan.intrusions.length);
  assert.deepEqual(scan.intrusions,[]);assert(scan.walks.every(r=>r.ok));
- assert.equal(scan.towns,8);assert.equal(scan.count,516);
- assert.equal(scan.totals.watch,55);assert.equal(scan.totals.cistern,2);
+ assert.equal(scan.towns,8);assert.equal(scan.count,476);
+ assert.equal(scan.totals.watch,15);assert.equal(scan.totals.cistern,2);
  for(const [trade,n] of Object.entries({mill:1,keep:4,council:1,gallery:11,cloister:12}))assert.equal(scan.totals[trade],n,trade);assert.equal(scan.totals.hearth,16);
  console.log('Field rails crossed:',scan.vaulted,'of',scan.fences);assert(scan.fences>0);assert.equal(scan.vaulted,scan.fences);
  if(!process.argv.includes('--doors')){

@@ -1,5 +1,6 @@
 // Stage the approaches only. Use normal inputs for the actual interactions
 // and a new browser profile so the release file cannot modify an owner save.
+import {court, courtSite} from '../src/ring/sky-islands.ts';
 import assert from 'node:assert/strict';
 import {mkdirSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
@@ -89,24 +90,49 @@ try{
   });
   console.log('Stair profile and maximum successive eye-step difference (m):',motion);
   for(const r of motion)assert(r.n>24&&r.err<.001&&r.jitter<.002);
-  const paths=await p.evaluate(()=>{
+  // Start on the summit, not in the air. Catch West Step IV and steer
+  // out of the column onto the meadow, without survey flight.
+  const site=courtSite();
+  const arrival=await p.evaluate(({s,z,h})=>{
+    const d=__dbg,pl=d.player(),q=pl.st;
+    pl.resetMotion();
+    Object.assign(q,{s:10630,z:-1190,h:d.solidGround(10630,-1190,680),yaw:1.43,mode:'ground',stamina:100});
+    let lifted=false,glided=false;
+    for(let i=0;i<8000;i++){
+      if(q.z>99&&q.h>572)lifted=true;
+      const ds=(lifted?s-66:10845)-q.s,dz=(lifted?z:135)-q.z;
+      const dist=Math.hypot(ds,dz);
+      pl.update(1/60,{moveX:0,moveY:1,camYaw:Math.atan2(dz,ds),sprint:i<70,
+        jump:i>=12&&i<20,jumpPressed:i===12,wing:i===25,
+        down:lifted&&dist<65&&q.h>h+7,walk:lifted&&dist<52});
+      if(q.mode==='glide')glided=true;
+      if(glided&&q.mode==='ground')return {lifted,ds:q.s-s,dz:q.z-z,height:q.h-h};
+    }
+  },court.island.anchorPose);
+  console.log('White Nail to Oculus by wing:',arrival);
+  assert(arrival?.lifted&&Math.abs(arrival.ds+66)<20&&Math.abs(arrival.dz)<50&&Math.abs(arrival.height)<10);
+  const paths=await p.evaluate(({site,stairZ})=>{
     const d=__dbg,p=d.player(),st=p.st,ends=[];
     for(const side of [-1,1]){
-      p.resetMotion();Object.assign(st,{s:12800,z:side*44.3,h:272.14,yaw:0});
-      const way=[[12885,side*44.3],[12885,0],[12930,0]];
-      for(const [s,z] of [...way,...way.slice(0,-1).reverse(),[12800,side*44.3]]){
-        for(let i=0;i<1300&&Math.hypot(st.s-s,st.z-z)>.12;i++){
+      // Start on grass, before reaching either cut stair. No flight or
+      // re-positioning during the entire approach, hearing and return.
+      const z0=site.z+side*stairZ,s0=site.s-34;
+      p.resetMotion();
+      Object.assign(st,{s:s0,z:z0,h:d.solidGround(s0,z0,site.h),mode:'ground',yaw:0});
+      const way=[[site.s+85,z0],[site.s+85,site.z],[site.s+130,site.z]];
+      for(const [s,z] of [...way,...way.slice(0,-1).reverse(),[s0,z0]]){
+        for(let i=0;i<2300&&Math.hypot(st.s-s,st.z-z)>.12;i++){
           p.update(1/60,{moveX:0,moveY:1,camYaw:Math.atan2(z-st.z,s-st.s)});
           if(st.mode!=='ground')throw Error('Lost palace stair at '+[st.s,st.z,st.h]);
         }
         if(Math.hypot(st.s-s,st.z-z)>.15)throw Error('Blocked palace approach at '+[st.s,st.z,st.h]);
-        if(s===12930)ends.push(st.h);
+        if(s===site.s+130)ends.push(st.h);
       }
     }
     return ends;
-  });
-  console.log('Bridge to dais and back, both stairs:',paths);
-  assert(paths.length===2&&paths.every(h=>Math.abs(h-284.97)<.001));
+  },{site,stairZ:court.stairZ});
+  console.log('Oculus meadow to dais and back, both stairs:',paths);
+  assert(paths.length===2&&paths.every(h=>Math.abs(h-site.h-.72)<.001));
   for(const top of [false,true]){
     await p.evaluate(top=>{
       const d=__dbg,pl=d.player(),q=d.RS.masonry.rooms.find(q=>q.room.stairs);

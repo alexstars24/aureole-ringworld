@@ -1713,7 +1713,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   };
   const trees = createTrees(scene, world, forest, villages, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && wildGround(ts,tz) && !nearBellcap(ts, tz), { prints:surfaces.crowns, bark:surfaces.stone, bend, frame, shadowFn, uSun, uSunE, uTime, uCamS, layers: { near: NEAR_CASTER, far: MID_CASTER } },masonry.strata,packData);
   const rocks = createRocks(scene, world, shore, { color: gC, normal:gN,means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && wildGround(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, layer: MID_CASTER },masonry);
-  const skyIslands = createSkyIslands(scene, masonry, { bend, frame, shadowFn, uSun, uSunE, uTime });
+  const skyIslands = createSkyIslands(scene, masonry, { bend, frame, shadowFn, uSun, uSunE, uTime, ground: gC, means: gMean });
   void skyIslands;
 
   const wood=woodland(scene,groundAt,(s,z)=>sampleField(world.water,s,z),fSampler,

@@ -4,13 +4,14 @@
 // island-local coordinates driven by a live pose uniform so a future collapse drops it intact.
 import * as THREE from 'three/webgpu';
 import {
-  attribute, uniform, vec2, vec3, float, sin, cos, abs, dot, mix,
+  texture, int, attribute, uniform, vec2, vec3, float, sin, cos, abs, dot, mix,
   smoothstep, fract, step, normalize, length, positionGeometry, normalGeometry,
   varying, transformNormalToView, mx_noise_float, positionWorld, cameraPosition,
 } from 'three/tsl';
+import { L } from './ground.ts';
 import { ambient } from './light.ts';
 import { blown } from './wind.ts';
-import { buildSkyIslands, type BuiltSkyIsland, type SkyIslandSpec } from '../ring/sky-islands.ts';
+import { buildSkyIslands, court, courtClearing, type BuiltSkyIsland, type SkyIslandSpec } from '../ring/sky-islands.ts';
 import { mulberry } from '../ring/noise.ts';
 import type { Corner, Stratum } from '../ring/strata.ts';
 import type { Masonry } from '../ring/masonry.ts';
@@ -22,6 +23,8 @@ export interface SkyIslandCtx {
   uSun: any;
   uSunE: any;
   uTime: any;
+  ground: THREE.DataArrayTexture;
+  means: number[][];
 }
 
 export interface SkyIslandHandle {
@@ -106,26 +109,20 @@ function buildTerrainGeometry(item: BuiltSkyIsland): THREE.BufferGeometry {
 
       if (cut) {
         const [a, b] = cut;
-        const ex = b.x - a.x, ez = b.z - a.z, el = Math.hypot(ex, ez) || 1;
-        let ox = ez / el, oz = -ex / el;
-        const midX = (a.x + b.x) * 0.5, midZ = (a.z + b.z) * 0.5;
-        if ((stratum.at(midX + ox * 0.8, midZ + oz * 0.8)?.edge ?? -1) > 0) { ox = -ox; oz = -oz; }
+        // Both adjacent facets displace their shared endpoint identically.
+        // Per-face offsets left light leaks along the outer cliff and shaft.
         const levels = kind === 'fragment' ? 4 : 6;
-        for (let i = 0; i < levels; i++) {
-          const t0 = i / levels, t1 = (i + 1) / levels;
-          const bulge = (t: number) => Math.sin(Math.PI * t) * 0.65 * Math.sin(t * 7.5 + midX * 0.13 + midZ * 0.13);
-          const d0 = bulge(t0), d1 = bulge(t1);
-          const ya0 = a.low + (a.high - a.low) * t0, ya1 = a.low + (a.high - a.low) * t1;
-          const yb0 = b.low + (b.high - b.low) * t0, yb1 = b.low + (b.high - b.low) * t1;
-          flatPoly(
-            [
-              [a.x + ox * d0, ya0, a.z + oz * d0],
-              [b.x + ox * d0, yb0, b.z + oz * d0],
-              [b.x + ox * d1, yb1, b.z + oz * d1],
-              [a.x + ox * d1, ya1, a.z + oz * d1],
-            ],
-            0, 0, false,
-          );
+        function profile(p:Corner,t:number){
+          const e=(x:number,z:number)=>stratum.at(x,z)?.edge??p.edge;
+          const dx=e(p.x-1,p.z)-e(p.x+1,p.z),dz=e(p.x,p.z-1)-e(p.x,p.z+1);
+          const ripple=.22*Math.sin(Math.PI*t)*Math.sin(t*7.5+p.x*.13+p.z*.13)/Math.max(.01,Math.hypot(dx,dz));
+          return [p.x+dx*ripple,p.low+(p.high-p.low)*t,p.z+dz*ripple];
+        }
+        let left=profile(a,0),right=profile(b,0);
+        for(let j=1;j<=levels;j++){
+          const l=profile(a,j/levels),r=profile(b,j/levels);
+          flatPoly([left,right,r,l],0,0);
+          left=l;right=r;
         }
       }
     });
@@ -274,7 +271,7 @@ function buildCoreAndVaultGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
 }
 
 /** Build local-space wind-swept upland pines on gentle island meadows for vivid human-scale reading. */
-function buildIslandTreesGeometry(item: BuiltSkyIsland): THREE.BufferGeometry | null {
+function buildIslandTreesGeometry(item: BuiltSkyIsland, masonry:Masonry): THREE.BufferGeometry | null {
   const { spec } = item;
   const upper = item.localStrata.find(s => s.kind === 'upper' || (s.kind === 'fragment' && spec.fragmentKind === 'pad'));
   if (!upper) return null;
@@ -294,6 +291,7 @@ function buildIslandTreesGeometry(item: BuiltSkyIsland): THREE.BufferGeometry | 
     idx.push(base, base + 1, base + 2);
   };
 
+  const roots:number[][]=[];
   let placed = 0;
   for (let tries = 0; tries < targetCount * 14 && placed < targetCount; tries++) {
     const r = spec.radius * (0.25 + 0.68 * Math.sqrt(rand()));
@@ -301,6 +299,7 @@ function buildIslandTreesGeometry(item: BuiltSkyIsland): THREE.BufferGeometry | 
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     const q = st.at(x, z);
     if (!q || q.edge < 6.5) continue;
+    if (spec === court.island && courtClearing(x,z)) continue;
     // Keep clear of Cascade lake & spillway
     if (spec.pool && Math.hypot(x - spec.pool.localS, z - spec.pool.localZ) < spec.pool.radius + 5.5) continue;
     // Keep trees off steep cliffs
@@ -308,15 +307,20 @@ function buildIslandTreesGeometry(item: BuiltSkyIsland): THREE.BufferGeometry | 
     if (!qx || !qz) continue;
     if (Math.hypot((qx.high - q.high) / 2, (qz.high - q.high) / 2) > 0.38) continue;
 
+    if(roots.some(([u,v])=>(x-u)**2+(z-v)**2<12))continue;
+    roots.push([x,z]);
     const h0 = q.high - 0.35;
     const scale = 0.72 + 0.75 * rand();
     const treeH = 7.5 * scale;
-    const trunkR = 0.38 * scale;
+    const trunkR = 0.21 * scale;
+    const pose=spec.anchorPose;
+    const baseH=pose.h+spec.dropOffset+h0;
+    masonry.add(pose.s+x,pose.z+z,2*trunkR,2*trunkR,baseH,baseH+treeH*.7,true);
     const leanX = 0.45 * scale * (0.5 + rand());
     const leanZ = 0.18 * scale * (rand() - 0.5);
     const bark = [0.22, 0.16, 0.11];
     const shade = 0.82 + 0.32 * rand();
-    const foliage = [0.11 * shade, 0.21 * shade, 0.08 * shade];
+    const foliage = [0.071 * shade, 0.14 * shade, 0.062 * shade];
 
     // 5-sided trunk
     const S = 5;
@@ -330,25 +334,20 @@ function buildIslandTreesGeometry(item: BuiltSkyIsland): THREE.BufferGeometry | 
       pushTri(b0, t1, t0, bark);
     }
 
-    // 3 tiered conifer boughs
-    const tiers = [
-      [0.34, 0.70, 2.55 * scale],
-      [0.54, 0.88, 1.95 * scale],
-      [0.72, 1.05, 1.25 * scale],
-    ];
-    for (let ti = 0; ti < tiers.length; ti++) {
-      const [fLo, fHi, rad] = tiers[ti];
-      const yLo = h0 + treeH * fLo, yHi = h0 + treeH * fHi;
-      const ox = x + leanX * fLo, oz = z + leanZ * fLo;
-      const tip = [x + leanX * fHi, yHi, z + leanZ * fHi];
-      const tierCol = [foliage[0] * (0.9 + 0.1 * ti), foliage[1] * (0.9 + 0.12 * ti), foliage[2] * (0.9 + 0.08 * ti)];
-      const N = 6;
-      for (let k = 0; k < N; k++) {
-        const a0 = (k / N) * Math.PI * 2 + ti * 0.52, a1 = ((k + 1) / N) * Math.PI * 2 + ti * 0.52;
-        const p0 = [ox + Math.cos(a0) * rad, yLo, oz + Math.sin(a0) * rad];
-        const p1 = [ox + Math.cos(a1) * rad, yLo, oz + Math.sin(a1) * rad];
-        pushTri(p0, p1, tip, tierCol);
-      }
+    // Irregular, down-swept fans around a leeward leader. Leave sky
+    // between sprays and carry older, darker growth under each crown.
+    const count=18+Math.floor(8*rand()),phase=rand()*6.28;
+    for(let j=0;j<count;j++){
+      const f=.22+.72*j/count,angle=phase+j*2.4+.36*rand();
+      const u=Math.cos(angle),v=Math.sin(angle);
+      const reach=scale*(.36+2.46*(1-f))*(.73+.51*rand());
+      const twig=(r:number,w:number,y:number)=>[
+        x+leanX*f+(u*r-v*w)*reach,h0+treeH*f+y*scale,z+leanZ*f+(v*r+u*w)*reach];
+      const stem=twig(0,0,0),bud=twig(.14,0,1.48-.51*f),tip=twig(1,0,-.52*rand());
+      const left=twig(.59,-.48,-.24),right=twig(.59,.48,-.21);
+      const tint=foliage.map(c=>c*(.63+.61*f+.24*rand()));
+      pushTri(stem,bud,left,tint);pushTri(left,bud,tip,tint);
+      pushTri(tip,bud,right,tint);pushTri(right,bud,stem,tint);
     }
     placed++;
   }
@@ -429,7 +428,7 @@ function buildCascadeGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
   return geo;
 }
 
-/** Build rising wind-wisp ribbons capped strictly at maxLocalH plus a subtle spinning crown ring at the top ceiling. */
+/** Build rising wind-wisp ribbons capped strictly at maxLocalH with short, drifting curls at the top. */
 function buildUpdraftWispsGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
   const u = spec.updraft!;
   const rand = mulberry(4409 + Math.round(spec.anchorPose.s));
@@ -442,7 +441,7 @@ function buildUpdraftWispsGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
     const ang0 = rand() * Math.PI * 2;
     const phase = rand();
     const speed = 0.14 + 0.08 * rand();
-    const turns = (spec.archetype === 'oculus' ? 1.4 : 0.8) * (i % 2 ? 1 : -1);
+    const turns = (.22 + phase * .26) * (i % 2 ? 1 : -1);
     const ribbonH = Math.min(38, span * 0.24);
     const travelSpan = Math.max(10, span - ribbonH);
     const w = 0.36 + 0.28 * rand();
@@ -456,7 +455,7 @@ function buildUpdraftWispsGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
       const nx = -Math.sin(ang), nz = Math.cos(ang);
       for (const side of [-1, 1]) {
         pos.push(cx + nx * side * w, cy, cz + nz * side * w);
-        // wisp: (along 0..1, phase, speed, travelSpan; negative speed marks static crown ring)
+        // wisp: (along 0..1, phase, speed, travelSpan; zero speed marks a horizontal curl)
         wisp.push(f, phase, speed, travelSpan);
       }
       if (j) {
@@ -465,20 +464,20 @@ function buildUpdraftWispsGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
       }
     }
   }
-  // Subtle horizontal wind-crown ring right at maxLocalH so the hover ceiling is clearly readable
+  // Let the wind turn at the top without drawing a target over the island.
   for (let ring = 0; ring < 3; ring++) {
     const crownR = u.radius * (0.52 + 0.22 * ring);
-    const arcSegs = 28;
-    const w = 0.45;
+    const arcSegs = 12;
+    const w = .54 * (1 + ring*.26);
     const base = pos.length / 3;
     for (let j = 0; j <= arcSegs; j++) {
       const f = j / arcSegs;
-      const a = f * Math.PI * 1.55 + ring * 2.1;
+      const a = f * (.84 + .14*ring) + ring * 2.1;
       const cx = u.localS + Math.cos(a) * crownR;
       const cz = u.localZ + Math.sin(a) * crownR;
       const nx = Math.cos(a), nz = Math.sin(a);
       for (const side of [-1, 1]) {
-        pos.push(cx + nx * side * w, u.maxLocalH - u.minLocalH, cz + nz * side * w);
+        pos.push(cx + nx * side * w, span - (1-f)**2 * (5+ring), cz + nz * side * w);
         wisp.push(f, ring * 0.33, 0, 0);
       }
       if (j) {
@@ -546,15 +545,30 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const nMacro = mx_noise_float(vec2(lx.mul(0.032), lz.mul(0.032)));
       const nMid = mx_noise_float(vec2(lx.mul(0.11).add(ly.mul(0.07)), lz.mul(0.11)));
       const nFine = mx_noise_float(vec2(lx.mul(0.42), lz.mul(0.42).add(ly.mul(0.28))));
-      const strata = sin(ly.mul(0.75).add(nMacro.mul(3.4)).add(lx.mul(0.03))).mul(0.11).add(0.95);
+      // Broken dipping beds, not equidistant rings drawn around the keel.
+      const strata = mx_noise_float(vec2(ly.mul(.31).add(nMacro.mul(1.7)).add(lx.mul(.03)), nMid.mul(.35).add(lz.mul(.021))))
+        .mul(.18).add(nFine.mul(.09)).add(.94);
 
       const rockLight = vec3(0.36, 0.34, 0.30).mul(strata).mul(nMid.mul(0.14).add(0.94));
       const rockDark = vec3(0.16, 0.17, 0.19).mul(strata).mul(nFine.mul(0.10).add(0.96));
-      const rockCol = mix(rockDark, rockLight, smoothstep(-0.25, 0.45, vNy));
+      // Reuse the valley photographs and mip chain. Blend side projections
+      // through the turns; the two bed scales break up long vertical seams.
+      const grain = (layer:number, uv:any) => {
+        const [r,g,b]=C.means[layer];
+        return dot(texture(C.ground,uv).depth(int(layer)).rgb.div(vec3(r,g,b)),vec3(.31,.55,.14)).clamp(.35,1.7).sub(1);
+      };
+      const nx: any = varying(n.x, 'vNxSky');
+      const height = ly.add(nMacro.mul(2.5)).add(lx.mul(.13));
+      const bed = mix(grain(L.strata,vec2(lx,height).div(46)),grain(L.strata,vec2(lz,height).div(39)),
+        smoothstep(.26,.88,abs(nx)));
+      const chips = grain(L.rock,vec2(lx.add(ly.mul(.68)),lz.sub(ly.mul(.54))).div(6.3));
+      const rockCol = mix(rockDark,rockLight,smoothstep(-.25,.45,vNy))
+        .mul(bed.mul(.75).add(chips.mul(.62)).add(1).max(.29));
 
       const goldMix = smoothstep(4.5, 22.0, ly.add(nMacro.mul(5.5)));
       const turfBase = mix(vec3(0.21, 0.30, 0.10), vec3(0.39, 0.35, 0.13), goldMix);
-      const turfCol = turfBase.mul(nMid.mul(0.16).add(0.92)).mul(nFine.mul(0.08).add(0.97));
+      const sod = grain(L.grass,vec2(lx,lz).div(4.8));
+      const turfCol = turfBase.mul(nMid.mul(.16).add(.82)).mul(nFine.mul(.08).add(sod.mul(.57)).add(.97));
       const isTopBiome = smoothstep(0.5, 0.8, vKind).mul(smoothstep(1.5, 1.2, vKind));
       const grassMask = isTopBiome
         .mul(smoothstep(0.72, 0.89, vNy.add(nMid.mul(0.08))))
@@ -567,6 +581,13 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
 
       let alb = mix(rockCol, turfCol, grassMask);
 
+      if(spec===court.island){
+        // Worn tracks converge on the landing meadow and run to both stairs.
+        const across=abs(lz).sub(court.stairZ).add(nMacro.mul(1.4));
+        const path=smoothstep(3.4,1.2,abs(across).add(nFine.mul(.82)))
+          .mul(smoothstep(-78,-45,lx)).mul(smoothstep(4,0,lx)).mul(isTopBiome);
+        alb=mix(alb,vec3(.37,.273,.154).mul(nMid.mul(.24).add(nFine.mul(.21)).add(chips.mul(.49)).add(.94)),path);
+      }
       // Smooth per-pixel wet shoreline around Cascade Island's hanging lake (zero sawtooth edges)
       if (spec.pool) {
         const poolDist = length(vec2(lx.sub(spec.pool.localS), lz.sub(spec.pool.localZ)));
@@ -595,7 +616,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
 
     // ---- 2. Local-space Wind-Swept Upland Pines (gives unmistakable epic scale) ----
     {
-      const treeGeo = buildIslandTreesGeometry(item);
+      const treeGeo = buildIslandTreesGeometry(item,masonry);
       if (treeGeo) {
         const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
         const p: any = positionGeometry, n: any = normalGeometry;
@@ -753,8 +774,8 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const isCrown = float(1).sub(step(1e-4, w.z));
       const cycle = fract(w.y.add(C.uTime.mul(w.z)));
       const baseY = float(spec.updraft.minLocalH).add(cycle.mul(w.w));
-      // Crown rings spin gently around the column axis at maxLocalH
-      const spinAng = C.uTime.mul(0.55).add(w.y.mul(6.28)).mul(isCrown);
+      // Short curls drift out along the top of the column.
+      const spinAng = C.uTime.mul(.22).mul(isCrown);
       const cs = cos(spinAng), sn = sin(spinAng);
       const dx = p.x.sub(spec.updraft.localS), dz = p.z.sub(spec.updraft.localZ);
       const rx = dx.mul(cs).sub(dz.mul(sn)).add(spec.updraft.localS);
@@ -769,10 +790,10 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const taper = smoothstep(0.0, 0.25, vAlong).mul(smoothstep(1.0, 0.75, vAlong));
       const life = mix(
         smoothstep(0.0, 0.16, vCycle).mul(smoothstep(1.0, 0.80, vCycle)),
-        float(0.85),
+        sin(C.uTime.mul(1.32).add(vCycle.mul(6.28))).mul(.18).add(.29),
         vCrown,
       );
-      mat.colorNode = vec3(0.74, 0.86, 0.90).mul(taper.mul(life).mul(0.25));
+      mat.colorNode = vec3(0.74, 0.86, 0.90).mul(taper.mul(life).mul(0.15));
 
       const mesh = new THREE.Mesh(geo, mat);
       mesh.frustumCulled = false;
@@ -819,10 +840,10 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
     // Sky-island jet stream corridor (s = 10950..13580)
     for (let i = 0; i < 44; i++) {
       const t = rand();
-      const sBase = 11040 + t * 2320;
+      const sBase = 11190 + t * 2170;
       const zBase = 420 + (140 - 420) * t + (rand() - 0.5) * 180;
       const hBase = 485 + rand() * 95;
-      const segLen = 95 + rand() * 115;
+      const segLen = 28 + rand() * 48;
       addStreamRibbon(sBase, zBase, hBase, sBase + segLen, zBase - segLen * 0.11, hBase + 8, 0.55 + 0.35 * rand(), rand(), 0.09 + 0.05 * rand());
     }
     // Rim-wall rebound wind ribbons along the +z glazing belt (z = 820..1040)
@@ -830,7 +851,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const sBase = 10500 + rand() * 3400;
       const zBase = 830 + rand() * 210;
       const hBase = 340 + rand() * 320;
-      const segLen = 110 + rand() * 120;
+      const segLen = 32 + rand() * 65;
       addStreamRibbon(sBase, zBase, hBase, sBase + segLen, zBase - 28, hBase + 28, 0.65 + 0.4 * rand(), rand(), 0.08 + 0.04 * rand());
     }
 
@@ -850,7 +871,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
     const vCyc: any = varying(cyc, 'vStrCyc');
     const taper = smoothstep(0.0, 0.28, vAlong).mul(smoothstep(1.0, 0.72, vAlong));
     const life = smoothstep(0.0, 0.18, vCyc).mul(smoothstep(1.0, 0.80, vCyc));
-    mat.colorNode = vec3(0.75, 0.87, 0.92).mul(taper.mul(life).mul(0.20));
+    mat.colorNode = vec3(0.75, 0.87, 0.92).mul(taper.mul(life).mul(0.105));
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
     mesh.renderOrder = 3;

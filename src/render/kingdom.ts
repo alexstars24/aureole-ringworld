@@ -2,6 +2,7 @@
 // vaults and stairs that the player can stand on, not a painted distant city.
 import { upperGround } from './overhangs.ts';
 import { dividers, inlet, brink, raceFloor } from '../ring/spillway.ts';
+import { court, courtSite } from '../ring/sky-islands.ts';
 import { palace } from './palace.ts';
 import { vault } from './vault.ts';
 import { charterFront } from './charter-front.ts';
@@ -26,7 +27,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  upperGround(B,body,surface);
  buildQuarters(B,body,floor);
  fieldEdges(B,body,floor);
- const rand=mulberry(633);
+ const rand=mulberry(633),seat=courtSite();
  let s=0,z=0;
  function at(x:number,y:number){s=x;z=y;B.at(x,y,Math.PI/2);}
  function block(x:number,d:number,w:number,l:number,b:number,t:number,color=chalk,material=stone,solid=false,deck=false){
@@ -207,15 +208,14 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      taper(x,d,r*1.092,r*1.15,e-r*.385,e-r*.08,base);
    }
    if(watch){
-     let face=x<0?Math.PI:0;
-     if(s===1500&&Math.abs(x)>100||s===12800&&Math.abs(x+76)<1)face=Math.sign(d+(s===1500?142:0))*Math.PI/2;
+     const face=s===seat.s && Math.abs(d)>40 ? Math.sign(d)*Math.PI/2 : x<0?Math.PI:0;
      lanternRoom(B,body,s+x,z+d,r,e+.14,face);
      B.at(s,z,Math.PI/2);
      e+=CEILING+.32;
    }
-   // The harbour keeps and the lower stairs shed water over a low
+   // The harbour lofts and the lower stairs shed water over a low
    // hipped cap. Reserve the tall standing seams for the high court.
-   const low=s===1500||s===12800&&(x< -100||Math.abs(d)>100||Math.abs(x)===43&&d!==0);
+   const low=s!==seat.s;
    if(watch&&spire&&low){
      const skirt=r*1.17,peak=e+r*.84;
      taper(x,d,r*.99,skirt,e-.12,e+.14,base);
@@ -526,7 +526,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    }
  }
  // Crownbridge: a pair of river arches, bridge streets, an elevated aqueduct
- // and a palace grown around the natural pillar. Keep a clear axial passage.
+ // and a village market on the natural pillar. Keep a clear axial passage.
  at(12800,0);
  for(const sign of [-1,1]){
    const mid=sign*136;
@@ -567,13 +567,6 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    }
    block(5.5,mid,3.65,180,288.9,290.6,base,stone,true,true);
    block(5.5,mid,2,180,290.59,290.67,[.074,.24,.245]);
-   // The last pair of inhabited shops extend to x=15.2. Seat the guard
-   // towers on outboard abutments, not through the back of their rooms.
-   for(const side of [-1,1]){
-     block(side*20.6,sign*211,14.5,15,146,247,base,stone,true);
-     block(side*20.6,sign*211,15.2,15.7,243,247,trim,stone,true);
-     spire(side*22,sign*211,5.94,244,57,slate);
-   }
    for(const side of [-1,1]){
      // Piers continue all the way into the living rock. The low walks let
      // people stand below the inhabited street, inside its silhouette.
@@ -582,8 +575,6 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
        block(side*11,a,14,24,143,266,base,stone,true);
        block(side*11,a,15,15,161,168,trim);
        block(side*15.6,a,6.6,6.7,148,244,chalk,stone,true);
-       if(end===211)spire(side*20,a-sign*11.8,3.31,234,45,slate,false);
-       else spire(side*20.63,a,4.7,234,54,slate,false);
      }
      for(let i=0;i<16;i++){
        const a=sign*(57.5+10.45*i),y=265;
@@ -593,7 +584,6 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      }
      block(side*17.2,mid,3.5,174,260.4,261.6,base,stone,true,true);
      block(side*18.69,mid,.49,171,261.58,262.72,trim,stone,true);
-     spire(side*21,sign*34,7.3,246,62+side*6,side===1?slate:jade);
    }
    // Pairs of thin buttresses divide the dam into sluice bays.
    for(let k=0;k<7;k++){
@@ -603,23 +593,25 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      block(187,d+8,3,8,157,238,ink,WOOD);
    }
  }
- // A stepped curtain grows out of the west face of the spur. It is lower
- // than the central keep so that the palace reads in three successive tiers.
+ // A stepped row of storehouses follows the west bank of the spur.
  for(let j=-3;j<=3;j++){
    const d=j*13,x=-88+rand()*2, y=245-Math.abs(j)*6;
    block(x+8,d,36,15,139,y,base,stone,true);
    block(x+8,d,36.75,15.73,y-.6,y+.81,trim,stone,true,true);
    hall(x-2,d,10,13,y+1,y+13+rand()*9,chalk,j%2?jade:slate);
-   if(j%2===0)spire(x-1,d,4.65,y+9,19,slate);
    block(x-9,d,5,6,y-.9,y+.87,trim,stone,true,true);
    block(x-10.3,d,2.4,4,140,y-.9,base,stone,true);
    for(let k=0;k<4;k++)block(x-11.55,d,1.1,4.73,y-16*k-3,y-16*k-2,trim);
  }
- hall(23,0,21,45,271.8,321,chalk,jade);hall(-24,0,22,40,271.8,311);
- spire(24,3,11,301,68,jade);spire(-25,9,9,304,39);spire(-26,-20,7.2,287,43,jade);
- // West turrets meet the ridge of the council roof. Clear the entire
- // gable before opening their walks; the eastern ones flank a lower court.
- for(const dir of [-1,1])for(let i=0;i<3;i++)spire(dir*43,(i-1)*19,6.7,245,(dir<0?96:46)+rand()*20,i%2?jade:slate);
+ // Low trading houses face one another across the public way.
+ hall(23,0,21,45,271.8,279.8,chalk,jade);hall(-24,0,22,40,271.8,281);
+ for(const k of [-1,1]){
+   walk(32,k*39,47,10,272.13);
+   for(const x of [13,31,51])block(x,k*39,3,6,149,271.22,base,stone,true);
+   rail(55.25,k*39,.35,10,272.13);
+   for(const a of [-1,1])rail(32,k*39+a*4.8,46,.27,272.13);
+   bench(50,k*39,272.13);
+ }
  for(let k=0;k<5;k++)block(0,(k-2)*18,17,18,271.55,272.13,trim,stone,true,true);
  // The west front is an inhabited descent from the charter hall to the
  // receiving quay. Each screen is set back, so that the roofs of the one
@@ -678,36 +670,24 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  block(-61,-24,7,4.5,244,272.21,trim,stone,true,true);
  shop(B,body,s-61,z,-Math.PI/2,39,45,272.32,272.21,.657,'council',sand,stone);
  B.at(s,z,Math.PI/2);
- block(-61,0,39,45,272.32+CEILING,315,sand,stone,true,true);
+ block(-61,0,39,45,272.32+CEILING,285.35,sand,stone,true,true);
  charterFront(B,body,s,z);
  for(const k of [-1,1]){
    lantern(-61+k*2.62,-23.88,274.86);
    block(-61+k*2.62,-23.68,.451,.85,274.75,274.867,patina,METAL);
    const v=k*23.8;
-   B.quad([[-61-k*22,314,v],[-61+k*22,314,v],[-61+k*22,339,0],[-61-k*22,339,0]],[[0,0],[44,0],[44,35],[0,35]],[0,.69,k*.72],patina,sheet);
-   B.tri([[k<0?-81:-42,314,k*22.5],[k<0?-81:-42,314,-k*22.5],[k<0?-81:-42,339,0]],[[0,0],[45,0],[22,25]],[k,0,0],sand,stone);
-   for(let j=0;j<3;j++){
-     const u=-81.55-j*.21;
-     B.quad([[u,314-j*1.77,v],[u,339-j*1.77,0],[u,340-j*1.77,0],[u,315-j*1.77,v]],[[0,0],[34,0],[34,1],[0,1]],[-1,0,0],j===1?gold:trim,j===1?METAL:stone);
-   }
-   // Project the gable ribs beyond the glazing; return their seats
-   // to the wall so the triangular front reads even in raking light.
-   for(const j of [0,1,2]){
-     const u=k*(13.2+j*3.85),high=337.4-Math.abs(u)*1.04;
-     block(-81.39,u,2.22,.86,288.65,high,trim);
-     block(-81.48,u,2.57,1.26,high-.79,high,base);
-   }
-   for(let j=0;j<3;j++)lancet(-81,k*(1.49+3.26*j),317,1.85,14-3.21*j);
-   spire(-76,k*23.4,4.63,254,70,patina);
+   B.quad([[-61-k*22,285.3,v],[-61+k*22,285.3,v],[-61+k*22,295,0],[-61-k*22,295,0]],[[0,0],[44,0],[44,26],[0,26]],[0,.925,k*.38],patina,sheet);
+   B.tri([[k<0?-81:-42,285.3,k*22.5],[k<0?-81:-42,285.3,-k*22.5],[k<0?-81:-42,295,0]],[[0,0],[45,0],[22,10]],[k,0,0],sand,stone);
    for(let j=0;j<4;j++){
-     const d=k*(4+j*5.46),height=277+Math.min(12,j*4);
-     block(-81.8,d,3.24,1.48,245,height,trim,stone,true);block(-82,d,3.75,1.86,height,height+1.46,sand);
-     if(j>1)lancet(-80.66,d,291,2.49,17);
+     const d=k*(4+j*5.46);
+     block(-81.8,d,3.24,1.48,245,281,trim,stone,true);
+     block(-82,d,3.75,1.86,281,282.46,sand);
    }
-   for(const j of [0,1,2])lancet(-80.75,k*(2.31+j*4.4),267.6,2.63,18.2);
+   for(const j of [0,1,2])lancet(-80.75,k*(2.31+j*4.4),267.6,2.63,14);
  }
- rose(-81.4,0,303.2,11.24);
- block(-80.8,0,1.44,44,287.7,288.9,trim);block(-81.4,0,.81,44,289.2,289.8,patina);
+ for(let j=0;j<10;j++)body.add(s-61,(j-4.5)*4.76,44,4.76,285.35,295-Math.abs(j-4.5)*.97,false,true);
+ rose(-81.4,0,288.8,3.36);
+ block(-80.8,0,1.44,44,284.2,284.94,trim);
  for(let j=0;j<3;j++){
    const x=-149+j*17,top=170+j*24,w=104-j*9,b=top-24;
    block(x+28,0,56,w,137,top,grey,stone,true,true);
@@ -724,7 +704,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      else block(x-1.2,d-w/22,2.95,1.72,top+1.78,top+2.44,trim);
    }
    for(const k of [-1,1]){
-     spire(x+2.5,k*(w/2-.88),5.9,137,top-118,slate,j!==0);
+
      if(j!==0)hall(x+7,k*21,10.57,30,top+.28,top+7.8,chalk,j===1?patina:slate);
      for(let q=0;q<3;q++){
        const z0=k*(9.17+q*12.5);block(x-1.45,z0,.42,3.3,top-10.7,top-.51,k>0?silk:blue,LINEN);
@@ -866,7 +846,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
        block(u+4.55,d-16.1*k,5.95,.25,h-19,h-6,ink,GLASS);
      }
    }
-   const roof=h+23;
+   const roof=h+10;
    lanternRoom(B,body,s+x,z+d,11.68,h+.67,Math.PI/20,true);
    B.at(s,z,Math.PI/2);
    shaft(x,d,11.68,h+.67+CEILING,roof,chalk,true,24);
@@ -877,7 +857,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      shaft(u,v,.94,h+.42,h+2.02,base,false,8);
      const px=Math.cos(a),pz=Math.sin(a);
      const edge=(w:number,y:number)=>[x+11.74*px-w*pz,y,d+11.74*pz+w*px];
-     B.quad([edge(-1,h+4),edge(1,h+4),edge(1,roof-5),edge(-1,roof-5)],[[0,0],[2,0],[2,14],[0,14]],[px,0,pz],ink,GLASS);
+     B.quad([edge(-1,h+4),edge(1,h+4),edge(1,roof-3),edge(-1,roof-3)],[[0,0],[2,0],[2,14],[0,14]],[px,0,pz],ink,GLASS);
    }
    taper(x,d,15.1,14.48,roof-2.47,roof,base,24);
    for(let j=0;j<6;j++){
@@ -899,7 +879,36 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      }
    }
  }
- palace(B,body,s,flight,bench);
+ // A single royal skyline. Buttressed watch chambers step up to the
+ // paired east beacons; leave the westward approach to the well open.
+ at(seat.s,seat.z);
+ palace(B,body,flight,bench);
+ for(const k of [-1,1]){
+   for(const [x,d,r,height] of court.towers){
+     const stagger=x===164&&k<0?10:0;
+     spire(x,k*d,r,seat.h-17,height-stagger,k>0?jade:slate);
+   }
+   // The eastern towers grow from the same battered rear wall.
+   for(let j=0;j<6;j++){
+     const d=k*(1.5+3*j),h=seat.h+20+j*.85;
+     block(162,d,6,3,seat.h-16,h,base,stone,true);
+     block(162,d,6.55,3,h,h+.66,trim,stone,true);
+     block(162,d,6.8,1.6,h+.66,h+2.17,chalk,stone,true);
+     if(j%3!==0)block(165,d,.64,1.06,seat.h+3,seat.h+13,ink,GLASS);
+     if(j%3===0)block(165,d,2.8,1.9,seat.h-16,h-.3,trim,stone,true);
+   }
+   // Side curtains with open gates below the parapet.
+   for(const x of [103.5,132.5]){
+     B.at(s+x,z+k*59,0);
+     vault(B,0,0,17,4,seat.h-7,7,seat.h+9,14,
+       (d,w,y)=>body.add(s+x+d,z+k*59,w,4,y,seat.h+9));
+     at(seat.s,seat.z);
+     for(const a of [-1,1])block(x+a*9.5,k*59,2.4,4.2,seat.h-16,seat.h+9,base,stone,true);
+     block(x,k*59,20,4.55,seat.h+8.7,seat.h+9,trim,stone,true);
+     for(let j=-3;j<=3;j++)block(x+j*3,k*59,1.54,4,seat.h+9,seat.h+10.36,trim,stone,true);
+   }
+ }
+
  // Lake-facing vaults sit on piles in the shallows. A boat can pass under
  // the arches; there is a separate walk over the roof for the shore cranes.
  at(1500,-425);
@@ -1005,13 +1014,11 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    }
    shaft(x,0,.23,h+15,h+17.88,gold,false,8);
  }
- // Bellhaven. Crowns on the two headlands, quays stepping into the lake,
- // with the remains of the expedition set among later ashlar.
+ // Bellhaven: net lofts stand above the spray on the two headlands.
  at(1500,-474);
  for(const i of [-1,1]){
    const cx=136*i,cz=-142,h=floor(s+cx,z+cz);
-   hall(cx,cz,19,35,h-18,h+24,trim,i===1?jade:slate);
-   for(const t of [-1,1])for(const u of [-1,1])spire(cx+t*10,cz+u*18,6.1,h-23,h+35+rand()*18-(h-23),slate,u===1);
+   hall(cx,cz,19,35,h-18,h+8,trim,i===1?jade:slate);
    for(let j=0;j<3;j++) {
      const d=22*j-81;const f=floor(s+i*49,z+d);
      for(const [centre,w] of [[31,37],[73.6,34.4]]){
@@ -1023,7 +1030,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
          block(x,d+1.02,1.45,1.63,f-.42,f+.26,chalk);
        }
      }
-     spire(i*94,d,3.7,f-22,34+4*j,slate,j===1);
+     shaft(i*94,d,1.28,f-12,f+1.6,base,true);
    }
    for(let j=0;j<7;j++){
      const d=10*j-2;

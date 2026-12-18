@@ -2,14 +2,14 @@
 
 **[Play Ringworld in your browser](https://alexstars24.github.io/aureole-ringworld/)** · Desktop browser with WebGPU
 
-Explore the inside of a continuous 24 km × 2.4 km ring. The road overhead is the road underfoot, twelve kilometres farther along. Walk the towns, watch the herds, take the oars or take a wing down from the high passes. No prologue, errands or unlocks.
+Explore the inside of a continuous 24 km × 2.4 km ring. The road overhead is the road underfoot, twelve kilometres farther along. Walk the villages, watch the herds, take the oars or take a wing down from the high passes. No prologue, errands or unlocks.
 
 ## Read
 
 | Question | Start here |
 |---|---|
 | What is the game? | [Game design](docs/GAME_DESIGN.md) · [World](docs/WORLD.md) |
-| How is the country lived in? | [Landscapes](docs/LANDSCAPES.md) · [Settlements](docs/SETTLEMENTS.md) · [Life](docs/LIFE.md) |
+| How is the country lived in? | [Landscapes](docs/LANDSCAPES.md) · [Sky islands](docs/SKY_ISLANDS_DESIGN.md#playable-layout) · [Settlements](docs/SETTLEMENTS.md) · [Life](docs/LIFE.md) |
 | What should it look and sound like? | [Art and reference studies](docs/ART.md) · [Audio](docs/AUDIO.md) · [Concepts](docs/concepts/) |
 | What's next? | [Roadmap](docs/ROADMAP.md) · [Story — on hold](docs/STORY.md) |
 | What changed and why? | [Changelog](CHANGELOG.md) · [Development log and evidence](docs/DEVLOG.md) |
@@ -36,7 +36,7 @@ Open the game above and select **Explore**. Return in the same browser profile a
 
 **Settings.** Select **Controls** to see the live keyboard bindings or Xbox layout. Select a keyboard action, then press a key to reassign it. Conflicting keys swap. Use the left and right arrows or D-pad to adjust values. **Bearings & hints** hides place names, the pin indicator and brief swimming and climbing reminders without turning off sound captions or the mill control.
 
-**On foot.** Head towards a low wall or rail and jump to climb onto or vault it if there is a clear landing. At the waterline, face a low jetty and press forward and jump to pull up. Underwater, release the rise and dive controls to hold depth. Inside the settlements, walk straight through the open doorways. Through 516 doorways you can enter cottages, raised homes, shops, stores, keeps, a mill, galleries and a council chamber. At Crownbridge, climb from the water landing to the west galleries or take the south return off the bridge street to the council chamber. In 148 street buildings the timber stairs lead to working lofts and sleeping places. Face an upstairs window to work its shutters. The 55 watch chambers and two cistern rooms still require flight to their balconies. Not every shaft, tower or ruin has an interior.
+**On foot.** Head towards a low wall or rail and jump to climb onto or vault it if there is a clear landing. At the waterline, face a low jetty and press forward and jump to pull up. Underwater, release the rise and dive controls to hold depth. Inside the settlements, walk straight through the open doorways. Through 476 doorways you can enter cottages, raised homes, shops, stores, watch rooms, a mill, galleries and a council chamber. At Crownbridge, climb from the water landing to the west galleries or take the south return off the bridge street to the council chamber. In 153 street buildings the timber stairs lead to working lofts and sleeping places. Face an upstairs window to work its shutters. The 15 watch chambers and two cistern rooms still require flight to their balconies. Not every shaft, tower or ruin has an interior.
 
 **On the street.** Face someone and press E / X to greet them. Press it again for **Talk**. Ask about work or the district with E / X and R / LB. C / B says farewell. You can also turn away or walk off. The street keeps moving. There are no speech labels over heads.
 
@@ -48,11 +48,13 @@ Open the game above and select **Explore**. Return in the same browser profile a
 
 **Above and below.** Look for the three holes in the limestone at **The Sounding Vaults**. From the dry entrance follow the high fork over the lower walk, tap a blue-green crystal with E / X, or take one of three crosscuts down to the stream. Both levels have a way back. On the far bank take the long timber way up to **The Hanging Nursery**. Walk rather than sprint across **The Blue Stair**. Below the high country, follow the break in **The Keels**, wait for the three spouts at **The Breathers** and look for the dry crossing through **The White Orchard**.
 
-**From a height.** Step out and double-tap jump. The wing opens into your direction of travel. Look to steer, pitch down or hold dive to gain speed, and ease up or brake for a landing. Bank early at speed; folding the wing keeps your momentum. A wing only spends height. It cannot lift off from level ground. Hold the field glass to check the surface distance to a point and release to mark it on the map. The map retains up to 20 recent sightings.
+**From a height.** Step out and double-tap jump. The wing opens into your direction of travel. Look to steer, pitch down or hold dive to gain speed, and ease up or brake for a landing. Bank early at speed; folding the wing keeps your momentum. A wing loses height in still air. Ride a rising current to gain height, steer out near the top or dive to leave it. Hold the field glass to check the surface distance to a point and release to mark it on the map. The map retains up to 20 recent sightings.
 
 **Reading the map.** Drag or use WASD / the left stick. Zoom with the wheel, + and − or RB and LB. At street scale a pale notch shows the entrance. The lines on the hills are 12 metres apart in elevation. The map is a plan view: where streets overlap it does not separate levels. Press Q / X to pin the cursor or F / Y to fly there. **Show pin** brings a distant mark back into view. The bearing follows the camera during flight; passing overhead does not clear the mark. Land, climb or swim within five metres to reach it.
 
 **In town.** Face a passer-by to greet them. Approach the open side of a bench, look down and press E / X to sit. You can use the field glass while seated. Start walking or interact again to stand. At the well, draw water and watch the crank and bucket. Inside, the little caged oil lamp stands on the back shelf or writing desk. Its light can be snuffed and relit; the house remembers even after a reload. Use E / X for all of these while standing on the ground. Turning off hints hides the local prompts.
+
+**The sky castle.** From the White Nail, open the wing towards the stepping stones below High Downs Oculus. Catch the rising air at West Step IV and brake over the western meadow. Follow either path around the open shaft, through a gate and into the Court of the Keys. To preview it directly, press **F → M → High Downs Oculus**. The other island shortcut, **Needlewater Cascade**, takes you above the hanging lake.
 
 **Free flight.** You fly, not a detached eye. P / D-pad left switches between hands and the full traveller even in the air. Move level, using jump and dive to rise and descend. Sprint goes fast; walk gives fine control. Let go to coast briefly, or press the opposite direction to brake. Time, people, boats and herds keep moving. In the detailed map choose **Fly here** to jump above the cursor. On **Whole ring**, click inside either strip to open the detailed map at that point. In flight, selecting a town takes you above it. Leave flight to continue at the current location, facing the same way. Gravity resumes immediately: glide, fall, land or swim. A solid obstruction can move the traveller just clear of the obstacle. The pause menu offers **Return to safe ground** separately.
 

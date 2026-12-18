@@ -33,7 +33,9 @@ Use the eye direction independently of the camera arm. Solve from the final body
 
 `src/ring/spillway.ts` locates the seven raised channels, their partitions and the brink above the dry gallery. Use the height of the traveller or listener to choose the layer. The bed survey in `field.ts` describes the lower surface only. Keep the channels in `scene.ts`, the masonry in `kingdom.ts` and the drop in `falls.ts` on that one section.
 
-`palace.ts` builds the two approaches and hearing hall at Crownbridge. `vault.ts` returns each arch into the stone and reports the occupied spans. For a dome register annular sections, not solid cylinders. For stairs draw the treads separately but register a single run in `src/ring/masonry.ts`: support, underside, foot angle and lens clearance all use its grade. Check the landing on descent. Keep projecting door trim in `Room.trim` for the lens, separate from walls that stop the body.
+`src/ring/sky-islands.ts` owns the island poses, walkable sections, wind columns and the court plan. The west apron and graded paths belong to the island surface. The court origin is offset from the shaft; use `courtSite()` for the hearing floor. `palace.ts` builds its approaches, galleries and hearing hall; `kingdom.ts` adds the curtain walls and towers. The court uses the fixed phase-one pose in the normal masonry batches. Moving an island would also require moving these batches, seats and contact surfaces. Use `tools/distance.mjs` with `oculus,bed,city,port` for the skyline checks.
+
+`vault.ts` returns each arch into the stone and reports the occupied spans. For a dome register annular sections, not solid cylinders. For stairs draw the treads separately but register a single run in `src/ring/masonry.ts`: support, underside, foot angle and lens clearance all use its grade. Check the landing on descent. Keep projecting door trim in `Room.trim` for the lens, separate from walls that stop the body.
 
 `turf.ts` lays planted courses between the roof stops. Check the free hems of the street standards against the full eave, not the footprint. `masonry-kit.ts` measures each cut in metres. Keep the cross-grain in U, fibres in V and the mark of the cut in `meta2.x` for timber. On a wall this channel instead stores the width of a row of shuttered lights (zero for actual openings). `meta2.y` is a finish seed or a negative interior lamp index; do not mix those across a face. `house-skin.ts` filters against the projected footprint, independent of range. Queue the shared samples before selecting finishes. `surfaces.ts` decodes the plates and shares the moving finish between shutter and boat; `villages.ts` applies house lighting. See [asset sources](../ASSETS.md).
 
@@ -85,7 +87,7 @@ node tools/controls-check.mjs captures/controls  # bindings, zoom, drag, pin, fl
 node tools/land-cover.mjs                 # area estimate and threshold sensitivity
 node tools/bridle.mjs captures/riding      # approach, saddle, ascent, saves, reins and flight
 node tools/wonders.mjs captures/wonders   # six returns, underground swim, collision and chime
-node tools/presence.mjs captures/presence # stair access and eye motion, both palace approaches, shutters, boats, tracks, grazing and woodland
+node tools/presence.mjs captures/presence # stair access and eye motion, summit glide, both palace approaches, shutters, boats, tracks, grazing and woodland
 node tools/conversations.mjs captures/talk # visit, single speaker, choices, departure, pad and flight
 node tools/house-day.mjs captures/day    # shuttle, stops, errands away from the eye, rest, return
 node tools/door-sight.mjs captures/door  # threshold triangles and deck clearance under shop floors

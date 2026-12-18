@@ -4,6 +4,7 @@ import { preferenceRows, bindings, type Direction, type MenuButton } from '../ui
 import { seats,wrap,gap,type Point,type Pose } from '../ring/country.ts';
 import { CIRC } from '../ring/const.ts';
 import { changeScale,mapPointer,panMap,type fieldAtlas } from './atlas.ts';
+import { skyStations } from '../ring/sky-islands.ts';
 import { locality } from '../ring/atlas.ts';
 import { $,distance } from '../ui/hud.ts';
 type Sheet='map'|'settings'|'break'|'confirm'|'keys'|'pad';
@@ -104,7 +105,8 @@ export function folio(book:RecordBook,controls:Controls,game:{
      if(first){cursor.s=eye.s;cursor.z=eye.z;wide=false;}
      const target=book.pin;
      const current=target?button('Show pin',()=>detail(target),distance(gap(target,eye))):'';
-     const places=[...seats,...book.sightings].map(p=>button(p.name,()=>flying?fly(p):pin(p.name,p),distance(gap(p,eye))));
+     const islands=flying?skyStations.map(({arrival,name})=>({...arrival,name})):[];
+     const places=[...seats,...islands,...book.sightings].map(p=>button(p.name,()=>flying?fly(p):pin(p.name,p),distance(gap(p,eye))));
      const bar=wide?'':`<div class="chartbar"><span id="district"></span><span id="range"></span>`+
        button('−',()=>zoom(-1),'','zoom')+button('+',()=>zoom(1),'','zoom')+'</div>';
      if(!first&&!which)which=actions.length;

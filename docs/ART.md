@@ -6,7 +6,7 @@ Build a plausible country around a single extraordinary sight: the landscape ret
 
 - **Across the ring:** compare a town by day without lamps and after dark with only inhabited windows. Keep the great arches open to the valley. Hold a few sharp stars through clear sky without adding noise to the water or turning the night grey.
 - **Across a valley:** thin by silhouette and apparent size, not an arbitrary range. Shelter belts, a single tree above a spring and the taller trees in a stand survive after their seedlings disappear. On sand, let light move across the dune instead of painting the lee dark. Inspect the same landform from above and in raking light, including an enlarged view through the field glass.
-- **Walking in:** alternate shelter and long views. Keep the shape of a headland, a pair of keeps and a gallery distinct in silhouette. Let a stair, doorway or rower give the eye a human measure.
+- **Walking in:** alternate shelter and long views. Read the harbour by its terraced headland, the bridge village by its arches and the sky castle by the towers rising behind its dome. Let a stair, doorway or rower give the eye a human measure.
 - **Within reach:** place joints according to load and grain, stains below ironwork, wear at a hand or foot and a damp margin beside water. Match texture scale across corners. Preserve detail inside a shaded door while the sky is in view. Compare the same surface in motion at two render scales.
 
 ### Material continuity

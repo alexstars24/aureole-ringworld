@@ -20,11 +20,11 @@ function put(town:number,x:number,z:number,w:number,d:number,storeys:number,trad
 for(const side of [-1,1]){
   // Bellhaven: leave two stair streets from the lake, and a cross lane
   // between the granaries. The empty middle belongs to the guesthouse.
-  for(const [z,n] of [[-98,4],[-65,3],[-34,2],[35,2],[57,2],[82,1]]){
+  for(const [z,n] of [[-98,3],[-65,2],[-34,2],[35,2],[57,2],[82,2]]){
     for(let j=0;j<6;j++) {
       if((z===35&&j===3)||(z===-98&&j===0&&side<0)||(z===-34&&j===0))continue;
       const x=side*(21+j*11.65+(j>2?7:0));
-      put(0,x,z+(random()-.5)*5,8+random()*2,10+random()*3,n+Math.floor(random()*2.35),z>35?'loft':'terrace');
+      put(0,x,z+(random()-.5)*5,8+random()*2,10+random()*3,n+Math.floor(random()*1.4),z>35?'loft':'terrace');
     }
   }
   put(0,side*17,-39,11,12,side<0?8:5,'bell');
@@ -42,8 +42,8 @@ for(const side of [-1,1]){
   // the road. Preserve the full central span and the dam at s=13000.
   for(let j=0;j<6;j++){
     const x=side*(39+16.5*j);
-    for(const [z,n] of [[-72,5],[83,3],[124,4],[623,4],[655,3]]){
-      put(4,x,z+random()*3,12+random()*2,18+random()*4,n+Math.floor(random()*3),'court');
+    for(const [z,n] of [[-72,3],[83,2],[124,2],[623,2],[655,2]]){
+      put(4,x,z+random()*3,12+random()*2,18+random()*4,n+Math.floor(random()*1.45),'court');
     }
   }
   for(let j=0;j<4;j++)put(5,side*(23+j*17),-53,13.5,24,2+Math.floor(j/2),'cloister');

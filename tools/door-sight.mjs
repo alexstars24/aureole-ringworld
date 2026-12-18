@@ -74,5 +74,5 @@ try{
  writeFileSync(out+'/sight.json',JSON.stringify(result));
  const {cuts,...stats}=result;
  console.log(stats,'cuts',cuts.length);console.table([...new Map(cuts.map(c=>[c.id,c])).values()].slice(0,25));
- assert(result.tests>0&&result.doors===516&&result.boards===72);assert.equal(cuts.length,0);
+ assert(result.tests>0&&result.doors===476&&result.boards===72);assert.equal(cuts.length,0);
 }finally{await b.close();}

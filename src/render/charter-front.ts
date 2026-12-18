@@ -83,18 +83,4 @@ export function charterFront(B:Builder,body:Masonry,s:number,z:number){
   wheel(0,8.248,2.141,.294,12);
   for(const [y,h,p,c] of [[11.43,.37,.51,grey],[12.19,.45,1.42,chalk],[12.68,.178,1.01,bronze]] as const)
     block(0,y,38.93,h,p,c);
-  // The two upper storeys continue behind the flanking towers.
-  for(let j=0;j<2;j++){
-    const base=13.1+13.6*j;
-    for(let i=-4;i<=4;i++){
-      const x=i*3.75;
-      block(x,base+1.16,2.145,7,.147,ink,GLASS);
-      arch(x,base+8.16,1.067,.32,.462,chalk,9);
-      block(x,base+1.12,.177,8.01,.299,chalk);
-      block(x,base+6.9,2.22,.141,.268,chalk);
-      block(x,base+.81,2.894,.351,.585,chalk);
-      block(x+1.86,base,.442,12,.413,sand);
-    }
-    block(0,base+11.93,39,.532,.97,chalk);
-  }
 }

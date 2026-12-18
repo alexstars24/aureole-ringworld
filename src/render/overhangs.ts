@@ -177,11 +177,11 @@ function vaults(b:Builder,body:Masonry,ground:(s:number,z:number)=>number){
   talus(body,ground,cap,bridge);
 }
 
-function nursery(b:Builder,body:Masonry,ground:(s:number,z:number)=>number){
+function nursery(b:Builder,body:Masonry){
   const soil=seedBed(),ramp=footbridge();
   emit(b,body,soil,'soil');emit(b,body,ramp,'plank');
   b.at(garden.s,garden.z,Math.PI/2);
-  // A scarfed timber way on wire stays. Both rails have finger-width
+  // An access walk, not a suspension rig. Both rails have finger-width
   // return strips. The stanchions start under, not on top of, the deck.
   for(let x=-300;x< -76;x+=4){
     const h=bridgeTop(x),y=bridgeTop(x+4);
@@ -199,26 +199,18 @@ function nursery(b:Builder,body:Masonry,ground:(s:number,z:number)=>number){
         tone([.391,.232,.118],.88+.134*Math.cos(u*29)),WOOD);
     }
   }
-  // Stays lead back to the load-bearing rim. A pair of raking counter-
-  // masts beside the pond hold the other edge. Curved ribs carry soil
-  // around the open drain, leaving the centre clear for the fall of rain.
+  // Drainage ribs end at the shell. Two field housings sit under solid
+  // growing beds, leaving the rain opening and both shores clear.
   for(const sign of [-1,1]){
-    const x=sign*52,foot=x*2.18,z=-119,h=ground(garden.s+foot,garden.z+z)-2;
-    const apex=[x*1.67,175,-92],peg=[x,110,-22],cap=[x*2.94,997,408];
-    spar(b,[x,109.9,22],cap,.38,.28,bone,STONE,7);
-    spar(b,[sign*12,109.9,34],cap,.27,.22,brass,JOINERY);
-    for(const side of [-1,1]){
-      const X=foot+side*9;
-      const g=ground(garden.s+X,garden.z+z)-1;
-      spar(b,[X,g,z],apex,2.73,.52,verdigris,STONE,8);
-      body.add(garden.s+X,garden.z+z,5,5,g,h+9,true);
-    }
-    spar(b,apex,peg,.4,.29,bone,STONE);
-    spar(b,apex,[foot*1.22,ground(garden.s+foot*1.22,garden.z-188),-188],.26,.21,brass,JOINERY);
-    for(const j of [0,1,2])spar(b,[x,105+j*1.4,-22],[x,105+j*1.4,22],.38,.38,metal,JOINERY);
-    for(let j=0;j<3;j++){
-      const u=-106-j*43;
-      spar(b,[u,bridgeTop(u)-.38,2.3*sign],[sign*8,995,408],.096,.081,metal,JOINERY);
+    const x=sign*43;
+    for(const [r,lo,hi,c] of [[8.2,101,105,metal],[7.1,100,101,brass],[6.8,98,100,verdigris],[4.9,97.6,98,brass]] as const){
+      b.cyl(x,0,r,lo,hi,16,c,STONE);
+      body.add(garden.s+x,garden.z,2*r,2*r,lo,hi,true);
+      const edge=(j:number)=>[x+r*Math.cos(j*Math.PI/8),lo,r*Math.sin(j*Math.PI/8)];
+      for(let i=0;i<16;i++){
+        const points=[[x,lo,0],edge(i),edge(i+1)];
+        b.tri(points,points.map(([u,,v])=>[u,v]),[0,-1,0],c,STONE);
+      }
     }
     for(let j=-6;j<=6;j++){
       const u=j*10;
@@ -278,6 +270,6 @@ function whiteOrchard(b:Builder,body:Masonry,ground:(s:number,z:number)=>number)
 
 export function upperGround(b:Builder,body:Masonry,ground:(s:number,z:number)=>number){
   vaults(b,body,ground);
-  nursery(b,body,ground);
+  nursery(b,body);
   whiteOrchard(b,body,ground);
 }

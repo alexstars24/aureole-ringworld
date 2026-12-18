@@ -32,7 +32,9 @@ These places share coordinates with the field atlas and in-game map. The water b
 | Place | What to look for | Return by |
 |---|---|---|
 | The Sounding Vaults | The dry passage forks up onto an older ledge and back through a narrow return. Three sloping cuts lead down to the stream. Tap the facets at a dry bank. | Look down through a broken roof, walk the upper crossing and swim around the flooded loop. Watch the same light well pass overhead. |
-| The Hanging Nursery | A long stayed way from the low bank to rows of saplings. Stays run back to the rim. | Look through the central opening to find the pond; glide to the other shore or descend by the bridge. |
+| The Hanging Nursery | A timber footway from the low bank to rows of saplings. Two field housings under the bed flank the drain. | Look through the central opening to find the pond; glide to the other shore or descend by the bridge. |
+| High Downs Oculus | From the western meadow see the towers across a shaft of rising air. Both paths climb to the same hearing hall. | Look below the inner rim for the hanging gallery and the passage to the core. |
+| Needlewater Cascade | A high pool spills into mist above the reservoir. The vault lies behind the fall. | Take the falling water as a bearing to the lower lake or turn back towards the relay fragments. |
 | The Blue Stair | A stream of compressed ice crossing the older snowline. Look along the blue edges of the staggered cracks. | Cross the neck between the tarns and follow the old spillway to the unbroken shoulder. Walking on compressed ice gives more purchase than running. |
 | The Keels | Wind exposes ochre fins. Their short, steep faces point the same way. | Follow the oblique cut through their long axes. |
 | The Breathers | Three pools above one another, separate lips of warm scale. Watch the pressure pass between them. | Skirt the long, dry shelf on the glass side. |

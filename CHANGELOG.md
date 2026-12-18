@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Astra · Move the sole castle to High Downs Oculus, free the nursery from its stays and return the eight ground settlements to village life.
+
 - 2026-12-18 · maaaxishere111 · Add the pilot sky island archipelago (High Downs Oculus, Needlewater Cascade, and two fragment anchor chains) with enclosed anti-gravity core chambers, 3D ring wind currents, and vertical updraft elevator columns with ceiling hover-lock.
 
 - 2026-12-17 · Astra · Use one shared `main` for development and the GitHub Pages playtest so fresh clones start on the current game.

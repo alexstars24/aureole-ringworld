@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { PILOT_ISLANDS, buildSkyIslands, skyPoolAt, updraftAt, fullWindAt, updraftColumnAt } from '../src/ring/sky-islands.ts';
+import { PILOT_ISLANDS, buildSkyIslands, court, courtSite, courtClearing, islandView, skyPoolAt, updraftAt, fullWindAt, updraftColumnAt } from '../src/ring/sky-islands.ts';
+import { locality } from '../src/ring/atlas.ts';
 import { ringWindAt } from '../src/ring/wind.ts';
 import { Masonry } from '../src/ring/masonry.ts';
 import { gap, seats } from '../src/ring/country.ts';
@@ -58,6 +59,45 @@ describe('pilot sky islands', () => {
     expect(chamberCeil - chamberFloor).toBeGreaterThanOrEqual(8);
     // Core itself is solid inside the vault
     expect(masonry.support(s + cs, z + cz, h + ch + 6)).toBeCloseTo(h + ch + oculus.spec.core!.radius, 1);
+  });
+
+  it('grounds every tower and grades two clear paths around the wind shaft', () => {
+    const masonry = new Masonry();
+    const upper = buildSkyIslands(masonry).find(q => q.spec === court.island)!.worldStrata[0];
+    const site = courtSite();
+    const { s, z, h } = court.island.anchorPose;
+    for (const side of [-1, 1]) {
+      for (const [x, offset, radius] of court.towers) {
+        const base = upper.at(site.s + x, z + side * offset)!;
+        expect(base.edge).toBeGreaterThan(radius * 1.17);
+        expect(base.high).toBeGreaterThan(site.h - 17);
+      }
+      const dz = side * court.stairZ;
+      let last = masonry.support(s - 65, z + dz, site.h);
+      for (let x = -64; x <= 18; x++) {
+        const floor = masonry.support(s + x, z + dz, site.h);
+        expect(Math.abs(floor - last)).toBeLessThan(.5);
+        expect(courtClearing(x, dz)).toBe(true);
+        expect(updraftAt(s + x, z + dz, h)).toBe(0);
+        last = floor;
+      }
+      expect(last).toBeCloseTo(site.h - court.rise, 0);
+    }
+  });
+
+  it('separates the court, flying arrivals and the valley at the same coordinates', () => {
+    const { s, z, h } = courtSite();
+    const hall = { s: s + court.hallX, z };
+    expect(locality({ ...hall, h }).name).toBe(court.name);
+    expect(locality({ ...hall, h: 155 }).name).not.toBe(court.name);
+    expect(islandView(hall.s, z)!.h).toBeGreaterThan(690);
+    for (const island of PILOT_ISLANDS.filter(q => q.core)) {
+      const p = island.anchorPose;
+      expect(locality(p).name).toBe(island.name);
+      expect(locality({ ...p, h: island.impactTarget!.restingH }).name).not.toBe(island.name);
+      expect(islandView(p.s, p.z)!.h).toBeGreaterThan(p.h + island.updraft!.maxLocalH);
+    }
+    expect(islandView(1500, -425)).toBeUndefined();
   });
 
   it('gives Needlewater Cascade a local hanging lake and an enclosed behind-the-falls core vault', () => {

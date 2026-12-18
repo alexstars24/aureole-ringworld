@@ -8,7 +8,7 @@ import { localToStrip, villageMaskAt } from './ring/villages.ts';
 import { Neighbours } from './game/neighbours.ts';
 import { gap,wrap,offset,type Point } from './ring/country.ts';
 import { channelAt } from './ring/spillway.ts';
-import { skyPoolAt, fullWindAt, updraftColumnAt } from './ring/sky-islands.ts';
+import { islandView, skyPoolAt, fullWindAt, updraftColumnAt } from './ring/sky-islands.ts';
 import { crossing } from './ring/masonry.ts';
 import { footing as hoofGround, alight, saddleTop, ride as lope, seatRise, saddleHeight, type Mount, type Path } from './ring/bridle.ts';
 import { clearHull, rippleAtBlade, row, type Voyage } from './ring/boatways.ts';
@@ -387,7 +387,7 @@ function startSurvey(point?:Point){
  const st=player.st;
  tracking.clearSamples();
  cameraMode='survey';override=null;
- placePilot(point?aerialView(point,-.94,tracking.drySurface):
+ placePilot(point?islandView(point.s,point.z)??aerialView(point,-.94,tracking.drySurface):
    {h:Math.max(st.h,tracking.drySurface(st.s,st.z))+P.eye});
  mouse.reset();wasMarking=false;hudAcc=1;
  display.reset();
@@ -420,7 +420,7 @@ function traceSight(){
  function at(t:number){
    const x=origin.x+t*dir.x,y=origin.y+t*dir.y,z=origin.z+t*dir.z,s=wrap(Math.atan2(x,-y)*R),h=R-Math.hypot(x,y);
    let height=h-ground(s,z);
-   if(height>0&&height<520){
+   if(height>0&&h<720){
      // Stop at the actual roof or pier being viewed, not the slope behind it.
      height=Math.min(height,RS.masonry.eyeGap(s,z,h,0));
      for(const q of rooms(s,z))if(nearRoom(q,s,z)&&h>=q.floor){
@@ -430,7 +430,7 @@ function traceSight(){
        if(h<q.floor+CEILING&&blocksSight(q,u,v,h-q.floor))height=0;
      }
    }
-   return {s,z,height};
+   return {s,z,h,height};
  }
  for(let t=.25;t<R*2+900;t+=Math.min(5,.12+t*.012)){
    const v=at(t);if(Math.abs(v.z)>HW)break;

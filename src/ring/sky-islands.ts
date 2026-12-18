@@ -113,7 +113,7 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
     anchorPose: { s: 10950, z: 420, h: 540, yaw: 0 },
     status: 'floating',
     dropOffset: 0,
-    radius: 122,
+    radius: 164,
     // Hidden deep inside the thick NE mountain body; reachable from the oculus hanging gallery via an 18 m cliff passage
     core: { localPos: [56, -15.5, 22], radius: 4.8, chamberRadius: 13.5, portalDir: [-0.93, -0.37], intact: true, tint: 'warm' },
     impactTarget: { s: 10950, z: 420, surfaceKind: 'valley', restingH: 155 },
@@ -183,6 +183,26 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
   },
 ];
 
+// East shoulder of the Oculus. The drawing origin lies west of the shaft.
+// Both stair landings clear the 40 m wind column even at the inner rail.
+export const court = {
+  island: PILOT_ISLANDS.find(q=>q.id==='I-01')!, name: 'Court of the Keys',
+  originX: -30, landing: 20, rise: 12.25, stairZ: 44.3, hallX: 120,
+  // Distance from drawing origin, offset either side, radius, shaft height.
+  towers: [[78,29,5.3,45],[89,59,7.1,63],[118,59,5.1,40],[147,59,7,72],[164,22,8.3,99]],
+} as const;
+
+export function courtSite(){
+  const {island,originX,landing,rise}=court;
+  const {s,z,h}=island.anchorPose;
+  return {s:s+originX,z,h:h+island.dropOffset+landing+rise};
+}
+
+export function courtClearing(x:number,z:number){
+  return (x>33 && Math.abs(z)<74) || (x>-91 && Math.abs(Math.abs(z)-court.stairZ)<10)
+    || (x<0 && Math.abs(z)<36);
+}
+
 function oculusUpperShape(spec: SkyIslandSpec): (x: number, z: number) => Section {
   const { s, z: oz } = spec.anchorPose;
   const [coreS, , coreZ] = spec.core!.localPos;
@@ -195,7 +215,15 @@ function oculusUpperShape(spec: SkyIslandSpec): (x: number, z: number) => Sectio
     // Asymmetric upland mountain ring with a central vertical oculus wind-tunnel shaft (r ~ 27 m).
     const outerR = 114 + 11.5 * Math.sin(ang * 2 + 0.35) + 7.5 * Math.cos(ang * 3 - 0.6) + 11.0 * n1;
     const oculusR = 26.5 + 2.2 * Math.sin(ang * 3 + 1.1) + 1.8 * n2;
-    const edge = Math.min(outerR - r, r - oculusR);
+    // A buried spur continues under the east towers. Keep the shaft cut
+    // independent of the new footprint and retain the west glide saddle.
+    const spur = 1 - Math.hypot((x-83)/72,z/94);
+    // Erode the outer lip at two smaller scales. Keep the shaft, landing,
+    // and the bed of the castle intact. Both contact and drawing use this cut.
+    const fracture = fbm(x+s,z+oz,850,3,114);
+    const margin = Math.max(outerR-r,spur*71+5*n1+2*n2);
+    const outer = margin + ss(19,0,margin)*(9*n2+8*fracture);
+    const edge = Math.min(outer,r-oculusR);
     const rim = ss(0, 14, edge);
 
     // Dual-tier upper terrace:
@@ -206,16 +234,23 @@ function oculusUpperShape(spec: SkyIslandSpec): (x: number, z: number) => Sectio
     const upperTier = ss(0.18, 0.78, dir) * 19.5;
     // Slight dip along the SW glide saddle so approaching flyers look straight across into the oculus
     const saddleDip = ss(0.45, 0.92, -dir) * ss(95, 40, r) * 3.2;
-    const high = 2.8 + lowerTier + upperTier - saddleDip + 3.4 * n1 + 1.2 * n2 - (1 - rim) * 3.2;
+    const natural = 2.8 + lowerTier + upperTier - saddleDip + 3.4 * n1 + 1.2 * n2 - (1 - rim) * 3.2;
+
+    // Two graded paths join a quarried bench. Cut into the rock rather
+    // than laying a second collidable surface on top of rough ground.
+    const path = ss(19,6,Math.abs(Math.abs(z)-court.stairZ))*ss(-61,0,x);
+    const bench = ss(-12,12,x)*ss(87,70,Math.abs(z))*ss(0,8,edge);
+    const grade = Math.max(bench,path*ss(62,42,x));
+    const high = natural + grade*(court.landing-.13-natural);
 
     // Dramatic inverted conical mountain keel tapering deep underneath (-72 m beneath the thick ring)
     // while keeping an open underside throat funnel beneath the central oculus!
     const ringCore = ss(0, 38, edge) * ss(oculusR + 2, oculusR + 28, r);
-    const outerTaper = ss(outerR, outerR - 42, r);
-    const crag = Math.abs(fbm(x + s, z + oz, 110, 3, 97));
-    const spire = Math.pow(Math.max(0, 0.55 + fbm(x + s, z + oz, 62, 2, 131)), 2);
-    let low = -7.5 - ringCore * outerTaper * (34.0 + 24.0 * Math.max(0, dir) + 22.0 * crag + 18.0 * spire)
-              - ss(0, 18, edge) * 9.0 - 5.0 * n2;
+    const outerTaper = ss(0, 34, outer);
+    const crag = Math.abs(fracture + n2*.7);
+    const spire = Math.pow(Math.max(0, .4 + fbm(x+s, z+oz, 430, 3, 131)), 2);
+    let low = -7.5 - ringCore * outerTaper * (26 + 15 * Math.max(0, dir) + 25 * crag + 24 * spire)
+              - ss(0, 18, edge) * 9.0 - 7 * n2 - 4 * fracture;
 
     // Open underside throat flare around the central oculus so gliders can dive under the mountain and shoot up the shaft
     const throat = ss(oculusR + 22, oculusR + 3, r);
@@ -385,7 +420,7 @@ export function buildSkyIslands(masonry?: Masonry): BuiltSkyIsland[] {
     const worldStrata: Stratum[] = [];
 
     if (spec.archetype === 'oculus') {
-      const upper = makeDualStratum(origin, baseH, 276, 276, 4.5, oculusUpperShape(spec));
+      const upper = makeDualStratum(origin, baseH, 342, 288, 3, oculusUpperShape(spec));
       localStrata.push({ stratum: upper.local, kind: 'upper' });
       worldStrata.push(upper.world);
       const gallery = makeDualStratum(origin, baseH, 160, 140, 3.2, oculusGalleryShape(spec));
@@ -499,7 +534,25 @@ export function fullWindAt(s: number, z: number, h: number, t: number): WindVec 
   return { ws: base.ws, wz: base.wz, wh: Math.max(base.wh, localLift) + (localLift > 0 && base.wh > 0 ? base.wh * 0.25 : 0) };
 }
 
+// Flight-map jumps must not leave a traveller below the selected island.
+export function islandView(s:number,z:number){
+  const island=skyStations.find(q=>Math.hypot(offset(s-q.p.s),z-q.p.z)<q.r);
+  if(!island)return;
+  const {p}=island;
+  const x=offset(s-p.s),d=z-p.z;
+  const royal=p===court.island.anchorPose;
+  const aim=royal?court.originX+court.hallX:0;
+  const height=royal?157:96;
+  return {s,z,h:p.h+height,yaw:Math.atan2(-d,aim-x),pitch:-Math.atan2(height-(royal?58:0),Math.hypot(aim-x,d))};
+}
+
 /** Named major sky islands for the field atlas and field glass. */
 export const skyStations = PILOT_ISLANDS
   .filter(q => q.archetype !== 'fragment')
-  .map(q => ({ p: { s: q.anchorPose.s, z: q.anchorPose.z }, r: q.radius + 45, name: q.name }));
+  .map(q => {
+    const p = q.anchorPose;
+    // Named arrivals frame the destination from above a safe landing.
+    // A manual map click still takes the traveller to the exact cursor.
+    const arrival = q === court.island ? {s:p.s-89,z:p.z-28} : {s:p.s+55,z:p.z+32};
+    return {p, r:q.radius+45, name:q.name, arrival};
+  });

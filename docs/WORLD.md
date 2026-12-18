@@ -20,7 +20,7 @@ The oldest works are easiest to recognise where they failed. Mortar on a harbour
 
 Before the settlements there was a provisioning harbour. Its landing apron, deep pumps, stores of soil and upper cisterns belonged to a system of supply whose other stops dropped out of contact. The builders left a living landscape. The waters already held plants and the uplands already supported grazing animals when the first households made boundaries here. Nobody has a reliable inventory of what was planted deliberately.
 
-Beneath the low lake, the pumps take in water through beds of washed gravel. Buried mains carry it to the upper springs, about 255 metres above low water. From there it has two journeys home. One river descends through a narrow outlet, beneath a city, past the downs and through grain country. The other passes over a limestone step, fills several long basins and breaks into channels among the reeds. Rain, seepage, evaporation and the return from the springs redistribute the same stock of water. Digging a new well gives access to that stock; it adds nothing to it.
+Beneath the low lake, the pumps take in water through beds of washed gravel. Buried mains carry it to the upper springs, about 255 metres above low water. From there it has two journeys home. One river descends through a narrow outlet, beneath the inhabited bridge, past the downs and through grain country. The other passes over a limestone step, fills several long basins and breaks into channels among the reeds. Rain, seepage, evaporation and the return from the springs redistribute the same stock of water. Digging a new well gives access to that stock; it adds nothing to it.
 
 The deep works still cycle and rest. No living workshop can make the core of a pump. People do know how to replace a gate, splice a line, clear a settling bed and tell from the interval between two discharges when the high basin must begin to conserve water. The difference between these two kinds of knowledge is the foundation of local politics.
 
@@ -42,13 +42,23 @@ The work occupied a generation. Quarry households gave dressed blocks, the cedar
 
 One key opened the winding house of the sluices. The other opened the common grain store. A household summoned to work on a breach was owed bread from the day it left its fields. In the oldest accounts the names of the people paid in grain are written on the back of the order to open the water.
 
-The court at Crownbridge keeps the signed deed of surrender. The religious house at Seven Wells kept the bread list for the removal. It is much longer. Tenants, apprentices and families lodging over somebody else's shop could be fed from the common store without being entitled to sign. Their descendants sing the names of the missing households in the harbour lament. The court procession and the lament commemorate the same event. Neither account can replace the other.
+The village registry at Crownbridge keeps the signed deed of surrender. The religious house at Seven Wells kept the bread list for the removal. It is much longer. Tenants, apprentices and families lodging over somebody else's shop could be fed from the common store without being entitled to sign. Their descendants sing the names of the missing households in the harbour lament. The court procession and the lament commemorate the same event. Neither account can replace the other.
+
+### The court above the downs
+
+Two islands turn with the ring without resting on it. The builders set a field core inside each mass of rock. The field holds the rock at a fixed station relative to the moving hull. In a crosswind it is the trees that bend. Smaller pieces lie along the same field, separated by gaps wide enough to lose a wing in poor air. The word *chain* comes from the order in which the couriers name them.
+
+At **High Downs Oculus** a great shaft passes through the island. Air rises through it from below. The first refuge on its eastern shoulder held copies of the water accounts. A flood could ruin every book on the river and leave these dry. Each spring two clerks compared the copies, one reading from the bridge roll, the other following on the high roll. On the day they disagreed, neither could issue a measure alone.
+
+The refuge grew into the **Court of the Keys**, the only castle on the ring. Its builders cut a level shelf into the shoulder and used the stone they took out to raise the hall. Copper went up a sheet at a time. The west meadow was left open for landings. Two paths divide around the shaft. One led the water clerks to their gallery, the other the grain wardens to theirs. Both arrive at the same oak chair. The two keys on its back have different teeth.
+
+A claim may still be lodged at the bridge. The day of receipt there binds the court, even if contrary winds delay the couriers for a week. The keys that actually open the store and winding house stay below, within walking distance of the crews.
 
 ### The second crossing
 
 A later court put a toll on the new stone bridge to pay for an enlargement of the palace. Drovers took the high road. A hospice on the ridge acquired a second stable, then a weaving room; innkeepers below lost more in a season than the toll brought in. The settlement of the dispute made the centre of the bridge a public street. Shops could rent the bays on its sides, but a cart had to be able to pass without opening a gate.
 
-Three towns keep the royal road. Cedarholt supplies spans, Highfold keeps the pack teams and Crownbridge maintains the lifts and masonry. The crown appoints their road wardens, keeps their granaries and can call out their repair crews. Elsewhere the compact binds the settlements only on water and public crossings. Each settlement chooses its own mill leases, grazing rights and rules of apprenticeship.
+Of the eight villages on the ground, three keep the royal road. Cedarholt supplies spans, Highfold keeps the pack teams and Crownbridge maintains the lifts and masonry. The crown appoints their road wardens, keeps their granaries and can call out their repair crews. Elsewhere the compact binds the settlements only on water and public crossings. Each settlement chooses its own mill leases, grazing rights and rules of apprenticeship.
 
 Seven Wells publishes the water measures independently of the court. In a dry interval the millers want a short strong release, the boatmen a shallow continuous one, and the reed cutters a fall in the level before it rises again. None can be satisfied by a promise of the same total volume.
 
@@ -56,7 +66,7 @@ Seven Wells publishes the water measures independently of the court. In a dry in
 
 ### Chalkwater Bay · Bellhaven
 
-The low lake opens into a broad reach. On one shore, old waterlines have cut long treads in the chalk. Across it a resistant headland rises almost to the glass. Two keeps stand above the stair to the quay. The houses between them step back from the wind. Coarse stone takes the spray at the foot of a wall; the upper rooms use lime, slate and painted joinery.
+The low lake opens into a broad reach. On one shore, old waterlines have cut long treads in the chalk. Across it a resistant headland rises almost to the glass. Two long stores stand above the stair to the quay. The houses between them step back from the wind. Coarse stone takes the spray at the foot of a wall; the upper rooms use lime, slate and painted joinery.
 
 The families moved from Linden settled in groups. A neighbour who had shared an oven in the old town was more useful than a clean break with the past. This is why some terrace names describe a spring, a slope or a vanished square rather than anything in the harbour. The people who caulk boats keep a second set of measures: a hull must fit the waters upriver, not just the water it is launched in.
 
@@ -76,7 +86,7 @@ The ditch on the landward side of the mill road gave up its earth to make the ro
 
 At the bay end of the fields, slightly sour water found two beds of soft stone under a harder cap. Where a harder seam held, part of the old river floor still crosses the younger bed high enough to walk under. Three joints link the passages in **The Sounding Vaults**. The lower branch still carries the seep. In the dry one a person can walk under the roots of trees, except where part of the cap fell in. A pale film lives on the wet calcite, feeding on the seep. A knock starts a quick pulse of light in the film. In a colony the pulse travels from growth to growth, well behind the sound. Children used to walk the galleries in pairs, one above, one below, and try to arrive at each opening together.
 
-The gardeners of Barleyford have two answers to a flood. Seed grain goes as high as a person can carry it. The best cuttings go higher. **The Hanging Nursery** is the last of the builders' suspended beds. Stays to the rim and a pair of raking masts take the weight of a thin ribbed shell, soil and trees. The great hole through the bed limits the load of rainwater. Its runoff falls back into the irrigation pond. No second nursery is possible with the timber ropes of the present day. Even the gardeners who quarrel most bitterly over a field send someone to clear the brass drains.
+The gardeners of Barleyford have two answers to a flood. Seed grain goes as high as a person can carry it. The best cuttings go higher. **The Hanging Nursery** is the last of the builders' floating beds. A smaller pair of field housings beneath the shell carries the soil and trees. The gardeners once replaced the entire timber walk from the bank. For six weeks the bed stood alone over the pond, in exactly the same place. Brass ribs drain the soil towards the central opening. Even the gardeners who quarrel most bitterly over a field send someone to clear the drains.
 
 ### Cedar Vale · Cedarholt
 
@@ -102,11 +112,11 @@ There is snow below the crest where by rights it ought to melt first. A powered 
 
 ### Crown Gorge · Crownbridge
 
-The river splits around a stone spur below the dam. At water level the city is mostly piers, arches and the undersides of streets. Higher up, shops share the crossing with a watercourse raised on a second row of arches. The palace and council chambers occupy the spur. The towers stand on the outboard buttresses. The foundations of a guard tower are below the floors of its neighbouring shops. Looking out from a shop door, only the upper part of the tower is visible.
+The river splits around a stone spur below the dam. From a boat Crownbridge looks far too big for a village. Most of what rises out of the water is the weight of two crossings: the street that takes carts and the higher arcade that carries water. Shops occupy the edges of the first. Beyond the low council roof, two narrow walks look back across the reservoir. The water clerks can see the marks on the opposite bank without leaving the village.
 
 Behind the dry bank the red cap rock breaks into isolated tables. Sand gathers beyond them in long ridges with a short slip face. A western wall can weather to bare red stone while sand lies against the sheltered door on the other side. The reservoir above the gorge is called Needlewater. The high end of Linden's street remains dry; its well and lower foundations lie under the water.
 
-On the reservoir side of the bridge, two stairs rise to the **Court of the Keys**. One gallery sheltered the households bringing a claim for water. The other was where the road wardens counted out grain. After the toll dispute the court built over the galleries instead of enclosing the street. The galleries still have separate stairs, but both lead to the same open hall. From either bench a petitioner can see who goes in. The two keys on the back of the oak seat have different teeth.
+High above the reservoir, **Needlewater Cascade** catches mist in a cold basin. The builders' old return line feeds the pool from below; condensation alone could never keep that much water going over the lip. The fall breaks into spray before it reaches the reservoir. Boat crews judge the wind above the dam by how far the spray trails from the rock. The only dry approach to the core lies behind the falling water.
 
 Two hollows known together as **The Split** run side by side through the sandstone. A short crosscut joins them. Wool from the downs arrives dusty even when it has come through the shaded arm. It is weighed twice, once in the upper street on arrival and again after washing. The old yard table has a dark strip let into the stone. A measure of cloth can be checked against its cuts without taking it down into the wet court.
 
@@ -170,15 +180,15 @@ Ringworld（环世界） is the game. The novel is *Ringworld*（环形世界）
 
 **Current geography.** Chalkwater Bay（白垩湾）, The Cornlands（谷田平原）, Cedar Vale（杉林谷）, The High Downs（高牧原）, Crown Gorge（冠峡）, The Seven Falls（七瀑）, The Long Lakes（长湖群）, The Reed Isles（芦苇群岛）. The Veil（气幕） spans the opening above the glass. Needlewater（针湖） is the upper reservoir.
 
-**Royal precinct.** The Court of the Keys（双钥宫） is the palace at Crownbridge. Its emblems are the keys of the sluices and the grain store.
+**Royal precinct.** The Court of the Keys（双钥宫） stands on High Downs Oculus（高原天眼岛）. West Step IV（西阶四岛） is a rising-air station on the approach. Needlewater Cascade（针水悬瀑岛） is the second major floating island.
 
-**Settlements.** Linden（椴树镇） is the partly submerged first settlement. The Kingdom of the Two Valleys（双谷王国） grew out of the reservoir compact. Its inhabited settlements in circuit order are Bellhaven（钟湾镇）, Barleyford（麦渡村）, Cedarholt（杉林村）, Highfold（高牧村）, Crownbridge（冠桥王城）, Seven Wells（七泉修院）, Stonequay（石埠镇） and Reedwick（苇汀村）. Water rises from the first to the fifth through buried pumps and flows back on the surface through both valleys. The roadside shelters are Tern Reach（燕鸥湾）, Two Stones（双石亭）, The Barley Mile（麦里亭）, Red Moss（红苔亭）, Ram’s Saddle（羊鞍岭）, The West Approach（西引道）, Water’s End（水尽亭）, Last Light（暮光亭）, The Weir（堰口亭）, The Deep Steps（深阶亭） and The Reed Watch（望苇亭）.
+**Settlements.** Linden（椴树镇） is the partly submerged first settlement. The Kingdom of the Two Valleys（双谷王国） grew out of the reservoir compact. Its eight ground villages in circuit order are Bellhaven（钟湾村）, Barleyford（麦渡村）, Cedarholt（杉林村）, Highfold（高牧村）, Crownbridge（冠桥村）, Seven Wells（七泉修院）, Stonequay（石埠村） and Reedwick（苇汀村）. Water rises from the first to the fifth through buried pumps and flows back on the surface through both valleys. The roadside shelters are Tern Reach（燕鸥湾）, Two Stones（双石亭）, The Barley Mile（麦里亭）, Red Moss（红苔亭）, Ram’s Saddle（羊鞍岭）, The West Approach（西引道）, Water’s End（水尽亭）, Last Light（暮光亭）, The Weir（堰口亭）, The Deep Steps（深阶亭） and The Reed Watch（望苇亭）.
 
 **Landforms.** The Sounding Vaults（回声石窟）, The Hanging Nursery（悬圃）, The Blue Stair（蓝冰阶）, The Keels（龙骨岩）, The Breathers（息泉）, The White Orchard（白枝果园）, Alder Water（桤木泽）, The Timber Run（运木道）, Thread Lake（丝湖）, The Folds（叠丘）, The Sisters（双姊湖）, The Split（双隘）, Green Well（绿泉）, The Winnows（风筛盐池）, Cinder Sound（烬湾）, The Swallows（落水洼）, The Stone Lanes（石巷）, Sawwater（锯齿泽）, The Reed Shares（苇圩） and The Hook（钩岬）. See [the circuit](#the-circuit) for local uses and their origins.
 
 **Gazetteer.** The Two Valleys（双谷） is the country on both sides of the divide. The Red Selvage（赤缘山脉） is the broken escarpment above the lake. Woolbacks（绒背兽） graze the open banks. Road Woolbacks（驿绒背兽） are the trained line. Bellcaps（钟伞菌） grow under the canopy and Lamp-reeds（灯芦） along the wet margins.
 
-The third air is *Across the Water*（隔水相望）. The Linden Guesthouse（椴树客舍） is in Bellhaven（钟湾镇）.
+The third air is *Across the Water*（隔水相望）. The Linden Guesthouse（椴树客舍） is in Bellhaven（钟湾村）.
 
 **Sky and water.** The White Nail（白钉峰）, The Longwater（长水河）, rim walls（边墙）, Driftwings（飘翼鸟） and Driftseed（浮絮草）.
 

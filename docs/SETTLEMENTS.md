@@ -4,20 +4,20 @@ The [history of the eight settlements](WORLD.md#the-circuit) explains why people
 
 | Settlement | Approach and silhouette | What the building has to accommodate |
 |---|---|---|
-| Bellhaven | White terraces between paired cliff keeps. See water through the lanes. | Quay stairs, dry stores above spray, lime over coarse stone, replaceable shutters and shaded sailcloth bays. |
+| Bellhaven | White terraces step down between two quay stores. See water through the lanes. | Quay stairs, dry stores above spray, lime over coarse stone, replaceable shutters and shaded sailcloth bays. |
 | Barleyford | Low fields give way to a wheel and a break in the road. | Flour must reach raised dry floors. Keep a clear apron between the crossing and the stores. |
 | Cedarholt | A timber road between long joining sheds. | Beams need a straight approach and turning space. Use short timber for pegged braces and repairs. |
 | Highfold | Low eaves step back from windward pasture around sheltered courts. | Stock needs a gate, wool a dry bench, and both a clear route past the drying cloth. |
-| Crownbridge | Two great openings frame the valley below an inhabited bridge. | A public street, a higher watercourse and a route down to the piers. Keep tower foundations outside shops. |
+| Crownbridge | Two great openings frame the valley below an inhabited bridge. | A public street, a higher watercourse and a route down to the piers. Two benches look out over the reservoir. |
 | Seven Wells | A shaded line of openings cuts across the falls. | Separate the wet arcade from paper stores and a sheltered place to take readings. |
 | Stonequay | Align lifting frames and long roofs with the descent to the lake. | A loaded cradle needs a clear way down. Dress blocks beside the yard; reuse the offcuts at thresholds. |
 | Reedwick | Pile houses and sheds turn towards channels. | A straight door in a round wall opens onto a landing. Leave room for reeds to dry and for a hull to turn. |
 
 ## Court of the Keys
 
-At Crownbridge keep the public crossing clear. Turn towards the reservoir from either side of the central bridge. Two broad stairs climb past the outlying towers to a common court. Below it, stone piers and vaults leave the channels open. Above, four small domes flank the tall copper roof of the hearing hall. The open sides let someone sitting in the galleries see the approaches.
+The only castle stands on High Downs Oculus. Approach from the west meadow. Two paths divide around the wind shaft and meet the stairs at the foot of the east terrace. Pass under either gate onto a common court. Ten watch towers rise in unequal pairs, highest at the far end. The undercroft is open to the rock shelf. Above, four small domes flank the tall copper roof of the hearing hall. The open sides let someone sitting in the galleries see the approaches.
 
-Walk between the two galleries, through the lower arches, across the inlaid sun and up the four steps of the dais. The open eye overhead and the different keys set into the chair should be legible from the hall. The [history of the two keys](WORLD.md#crown-gorge--crownbridge) explains the separate approaches. Hearings and distributions of grain belong to the setting, not a running court simulation.
+Walk between the two galleries, through the lower arches, across the inlaid sun and up the four steps of the dais. The open eye overhead and the different keys set into the chair should be legible from the hall. The [history of the two keys](WORLD.md#the-court-above-the-downs) explains the separate approaches. Hearings and distributions of grain belong to the setting, not a running court simulation.
 
 ## Access standard
 
@@ -25,7 +25,7 @@ An occupied building should be enterable. An upper room needs a route from the g
 
 From the entrance, lead to a hearth, desk or working surface without walking through fittings. Leave room to pass a person. Check what is *over* the walker as carefully as the footing. Walk the whole approach, both door jambs and the way out.
 
-There are 459 lower entrances plus 55 high watch rooms and two cistern rooms. The latter 57 have balcony access in flight only. In the lower streets, 148 ranges have 408 additional stair flights; these internal landings do not count as separate houses. The stair occupies one side of the room. A parallel aisle takes a walker back to the start of the next flight. Leave the turn clear at both ends, even beside a bed.
+There are 459 lower entrances plus 15 high watch rooms and two cistern rooms. The latter 17 have balcony access in flight only. In the lower streets, 153 ranges have 232 additional stair flights; these internal landings do not count as separate houses. The stair occupies one side of the room. A parallel aisle takes a walker back to the start of the next flight. Leave the turn clear at both ends, even beside a bed.
 
 ## Variation that changes use
 

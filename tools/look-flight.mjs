@@ -146,8 +146,13 @@ try{
    assert(crest.vh>0&&reversed.h<crest.h&&reversed.vh<0);
    await press('e');await press('v');await press('q');await press('j');assert.equal(await p.evaluate(()=>__dbg.menus.page),null);
    await press('m');await until(()=>__dbg.menus.page==='map');await shot('atlas');
+   await p.getByRole('button',{name:/^High Downs Oculus/}).first().click();await frames(10);
+   const island=await read();
+   assert(island.hero.h>680&&Math.abs(island.hero.s-10861)<1&&Math.abs(island.hero.z-392)<1);
+   await shot('sky-court');
+   await press('m');await until(()=>__dbg.menus.page==='map');
    await p.getByRole('button',{name:/^Crownbridge/}).first().click();await frames(14);
-   assert(Math.abs((await read()).view.s-12800)<200);await shot('capital');
+   assert(Math.abs((await read()).view.s-12800)<200);await shot('bridge-village');
    await press('m');await p.getByRole('button',{name:'Opposite shore'}).click();
    await p.getByRole('button',{name:'Fly here'}).click();await frames(10);assert((await read()).view.s<1500);
    await press('Tab');await until(()=>__dbg.menus.page==='break');await shot('pause');await press('Tab');await frames(6);
