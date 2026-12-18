@@ -2,6 +2,15 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-18 · Pilot sky islands, 3D ring wind field, and updraft hover-lock · maaaxishere111
+
+- Added the pilot sky island archipelago specified in [Sky islands terrain design](SKY_ISLANDS_DESIGN.md): `High Downs Oculus` (`I-01`, closed 240 m dual-tier floating mountain ring with central 54 m open wind shaft, deep inverted rock keel, underside hanging gallery, and an enclosed interior anti-gravity core vault reached through a narrow cliff passage), `Needlewater Cascade` (`I-02`, 165 × 130 m island over Needlewater with a swimmable 76 m hanging condensation lake, 260 m wind-bent misty waterfall, and behind-the-falls enclosed core vault), and ten fragment anchor shards (`F-01`–`F-10`, catch pads, climb wedges, and builders' rib perches).
+- Built every island in self-contained island-local coordinates driven by live pose/tilt uniforms (`src/render/sky-islands.ts`, `src/ring/sky-islands.ts`) with reserved `status` / `dropOffset` / `parentId` / `impactTarget` fields so a future core-destruction collapse can move terrain, pines, water, waterfalls, and collision together without rebaking global batches. Phase 1 keeps all islands `'floating'` with no collapse logic.
+- Added a 3D ring wind field (`ringWindAt` in `src/ring/wind.ts`, composed via `fullWindAt`) covering glass rim-wall cascade/rebound bands, a gentle high-altitude breeze, the `I-01` → `I-02` tailwind corridor with visible streaming wind ribbons, and periodic thermal plumes at The Breathers. Separated air-relative glider heading from horizontal wind carry in `src/game/player.ts` so steering remains responsive in wind.
+- Added vertical updraft elevator columns (`updraftColumnAt`) with visual ceiling crown rings: entering an updraft in air or glide arrests horizontal drift, auto-opens the wing once clear of the floor, shoots straight up to `topH`, and locks smoothly at that hover ceiling until the player steers out (`WASD`) or dives (`C`).
+- Verified with `npx vitest run --maxWorkers=4` (27 test files, 177 tests passed, including `tests/sky-islands.test.ts` covering safe ground impact footprints, enclosed core vaults and passages, local hanging pool, 3D wind steering, and updraft ceiling lock/exit), `npm run build` (`tsc --noEmit && vite build`, zero errors), and 5 headless Chrome WebGPU screenshots with zero console or page errors.
+- Unverified / left open: no dedicated sky-island ambient wind/core audio synthesis yet; no sustained GPU thermal benchmark on the new island meshes; core destruction and collapse physics remain intentionally unimplemented.
+
 ## 2026-12-17 · One branch for both collaborators · Astra
 
 - Both older tips were ancestors of `ab3dd5a`: the old default was 51 commits behind and the atlas branch 47 behind. No open pull requests. Fast-forwarded the default and renamed it to `main` on GitHub without rewriting history. Local tracking, the Pages environment and publication trigger now target `main`.

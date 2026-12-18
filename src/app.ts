@@ -8,6 +8,7 @@ import { localToStrip, villageMaskAt } from './ring/villages.ts';
 import { Neighbours } from './game/neighbours.ts';
 import { gap,wrap,offset,type Point } from './ring/country.ts';
 import { channelAt } from './ring/spillway.ts';
+import { skyPoolAt, fullWindAt, updraftColumnAt } from './ring/sky-islands.ts';
 import { crossing } from './ring/masonry.ts';
 import { footing as hoofGround, alight, saddleTop, ride as lope, seatRise, saddleHeight, type Mount, type Path } from './ring/bridle.ts';
 import { clearHull, rippleAtBlade, row, type Voyage } from './ring/boatways.ts';
@@ -146,7 +147,7 @@ function animalVoices(dt: number) {
   }
 }
 
-function water(s:number,z:number,h=player?.st.h??0){return channelAt(s,z,h)??sampleField(world.water,s,z);}
+function water(s:number,z:number,h=player?.st.h??0){return skyPoolAt(s,z,h)??channelAt(s,z,h)??sampleField(world.water,s,z);}
 function ground(s:number,z:number){return Math.max(RS.groundAt(s,z),water(s,z));}
 const nearby=new Neighbours();
 function trackNeighbours(){
@@ -196,6 +197,8 @@ function trackNeighbours(){
 }
 const physics:World={ground:solidGround,platform,water,circ:CIRC,halfWidth:HW,
   soffit:(s,z,h)=>RS.masonry.soffit(s,z,h),
+  wind:(s,z,h)=>fullWindAt(s,z,h,simTime),
+  updraftColumn:updraftColumnAt,
   collide(s,z,r,h,fromS,fromZ){
     [s,z]=nearby.slide(s,z,r,h,fromS,fromZ);
     return collideHouses(s,z,r,h);

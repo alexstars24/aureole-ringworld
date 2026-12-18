@@ -1,7 +1,7 @@
 # Sky islands terrain design
 
-> **Status: Proposal — terrain design stage (not implemented).**
-> This document specifies candidate terrain archetypes, spatial proportions, and architectural hooks for aerial exploration on the 24 km ring. Nothing described here is shipped in the playable build; see [Game design](GAME_DESIGN.md), [Landscapes](LANDSCAPES.md), and [Development log](DEVLOG.md) for current scope.
+> **Status: Pilot prototype implemented — crash/collapse architecture reserved (not implemented).**
+> The pilot archipelago (`I-01`, `I-02`, `F-01`–`F-10`), enclosed core vaults, 3D ring wind field, and vertical updraft elevator columns are now implemented in [sky-islands.ts](../src/ring/sky-islands.ts) and [sky-islands.ts](../src/render/sky-islands.ts); core destruction and collapse remain intentionally unimplemented. See [Development log](DEVLOG.md) for measured verification and open items.
 
 ---
 

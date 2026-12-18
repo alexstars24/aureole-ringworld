@@ -14,6 +14,10 @@ export interface World {
   ground(s: number, z: number, h?: number): number;
   platform?(s:number,z:number,h:number):number;
   soffit?(s:number,z:number,h:number):number;
+  /** optional local 3D wind field (m/s): ws along ring, wz across, wh vertical */
+  wind?(s:number,z:number,h:number):{ws:number;wz:number;wh:number};
+  /** optional vertical updraft elevator column that shoots straight to topH and holds altitude there */
+  updraftColumn?(s:number,z:number,h:number):{centerS:number;centerZ:number;radius:number;dist:number;bottomH:number;topH:number;speed:number}|null;
   /** water surface height at (s, z) (below the ground where there is no water) */
   water(s: number, z: number): number;
   circ: number;
@@ -136,13 +140,66 @@ export function createPlayer(w: World, s0: number, z0: number) {
       climbPhase:0,groundS:0,groundZ:0,climbSlope:0,landed:1});st.events.length=0;
   }
   function glide(dt:number,inp:Input){
+    const col=!inp.down&&w.updraftColumn?w.updraftColumn(st.s,st.z,st.h):null;
+    if(col){
+      // Vertical updraft elevator + ceiling lock:
+      // Immediately arrest entry momentum, shoot straight up to col.topH, and hold
+      // stably at col.topH until the player steers out (WASD) or dives (C).
+      const mx=inp.moveX,my=inp.moveY,mag=Math.min(1,Math.hypot(mx,my));
+      const cy=Math.cos(inp.camYaw),sy=Math.sin(inp.camYaw);
+      const dirS=cy*my-sy*mx,dirZ=sy*my+cy*mx;
+      const before=st.yaw;
+      const wantYaw=mag>0.12?Math.atan2(dirZ,dirS):inp.camYaw;
+      turnToward(wantYaw,3.6,dt);
+      const rate=(st.yaw-before)/Math.max(.0001,dt);
+      st.bank+=(rate*.22-st.bank)*(1-Math.exp(-6*dt));
+
+      const rem=col.topH-st.h;
+      const nearTop=rem<4.5;
+      if(mag>0.12){
+        // Deliberate steering input: slow controlled drift while rising, full glide launch at the top
+        const moveSpd=(nearTop?P.glideFwd:8.5)*mag;
+        const k=1-Math.exp(-dt*(nearTop?6.5:5.5));
+        st.vs+=(dirS*moveSpd-st.vs)*k;
+        st.vz+=(dirZ*moveSpd-st.vz)*k;
+      }else{
+        // Hands off WASD: brake horizontal speed fast and gently centre inside the column
+        const damp=Math.exp(-dt*8.5);
+        let ds=col.centerS-st.s;
+        ds-=Math.round(ds/w.circ)*w.circ;
+        const dz=col.centerZ-st.z;
+        const pull=nearTop?0.45:1.35;
+        st.vs=st.vs*damp+Math.max(-3,Math.min(3,ds*0.35))*pull*dt*4;
+        st.vz=st.vz*damp+Math.max(-3,Math.min(3,dz*0.35))*pull*dt*4;
+      }
+
+      const prevVh=st.vh;
+      const goalVh=Math.max(-8,Math.min(col.speed,rem*4.5));
+      const nextVh=prevVh+(goalVh-prevVh)*(1-Math.exp(-dt*11));
+      st.vh=nextVh;
+      let nextH=st.h+(prevVh+nextVh)*.5*dt;
+      if(w.soffit){
+        const ceil=w.soffit(st.s,st.z,st.h)-1.87;
+        if(nextH>ceil){nextH=Math.min(st.h,ceil);st.vh=0;}
+      }
+      st.h=nextH;
+      return;
+    }
     const yaw=st.yaw,brake=inp.walk||inp.moveY<-.3;
-    const speed=Math.hypot(st.vs,st.vz);
+    const wf=w.wind?w.wind(st.s,st.z,st.h):null;
+    const hasWind=!!wf&&(Math.abs(wf.ws)+Math.abs(wf.wz)+Math.abs(wf.wh)>0.05);
+    // Separate air-relative velocity from ambient wind carry so horizontal wind never
+    // locks or fights the glider's yaw steering authority.
+    const carryScale=brake?0.35:0.55;
+    const wCarryS=hasWind&&wf?wf.ws*carryScale:0;
+    const wCarryZ=hasWind&&wf?wf.wz*carryScale:0;
+    const relS=st.vs-wCarryS, relZ=st.vz-wCarryZ;
+    const speed=Math.hypot(relS,relZ);
     // Heading follows the airframe, not the eye. Fast banks have a
     // larger radius and bleed speed. The same limit applies after a fold.
-    if(speed>.4)st.yaw+=Math.atan2(st.vz*Math.cos(yaw)-st.vs*Math.sin(yaw),st.vs*Math.cos(yaw)+st.vz*Math.sin(yaw));
+    if(speed>.4)st.yaw+=Math.atan2(relZ*Math.cos(yaw)-relS*Math.sin(yaw),relS*Math.cos(yaw)+relZ*Math.sin(yaw));
     const before=st.yaw;
-    turnToward(inp.camYaw+inp.moveX*.91,Math.min(2.55,(brake?25:19)/Math.max(speed,1)),dt);
+    turnToward(inp.camYaw+inp.moveX*.91,Math.min(3.1,(brake?30:23)/Math.max(speed,1)),dt);
     const rate=(st.yaw-before)/Math.max(.0001,dt);
     st.bank+=(rate*.32-st.bank)*(1-Math.exp(-5*dt));
     const dive=inp.down?1:Math.max(0,Math.min(1,(-(inp.pitch??0)-.18)/1.18));
@@ -152,6 +209,20 @@ export function createPlayer(w: World, s0: number, z0: number) {
     // kinetic energy by repeatedly opening and closing the wing.
     const sink=P.glideSink+dive*dive*11+(brake?.68:0)+Math.abs(st.bank)*1.12;
     const stall=Math.max(0,1-speed/16);
+    if(hasWind && wf){
+      const prevVh=st.vh;
+      // Only explicit dive input (C) overrides a strong updraft; glancing down at an island still climbs smoothly
+      const activeDive=inp.down?1:wf.wh>2.5?0:dive;
+      const targetVh=wf.wh-sink-stall*3.2-5.5*activeDive;
+      const nextVh=prevVh+(targetVh-prevVh)*(1-Math.exp(-dt*4.5));
+      const want=speed+(target-speed)*(1-Math.exp(-dt*(brake?3.8:1.6)));
+      const airSpd=Math.max(6.5,Math.min(want,speed+dt*14)*Math.exp(-dt*Math.abs(st.bank)*.11));
+      st.vs=Math.cos(st.yaw)*airSpd+wCarryS;
+      st.vz=Math.sin(st.yaw)*airSpd+wCarryZ;
+      st.vh=nextVh;
+      st.h+=(prevVh+nextVh)*.5*dt;
+      return;
+    }
     const down=Math.min(-st.vh+P.gravity*dt*.85,Math.max(.65,-st.vh+(sink+stall*8+3.6*dive+st.vh)*(1-Math.exp(-dt*3.3))));
     const drop=dt*(down-st.vh)*.5;
     const work=Math.max(0,speed*speed+st.vh*st.vh+2*P.gravity*drop-down*down);
@@ -298,7 +369,23 @@ export function createPlayer(w: World, s0: number, z0: number) {
         const speed=Math.hypot(st.vs,st.vz),cap=Math.max(limit,launch*drag);
         if(speed>cap){st.vs*=cap/speed;st.vz*=cap/speed;}
         if(speed>.33)turnToward(Math.atan2(st.vz,st.vs),6,dt);
-        ballisticStep(dt);
+        const col=!inp.down&&w.updraftColumn?w.updraftColumn(st.s,st.z,st.h):null;
+        if(col){
+          // Jumping or falling into an updraft column brakes horizontal drift, launches
+          // straight up, and automatically opens the wing once clear of the floor.
+          const damp=Math.exp(-dt*7.5);
+          if(mag<0.15){st.vs*=damp;st.vz*=damp;}
+          const prevVh=st.vh,rem=col.topH-st.h;
+          const goalVh=Math.max(-6,Math.min(col.speed,rem*4.5));
+          st.vh=prevVh+(goalVh-prevVh)*(1-Math.exp(-dt*10));
+          st.h+=(prevVh+st.vh)*.5*dt;
+          const floor=Math.max(w.ground(st.s,st.z,st.h),w.water(st.s,st.z));
+          if(st.h-floor>1.35){
+            setMode('glide');st.events.push('open-wing');jumpBuffer=coyote=deploy=0;
+          }
+        }else{
+          ballisticStep(dt);
+        }
         advanceAndLand(dt,incomingH,inp.down);
         break;
       }

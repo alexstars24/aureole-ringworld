@@ -45,6 +45,8 @@ import { terrainCuts, tileBatch, GRID, type Patch } from './terrain-cuts.ts';
 export { nearSpacing } from './terrain-cuts.ts';
 import { shoreField } from '../ring/shore.ts';
 import { createFalls, pressureLine } from './falls.ts';
+import { createSkyIslands } from './sky-islands.ts';
+import { skyPoolAt } from '../ring/sky-islands.ts';
 import { kingdom } from './kingdom.ts';
 import { millWorks } from './works.ts';
 import { Masonry } from '../ring/masonry.ts';
@@ -1711,6 +1713,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   };
   const trees = createTrees(scene, world, forest, villages, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && wildGround(ts,tz) && !nearBellcap(ts, tz), { prints:surfaces.crowns, bark:surfaces.stone, bend, frame, shadowFn, uSun, uSunE, uTime, uCamS, layers: { near: NEAR_CASTER, far: MID_CASTER } },masonry.strata,packData);
   const rocks = createRocks(scene, world, shore, { color: gC, normal:gN,means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && wildGround(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, layer: MID_CASTER },masonry);
+  const skyIslands = createSkyIslands(scene, masonry, { bend, frame, shadowFn, uSun, uSunE, uTime });
+  void skyIslands;
 
   const wood=woodland(scene,groundAt,(s,z)=>sampleField(world.water,s,z),fSampler,
     (s,z)=>wildGround(s,z)&&villageAllows(villages,s,z,'tree',.45));
@@ -1902,7 +1906,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       uInvProj.value.copy(camera.projectionMatrixInverse); uCamWorld.value.copy(camera.matrixWorld); uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
       {
         const thc = Math.atan2(camW.x, -camW.y), sc2 = ((thc * R) % CIRC + CIRC) % CIRC, hc = R - Math.hypot(camW.x, camW.y);
-        const wl = channelAt(sc2,camW.z,hc)??sampleField(world.water,sc2,camW.z), gl = sampleField(world.height, sc2, camW.z);
+        const wl = skyPoolAt(sc2,camW.z,hc)??channelAt(sc2,camW.z,hc)??sampleField(world.water,sc2,camW.z), gl = sampleField(world.height, sc2, camW.z);
         const under = wl > gl + 0.05 && hc < wl;
         uUnder.value = under ? THREE.MathUtils.smoothstep(wl - hc, 0, 0.14) : 0; uUnderDepth.value = under ? wl - hc : 0;
         const P = [camW.x, camW.y, camW.z], Ls = sunDir(phi);

@@ -1,4 +1,5 @@
 import { landmarks } from './habitats.ts';
+import { skyStations } from './sky-islands.ts';
 import survey from '../assets/atlas.json';
 import { CIRC } from './const.ts';
 import { gap, seats, type Point } from './country.ts';
@@ -7,6 +8,7 @@ import { regionAt } from './regions.ts';
 // Recognition at surveyed water, crest and headland: no quest, checklist or map unlock.
 const stations = [
   ...landmarks,
+  ...skyStations,
   { p:survey.summit, r:110, name:'The White Nail' },
   { p:survey.range.mark, r:120, name:'The Red Selvage' },
   { p:survey.lake.mark, r:155, name:'Needlewater' },
