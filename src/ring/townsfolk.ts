@@ -4,7 +4,7 @@ import { courtHouseholds, households, type Household, type Post } from './househ
 import { workday,browsingAngle } from './workday.ts';
 import { localToStrip,type House,type Village } from './villages.ts';
 import { craftAt,roomFloor,roomLocal,pushRoom,type Craft } from './rooms.ts';
-import { crossing,type Masonry } from './masonry.ts';
+import { crossing as span,type Masonry } from './masonry.ts';
 import { StreetTalk, givenName } from './conversation.ts';
 import { mulberry } from './noise.ts';
 
@@ -186,7 +186,7 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
     const q=w.house,a=q.room!.stairs,[x,z]=roomLocal(q,w.s,w.z);
     if(w.post==='scribe'||w.post==='steward')return Math.max(q.ground,roomFloor(q,x,z,q.floor));
     if(w.post==='span')return Math.max(272.15,roomFloor(q,x,z,q.floor));
-    if(w.post==='miller'&&Math.abs(w.z)<=crossing.leaf+crossing.approach)return crossing.h;
+    if(w.post==='miller'&&Math.abs(w.z)<=span.leaf+span.approach)return span.h;
     const h=groundAt(w.s,w.z);
     if(Math.abs(x)>q.w*.5+3||Math.abs(z)>q.d*.5+3+q.room!.fit!.steps.length*.31)return Math.max(h,masonry.support(w.s,w.z,h+.036));
     let foot=q.floor;
@@ -310,8 +310,12 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
           const drift=Math.min(1,dt*1.19/Math.max(.001,Math.hypot(dx,dy)));
           w.ds+=dx*drift;w.dz+=dy*drift;
         }
+        // People already on the span finish crossing. Those returning
+        // from the far stores wait on the fixed landing, not over water.
+        const landing=!open&&w.trip===crossing&&pz*w.dir<0&&Math.abs(pz)>span.leaf+1.35&&Math.abs(pz)<span.winches[0];
+        if(landing)w.pace=0;
         const remaining=w.dir>0?w.b-w.t:w.t;
-        const pace=w.pause||wait||held?0:Math.sqrt(Math.min(1,remaining/.49));
+        const pace=w.pause||wait||held||landing?0:Math.sqrt(Math.min(1,remaining/.49));
         w.pace+=(pace-w.pace)*(1-Math.exp(-dt*(pace<w.pace?17:8)));
         if(!w.pause&&!held){
           w.t=Math.max(0,Math.min(w.b,w.t+w.dir*w.speed*dt*w.pace));

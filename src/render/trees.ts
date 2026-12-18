@@ -222,7 +222,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const day:any=varying(C.shadowFn({P:C.bend(ti.x,ti.z.add(3),ti.y),L:C.uSun}),'vDayTr');
     const through=varying(dot(nW,fr.up).mul(.375).add(.625),'leafUp');
     const glow=vec3(.069,.101,.032).mul(through).mul(day);
-    m.emissiveNode=colour.mul(ambient(day,through,C.uSunE).add(glow));
+    m.emissiveNode=colour.mul(ambient(day,through,C.uSunE,varying(dot(fr.up,C.uSun),'vSunHeight')).add(glow));
     return m;
   }
 

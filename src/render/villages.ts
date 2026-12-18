@@ -16,6 +16,8 @@ import { houseSkin } from './house-skin.ts';
 import { interior } from './interiors.ts';
 import { ambient } from './light.ts';
 import { R, CIRC,stripToWorld } from '../ring/const.ts';
+import { court, courtSite } from '../ring/sky-islands.ts';
+import { crossing } from '../ring/masonry.ts';
 import { REGION_LEN } from '../ring/regions.ts';
 import { furnish } from './household.ts';
 import { CEILING, DOOR, LINTEL, craftAt, roomLamp, lampKey } from '../ring/rooms.ts';
@@ -490,7 +492,7 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { con
   g.setAttribute('bmeta2', new THREE.BufferAttribute(data.meta2, 2));
   g.setAttribute('indoor',new THREE.BufferAttribute(data.indoor,4,true));
   B.ranges.at(-1)!.end=B.idx.length;
-  const { lampAt, lampAtP } = lampMaps(villages, lightsOf, groundAt);
+  const { lampAtP } = lampMaps(villages, lightsOf, groundAt, B.lights);
 
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
   const {code,kind,seed,kWin,vv,alb,bcol,pane,glass,lead,calcite,growth,view,rose,enamel,ripple}=houseSkin(m,C.stone,C.contacts);
@@ -501,16 +503,26 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { con
   const night = max(float(1).sub(day), float(1).sub(smoothstep(-.04,.12,elev)));
   const lit = step(hash(seed.mul(131.0).add(kWin.mul(7.0)).add(step(float(2.5), vv).mul(3.0))), float(WIN_LIT));
   const warm = vec3(1.0, 0.55, 0.22);
-  const nUp = dot(normalize(attribute('normal', 'vec3')), up).mul(0.5).add(0.5);
-  const amb = alb.mul(ambient(day, nUp, C.uSunE));
+  const normal=normalize(attribute('normal','vec3'));
+  const nUp = dot(normal,up).mul(.5).add(.5);
+  // Metal and glazing return a broad image of sky and ground. The
+  // narrow solar highlight is handled only by the shadowed direct light.
+  const facing=dot(normal,view);
+  const reflected=normal.mul(facing.mul(2)).sub(view);
+  const high=smoothstep(-.27,.51,dot(up,reflected));
+  const grazing=facing.abs().oneMinus().max(0).pow(4);
+  const sky=mix(vec3(.186,.135,.092),vec3(.225,.399,.644),high).mul(day.mul(.91).add(.09));
+  const gloss=select(pane,.42,select(code.equal(METAL),.62,select(code.equal(ROOF+40),.39,.0)));
+  const returnLight=sky.mul(gloss).mul(grazing.mul(.65).add(.35)).mul(mix(alb,vec3(1),select(pane,.5,.09)));
+  const amb = alb.mul(ambient(day,nUp,C.uSunE,elev)).add(returnLight);
   const backlit=select(glass,.201,lit).mul(2.27).mul(lead.mul(-.93).add(1)).mul(ripple);
   const flame=float(1).sub(smoothstep(.051,.268,vv.sub(.177).abs())).mul(2.47).add(.81);
   const glow=select(rose,enamel.mul(vec3(1.41,1.19,.831)),
     select(pane,warm.mul(backlit).mul(bcol.g.mul(.95).add(.718)),select(kind.equal(GLOW),warm.mul(select(code.equal(LANTERN),flame,6.1)),vec3(0))));
-  const wallness = float(1).sub(abs(dot(normalize(attribute('normal', 'vec3')), up)));
+  const wallness = float(1).sub(abs(dot(normal, up)));
   const pool=Fn(()=>{
     const spill=vec3(0).toVar();
-    If(night.greaterThan(0),()=>{spill.assign(lampAtP(P,wallness).mul(night));});
+    If(night.greaterThan(0),()=>{spill.assign(lampAtP(P,wallness,normal).mul(night));});
     return spill;
   })();
   // A little floor plan per type of room. Occlusion comes from the same
@@ -604,20 +616,28 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { con
     for(const shuttle of moving)if(shuttle.busy)shuttle.step(dt);
     for(const {child,radius2} of fittings)child.visible=child.geometry.boundingSphere!.center.distanceToSquared(eye)<radius2;
   }
-  return { mesh, roomsNear, chime, blow, wells, looms, lampsByRoom, vertices: data.pos.length / 3, lampAt, lampAtP };
+  return { mesh, roomsNear, chime, blow, wells, looms, lampsByRoom, vertices: data.pos.length / 3, lampAtP };
 }
 
-/** The night light maps: per village a LM x LM half-float RG map over the village mask's square,
+/** Night irradiance: one atlas layer per settlement or raised crossing,
  *  R the warm irradiance from lamps (a point source: cosine over distance squared), G from lit
  *  windows (lighting only what lies in front of them). Units: the emissive factor on albedo
- *  at full night. Returns lookups by strip position and by world position. */
-function lampMaps(villages: Village[], lightsOf: Light[][], groundAt: (s: number, z: number) => number) {
-  const NV = Math.max(1, villages.length);
-  const data = new Float32Array(LM * LM * 2 * NV);
-  villages.forEach((v, k) => {
-    const tx = (2 * v.half) / LM, off = k * LM * LM * 2;
+ *  at full night. Read in bent world space. */
+function lampMaps(villages: Village[], lightsOf: Light[][], groundAt: (s: number, z: number) => number, lamps: Builder['lights']) {
+  const seat=courtSite(),NV=villages.length;
+  const hall={...seat,s:seat.s+court.hallX};
+  const decks=[{site:hall,half:107},{site:{...hall,h:hall.h+55.92},half:48},{site:crossing,half:68}];
+  const maps=[...villages,...decks];
+  for(const {site,half} of decks)lightsOf.push(lamps.filter(p=>Math.abs(p.s-site.s)<half&&Math.abs(p.z-site.z)<half&&p.y>=site.h&&p.y<site.h+16)
+    .map(p=>({...p,ns:0,nz:0,win:false})));
+  // BA store the weighted lamp height and local floor. This keeps lamp
+  // pools off roofs, out of the undercroft and off the valley far below.
+  const data = new Float32Array(LM * LM * 4 * maps.length);
+  maps.forEach((v, k) => {
+    const tx = (2 * v.half) / LM, off = k * LM * LM * 4;
     const gAt = new Float32Array(LM * LM);
-    for (let y = 0; y < LM; y++) for (let x = 0; x < LM; x++) gAt[y * LM + x] = groundAt(v.site.s - v.half + (x + 0.5) * tx, v.site.z - v.half + (y + 0.5) * tx);
+    if(k>=NV)gAt.fill(decks[k-NV].site.h);
+    else for (let y = 0; y < LM; y++) for (let x = 0; x < LM; x++) gAt[y * LM + x] = groundAt(v.site.s - v.half + (x + 0.5) * tx, v.site.z - v.half + (y + 0.5) * tx);
     for (const L of lightsOf[k]) {
       const rad = L.win ? 9 : 15;
       let ds = ((L.s - v.site.s) % CIRC + CIRC * 1.5) % CIRC - CIRC / 2;
@@ -627,36 +647,62 @@ function lampMaps(villages: Village[], lightsOf: Light[][], groundAt: (s: number
         if (r2 > rad * rad) continue;
         const hh = Math.max(0.4, L.y - gAt[y * LM + x]), d2 = r2 + hh * hh, d = Math.sqrt(d2);
         const fade = 1 - Math.pow(r2 / (rad * rad), 2);
+        const at=off+(y*LM+x)*4;
+        let flux=L.I*(hh/d)/d2*fade;
         if (L.win) {
           const nl = Math.hypot(L.ns, L.nz) || 1, out = (dx * L.ns + dz * L.nz) / nl / Math.max(d, 1e-3);
           if (out <= 0) continue;
-          data[off + (y * LM + x) * 2 + 1] += 1.6 * L.I * out * (hh / d) / d2 * fade;
-        } else data[off + (y * LM + x) * 2] += 11 * L.I * (hh / d) / d2 * fade;
+          flux*=1.6*out;
+        }else flux*=11;
+        data[at+Number(L.win)]+=flux;
+        data[at+2]+=flux*(L.y-gAt[y*LM+x]);
+        data[at+3]+=flux;
       }
+    }
+    for(let i=0;i<gAt.length;i++){
+      const at=off+i*4;
+      data[at+2]=gAt[i]+data[at+2]/Math.max(.000001,data[at+3]);
+      data[at+3]=gAt[i];
     }
   });
   const half = new Uint16Array(data.length);
   for (let i = 0; i < data.length; i++) half[i] = THREE.DataUtils.toHalfFloat(Math.min(data[i], 60000));
-  const tex = new THREE.DataArrayTexture(half, LM, LM, NV);
-  tex.format = THREE.RGFormat; tex.type = THREE.HalfFloatType; tex.colorSpace = THREE.NoColorSpace;
+  const tex = new THREE.DataArrayTexture(half, LM, LM, maps.length);
+  tex.format = THREE.RGBAFormat; tex.type = THREE.HalfFloatType; tex.colorSpace = THREE.NoColorSpace;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
-  const uV = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(villages[k].site.s, villages[k].site.z, villages[k].half, 0) : new THREE.Vector4(0, 0, 1, 0)), 'vec4');
-  const warm = vec3(1.0, 0.62, 0.32);
-  /** warm light (vec3) at strip (s, z); `wallness` 0 for ground facing up, 1 for walls (which a
-   *  window does not light: its spill falls outward) */
-  const lampAt = (s: any, z: any, wallness: any = float(0)) => {
-    const vi = s.div(REGION_LEN).floor().mod(NV), ii = int(vi);
-    const P = (uV as any).element(ii);
-    const uv = vec2(s.sub(P.x), z.sub(P.y)).div(P.z.mul(2)).add(0.5);
-    const inside = step(0.0, uv.x).mul(step(uv.x, 1.0)).mul(step(0.0, uv.y)).mul(step(uv.y, 1.0));
-    const t = texture(tex, uv).depth(ii).level(float(0));
-    return warm.mul(t.r.add(t.g.mul(float(1).sub(wallness.mul(0.85))))).mul(inside);
+  const uV=uniformArray(maps.map(v=>new THREE.Vector4(v.site.s,v.site.z,v.half,0)), 'vec4');
+  const warm = vec3(1.0, .525, .216);
+  // Select a raised deck only in its own height band.
+  const lampAtP = (P:any, wallness:any=float(0), normal?:any)=>{
+    const angle=P.x.atan(P.y.negate()).mul(R);
+    const s=select(angle.lessThan(0),angle.add(CIRC),angle),h=float(R).sub(length(P.xy));
+    let layer:any=int(s.div(REGION_LEN).floor().mod(NV));
+    decks.forEach(({site,half},i)=>{
+      const inside=abs(s.sub(site.s)).lessThan(half).and(abs(P.z.sub(site.z)).lessThan(half))
+        .and(h.greaterThan(site.h-.47)).and(h.lessThan(site.h+16));
+      layer=select(inside,int(NV+i),layer);
+    });
+    const q=(uV as any).element(layer);
+    const uv=vec2(s.sub(q.x),P.z.sub(q.y)).div(q.z.mul(2)).add(.5);
+    const inside = step(0,uv.x).mul(step(uv.x,1)).mul(step(0,uv.y)).mul(step(uv.y,1));
+    const t=texture(tex,uv).depth(layer).level(float(0));
+    const distance=abs(h.sub(t.b));
+    const reach=max(1,t.b.sub(t.a));
+    const fade=smoothstep(10,3,h.sub(t.b)).mul(smoothstep(-3,-.2,h.sub(t.a)));
+    const rise=reach.add(1).div(distance.add(1)).min(2.12);
+    // The lamp field grows brighter on the lit side of a column.
+    // One directional difference on night masonry, not a loop over lights.
+    let face:any=float(1);
+    if(normal){
+      const tangent=normalize(vec2(P.y.negate(),P.x));
+      const projected=vec2(dot(tangent,normal.xy),normal.z);
+      const towards=texture(tex,uv.add(projected.div(q.z.mul(2)))).depth(layer).level(float(0)).rg;
+      const gradient=towards.x.add(towards.y).sub(t.r).sub(t.g).div(t.r.add(t.g).add(.025));
+      face=mix(float(1),gradient.mul(1.32).add(.59).clamp(.21,1.15),wallness);
+    }
+    return warm.mul(t.r.add(t.g.mul(wallness.mul(-.85).add(1)))).mul(inside).mul(fade).mul(rise).mul(face);
   };
-  const lampAtP = (Pw: any, wallness: any = float(0)) => {
-    const s0 = Pw.x.atan(Pw.y.negate()).mul(R);
-    return lampAt(select(s0.lessThan(0), s0.add(CIRC), s0), Pw.z, wallness);
-  };
-  return { lampAt, lampAtP };
+  return {lampAtP};
 }
 
 function floorShade(rooms:House[],lots:House[]){

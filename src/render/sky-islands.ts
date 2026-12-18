@@ -4,14 +4,16 @@
 // island-local coordinates driven by a live pose uniform so a future collapse drops it intact.
 import * as THREE from 'three/webgpu';
 import {
-  texture, int, attribute, uniform, vec2, vec3, float, sin, cos, abs, dot, mix,
+  frontFacing, select, texture, int, attribute, uniform, vec2, vec3, float, sin, cos, abs, dot, mix,
   smoothstep, fract, step, normalize, length, positionGeometry, normalGeometry,
   varying, transformNormalToView, mx_noise_float, positionWorld, cameraPosition,
 } from 'three/tsl';
+import { ringNoise } from './land-grain.ts';
+import { waterSky, waterView, waveField } from './water-light.ts';
 import { L } from './ground.ts';
 import { ambient } from './light.ts';
 import { blown } from './wind.ts';
-import { buildSkyIslands, court, courtClearing, type BuiltSkyIsland, type SkyIslandSpec } from '../ring/sky-islands.ts';
+import { buildSkyIslands, poolSection, court, courtClearing, type BuiltSkyIsland, type SkyIslandSpec } from '../ring/sky-islands.ts';
 import { mulberry } from '../ring/noise.ts';
 import type { Corner, Stratum } from '../ring/strata.ts';
 import type { Masonry } from '../ring/masonry.ts';
@@ -19,7 +21,9 @@ import type { Masonry } from '../ring/masonry.ts';
 export interface SkyIslandCtx {
   bend: (s: any, h: any, z: any) => any;
   frame: (s: any) => { t: any; up: any };
+  wakeAt: (q:any,distance:any,t:any)=>any;
   shadowFn: any;
+  uCascade: any;
   uSun: any;
   uSunE: any;
   uTime: any;
@@ -301,7 +305,11 @@ function buildIslandTreesGeometry(item: BuiltSkyIsland, masonry:Masonry): THREE.
     if (!q || q.edge < 6.5) continue;
     if (spec === court.island && courtClearing(x,z)) continue;
     // Keep clear of Cascade lake & spillway
-    if (spec.pool && Math.hypot(x - spec.pool.localS, z - spec.pool.localZ) < spec.pool.radius + 5.5) continue;
+    if(spec.pool&&spec.cascade){
+      const dx=x-spec.pool.localS,dz=z-spec.pool.localZ,fall=spec.cascade;
+      if(Math.hypot(dx,dz)<spec.pool.radius+4)continue;
+      if(dx*fall.dirS+dz*fall.dirZ>0&&Math.abs(dz*fall.dirS-dx*fall.dirZ)<fall.width*.5+5)continue;
+    }
     // Keep trees off steep cliffs
     const qx = st.at(x + 2, z), qz = st.at(x, z + 2);
     if (!qx || !qz) continue;
@@ -361,32 +369,27 @@ function buildIslandTreesGeometry(item: BuiltSkyIsland, masonry:Masonry): THREE.
   return geo;
 }
 
-/** Build local-space hanging lake surface disc for Cascade Island. */
-function buildPoolGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
-  const pool = spec.pool!;
-  const rings = 10, segs = 48;
-  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
-  pos.push(pool.localS, pool.localSurfaceH, pool.localZ);
-  uv.push(0.5, 0.5);
-  for (let r = 1; r <= rings; r++) {
-    const frac = r / rings, rad = (pool.radius + 3.0) * frac;
-    for (let k = 0; k < segs; k++) {
-      const a = (k / segs) * Math.PI * 2;
-      pos.push(pool.localS + Math.cos(a) * rad, pool.localSurfaceH, pool.localZ + Math.sin(a) * rad);
-      uv.push(0.5 + 0.5 * Math.cos(a) * frac, 0.5 + 0.5 * Math.sin(a) * frac);
+// One sheet from the back of the bowl through the stone outlet. Sample
+// the bed used by walkers for depth instead of fading out a circular disc.
+function buildPoolGeometry(spec:SkyIslandSpec,bed:Stratum){
+  const pool=spec.pool!,fall=spec.cascade!,rows=92,cols=52;
+  const pos:number[]=[],flow:number[]=[],idx:number[]=[];
+  const radius=pool.radius+2.5;
+  for(let i=0;i<=rows;i++){
+    const u=(fall.run+radius)*i/rows-radius;
+    const {halfWidth,h}=poolSection(spec,u);
+    for(let j=0;j<=cols;j++){
+      const v=halfWidth*(2*j/cols-1),k=pos.length/3;
+      const x=pool.localS+u*fall.dirS-v*fall.dirZ,z=pool.localZ+u*fall.dirZ+v*fall.dirS;
+      const sample=bed.at(x,z);
+      pos.push(x,h,z);
+      flow.push(u,v,sample&&sample.edge>0?h-sample.high:1);
+      if(i&&j)idx.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1);
     }
   }
-  for (let k = 0; k < segs; k++) idx.push(0, 1 + k, 1 + ((k + 1) % segs));
-  for (let r = 1; r < rings; r++) {
-    const row0 = 1 + (r - 1) * segs, row1 = 1 + r * segs;
-    for (let k = 0; k < segs; k++) {
-      const k1 = (k + 1) % segs;
-      idx.push(row0 + k, row1 + k, row1 + k1, row0 + k, row1 + k1, row0 + k1);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('aPoolUV', new THREE.Float32BufferAttribute(uv, 2));
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('aPool',new THREE.Float32BufferAttribute(flow,3));
   geo.setIndex(idx);
   return geo;
 }
@@ -408,9 +411,9 @@ function buildCascadeGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
       const u = j / segs;
       const out = throwDist * Math.pow(u, 0.72);
       const dropY = cas.localH - cas.drop * (0.12 * u + 0.88 * u * u);
-      const halfW = w0 * (0.75 + 2.5 * u * u);
-      const cx = cas.localS + cas.dirS * out + px * (spread * (1 + 0.6 * u));
-      const cz = cas.localZ + cas.dirZ * out + pz * (spread * (1 + 0.6 * u));
+      const halfW = w0 * (0.72 + 1.18 * u * u);
+      const cx = spec.pool!.localS + cas.dirS * (cas.run+out) + px * (spread * (1 + 0.6 * u));
+      const cz = spec.pool!.localZ + cas.dirZ * (cas.run+out) + pz * (spread * (1 + 0.6 * u));
       for (const side of [-1, 1]) {
         pos.push(cx + px * side * halfW, dropY, cz + pz * side * halfW);
         uv.push(side * 0.5 + 0.5, u, phase);
@@ -440,11 +443,11 @@ function buildUpdraftWispsGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
     const rad = u.radius * (0.18 + 0.68 * rand());
     const ang0 = rand() * Math.PI * 2;
     const phase = rand();
-    const speed = 0.14 + 0.08 * rand();
+    const speed = u.lift * (.74+.23*rand()) / (span-Math.min(38, span*.24));
     const turns = (.22 + phase * .26) * (i % 2 ? 1 : -1);
     const ribbonH = Math.min(38, span * 0.24);
     const travelSpan = Math.max(10, span - ribbonH);
-    const w = 0.36 + 0.28 * rand();
+    const w = 0.17 + 0.21 * rand();
     const base = pos.length / 3;
     for (let j = 0; j <= segs; j++) {
       const f = j / segs;
@@ -454,7 +457,7 @@ function buildUpdraftWispsGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
       const cy = f * ribbonH;
       const nx = -Math.sin(ang), nz = Math.cos(ang);
       for (const side of [-1, 1]) {
-        pos.push(cx + nx * side * w, cy, cz + nz * side * w);
+        pos.push(cx + nx * side * w * Math.sin(f*Math.PI), cy, cz + nz * side * w * Math.sin(f*Math.PI));
         // wisp: (along 0..1, phase, speed, travelSpan; zero speed marks a horizontal curl)
         wisp.push(f, phase, speed, travelSpan);
       }
@@ -588,12 +591,17 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
           .mul(smoothstep(-78,-45,lx)).mul(smoothstep(4,0,lx)).mul(isTopBiome);
         alb=mix(alb,vec3(.37,.273,.154).mul(nMid.mul(.24).add(nFine.mul(.21)).add(chips.mul(.49)).add(.94)),path);
       }
-      // Smooth per-pixel wet shoreline around Cascade Island's hanging lake (zero sawtooth edges)
-      if (spec.pool) {
-        const poolDist = length(vec2(lx.sub(spec.pool.localS), lz.sub(spec.pool.localZ)));
-        const wetMask = isTopBiome.mul(smoothstep(spec.pool.radius + 7.5, spec.pool.radius - 2.0, poolDist.add(nMid.mul(2.8))));
-        const wetCol = vec3(0.16, 0.23, 0.21).mul(nMid.mul(0.14).add(0.93));
-        alb = mix(alb, wetCol, wetMask);
+      // Stone wash follows the cut, including the outflow. A radius mask
+      // paints the dry hillside and leaves grass on the submerged weir.
+      if(spec.pool&&spec.cascade){
+        const dx=lx.sub(spec.pool.localS),dz=lz.sub(spec.pool.localZ),fall=spec.cascade;
+        const across=abs(dz.mul(fall.dirS).sub(dx.mul(fall.dirZ)));
+        const along=dx.mul(fall.dirS).add(dz.mul(fall.dirZ));
+        const near=smoothstep(48,36,length(vec2(dx,dz))).max(smoothstep(19,12,across).mul(smoothstep(0,26,along)));
+        const height=ly.sub(spec.pool.localSurfaceH).add(nFine.mul(.23)).add(chips.mul(.33));
+        const wet=vec3(.177,.152,.109).mul(chips.mul(.81).add(bed.mul(.51)).add(nMid.mul(.35)).add(.93).max(.21));
+        const gravel=mix(wet,rockCol,smoothstep(-.26,.55,height));
+        alb=mix(alb,gravel,isTopBiome.mul(near).mul(smoothstep(1.95,.35,height)));
       }
 
       alb = mix(alb, cerCol, isCeramic);
@@ -605,7 +613,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
 
       const day: any = varying(C.shadowFn({ P: worldP, L: C.uSun }), 'vDaySky');
       const up = dot(nW, fr.up).mul(0.5).add(0.5);
-      mat.emissiveNode = alb.mul(ambient(day, up, C.uSunE));
+      mat.emissiveNode = alb.mul(ambient(day, up, C.uSunE, dot(fr.up,C.uSun)));
 
       const mesh = new THREE.Mesh(geo, mat);
       mesh.frustumCulled = false;
@@ -636,7 +644,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         mat.metalnessNode = float(0.0);
         const day: any = varying(C.shadowFn({ P: worldP, L: C.uSun }), 'vDayTreeSky');
         const up = dot(nW, fr.up).mul(0.5).add(0.5);
-        mat.emissiveNode = vCol.mul(ambient(day, up, C.uSunE));
+        mat.emissiveNode = vCol.mul(ambient(day, up, C.uSunE, dot(fr.up,C.uSun)));
 
         const mesh = new THREE.Mesh(treeGeo, mat);
         mesh.frustumCulled = false;
@@ -684,7 +692,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         : vec3(1.0, 0.78, 0.42);
       const day: any = varying(C.shadowFn({ P: worldP, L: C.uSun }), 'vDayCore');
       const up = dot(nW, fr.up).mul(0.5).add(0.5);
-      mat.emissiveNode = alb.mul(ambient(day, up, C.uSunE).mul(0.55))
+      mat.emissiveNode = alb.mul(ambient(day, up, C.uSunE, dot(fr.up,C.uSun)).mul(0.55))
         .add(coreTint.mul(glow.mul(1.18).mul(pulse)));
 
       const mesh = new THREE.Mesh(geo, mat);
@@ -696,34 +704,49 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
 
     // ---- 4. Hanging Condensation Lake (Cascade Island) ----
     if (spec.pool) {
-      const geo = buildPoolGeometry(spec);
-      const mat = new THREE.MeshStandardNodeMaterial({
-        transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      });
-      const p: any = positionGeometry;
-      const uv: any = varying(attribute('aPoolUV', 'vec2'), 'vPoolUV');
-      const sp = applyIslandPose(p);
-      const worldP = C.bend(sp.s, sp.h, sp.z);
-      mat.positionNode = worldP;
-      (mat as any).receivedShadowPositionNode = varying(worldP, 'vWorldPool');
-
-      const fr = C.frame(sp.s);
-      const rip = mx_noise_float(uv.mul(22).add(vec2(C.uTime.mul(0.35), C.uTime.mul(-0.22)))).mul(0.08);
-      const nW = normalize(fr.up.add(fr.t.mul(rip)).add(vec3(0, 0, rip)));
-      mat.normalNode = transformNormalToView(nW);
-
-      const radial = length(uv.sub(0.5)).mul(2.0);
-      const edgeFade = smoothstep(1.0, 0.80, radial);
-      mat.colorNode = mix(vec3(0.05, 0.22, 0.26), vec3(0.14, 0.35, 0.36), radial);
-      mat.roughnessNode = float(0.11);
-      mat.metalnessNode = float(0.08);
-      const day: any = varying(C.shadowFn({ P: worldP, L: C.uSun }), 'vDayPool');
-      mat.emissiveNode = vec3(0.11, 0.29, 0.33).mul(ambient(day, float(1.0), C.uSunE)).mul(1.35);
-      mat.opacityNode = edgeFade.mul(0.78);
-
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.frustumCulled = false;
-      mesh.renderOrder = 2;
+      const geo=buildPoolGeometry(spec,item.localStrata[0].stratum);
+      const mat=new THREE.MeshPhysicalNodeMaterial({ior:1.333,transparent:true,side:THREE.DoubleSide});
+      mat.forceSinglePass=true;
+      const p:any=positionGeometry, sp=applyIslandPose(p);
+      const flow:any=varying(attribute('aPool','vec3'),'vPoolFlow');
+      const worldP=C.bend(sp.s,sp.h,sp.z);
+      mat.positionNode=worldP;
+      (mat as any).receivedShadowPositionNode=varying(worldP,'vWorldPool');
+      const q:any=varying(vec2(sp.s,sp.z),'vPoolStrip');
+      const fr=C.frame(q.x),fall=spec.cascade!,t=float(C.uTime);
+      const outlet=smoothstep(15,52,flow.x);
+      // Compressed phase upstream stretches the same crest as it accelerates.
+      const run=flow.x.mul(.82).sub(flow.x.max(0).pow(2).mul(.0035)).sub(t.mul(2.05));
+      const stream=ringNoise(vec2(run,flow.y.mul(1.92)),.78);
+      const fetch=vec2(ringNoise(q,.21,vec2(-.17,-.055).mul(t)),ringNoise(q,.61,vec2(-.54,-.21).mul(t)));
+      const waves=waveField(q,t,blown(q.x,q.y,t),fetch);
+      const wake=C.wakeAt(q,length(positionWorld.sub(cameraPosition)),t);
+      const slope=waves.slope.mul(outlet.mul(-.57).add(1)).add(fetch.mul(.078)).add(wake)
+        .add(vec2(fall.dirS,fall.dirZ).mul(stream.mul(outlet).mul(.28)));
+      const n=normalize(fr.up.add(fr.t.mul(slope.x)).add(vec3(0,0,slope.y)));
+      mat.normalNode=transformNormalToView(n);
+      const up=fr.up, day=C.shadowFn({P:positionWorld,L:C.uSun}).mul(smoothstep(-.07,.15,dot(up,C.uSun)));
+      const {ray,fres,cosv}=waterView(n,positionWorld.sub(cameraPosition));
+      const sky=waterSky(ray,up,C.uSun,C.uSunE,day);
+      const bank=mix(vec3(.21,.34,.26),vec3(1),smoothstep(.02,.49,dot(ray,up)));
+      const deep=smoothstep(0,3.1,flow.z);
+      const body=mix(vec3(.061,.182,.149),vec3(.009,.068,.083),deep);
+      const lace=ringNoise(vec2(run,flow.y.mul(2.84)),1.85);
+      const froth=smoothstep(.12,.48,stream.add(lace.mul(.35))).mul(outlet)
+        .mul(smoothstep(25,fall.run,flow.x).mul(.68).add(.13));
+      mat.colorNode=mix(body,vec3(.64,.76,.71),froth);
+      mat.roughnessNode=waves.blur.mul(.13).add(.193).add(froth.mul(.32));
+      mat.metalnessNode=float(0);
+      mat.emissiveNode=body.mul(ambient(day,float(1),C.uSunE)).mul(.67)
+        .add(sky.mul(bank).mul(fres).mul(select(frontFacing,1,.04)));
+      const surface=deep.mul(.49).add(.42).add(fres).add(froth).min(.98);
+      const below=mix(.86,.055,smoothstep(.62,.76,cosv));
+      mat.opacityNode=select(frontFacing,surface,below).mul(smoothstep(0,.21,flow.z));
+      mat.maskNode=flow.z.greaterThan(.003);
+      const mesh=new THREE.Mesh(geo,mat);
+      mesh.frustumCulled=false;
+      mesh.receiveShadow=true;
+      mesh.renderOrder=2;
       group.add(mesh);
     }
 
@@ -738,24 +761,25 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const vFuv: any = varying(fuv, 'vSkyFallUV');
 
       const u = fuv.y;
-      const gust = blown(uPose.x, uPose.z, C.uTime);
-      const windS = u.mul(u).mul(gust.mul(26).add(10));
-      const windZ = u.mul(u).mul(gust.mul(12).sub(4));
+      const windS = u.mul(u).mul(C.uCascade.z);
+      const windZ = u.mul(u).mul(C.uCascade.w);
       const lp = vec3(p.x.add(windS), p.y, p.z.add(windZ));
       const sp = applyIslandPose(lp);
       mat.positionNode = C.bend(sp.s, sp.h, sp.z);
 
       const stream = mx_noise_float(vec2(vFuv.x.mul(4.0).add(vFuv.z), vFuv.y.mul(20).sub(C.uTime.mul(2.6))));
       const mist = mx_noise_float(vec2(vFuv.x.mul(8.0), vFuv.y.mul(10).sub(C.uTime.mul(1.4))));
-      const ropes = smoothstep(-0.35, 0.45, stream.mul(0.65).add(mist.mul(0.35)));
+      const breakup=mx_noise_float(vec2(vFuv.x.mul(1.57).add(vFuv.z),vFuv.y.mul(46).sub(C.uTime.mul(6.1))));
+      const ropes=smoothstep(-.23,.31,stream.mul(.56).add(mist.mul(.31)).add(breakup.mul(.42)));
       const sideFade = smoothstep(0.0, 0.20, vFuv.x).mul(smoothstep(1.0, 0.80, vFuv.x));
-      const dropFade = smoothstep(1.0, 0.34, vFuv.y).mul(smoothstep(0.0, 0.03, vFuv.y));
+      const dropFade = smoothstep(1.0, 0.69, vFuv.y).mul(.37).add(.63);
       const dist = length(positionWorld.sub(cameraPosition));
       const farBoost = smoothstep(400, 2200, dist).mul(0.35).add(0.65);
 
       const col = mix(vec3(0.62, 0.76, 0.80), vec3(0.92, 0.96, 0.98), ropes);
-      mat.colorNode = col.mul(C.uSunE.mul(0.14).add(0.48));
-      mat.opacityNode = sideFade.mul(dropFade).mul(mix(float(0.34), float(0.86), ropes)).mul(farBoost);
+      const day:any=varying(C.shadowFn({P:mat.positionNode,L:C.uSun}).mul(smoothstep(-.08,.19,dot(C.frame(sp.s).up,C.uSun))),'vFallLight');
+      mat.colorNode=col.mul(day.mul(.77).add(.115)).mul(C.uSunE.mul(.2));
+      mat.opacityNode = sideFade.mul(dropFade).mul(mix(float(0.075), float(0.94), ropes)).mul(farBoost);
 
       const mesh = new THREE.Mesh(geo, mat);
       mesh.frustumCulled = false;
@@ -793,7 +817,9 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         sin(C.uTime.mul(1.32).add(vCycle.mul(6.28))).mul(.18).add(.29),
         vCrown,
       );
-      mat.colorNode = vec3(0.74, 0.86, 0.90).mul(taper.mul(life).mul(0.15));
+      const range=length(positionWorld.sub(cameraPosition));
+      const haze=smoothstep(1.4,9,range).mul(smoothstep(480,180,range));
+      mat.colorNode=vec3(.71,.85,.93).mul(taper.mul(life).mul(.109).mul(haze));
 
       const mesh = new THREE.Mesh(geo, mat);
       mesh.frustumCulled = false;
@@ -809,7 +835,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
   {
     const rand = mulberry(8821);
     const pos: number[] = [], streamAttr: number[] = [], idx: number[] = [];
-    // 44 flowing pale ribbons along the I-01 -> I-02 sky corridor + 24 along the +z rim-wall rebound belt
+    const drift:number[]=[];
     const addStreamRibbon = (
       s0: number, z0: number, h0: number,
       s1: number, z1: number, h1: number,
@@ -828,8 +854,8 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         const cy = h0 + dh * f + Math.cos(f * Math.PI * 2 + phase * 5.1) * 2.2;
         for (const side of [-1, 1]) {
           pos.push(cx + px * side * width, cy, cz + pz * side * width);
-          // (along 0..1, phase, speed, ribbonLen)
-          streamAttr.push(f, phase, speed, len);
+          drift.push(dx,dh,dz);
+          streamAttr.push(f, phase, speed);
         }
         if (j) {
           const k = base + j * 2;
@@ -846,32 +872,35 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const segLen = 28 + rand() * 48;
       addStreamRibbon(sBase, zBase, hBase, sBase + segLen, zBase - segLen * 0.11, hBase + 8, 0.55 + 0.35 * rand(), rand(), 0.09 + 0.05 * rand());
     }
-    // Rim-wall rebound wind ribbons along the +z glazing belt (z = 820..1040)
-    for (let i = 0; i < 26; i++) {
+    // Rebound rises and turns inward at either wall.
+    for(const side of [-1,1])for (let i = 0; i < 18; i++) {
       const sBase = 10500 + rand() * 3400;
       const zBase = 830 + rand() * 210;
       const hBase = 340 + rand() * 320;
       const segLen = 32 + rand() * 65;
-      addStreamRibbon(sBase, zBase, hBase, sBase + segLen, zBase - 28, hBase + 28, 0.65 + 0.4 * rand(), rand(), 0.08 + 0.04 * rand());
+      addStreamRibbon(sBase, side*zBase, hBase, sBase + segLen, side*(zBase - 28), hBase + 28, 0.65 + 0.4 * rand(), rand(), 0.08 + 0.04 * rand());
     }
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('aStream', new THREE.Float32BufferAttribute(streamAttr, 4));
+    geo.setAttribute('aStream', new THREE.Float32BufferAttribute(streamAttr, 3));
+    geo.setAttribute('aDrift', new THREE.Float32BufferAttribute(drift, 3));
     geo.setIndex(idx);
     const mat = new THREE.MeshBasicNodeMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     });
     const p: any = positionGeometry;
-    const stA: any = attribute('aStream', 'vec4');
+    const stA: any = attribute('aStream', 'vec3');
     const cyc = fract(stA.y.add(C.uTime.mul(stA.z)));
-    const travel = cyc.sub(0.5).mul(90);
-    mat.positionNode = C.bend(p.x.add(travel), p.y, p.z);
+    const advected=p.add(attribute('aDrift','vec3').mul(cyc.sub(.5).mul(.62)));
+    mat.positionNode=C.bend(advected.x,advected.y,advected.z);
+    const light:any=varying(C.shadowFn({P:mat.positionNode,L:C.uSun}),'vStreamLit');
     const vAlong: any = varying(stA.x, 'vStrAlong');
     const vCyc: any = varying(cyc, 'vStrCyc');
     const taper = smoothstep(0.0, 0.28, vAlong).mul(smoothstep(1.0, 0.72, vAlong));
     const life = smoothstep(0.0, 0.18, vCyc).mul(smoothstep(1.0, 0.80, vCyc));
-    mat.colorNode = vec3(0.75, 0.87, 0.92).mul(taper.mul(life).mul(0.105));
+    const range=length(positionWorld.sub(cameraPosition));
+    mat.colorNode=vec3(.75,.87,.92).mul(taper.mul(life).mul(light.mul(.056).add(.009)).mul(smoothstep(1,15,range)).mul(smoothstep(600,225,range)));
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
     mesh.renderOrder = 3;

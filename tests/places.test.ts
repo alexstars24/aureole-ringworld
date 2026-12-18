@@ -42,6 +42,35 @@ it('supports both mill approaches before release and only opens the centre after
  m.release();expect(m.advance(1)).toBe(false);expect(m.advance(.016)).toBe(false);expect(m.support(4500,0,22)).toBe(22.1);
  expect(m.push(4500,26,22.1,.3,1.7)[1]).toBe(26);
 });
+it('keeps the space above both hinges and the boat lane clear during repeated lifts',()=>{
+ const m=new Masonry();
+ for(let cycle=0;cycle<2;cycle++){
+   for(const side of [-1,1]){
+     expect(m.push(4500,26*side,38,.3,1.8)).toEqual([4500,26*side]);
+     expect(m.eyeGap(4500,26*side,38,.2)).toBeGreaterThan(0);
+     expect(m.push(4500,21*side,22.1,.3,1.8)).toEqual([4500,21*side]);
+     const y=22.1+Math.tan(m.leafAngle)*5;
+     expect(m.eyeGap(4500,21*side,y,.2)).toBeLessThan(0);
+     expect(m.push(4500,21*side,y-.7,.3,1.8)[1]).not.toBe(21*side);
+   }
+   m.release();
+   for(let frame=0;frame<125;frame++){
+     m.advance(1/60);
+     for(const z of [-8,8]){
+       expect(m.soffit(4500,z,17)).toBeGreaterThan(20);
+       expect(m.push(4500,z,17,.4,1.9)).toEqual([4500,z]);
+     }
+   }
+   expect(m.bridge).toBe(true);
+   expect(m.support(4500,0,22.1)).toBeCloseTo(22.1);
+   m.requestLift();expect(m.admitting).toBe(false);
+   expect(m.advance(2,true)).toBe(false);expect(m.bridge).toBe(true);
+   m.requestLift();expect(m.admitting).toBe(true);
+   m.requestLift();expect(m.advance(2)).toBe(true);
+   expect(m.bridge).toBe(false);
+   expect(m.support(4500,0,22.1)).toBe(-Infinity);
+ }
+});
 it('binds either route and permits restoring the households after the ending',()=>{
  const stops=fieldStops(w.places,ground);
  for(const route of [['well','bend','house5'],['house5','bend','well'],['bend','house5','well']]){

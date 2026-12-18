@@ -17,7 +17,7 @@ A TypeScript application with Three.js WebGPU rendering, an offline terrain bake
 - **Change a second surface:** `src/ring/formations.ts` locates the openings and pressure cycles; `tools/bake/basins.ts` cuts the beds. `src/ring/strata.ts` supplies the same signed, clipped triangles to masonry collision and `src/render/overhangs.ts`. `src/render/vault-light.ts` shades covered points, not the entire view. `src/ring/talus.ts` lays out individual blocks with shared contact volumes. `src/render/fracture.ts` produces nested faces and their parent positions for moving between rock resolutions. `src/ring/dunes.ts` defines the sand and sandstone used by the bake and the surface renderer. Keep navigation, water, planting and map in agreement across the lip. `src/ring/wind.ts` holds the periodic gust shared by the visual and audible wind.
 - **Change the wood:** `src/ring/stands.ts` owns sites, trunk contacts, growth habits and silhouette ranking. `src/render/branching.ts` is the shared skeleton. Build the three cuts in `tree-model.ts` and shade them in `trees.ts`; `crowns.ts` projects two upright profiles and the plan on the same roots. After changing a form, skeleton or rind, regenerate the [prints](../ASSETS.md#living-wood--2026-12-16). Test a solitary tree from above as well as the edge of a stand.
 - **Change a neighbourhood:** `src/ring/errands.ts` plans paths once, `src/ring/households.ts` fits homes and shifts, `src/ring/townsfolk.ts` advances work and rest, `src/ring/conversation.ts` owns local topics and speech turns, `src/audio/voices.ts` synthesises calls, `src/render/residents.ts` draws the near cast, `src/render/street-fronts.ts` builds porches and arcades. Keep the table and stopping points in the same coordinates.
-- **Change a map:** `src/game/atlas.ts` owns projection, picking and drawing. It reads the actual room list, lanes and masonry decks. `src/ring/atlas.ts` names locations for the map, field glass and travel captions. The mill span is defined in `src/ring/masonry.ts`.
+- **Change a map:** `src/game/atlas.ts` owns projection, picking and drawing. It reads the actual room list, lanes and masonry decks. `src/ring/atlas.ts` names locations for the map, field glass and travel captions. The mill span is defined in `src/ring/masonry.ts`. The deck, head clearance, body section, camera, drawing and plan all use `leafAngle`. When a lift is requested, close admission to the mill route and wait for occupants before turning either leaf. Persist the destination in `bridgeDown`; infer it from the old mill journal mark only when the field is absent.
 - **Change a save:** `src/game/shelf.ts` owns the edition 3 record, surface arrivals, safe positions, settings and migration. The parked story sheets in `journey.ts` and `palimpsest.ts` are outside the active game.
 - `src/ui/` contains settings, bindings, transient feedback and the stylesheet. The release embeds the stylesheet from `index.html` alongside the application.
 - `src/ring/` describes the country and collision. `tools/bake/` compiles relief and sites to local `src/assets/world.bin` and `places.json`.
@@ -32,6 +32,8 @@ Use the eye direction independently of the camera arm. Solve from the final body
 ## Geography and buildings
 
 `src/ring/spillway.ts` locates the seven raised channels, their partitions and the brink above the dry gallery. Use the height of the traveller or listener to choose the layer. The bed survey in `field.ts` describes the lower surface only. Keep the channels in `scene.ts`, the masonry in `kingdom.ts` and the drop in `falls.ts` on that one section.
+
+`src/render/water-light.ts` shares the filtered wave slopes and sky reflection between the main water tiles and the hanging lake. Direct sunlight comes from the shadowed material. The reflected banks are a terrain approximation, not a second scene pass. `scene.ts` derives a one-row channel texture from `valley()`; the gradient alone cannot carry currents through level reaches. Keep zero weight on each scrolling field at its reset. `poolSection()` owns outlet width and water level; `cascadeAt()` shares wind drift and the impact centre with sound and the receiving lake.
 
 `src/ring/sky-islands.ts` owns the island poses, walkable sections, wind columns and the court plan. The west apron and graded paths belong to the island surface. The court origin is offset from the shaft; use `courtSite()` for the hearing floor. `palace.ts` builds its approaches, galleries and hearing hall; `kingdom.ts` adds the curtain walls and towers. The court uses the fixed phase-one pose in the normal masonry batches. Moving an island would also require moving these batches, seats and contact surfaces. Use `tools/distance.mjs` with `oculus,bed,city,port` for the skyline checks.
 
@@ -57,6 +59,8 @@ Keep lots clear of paths and gardens. Share doors, walls, supports and fittings 
 
 Target 60 fps in ordinary travel and 95% of frames within 33.3 ms during a 20-minute forest and city run on the M4 Air. This is a target, not a measured guarantee. Compare matching views and interleave builds. Never benchmark while the owner may be playing.
 
+- `sunLit` in `src/ring/const.ts` mirrors the aperture in `skyWgsl.ts`. Use the world position of the receiver for the colour of direct light and its sky fill. For eye adaptation, `availableSky` projects a broader patch through the same opening. A high eye can see daylight below the local tangent; do not key exposure to the floor lamps or distant surfaces. The short forward scattering integral reuses near shadow depth. The long atmospheric integral uses the rim and the valley density profile. Neither is a second render of the world.
+- `pendant` registers powered fixtures at the actual wick. `villages.ts` builds lamp layers for the streets, hearing floor, upper drum and mill. RG store lamp and outward window irradiance; BA store weighted source height and local floor. Apply height and facing at the receiver. This is a filtered field, not a shadow map per lamp.
 - Refresh the close shadow every frame. `shadows.ts` pairs adjacent depth comparisons in light space and only blends adjacent maps in the overlap. A change of lens or a map jump invalidates distant cuts. Test the light column through the ring, not the eye frustum. Keep the full terrain pass for the far map and for independent water checks.
 - Measure performance only in the real requestAnimationFrame loop. Three.js renders a scene pass at most once per animation frame, so calling render() many times in one task measures only post-processing; waiting for the GPU after every frame measures latency and low GPU clocks instead.
 - Land shadow casters share the exact position graph and the eye's edge cuts, with an opaque depth material. Let the eye evaluate the common deposit before its first use in any conditional branch. Check the generated shader: using a component first inside a branch can duplicate the entire graph.
@@ -94,6 +98,7 @@ node tools/wonders.mjs captures/wonders   # six returns, underground swim, colli
 node tools/presence.mjs captures/presence # stair access and eye motion, summit glide, both palace approaches, roof walks, seating, eight archive cases, four registers, shutters, boats, tracks, grazing and woodland
 node tools/conversations.mjs captures/talk # visit, single speaker, choices, departure, pad and flight
 node tools/house-day.mjs captures/day    # shuttle, stops, errands away from the eye, rest, return
+node tools/crossing.mjs captures/crossing Ringworld.html # both approaches, reloads and passage beneath the span
 node tools/door-sight.mjs captures/door  # threshold triangles and deck clearance under shop floors
 node tools/close-pass.mjs captures/close # orbit by jambs, furniture, moving bodies
 node tools/look-flight.mjs captures/look  # walking turns, sky views, clearances and free flight
@@ -108,6 +113,7 @@ node tools/water-entry.mjs captures/water # flight, lake entry, depth hold and r
 node tools/pad-trip.mjs captures/pad     # idle spare controller, disconnect and mid-glide reload
 node tools/score-check.mjs               # three airs in eight regions
 node tools/listen.mjs captures/audio     # stereo scenes, wall attenuation, mute, Across the Water
+node tools/water-motion.mjs Ringworld.html # optional second argument: directory for 20 Hz sequences
 node tools/water-visibility.mjs Ringworld.html
 node tools/reel.mjs captures/reel --preview  # omit --preview to render 576 numbered frames
 node tools/shots.mjs survey captures/world build=Ringworld.html meshes=check

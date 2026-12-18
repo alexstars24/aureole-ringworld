@@ -1,0 +1,51 @@
+// Keep the sky and camera fixed. Compare the foreground water, not the
+// moving trees, the banks or the sun. Optional output: frames for review.
+import assert from 'node:assert/strict';
+import {mkdirSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+import {chromium} from 'playwright-core';
+import sharp from 'sharp';
+import {VANTAGES} from './vantages.mjs';
+
+const out=process.argv[3];
+const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist']});
+const errors=[];
+const delta=(a,b)=>a.reduce((total,v,i)=>total+Math.abs(v-b[i]),0)/a.length;
+try{
+  const p=await b.newPage({viewport:{width:800,height:500}});
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('console',m=>{if(m.type()==='error'||/GPUValidationError/.test(m.text()))errors.push(m.text());});
+  await p.goto(pathToFileURL(process.argv[2]||'Ringworld.html').href+'?manual');
+  await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});
+  await p.addStyleTag({content:'#title,#keys,#hud,#markers,#help,#codex,.ui{display:none!important}'});
+  const sample=async time=>{
+    await p.evaluate(t=>__dbg.renderShot(3,t),time);
+    const frame=await p.screenshot();
+    return sharp(frame).extract({left:235,top:320,width:330,height:135}).greyscale().raw().toBuffer();
+  };
+  for(const name of ['mill-stream','lake-glint','lake-channel','sky-pool','sky-outlet','sky-pool-night']){
+    const v=VANTAGES.find(v=>v.name===name);
+    await p.evaluate('(()=>{'+v.code+'})()');
+    const start=await sample(0),repeat=await sample(0),moving=await sample(.38);
+    const still=delta(start,repeat),motion=delta(repeat,moving);
+    console.log(name,{still,motion});
+    assert(motion>still+.28,name+' has no legible motion');
+    if(name==='mill-stream'){
+      // Both advected samples must fade through zero before their reset.
+      for(const t of [.5/.18,1/.18]){
+        const a=await sample(t-.03),b=await sample(t-.01),c=await sample(t+.01),d=await sample(t+.03);
+        const around=(delta(a,b)+delta(c,d))/2,across=delta(b,c);
+        console.log('phase',t,{around,across});
+        assert(across<around*1.5+.12,'jump at current reset');
+      }
+    }
+    if(out&&['sky-outlet','lake-glint','mill-stream'].includes(name)){
+      mkdirSync(out+'/'+name,{recursive:true});
+      for(let i=0;i<60;i++){
+        await p.evaluate(t=>__dbg.renderShot(2,t),i/20);
+        await p.screenshot({path:out+'/'+name+'/'+String(i).padStart(3,'0')+'.png'});
+      }
+    }
+  }
+  assert.deepEqual(errors,[]);
+}finally{await b.close();}

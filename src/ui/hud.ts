@@ -70,7 +70,7 @@ export function createHud(input:Controls){
       st.mode==='swim'||st.mode==='climb'?st.mode:
       st.mode==='ground'&&Math.hypot(st.groundS,st.groundZ)>.9?'slope':null);
     if(aim)prompt(focus?distance(gap(st,focus)):'');
-    else if(action&&(!seated||hint==='seat')&&(input.opts.guided||action==='Lower bridge'))prompt(key('use')+action);
+    else if(action&&(!seated||hint==='seat')&&(input.opts.guided||action==='Lower bridge'||action==='Raise bridge'||action==='Cancel lift'))prompt(key('use')+action);
     else if(hint==='swim')prompt(key('down')+'Dive　'+key('jump')+'Rise');
     else if(hint==='climb')prompt(key('down')+'Let go');
     else if(hint==='slope')prompt(key('grab')+'Grip slope');

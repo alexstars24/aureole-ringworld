@@ -9,13 +9,25 @@ Build a plausible country around a single extraordinary sight: the landscape ret
 - **Walking in:** alternate shelter and long views. Read the harbour by its terraced headland, the bridge village by its arches and the sky castle by the towers rising behind its dome. Let a stair, doorway or rower give the eye a human measure.
 - **Within reach:** place joints according to load and grain, stains below ironwork, wear at a hand or foot and a damp margin beside water. Match texture scale across corners. Preserve detail inside a shaded door while the sky is in view. Compare the same surface in motion at two render scales.
 
+### Two evenings
+
+Use the same camera for `court-light`, `court-late` and `court-night`. First read the weight of the towers in light and shade, then the outline of copper against the glass, then the eight lamps under the dome. Approach the last view on foot: the colour on the lower columns should come from the lamps in the hall. Compare `court-walk` with `court-lamps` and `palace-hall` with `court-inner-night`. Keep the open bays dark between pools of light. Do not brighten the whole floor to show the gold.
+
+At the mill, compare `bridge-side`, `mill-gold` and `mill-night`. The wet edge and axle should both remain readable. Check the walking deck under lamp light, the lifting faces from the river and the sky between the boards. There should be direct light only on the exposed side of a moving member.
+
 ### Two uses of the same seal
 
 Read the bridge from water level: the open bell stage breaks the low roofs without competing with the two spans. Save the multiple spires, gilt copper ribs and tall lantern for the island. At the west meadow the eight hangings should fit under the drum. Inside, the leaves in the vault open out above the inlaid floor. At the chair the eight petals sit **above** the keys. Compare `bridge-bell`, `letter-desk`, `royal-road`, `palace-sky` and `palace-dais` on the play file.
 
 At walking height, compare `court-archive`, `court-supper`, `court-lane` and `court-roof`. Keep the coloured spines and the heavy oak ledges legible along the aisle. The writing, bindings and table settings resolve closer in. Let the small trees and planted beds sit below the cupolas so the crown still dominates the view from the meadow.
 
-### Material continuity
+### Moving water
+
+Follow a single crest, then turn away from the sun. The river should carry fine broken threads past the mill even on the level reach. Wind pulls smaller ripples across them. Separate the glints from the darker reflection of the bank. The upper lake drains over a worn stone channel into a broken curtain. Below, look for a spreading disturbance where it lands. At night keep spray readable without turning it into a source of light.
+
+Compare `mill-stream`, `lake-glint`, `sky-pool`, `sky-outlet`, `sky-plunge`, `falls-night` and `sky-pool-night`. At the court compare the dark stone and gilt collars of the hearing floor to the outer arcade from `court-walk`, then retreat to `court-west` for the silhouette.
+
+## Material continuity
 
 Begin with the job of the object and its dimensions in metres. Identify the load, the path of water and the surfaces people handle. Fit the actual opening, support and walking surface before marking a joint. Preserve what can be recognised at each scale:
 

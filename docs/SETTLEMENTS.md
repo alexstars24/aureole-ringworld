@@ -5,7 +5,7 @@ The [history of the eight settlements](WORLD.md#the-circuit) explains why people
 | Settlement | Approach and silhouette | What the building has to accommodate |
 |---|---|---|
 | Bellhaven | White terraces step down between two quay stores. See water through the lanes. | Quay stairs, dry stores above spray, lime over coarse stone, replaceable shutters and shaded sailcloth bays. |
-| Barleyford | Low fields give way to a wheel and a break in the road. | Flour must reach raised dry floors. Keep a clear apron between the crossing and the stores. |
+| Barleyford | Low fields give way to a wheel and a break in the road. | Flour must reach raised dry floors. Both banks can lift the paired leaves. The lamp on each winch marks a fixed landing. Keep the channel clear for skiffs and a turning apron by the stores. |
 | Cedarholt | A timber road between long joining sheds. | Beams need a straight approach and turning space. Use short timber for pegged braces and repairs. |
 | Highfold | Low eaves step back from windward pasture around sheltered courts. | Stock needs a gate, wool a dry bench, and both a clear route past the drying cloth. |
 | Crownbridge | Two great openings frame the valley below an inhabited bridge. | A public street, a higher watercourse and a route down to the piers. Two benches look out over the reservoir. |
@@ -19,7 +19,9 @@ At Crownbridge follow the return walk off the bridge street. A single open belfr
 
 ## Court of the Keys
 
-The only castle stands on High Downs Oculus. Approach from the west meadow. Two paths divide around the wind shaft and meet the stairs at the foot of the east terrace. Pass under either gate onto a common court. Ten watch towers rise in unequal pairs, highest at the far end. The undercroft is open to the rock shelf. Above, four small domes flank the hearing hall. Its 28 m gateway carries the eight village hangings. The second open drum lifts the gilded copper dome above the entrance; the crown rises about 112 m above the hearing floor. The open sides let someone sitting in the galleries see the approaches.
+The only castle stands on High Downs Oculus. Approach from the west meadow. Two paths divide around the wind shaft and meet the stairs at the foot of the east terrace. Pass under either gate onto a common court. Ten watch towers rise in unequal pairs, highest at the far end. The undercroft is open to the rock shelf. Above, four small domes flank the hearing hall. Its 28 m gateway carries the eight village hangings. A ring of paired arched openings carries a flared cornice under the 58.5 m copper dome. The crown rises about 140 m above the hearing floor. The open sides let someone sitting in the galleries see the approaches.
+
+Beyond the towers, take either of the two outer stairs to a sheltered walk. Each has six bays spanning 84 m from first pier to last, with a domed lookout at either end. Sit on the inner side facing out across the rim. The lower arches remain open to the meadow. These walks return by their own stairs, not through the staff galleries.
 
 Walk between the two galleries, through the lower arches, across the inlaid sun and up the four steps of the dais. The open eye overhead and the different keys set into the chair should be legible from the hall. The [history of the two keys](WORLD.md#the-court-above-the-downs) explains the separate approaches. Read the petition and reply on either side of the great gate. Both buildings display the most recent local copies, so they can disagree while a letter is travelling. Hearings, couriers and distributions of grain belong to the setting, not a running court simulation.
 

@@ -30,3 +30,31 @@ export function sunDir(phi: number): [number, number, number] {
 }
 /** Sky angle that puts the light `delta` radians past local noon at ring position s. */
 export const skyFor = (s: number, delta: number) => s / R + Math.PI / 2 + delta;
+
+function easedFraction(x: number) {
+  const u = Math.min(1, Math.max(0, x));
+  return u * u * (3 - 2 * u);
+}
+
+/** CPU mirror of ringShadow: does world point P see the light along L? */
+export function sunLit(P: number[], L: number[]) {
+  const a = L[0] * L[0] + L[1] * L[1], b = P[0] * L[0] + P[1] * L[1], c = P[0] * P[0] + P[1] * P[1] - R * R, disc = b * b - a * c;
+  if (a < 1e-9 || disc <= 0) return 1;
+  const t1 = (-b + Math.sqrt(disc)) / a; if (t1 <= -1) return 1;
+  const pw = Math.max(t1, 0) * 0.012 + 2, x = Math.abs(P[2] + t1 * L[2]) - (HW + WALL_T);
+  return easedFraction((x + pw) / (2 * pw));
+}
+
+/** The eye responds to a broad patch of sky, not the narrow solar disc.
+ * At altitude the sun can still clear the rim below the local tangent.
+ * Project the patch onto the sunward glass; let twilight persist after
+ * the centre crosses the rim. Deep below the horizon little light reaches
+ * the walking surface even right against the glass. */
+export function availableSky(s: number, h: number, z: number, L: number[]) {
+  const [x, y] = stripToWorld(s, h, z);
+  const path = (HW + WALL_T - z) / L[2]; // sunDir has a fixed positive tilt
+  const clearance = R - Math.hypot(x + path * L[0], y + path * L[1]);
+  const penumbra = 24 + path * .12;
+  const elevation = L[1] * Math.cos(s / R) - L[0] * Math.sin(s / R);
+  return easedFraction((clearance / penumbra + 1) / 1.32) * easedFraction((elevation + .62) / .34);
+}

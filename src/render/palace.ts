@@ -4,6 +4,7 @@ import {court, courtSite} from '../ring/sky-islands.ts';
 import {Builder,WALL,ROOF,WOOD,METAL,LINEN,JOINERY} from './masonry-kit.ts';
 import {hanging,RUNNER} from './weavings.ts';
 import {courtWings} from './court-wings.ts';
+import {pendant} from './street-fronts.ts';
 import {seal} from './regalia.ts';
 import {vault} from './vault.ts';
 import type {Masonry} from '../ring/masonry.ts';
@@ -24,7 +25,16 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
     if(solid)body.add(s+x,originZ+z,w,d,b,t,false,true);
   }
   function column(x:number,z:number,r:number,b:number,t:number){
-    B.cyl(x,z,r,b,t,10,lime,stone);
+    const tall=t-b>23;
+    B.cyl(x,z,r,b,t,tall?16:10,tall?[.092,.176,.174]:lime,stone);
+    if(tall){
+      // The high shafts change from dark water stone to pale carved
+      // capitals. Brass binding marks the joints, not every course.
+      for(const [y,h,k,c] of [[b+.84,1.57,1.12,pier],[b+2.41,.18,1.16,brass],
+        [b+2.59,.3,1.08,cream],[b+14.7,.22,1.09,brass],[t-3,1.42,1.1,cream],
+        [t-1.58,.5,1.15,blue],[t-1.08,.29,1.23,brass]] as const)
+        B.cyl(x,z,r*k,y,y+h,16,c,c===brass?METAL:stone);
+    }
     body.add(s+x,originZ+z,2*r,2*r,b,t,true);
     body.add(s+x,originZ+z,2.68*r,2.68*r,b,b+.84);
     for(const [y,h,k,c] of [[b,.63,1.34,pier],[b+.63,.21,1.25,cream],[t-1.01,.16,1.13,brass],[t-.8,.8,1.31,cream]] as const){
@@ -95,6 +105,64 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
     }
   }
   reset();
+  // The two outer walks are open at both levels. The west stairs
+  // land between the piers; the side gates pass through the lower bays.
+  for(const k of [-1,1]){
+    const d=k*court.walkZ;
+    stair(d,40,68,landing,floor,7,true);
+    for(let j=0;j<=6;j++){
+      const x=68+j*14;
+      for(const side of [-1,1]){
+        const z=d+side*6.5;
+        slab(x,z,3.1,3.2,landing-3,landing+6,pier,true);
+        slab(x,z,3.43,3.45,landing+4.85,landing+5.37,cream,true);
+        column(x,z,.95,floor,floor+14);
+        if(j===6)continue;
+        // In the rotated frame the arch span follows the longitude.
+        B.at(s+x+7,originZ+z,0);
+        const bay=(width:number,depth:number,start:number,rise:number,top:number)=>
+          vault(B,0,0,width,depth,start,rise,top,10,(u,w,y)=>body.add(s+x+7+u,originZ+z,w,depth,y,top));
+        bay(10.94,3.1,landing+5.34,4.6,floor-1.2);
+        bay(12.2,1.88,floor+10,6.8,floor+18);
+        reset();
+        slab(x+7,z,12.1,.69,floor,floor+.93,pier,true);
+        slab(x+7,z,12.24,.81,floor+.93,floor+1.13,cream,true);
+        slab(x+7,z,14,2.32,floor+17.17,floor+17.76,blue);
+      }
+      // Cross arches brace the two rows, leaving the long sightline
+      // down the walk and the stairs at both western entrances clear.
+      vault(B,x,d,11.17,1.86,floor+10,6.75,floor+18,10,
+        (v,w,y)=>body.add(s+x,originZ+v,1.86,w,y,floor+18));
+      slab(x,d,2.13,14,floor+17.3,floor+17.96,blue);
+      // A pendant below each cross arch picks out the landing at night.
+      slab(x,d,.054,.054,floor+5.5,floor+16.86,brass,false,METAL);
+      pendant(B,x,floor+5.51,d,.34,1.78);
+      if(j===6)break;
+      if(j===1||j===4)seat(x+7,d-k*3.68,floor,k<0?-1:1);
+      for(const q of [3.5,10.5]){
+        slab(x+q,d,7,16.6,floor-1.22,floor,lime,true);
+        for(const side of [-1,1]){
+          slab(x+q,d+side*2.16,7,.42,floor+.007,floor+.017,blue);
+          slab(x+q,d+side*2.16,7,.073,floor+.017,floor+.023,brass,false,METAL);
+        }
+        slab(x+q,d,7,16.8,floor+18,floor+19,cream,true);
+        slab(x+q,d,7,17.1,floor+19,floor+19.32,brass,false,METAL);
+        slab(x+q,d,7,16.75,floor+19.32,floor+20,roof,true,copper);
+      }
+      if(j===0||j===5){
+        // Open belvederes at the ends; no solid tower under the caps.
+        dome(x+7,d,7.07,floor+20,j===0?14:10,16);
+        for(const side of [-1,1]){
+          const z=d+side*6.5;
+          slab(x+7,z,1.7,2.4,floor+15.8,floor+17.1,cream);
+          slab(x+7,z+side*1.19,3.65,.34,floor+15.9,floor+16.09,brass,false,METAL);
+          hanging(B,x+7,floor+15.9,z+side*1.27,3.25,9.64,j+(side+1),k<0?blue:madder);
+        }
+      }
+    }
+    for(const side of [-1,1])slab(68,d+side*5.9,.61,4.65,floor,floor+1.15,pier,true);
+    slab(151.71,d,.58,13,floor,floor+1.16,pier,true);
+  }
   // The outer wall follows the cut rock. Passages through every bay
   // keep the undercroft open to the two banks of the wind shaft.
   for(const x of [81,104,128,151]){
@@ -202,6 +270,13 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
   for(let i=0;i<n;i++){
     const a=i*da,theta=a-da/2,x=centre+radius*Math.cos(theta),z=radius*Math.sin(theta);
     column(x,z,1.07,floor,floor+36);
+    // The reader's lamps are hung from the inner face of the binding,
+    // clear of the routes through the arches.
+    const lx=x-1.91*Math.cos(theta),lz=z-1.91*Math.sin(theta);
+    B.at(s+x,originZ+z,Math.PI/2+theta);
+    B.box(-2.02,-.99,floor+4.94,floor+5.08,-.095,.095,brass,METAL,true);
+    reset();
+    pendant(B,lx,floor+4.96,lz,.306,1.09);
     const cx=centre+apothem*Math.cos(a),cz=apothem*Math.sin(a);
     B.at(s+cx,originZ+cz,Math.PI/2+a);
     vault(B,0,0,chord-2,2.07,floor+16,6.4,floor+24,14,()=>{});
@@ -241,16 +316,43 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
   for(const [y,h] of [[36,1.22],[51.3,4.62]]){
     body.add(s+centre,originZ,50.5,50.5,floor+y,floor+y+h,true).bore=19.9;
   }
-  dome(centre,0,24.8,floor+55.92,39,32);
+  // A flared drum carries the wider shell. Sixteen paired lights between
+  // the ribs frame the sky from below. Keep the centre clear to the eye.
+  const drum=70,rim=29.25,rise=48,eye=rim*Math.cos(1.43);
+  for(let i=0;i<n;i++){
+    const a=i*da,angle=a-da/2,ca=Math.cos(a),sa=Math.sin(a);
+    const x=centre+apothem*ca,z=apothem*sa;
+    B.at(s+x,originZ+z,Math.PI/2+a);
+    for(const side of [-1,1]){
+      vault(B,0,side*chord/4,chord/2-1.18,2.9,floor+63,2.97,floor+66.8,9,
+        (v,w,y)=>body.add(s+x-v*sa,originZ+z+v*ca,w+1.8,w+1.8,y,floor+66.8,true));
+    }
+    // Eight projecting oil cages, one per pair of bays. A foot below
+    // the bracket ties the outer rib back into the top walkway.
+    if(i%2===0){
+      B.box(.47,3.25,floor+61.48,floor+61.72,-.16,.16,brass,METAL,true);
+      B.rake(.5,floor+59.72,2.43,floor+61.51,-.105,.105,.16,brass,METAL);
+      pendant(B,3.03,floor+61.48,0,.515,2.53);
+    }
+    for(const [y,h,out,c] of [[66.7,.72,2.9,cream],[67.42,.96,4.17,blue],
+      [68.38,.44,5.25,brass],[68.82,1.18,6.48,cream]] as const)
+      B.box(-2.35,out,floor+y,floor+y+h,-(apothem+out)*.2,(apothem+out)*.2,c,c===brass?METAL:stone,true);
+    reset();
+    column(x,z,.62,floor+55.92,floor+66.73);
+    column(centre+radius*Math.cos(angle),radius*Math.sin(angle),1.03,floor+55.92,floor+66.79);
+  }
+  for(const [y,h,r] of [[66.7,1.68,26.9],[68.38,1.62,29.6]])
+    body.add(s+centre,originZ,2*r,2*r,floor+y,floor+y+h,true).bore=20;
+  dome(centre,0,rim,floor+drum,rise,32);
   // A light well with a second, smaller crown. No beam crosses the opening.
-  const collar=floor+55.92+39*Math.sin(1.43)+.52;
+  const collar=floor+drum+rise*Math.sin(1.43)+.52;
   for(let j=0;j<8;j++){
     const a=j*Math.PI/4;
-    column(centre+3.27*Math.cos(a),3.27*Math.sin(a),.36,collar,collar+8.2);
+    column(centre+(eye-.23)*Math.cos(a),(eye-.23)*Math.sin(a),.43,collar,collar+10.2);
   }
-  B.cyl(centre,0,4.02,collar+8.2,collar+8.89,16,brass,METAL);
-  body.add(s+centre,originZ,8.04,8.04,collar+8.2,collar+8.89,true).bore=2.82;
-  dome(centre,0,4.03,collar+8.89,7.7,16);
+  B.cyl(centre,0,4.86,collar+10.2,collar+11.12,16,brass,METAL);
+  body.add(s+centre,originZ,9.72,9.72,collar+10.2,collar+11.12,true).bore=3.4;
+  dome(centre,0,4.86,collar+11.12,10.72,16);
   // The brass circle under the oculus is its plan at floor level.
   // One long ray for each bay, a short one between; split the paving
   // radially so a curved ring never swallows a flat inset.

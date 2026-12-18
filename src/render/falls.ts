@@ -6,7 +6,7 @@
 import * as THREE from 'three/webgpu';
 import { discharge, springs, vents } from '../ring/formations.ts';
 import { blown } from './wind.ts';
-import { attribute, uniform, select, sin, vec2, vec3, float, varying, smoothstep, mx_noise_float, transformNormalToView, max, mix, normalize, length, positionWorld, cameraPosition } from 'three/tsl';
+import { dot, attribute, uniform, select, sin, vec2, vec3, float, varying, smoothstep, mx_noise_float, transformNormalToView, max, mix, normalize, length, positionWorld, cameraPosition } from 'three/tsl';
 import { NX, NZ, DX, HW, stripToWorld } from '../ring/const.ts';
 import { races, brink, raceLevel } from '../ring/spillway.ts';
 import { mulberry } from '../ring/noise.ts';
@@ -14,7 +14,13 @@ import type { WorldData } from '../ring/data.ts';
 
 export interface FallCtx { bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; uTime: any }
 
-export function createFalls(scene: THREE.Scene, world: WorldData, C: FallCtx) {
+type FallLight = FallCtx & {shadowFn:any; uSun:any; uSunE:any};
+function sprayLight(C:FallLight,p:any,s:any){
+  const day=C.shadowFn({P:p,L:C.uSun}).mul(smoothstep(-.08,.19,dot(C.frame(s).up,C.uSun)));
+  return varying(float(day.mul(.83).add(.12).mul(C.uSunE.mul(.2))),'vSprayLight');
+}
+
+export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) {
   const { water: W, wet } = world;
   const at = (x: number, y: number) => y * NX + ((x % NX) + NX) % NX;
   const pos: number[] = [], uv: number[] = [], nrm: number[] = [], idx: number[] = [];
@@ -104,19 +110,19 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallCtx) {
   const current=mix(vec3(.012,.067,.074),vec3(.079,.198,.178),smoothstep(-.42,.58,comb.add(chop.mul(.46))));
   m.colorNode=mix(current,mix(vec3(.42,.47,.47),vec3(.82,.84,.84),body),air);
   const spray=smoothstep(158,146,h).mul(.13);
-  m.emissiveNode=mix(current.mul(.16),vec3(.55,.72,.8).mul(body.mul(.32).add(.29).add(spray)),air);
+  m.emissiveNode=mix(current.mul(.16),vec3(.55,.72,.8).mul(body.mul(.32).add(.29).add(spray)),air).mul(sprayLight(C,m.positionNode,P.x));
   m.roughnessNode=mix(float(.155),float(.55),air);m.metalnessNode=float(0);
   const torn=max(body.mul(.85),smoothstep(400,1500,dist).mul(.6)).mul(.92);
   m.opacityNode=mix(float(.91),torn,air);
   const mesh = new THREE.Mesh(g, m);
-  mesh.frustumCulled = false; mesh.renderOrder = 1;   // casts no shadow
+  mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.renderOrder = 1;   // casts no shadow
   scene.add(mesh);
   return { lips, mesh };
 }
 
 // Mist close to the impact, rising and dispersing outwards. Crossed fans
 // share one small, frustum-culled draw, with no full-screen fog pass.
-function plungeMist(scene: THREE.Scene, C: FallCtx, races: number[][]) {
+function plungeMist(scene: THREE.Scene, C: FallLight, races: number[][]) {
   const random=mulberry(408), xyz:number[]=[], uv:number[]=[], ix:number[]=[];
   for (const [z,width,reach] of races) for(let j=0;j<9;j++) {
     const a=random()*Math.PI, ds=Math.cos(a), dz=Math.sin(a);
@@ -140,7 +146,7 @@ function plungeMist(scene: THREE.Scene, C: FallCtx, races: number[][]) {
   const swirl=mx_noise_float(vec2(f.x.mul(4).add(f.z).add(C.uTime.mul(.21)), f.y.mul(3).sub(C.uTime.mul(.48))));
   const edge=length(f.xy).add(swirl.mul(.31));
   const fade=smoothstep(1,7,length(positionWorld.sub(cameraPosition)));
-  m.colorNode=vec3(.48,.58,.62);
+  m.colorNode=vec3(.48,.58,.62).mul(sprayLight(C,m.positionNode,p.x));
   m.opacityNode=smoothstep(.99,.05,edge).mul(smoothstep(1,.56,length(f.xy))).mul(.41).mul(fade);
   const mesh=new THREE.Mesh(g,m);mesh.renderOrder=2;scene.add(mesh);
 }

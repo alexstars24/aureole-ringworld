@@ -34,9 +34,20 @@ function inside(q:Block,x:number,z:number){
   return d<=q.a*q.a&&(!q.bore||d>=q.bore*q.bore);
 }
 // Each half runs from the middle to the hinge, then along a fixed approach.
-export const crossing={...mill,h:22.1,width:5.3,leaf:26,approach:27};
+export const crossing={...mill,h:22.1,width:5.3,leaf:26,approach:27,thickness:.55,rail:2.49,winches:[30,47]};
 const {s:centre,h:deckHeight,leaf,approach}=crossing,half=crossing.width/2;
 const cell=32,raised=1.17;
+const {thickness,rail}=crossing;
+// In the plane of a leaf, d points from the pivot towards midstream.
+// Project the actual timber section onto a vertical line at this d.
+function deckAt(d:number,a:number){
+  if(d<0)return d>=-approach?deckHeight:-Infinity;
+  return d<=leaf*Math.cos(a)?deckHeight+d*Math.tan(a):-Infinity;
+}
+function boardGap(d:number,y:number,a:number,r:number,top=0){
+  const c=Math.cos(a),t=Math.sin(a),along=d*c+y*t,normal=y*c-d*t;
+  return Math.max(-along,along-leaf,normal-top,-thickness-normal)-r;
+}
 const key=(i:number,j:number)=>(i+CIRC/cell)%(CIRC/cell)*2048+j;
 export class Masonry {
   strata:Stratum[]=[];
@@ -46,16 +57,25 @@ export class Masonry {
   chimes:Chime[]=[];
   benches:{s:number;z:number;h:number;face:1|-1}[]=[];
   grid=new Map<number,Block[]>();
-  bridge=false;
-  private lowering=false;
-  private angle=raised;
-  get leafAngle(){return this.bridge?0:this.angle;}
-  release(){if(!this.bridge)this.lowering=true;}
-  advance(dt:number){
-    if(this.bridge||!this.lowering||dt<=0)return false;
-    const started=this.angle===raised;
-    this.angle=Math.max(0,this.angle-dt*.61);
-    if(!this.angle)this.bridge=true;
+  private travel=1;
+  private direction=0;
+  private queued=false;
+  get bridge(){return !this.travel&&!this.direction;}
+  set bridge(down:boolean){this.travel=down?0:1;this.direction=0;this.queued=false;}
+  get leafAngle(){return raised*this.travel*this.travel*(3-2*this.travel);}
+  get moving(){return this.direction!==0;}
+  get waiting(){return this.queued;}
+  get admitting(){return this.bridge&&!this.queued;}
+  get targetDown(){return this.bridge||this.direction<0;}
+  release(){if(!this.moving&&!this.bridge)this.direction=-1;}
+  requestLift(){if(this.bridge)this.queued=!this.queued;}
+  advance(dt:number,occupied=false){
+    if(dt<=0)return false;
+    if(this.queued&&!occupied){this.queued=false;this.direction=1;}
+    if(!this.direction)return false;
+    const started=this.travel===0||this.travel===1;
+    this.travel=Math.max(0,Math.min(1,this.travel+dt*this.direction*.52));
+    if(this.travel===0||this.travel===1)this.direction=0;
     return started;
   }
   add(x:number,z:number,width:number,depth:number,bottom:number,top:number,round=false,deck=false,rise=0):Block{
@@ -84,7 +104,11 @@ export class Masonry {
   }
   local(s:number,z:number){return this.grid.get(key(Math.floor(wrap(s)/cell),Math.floor(z/cell)));}
   support(s:number,z:number,h:number){
-    let y=(this.bridge||Math.abs(z)>=leaf) && Math.abs(s-centre)<half && Math.abs(z)<=leaf+approach && h>deckHeight-1.3 ? deckHeight : -Infinity;
+    let y=-Infinity;
+    if(Math.abs(s-centre)<half&&Math.abs(z)<=leaf+approach){
+      const top=deckAt(leaf-Math.abs(z),this.leafAngle);
+      if(h>=top-.42)y=top;
+    }
     for(const bed of this.strata){
       const q=bed.at(s,z);
       if(q&&q.edge>=0&&h>=q.high-.42)y=Math.max(y,q.high);
@@ -102,6 +126,11 @@ export class Masonry {
   // Limit vertical travel first, and let the side probe handle the lips.
   soffit(s:number,z:number,h:number){
     let low=Infinity;
+    if(Math.abs(s-centre)<half&&Math.abs(z)<=leaf+approach){
+      const d=leaf-Math.abs(z),a=this.leafAngle;
+      const bottom=deckAt(d,a)-thickness/(d>0?Math.cos(a):1);
+      if(h<bottom)low=bottom;
+    }
     for(const bed of this.strata){
       const q=bed.at(s,z);
       if(q&&q.edge>=0&&h<q.high-.42)low=Math.min(low,q.low);
@@ -120,12 +149,10 @@ export class Masonry {
   eyeGap(s:number,z:number,h:number,r:number){
     let gap=Infinity;
     if(Math.abs(s-centre)<5 && Math.abs(z)<leaf+approach+2){
-      const d=leaf-Math.abs(z),angle=this.leafAngle;
-      const across=(h-deckHeight)*Math.cos(angle)-d*Math.sin(angle);
-      const lateral=Math.abs(s-centre)-half-r;
-      gap=Math.max(lateral,-d-approach-r,d-r,(h-deckHeight-r)*3,(deckHeight-.4-h-r)*3);
-      gap=Math.min(gap,Math.max(lateral,-d-r,d-leaf*Math.cos(angle)-r,
-        h-deckHeight-leaf*Math.sin(angle)-r,across-r,-.4-r-across));
+      const d=leaf-Math.abs(z),a=this.leafAngle,y=h-deckHeight;
+      const distance=(x:number,top:number)=>Math.max(x-r,
+        Math.min(Math.max(-d-approach,d,y-top,-thickness-y)-r,boardGap(d,y,a,r,top)));
+      gap=Math.min(distance(Math.abs(s-centre)-half,0),distance(Math.abs(Math.abs(s-centre)-rail)-.09,1.12));
     }
     for(const bed of this.strata){
       const q=bed.at(s,z);
@@ -149,10 +176,25 @@ export class Masonry {
     return gap;
   }
   push(s:number,z:number,h:number,r:number,height:number):[number,number]{
-    // Permanent approaches end at the two pivots. A raised leaf stops a
-    // walker at the hinge, but leaves the river navigable underneath it.
-    if(!this.bridge&&Math.abs(s-centre)<half+r&&Math.abs(Math.abs(z)-leaf)<r+.5&&h+height>deckHeight-.4&&h<deckHeight+leaf*Math.sin(this.angle)){
-      z=Math.sign(z)*(leaf+r+.01);
+    // Clip against the sloping boards at body height, not an invisible
+    // vertical plane extending from the axle to the height of the tip.
+    const dx=s-centre;
+    if(Math.abs(dx)<half+r&&Math.abs(z)<leaf+approach+r){
+      const d=leaf-Math.abs(z),a=this.leafAngle,y=h-deckHeight;
+      const c=Math.cos(a),t=Math.sin(a),side=Math.sign(z)||1;
+      if(a>0&&y+height> -thickness&&y<leaf*t){
+        // Horizontal section of the rotated slab between boots and head.
+        const lo=Math.max(0,y*c/t),hi=Math.min(leaf*c+thickness*t,((y+height)*c+thickness)/t);
+        if(lo<=hi&&d>lo-r&&d<hi+r&&(a>.52||deckAt(d,a)>h+.42||d>leaf*c)){
+          const escape=Math.min(d-lo+r,hi+r-d);
+          if(half+r-Math.abs(dx)<escape)s=centre+Math.sign(dx||1)*(half+r);
+          else z=side*(leaf-(d-lo<hi-d?lo-r-.001:hi+r+.001));
+        }
+      }
+      const top=deckAt(leaf-Math.abs(z),a);
+      if(h<top+1.12&&h+height>top-thickness&&Math.abs(Math.abs(dx)-rail)<r+.09){
+        s=centre+Math.sign(dx)*(rail+(Math.abs(dx)<rail?-1:1)*(r+.09));
+      }
     }
     for(const bed of this.strata)if(bed.at(s,z))[s,z]=bed.avoid(s,z,h,r,height);
     const list=this.local(s,z);if(!list)return [s,z];

@@ -1,7 +1,7 @@
 // Thin desktop entry: the simulation, atlas, input, score and land keep
 // separate state. Survey flight is independent of developer render overrides.
 import * as THREE from 'three/webgpu';
-import { CIRC, R, HW, WALL_T, DAY_LENGTH, stripToWorld, sunDir, skyFor } from './ring/const.ts';
+import { CIRC, R, HW, sunLit, availableSky, DAY_LENGTH, stripToWorld, sunDir, skyFor } from './ring/const.ts';
 import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
 import { CEILING, blocksSight, insideRoom, roomAt, nearRoom, roomLocal, roomFloor, roomRoof, roomIndex, pushRoom } from './ring/rooms.ts';
 import { localToStrip, villageMaskAt } from './ring/villages.ts';
@@ -49,7 +49,12 @@ const sound=createSound();
 let phi=skyFor(cam.s,-.49),simTime=0,exposure=1,hudAcc=0,saveAcc=0,frameCount=0,last=0,jsAcc=0,fps=60;
 const cv=$('gl') as HTMLCanvasElement;
 const playing=()=>document.body.classList.contains('playing');
-const currentDay=(s:number)=>ss(-.14,.32,Math.sin(phi-s/R));
+// A body in the shadow of the far hull can still have positive solar
+// elevation. Use the same aperture as the village lamps, not just a clock.
+function daylight(s:number,h:number,z:number){
+ const L=sunDir(phi),angle=s/R;
+ return sunLit(stripToWorld(s,h,z),L)*ss(-.04,.12,L[1]*Math.cos(angle)-L[0]*Math.sin(angle));
+}
 const display=createHud(controls),{caption,toast}=display;
 function signal(msg:string){if(msg==='turn')soundtrack?.cue('turn');else toast(msg);}
 let warned=false;
@@ -65,6 +70,7 @@ function save(){
  if(manual)return;
  if(playing()){
    book.clock=phi;
+   book.bridgeDown=RS.masonry.targetDown;
    book.wards=RS.residents.remember();
    book.delays=RS.boats.fleet.map(v=>v.pilot.late());
    book.boats=RS.boats.dinghies.map(({route:{s,z,yaw}})=>({s,z,yaw,h:water(s,z)}));
@@ -117,14 +123,6 @@ function enter(){
  }else stepPlayer(.001);
  render(.016);lock();
 }
-/** CPU mirror of ringShadow in skyWgsl.ts: does world point P see the light? */
-function sunVisible(P: number[], L: number[]) {
-  let lit = 1;
-  const a = L[0] * L[0] + L[1] * L[1], b = P[0] * L[0] + P[1] * L[1], c = P[0] * P[0] + P[1] * P[1] - R * R, disc = b * b - a * c;
-  if (a > 1e-9 && disc > 0) { const t1 = (-b + Math.sqrt(disc)) / a; if (t1 > -1) { const pw = Math.max(t1, 0) * 0.012 + 2; lit = Math.min(lit, ss(-pw, pw, Math.abs(P[2] + t1 * L[2]) - (HW + WALL_T))); } }
-  return lit;
-}
-
 // animal voices: woolbacks within 150 m low now and then, driftwings within 700 m call
 let voiceT = 0;
 function animalVoices(dt: number) {
@@ -297,7 +295,7 @@ function followBody(dt:number,oldH:number,oldMode:Mode){
     const stair=RS.masonry.stairAt(st.s,st.z,st.h);
     if(stair){st.groundS=stair.across?stair.grade:0;st.groundZ=stair.across?0:stair.grade;}
   }
-  hero.update(dt,st,simTime,currentDay(st.s),seated,stroke);
+  hero.update(dt,st,simTime,daylight(st.s,st.h+1.4,st.z),seated,stroke);
   if(st.mode==='ground'&&oldMode==='ground'&&!seated&&previous!==hero.step()&&st.speed>.4&&
      Math.abs(st.h-RS.groundAt(st.s,st.z))<.09){
     RS.traces.tread(st.s,st.z,Math.atan2(st.vz,st.vs),hero.step()%2?1:-1,simTime);
@@ -313,12 +311,12 @@ function followBody(dt:number,oldH:number,oldMode:Mode){
   follow=view.transform;
 }
 function updateExposure(dt: number, instant = false) {
-  const L = sunDir(phi), P = stripToWorld(cam.s, cam.h + 2, cam.z), th = cam.s / R;
-  const up = [-Math.sin(th), Math.cos(th), 0];
-  const lit = sunVisible(P, L) * ss(-0.05, 0.25, up[0] * L[0] + up[1] * L[1] + up[2] * L[2]);
-  const target = 1.0 + 1.8 * (1 - lit);
-  exposure = instant ? target : exposure + (target - exposure) * (1 - Math.exp(-dt * 1.5));
-  RS.renderer.toneMappingExposure = exposure * 1.15;
+  // Adapt to the local opening, not to the proportion of bright sky on
+  // screen. The far shore must not turn night back into noon.
+  const target = 1.06 + 1.07 * (1 - availableSky(cam.s, cam.h, cam.z, sunDir(phi)));
+  const rate=target>exposure ? .92 : 2.6;
+  exposure = instant ? target : exposure + (target-exposure)*(1-Math.exp(-dt*rate));
+  RS.renderer.toneMappingExposure = exposure;
 }
 
 function render(dt: number) {
@@ -451,9 +449,18 @@ function sight(){
  }
  toast('Aim at the land to mark a place');
 }
+function crossingOccupied(){
+ const onDeck=(q:Point)=>Math.abs(q.s-crossing.s)<crossing.width/2+.45&&Math.abs(q.z)<crossing.leaf+1.35;
+ const st=player.st;
+ return (onDeck(st)&&st.h>crossing.h-1&&st.h<crossing.h+2)||
+   RS.residents.people.some(w=>w.post==='miller'&&onDeck(w))||
+   RS.mounts.animals.some(m=>onDeck(m)&&Math.abs(m.h-crossing.h)<1.5);
+}
 function atCrossing(){
  const {s,z,h}=player.st;
- return !book.ink.includes('mill')&&Math.abs(h-crossing.h)<2.2&&Math.hypot(s-crossing.s,Math.abs(z)-(crossing.leaf+crossing.approach-6))<6;
+ return !RS.masonry.moving&&Math.abs(h-crossing.h)<1.35&&Math.abs(s-crossing.s)<crossing.width/2&&
+   Math.abs(z)>(RS.masonry.bridge?crossing.leaf+1.35:crossing.leaf)&&
+   crossing.winches.some(d=>Math.abs(Math.abs(z)-d)<4.15);
 }
 const bridlePath:Path={ground:solidGround,water,blocked(s,z,h,r,height,a,b){
  const [x,y]=collideHouses(s,z,r,h,height);
@@ -547,7 +554,8 @@ function action(){
  if(mounted)return {label:'Dismount' as const};
  if(footing)return {label:'Stand up' as const};
  if(aboard)return {label:'Leave skiff' as const};
- return atCrossing()?{label:'Lower bridge' as const}:withinReach(player.st,orbit,RS,rooms,book.unlit);
+ if(atCrossing())return {label:RS.masonry.waiting?'Cancel lift' as const:RS.masonry.bridge?'Raise bridge' as const:'Lower bridge' as const};
+ return withinReach(player.st,orbit,RS,rooms,book.unlit);
 }
 function interact(){
  const target=action();if(!target)return;
@@ -587,7 +595,13 @@ function interact(){
  }else if(target.label==='Leave skiff'){
    stepOff(false);
  }else if(target.label==='Lower bridge'){
-   RS.masonry.release();book.ink.push('mill');save();
+   RS.masonry.release();
+   if(!book.ink.includes('mill'))book.ink.push('mill');
+   save();
+ }else if(target.label==='Raise bridge'||target.label==='Cancel lift'){
+   RS.masonry.requestLift();
+   if(RS.masonry.waiting&&crossingOccupied())toast('Waiting for the crossing to clear');
+   hudAcc=1;
  }else if(target.label==='Greet'){
    RS.residents.talk.greet(target.person);
  }else if('window' in target){
@@ -686,7 +700,10 @@ function frame(now:number){
  if(c.take('survey')){if(surveying())leaveSurvey();else startSurvey();}
  simTime+=dt;book.duration+=dt;phi+=dt*2*Math.PI/DAY_LENGTH;
  if(phi>2*Math.PI)phi-=Math.PI*2;
- if(RS.masonry.advance(dt))soundtrack?.cue('mill');
+ if(RS.masonry.advance(dt,RS.masonry.waiting&&crossingOccupied())){
+   soundtrack?.cue('mill');
+   if(!RS.masonry.targetDown)save();
+ }
  adaptResolution(real);
  trackNeighbours();
  if(surveying())fly(dt);
@@ -700,7 +717,7 @@ function frame(now:number){
    const wall=acrossWall(rooms(ear.s,ear.z),ear.s,ear.z,ear.h+P.eye,w.s,w.z,w.height+1.42*w.scale);
    soundtrack?.street(ear,cam.yaw,w,kind,wall);
  }
- soundtrack?.update(ear,cam.yaw,regionAt(ear.s).index,currentDay(ear.s),false,options.volume,options.music,caption,simTime,RS.residents.working);
+ soundtrack?.update(ear,cam.yaw,regionAt(ear.s).index,daylight(ear.s,ear.h+1.4,ear.z),false,options.volume,options.music,caption,simTime,RS.residents.working);
  jsAcc+=performance.now()-before;
 }
 let wasMarking=false,mixMode='';
@@ -759,7 +776,7 @@ async function boot(){
  rooms=roomIndex(houses);
  for(const key of book.unlit??[])RS.lamps.set(key,false);
  (window as any).__dbgRS=RS;(window as any).__dbgWorld={world,sampleField,sunDir,getPhi:()=>phi};
- resize();addEventListener('resize',resize);RS.masonry.bridge=book.ink.includes('mill');
+ resize();addEventListener('resize',resize);RS.masonry.bridge=book.bridgeDown??book.ink.includes('mill');
  tracking=createFollow({nearSpacing,rooms,terrain:(s,z)=>RS.groundAt(s,z),water,
    eyeGap:(s,z,h,r)=>Math.min(RS.masonry.eyeGap(s,z,h,r),nearby.gap(s,z,h,r))});
  for(const [i,m] of RS.mounts.animals.entries()){

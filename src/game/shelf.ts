@@ -10,6 +10,7 @@ type Checkpoint = Pose & {pitch?:number};
 export type RecordBook = {
   edition:number; clock:number; duration:number;
   unlit?:string[];
+  bridgeDown?:boolean;
   boats?:Pose[];
   delays?:number[];
   wards?:import('../ring/townsfolk.ts').TownClock;
@@ -129,6 +130,7 @@ export function resume():RecordBook {
          !Number.isFinite(ride.pitch)||Math.abs(ride.pitch)>Math.PI/2)delete v[key];
     }
     if(!v.stock?.[v.saddle?.index]||v.passage)delete v.saddle;
+    if(typeof v.bridgeDown!=='boolean')delete v.bridgeDown;
     if(!situated(v.rest))v.rest=null;
     if(!situated(v.previous))delete v.previous;
     for(const p of [v.rest,v.previous,v.wingSave]){

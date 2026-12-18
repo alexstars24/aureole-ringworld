@@ -11,11 +11,12 @@ import { charterFront } from './charter-front.ts';
 import { wares } from './workshop.ts';
 import { Builder, nearKey, STONE, WALL, WOOD, GLOW, GLASS, ROOF, ROSE, LINEN, METAL, JOINERY } from './masonry-kit.ts';
 import { shop } from './household.ts';
+import { pendant } from './street-fronts.ts';
 import { lanternRoom } from './lookouts.ts';
 import { CEILING } from '../ring/rooms.ts';
 import { fieldEdges } from './field-edges.ts';
 import { buildQuarters } from './quarters.ts';
-import { Masonry } from '../ring/masonry.ts';
+import { crossing, Masonry } from '../ring/masonry.ts';
 import { market } from '../ring/workday.ts';
 import { seats } from '../ring/country.ts';
 import type { Place } from '../ring/places.ts';
@@ -212,6 +213,15 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      taper(x,d,r*.996,r*1.124,e-r*.793,e-r*.47,base);
      shaft(x,d,1.127*r,e-r*.47,e-r*.385,trim);
      taper(x,d,r*1.092,r*1.15,e-r*.385,e-r*.08,base);
+   }
+   if(watch&&s===seat.s){
+     // Recessed blue courses between pale projecting cornices.
+     for(const f of [.27,.672,.897]){
+       const y=start+height*f;
+       shaft(x,d,r*1.059,y,y+.157*r,[.046,.109,.171]);
+       shaft(x,d,r*1.065,y+.157*r,y+.193*r,gold);
+       shaft(x,d,r*1.091,y+.193*r,y+.258*r,trim);
+     }
    }
    if(watch){
      const face=s===seat.s && Math.abs(d)>40 ? Math.sign(d)*Math.PI/2 : x<0?Math.PI:0;
@@ -1141,6 +1151,31 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  for(const d of [-50,50])for(const i of [-1,1]){
    block(i*3.1,d,.76,.76,14,27,oak,WOOD,true);block(i*3.1,d,.85,.88,26,26.59,trim,WOOD);
  }
+ // Masonry cheeks flank each journal. Leave the middle of the river
+ // clear, and keep the projecting capitals outside the movable rails.
+ for(const side of [-1,1])for(const k of [-1,1]){
+   const x=k*3.69,d=side*crossing.leaf,y=crossing.h;
+   block(x,d,2.04,4.13,11,y+.59,base,stone,true);
+   block(x,d,2.25,4.37,16,16.69,grey,stone,true);
+   for(const [dy,width,depth] of [[-1.18,2.16,4.26],[.59,2.19,4.29],[.94,1.93,4.04]])
+     block(x,d,width,depth,y+dy,y+dy+.35,trim,stone,true);
+   for(const a of [-1,1]){
+     block(x,d+side*a*1.64,.55,.55,y+1.29,y+2.18,base,stone,true);
+     block(x,d+side*a*1.64,.65,.65,y+2.18,y+2.37,trim);
+   }
+   for(const station of crossing.winches){
+     // Each spindle sits on a pile driven through the actual sloping bank.
+     const foot=floor(s+k*2.93,side*station);
+     block(k*2.93,side*station,.86,1.76,foot-1.7,foot+.44,base,stone,true);
+     block(k*2.93,side*station,.58,1.46,foot+.42,y+.91,oak,WOOD,true);
+     block(k*2.93,side*station,.66,1.53,y-.94,y-.74,ink,METAL);
+     if(k===1)block(0,side*station,6.67,.61,y-.91,y-crossing.thickness,oak,WOOD,true);
+     block(k*2.93,side*station,.21,.21,y+1.09,y+3.29,oak,WOOD,true);
+     block(k*2.59,side*station,.98,.144,y+3.19,y+3.35,ink,METAL);
+     pendant(B,k*2.23,y+3.19,side*station,.183,.72);
+     block(k*2.93,side*station,.68,1.54,y+.91,y+1.09,base,stone,true);
+   }
+ }
  // The monastery follows the lip on the dry side of the river.
  at(16348,-121);
  for(let i=0;i<8;i++){
@@ -1411,14 +1446,12 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      for(let j=0;j<5;j++)block(0,-6.5,2.5,.33,h+j*2,h+j*2+.18,gold,GLOW);
    }
    if(p.kind==='rest')refuge(p);
-   if(p.kind==='landing'||p.kind==='crossing'||p.kind==='spring'||p.kind==='mews'||p.kind==='rest'){
+   if(p.kind==='landing'||p.kind==='spring'||p.kind==='mews'||p.kind==='rest'){
      block(2,0,1.2,1.25,h-1.8,h+1.19,base,stone,true);
      block(2,0,1.35,1.36,h+1.17,h+1.27,trim,WOOD);banner(2,0,h+1.24,3.4,p.kind==='rest'?blue:silk);
      block(2,0,1.5,.18,h+2.2,h+2.5,oak,WOOD);
    }
-   if(p.kind==='crossing')for(const dir of [-1,1]){
-      const d=47+dir*28;for(const x of [-1,1])spire(4*x,d,1.6,9,17,slate,false);
-   }
+
  }
  for(const t of seats){
    at(t.s,t.z);

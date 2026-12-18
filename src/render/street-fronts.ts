@@ -210,7 +210,8 @@ function vessel(b:Builder,x:number,y:number,z:number,n:number,base:number,start:
 
 // A square taper of smoke-coloured glass below a folded hood. The
 // hanging point is the end of the bracket, not the centre of the light.
-export function pendant(b:Builder,x:number,top:number,z:number,size:number){
+export function pendant(b:Builder,x:number,top:number,z:number,size:number,power=0){
+  if(power)b.lamp(x,top-2.11*size,z,power);
   const iron=[.075,.063,.045],brass=[.347,.182,.047],horn=[.491,.332,.162];
   const r=size,h=top-3.46*r;
   const cap:Course[]=[[1.1*r,.27*r,iron,METAL],[.96*r,.39*r,brass,METAL],

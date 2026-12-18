@@ -4,7 +4,7 @@
 //  - near: a small map that follows the camera (about 9 cm per texel) for trees, rocks buildings and people. It looks along the same rays through the whole ring, so it
 //    contains every caster the far map has, and simply replaces it near the camera.
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, uniformArray, vec2, texture, float, dot, shadow, uniform, vec4, min, max, length, smoothstep, shadowPositionWorld } from 'three/tsl';
+import { Fn, If, Loop, uniformArray, vec2, vec3, mix, normalize, texture, float, dot, shadow, uniform, vec4, min, max, length, smoothstep, shadowPositionWorld } from 'three/tsl';
 import { R,HW,WALL_H,WALL_T,stripToWorld } from '../ring/const.ts';
 
 // Soft loss of skylight immediately under feet and hanging bellies,
@@ -38,8 +38,7 @@ export const CAP_DEPTH=40;
 // the transparent wall and test the radial interval against the solid
 // cap. Its penumbra should widen on the ground as the receiver recedes.
 // A sampled map made the kilometre-long band jump in rigid blocks.
-function trussLight(L:any){
-  const P:any=shadowPositionWorld;
+function trussLight(L:any,P:any=shadowPositionWorld){
   const t=L.z.reciprocal().mul(P.z.negate().add(HW)).max(0);
   const a=P.xy.add(L.xy.mul(t)),b=a.add(L.xy.mul(L.z.reciprocal().mul(WALL_T)));
   const inner=R-WALL_H,r1=length(a),r2=length(b);
@@ -111,7 +110,17 @@ class RingShadowNode extends THREE.ShadowBaseNode {
       weights.forEach((w,i)=>{
         If(w.greaterThan(0),()=>{light.addAssign(w.mul(maps[i] as any));});
       });
-      return light.mul(trussLight(this.direction));
+      // Direct light must be local to the receiver, not tinted by the
+      // eye's hour. A shallow ray crosses more of the damp valley layer.
+      // At the high court the same ray has much less dust below the glass.
+      const P:any=shadowPositionWorld,L=this.direction;
+      const elevation=dot(normalize(P.xy.negate()),L.xy);
+      const low=smoothstep(.53,.015,elevation);
+      const haze=smoothstep(R-720,R-120,length(P.xy)).mul(.47).add(.53);
+      const travel=smoothstep(0,2400,float(HW+WALL_T).sub(P.z).div(L.z));
+      const amber=low.mul(haze).mul(travel.mul(.5).add(.5));
+      const spectrum=mix(vec3(1,.982,.956),vec3(.99,.531,.24),amber);
+      return spectrum.mul(light).mul(trussLight(L));
     })();
   }
 }
@@ -206,4 +215,35 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
     },
     layers: { far, mid, near },
   };
+}
+
+// Only the first few dozen metres of air need the moving leaf, branches
+// and arches. The near map already covers this ray even on a quick turn
+// (24 m lead + 54 m path < 86 m half width). Sample its live depth, not
+// a second render. Fixed quadrature avoids a crawling stipple on the sky.
+export function sunShafts(layer:THREE.LightShadow,eye:any,ray:any,stop:any,sun:any,day:any){
+  const matrix=uniform(layer.matrix);
+  const initial=new THREE.DepthTexture(1,1);
+  initial.compareFunction=THREE.GreaterEqualCompare;
+  return Fn(()=>{
+    const beam=float(0).toVar();
+    const forward=dot(ray,sun).max(0);
+    const phase=forward.mul(forward).mul(forward).mul(forward);
+    const gain=phase.mul(day).mul(trussLight(sun,eye));
+    If(gain.greaterThan(.013),()=>{
+      const start=matrix.mul(vec4(eye,1)).xyz;
+      const step=matrix.mul(vec4(ray,0)).xyz;
+      const run=stop.min(54);
+      const visible=float(0).toVar();
+      const N=12;
+      Loop(N,({i})=>{
+        const p=start.add(step.mul(run.mul(float(i).add(.5).div(N))));
+        const tap=texture(initial,vec2(p.x,p.y.oneMinus())).compare(p.z)
+          .onRenderUpdate(()=>layer.map?.depthTexture??initial);
+        visible.addAssign(tap);
+      });
+      beam.assign(visible.mul(run).mul(gain.sub(.013)).mul(.00082/N));
+    });
+    return vec3(1,.782,.516).mul(beam);
+  })();
 }

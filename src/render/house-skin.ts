@@ -142,8 +142,8 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const bloom=smoothstep(-.23,.409,rain.add(lichen.mul(.273)).sub(drip.mul(.086)));
   const fold=hash(u.div(.872).floor().add(997)).sub(.5).mul(.246)
     .mul(float(1).sub(smoothstep(.291,.807,foot.x)));
-  const copper=mix(vec3(.927,.851,.784),vec3(1.073,1.07,1.06),bloom)
-    .mul(seamTone).mul(drip.mul(-.089).add(1.06).add(fold));
+  const copper=mix(vec3(1.12,.652,.494),vec3(.758,1.231,1.26),bloom)
+    .mul(seamTone).mul(drip.mul(-.173).add(1.092).add(fold));
   const eave=smoothstep(.0,.66,vv);
   const damp=drip.mul(eave.oneMinus().mul(.49).add(.17)).add(lichen.mul(.38));
   const clump=select(reed,vec3(.85,.942,.604),vec3(.878,.911,.832));
@@ -235,7 +235,7 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   m.colorNode=alb;
   const roughness=select(timber,.76,select(tile,.68,select(slate,.733,.915)))
     .add(photo.b.sub(.5).mul(.36).mul(gain)).sub(drip.mul(.071)).clamp(.51,1);
-  m.roughnessNode=select(pane.or(calcite).or(rose).or(code.equal(LANTERN)),.32,select(metal.or(sheet),rain.mul(.147).add(.472),select(glaze,.31,roughness)));
+  m.roughnessNode=select(pane.or(calcite).or(rose).or(code.equal(LANTERN)),.32,select(metal,rain.mul(.21).add(.387),select(sheet,bloom.mul(.22).add(.355),select(glaze,.31,roughness))));
   m.metalnessNode=select(metal,.61,select(sheet,.227,0));
   return {code,kind,seed,kWin,vv,alb,bcol,pane,glass,lead,calcite,growth,view,rose,enamel,ripple};
 }

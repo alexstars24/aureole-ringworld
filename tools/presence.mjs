@@ -135,6 +135,25 @@ try{
   },{site,stairZ:court.stairZ});
   console.log('Oculus meadow to dais and back, both stairs:',paths);
   assert(paths.length===2&&paths.every(h=>Math.abs(h-site.h-.72)<.001));
+  const promenades=await p.evaluate(({site,walkZ})=>{
+    const d=__dbg,pl=d.player(),st=pl.st,heights=[];
+    for(const k of [-1,1]){
+      const z=site.z+k*walkZ;
+      pl.resetMotion();
+      Object.assign(st,{s:site.s+39,z,h:d.solidGround(site.s+39,z,site.h),mode:'ground',yaw:0});
+      for(const target of [148,39]){
+        for(let i=0;i<2100&&Math.abs(st.s-site.s-target)>.12;i++){
+          pl.update(1/60,{moveX:0,moveY:1,camYaw:target===39?Math.PI:0});
+          if(st.mode!=='ground')throw Error('Lost outer walk '+[st.s,st.h,st.z]);
+        }
+        if(Math.abs(st.s-site.s-target)>.16)throw Error('Blocked outer walk '+[st.s,st.h,st.z]);
+        heights.push(st.h);
+      }
+    }
+    return heights;
+  },{site,walkZ:court.walkZ});
+  console.log('Both outer walks, out and back:',promenades);
+  assert(promenades.every((h,i)=>Math.abs(h-site.h+(i%2?court.rise:0))<.2));
   const terraces=await p.evaluate(({site,wingStair})=>{
     const d=__dbg,pl=d.player(),st=pl.st,heights=[];
     for(const k of [-1,1]){

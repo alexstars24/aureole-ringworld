@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import {movingLight} from './light.ts';
 import {boatwright} from './boatwright.ts';
 import {R,stripToWorld} from '../ring/const.ts';
 import {boatways,passing,launches,loom,sweep,afloat,rippleAtBlade,passenger,type Voyage,type Launch} from '../ring/boatways.ts';
@@ -22,12 +23,15 @@ export function createBoats(scene:T.Scene,water:(s:number,z:number)=>number,boar
   }
   foam.setAttribute('position',new T.Float32BufferAttribute(points,3));
   foam.setAttribute('color',new T.Float32BufferAttribute(tints,4));
-  const froth=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide});
+  foam.computeVertexNormals();
+  const froth=new T.MeshStandardNodeMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide});
+  froth.forceSinglePass=true;
+  froth.emissiveNode=movingLight().mul(.68);
   function skiff(colour:number,empty=false){
     const root=new T.Group(),hull=new T.Group();root.add(hull);
     const {shell,fittings,oars}=yard.build(colour,empty);
     hull.add(shell,fittings,...oars);
-    const wake=new T.Mesh(foam,froth);root.add(wake);
+    const wake=new T.Mesh(foam,froth);wake.receiveShadow=true;root.add(wake);
     return {root,hull,oars,wake,fittings,bankLift:[0,0],last:NaN};
   }
   function crew(hull:T.Group,colour:number){

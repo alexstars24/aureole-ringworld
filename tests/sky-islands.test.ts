@@ -110,6 +110,15 @@ describe('pilot sky islands', () => {
     const surface = skyPoolAt(s + cascade.pool!.localS, z + cascade.pool!.localZ, h);
     expect(surface).toBeCloseTo(h + cascade.pool!.localSurfaceH, 3);
     expect(skyPoolAt(s, z, 255)).toBeUndefined();
+    expect(skyPoolAt(s+cs,z+cz,h-12)).toBeUndefined();
+    const f=cascade.cascade!,pool=cascade.pool!;
+    for(let u=0;u<=f.run;u++){
+      const x=s+pool.localS+u*f.dirS,y=z+pool.localZ+u*f.dirZ;
+      const top=skyPoolAt(x,y,h)!;
+      expect(top).toBeGreaterThanOrEqual(h+f.localH-.001);
+      expect(top).toBeLessThanOrEqual(surface!+.001);
+      expect(masonry.support(x,y,h+6)).toBeLessThan(top);
+    }
 
     // Core vault is roofed over by solid island rock & has walkable floor inside
     expect(masonry.support(s + cs, z + cz, h + 20)).toBeGreaterThan(h - 5);
@@ -117,6 +126,37 @@ describe('pilot sky islands', () => {
     const vaultCeil = masonry.soffit(s + cs - 6, z + cz - 4, vaultFloor + 1.5);
     expect(vaultFloor).toBeGreaterThan(h - 20);
     expect(vaultCeil - vaultFloor).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('allows a deliberate dive, fold and relaunch inside a shaft without pulling a wing through masonry',()=>{
+    const {s,z,h}=court.island.anchorPose;
+    const world:World={ground:()=>0,water:()=>-10,circ:24000,halfWidth:1200,
+      wind:(x,d,y)=>fullWindAt(x,d,y,0),updraftColumn:updraftColumnAt};
+    const wing=(w=world)=>{
+      const p=createPlayer(w,s,z);
+      Object.assign(p.st,{h,mode:'glide',vh:0});
+      return p;
+    };
+    const dive=wing(),fold=wing(),roof=wing({...world,soffit:()=>h+4});
+    fold.update(1/60,{...idleInput,wing:true});
+    for(let i=0;i<40;i++){
+      dive.update(1/60,{...idleInput,down:true});
+      fold.update(1/60,idleInput);
+      roof.update(1/60,idleInput);
+    }
+    expect(dive.st.h).toBeLessThan(h-4);
+    expect(fold.st.mode).toBe('air');
+    expect(fold.st.vh).toBeLessThan(0);
+    fold.update(1/60,{...idleInput,wing:true});
+    expect(fold.st.mode).toBe('glide');
+    expect(roof.st.h).toBeCloseTo(h+4-1.87,3);
+    const speed=(moveX:number,moveY:number)=>{
+      const p=wing();
+      for(let i=0;i<28;i++)p.update(1/60,{...idleInput,moveX,moveY});
+      return Math.hypot(p.st.vs,p.st.vz);
+    };
+    expect(speed(1,1)).toBeCloseTo(speed(0,1),4);
+    expect(speed(0,.5)).toBeCloseTo(speed(0,1)*.5,4);
   });
 
   it('lifts a gliding wing inside the oculus updraft and carries it in the 3D ring wind field', () => {
@@ -131,6 +171,8 @@ describe('pilot sky islands', () => {
     expect(rebound.wz).toBeLessThan(-0.5);
     const glassCascade = ringWindAt(11500, 1170, 450, 0);
     expect(glassCascade.wh).toBeLessThan(-0.5);
+    expect(fullWindAt(11500,1170,450,0).wh).toBe(glassCascade.wh);
+    expect(fullWindAt(11500,-1170,450,0).wh).toBe(ringWindAt(11500,-1170,450,0).wh);
 
     // High-altitude tailwind corridor between I-01 and I-02 stays gentle and controllable (2-6 m/s)
     const jet = fullWindAt(12200, 290, 520, 0);

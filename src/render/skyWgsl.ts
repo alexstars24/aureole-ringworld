@@ -124,6 +124,9 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32) -> vec4f {
   let g = 0.78; let phM = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
   let ext = sR + vec3f(sM * 1.1);
   var S = vec3f(0.0); var T = vec3f(1.0);
+  // The same ray can cross a sunlit bank and the shadow of the rim.
+  // Integrate a warm forward lobe through the low air; high air stays blue.
+  let forward = pow(max(0.,mu), 6.);
   // Project the view ray along the sun onto the sunward opening. Inside
   // its circle the air is lit. The sun's fixed tilt keeps sun.z positive.
   let slope = sun.xy / sun.z;
@@ -163,15 +166,19 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32) -> vec4f {
     let valley = dot(air,vec3f(.167,.666,.167));
     // A damp layer just above the low meadows. The long view across
     // the ring is mostly through clean air, not a slab of grey fog.
-    let fog = .000064 * valley;
+    let elevation = -dot(P.xy,sun.xy)/max(1.,r.y);
+    let low = 1.-smoothstep(.01,.53,elevation);
+    let fog = (.000087+.000042*low)*valley;
+    let warm = mix(vec3f(1.,.964,.91),vec3f(1.,.514,.229),low*(.53+.47*valley));
     let solar = max(0.,mu)*max(0.,mu);
-    let mist = mix(vec3f(.184,.322,.495),vec3f(.64,.528,.387),solar*.81)*fog*(.083+lit*.917);
-    let scat = (sR * phR + vec3f(sM * phM)) * sunE * lit + sR * sunE * .014 + mist;
+    let mist = mix(vec3f(.163,.298,.502),warm*.77,solar*.76)*fog*(.052+lit*.948);
+    let dust = warm * (fog+.000011) * (.05+forward*(.32+low*.87)) * lit;
+    let scat = (sR*phR + sM*phM*warm) * sunE * lit + sR*sunE*.011 + mist + dust;
     let extinction = ext + vec3f(fog);
     let Ts = exp(-extinction * dt);
     S += T * scat * (1.0 - Ts) / extinction;
     T *= Ts;
   }
-  return vec4f(S, dot(T, vec3f(0.3333)));
+  return vec4f(S, dot(T, vec3f(.2126,.7152,.0722)));
 }
 `;

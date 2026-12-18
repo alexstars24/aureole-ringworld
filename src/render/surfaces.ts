@@ -1,5 +1,6 @@
 // Packed scans. Each architectural sample carries its tangent normal XY and
 // dye-neutral value in one fetch. Tailoring has one grain per colour channel.
+import {movingLight} from './light.ts';
 import * as T from 'three/webgpu';
 import { patternSheet } from './weavings.ts';
 import { positionGeometry, texture, vec2, vec3, sin, float, mix, int, attribute, select, dFdx, dFdy, normalViewGeometry, positionView, cross, dot, max, normalize } from 'three/tsl';
@@ -86,6 +87,6 @@ export function movingFinish(map:T.DataArrayTexture,side:T.Side){
   material.colorNode=colour;
   material.roughnessNode=select(metal,stain.mul(.18).add(.44),float(.79).sub(value.mul(.29)));
   material.metalnessNode=select(metal,.56,0);
-  material.emissiveNode=attribute('color','vec3').mul(colour).mul(.17);
+  material.emissiveNode=attribute('color','vec3').mul(colour).mul(movingLight());
   return material;
 }

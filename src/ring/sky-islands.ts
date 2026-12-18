@@ -5,7 +5,7 @@
 import { Stratum, type Section } from './strata.ts';
 import { fbm, ss } from './noise.ts';
 import { offset } from './country.ts';
-import { ringWindAt, type WindVec } from './wind.ts';
+import { airAt, ringWindAt, type WindVec } from './wind.ts';
 import type { Masonry } from './masonry.ts';
 
 export type IslandArchetype = 'oculus' | 'cascade' | 'fragment';
@@ -45,8 +45,8 @@ export interface IslandPool {
 }
 
 export interface IslandCascade {
-  localS: number;
-  localZ: number;
+  /** Run from the pool centre to the outer lip. */
+  run: number;
   localH: number;
   dirS: number;
   dirZ: number;
@@ -131,7 +131,7 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
     core: { localPos: [-22, -11.5, -15], radius: 3.9, chamberRadius: 10.5, portalDir: [-0.82, -0.57], intact: true, tint: 'cold' },
     impactTarget: { s: 13580, z: 140, surfaceKind: 'water', restingH: 255 },
     pool: { localS: -4, localZ: 0, radius: 38, localSurfaceH: 0.65, bedDepth: 3.3 },
-    cascade: { localS: -53.5, localZ: -33.5, localH: 0.45, dirS: -0.78, dirZ: -0.62, width: 17.5, drop: 260 },
+    cascade: { run: 74, localH: 0.45, dirS: -0.78, dirZ: -Math.sqrt(1-.78**2), width: 17.5, drop: 260.8 },
     updraft: { localS: -74, localZ: -56, radius: 44, minLocalH: -255, maxLocalH: 52, lift: 22 },
   },
   // West Approach Chain: bridges The Blue Stair (457 m) into I-01 (540 m)
@@ -187,9 +187,9 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
 // Both stair landings clear the 40 m wind column even at the inner rail.
 export const court = {
   island: PILOT_ISLANDS.find(q=>q.id==='I-01')!, name: 'Court of the Keys',
-  originX: -30, landing: 20, rise: 12.25, stairZ: 44.3, hallX: 120,
+  originX: -30, landing: 20, rise: 12.25, stairZ: 44.3, hallX: 120, walkZ: 78,
   // Distance from drawing origin, offset either side, radius, shaft height.
-  towers: [[78,29,5.3,45],[89,59,7.1,63],[118,59,5.1,40],[147,59,7,72],[164,22,8.3,99]],
+  towers: [[78,29,5.3,51],[89,59,7.1,78],[118,59,5.1,54],[147,59,7,91],[164,22,8.3,115]],
 } as const;
 
 export function courtSite(){
@@ -199,7 +199,7 @@ export function courtSite(){
 }
 
 export function courtClearing(x:number,z:number){
-  return (x>33 && Math.abs(z)<74) || (x>-91 && Math.abs(Math.abs(z)-court.stairZ)<10)
+  return (x>3 && Math.abs(z)<92) || (x>-91 && Math.abs(Math.abs(z)-court.stairZ)<10)
     || (x<0 && Math.abs(z)<36);
 }
 
@@ -217,7 +217,7 @@ function oculusUpperShape(spec: SkyIslandSpec): (x: number, z: number) => Sectio
     const oculusR = 26.5 + 2.2 * Math.sin(ang * 3 + 1.1) + 1.8 * n2;
     // A buried spur continues under the east towers. Keep the shaft cut
     // independent of the new footprint and retain the west glide saddle.
-    const spur = 1 - Math.hypot((x-83)/72,z/94);
+    const spur = 1 - Math.hypot((x-79)/77,z/128);
     // Erode the outer lip at two smaller scales. Keep the shaft, landing,
     // and the bed of the castle intact. Both contact and drawing use this cut.
     const fracture = fbm(x+s,z+oz,850,3,114);
@@ -239,7 +239,7 @@ function oculusUpperShape(spec: SkyIslandSpec): (x: number, z: number) => Sectio
     // Two graded paths join a quarried bench. Cut into the rock rather
     // than laying a second collidable surface on top of rough ground.
     const path = ss(19,6,Math.abs(Math.abs(z)-court.stairZ))*ss(-61,0,x);
-    const bench = ss(-12,12,x)*ss(87,70,Math.abs(z))*ss(0,8,edge);
+    const bench = ss(-12,7,x)*ss(106,90,Math.abs(z))*ss(0,8,edge);
     const grade = Math.max(bench,path*ss(62,42,x));
     const high = natural + grade*(court.landing-.13-natural);
 
@@ -325,8 +325,8 @@ function cascadeShape(spec: SkyIslandSpec): (x: number, z: number) => Section {
     // Carve wide stone weir spillway notch toward Crownbridge / Needlewater
     const along = (x - pool.localS) * cas.dirS + (z - pool.localZ) * cas.dirZ;
     const perp = Math.abs(-(x - pool.localS) * cas.dirZ + (z - pool.localZ) * cas.dirS);
-    const notch = ss(pool.radius - 12, pool.radius + 3, along) * ss(cas.width * 0.72, cas.width * 0.34, perp);
-    high = high * (1 - notch) + Math.min(high, cas.localH - 0.3) * notch;
+    const notch = ss(pool.radius - 17, pool.radius - 4, along) * ss(cas.width * 0.72, cas.width * 0.34, perp);
+    high = high * (1 - notch) + Math.min(high, cas.localH - 0.67) * notch;
 
     // Sculpted deep inverted mountain spire underneath Needlewater Cascade; carve enclosed vault behind falls
     const mass = ss(0, 36, edge);
@@ -459,16 +459,48 @@ export function buildSkyIslands(masonry?: Masonry): BuiltSkyIsland[] {
   return built;
 }
 
+// One centreline for the falling ribbons, the disturbance below and the
+// listener. Average several seconds of wind over the long drop: the foot
+// of the curtain must not follow every gust at the lip instantaneously.
+const needle=PILOT_ISLANDS.find(q=>q.cascade)!;
+export function cascadeAt(time:number,height=-Infinity){
+  const {anchorPose:p,pool,cascade:f}=needle;
+  const top=p.h+needle.dropOffset+f!.localH;
+  const u=Math.max(0,Math.min(1,(top-height)/f!.drop));
+  const t=(Math.sqrt(.0144+3.52*u)-.12)/1.76;
+  const reach=f!.run+17.5*t**.72;
+  const wind=(airAt(p.s,p.z,time)+airAt(p.s,p.z,time-2)+airAt(p.s,p.z,time-4))/3;
+  const ds=10+wind*16,dz=wind*7-2;
+  return {s:p.s+pool!.localS+f!.dirS*reach+ds*t*t,z:p.z+pool!.localZ+f!.dirZ*reach+dz*t*t,
+    h:top-u*f!.drop,ds,dz};
+}
+
+// The reservoir and outlet form one cross-section. Do not end the
+// swimming surface at a circular edge or start the fall inside the cliff.
+export function poolSection(spec:SkyIslandSpec,along:number){
+  const pool=spec.pool!,fall=spec.cascade!;
+  const radius=pool.radius+2.5;
+  const chord=Math.sqrt(Math.max(0,radius*radius-along*along));
+  const halfWidth=Math.max(chord,along>=0?fall.width*.5:0);
+  const h=pool.localSurfaceH+(fall.localH-pool.localSurfaceH)*ss(pool.radius-6,fall.run,along);
+  return {halfWidth,h};
+}
+
 /** Local water elevation for Cascade Island hanging pools (does not alter ground world.water). */
 export function skyPoolAt(s: number, z: number, h: number): number | undefined {
   for (const spec of PILOT_ISLANDS) {
     if (!spec.pool || spec.status === 'fallen') continue;
     const baseH = spec.anchorPose.h + spec.dropOffset;
     const surface = baseH + spec.pool.localSurfaceH;
-    if (h < surface - 24 || h > surface + 40) continue;
+    if (h < surface - spec.pool.bedDepth - 1.25 || h > surface + 40) continue;
     const ds = offset(s - (spec.anchorPose.s + spec.pool.localS));
     const dz = z - (spec.anchorPose.z + spec.pool.localZ);
-    if (ds * ds + dz * dz <= (spec.pool.radius + 2.5) ** 2) return surface;
+    const f=spec.cascade!;
+    if(Math.abs(ds)>f.run+f.width||Math.abs(dz)>f.run+f.width)continue;
+    const along=ds*f.dirS+dz*f.dirZ;
+    if(along< -spec.pool.radius-2.5||along>f.run+1e-6)continue;
+    const cut=poolSection(spec,along);
+    if(Math.abs(dz*f.dirS-ds*f.dirZ)<=cut.halfWidth)return baseH+cut.h;
   }
   return undefined;
 }
@@ -492,7 +524,7 @@ export function updraftColumnAt(s: number, z: number, h: number): UpdraftColumnH
     const baseH = spec.anchorPose.h + spec.dropOffset;
     const bottomH = baseH + u.minLocalH;
     const topH = baseH + u.maxLocalH;
-    if (h < bottomH - 2 || h > topH + 12) continue;
+    if (h < bottomH || h > topH + 1) continue;
     const centerS = spec.anchorPose.s + u.localS;
     const centerZ = spec.anchorPose.z + u.localZ;
     const ds = offset(s - centerS);
@@ -531,7 +563,8 @@ export function updraftAt(s: number, z: number, h: number): number {
 export function fullWindAt(s: number, z: number, h: number, t: number): WindVec {
   const base = ringWindAt(s, z, h, t);
   const localLift = updraftAt(s, z, h);
-  return { ws: base.ws, wz: base.wz, wh: Math.max(base.wh, localLift) + (localLift > 0 && base.wh > 0 ? base.wh * 0.25 : 0) };
+  // An absent column must not cancel the downdraft beside the glass.
+  return { ...base, wh: base.wh + localLift };
 }
 
 // Flight-map jumps must not leave a traveller below the selected island.
@@ -542,8 +575,8 @@ export function islandView(s:number,z:number){
   const x=offset(s-p.s),d=z-p.z;
   const royal=p===court.island.anchorPose;
   const aim=royal?court.originX+court.hallX:0;
-  const height=royal?157:96;
-  return {s,z,h:p.h+height,yaw:Math.atan2(-d,aim-x),pitch:-Math.atan2(height-(royal?58:0),Math.hypot(aim-x,d))};
+  const height=royal?189:96;
+  return {s,z,h:p.h+height,yaw:Math.atan2(-d,aim-x),pitch:-Math.atan2(height-(royal?73:0),Math.hypot(aim-x,d))};
 }
 
 /** Named major sky islands for the field atlas and field glass. */

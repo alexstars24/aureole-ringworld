@@ -10,6 +10,12 @@ The country is a ribbon of earth laid on the inner face of a turning ring, twent
 
 The bright side of the sky is always the same rim. Sunlight enters obliquely from beyond it. The glass is divided into immense bays. A dark load-bearing cap joins their upper edges; across the opening, a field called the Veil holds the air. Through both, the stars show. A moving arc of shadow cuts across the hills when the hull comes between them and the light. At dusk the white rock across the hollow can be the brightest thing in sight. The high morning looks down on the low evening.
 
+### Two evenings
+
+A shepherd’s child in the valley under the court can put a hand in the last patch of sunshine on the door and watch the light leave the sill. The copper on the high island is still bright. A ray that clears the lip of the ring on its way to the dome would strike earth on a parallel course to the valley. At the other end of the day the island gets the light first.
+
+The granaries below the court used to close when the last light left the dome. On the bank nearest the sunward glass the sacks could still be counted by eye. Across the channel the keepers bought their own oil to finish the same count. Their leases now include a small allowance called the second evening. It is paid in oil, even to a keeper whose door faces the sunward glass.
+
 People give directions **upwater** and **downwater**, **toward the glass** and **across the river**. A place is named with its river if there is any chance of confusion. A load of wool sent “downwater” from Highfold goes to the mill. The same instruction at Seven Wells sends it to the stone quays, on the other arc of the ring. Both boats eventually reach the same bay.
 
 A mill day, a grazing day and a civil day end at different hours. Millers reckon from one release of water to the next. A shepherd in the lee of the high ridge loses the sun before the opposite pasture does. Documents which concern both sides of the world are dated at the reservoir. A household can therefore pay for a delivery on the day before it was sent, by its own reckoning.
@@ -52,6 +58,10 @@ At **High Downs Oculus** a great shaft passes through the island. Air rises thro
 
 The refuge grew into the **Court of the Keys**, the only castle on the ring. Its builders cut a level shelf into the shoulder and used the stone they took out to raise the hall. Copper went up a sheet at a time. The west meadow was left open for landings. Two paths divide around the shaft. One led the water clerks to their gallery, the other the grain wardens to theirs. Both arrive at the same oak chair. The two keys on its back have different teeth.
 
+The great copper roof stands on an open drum. Closing the high arches against the rain once made the hall an oven. The new work leaves three heights of opening, with broad covered walks beyond the rooms where the paper is kept. When the wind turns, the clerks carry the loose pages under the opposite arcade. The oldest rolls have a dark thumb mark on both ends of the wrapper.
+
+Eight oil cages hang outside the upper course, one maintained at the expense of each village. From the far bank they run together into a warm band below the copper. In the last stretch of a wing crossing the lights separate and the nearer row shifts against the lamps of the two outer walks. A pilot can judge the closing distance before the grass of the landing meadow is visible. The lamp accounts are kept with the costs of the public road. The crown once tried to charge the oil to the royal household, and found that a village could then refuse to supply it.
+
 ### The House of the Eight
 
 The refuge was a good place to keep a record and a wretched place to bring a grievance. During a week of crosswinds the last grain barge missed its claim for a grounded crew. Its master had been waiting at the foot of the mountain since the first morning. The boatmen began to leave a copy at the bridge and have the toll clerk mark the day.
@@ -92,6 +102,8 @@ The broad plain has low natural banks, two flights of river terraces and an old 
 
 The wheel turns beside a lifting crossing. The mill and the grain stores stand on opposite banks. High barges once required the whole opening; the smaller boats can pass under a lowered leaf. Mill rent is reckoned in days of turning. The obligation of a baker to supply bread does not stop with the wheel. A kitchen's account of a poor release is consequently quite different from the leaseholder's.
 
+For a time the mill held the only release. On a short run of water the miller kept the road down for the flour carts until the loaded boats had lost the best of the current. The ferrymen won a second winding privilege by agreeing to replace the bank piles. Today each bank has a wheel by the journals and a second one where the road meets firm ground. The wheels trip a common catch; the buried balance weights do the heavy work. The last person on the timber has right of way over either keeper. A miller who disputes a delay has to bring the book from the opposite bank.
+
 Behind the former bend lies **Alder Water**. A line of dark trees there marks the ground wet enough to ruin a grain store. When the mill needs a new row of piles the cutters work from the water. The cut stumps throw up several slender stems, too small for piles but useful for binding a broken bank.
 
 The ditch on the landward side of the mill road gave up its earth to make the road. Cutting it deeper raised the road again but drowned the ends of several holdings. A strip that still touches the water owes the mill a day of bank work. A strip cut off by the new ditch owes none. At a bend in the levee the cut ends of three or four strips can be seen in a row.
@@ -128,7 +140,7 @@ The river splits around a stone spur below the dam. Crownbridge is the largest o
 
 Behind the dry bank the red cap rock breaks into isolated tables. Sand gathers beyond them in long ridges with a short slip face. A western wall can weather to bare red stone while sand lies against the sheltered door on the other side. The reservoir above the gorge is called Needlewater. The high end of Linden's street remains dry; its well and lower foundations lie under the water.
 
-High above the reservoir, **Needlewater Cascade** catches mist in a cold basin. The builders' old return line feeds the pool from below; condensation alone could never keep that much water going over the lip. The fall breaks into spray before it reaches the reservoir. Boat crews judge the wind above the dam by how far the spray trails from the rock. The only dry approach to the core lies behind the falling water.
+High above the reservoir, **Needlewater Cascade** catches mist in a cold basin. The builders' old return line feeds the pool from below; condensation alone could never keep that much water going over the lip. Water runs out of the pool through a shallow cut. The edges of the fall break into spray; the heavier centre strikes the lake in a patch of white water. The pale rings beyond that patch spread out even on still days. Boat crews judge the wind above the dam by how far the spray trails from the rock. The only dry approach to the core lies behind the falling water.
 
 Two hollows known together as **The Split** run side by side through the sandstone. A short crosscut joins them. Wool from the downs arrives dusty even when it has come through the shaded arm. It is weighed twice, once in the upper street on arrival and again after washing. The old yard table has a dark strip let into the stone. A measure of cloth can be checked against its cuts without taking it down into the wet court.
 

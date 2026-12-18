@@ -21,6 +21,13 @@ function page(n:number){
 export function nearKey(s:number,z:number){return -1000000-Math.floor(s/40)*64-Math.floor((z+1200)/40);}
 export class Builder {
   cloth:Sheet[]=[];
+  // Light maps on raised decks need their own floor, not the valley
+  // underneath. Fixtures register the actual wick, in the builder frame.
+  lights:{s:number;z:number;y:number;I:number}[]=[];
+  lamp(x:number,y:number,d:number,I:number){
+    const [s,z]=localToStrip(this.s0,this.z0,this.f,x,d);
+    this.lights.push({s,z,y,I});
+  }
   idx: number[] = [];
   private pages:ReturnType<typeof page>[]=[];
   private count=0;

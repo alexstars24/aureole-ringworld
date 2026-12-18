@@ -2,6 +2,7 @@
 // envelopes are generated locally. Schedule a bar ahead against the audio clock.
 import { bell as registry, dispatchNumber } from '../ring/dispatch.ts';
 import { vents, discharge } from '../ring/formations.ts';
+import { cascadeAt, fullWindAt } from '../ring/sky-islands.ts';
 import { airAt } from '../ring/wind.ts';
 import { valley, gap, offset } from '../ring/country.ts';
 import { workday,market } from '../ring/workday.ts';
@@ -239,10 +240,14 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    const flying=st.mode==='glide'||st.mode==='flight',swim=st.mode==='swim',v=valley(st.s);
    const distance=(s:number,z:number,h:number)=>Math.hypot(gap(st,{s,z}),st.h-h);
    const d=Math.hypot(Math.max(0,Math.abs(st.z-v.centre)-v.width),Math.max(0,st.h-v.level));
-   const falls=distance(16356,0,Math.max(150,Math.min(st.h,200)));
+   const skyFall=cascadeAt(clock,st.h);
+   const nearSky=distance(skyFall.s,skyFall.z,skyFall.h);
+   const lowFall=distance(16356,0,Math.max(150,Math.min(st.h,200)));
+   const falls=Math.min(lowFall,nearSky);
    const wheel=distance(4467,-19,20),spring=distance(14480,-76,260);
    const pan=Math.cos(yaw)*Math.sign(v.centre-st.z)*.75;
-   const fallsPan=orient(16368,0,yaw,st),env=acoustics(st,area,probe);
+   const fallsPan=nearSky<lowFall?orient(skyFall.s,skyFall.z,yaw,st):orient(16368,0,yaw,st);
+   const env=acoustics(st,area,probe);
    const {room:inRoom,vault,gallery,cave,surface,canopy}=env;
    footing=surface;
    const town=seats[area],shop=distance(town.s+market.counter,town.z+market.z,town.h+1),workPan=orient(town.s+market.counter,town.z+market.z,yaw,st);
@@ -337,7 +342,14 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
      tick(1290,.31*level,.85,.63,.055,wood);tick(2980,.12*level,.59,1.1,.21,wood);
    }
    previousHit=strike;previousPaddle=paddle;
-   wind((.068*air*shelter+.025*high+(flying?.115:0))*(.69+.31*day)*outside,.18*sin(now*.18),now);
+   // Hear gusts on the windward side. Hovering in free flight has no
+   // sail; speed over the ground alone cannot describe a lifting column.
+   const flow=fullWindAt(st.s,st.z,st.h,clock);
+   const crosswind=flow.ws*sin(yaw)-flow.wz*Math.cos(yaw);
+   const breezePan=.12*sin(clock*.18)+.49*Math.tanh(crosswind*.43);
+   const lift=Math.min(1,Math.abs(flow.wh)/18);
+   const flightAir=flying?Math.min(1,Math.hypot(st.speed,st.vh)/23):0;
+   wind((.068*air*shelter+.025*high+.095*flightAir+.064*lift)*(.69+.31*day)*outside,breezePan,now);
    const violence=1/(1+(falls/62)**2),sink=under?.29:1;
    let steam=0,plume=0;
    for(const v of vents){
@@ -347,11 +359,11 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
      if(force>steam){steam=force;plume=orient(v.s,v.z,yaw,st);}
    }
    const source=steam>violence?plume:fallsPan;
-   rush((flying?.039+Math.max(0,-st.vh)*.006:0)+(.18*violence+.31*steam)*outside,source,now);
+   rush((flying?.04*flightAir+.06*lift+Math.max(0,-st.vh)*.005:0)+(.18*violence+.31*steam)*outside,source,now);
    thunder((.17*violence+.21*steam)*outside*(.9+.1*sin(clock*1.61)),source*.47,now);
    const rising=(.12+.092*Math.cos(clock*2.41))/(1+(spring/12)**2);
    river((.061/(1+d/21)+.104*violence+rising)*outside,spring<38?orient(14480,-76,yaw,st):falls<90?fallsPan:pan,now);
-   cloth(flying?.058+.024*Math.sin(6*now):0,-.24,now);
+   cloth(st.mode==='glide'?(.029+.045*air)*(.45+.55*flightAir):0,breezePan*.7,now);
    tone.frequency.setTargetAtTime(under?540:inRoom?7960:cave?5790+chamber*5360:15900,now,.09);
    immersion.gain.setTargetAtTime(sink,now,.1);
    if((st.mode==='ground'||swim||st.mode==='climb')&&st.speed>.65&&now>lastStep){

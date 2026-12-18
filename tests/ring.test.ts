@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { CIRC, R, NX, NZ, SUN_TILT, stripToWorld, sunDir, skyFor } from '../src/ring/const';
+import { CIRC, R, NX, NZ, SUN_TILT, stripToWorld, sunDir, sunLit, availableSky, skyFor } from '../src/ring/const';
 import { regionAt, regionBlend, REGIONS } from '../src/ring/regions';
 
 describe('ring geometry', () => {
@@ -15,6 +15,32 @@ describe('ring geometry', () => {
     }
     const a = stripToWorld(0, 0, 0), b = stripToWorld(CIRC, 0, 0);
     expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeLessThan(1e-6);
+  });
+  it('keeps the two shores and the high court on their own side of the moving shadow',()=>{
+    for(const s of [0,4500,11040,CIRC]){
+      const sun=sunDir(skyFor(s,0));
+      expect(sunLit(stripToWorld(s,15,0),sun)).toBe(1);
+      expect(sunLit(stripToWorld(s+CIRC/2,15,0),sun)).toBe(0);
+      const slant=sunDir(skyFor(s,1.41));
+      expect(sunLit(stripToWorld(s,15,0),slant)).toBe(0);
+      expect(sunLit(stripToWorld(s,572,0),slant)).toBe(1);
+      expect(sunLit(stripToWorld(s,15,1020),slant)).toBe(1);
+    }
+  });
+  it('keeps the high court bright through the valley sunset, then adapts gradually', () => {
+    const s = 10789;
+    const sky = (angle: number, h = 582) => availableSky(s, h, 399, sunDir(skyFor(s, angle)));
+    expect(sky(1.65, 15)).toBeLessThan(.1);
+    expect(sky(1.65)).toBe(1);
+    expect(sky(Math.PI)).toBe(0);
+    let previous = sky(0);
+    for (let i = 1; i <= 300; i++) {
+      const value = sky(i / 100);
+      expect(previous - value).toBeGreaterThanOrEqual(-1e-8);
+      expect(previous - value).toBeLessThan(.06);
+      expect(sky(-i / 100)).toBeCloseTo(value, 7);
+      previous = value;
+    }
   });
   it('puts the light at its highest at local noon', () => {
     for (const s of [0, 5000, 17000]) {

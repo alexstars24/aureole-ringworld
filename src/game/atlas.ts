@@ -209,7 +209,7 @@ function streets(ctx:Pen,{X,Y,unit}:ReturnType<typeof mapView>,{villages,houses,
     if(inside(x,y,Math.max(q.a,q.b)/unit))ctx.rect(x-q.a/unit,y-q.b/unit,2*q.a/unit,2*q.b/unit);
   }
   const {s,z,width:w,leaf,approach}=crossing;
-  const gap=masonry.bridge?0:leaf;
+  const gap=leaf*(1-Math.cos(masonry.leafAngle));
   for(const side of [-1,1]){
     ctx.rect(X(s-w/2),Y(z+(side<0?-leaf-approach:gap)),w/unit,(leaf+approach-gap)/unit);
   }

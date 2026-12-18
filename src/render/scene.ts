@@ -1,3 +1,4 @@
+import { waterSky, waterView, waveField } from './water-light.ts';
 import { cliffLayers, duneGrain, glacierGrain, ringNoise, ringUV, soilSamples, swaths, meadowColour, windGrass } from './land-grain.ts';
 import { desertBed, groundCover } from './ground-cover.ts';
 import { vaultLight } from './vault-light.ts';
@@ -11,7 +12,7 @@ import { channelAt, inlet, brink, raceFloor, raceLevel, races } from '../ring/sp
 import { swell } from '../ring/wind.ts';
 import { blown, brush } from './wind.ts';
 import { wildflowers } from './wildflowers.ts';
-import { offset } from '../ring/country.ts';
+import { offset, valley } from '../ring/country.ts';
 import { openRock, blueIce, mineral, vault, keels, garden } from '../ring/formations.ts';
 import { sandSea } from '../ring/dunes.ts';
 import { rainShadow, savanna, waterMeadow } from '../ring/rain-shadow.ts';
@@ -20,23 +21,15 @@ import { rainShadow, savanna, waterMeadow } from '../ring/rain-shadow.ts';
 import * as THREE from 'three/webgpu';
 import {
   Fn, Loop, frontFacing, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
-  normalize, dot, length, abs, select, min, exp, transformNormalToView, wgslFn, wgsl, pass, screenUV, getViewPosition,
+  normalize, dot, length, abs, select, min, exp, transformNormalToView, wgslFn, wgsl, pass, screenUV, screenSize, getViewPosition,
   cameraPosition, positionView, positionWorldDirection, reflectVector, normalWorld as normalWorldGeo,
   mx_noise_float, smoothstep, fract, pow, int, instanceIndex, instancedArray, renderOutput, rtt, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray, mx_atan2, cross,
 } from 'three/tsl';
 import { ambient, lampLight, LAMPS } from './light.ts';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
-import { R, HW, CIRC, DX, NX, NZ, WALL_H, WALL_T, stripToWorld, sunDir } from '../ring/const.ts';
+import { R, HW, CIRC, DX, NX, NZ, WALL_H, WALL_T, stripToWorld, sunDir, sunLit } from '../ring/const.ts';
 
-/** CPU mirror of ringShadow: does world point P see the light along L? */
-function sunLit(P: number[], L: number[]) {
-  const a = L[0] * L[0] + L[1] * L[1], b = P[0] * L[0] + P[1] * L[1], c = P[0] * P[0] + P[1] * P[1] - R * R, disc = b * b - a * c;
-  if (a < 1e-9 || disc <= 0) return 1;
-  const t1 = (-b + Math.sqrt(disc)) / a; if (t1 <= -1) return 1;
-  const pw = Math.max(t1, 0) * 0.012 + 2, x = Math.abs(P[2] + t1 * L[2]) - (HW + WALL_T), u = Math.min(1, Math.max(0, (x + pw) / (2 * pw)));
-  return u * u * (3 - 2 * u);
-}
 import { regionAt } from '../ring/regions.ts';
 import { fbm, hash as ihash } from '../ring/noise.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
@@ -46,7 +39,7 @@ export { nearSpacing } from './terrain-cuts.ts';
 import { shoreField } from '../ring/shore.ts';
 import { createFalls, pressureLine } from './falls.ts';
 import { createSkyIslands } from './sky-islands.ts';
-import { courtSite, skyPoolAt } from '../ring/sky-islands.ts';
+import { cascadeAt, courtSite, skyPoolAt } from '../ring/sky-islands.ts';
 import { kingdom } from './kingdom.ts';
 import { millWorks } from './works.ts';
 import { Masonry } from '../ring/masonry.ts';
@@ -65,7 +58,7 @@ import { createBellcaps } from './flora.ts';
 import { createBoats } from './boats.ts';
 import { createFauna } from './fauna.ts';
 import { REGION_LEN } from '../ring/regions.ts';
-import { createSunShadows, softContacts, CAP_DEPTH, NEAR_CASTER, MID_CASTER, SUN_LAND, SUN_NEAR } from './shadows.ts';
+import { createSunShadows, sunShafts, softContacts, CAP_DEPTH, NEAR_CASTER, MID_CASTER, SUN_LAND, SUN_NEAR } from './shadows.ts';
 
 export interface RingScene {
   renderer: THREE.WebGPURenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
@@ -144,6 +137,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // ---- uniforms shared by every material ----
   const uSun = uniform(new THREE.Vector3(1, 0, 0));
   const uPhi = uniform(0), uTime = uniform(0), uPx = uniform(0.001), uSunE = uniform(5.0);
+  const uCascade=uniform(new THREE.Vector4()); // impact s,z and integrated wind drift
   const uCamPos=uniform(new THREE.Vector3());
   const uCamS = uniform(new THREE.Vector2());   // camera position on the strip (s, z)
 
@@ -389,10 +383,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     }
   }
   const fTex=tex(growth,NX,NZ,THREE.RGFormat,THREE.UnsignedByteType);
-  LAMPS.atP = vill.lampAtP; LAMPS.uSun = uSun;
+  LAMPS.atP = vill.lampAtP; LAMPS.uSun = uSun; LAMPS.sky = {shadowFn,uSunE};
   const frame = (s: any) => { const th = s.div(R); return { t: vec3(cos(th), sin(th), 0), up: vec3(sin(th).negate(), cos(th), 0) }; };
   const boards=shutters(scene,masonry.windows,surfaces.stone);
-  const works = millWorks(scene,masonry);
+  const works = millWorks(scene,masonry,surfaces.stone);
   // strip-frame vector (tangent, up, across) to world
   const fr2 = (fr: { t: any; up: any }, v: any) => fr.t.mul(v.x).add(fr.up.mul(v.y)).add(vec3(0, 0, v.z));
 
@@ -678,7 +672,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const graze=smoothstep(pixel.mul(1.17),pixel.mul(2.55),spacing);
     // Where whole tufts are drawn, don't paint a second canopy under them.
     const tips=smoothstep(.018,.065,pixel).mul(.46).add(.54);
-    const canopy=graze.mul(-.54).add(1).mul(straw.mul(-.24).add(1)).mul(tips);
+    // Straw loses contrast at the tips, not between whole stands. Keep
+    // the windrows when a pixel covers several tufts.
+    const heads=straw.mul(smoothstep(.81,.11,pixel).mul(.13).add(.11));
+    const canopy=graze.mul(-.54).add(1).mul(heads.oneMinus()).mul(tips);
     const cover=groundCover(gN,surface,{
       canopy,
       lee,slip,lag,snow:max(ice,snowBase),dry:dryW,
@@ -1093,7 +1090,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // adjacent sunlit floor. Keep the cast shadow and the actual gradient.
     const bounce=lee.mul(day).mul(uSunE).mul(dot(fr.up,uSun).max(0)).mul(upness.oneMinus().mul(.33).add(.022));
     const halo=lee.mul(day).mul(smoothstep(.36,.025,dot(nW,uSun))).mul(.121);
-    const fill=ambient(day,upness,uSunE).mul(shelter.oneMinus()).add(vec3(1,.496,.189).mul(bounce.add(halo)));
+    const fill=ambient(day,upness,uSunE,dot(fr.up,uSun)).mul(shelter.oneMinus()).add(vec3(1,.496,.189).mul(bounce.add(halo)));
     terrainMat.emissiveNode = shaded.mul(fill.add(lampLight(P, day))).add(villGlow).add(reedGlow);
   }
   // The height field behind the viewer is needed only in the sun passes.
@@ -1376,12 +1373,39 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     scene.add(reedMesh);
   }
 
+  // An impact sends a train of rings away from its original point.
+  const wakeAt=(pN:any,wDist:any,t:any)=>Fn(()=>{
+    const ripple=vec2(0).toVar();
+    If(wDist.lessThan(27).and(t.sub(traces.lastSplash).lessThan(2.4)),()=>{
+      Loop(traces.rings.length,({i})=>{
+        const wave=(rings as any).element(i),age=t.sub(wave.w),delta=pN.sub(wave.xy);
+        const local=vec2(delta.x.sub(delta.x.div(CIRC).round().mul(CIRC)),delta.y);
+        const d=length(local),lag=age.mul(2.35).sub(d);
+        If(age.lessThan(2.4).and(lag.greaterThan(-.14)).and(lag.lessThan(1.12)),()=>{
+          const amp=cos(lag.mul(14)).mul(smoothstep(-.14,.08,lag)).mul(smoothstep(.06,1.12,lag).oneMinus())
+            .mul(smoothstep(.03,2.4,age).oneMinus()).mul(wave.z).mul(.116);
+          ripple.addAssign(local.mul(amp).div(max(d,.15)));
+        });
+      });
+    });
+    return ripple;
+  })();
   // ---- water: same tiles, displaced to the water surface ----
   const waterEye=tileBatch(races.length);
   const channelBounds=new THREE.Sphere(new THREE.Vector3(...stripToWorld((inlet+brink)/2,200,0)),61);
   const cover=terrainCuts(world);
   const eyeFrustum = new THREE.Frustum(), clipMatrix = new THREE.Matrix4();
-  const waterMat = new THREE.MeshStandardNodeMaterial();
+  // A flat reach can carry water. Sample the course once per longitude,
+  // not a full flow texture per terrain cell. Both arms drain to the sea.
+  const bedData=new Float32Array(NX*4);
+  for(let i=0;i<NX;i++){
+    const s=(i+.5)*DX,{centre,width}=valley(s);
+    const slope=(valley(s+12).centre-valley(s-12).centre)/24;
+    const speed=(s<13500?-1:1)*Math.min(.93,41/width)/Math.hypot(1,slope);
+    bedData.set([centre,width,speed,speed*slope],4*i);
+  }
+  const bedTex=tex(bedData,NX,1,THREE.RGBAFormat,THREE.FloatType);
+  const waterMat = new THREE.MeshPhysicalNodeMaterial({ior:1.333});
   {
     const wV=fold(wTex);
     // Long swells displace actual vertices, only in sufficiently deep
@@ -1412,10 +1436,15 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const east=at(eW,0),west=at(-eW,0),north=at(0,eW),south=at(0,-eW);
     const gW=vec2(east.g.sub(west.g),north.g.sub(south.g)).div(2*eW);
     const allWet=smoothstep(.4,-4,max(max(east.r,west.r),max(north.r,south.r)));
-    const flowSpeed=mix(length(gW).mul(25).min(1.6).mul(allWet),1.24,course);
-    const flowDir=mix(gW.negate().div(length(gW).max(1e-5)),vec2(1,0),course);
-    const ph0 = fract(t.mul(0.18)), ph1 = fract(t.mul(0.18).add(0.5)), wph = abs(ph0.mul(2).sub(1));
-    const fo0 = flowDir.mul(flowSpeed).mul(ph0).mul(5.5), fo1 = flowDir.mul(flowSpeed).mul(ph1).mul(5.5);
+    const bed=texture(bedTex,vec2(s.div(CIRC),.5)).level(float(0));
+    const channel=smoothstep(176,71,bed.y).mul(smoothstep(1.07,.55,abs(z.sub(bed.x)).div(bed.y)));
+    const downhill=gW.mul(float(-25).max(float(-1.6).div(length(gW).max(.001))));
+    const river=bed.zw.mul(channel).add(downhill.mul(channel.mul(-.44).add(1)));
+    const flow=mix(river.mul(allWet),vec2(1.24,0),course);
+    const flowSpeed=length(flow);
+    // Give a scrolling patch zero weight on the frame when it rewinds.
+    const ph0 = fract(t.mul(0.18)), ph1 = fract(t.mul(0.18).add(0.5)), wph = abs(ph0.mul(2).sub(1)).oneMinus();
+    const fo0=flow.mul(ph0).div(.18),fo1=flow.mul(ph1).div(.18);
     const drift=smoothstep(.16,.01,flowSpeed);
     // Only the transition from a still lake to running water needs
     // both fields. Elsewhere skip the unused gradients entirely.
@@ -1431,40 +1460,17 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const swellX=ringNoise(pN,.09,vec2(-.084,-.032).mul(t));
     const swellZ=ringNoise(pN,.09,vec2(13,7).add(vec2(-.067,-.022).mul(t)));
     const finer=vec2(rippled(vec2(0),vec2(-.34,-.131)),rippled(vec2(4,9),vec2(-.298,-.093)));
-    const wn=vec2(swellX,swellZ).mul(.1).add(finer.mul(flowSpeed.mul(.5).add(1).mul(.05)));
-    // Wind combs the short waves. Broken trains rather than two crossing
-    // sine waves, which made a fine square lattice in the reflection.
+    const swellNoise=vec2(swellX,swellZ);
+    const wn=swellNoise.mul(.081).add(finer.mul(flowSpeed.mul(.49).add(1).mul(.059)));
     const wDist=length(positionWorld.sub(cameraPosition));
-    const fetchQ=vec2(s.add(z.mul(.36)),z.mul(.43)).add(wn.mul(1.3));
-    const crossQ=vec2(s.sub(z.mul(1.24)),z.mul(.88)).add(wn.mul(.7));
-    const crests=ringNoise(fetchQ,2.1,vec2(-.96,-.12).mul(t));
-    const broken=ringNoise(crossQ,1.38,vec2(-.42,.31).mul(t));
-    const chop=Fn(()=>{
-      const wave=vec2(0).toVar();
-      If(wDist.lessThan(94),()=>{
-        wave.assign(vec2(crests.add(broken.mul(.31)),crests.mul(.36).sub(broken.mul(.83)))
-          .mul(smoothstep(94,12,wDist)).mul(.041));
-      });
-      return wave;
-    })();
-    // An impact sends a train of rings away from its original point.
-    const wake=Fn(()=>{
-      const ripple=vec2(0).toVar();
-      If(wDist.lessThan(27).and(t.sub(traces.lastSplash).lessThan(2.4)),()=>{
-        Loop(traces.rings.length,({i})=>{
-          const wave=(rings as any).element(i),age=t.sub(wave.w),delta=pN.sub(wave.xy);
-          const local=vec2(delta.x.sub(delta.x.div(CIRC).round().mul(CIRC)),delta.y);
-          const d=length(local),lag=age.mul(2.35).sub(d);
-          If(age.lessThan(2.4).and(lag.greaterThan(-.14)).and(lag.lessThan(1.12)),()=>{
-            const amp=cos(lag.mul(14)).mul(smoothstep(-.14,.08,lag)).mul(smoothstep(.06,1.12,lag).oneMinus())
-              .mul(smoothstep(.03,2.4,age).oneMinus()).mul(wave.z).mul(.116);
-            ripple.addAssign(local.mul(amp).div(max(d,.15)));
-          });
-        });
-      });
-      return ripple;
-    })();
-    const ripples=wn.add(chop).mul(ruffle.mul(.79).add(.63)).add(wake);
+    const waves=waveField(pN,t,ruffle,swellNoise.add(finer.mul(.56)));
+    const wake=wakeAt(pN,wDist,t);
+    // The hanging fall strikes this lake, not the ground beneath it.
+    const impact=pN.sub(uCascade.xy),impactRange=length(impact);
+    const surge=smoothstep(42,7,impactRange);
+    const outward=impact.div(impactRange.max(.8)).mul(sin(impactRange.mul(2.1).sub(t.mul(6.2)).add(finer.x.mul(2))))
+      .mul(surge.mul(.079));
+    const ripples=outward.add(wn.mul(ruffle.mul(.72).add(.66)).add(waves.slope).add(wake));
     const nS = normalize(vec3(ripples.x, 1, ripples.y).mul(vec3(smoothstep(900.0, 60.0, wDist).mul(0.8).add(0.2), 1, smoothstep(900.0, 60.0, wDist).mul(0.8).add(0.2))));
     const fr = frame(s);
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
@@ -1483,16 +1489,22 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const seaW = smoothstep(2.0, 0.5, vW.y);
     const lap = sin(t.mul(0.9).add(s.mul(Math.round(.045*R)/R)).add(z.mul(0.03))).mul(0.09).mul(seaW);
     // on fast water, thin streaks of foam drawn out along the current and carried with it
-    const perp = vec2(flowDir.y.negate(), flowDir.x);
-    const streak = (fo: any, o: number) => mx_noise_float(vec2(dot(pN.sub(fo), flowDir).mul(0.35), dot(pN, perp).mul(2.2)).add(o));
+    // Use distance across the bed rather than rotating the whole noise
+    // field about longitude zero. Thin filaments follow a turning reach.
+    const streak = (fo:any,o:number) => {
+      const across=z.sub(mix(fo.y,bed.x,channel)).add(swellZ.mul(.39));
+      const centre=vec2(s.sub(fo.x),across.mul(3.4));
+      return ringNoise(centre,1.28,vec2(o)).mul(.78)
+        .add(ringNoise(centre,2.76,vec2(o+13)).mul(.22));
+    };
     const streaks=Fn(()=>{
       const stream=float(0).toVar();
-      If(flowSpeed.greaterThan(.91).and(wDist.lessThan(150)),()=>{
-        stream.assign(smoothstep(.35,.7,mix(streak(fo1,0),streak(fo0,31),wph)));
+      If(flowSpeed.greaterThan(.39).and(wDist.lessThan(150)),()=>{
+        stream.assign(smoothstep(.298,.56,mix(streak(fo1,0),streak(fo0,31),wph)));
       });
       return stream;
     })();
-    const foamN=ringNoise(pN,.8,vec2(.13,-.09).mul(t)).mul(.5).add(ringNoise(pN,2.7,vec2(-.3,0).mul(t)).mul(.3));
+    const foamN=ringNoise(pN,.8,vec2(-.48,-.15).mul(t)).mul(.5).add(finer.y.mul(.33));
     // Foam fans out below each gate; the two races at the gorge curl
     // around the rock under the bridge. Reuse the wave and foam fields.
     const raceFoamPhase = abs(z.add(2).add(wn.x.mul(12)).mul(.193).sin());
@@ -1506,9 +1518,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const surf=seaW.mul(smoothstep(.32,0,depth.add(lap)))
       .mul(smoothstep(-.19,.27,foamN)).mul(ruffle.mul(.49).add(.41));
     const found=smoothstep(.012,.13,depth);
-    const raceFoam=streaks.mul(smoothstep(.91,1.5,flowSpeed)).mul(.46)
+    const raceFoam=streaks.mul(smoothstep(.39,1.55,flowSpeed)).mul(.234)
       .mul(smoothstep(.21,.83,depth)).mul(smoothstep(150,30,wDist));
-    const foam=surf.mul(smoothstep(250,40,wDist)).add(raceFoam).add(max(plume,eddy)).mul(found).clamp(0,1);
+    const boil=smoothstep(19,5,impactRange.add(foamN.mul(12))).mul(smoothstep(-.42,.27,foamN.add(swellX.mul(.46))));
+    const foam=surf.mul(smoothstep(250,40,wDist)).add(raceFoam).add(max(boil,max(plume,eddy))).mul(found).clamp(0,1);
     // water running down a steep chute (a slot canyon's bed, a cascade) is white: ropes pouring
     // down, the height being the coordinate along the fall
     // A waterline close to the eye spans sub-millimetre pixel footprints.
@@ -1527,24 +1540,21 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       return whiten;
     })();
     waterMat.colorNode = mix(body, vec3(0.75, 0.78, 0.78), max(foam, chute).clamp(0, 1));
-    waterMat.roughnessNode = mix(float(0.13), float(0.3), smoothstep(80.0, 1500.0, length(positionWorld.sub(cameraPosition)))); waterMat.metalnessNode = float(0);   // a softer sun glint
-    // reflection of the sky (and the arch, through its air) with Fresnel
-    const vdir = normalize(positionWorld.sub(cameraPosition));
-    const face = dot(nW, vdir.negate()), cosv = abs(face).clamp(0.02, 1);
-    const fres = float(0.02).add(pow(float(1).sub(cosv), 5).mul(0.98));
-    const day = shadowFn({ P: bend(s, vW.y.add(1), z), L: uSun });
-    const skyRefl = skyCheapFn({ dir: reflectVector, sun: uSun, sunE: uSunE }).add(vec3(0.22, 0.32, 0.42).mul(uSunE).mul(day.mul(0.022).add(0.003)));   // (the lit arch and its air; space itself is dark)
+    waterMat.roughnessNode = waves.blur.mul(.13).add(.193).add(foam.mul(.32));
+    waterMat.metalnessNode = float(0);
+    const {cosv,fres,ray}=waterView(nW,positionWorld.sub(cameraPosition));
+    const day=shadowFn({P:positionWorld,L:uSun}).mul(smoothstep(-.065,.12,dot(fr.up,uSun)));
+    const skyRefl=waterSky(ray,fr.up,uSun,uSunE,day);
     // At a low eye height the river alternately reflects the dark bank,
     // bright air and (in the plunge pool) the curtain above the water.
     // Project just that plane, without a second render of the entire ring.
-    const ray=vdir.sub(nW.mul(dot(nW,vdir).mul(2)));
     const slope=dot(ray,fr.up), ds=dot(ray,fr.t);
     const throwS=s.sub(16374).div(ds.negate().max(.02));
     const hitZ=z.add(ray.z.mul(throwS)), hitH=slope.mul(throwS);
     const veil=smoothstep(0,8,throwS).mul(smoothstep(194,132,throwS)).mul(smoothstep(-.24,-.47,ds))
       .mul(smoothstep(57,45,abs(hitZ))).mul(smoothstep(-1,3,hitH)).mul(smoothstep(56,43,hitH))
       .mul(abs(sin(hitZ.mul(.196))).mul(.36).add(.17));
-    const skyGap=smoothstep(.035,.27,slope.add(foamN.mul(.17)));
+    const skyGap=smoothstep(-.14,.19,slope);
     // Project the reflected ray onto the actual shore profile rather than
     // assuming open sky. Curvature matters at the longer two samples.
     const blocked=(d:number)=>{
@@ -1560,9 +1570,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       });
       return occlusion;
     })();
-    const skyOpening=mix(vec3(skyGap.mul(1.65).add(.4)),vec3(.21,.39,.32),shore.mul(.84));
-    const bank=skyRefl.mul(skyOpening).add(vec3(.56,.68,.75).mul(veil).mul(day.mul(.74).add(.26)));
-    waterMat.emissiveNode = bank.mul(fres).add(vec3(.59,.69,.73).mul(foam).mul(day.mul(.72).add(.23))).add(body.mul(vec3(0.3, 0.45, 0.7)).mul(uSunE).mul(day.mul(0.08).add(0.01)));
+    const skyOpening=mix(vec3(skyGap.mul(.76).add(.24)),vec3(.18,.31,.26),shore.mul(.9));
+    const bank=skyRefl.mul(skyOpening).add(vec3(.56,.68,.75).mul(veil).mul(day.mul(.87).add(.13)));
+    waterMat.emissiveNode = bank.mul(fres).mul(select(frontFacing,1,.045)).add(vec3(.59,.69,.73).mul(foam).mul(day.mul(.72).add(.078))).add(body.mul(vec3(0.3, 0.45, 0.7)).mul(uSunE).mul(day.mul(0.08).add(0.01)));
     // shallow water is clear over its bed (the terrain darkens the bed with depth) and closes
     // up as it deepens; the reflection stays at grazing angles, the foam is opaque
     waterMat.transparent = true;
@@ -1585,7 +1595,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     waterMat.maskNode = depth.greaterThan(.001).and(level.greaterThan(0));
   }
   const water = new THREE.Mesh(waterEye.geometry,waterMat);
-  createFalls(scene, world, { bend, frame, uTime });
+  createFalls(scene, world, { bend, frame, uTime, shadowFn, uSun, uSunE });
   const jets=pressureLine(scene,{bend,frame,uTime});
   water.frustumCulled = false; water.receiveShadow = true;
   scene.add(water);
@@ -1713,7 +1723,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   };
   const trees = createTrees(scene, world, forest, villages, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && wildGround(ts,tz) && !nearBellcap(ts, tz), { prints:surfaces.crowns, bark:surfaces.stone, bend, frame, shadowFn, uSun, uSunE, uTime, uCamS, layers: { near: NEAR_CASTER, far: MID_CASTER } },masonry.strata,packData);
   const rocks = createRocks(scene, world, shore, { color: gC, normal:gN,means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && wildGround(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, layer: MID_CASTER },masonry);
-  const skyIslands = createSkyIslands(scene, masonry, { bend, frame, shadowFn, uSun, uSunE, uTime, ground: gC, means: gMean });
+  const skyIslands = createSkyIslands(scene, masonry, { wakeAt, uCascade, bend, frame, shadowFn, uSun, uSunE, uTime, ground: gC, means: gMean });
   void skyIslands;
 
   const wood=woodland(scene,groundAt,(s,z)=>sampleField(world.water,s,z),fSampler,
@@ -1726,8 +1736,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   let lastT = -1;
 
 
-  // ---- sun; shadows in two layers (whole ring + near the camera), see shadows.ts ----
-  const sun = new THREE.DirectionalLight(0xfff1dd, 1);
+  // Sun colour varies by receiver: different shores see different hours.
+  const sun = new THREE.DirectionalLight(0xfff6ec, 1);
   scene.add(sun); scene.add(sun.target);
   const sunShadows = createSunShadows(scene, sun, camera,uSun);
   const vL = new THREE.Vector3(), vFwd = new THREE.Vector3();
@@ -1751,25 +1761,29 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const rd = normalize(uCamWorld.mul(vec4(vdir, 0)).xyz);
     const tmax = select(d.lessThanEqual(0.0), float(1e7), length(vpos));
     const a = atmoFn({ ro: uCamPos, rd, tmax, sun: uSun, sunE: uSunE });
-    // Creases: opposing taps cancel out the slope of a flat surface but
-    // retain contact shadows on the sheltered side of boots, ledges and trim.
-    const radius = min(.008, float(.095).div(max(1,tmax)));
-    const crease=(x:number,y:number)=>{
-      const offset=vec2(x,y).mul(radius);
-      const ray=(uv:any)=>getViewPosition(uv,dep.sample(uv).r,uInvProj).sub(vpos);
-      const a=ray(screenUV.add(offset)),b=ray(screenUV.sub(offset));
-      const da=length(a).max(.002),db=length(b).max(.002);
-      const angle=a.z.div(da).add(b.z.div(db));
-      // On a sloping face the two sides of a pixel see different
-      // lengths along the same plane. Fade the pair, not one end.
-      return max(0,angle.sub(.12)).mul(smoothstep(1.45,.13,max(da,db)));
-    };
-    const occlusion=crease(.66,0).add(crease(0,1));
-    // Once a tap is sub-pixel, it can no longer measure a physical
-    // crease. Never turn a distant slope into a field of dark pixels.
+    // Compare facing slopes at two physical scales. Use paired whole
+    // pixels on both sides: a flat raking slope should cancel rather
+    // than turning into a checkerboard. Reject depth breaks at silhouettes.
     const footprint=tmax.mul(uPx);
     const contact=float(1).toVar();
-    If(footprint.lessThan(.16),()=>{contact.subAssign(min(.37,occlusion.mul(.205)).mul(smoothstep(.16,.064,footprint)));});
+    const crease=(x:number,y:number,radius:number)=>{
+      // Fixed pixel offsets keep the stencil from snapping as a surface
+      // approaches. Metric bounds below fade it out when unresolved.
+      const delta=vec2(x,y).mul(radius>.2?6:3).div(screenSize);
+      const ray=(uv:any)=>getViewPosition(uv,dep.sample(uv).r,uInvProj).sub(vpos);
+      const a=ray(screenUV.add(delta)),b=ray(screenUV.sub(delta));
+      const da=length(a).max(.0001),db=length(b).max(.0001);
+      const angle=a.z.div(da).add(b.z.div(db));
+      return max(0,angle.sub(.09)).mul(smoothstep(radius*5,radius,max(da,db)));
+    };
+    If(footprint.lessThan(.3),()=>{
+      const wide=crease(1,1,.53).add(crease(-1,1,.53));
+      contact.subAssign(wide.mul(.125).mul(smoothstep(.30,.075,footprint)).min(.27));
+      If(footprint.lessThan(.105),()=>{
+        const fine=crease(1,0,.10).add(crease(0,1,.10));
+        contact.subAssign(fine.mul(.155).mul(smoothstep(.105,.03,footprint)).min(.29));
+      });
+    });
     // The eye in a dark valley is also looking into the far shore's
     // noon. Compress only that bright solid arch, not stars, the solar disc
     // or lamps beside the eye. Retain colour in the pale sand and snow.
@@ -1779,7 +1793,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const farSide=smoothstep(2450,6240,tmax).mul(step(.0000001,d));
     const radiance=dot(surface,vec3(.21,.72,.07));
     const gain=float(1).div(float(1).add(farSide.mul(darkEye).mul(radiance.mul(1.52).min(1.28))));
-    const above = surface.mul(gain).add(a.xyz);
+    const shaft=sunShafts(sunShadows.layers.near.s,uCamPos,rd,tmax,uSun,
+      shadowFn({P:uCamPos,L:uSun}).mul(uUnder.oneMinus()));
+    const above = surface.mul(gain).add(a.xyz).add(shaft);
     const result = above.toVar();
     If(uUnder.greaterThan(0), () => {
       // under water: light is absorbed (red first) and scattered into a blue-green haze; it dims with depth
@@ -1845,11 +1861,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     surfaces, chime:vill.chime, looms:vill.looms,wells:vill.wells, lamps:vill.lampsByRoom, residents, canopyAt:fSampler, bellcaps: bellcaps.list, tapCap:bellcaps.tap, bankAt:(s,z)=>sampleField(shore.dist,s,z), boats, fauna, uSunE, villages, places: world.places, masonry,
     groundAt,traces,mounts:packStock(scene,surfaces.cloth,uSunE,shadowFn,uSun),wood,windows:boards.windows,boulders:rocks.blocks,trunks:trees.trunks,
     update(phi, time) {
+      const spray=cascadeAt(time);
+      uCascade.value.set(spray.s,spray.z,spray.ds,spray.dz);
       const L = sunDir(phi);
       uSun.value.set(L[0], L[1], L[2]); uPhi.value = phi; uTime.value = time;jets(time);
       uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, renderer.domElement.height);
       sun.position.set(L[0] * 2 * R, L[1] * 2 * R, L[2] * 2 * R); sun.target.position.set(0, 0, 0);
-      sun.intensity = 1.0 * uSunE.value / 5 * 3.2;
+      sun.intensity = .84 * uSunE.value;
       rs.tiles = selectTiles();
       camera.getWorldDirection(vFwd);
       sunShadows.update(vL.set(L[0], L[1], L[2]), camW, vFwd, camera.fov);
@@ -1871,7 +1889,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       };
       const localNight=villages.map(({site})=>nightAt(site));
       boards.update(sCam,camW.z,dt,localNight);
-      residents.update(dt,sCam,night,camW.z,masonry.bridge,time,localNight,nightAt(court));
+      residents.update(dt,sCam,night,camW.z,masonry.admitting,time,localNight,nightAt(court));
       for(const worker of residents.people){
         if(worker.draw){
           const well=vill.wells[worker.v.index];
@@ -1910,8 +1928,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         const wl = skyPoolAt(sc2,camW.z,hc)??channelAt(sc2,camW.z,hc)??sampleField(world.water,sc2,camW.z), gl = sampleField(world.height, sc2, camW.z);
         const under = wl > gl + 0.05 && hc < wl;
         uUnder.value = under ? THREE.MathUtils.smoothstep(wl - hc, 0, 0.14) : 0; uUnderDepth.value = under ? wl - hc : 0;
-        const P = [camW.x, camW.y, camW.z], Ls = sunDir(phi);
-        uUnderLight.value = 0.15 + 0.85 * sunLit(P, Ls);
+        const P = [camW.x, camW.y, camW.z];
+        uUnderLight.value = 0.15 + 0.85 * sunLit(P, L);
       }
     },
     /** debug: show a shadow map's depth on screen (name: far | mid | near), or restore with null */
