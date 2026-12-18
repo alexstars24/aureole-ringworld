@@ -3,7 +3,7 @@ import * as T from 'three/webgpu';
 import {bellBands,bellCuts} from '../src/render/bellcap';
 import {R} from '../src/ring/const';
 import {visibleInstances} from '../src/render/visible';
-import {NEAR_CASTER,MID_CASTER} from '../src/render/shadows';
+import {createSunShadows,NEAR_CASTER,MID_CASTER} from '../src/render/shadows';
 
 it('refreshes slot zero on repopulation even if the previous frame saw nothing',()=>{
   const scene=new T.Scene(),source=new T.InstancedBufferGeometry(),mat=new T.MeshBasicMaterial();
@@ -79,4 +79,24 @@ it('refines the eye in the glass without refining either sunlight column',()=>{
   expect(counts(1)).toEqual([1,1,0,1,1]);
   const middle=scene.children.at(-1) as T.Mesh<T.InstancedBufferGeometry>;
   expect(middle.geometry.getAttribute('bi').getY(0)).toBe(300);
+});
+
+it('holds distant shadow cameras with their depth until the sun or the view actually changes',()=>{
+  const shadows=createSunShadows(new T.Scene(),new T.DirectionalLight(),new T.PerspectiveCamera(),null);
+  const {far,mid,near}=shadows.layers;
+  const eye=new T.Vector3(0,-R,0),front=new T.Vector3(1,0,0);
+  const aim=(angle:number,fov=62)=>{
+    for(const l of [near,mid,far])l.s.needsUpdate=false;
+    shadows.update(new T.Vector3(Math.sin(angle),Math.cos(angle),.7).normalize(),eye,front,fov);
+    return [near,mid,far].map(l=>l.s.needsUpdate);
+  };
+  expect(aim(0)).toEqual([true,true,true]);
+  const where=far.l.position.clone();
+  for(let i=0;i<64;i++)expect(aim(.00004)).toEqual([true,false,false]);
+  expect(far.l.position.equals(where)).toBe(true);
+  expect(aim(.0005)).toEqual([true,true,false]);
+  expect(aim(.002)).toEqual([true,true,true]);
+  expect(aim(.002,23)).toEqual([true,true,true]);
+  eye.z+=250;
+  expect(aim(.002,23)).toEqual([true,true,true]);
 });

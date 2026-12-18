@@ -12,6 +12,7 @@ export interface World {
   /** ground height under (s, z), including the fine relief; with the body's height h, also what it
    *  stands on above the ground (a bridge deck) when it is at or above it */
   ground(s: number, z: number, h?: number): number;
+  current?(s:number,z:number,h:number,depth:number):{s:number;z:number};
   platform?(s:number,z:number,h:number):number;
   soffit?(s:number,z:number,h:number):number;
   /** optional local 3D wind field (m/s): ws along ring, wz across, wh vertical */
@@ -404,7 +405,8 @@ export function createPlayer(w: World, s0: number, z0: number) {
         const v = (fast ? P.swimFast : P.swim) * mag;
         const braking=mag<.05||st.vs*ws+st.vz*wz<0;
         const k = 1-Math.exp(-dt*(braking?7.9:4.81));
-        st.vs += (ws * v - st.vs) * k; st.vz += (wz * v - st.vz) * k;
+        const flow=w.current?.(st.s,st.z,st.h,st.submerged);
+        st.vs += (ws*v+(flow?.s??0)-st.vs)*k; st.vz += (wz*v+(flow?.z??0)-st.vz)*k;
         if (mag > 0.1) turnToward(Math.atan2(wz, ws), 5.8, dt);
         st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt;
         const g = w.ground(st.s, st.z, st.h), surf = w.water(st.s, st.z);
@@ -487,7 +489,9 @@ export function createPlayer(w: World, s0: number, z0: number) {
         if(st.mode==='climb'||st.mode==='ground')st.h=w.ground(st.s,st.z,st.h);
       }
     }
-    st.speed = Math.hypot(st.vs, st.vz);
+    // Strokes and splashes measure effort relative to the water.
+    const carry=st.mode==='swim'&&w.current?.(st.s,st.z,st.h,st.submerged);
+    st.speed = carry?Math.hypot(st.vs-carry.s,st.vz-carry.z):Math.hypot(st.vs,st.vz);
   }
 
   return { st, update, resetMotion };

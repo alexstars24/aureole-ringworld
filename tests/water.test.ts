@@ -1,0 +1,57 @@
+import {expect,it} from 'vitest';
+import {CIRC} from '../src/ring/const.ts';
+import {valley} from '../src/ring/country.ts';
+import {currentAt,swells,waveAt} from '../src/ring/water.ts';
+import {crosswind} from '../src/ring/wind.ts';
+import {launches,rocking,row} from '../src/ring/boatways.ts';
+import {createPlayer,idleInput,P} from '../src/game/player.ts';
+
+it('carries an idle swimmer and a released boat along the same level mill reach',()=>{
+  const boat=Object.assign(launches()[0],{s:4500,z:0});
+  const swimmer=createPlayer({circ:CIRC,halfWidth:1200,water:()=>16,ground:()=>5,
+    current:(s,z)=>currentAt(s,z,time)},4500,0);
+  Object.assign(swimmer.st,{mode:'swim',h:16-P.swimDepth});
+  let time=0;
+  for(let i=0;i<600;i++){
+    row(boat,1/60,{moveX:0,moveY:0},()=>true,currentAt(boat.s,boat.z,time));
+    swimmer.update(1/60,idleInput);time+=1/60;
+  }
+  expect(boat.s).toBeLessThan(4496.5);
+  expect(boat.s).toBeGreaterThan(4495);
+  expect(boat.speed).toBe(0);
+  expect(Math.abs(swimmer.st.s-boat.s)).toBeLessThan(.09);
+  expect(swimmer.st.speed).toBeLessThan(.02);
+  expect(swimmer.st.h).toBeCloseTo(16-P.swimDepth);
+});
+
+it('slows by the bank, runs out of both ends of the reservoir and crosses the join',()=>{
+  for(const s of [4500,16340]){
+    const {centre,width}=valley(s);
+    const mid=currentAt(s,centre,3,12),edge=currentAt(s,centre+width,3,12);
+    expect(Math.sign(mid.s)).toBe(s===4500?-1:1);
+    expect(Math.abs(mid.s)).toBeGreaterThan(Math.abs(edge.s)+.15);
+  }
+  for(const t of [0,13,105]){
+    expect(currentAt(0,16,t).z).toBeCloseTo(currentAt(CIRC,16,t).z,8);
+    expect(crosswind(0,16,t)).toBeCloseTo(crosswind(CIRC,16,t),8);
+    expect(waveAt(0,16,t).h).toBeCloseTo(waveAt(CIRC,16,t).h,8);
+  }
+});
+
+it('moves a moored hull with centimetre waves, not with a separate rocking clock',()=>{
+  expect(swells.reduce((s,w)=>s+w.amplitude,0)).toBeLessThan(.03);
+  const heights=[];
+  for(let i=0;i<180;i++){
+    const t=i/15,w=waveAt(4500,0,t),boat=rocking(4500,0,0,t,0,0);
+    expect(boat.heave).toBeCloseTo(.91*w.h,8);
+    expect(boat.pitch).toBeCloseTo(-.82*w.ds,8);
+    heights.push(w.h);
+  }
+  expect(Math.max(...heights)-Math.min(...heights)).toBeGreaterThan(.018);
+});
+
+it('does not let the current pin a boat to a straight quay or push it through',()=>{
+  const b=Object.assign(launches()[0],{s:4500,z:0});
+  for(let i=0;i<150;i++)row(b,1/60,{moveX:0,moveY:1},(_,z,r)=>z+r<=.95,{s:0,z:.5});
+  expect(b.s).toBeGreaterThan(4506);expect(b.z).toBe(0);
+});

@@ -1,36 +1,41 @@
-// Shared by the valley and the hanging lake. Each band completes an integer
-// number of turns around the ring. Its slope, not a scrolling colour, breaks
-// the reflected horizon into moving streaks. Retire unresolved crests first.
-import {Fn,If,abs,cos,dFdx,dFdy,dot,float,length,max,mix,normalize,pow,smoothstep,vec2,vec3} from 'three/tsl';
-import {R} from '../ring/const.ts';
-import {ringNoise} from './land-grain.ts';
-import {swell} from '../ring/wind.ts';
+import {abs,cos,dFdx,dFdy,dot,float,length,max,mix,normalize,output,pow,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl';
+import {swells,ripples} from '../ring/water.ts';
 
-export function waveField(p:any,t:any,wind:any,bend:any){
-  const pixel=max(length(dFdx(p)),length(dFdy(p)));
-  const band=(k:number,z:number,rate:number,amp:number,warp:any)=>{
-    const axis=vec2(Math.round(k*R)/R,z);
-    const phase=dot(p,axis).sub(t.mul(rate)).add(warp);
-    const fade=smoothstep(2.7,.48,pixel.mul(Math.hypot(k,z)));
-    return axis.mul(cos(phase).mul(fade).mul(-amp));
+function phase(p:any,t:any,w:typeof swells[number]){
+  return dot(p,vec2(w.s,w.z)).sub(t.mul(w.rate)).add(w.phase);
+}
+
+export function lift(p:any,t:any,wind:any){
+  let h:any=float(0);
+  for(const w of swells)h=h.add(sin(phase(p,t,w)).mul(w.amplitude));
+  return h.mul(wind.mul(.46).add(.54));
+}
+
+// Match the gradient to the displaced surface. Short waves contribute to
+// the normal until unresolved; transfer their variance to the specular lobe.
+export function waveField(p:any,t:any,wind:any,fetch:any){
+  const dx:any=dFdx(p),dy:any=dFdy(p);
+  const band=(waves:typeof swells)=>{
+    let slope:any=vec2(0);
+    for(const w of waves){
+      const axis=vec2(w.s,w.z);
+      const footprint=max(abs(dot(dx,axis)),abs(dot(dy,axis)));
+      const resolve=smoothstep(2.85,.62,footprint);
+      slope=slope.add(axis.mul(cos(phase(p,t,w)).mul(resolve).mul(-w.amplitude)));
+    }
+    return slope;
   };
-  const long=band(swell.s,swell.z,swell.time,swell.height,0).mul(wind);
-  const swellSlope=band(1.43,.67,3.83,.021,bend.x.mul(2.64).add(bend.y))
-    .add(band(2.36,-1.3,4.94,.012,bend.y.mul(3.46).sub(bend.x)));
-  const short=band(5.48,4.28,8.15,.0071,bend.y.mul(4.23).add(bend.x))
-    .add(band(10.71,-7.33,11.4,.0037,bend.x.mul(4.83).sub(bend.y)));
-  // Wind tears up long parallel ridges into short-lived glints. The
-  // smaller ripples travel more slowly than the long gravity waves.
-  const chop=Fn(()=>{
-    const gust=vec2(0).toVar();
-    If(pixel.lessThan(.17),()=>{
-      gust.assign(vec2(ringNoise(p,3.27,vec2(-1.94,-.67).mul(float(t))),
-        ringNoise(p,4.73,vec2(-2.31,.73).mul(float(t)))).mul(smoothstep(.17,.019,pixel).mul(.129)));
-    });
-    return gust;
-  })();
-  const slope=long.add(swellSlope.add(short).add(chop).mul(wind.mul(.73).add(.68)));
-  return {slope,blur:smoothstep(.045,1.52,pixel)};
+  const long=band(swells).mul(wind.mul(.46).add(.54)).mul(fetch);
+  const short=band(ripples).mul(wind.mul(1.09).add(.83));
+  return {slope:long.add(short),blur:smoothstep(.04,.82,max(length(dx),length(dy)))};
+}
+
+// Roll off sub-pixel solar reflections before the bloom pass. Preserve
+// hue and leave shadow, transmitted light and ordinary sky untouched.
+export function waterHighlights(){
+  const y=dot(output.rgb,vec3(.2126,.7152,.0722)),excess=y.sub(.48).max(0);
+  const mapped=y.sub(excess).add(excess.div(excess.mul(.49).add(1)));
+  return vec4(output.rgb.mul(mapped.div(y.max(.00001))),output.a);
 }
 
 // Direct sunlight is already evaluated by the shadowed material. A second
@@ -41,7 +46,9 @@ export function waterSky(ray:any,up:any,sun:any,energy:any,day:any){
   const low=smoothstep(.5,.04,dot(sun,up));
   const forward=dot(ray,sun).max(0).pow(5);
   const air=mix(vec3(.254,.365,.447),vec3(.82,.411,.156),low.mul(forward));
-  const sky=mix(vec3(.046,.108,.191),air,horizon);
+  // A narrow, luminous horizon changes rapidly when a crest tips.
+  const sky=mix(vec3(.039,.098,.187),air,horizon)
+    .add(vec3(.19,.218,.235).mul(horizon.mul(horizon)));
   const twilight=vec3(.013,.027,.055).mul(horizon.mul(.7).add(.58));
   return mix(twilight,sky,lit).mul(energy.mul(.2));
 }

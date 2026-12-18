@@ -5,7 +5,7 @@ import {attribute,texture,positionGeometry,vec3,sin,cos,select,int,float,positio
 import {stripToWorld,R} from '../ring/const.ts';
 import {regionAt} from '../ring/regions.ts';
 import {WEAVE_LAYER} from './surfaces.ts';
-import {blown} from './wind.ts';
+import {blown,heading} from './wind.ts';
 import {weaveUV} from './weavings.ts';
 
 export type Sheet={s:number;z:number;y:number;w:number;h:number;dye:number[];side?:number};
@@ -17,7 +17,7 @@ export function hangCloth(scene:T.Scene,sheets:Sheet[],C:{stone:T.DataArrayTextu
   const m=new T.MeshStandardNodeMaterial({side:T.DoubleSide,roughness:.95,flatShading:true});
   const lift=bend.mul(air).mul(.18);
   m.positionNode=positionGeometry.add(vec3(cos(th).mul(bend).sub(sin(th).mul(lift)),
-    sin(th).mul(bend).add(cos(th).mul(lift)),bend.mul(.6).add(pins.z.mul(pulse))));
+    sin(th).mul(bend).add(cos(th).mul(lift)),bend.mul(heading(pins.x,pins.y,t).y).add(pins.z.mul(pulse))));
   const uv=attribute('loom','vec3'),dye=attribute('dye','vec3');
   const p=texture(C.stone,uv.xy).depth(int(WEAVE_LAYER));
   const pattern=p.r.mul(vec3(.82,.67,.42)).add(p.g.mul(vec3(.62,.295,.061))).add(p.b.mul(dye).mul(1.35));

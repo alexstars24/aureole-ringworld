@@ -5,7 +5,7 @@
 import { Stratum, type Section } from './strata.ts';
 import { fbm, ss } from './noise.ts';
 import { offset } from './country.ts';
-import { airAt, ringWindAt, type WindVec } from './wind.ts';
+import { crosswind, airAt, ringWindAt, type WindVec } from './wind.ts';
 import type { Masonry } from './masonry.ts';
 
 export type IslandArchetype = 'oculus' | 'cascade' | 'fragment';
@@ -188,6 +188,7 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
 export const court = {
   island: PILOT_ISLANDS.find(q=>q.id==='I-01')!, name: 'Court of the Keys',
   originX: -30, landing: 20, rise: 12.25, stairZ: 44.3, hallX: 120, walkZ: 78,
+  rearX:189, wingZ:111, galleryRise:10,
   // Distance from drawing origin, offset either side, radius, shaft height.
   towers: [[78,29,5.3,51],[89,59,7.1,78],[118,59,5.1,54],[147,59,7,91],[164,22,8.3,115]],
 } as const;
@@ -199,7 +200,7 @@ export function courtSite(){
 }
 
 export function courtClearing(x:number,z:number){
-  return (x>3 && Math.abs(z)<92) || (x>-91 && Math.abs(Math.abs(z)-court.stairZ)<10)
+  return (x>-16 && Math.abs(z)<132) || (x>-91 && Math.abs(Math.abs(z)-court.stairZ)<10)
     || (x<0 && Math.abs(z)<36);
 }
 
@@ -217,7 +218,9 @@ function oculusUpperShape(spec: SkyIslandSpec): (x: number, z: number) => Sectio
     const oculusR = 26.5 + 2.2 * Math.sin(ang * 3 + 1.1) + 1.8 * n2;
     // A buried spur continues under the east towers. Keep the shaft cut
     // independent of the new footprint and retain the west glide saddle.
-    const spur = 1 - Math.hypot((x-79)/77,z/128);
+    // The long east arcade has a broad load-bearing shelf. A rounded
+    // rectangular shoulder leaves the west silhouette and bore untouched.
+    const spur = 1 - Math.hypot(((x-91)/119)**3,(z/154)**3)**(1/3);
     // Erode the outer lip at two smaller scales. Keep the shaft, landing,
     // and the bed of the castle intact. Both contact and drawing use this cut.
     const fracture = fbm(x+s,z+oz,850,3,114);
@@ -239,7 +242,8 @@ function oculusUpperShape(spec: SkyIslandSpec): (x: number, z: number) => Sectio
     // Two graded paths join a quarried bench. Cut into the rock rather
     // than laying a second collidable surface on top of rough ground.
     const path = ss(19,6,Math.abs(Math.abs(z)-court.stairZ))*ss(-61,0,x);
-    const bench = ss(-12,7,x)*ss(106,90,Math.abs(z))*ss(0,8,edge);
+    const apron = ss(87,101,Math.abs(z));
+    const bench = ss(-12-13*apron,7-12*apron,x)*ss(145,132,Math.abs(z))*ss(0,8,edge);
     const grade = Math.max(bench,path*ss(62,42,x));
     const high = natural + grade*(court.landing-.13-natural);
 
@@ -420,7 +424,7 @@ export function buildSkyIslands(masonry?: Masonry): BuiltSkyIsland[] {
     const worldStrata: Stratum[] = [];
 
     if (spec.archetype === 'oculus') {
-      const upper = makeDualStratum(origin, baseH, 342, 288, 3, oculusUpperShape(spec));
+      const upper = makeDualStratum(origin, baseH, 438, 342, 3, oculusUpperShape(spec));
       localStrata.push({ stratum: upper.local, kind: 'upper' });
       worldStrata.push(upper.world);
       const gallery = makeDualStratum(origin, baseH, 160, 140, 3.2, oculusGalleryShape(spec));
@@ -470,7 +474,8 @@ export function cascadeAt(time:number,height=-Infinity){
   const t=(Math.sqrt(.0144+3.52*u)-.12)/1.76;
   const reach=f!.run+17.5*t**.72;
   const wind=(airAt(p.s,p.z,time)+airAt(p.s,p.z,time-2)+airAt(p.s,p.z,time-4))/3;
-  const ds=10+wind*16,dz=wind*7-2;
+  const side=(crosswind(p.s,p.z,time)+crosswind(p.s,p.z,time-2)+crosswind(p.s,p.z,time-4))/3;
+  const ds=10+wind*16,dz=side*ds*.72;
   return {s:p.s+pool!.localS+f!.dirS*reach+ds*t*t,z:p.z+pool!.localZ+f!.dirZ*reach+dz*t*t,
     h:top-u*f!.drop,ds,dz};
 }
@@ -486,7 +491,14 @@ export function poolSection(spec:SkyIslandSpec,along:number){
   return {halfWidth,h};
 }
 
-/** Local water elevation for Cascade Island hanging pools (does not alter ground world.water). */
+export function poolCurrent(s:number,z:number){
+  const {anchorPose:p,pool,cascade:f}=needle;
+  const along=offset(s-p.s-pool!.localS)*f!.dirS+(z-p.z-pool!.localZ)*f!.dirZ;
+  const speed=.06+.62*ss(0,f!.run,along);
+  return {s:speed*f!.dirS,z:speed*f!.dirZ};
+}
+
+/** Local water elevation of the hanging pool; the valley grid is unchanged. */
 export function skyPoolAt(s: number, z: number, h: number): number | undefined {
   for (const spec of PILOT_ISLANDS) {
     if (!spec.pool || spec.status === 'fallen') continue;

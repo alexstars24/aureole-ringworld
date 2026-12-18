@@ -449,11 +449,13 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
 }
 
 /** extra: more buildings in the same mesh and material (the places between the towns) */
-export function createVillages(scene: THREE.Scene, villages: Village[], C: { contacts:ReturnType<typeof softContacts>; stone: THREE.DataArrayTexture; shadowFn: any; uSun: any; uSunE: any; uTime:any; layer: number }, groundAt: (s: number, z: number) => number, extra?: (B: Builder) => void) {
+export async function createVillages(scene: THREE.Scene, villages: Village[], C: { contacts:ReturnType<typeof softContacts>; stone: THREE.DataArrayTexture; shadowFn: any; uSun: any; uSunE: any; uTime:any; layer: number }, groundAt: (s: number, z: number) => number, extra?: (B: Builder) => void) {
   const B = new Builder(),wells:ReturnType<typeof well>[]=[];
   const looms=new Map<House,ReturnType<typeof shuttle>>();
   const lightsOf: Light[][] = [],flues:number[]=[];
   for (const v of villages) {
+    // Allow progress, resize and cancel events between settlement batches.
+    if(lightsOf.length%2===0)await new Promise<void>(resolve=>setTimeout(resolve,0));
     const lights: Light[] = []; lightsOf.push(lights);
     let k = 0; const rnd = () => { k++; const x = Math.sin(v.index * 1000 + k * 12.9898) * 43758.5453; return x - Math.floor(x); };
     for (const h of v.houses){
@@ -590,19 +592,34 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { con
   const chime=(q:Chime)=>blow.value.set(...stripToWorld(q.s,q.h,q.z),C.uTime.value);
   m.emissiveNode=lamps.add(sheen).add(answer.mul(vec3(.17,.55,.45)).mul(growth)).add(select(litInterior,warm.mul(bcol.g.mul(1.63).add(.67)),vec3(0)));
   const fittings:{child:THREE.Mesh;radius2:number}[]=[];
-  const mesh=new THREE.Group(),tiles=new Map<number,number[]>();
+  // Copy directly into the final index arrays. Avoid millions of boxed
+  // indices and a separate pass to compute each bound.
+  const mesh=new THREE.Group(),tiles=new Map<number,{count:number;index:Uint32Array;box:THREE.Box3}>();
   for(const {key,start,end} of B.ranges){
     if(end<=start)continue;
-    if(!tiles.has(key))tiles.set(key,[]);
-    const idx=tiles.get(key)!;
-    for(let i=start;i<end;i++)idx.push(B.idx[i]);
+    let tile=tiles.get(key);
+    if(!tile){
+      tile={count:0,index:new Uint32Array(0),box:new THREE.Box3()};
+      tiles.set(key,tile);
+    }
+    tile.count+=end-start;
   }
+  for(const tile of tiles.values()){tile.index=new Uint32Array(tile.count);tile.count=0;}
   const point=new THREE.Vector3(),moving=[...looms.values()];
-  for(const [key,idx] of tiles){
-    const part=new THREE.BufferGeometry(),box=new THREE.Box3();
+  for(const {key,start,end} of B.ranges){
+    if(end<=start)continue;
+    const tile=tiles.get(key)!;
+    for(let i=start;i<end;i++){
+      const j=B.idx[i];
+      tile.index[tile.count++]=j;
+      tile.box.expandByPoint(point.fromArray(data.pos,3*j));
+    }
+  }
+  B.idx.length=0;
+  for(const [key,{index,box}] of tiles){
+    const part=new THREE.BufferGeometry();
     for(const [id,attr] of Object.entries(g.attributes))part.setAttribute(id,attr);
-    part.setIndex(idx);
-    for(const i of idx)box.expandByPoint(point.fromArray(data.pos,3*i));
+    part.setIndex(new THREE.BufferAttribute(index,1));
     part.boundingBox=box;part.boundingSphere=box.getBoundingSphere(new THREE.Sphere());
     const child=new THREE.Mesh(part,m);child.castShadow=child.receiveShadow=true;
     child.layers.set(C.layer);mesh.add(child);
@@ -626,18 +643,32 @@ export function createVillages(scene: THREE.Scene, villages: Village[], C: { con
 function lampMaps(villages: Village[], lightsOf: Light[][], groundAt: (s: number, z: number) => number, lamps: Builder['lights']) {
   const seat=courtSite(),NV=villages.length;
   const hall={...seat,s:seat.s+court.hallX};
-  const decks=[{site:hall,half:107},{site:{...hall,h:hall.h+55.92},half:48},{site:crossing,half:68}];
+  // The new lanterns hang over the stair and raised east circuit.
+  // Rasterise their actual support height once, not the valley below or
+  // a single fictitious plane through both levels of the palace.
+  const floorAt=(s:number,z:number)=>{
+    const x=s-seat.s,d=Math.abs(z-seat.z);
+    if(d>=court.wingZ-16)return seat.h-court.rise+
+      (court.galleryRise+court.rise)*Math.min(1,Math.max(0,(x-36)/50));
+    if(x>=180)return seat.h+court.galleryRise;
+    if(d>=69&&x>152)return seat.h+court.galleryRise*(x-152)/28;
+    return seat.h;
+  };
+  const decks=[{site:hall,half:141},{site:{...hall,h:hall.h+55.92},half:48},{site:crossing,half:68}];
   const maps=[...villages,...decks];
-  for(const {site,half} of decks)lightsOf.push(lamps.filter(p=>Math.abs(p.s-site.s)<half&&Math.abs(p.z-site.z)<half&&p.y>=site.h&&p.y<site.h+16)
-    .map(p=>({...p,ns:0,nz:0,win:false})));
+  for(const {site,half} of decks)lightsOf.push(lamps.filter(p=>{
+    if(Math.abs(p.s-site.s)>=half||Math.abs(p.z-site.z)>=half)return false;
+    const floor=site===hall?floorAt(p.s,p.z):site.h;
+    return p.y>=floor&&p.y<floor+16;
+  }).map(p=>({...p,ns:0,nz:0,win:false})));
   // BA store the weighted lamp height and local floor. This keeps lamp
   // pools off roofs, out of the undercroft and off the valley far below.
   const data = new Float32Array(LM * LM * 4 * maps.length);
   maps.forEach((v, k) => {
     const tx = (2 * v.half) / LM, off = k * LM * LM * 4;
     const gAt = new Float32Array(LM * LM);
-    if(k>=NV)gAt.fill(decks[k-NV].site.h);
-    else for (let y = 0; y < LM; y++) for (let x = 0; x < LM; x++) gAt[y * LM + x] = groundAt(v.site.s - v.half + (x + 0.5) * tx, v.site.z - v.half + (y + 0.5) * tx);
+    if(k>NV)gAt.fill(decks[k-NV].site.h);
+    else for (let y = 0; y < LM; y++) for (let x = 0; x < LM; x++) gAt[y * LM + x] = (k===NV?floorAt:groundAt)(v.site.s - v.half + (x + 0.5) * tx, v.site.z - v.half + (y + 0.5) * tx);
     for (const L of lightsOf[k]) {
       const rad = L.win ? 9 : 15;
       let ds = ((L.s - v.site.s) % CIRC + CIRC * 1.5) % CIRC - CIRC / 2;
@@ -679,7 +710,7 @@ function lampMaps(villages: Village[], lightsOf: Light[][], groundAt: (s: number
     let layer:any=int(s.div(REGION_LEN).floor().mod(NV));
     decks.forEach(({site,half},i)=>{
       const inside=abs(s.sub(site.s)).lessThan(half).and(abs(P.z.sub(site.z)).lessThan(half))
-        .and(h.greaterThan(site.h-.47)).and(h.lessThan(site.h+16));
+        .and(h.greaterThan(site.h-.47-(site===hall?court.rise:0))).and(h.lessThan(site.h+16+(site===hall?court.galleryRise:0)));
       layer=select(inside,int(NV+i),layer);
     });
     const q=(uV as any).element(layer);

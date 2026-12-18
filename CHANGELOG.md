@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Astra · Couple small waves, drift and wind to movement and lighting. Extend the palace with a walkable east circuit. Parallelise startup, restart in place from the title, stabilise distant light and record the collaborators’ worldbuilding plan.
+
 - 2026-12-15 · Astra · Embed the ring seal as the tab icon so shared builds do not request an absent host icon.
 
 - 2026-12-15 · Astra · Rework sunlight, shadow and deck lighting, raise the island court, carry current over the falls, restore control in lift and let both banks operate the mill bridge.

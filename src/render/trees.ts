@@ -1,4 +1,4 @@
-import { blown } from './wind.ts';
+import { blown, heading } from './wind.ts';
 import { cinder, glade } from '../ring/habitats.ts';
 import { rainShadow } from '../ring/rain-shadow.ts';
 // The survey owns sites and growth form. These are the nearby branching skeletons.
@@ -148,8 +148,10 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     // sway: the crown moves, the base stays
     const flex = p.y.mul(p.y);
     const flutter=sin(C.uTime.mul(2.61).add(ti.y.mul(.73)).add(p.x.mul(7)).sub(p.z.mul(4)));
-    const sway=blown(ti.x,ti.y,C.uTime).sub(.27).mul(shrub?.084:.031)
-      .add(flutter.mul(shrub?.013:.003)).mul(flex);
+    const windTime=C.uTime.sub(flex.mul(shrub?.08:.31));
+    const ds=ti.x.sub(C.uCamS.x).abs(),range=length(vec2(ds.min(float(CIRC).sub(ds)),ti.y.sub(C.uCamS.y)));
+    const sway=blown(ti.x,ti.y,windTime).sub(.18).mul(shrub?.084:.031)
+      .add(flutter.mul(shrub?.013:.003)).mul(flex).mul(smoothstep(485,175,range)).mul(heading(ti.x,ti.y,windTime));
     const habit=(shape as any).element(tj.w.toInt());
     const a=shrub?float(0):habit.x.add(tj.z.sub(.5).mul(.124));
     // A crowded tree loses its low branches. A windward crown grows
@@ -169,11 +171,11 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     // Only small undergrowth changes scale. Use the player camera even in the shadow pass.
     let scale: any = ti.w;
     if (shrub) {
-      const ds = ti.x.sub(C.uCamS.x).abs(), dist = length(vec2(ds.min(float(CIRC).sub(ds)), ti.y.sub(C.uCamS.y)));
+      const dist=range;
       const end=RB-REFRESH;
       scale = ti.w.mul(float(1).sub(smoothstep(end-38, end, dist)));
     }
-    const dS = ca.mul(lx).sub(sa.mul(lz)).add(sway).mul(scale), dZ = sa.mul(lx).add(ca.mul(lz)).add(sway.mul(.31)).mul(scale), dH = ly.mul(scale);
+    const dS = ca.mul(lx).sub(sa.mul(lz)).add(sway.x).mul(scale), dZ = sa.mul(lx).add(ca.mul(lz)).add(sway.y).mul(scale), dH = ly.mul(scale);
     m.positionNode = C.bend(ti.x.add(dS), ti.z.add(dH), ti.y.add(dZ));
     (m as any).receivedShadowPositionNode = varying(C.bend(ti.x.add(dS), ti.z.add(dH), ti.y.add(dZ)), 'vWorldTr');
     const fr = C.frame(ti.x);

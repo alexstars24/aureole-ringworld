@@ -33,7 +33,9 @@ Use the eye direction independently of the camera arm. Solve from the final body
 
 `src/ring/spillway.ts` locates the seven raised channels, their partitions and the brink above the dry gallery. Use the height of the traveller or listener to choose the layer. The bed survey in `field.ts` describes the lower surface only. Keep the channels in `scene.ts`, the masonry in `kingdom.ts` and the drop in `falls.ts` on that one section.
 
-`src/render/water-light.ts` shares the filtered wave slopes and sky reflection between the main water tiles and the hanging lake. Direct sunlight comes from the shadowed material. The reflected banks are a terrain approximation, not a second scene pass. `scene.ts` derives a one-row channel texture from `valley()`; the gradient alone cannot carry currents through level reaches. Keep zero weight on each scrolling field at its reset. `poolSection()` owns outlet width and water level; `cascadeAt()` shares wind drift and the impact centre with sound and the receiving lake.
+`src/ring/water.ts` separates downstream transport from surface displacement. The velocity follows changing channel centre and width, with a wind-driven layer that decays with depth. The occupied launch tests drift and drive together against its keel clearance; swimming effort is relative to the water. The hanging lake drains along its own outlet. Unoccupied launches remain moored. Three long gravity modes lift the mesh and hull, with 29 mm total amplitude before attenuation. Shorter waves only affect filtered normals. This is an analytic approximation, not a fluid solver.
+
+`src/render/water-light.ts` shares the slopes, sky reflection and highlight response. The shadowed direct light supplies the sun once. The bank is sampled terrain, not a second scene pass. The main water mesh also receives broad pressure pulses from local impacts; finer rings propagate around drifting centres. The hanging pool uses the fine response. `poolSection()` owns outlet width and water level; `cascadeAt()` shares wind drift and the impact centre with sound and the receiving lake.
 
 `src/ring/sky-islands.ts` owns the island poses, walkable sections, wind columns and the court plan. The west apron and graded paths belong to the island surface. The court origin is offset from the shaft; use `courtSite()` for the hearing floor. `palace.ts` builds its approaches, galleries and hearing hall; `kingdom.ts` adds the curtain walls and towers. The court uses the fixed phase-one pose in the normal masonry batches. Moving an island would also require moving these batches, seats and contact surfaces. Use `tools/distance.mjs` with `oculus,bed,city,port` for the skyline checks.
 
@@ -55,7 +57,12 @@ Keep lots clear of paths and gardens. Share doors, walls, supports and fittings 
 
 `ringworld.two-shores.3` and `ringworld.settings.3` are separate local storage records. Keep the edition 3 journal fields intact even though story code is parked. Preserve lamp identifiers and bridge state. Save safe footing separately from a swim, fall or glide checkpoint. Powered flight leaves the recovery point alone. `stock` and `saddle` hold relay positions and an optional rider with view. Never store the saddle height as a safe walking checkpoint. `boats` stores launch positions and `delays` any crew time lost yielding; `passage` identifies the current seat and view. Resume the route at the saved world duration. Reject dry positions after a rebake. `wards` stores route indices and progress, posture and counter stocks. Validate every row and the matching street layout before taking any station. Short-lived tracks, waves and animal reactions are not save data. Only surface travel reaches a pin. Verify restart through page hide and reload with a temporary profile. Never overwrite the comparison build's data.
 
+A confirmed restart replaces the contents of the live book, not the object captured by the map. Reuse terrain, meshes and route tables; restore the initial town snapshot, stock, boats, mechanisms, controls and traveller. A clock seek is not a simulation step.
+
 ## Rendering and performance
+
+- `survey.worker.ts` computes the derived shore, canopy and terrain grids in parallel with construction. The worker is inlined for disk play. Only derived buffers change owners. If workers are unavailable, run the same `survey.ts` on the main thread. Village batches yield between pairs. The world is still constructed before entry, not streamed from the network.
+- Update the distant shadow cameras and depth maps together by accumulated sun angle, with tighter limits at low elevations. Keep the close map live. A rejected resolution is not periodically retried at the same viewpoint.
 
 Target 60 fps in ordinary travel and 95% of frames within 33.3 ms during a 20-minute forest and city run on the M4 Air. This is a target, not a measured guarantee. Compare matching views and interleave builds. Never benchmark while the owner may be playing.
 
@@ -113,6 +120,7 @@ node tools/water-entry.mjs captures/water # flight, lake entry, depth hold and r
 node tools/pad-trip.mjs captures/pad     # idle spare controller, disconnect and mid-glide reload
 node tools/score-check.mjs               # three airs in eight regions
 node tools/listen.mjs captures/audio     # stereo scenes, wall attenuation, mute, Across the Water
+node tools/start-over.mjs Ringworld.html # first visit, Cancel, title and pause restart, saved settings
 node tools/water-motion.mjs Ringworld.html # optional second argument: directory for 20 Hz sequences
 node tools/water-visibility.mjs Ringworld.html
 node tools/reel.mjs captures/reel --preview  # omit --preview to render 576 numbered frames

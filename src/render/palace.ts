@@ -161,7 +161,140 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
       }
     }
     for(const side of [-1,1])slab(68,d+side*5.9,.61,4.65,floor,floor+1.15,pier,true);
-    slab(151.71,d,.58,13,floor,floor+1.16,pier,true);
+    stair(d,152,180,floor,floor+court.galleryRise,8,true);
+    for(const side of [-1,1])slab(151.71,d+side*5.26,.58,2.52,floor,floor+1.16,pier,true);
+    // The upper stair rests on a rib, not on the thin first tread.
+    for(const x of [156,164,172])slab(x,d,3,7.9,landing-3,floor-.42,pier,true);
+  }
+
+  // Two outer lodges and a high transverse walk form a continuous circuit.
+  // No floor crosses the shaft; the new flights emerge behind the beacons.
+  const high=floor+court.galleryRise, rear=court.rearX;
+  function rail(x:number,z:number,w:number,d:number){
+    slab(x,z,w,d,high,high+.82,pier,true);
+    slab(x,z,w+.09,d+.09,high+.82,high+1.04,cream,true);
+  }
+  // Each pier carries the gallery above and an open arch below it.
+  for(const side of [-1,1]){
+    const x=rear+side*7.8;
+    for(let i=-7;i<=7;i++){
+      const z=i*18;
+      slab(x,z,3.5,3.5,landing-4,high-2,pier,true);
+      column(x,z,1.3,high,high+13);
+      if(i===7)break;
+      for(const [lo,rise,top] of [[landing+10,8,high-2],[high+11,6,high+18]])
+        vault(B,x,z+9,14.54,2.62,lo,rise,top,10,
+          (v,w,h)=>body.add(s+x,originZ+v,2.62,w,h,top));
+      const opening=side<0&&[81,99,117].includes(Math.abs(z+9));
+      if(!opening)rail(x,z+9,.62,15.7);
+      slab(x,z+9,3.22,18,high+16.71,high+17.58,blue);
+    }
+  }
+  for(let i=-7;i<7;i++){
+    const z=i*18+9;
+    slab(rear,z,18,18,high-2,high,cream,true);
+    slab(rear,z,19.5,18,high+18,high+19,lime,true);
+    slab(rear,z,19.85,18,high+19,high+19.37,brass,false,METAL);
+    slab(rear,z,19.44,18,high+19.37,high+20.46,roof,true,copper);
+    for(const side of [-1,1])slab(rear+side*2.13,z,.46,18,high+.003,high+.019,blue);
+    if(Math.abs(z)<72&&i%2===0)seat(rear+4.74,z,high);
+    slab(rear,z,.09,.09,high+7,high+18,brass,false,METAL);
+    pendant(B,rear,high+7,z,.49,2.4);
+  }
+  for(const k of [-1,1]){
+    rail(rear,k*125.7,15,.6);
+    // A broad flight ascends to an open, three-bay loggia. The tall
+    // copper canopy has a pierced drum, so sky reaches the stair head.
+    const d=k*court.wingZ;
+    stair(d,36,86,landing,high,11,true);
+    // Buttressed stair cheeks and lamp landings break the long climb
+    // into visible intervals. Keep the central eleven metres clear.
+    for(let j=0;j<6;j++){
+      const x=40+j*8,y=landing+(x-36)/50*(high-landing);
+      for(const side of [-1,1]){
+        const z=d+side*6.13;
+        slab(x,z,1.27,1.46,landing-.6,y+1.15,pier,true);
+        slab(x,z,1.49,1.62,y+1.15,y+1.51,cream,true);
+        slab(x,z,1.2,1.4,y+1.51,y+1.62,brass,false,METAL);
+        if(j%2===0){
+          slab(x,z,.21,.21,y+1.62,y+4.3,brass,true,METAL);
+          slab(x,z,.19,1.65,y+4.18,y+4.3,brass,false,METAL);
+          pendant(B,x,y+4.17,z-side*.72,.22,1.1);
+        }
+      }
+    }
+    const roofY=high+32;
+    for(const x of [86,116,148,178]){
+      for(const side of [-1,1]){
+        const z=d+side*13;
+        slab(x,z,4.7,4.6,landing-4,high-2,pier,true);
+        slab(x,z,5.02,5.12,landing+6,landing+7,lime,true);
+        column(x,z,1.86,high,roofY);
+        if(x===178)continue;
+        const span=x===116?32:30,m=x+span/2;
+        B.at(s+m,originZ+z,0);
+        for(const [lo,rise,top] of [[landing+6.92,11,high-2],[high+15,14,roofY]])
+          vault(B,0,0,span-4.45,3.88,lo,rise,top,14,
+            (u,w,h)=>body.add(s+m+u,originZ+z,w,3.88,h,top));
+        reset();
+        rail(m,z,span-3.4,.77);
+        seat(m,z-side*2.08,high,side>0?-1:1);
+        slab(m,z,span,4.53,roofY-1.36,roofY-.43,blue);
+      }
+      vault(B,x,d,22.6,3.75,high+14,14,roofY,16,
+        (v,w,h)=>body.add(s+x,originZ+v,3.75,w,h,roofY));
+      slab(x,d,4.44,30,roofY-1.29,roofY-.46,blue);
+      for(const side of [-1,1]){
+        const z=d+side*12.88;
+        hanging(B,x-2.56,high+22,z,2.85,13.5,x%8,k>0?madder:blue,0,1);
+        slab(x-2.4,z,.57,3.45,high+22,high+22.3,brass,false,METAL);
+      }
+    }
+    // Short chords keep the render floor on its actual walking surface.
+    for(let j=0;j<16;j++){
+      const x=86+(j+.5)*94/16;
+      slab(x,d,94/16,30,high-2,high,lime,true);
+      for(const side of [-1,1]){
+        slab(x,d+side*3.2,94/16,.52,high+.004,high+.02,blue);
+        slab(x,d+side*3.2,94/16,.11,high+.02,high+.027,brass,false,METAL);
+      }
+    }
+    for(const side of [-1,1])rail(86,d+side*9.1,.78,7.3);
+    // Four stone spandrels carry the open lantern ring.
+    for(const side of [-1,1]){
+      slab(101,d+side*13.35,32,5.5,roofY,roofY+2.36,cream,true);
+      slab(101+side*13.15,d,5.1,21.2,roofY,roofY+2.36,cream,true);
+    }
+    const lantern=roofY+12;
+    for(let j=0;j<16;j++){
+      const a=Math.PI*j/8;
+      column(101+13.46*Math.cos(a),d+13.46*Math.sin(a),.93,roofY+2.36,lantern);
+    }
+    for(const [y,r,h,c] of [[roofY+2.34,15,1,blue],[lantern,15.4,1.55,cream],[lantern+1.55,15.7,.78,brass]] as const){
+      B.cyl(101,d,r,y,y+h,32,c,c===brass?METAL:stone);
+      B.cyl(101,d,11,y,y+h,32,lime,stone);
+      for(let j=0;j<32;j++){
+        const p=(i:number,a:number,t:number)=>[101+a*Math.cos(i*Math.PI/16),t,d+a*Math.sin(i*Math.PI/16)];
+        for(const [t,n] of [[y,-1],[y+h,1]]){
+          const face=[p(j,11,t),p(j+1,11,t),p(j+1,r,t),p(j,r,t)];
+          if(n<0)face.reverse();
+          B.quad(face,face.map(([x,,z])=>[x,z]),[0,n,0],cream,stone);
+        }
+      }
+      body.add(s+101,originZ+d,2*r,2*r,y,y+h,true).bore=11;
+    }
+    dome(101,d,15.35,lantern+2.33,24,24);
+    // Smaller vaults recede toward the far gallery. Pendants and the
+    // brass runner pick out the turn even when the sun is behind the ring.
+    for(const x of [132,163]){
+      const w=x===132?32:30;
+      slab(x,d,w,31.6,roofY,roofY+1.87,cream,true);
+      slab(x,d,w,32.2,roofY+1.87,roofY+2.25,brass,false,METAL);
+      slab(x,d,w,31.3,roofY+2.25,roofY+3.16,roof,true,copper);
+      dome(x,d,12.6,roofY+3.16,x===132?12:18,18);
+      slab(x,d,.088,.088,high+8,roofY,brass,false,METAL);
+      pendant(B,x,high+8,d,.59,3.2);
+    }
   }
   // The outer wall follows the cut rock. Passages through every bay
   // keep the undercroft open to the two banks of the wind shaft.
@@ -318,7 +451,7 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
   }
   // A flared drum carries the wider shell. Sixteen paired lights between
   // the ribs frame the sky from below. Keep the centre clear to the eye.
-  const drum=70,rim=29.25,rise=48,eye=rim*Math.cos(1.43);
+  const drum=70,rim=29.25,rise=53,eye=rim*Math.cos(1.43);
   for(let i=0;i<n;i++){
     const a=i*da,angle=a-da/2,ca=Math.cos(a),sa=Math.sin(a);
     const x=centre+apothem*ca,z=apothem*sa;

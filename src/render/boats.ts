@@ -1,5 +1,4 @@
 import * as T from 'three/webgpu';
-import {movingLight} from './light.ts';
 import {boatwright} from './boatwright.ts';
 import {R,stripToWorld} from '../ring/const.ts';
 import {boatways,passing,launches,loom,sweep,afloat,rippleAtBlade,passenger,type Voyage,type Launch} from '../ring/boatways.ts';
@@ -11,28 +10,11 @@ import {NEAR_CASTER} from './shadows.ts';
 export function createBoats(scene:T.Scene,water:(s:number,z:number)=>number,boards=new T.DataArrayTexture(),
     bank?:(s:number,z:number,h:number)=>number){
   const yard=boatwright(boards);
-  // A broken V of foam; fade the tips and leave a narrow channel astern.
-  const foam=new T.BufferGeometry(),points:number[]=[],tints:number[]=[];
-  for(const k of [-1,1])for(let i=0;i<36;i++){
-    const distance=i/6,alpha=.43*(1-distance/6);
-    for(const [aft,span] of [[0,0],[1/6,0],[1/6,.067],[0,0],[1/6,.067],[0,.067]]){
-      const t=distance+aft;
-      points.push(k*(.84+t*.274+span+.043*Math.cos(t*5)),.049,-.45-t);
-      tints.push(.7,.95,1,alpha);
-    }
-  }
-  foam.setAttribute('position',new T.Float32BufferAttribute(points,3));
-  foam.setAttribute('color',new T.Float32BufferAttribute(tints,4));
-  foam.computeVertexNormals();
-  const froth=new T.MeshStandardNodeMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide});
-  froth.forceSinglePass=true;
-  froth.emissiveNode=movingLight().mul(.68);
   function skiff(colour:number,empty=false){
     const root=new T.Group(),hull=new T.Group();root.add(hull);
     const {shell,fittings,oars}=yard.build(colour,empty);
     hull.add(shell,fittings,...oars);
-    const wake=new T.Mesh(foam,froth);wake.receiveShadow=true;root.add(wake);
-    return {root,hull,oars,wake,fittings,bankLift:[0,0],last:NaN};
+    return {root,hull,oars,fittings,bankLift:[0,0],last:NaN};
   }
   function crew(hull:T.Group,colour:number){
     // Use the street cast's rigid panels, split at authored joints, not at
@@ -89,7 +71,7 @@ export function createBoats(scene:T.Scene,water:(s:number,z:number)=>number,boar
   }
   const pilots=new Map(fleet.map(v=>[v.route,v.pilot]));
   const at=(boat:Voyage,time:number)=>Array.isArray(boat)?pilots.get(boat)!.at(time):boat;
-  const motion=(boat:Voyage,time:number)=>afloat(boat,at(boat,time),Array.isArray(boat)?time-pilots.get(boat)!.late():time);
+  const motion=(boat:Voyage,time:number)=>afloat(boat,at(boat,time),time,Array.isArray(boat)?time-pilots.get(boat)!.late():time);
   function highBank(b:Launch,k:number,level:number){
     if(!bank)return false;
     for(const r of [2.09,1.29]){
@@ -102,17 +84,14 @@ export function createBoats(scene:T.Scene,water:(s:number,z:number)=>number,boar
   return {fleet,dinghies,all,seat,at,motion,highBank,update(eye:T.Vector3,time:number){
     for(const craft of all){
       const {route,root,hull,oars}=craft;
-      const {s,z,yaw,speed}=at(route,time),h=water(s,z);
+      const {s,z,yaw}=at(route,time),h=water(s,z);
       craft.s=s;craft.z=z;craft.h=h;craft.yaw=yaw;
       root.position.set(...stripToWorld(s,h,z));root.visible=root.position.distanceToSquared(eye)<720**2;
       if(!root.visible)continue;
       const {stroke,effort,heave,pitch,roll}=motion(route,time);
       craft.fittings.visible=eye.distanceToSquared(root.position)<63**2;
-      craft.wake.visible=speed>1.4;
       root.rotation.z=s/R;
       hull.rotation.set(pitch,Math.PI/2-yaw,roll,'YXZ');hull.position.y=heave;
-      craft.wake.rotation.y=Math.PI/2-yaw;
-      craft.wake.scale.x=1+.051*Math.sin(stroke);
       if('rower' in craft)craft.rower.rotation.x=.205*Math.sin(stroke)-.087;
       const dt=time-craft.last;
       craft.last=time;

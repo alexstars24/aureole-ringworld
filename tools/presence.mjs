@@ -154,6 +154,27 @@ try{
   },{site,walkZ:court.walkZ});
   console.log('Both outer walks, out and back:',promenades);
   assert(promenades.every((h,i)=>Math.abs(h-site.h+(i%2?court.rise:0))<.2));
+  const loop=await p.evaluate(({site,court})=>{
+    const d=__dbg,pl=d.player(),st=pl.st,heights=[];
+    for(const k of [-1,1]){
+      pl.resetMotion();
+      Object.assign(st,{s:site.s+34,z:site.z+k*court.wingZ,h:d.solidGround(site.s+34,site.z+k*court.wingZ,site.h),mode:'ground',yaw:0});
+      for(const [x,z,rise] of [[court.rearX,k*court.wingZ,court.galleryRise],
+        [court.rearX,-k*court.walkZ,court.galleryRise],[144,-k*court.walkZ,0]]){
+        for(let i=0;i<4800;i++){
+          const a=site.s+x-st.s,b=site.z+z-st.z;
+          if(Math.hypot(a,b)<.12)break;
+          pl.update(1/60,{moveX:0,moveY:1,camYaw:Math.atan2(b,a)});
+          if(st.mode!=='ground')throw Error('Lost east gallery '+[st.s,st.h,st.z]);
+        }
+        if(Math.hypot(site.s+x-st.s,site.z+z-st.z)>.16||Math.abs(st.h-site.h-rise)>.18)
+          throw Error('Blocked east gallery '+[st.s-site.s,st.z-site.z,st.h-site.h]);
+        heights.push(st.h);
+      }
+    }
+    return heights;
+  },{site,court});
+  console.log('Both lodges, east gallery and return stairs:',loop);
   const terraces=await p.evaluate(({site,wingStair})=>{
     const d=__dbg,pl=d.player(),st=pl.st,heights=[];
     for(const k of [-1,1]){

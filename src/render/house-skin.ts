@@ -138,11 +138,16 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const drip=wash.g,lichen=wash.b;
   const striped=mix(vec3(.787,.774,.787),vec3(1.149,1.125,1.043),wash.r);
   const sheetJoint=seam(u,.872,.032,foot.x);
-  const seamTone=sheetJoint.mul(-.38).add(1);
+  // Exposed standing folds shed water; recessed laps collect it.
+  // Stagger the cross seams rather than stamping a rectangular grid.
+  const lap=seam(vv.add(u.div(.872).floor().mod(2).mul(1.45)),2.9,.021,foot.y);
+  const ridge=seam(u.add(.045),.872,.023,foot.x);
+  const seamTone=sheetJoint.mul(-.36).sub(lap.mul(.19)).add(ridge.mul(.29)).add(1);
   const bloom=smoothstep(-.23,.409,rain.add(lichen.mul(.273)).sub(drip.mul(.086)));
   const fold=hash(u.div(.872).floor().add(997)).sub(.5).mul(.246)
     .mul(float(1).sub(smoothstep(.291,.807,foot.x)));
-  const copper=mix(vec3(1.12,.652,.494),vec3(.758,1.231,1.26),bloom)
+  const verdigris=bloom.add(drip.mul(.22)).sub(ridge.mul(.32)).clamp(0,1);
+  const copper=mix(vec3(1.54,.61,.39),vec3(.73,1.29,1.31),verdigris)
     .mul(seamTone).mul(drip.mul(-.173).add(1.092).add(fold));
   const eave=smoothstep(.0,.66,vv);
   const damp=drip.mul(eave.oneMinus().mul(.49).add(.17)).add(lichen.mul(.38));
@@ -235,7 +240,7 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   m.colorNode=alb;
   const roughness=select(timber,.76,select(tile,.68,select(slate,.733,.915)))
     .add(photo.b.sub(.5).mul(.36).mul(gain)).sub(drip.mul(.071)).clamp(.51,1);
-  m.roughnessNode=select(pane.or(calcite).or(rose).or(code.equal(LANTERN)),.32,select(metal,rain.mul(.21).add(.387),select(sheet,bloom.mul(.22).add(.355),select(glaze,.31,roughness))));
-  m.metalnessNode=select(metal,.61,select(sheet,.227,0));
+  m.roughnessNode=select(pane.or(calcite).or(rose).or(code.equal(LANTERN)),.32,select(metal,rain.mul(.21).add(.387),select(sheet,verdigris.mul(.32).add(.284),select(glaze,.31,roughness))));
+  m.metalnessNode=select(metal,.61,select(sheet,verdigris.mul(-.49).add(.65),0));
   return {code,kind,seed,kWin,vv,alb,bcol,pane,glass,lead,calcite,growth,view,rose,enamel,ripple};
 }

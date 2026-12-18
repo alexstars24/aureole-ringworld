@@ -8,7 +8,7 @@ Explore the inside of a continuous 24 km × 2.4 km ring. The road overhead is th
 
 | Question | Start here |
 |---|---|
-| What is the game? | [Game design](docs/GAME_DESIGN.md) · [World](docs/WORLD.md) |
+| What is the game? | [Game design](docs/GAME_DESIGN.md) · [World — working draft](docs/WORLD.md) |
 | How is the country lived in? | [Landscapes](docs/LANDSCAPES.md) · [Sky islands](docs/SKY_ISLANDS_DESIGN.md#playable-layout) · [Settlements](docs/SETTLEMENTS.md) · [Life](docs/LIFE.md) |
 | What should it look and sound like? | [Art and reference studies](docs/ART.md) · [Audio](docs/AUDIO.md) · [Concepts](docs/concepts/) |
 | What's next? | [Roadmap](docs/ROADMAP.md) · [Story — on hold](docs/STORY.md) |
@@ -17,7 +17,7 @@ Explore the inside of a continuous 24 km × 2.4 km ring. The road overhead is th
 
 ## Play
 
-Open the game above and select **Explore**. Return in the same browser profile and select **Continue**. Progress and settings are stored in the browser, not in a GitHub account. The offline **Ringworld.html** keeps a separate save at its original file location. First person is the default; change it in **Settings → Camera view** or while playing.
+Open the game above and select **Explore**. On return, **Continue** resumes your journey. Choose **New game** to start at the quay without reloading the world. **Cancel** keeps the existing save; **Start new game** replaces it but retains your settings. Progress and settings are stored in the browser, not in a GitHub account. The offline **Ringworld.html** keeps a separate save at its original file location. First person is the default; change it in **Settings → Camera view** or while playing.
 
 | Action | Keyboard / mouse | Xbox |
 |---|---|---|
@@ -42,7 +42,7 @@ Open the game above and select **Explore**. Return in the same browser profile a
 
 **Overland.** Walk up from the starting quay. Look to the left before the first flight of stone steps. Approach the woven pad of a saddled Woolback and press E / X to ride. Approaching its nose instead offers a scratch. Steer with A / D and move with W / S or use the left stick. Shift / RT runs, Alt / LT walks, C / B brakes. Look around without steering. E / X dismounts to a clear side. The animal waits there, including after a reload. Look for the six pale stitches on the close map. Wild herds do not carry riders.
 
-**On the water.** In Bellhaven face the water and follow the left wooden jetty to the four low boarding steps. Look towards the empty green boat and press E / X to **Take oars**. Use W / S to row or back water, A / D to steer, or use the left stick. Look around independently. The close map shows the five rowing boats where they are, including the ones on Thread Lake, Cinder Sound, Sawwater and the Reed Shares. Swim to a passing rower at the surface and face the hull to **Board skiff** as a passenger. E / X steps off towards a nearby landing if possible. Jump to go over the side you're looking towards. A saved passage resumes on board. The large moored sailboats and freight barges are not steerable.
+**On the water.** In Bellhaven face the water and follow the left wooden jetty to the four low boarding steps. Look towards the empty green boat and press E / X to **Take oars**. Use W / S to row or back water, A / D to steer, or use the left stick. Look around independently. Rest the oars to drift. The channel runs faster than the sheltered water by the bank. The close map shows the five rowing boats where they are, including the ones on Thread Lake, Cinder Sound, Sawwater and the Reed Shares. Swim to a passing rower at the surface and face the hull to **Board skiff** as a passenger. E / X steps off towards a nearby landing if possible. Jump to go over the side you're looking towards. A saved passage resumes on board. The large moored sailboats and freight barges are not steerable.
 
 **At the mill.** At Barleyford, use **E / X** by a brass wheel on either approach to lower or raise the two leaves together. Wait on the fixed landing. If the crossing is occupied, use the wheel again to **Cancel lift**. Small skiffs pass underneath even with the bridge down.
 
@@ -59,6 +59,8 @@ Open the game above and select **Explore**. Return in the same browser profile a
 **The village and the crown.** From the bridge street, take the return walk to the belfry or use **F → M → House of the Eight**, then **F** to land. Walk in and look down at either book. Use **E / X** to read the petition on blue or the ruling on red. At the palace the partner desks stand just inside the great arch. The records change with world time. A single bell at the bridge means a reply has arrived.
 
 **The sky castle.** From the White Nail, open the wing towards the stepping stones below High Downs Oculus. Catch the rising air at West Step IV and brake over the western meadow. Follow either path around the open shaft, through a gate and into the Court of the Keys. To preview it directly, press **F → M → High Downs Oculus**. The other island shortcut, **Needlewater Cascade**, takes you above the hanging lake.
+
+**The high circuit.** At the west meadow, look for the wide stairs furthest from the shaft. Climb to either domed lodge. Go on past the hanging lamps, turn along the east gallery behind the towers, then descend to the opposite covered walk and return to the meadow.
 
 **Inside the palace.** Land on the meadow with **F** before walking in. Under the blue hangings, look down at an open book and press **E / X** to read a village record. The red gallery opposite has long tables and seats on both sides. Walk past the last table and turn outwards for the stair to the roof garden. The four doors behind the dais belong to the scribes and stewards. Greet one, then use **E / X** again to talk.
 

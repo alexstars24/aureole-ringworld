@@ -30,14 +30,29 @@ try{
     const still=delta(start,repeat),motion=delta(repeat,moving);
     console.log(name,{still,motion});
     assert(motion>still+.28,name+' has no legible motion');
-    if(name==='mill-stream'){
-      // Both advected samples must fade through zero before their reset.
-      for(const t of [.5/.18,1/.18]){
-        const a=await sample(t-.03),b=await sample(t-.01),c=await sample(t+.01),d=await sample(t+.03);
-        const around=(delta(a,b)+delta(c,d))/2,across=delta(b,c);
-        console.log('phase',t,{around,across});
-        assert(across<around*1.5+.12,'jump at current reset');
+    if(name==='lake-glint'){
+      for(const t of [0,.7,1.2,2.1]){
+        const frame=await sample(t),white=frame.filter(v=>v>240).length/frame.length;
+        const shadow=frame.filter(v=>v<120).length/frame.length;
+        console.log('glare',t,{white,shadow});
+        assert(white<.13&&shadow>.24,'the sun erased the shaded water');
       }
+    }
+    if(name==='mill-stream'){
+      // Measure advection of an actual disturbance, not just a change
+      // in brightness. Drawing the same time twice must leave it still.
+      const drift=await p.evaluate(async()=>{
+        const d=__dbg,r=d.RS.traces;
+        r.splash(4500,0,10,1);
+        const ring=r.rings.find(v=>v.w===10);
+        await d.renderShot(2,11);
+        const x=ring.x;
+        await d.renderShot(2,11);
+        return {distance:4500-x,repeat:ring.x-x};
+      });
+      console.log('impact transport',drift);
+      assert(drift.distance>.35&&drift.distance<.51&&drift.repeat===0);
+      await p.evaluate(()=>__dbg.RS.traces.reset());
     }
     if(out&&['sky-outlet','lake-glint','mill-stream'].includes(name)){
       mkdirSync(out+'/'+name,{recursive:true});

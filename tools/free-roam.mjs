@@ -201,9 +201,10 @@ try{
    await photo('glass');await p.keyboard.up('q');await frames(28);
    assert(await p.evaluate(()=>__dbg.RS.camera.fov>61&&!!__dbg.book.pin&&__dbg.hero().hands.frame.visible));
    await p.keyboard.press('Tab');await p.getByRole('button',{name:'Start over…'}).click();
-   await Promise.all([p.waitForEvent('load'),p.getByRole('button',{name:'Delete & restart'}).click()]);
-   await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});
-   assert(await p.evaluate(()=>!__dbg.book.rest&&!__dbg.book.pin&&!__dbg.book.duration));
+   await p.evaluate(()=>window.previousGrid=__dbg.world.height);
+   await p.getByRole('button',{name:'Start new game'}).click();
+   assert(await p.evaluate(()=>window.previousGrid===__dbg.world.height&&!__dbg.book.pin&&
+     !__dbg.menus.active&&__dbg.book.duration<2&&__dbg.player().st.s===1500));
    console.log('Water exit, pier pull-up, immediate save, field glass, pin and restart passed.');
  }
  assert.deepEqual(issues,[]);assert.equal(scan.bad.length,0);

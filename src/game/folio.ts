@@ -1,4 +1,4 @@
-import { clearJourney,type RecordBook } from './shelf.ts';
+import type { RecordBook } from './shelf.ts';
 import { Controls,defaults,mapPad } from './controls.ts';
 import { preferenceRows, bindings, type Direction, type MenuButton } from '../ui/preferences.ts';
 import { seats,wrap,gap,type Point,type Pose } from '../ring/country.ts';
@@ -13,14 +13,14 @@ type Sheet='map'|'settings'|'break'|'confirm'|'keys'|'pad';
 export function folio(book:RecordBook,controls:Controls,game:{
    chart:ReturnType<typeof fieldAtlas>;
    pose:()=>Pose; flying:()=>boolean; sun:()=>number;
-   save:()=>void; restore:()=>void; lock:()=>void; signal:(message:string)=>void;
+   restart:()=>void; save:()=>void; restore:()=>void; lock:()=>void; signal:(message:string)=>void;
    fly:(point?:Point|View)=>void; leave:()=>void;
  }){
  const {save,restore,lock,signal}=game;
  const stage=$('page'),o=controls.opts;
  let page:Sheet|null=null,wide=false,selection=0,cursorAction=0;
  const cursor={s:0,z:0,level:0};
- const nav=()=>(page?stage:$('entries')).querySelectorAll('button');
+ const nav=()=>(page?stage:$('entries')).querySelectorAll<HTMLButtonElement>('button:not([hidden])');
  function select(n:number,scroll=true){
    const list=nav();
    if(!list.length)return;
@@ -35,8 +35,10 @@ export function folio(book:RecordBook,controls:Controls,game:{
  function close(){
    if(controls.capture){controls.capture=null;open('keys',selection);return;}
    if(page==='keys'||page==='pad'){open('settings',bindingsIndex);return;}
+   const confirming=page==='confirm';
    page=null;controls.releaseHeld();$('panel').hidden=true;document.body.classList.remove('open');
-   save();if(document.body.classList.contains('playing'))lock();else select(0);
+   if(!confirming)save();
+   if(document.body.classList.contains('playing'))lock();else select(0);
  }
  function redraw(){
    if(page!=='map')return;
@@ -86,11 +88,15 @@ export function folio(book:RecordBook,controls:Controls,game:{
        button('Settings',()=>open('settings'))+
        button(flying?'Exit flight here':'Free flight',switchFlight,controls.name('survey'));
      if(!flying)rows+=button('Return to safe ground',()=>{restore();close();})+
-       button('Save & quit',()=>{save();document.body.classList.remove('playing');$('begin').textContent='Continue';close();})+
+       button('Save & quit',()=>{save();document.body.classList.remove('playing');$('begin').textContent='Continue';$('new-game').hidden=false;close();})+
        button('Start over…',()=>open('confirm'));
      html+=`<h2>${flying?'Free flight':'Paused'}</h2>`+list(rows);
    }else if(page==='confirm'){
-     html+=`<h2>Delete this save?</h2><footer>${button('Cancel',()=>open('break'))}${button('Delete & restart',()=>{clearJourney(book);location.reload();})}</footer>`;
+     const cancel=()=>playing?open('break'):close();
+     html+=`<h2>Replace this save?</h2><footer>${button('Cancel',cancel)}${button('Start new game',()=>{
+       document.body.classList.remove('playing');
+       close();game.restart();
+     })}</footer>`;
    }else if(page==='settings'){
      const rows=preferenceRows(o,button,()=>{save();open('settings',selection);});
      bindingsIndex=actions.length;

@@ -48,6 +48,7 @@ export class Builder {
   room?:House;
   plans=new Map<House,number>();
 
+  private sf=0; private cf=1;
   private finishSeed=0;
   private s0 = 0; private z0 = 0; private f = 0;
   at(s: number, z: number, f: number, roomKey?:number) {
@@ -56,12 +57,13 @@ export class Builder {
       if(last)last.end=this.idx.length;
       this.ranges.push({key,start:this.idx.length,end:0});
     }
-    this.s0 = s; this.z0 = z; this.f = f;
+    this.s0 = s; this.z0 = z; this.f = f;this.sf=Math.sin(f);this.cf=Math.cos(f);
     this.finishSeed=hash(Math.round(s*20),Math.round(z*20),714)/4294967296;
   }
   /** one vertex in the current local frame: X right, Y absolute height, Z forward */
   v(X: number, Y: number, Z: number, n: number[], c: number[], u: number, vv: number, code: number, len = 0, seed = 0) {
-    const [s, z] = localToStrip(this.s0, this.z0, this.f, X, Z);
+    const {sf,cf}=this;
+    const s=this.s0+X*sf+Z*cf,z=this.z0-X*cf+Z*sf;
     const th = s / R, r = R - Y, ct = Math.cos(th), st = Math.sin(th);
     const index=this.count++,j=index%PAGE;
     if(!j)this.pages.push(page(PAGE));
@@ -84,7 +86,6 @@ export class Builder {
     }else if(!len&&!seed)seed=this.finishSeed;
     const i=j*3;
     pos[i]=r*st;pos[i+1]=-r*ct;pos[i+2]=z;
-    const sf = Math.sin(this.f), cf = Math.cos(this.f);
     const ns = n[0] * sf + n[2] * cf, nz = -n[0] * cf + n[2] * sf, nh = n[1];
     nrm[i]=ct*ns-st*nh;nrm[i+1]=st*ns+ct*nh;nrm[i+2]=nz;
     col[i]=c[0];col[i+1]=c[1];col[i+2]=c[2];

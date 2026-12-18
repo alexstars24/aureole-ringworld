@@ -2,7 +2,9 @@
 
 Work in priority order. These are goals and acceptance checks. [Play](../README.md#play) describes what is available; the [development log](DEVLOG.md) records the tests.
 
-## Now — different ways through the country
+## Now — the playable world
+
+Improve terrain, buildings and the logic of everyday life before adding narrative. Fix unstable movement and light, test the actual game in motion and keep startup and rendering costs visible. Replace structural flaws rather than layering effects on top.
 
 | Priority | Work | Ready for review when |
 |---|---|---|
@@ -11,7 +13,13 @@ Work in priority order. These are goals and acceptance checks. [Play](../README.
 | Inhabited places | Give people and animals a reason to stop, interact, share space and return. Connect remaining occupied balconies to the ground. | Follow the same individual over a day. Visit the household and check its whole approach and return. |
 | Surfaces | Let a common breeze move water, foliage and cloth. Inspect timber, rock and plaster up close. | Motion is visible at rest without crawling grain, hard cuts or extra camera motion. Measure the cost. |
 
-## Next — depth and polish
+## Next major collaboration — write the world together
+
+The two collaborators plan to discuss the setting first and then use AI to help write and edit a substantial [World](WORLD.md) in their own voice. The existing AI-written draft is working material. Some foundations may survive; no unexplored paragraph becomes canon by default. Names should be easy to recall and say, with room for history rather than obscurity.
+
+Write about the world independent of the traveller. Let centuries of choices leave physical, social and artistic traces. Connect the engineered habitat and its limits to settlement, architecture, authority, livelihoods, belief and art. Distinguish what happened from the stories people tell about it, including conflicting traditions. Explore ideas freely, even when the current engine cannot represent them. Decide separately what to build. The writing phase has not started. Do not fill in history or rename places on behalf of the collaborators.
+
+## Continuing playtests
 
 - Review a whole day's work at a house and a shared station. Improve handoffs, individual behaviour and work sounds before adding routine counts.
 - Tune movement after the ground and approaches settle. Compare first and third person and keyboard and controller. Test on a physical Xbox controller when available.

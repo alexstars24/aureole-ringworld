@@ -12,7 +12,7 @@ export const FX = Math.ceil(NX / 4), FZ = Math.ceil(NZ / 4);
 const DS = CIRC / FX, DZ = 2 * HW / FZ;
 
 /** Forest density 0..1 on a 16 m grid: moderate slopes in moist country, broken into stands. */
-export function forestMap(world: WorldData) {
+export function forestMap(world: Pick<WorldData,'height'|'water'|'flow'>) {
   const f = new Uint8Array(FX * FZ);
   for (let y = 0; y < FZ; y++) for (let x = 0; x < FX; x++) {
     const s = (x + 0.5) * DS, z = -HW + (y + 0.5) * DZ;

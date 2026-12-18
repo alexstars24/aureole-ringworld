@@ -1,6 +1,6 @@
 import { wrap,offset } from './country.ts';
 import { HW } from './const.ts';
-import { airAt, swell } from './wind.ts';
+import { waveAt } from './water.ts';
 
 // Closed routes on broad, navigable stretches. The two long sides of each run
 // are joined by half circles so speed is continuous even at the landing.
@@ -60,11 +60,10 @@ export function rippleAtBlade(b:Launch,k:number,reach=2.057){
 // Use the water's wave train, damped by the keel and the load. The eye
 // follows the height of its own seat, never the full roll of the hull.
 export function rocking(s:number,z:number,yaw:number,t:number,stroke:number,effort:number){
-  const p=s*swell.s+z*swell.z-t*swell.time,wind=airAt(s,z,t);
-  const gradient=wind*swell.height*Math.cos(p),c=Math.cos(yaw),v=Math.sin(yaw);
-  const heave=wind*swell.height*.81*Math.sin(p)+effort*.006*Math.sin(stroke*2);
-  const pitch=-gradient*(c*swell.s+v*swell.z)+effort*.013*Math.sin(stroke);
-  const roll=gradient*(v*swell.s-c*swell.z)+.013*wind*Math.sin(1.24*t+z);
+  const {h,ds,dz}=waveAt(s,z,t),c=Math.cos(yaw),v=Math.sin(yaw);
+  const heave=h*.91+effort*.006*Math.sin(stroke*2);
+  const pitch=-(c*ds+v*dz)*.82+effort*.013*Math.sin(stroke);
+  const roll=v*ds-c*dz;
   return {heave,pitch,roll};
 }
 
@@ -75,9 +74,9 @@ export function passenger(boat:Voyage,time:number,side=0,at?:Heading){
   return {s:wrap(s+seat*c-1.76*side*v),z:z+seat*v+1.76*side*c,yaw};
 }
 
-export function afloat(boat:Voyage,pose:Heading&{speed:number},t:number){
+export function afloat(boat:Voyage,pose:Heading&{speed:number},t:number,clock=t){
   const {s,z,yaw,speed}=pose;
-  const stroke=Array.isArray(boat)?t*3.16+boat[5]*17:boat.stroke;
+  const stroke=Array.isArray(boat)?clock*3.16+boat[5]*17:boat.stroke;
   const effort=Array.isArray(boat)?+(speed>0):Math.abs(boat.pull)+Math.abs(boat.turn);
   return {stroke,effort,...rocking(s,z,yaw,t,stroke,effort)};
 }
@@ -138,7 +137,7 @@ export function passing(track:number[],loans:Launch[]){
 // Integrate the keel and sweep both ends. A blocked bow can still reverse;
 // grazing the bank never snaps the hull through a jetty or up a fall.
 export function row(b:Launch,dt:number,move:{moveX:number;moveY:number},
-  wet:(s:number,z:number,r:number)=>boolean){
+  wet:(s:number,z:number,r:number)=>boolean,current={s:0,z:0}){
   const effort=Math.min(1,Math.hypot(move.moveX,move.moveY));
   const old=b.stroke,norm=Math.max(.001,Math.abs(move.moveY)+Math.abs(move.moveX));
   const grip=1-Math.exp(-dt*16);
@@ -158,8 +157,15 @@ export function row(b:Launch,dt:number,move:{moveX:number;moveY:number},
   for(let i=0;i<n;i++){
     const a=b.yaw+1.36*move.moveX*dt/n;
     if(a!==b.yaw&&clear(b.s,b.z,a))b.yaw=a;
-    const s=wrap(b.s+Math.cos(b.yaw)*b.speed*dt/n),z=b.z+Math.sin(b.yaw)*b.speed*dt/n;
-    if(clear(s,z,b.yaw)){b.s=s;b.z=z;}else b.speed=0;
+    const s=wrap(b.s+(Math.cos(b.yaw)*b.speed+current.s)*dt/n),z=b.z+(Math.sin(b.yaw)*b.speed+current.z)*dt/n;
+    if(clear(s,z,b.yaw)){b.s=s;b.z=z;}
+    else{
+      // A cross-current against a quay must not pin a boat that is
+      // rowing parallel to it. Test the whole keel before sliding.
+      const along=wrap(b.s+Math.cos(b.yaw)*b.speed*dt/n),across=b.z+Math.sin(b.yaw)*b.speed*dt/n;
+      if(clear(along,across,b.yaw)){b.s=along;b.z=across;}
+      else b.speed=0;
+    }
   }
   // In a turn one blade drives and the other backs water. Count the two
   // catches independently, including a blade re-entering after a rest.

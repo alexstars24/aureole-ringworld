@@ -2,6 +2,12 @@
 
 Build a plausible country around a single extraordinary sight: the landscape returning overhead. The opposite shore should read as air between two inhabited places. Preserve differences in height, haze and illumination. A flat blue band, a thin halo or uniform lights around the entire circuit loses that scale.
 
+## Moving light
+
+A boat tied up in still air need not rise far. Read the motion by the changing slope of the reflected bank, the wake left behind a blade and the shadow between sun glints. Keep the depth of the bed legible at a clear edge. The water must move with the camera locked. Do not substitute camera sway, a scrolling colour field or a permanent white V.
+
+Read the breeze from the free hem, the tip of the rush, the lag of a crown and the changing foot of a fall. The trunk and fastening should stay put. At the high court compare the open drum, the long shaded crossing and the light thrown by each lamp onto its own landing. Read the seams on a sheet of copper in both its colour and its reflection.
+
 ## Distance, light and material
 
 - **Across the ring:** compare a town by day without lamps and after dark with only inhabited windows. Keep the great arches open to the valley. Hold a few sharp stars through clear sky without adding noise to the water or turning the night grey.

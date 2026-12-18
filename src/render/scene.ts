@@ -1,4 +1,4 @@
-import { waterSky, waterView, waveField } from './water-light.ts';
+import { waterSky, waterView, waveField, lift, waterHighlights } from './water-light.ts';
 import { cliffLayers, duneGrain, glacierGrain, ringNoise, ringUV, soilSamples, swaths, meadowColour, windGrass } from './land-grain.ts';
 import { desertBed, groundCover } from './ground-cover.ts';
 import { vaultLight } from './vault-light.ts';
@@ -7,15 +7,13 @@ import { shutters } from './shutters.ts';
 import { lastStep, meadowBed, meadowCells, meadowPoint, relativeTo, tuftGeometry } from './meadow-cells.ts';
 import { woodland } from './woodland.ts';
 import { longFields } from '../ring/fields.ts';
-import { cinder, glade, quarry } from '../ring/habitats.ts';
 import { channelAt, inlet, brink, raceFloor, raceLevel, races } from '../ring/spillway.ts';
-import { swell } from '../ring/wind.ts';
-import { blown, brush } from './wind.ts';
+import { currentAt } from '../ring/water.ts';
+import { blown, brush, heading } from './wind.ts';
 import { wildflowers } from './wildflowers.ts';
-import { offset, valley } from '../ring/country.ts';
-import { openRock, blueIce, mineral, vault, keels, garden } from '../ring/formations.ts';
-import { sandSea } from '../ring/dunes.ts';
-import { rainShadow, savanna, waterMeadow } from '../ring/rain-shadow.ts';
+import { offset } from '../ring/country.ts';
+import { openRock, vault, keels, garden } from '../ring/formations.ts';
+import { waterMeadow } from '../ring/rain-shadow.ts';
 // Scene for milestone A: terrain (quadtree LOD in strip space, bent onto the cylinder on
 // the GPU), water, rim walls, the sky with Erebus, the ring's air, sun and shadows.
 import * as THREE from 'three/webgpu';
@@ -31,21 +29,22 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { R, HW, CIRC, DX, NX, NZ, WALL_H, WALL_T, stripToWorld, sunDir, sunLit } from '../ring/const.ts';
 
 import { regionAt } from '../ring/regions.ts';
-import { fbm, hash as ihash } from '../ring/noise.ts';
+import { hash as ihash } from '../ring/noise.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { COMMON, SKY, ATMO } from './skyWgsl.ts';
 import { terrainCuts, tileBatch, GRID, type Patch } from './terrain-cuts.ts';
 export { nearSpacing } from './terrain-cuts.ts';
-import { shoreField } from '../ring/shore.ts';
+import SurveyWorker from './survey.worker.ts?worker&inline';
+import {survey} from './survey.ts';
 import { createFalls, pressureLine } from './falls.ts';
 import { createSkyIslands } from './sky-islands.ts';
-import { cascadeAt, courtSite, skyPoolAt } from '../ring/sky-islands.ts';
+import { cascadeAt, courtSite, poolCurrent, skyPoolAt } from '../ring/sky-islands.ts';
 import { kingdom } from './kingdom.ts';
 import { millWorks } from './works.ts';
 import { Masonry } from '../ring/masonry.ts';
 import { loadSurfaces } from './surfaces.ts';
 import { loadGround, L } from './ground.ts';
-import { forestMap, forestSampler, FX, FZ } from '../ring/forest.ts';
+import { forestSampler, FX, FZ } from '../ring/forest.ts';
 import { createTrees } from './trees.ts';
 import { createRocks } from './rocks.ts';
 import { layoutVillages, villageAllows, villageMaskAt, MASK } from '../ring/villages.ts';
@@ -68,9 +67,9 @@ export interface RingScene {
   shadows: ReturnType<typeof createSunShadows>;
 
   surfaces: Awaited<ReturnType<typeof loadSurfaces>>;
-  looms: ReturnType<typeof createVillages>['looms'];
-  lamps: ReturnType<typeof createVillages>['lampsByRoom'];
-  wells: ReturnType<typeof createVillages>['wells'];
+  looms: Awaited<ReturnType<typeof createVillages>>['looms'];
+  lamps: Awaited<ReturnType<typeof createVillages>>['lampsByRoom'];
+  wells: Awaited<ReturnType<typeof createVillages>>['wells'];
   residents: ReturnType<typeof createResidents>;
   /** bellcap fungi: [s, z, height, tint, rnd] */
   bellcaps: number[][];
@@ -84,7 +83,7 @@ export interface RingScene {
   /** the places between the towns, what of them is solid, and the embers (hide one when collected) */
   places: import('../ring/places.ts').Place[];
   masonry: Masonry;
-  chime:ReturnType<typeof createVillages>['chime'];
+  chime:Awaited<ReturnType<typeof createVillages>>['chime'];
   /** ground height including the fine relief the shader adds near the camera */
   windows: ReturnType<typeof shutters>['windows'];
   wood:ReturnType<typeof woodland>;
@@ -103,10 +102,13 @@ export interface RingScene {
 // Bound both histories regardless of how many times a trail is revisited.
 function surfaceTraces(){
   const buffer=(n:number)=>Array.from({length:n},()=>new THREE.Vector4(0,0,0,-1000));
-  const prints=buffer(24),rings=buffer(6);
+  const prints=buffer(24),rings=buffer(9),sources=buffer(9);
   let foot=0,wave=0,last=-10;
   const lastSplash=uniform(-10);
-  return {prints,rings,lastSplash,get steps(){return foot;},
+  return {prints,rings,lastSplash,reset(){
+      for(const mark of [...prints,...rings])mark.w=-1000;
+      foot=wave=0;last=lastSplash.value=-10;
+    },get steps(){return foot;},
     tread(s:number,z:number,yaw:number,side:number,time:number){
       prints[foot++%prints.length].set(s-.114*side*Math.sin(yaw),z+.114*side*Math.cos(yaw),Math.atan2(Math.sin(yaw),Math.cos(yaw))+.064*side,time);
     },
@@ -115,14 +117,37 @@ function surfaceTraces(){
       // [-π,π] distinguishes a cloven print without another uniform.
       prints[foot++%prints.length].set(s,z,Math.atan2(Math.sin(yaw),Math.cos(yaw))+4*Math.PI,time);
     },
-    splash(s:number,z:number,time:number,force:number){
-      if(time-last<.32 && force<1)return;
-      rings[wave++%rings.length].set(s,z,force,time);
+    // Carry each impact with the water, not the hull. Re-evaluate from
+    // birth so paused/repeated renders cannot advance a wave.
+    transport(time:number){
+      if(time-lastSplash.value>2.4)return;
+      rings.forEach((r,i)=>{
+        const age=time-r.w,src=sources[i];
+        if(age<0||age>2.4)return;
+        r.x=src.x+src.z*age;r.y=src.y+src.w*age;
+      });
+    },
+    splash(s:number,z:number,time:number,force:number,h=0){
+      if(time>=last&&time-last<.32&&force<1)return;
+      const flow=skyPoolAt(s,z,h)!==undefined?poolCurrent(s,z):currentAt(s,z,time);
+      const slot=wave++%rings.length;
+      sources[slot].set(s,z,flow.s,flow.z);
+      rings[slot].set(s,z,force,time);
       last=lastSplash.value=time;
     }};
 }
 
+function landscape(world:WorldData){
+  return new Promise<ReturnType<typeof survey>>((resolve,reject)=>{
+    const worker=new SurveyWorker();
+    worker.onmessage=({data})=>{worker.terminate();resolve(data);};
+    worker.onerror=e=>{e.preventDefault();worker.terminate();reject(e);};
+    worker.postMessage({height:world.height,water:world.water,flow:world.flow});
+  }).catch(()=>survey(world));
+}
+
 export async function createScene(canvas: HTMLCanvasElement, world: WorldData): Promise<RingScene> {
+  const grids=landscape(world), materials=Promise.all([loadGround(),loadSurfaces()]);
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, reversedDepthBuffer: true, trackTimestamp: /[?&](manual|perf)/.test(location.search) });
   await renderer.init();
   renderer.toneMapping = THREE.NeutralToneMapping;   // keeps hue and saturation better than AgX for foliage
@@ -151,67 +176,6 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const hTex = tex(world.height, NX, NZ, THREE.RedFormat, THREE.FloatType);
   const wTex = tex(world.water, NX, NZ, THREE.RedFormat, THREE.FloatType);
 
-  // the shore: distance to the waterline and the level of the nearest water (src/ring/shore.ts)
-  const shore = shoreField(world.height, world.water, NX, NZ, DX), shoreData = new Float32Array(NX * NZ * 2);
-  for (let i = 0; i < NX * NZ; i++) { shoreData[i * 2] = shore.dist[i]; shoreData[i * 2 + 1] = shore.level[i]; }
-  const sTex = tex(shoreData, NX, NZ, THREE.RGFormat, THREE.FloatType);
-  // region character, with the same meandering borders the bake used
-  const RW = 1024, RH = 128, reg = new Uint8Array(RW * RH * 4);
-  for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
-    const s = (x + 0.5) / RW * CIRC, z = -HW + (y + 0.5) / RH * 2 * HW;
-    const r = regionAt(s + 420 * fbm(s, z, 24, 3, 7)), o = (y * RW + x) * 4;
-    const dry=rainShadow(s,z);
-    reg[o] = (r.arid+(1-r.arid)*dry)*255; reg[o + 1] = r.cold*(1-dry)*255; reg[o + 2] = Math.max(r.terrace,dry)*255; reg[o + 3] = Math.max(r.basins,waterMeadow(s,z))*(1-dry)*(1-mineral(s,z))*255;
-  }
-  const rTex = tex(reg, RW, RH, THREE.RGBAFormat, THREE.UnsignedByteType);
-  const [{color:gC,normal:gN,means:gMean},surfaces]=await Promise.all([loadGround(),loadSurfaces()]);
-  const forest = forestMap(world), fSampler = forestSampler(forest);
-  // Reuse the coarse canopy grid. The close grass pass samples it
-  // directly; carry substrate to the land in a vertex varying.
-  const coverData=new Uint8Array(FX*FZ*4);
-  for(let i=0;i<forest.length;i++){
-    const s=(i%FX+.5)*CIRC/FX,z=(Math.floor(i/FX)+.5)*2*HW/FZ-HW;
-    coverData[4*i]=forest[i];
-    // These mutually distant mineral beds all displace grass. Share
-    // a channel and separate them by longitude, not another texture.
-    const limestone=Math.abs(s-vault.s)<265?openRock(s,z):0;
-    const sinter=Math.abs(s-15826)<260?mineral(s,z):0;
-    coverData[4*i+1]=Math.round(255*Math.max(cinder(s,z),limestone,sinter,blueIce(s,z)));
-    // Grass uses a coarse exclusion. The ground itself samples the
-    // filtered deposit survey, independent of the size of a triangle.
-    coverData[4*i+2]=Math.round(255*Math.max(glade(s,z),sandSea(s,z)));
-    // The quarry and the high pasture have disjoint footprints, with
-    // kilometres of empty samples around their shared channel's split.
-    coverData[4*i+3]=Math.round(255*(s<15500?savanna(s,z):quarry(s,z)));
-  }
-  const forTex = tex(coverData, FX, FZ, THREE.RGBAFormat, THREE.UnsignedByteType);
-  // slope (dh/ds, dh/dz) per texel, as half floats
-  const gradData = new Uint16Array(NX * NZ * 2);
-  for (let y = 0; y < NZ; y++) for (let x = 0; x < NX; x++) {
-    const i = y * NX + x, H = world.height;
-    const gxv = (H[y * NX + (x + 1) % NX] - H[y * NX + (x + NX - 1) % NX]) / (2 * DX);
-    const gzv = (H[Math.min(NZ - 1, y + 1) * NX + x] - H[Math.max(0, y - 1) * NX + x]) / ((Math.min(NZ - 1, y + 1) - Math.max(0, y - 1)) * DX);
-    gradData[i * 2] = THREE.DataUtils.toHalfFloat(gxv); gradData[i * 2 + 1] = THREE.DataUtils.toHalfFloat(gzv);
-  }
-  const gradTex = tex(gradData as any, NX, NZ, THREE.RGFormat, THREE.HalfFloatType);
-  // drainage, actual tree cover and the lie of the land in one texture: B the height over the mean
-  // within 16 m (hollow or knoll), A over the mean within 120 m (valley floor or ridge)
-  const boxMean = (src: Float32Array, r: number) => {   // separable box mean, wrapping along the ring
-    const tmp = new Float32Array(NX * NZ), out = new Float32Array(NX * NZ);
-    for (let y = 0; y < NZ; y++) { const o = y * NX; let acc = 0; for (let k = -r; k <= r; k++) acc += src[o + ((k + NX) % NX)]; for (let x = 0; x < NX; x++) { tmp[o + x] = acc / (2 * r + 1); acc += src[o + (x + r + 1) % NX] - src[o + (x - r + NX) % NX]; } }
-    for (let x = 0; x < NX; x++) { let acc = 0, n = 0; for (let k = 0; k <= r && k < NZ; k++) { acc += tmp[k * NX + x]; n++; } for (let y = 0; y < NZ; y++) { out[y * NX + x] = acc / n; const a = y + r + 1, b = y - r; if (a < NZ) { acc += tmp[a * NX + x]; n++; } if (b >= 0) { acc -= tmp[b * NX + x]; n--; } } }
-    return out;
-  };
-  const meanS = boxMean(world.height, 4), meanL = boxMean(world.height, 30);
-  const packData = new Uint8Array(NX * NZ * 4);
-  for (let y = 0; y < NZ; y++) for (let x = 0; x < NX; x++) {
-    const i = y * NX + x;
-    packData[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(128 + (world.height[i] - meanS[i]) * 8)));
-    packData[i * 4 + 3] = Math.max(0, Math.min(255, Math.round(128 + (world.height[i] - meanL[i]) * 2)));
-    packData[i * 4] = world.flow[i];
-    // The tree survey fills green before the first upload.
-  }
-  const packTex = tex(packData, NX, NZ, THREE.RGBAFormat, THREE.UnsignedByteType);
   // tileable noise, four independent channels
   const NS = 256, noiseData = new Uint8Array(NS * NS * 4);
   const vnoise = (x: number, y: number, p: number, seed: number) => {   // value noise, period p in both axes
@@ -248,14 +212,38 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     return (0.35 + 1.25 * ss(0.25, 0.8, Math.hypot(gxv, gzv))) * ss(0.5, 3.0, h - w) * n * flat * (1-ss(.08,.56,built));
   };
   noiseTex.wrapT = THREE.RepeatWrapping;
+  // ---- villages: layout, and their ground as two texture arrays (one layer per region) ----
+  const villages = layoutVillages(world);
+
+  // ---- WGSL helpers ----
+  const common = wgsl(COMMON);
+  const skyFn: any = wgslFn(SKY.slice(SKY.indexOf('fn skyRadiance')), [common, wgsl(SKY.slice(0, SKY.indexOf('fn skyRadiance')))]);
+  const atmoFn: any = wgslFn(ATMO, [common]);
+  // cheap sky for reflections: deep blue space with the glow around Erebus (no lensing)
+  const skyCheapFn: any = wgslFn(`fn skyCheap(dir: vec3f, sun: vec3f, sunE: f32) -> vec3f {
+    let mu = max(dot(dir, sun), 0.0);
+    return vec3f(0.006, 0.010, 0.022) + vec3f(1.0, 0.75, 0.5) * sunE * (0.02 * pow(mu, 8.0) + 0.6 * pow(mu, 400.0));
+  }`);
+  const shadowFn: any = wgslFn(`fn sunVis(P: vec3f, L: vec3f) -> f32 { return ringShadow(P, L); }`, [common]);
+
+  // the houses first: their lamps and windows make the night light the other materials read
+  const masonry = new Masonry(),contacts=softContacts(),court=courtSite();
+  const groundAt = (ts: number, tz: number) => sampleField(world.height, ts, tz) + detailAt(ts, tz);
+  const [{color:gC,normal:gN,means:gMean},surfaces]=await materials;
+  const vill = await createVillages(scene, villages, { contacts,stone:surfaces.stone, shadowFn, uSun, uSunE, uTime, layer: MID_CASTER }, (ts, tz) => sampleField(world.height, ts, tz), B => kingdom(B,(x,z)=>sampleField(world.height,x,z),world.places,masonry,groundAt));
+
+  const {shore,shoreData,reg,RW,RH,forest,coverData,gradData,packData}=await grids;
+  const fSampler=forestSampler(forest);
+  const forTex = tex(coverData, FX, FZ, THREE.RGBAFormat, THREE.UnsignedByteType);
+  const rTex = tex(reg, RW, RH, THREE.RGBAFormat, THREE.UnsignedByteType);
+  const sTex = tex(shoreData, NX, NZ, THREE.RGFormat, THREE.FloatType);
+  const gradTex = tex(gradData as any, NX, NZ, THREE.RGFormat, THREE.HalfFloatType);
+  const packTex = tex(packData, NX, NZ, THREE.RGBAFormat, THREE.UnsignedByteType);
   // Height taps and exact foot samples always request level zero. Angular
   // detail and soil can filter away, with no unfiltered high air shimmer.
   for(const map of [noiseTex,gradTex,packTex]){
     map.generateMipmaps=true;map.minFilter=THREE.LinearMipmapLinearFilter;
   }
-
-  // ---- villages: layout, and their ground as two texture arrays (one layer per region) ----
-  const villages = layoutVillages(world);
 
   const NV = Math.max(1, villages.length);
   const vData = new Uint8Array(MASK * MASK * 4 * (NV+1)), vCode = new Uint8Array(MASK * MASK * (NV+1));
@@ -317,17 +305,6 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     return sin(dot(pN, vec2(cos(a), sin(a))).mul(6.2832 / 0.9)).mul(0.5).add(0.5);
   };
 
-  // ---- WGSL helpers ----
-  const common = wgsl(COMMON);
-  const skyFn: any = wgslFn(SKY.slice(SKY.indexOf('fn skyRadiance')), [common, wgsl(SKY.slice(0, SKY.indexOf('fn skyRadiance')))]);
-  const atmoFn: any = wgslFn(ATMO, [common]);
-  // cheap sky for reflections: deep blue space with the glow around Erebus (no lensing)
-  const skyCheapFn: any = wgslFn(`fn skyCheap(dir: vec3f, sun: vec3f, sunE: f32) -> vec3f {
-    let mu = max(dot(dir, sun), 0.0);
-    return vec3f(0.006, 0.010, 0.022) + vec3f(1.0, 0.75, 0.5) * sunE * (0.02 * pow(mu, 8.0) + 0.6 * pow(mu, 400.0));
-  }`);
-  const shadowFn: any = wgslFn(`fn sunVis(P: vec3f, L: vec3f) -> f32 { return ringShadow(P, L); }`, [common]);
-
   // ---- strip helpers in TSL ----
   const stripUV = (s: any, z: any) => vec2(s.div(CIRC), z.add(HW).div(2 * HW));
   /** How the land lies at (s, z): ridge (knolls and upper slopes, dry, thin) and hollow (dips and
@@ -363,10 +340,6 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     return { d, above, beach, bank, wetBand, sea, marsh };
   };
   const bend = (s: any, h: any, z: any) => { const th = s.div(R), r = float(R).sub(h); return vec3(sin(th).mul(r), cos(th).mul(r).negate(), z); };
-  // the houses first: their lamps and windows make the night light the other materials read
-  const masonry = new Masonry(),contacts=softContacts(),court=courtSite();
-  const groundAt = (ts: number, tz: number) => sampleField(world.height, ts, tz) + detailAt(ts, tz);
-  const vill = createVillages(scene, villages, { contacts,stone:surfaces.stone, shadowFn, uSun, uSunE, uTime, layer: MID_CASTER }, (ts, tz) => sampleField(world.height, ts, tz), B => kingdom(B,(x,z)=>sampleField(world.height,x,z),world.places,masonry,groundAt));
   // The grass compute pass needs drainage and ground occupancy together.
   // Cover the actual rotated floor slabs, including remote keeps and mills
   // outside the ordinary village masks. Do not clear grass under high bridges.
@@ -1225,7 +1198,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // The angle itself would line up all the exposed seed heads.
     const maturity=fract(B4.w.mul(97));
     const stretch=maturity.sub(.5).mul(blade.z.min(1.2).sub(.46)).mul(.93).add(1);
-    let sway=vec2(1,.3).mul(gust.mul(.34).add(.032)),rise=height.mul(stretch);
+    let sway=heading(gS,gZ,uTime).mul(gust.mul(.34).add(.032)),rise=height.mul(stretch);
     if(tracks){
       const foot=tracks.element(instanceIndex);
       const {push,touch}=brush(gS,gZ,hG,uFeet);
@@ -1347,7 +1320,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const ang = r3.mul(40.0), ca = cos(ang), sa = sin(ang);
     const sway = blown(gS,gZ,uTime);
     const {touch,push}=brush(gS,gZ,hR,uFeet);
-    const bendR=vec2(1,.3).mul(sway.mul(.12).add(.03)).add(push.mul(.18)).mul(pl.y.mul(pl.y)).mul(hgt);
+    const bendR=heading(gS,gZ,uTime).mul(sway.mul(.12).add(.03)).add(push.mul(.18)).mul(pl.y.mul(pl.y)).mul(hgt);
     const lx = pl.x.mul(wid).mul(select(part.equal(0), hgt, float(1))), lz = pl.z.mul(wid).mul(select(part.equal(0), hgt, float(1)));
     const dS = ca.mul(lx).sub(sa.mul(lz)).add(bendR.x), dZ = sa.mul(lx).add(ca.mul(lz)).add(bendR.y);
     // they stand in the shallows: rooted on the bed, not on the water surface
@@ -1373,6 +1346,25 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     scene.add(reedMesh);
   }
 
+  // Resolve the broad pressure pulse on the mesh. Shorter concentric
+  // waves live in its normal field, not in a decal attached to the boat.
+  const wakeLift=(p:any,distance:any,t:any)=>Fn(()=>{
+    const h=float(0).toVar();
+    If(distance.lessThan(36).and(t.sub(traces.lastSplash).lessThan(2.4)),()=>{
+      Loop(traces.rings.length,({i})=>{
+        const wave=(rings as any).element(i),age=t.sub(wave.w);
+        If(age.greaterThanEqual(0).and(age.lessThan(2.4)),()=>{
+          const d=length(relativeTo(p,wave.xy));
+          const lag=d.sub(age.mul(2.62));
+          const front=exp(lag.mul(lag).mul(-.48));
+          const tail=exp(lag.add(1.6).mul(lag.add(1.6)).mul(-.55));
+          h.addAssign(front.sub(tail).mul(wave.z).mul(.009)
+            .mul(smoothstep(0,.18,age)).mul(smoothstep(2.4,.18,age)));
+        });
+      });
+    });
+    return h.mul(smoothstep(36,21,distance));
+  })();
   // An impact sends a train of rings away from its original point.
   const wakeAt=(pN:any,wDist:any,t:any)=>Fn(()=>{
     const ripple=vec2(0).toVar();
@@ -1380,10 +1372,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       Loop(traces.rings.length,({i})=>{
         const wave=(rings as any).element(i),age=t.sub(wave.w),delta=pN.sub(wave.xy);
         const local=vec2(delta.x.sub(delta.x.div(CIRC).round().mul(CIRC)),delta.y);
-        const d=length(local),lag=age.mul(2.35).sub(d);
-        If(age.lessThan(2.4).and(lag.greaterThan(-.14)).and(lag.lessThan(1.12)),()=>{
-          const amp=cos(lag.mul(14)).mul(smoothstep(-.14,.08,lag)).mul(smoothstep(.06,1.12,lag).oneMinus())
-            .mul(smoothstep(.03,2.4,age).oneMinus()).mul(wave.z).mul(.116);
+        const d=length(local),lag=age.mul(1.62).sub(d);
+        If(age.greaterThanEqual(0).and(age.lessThan(2.4)).and(lag.greaterThan(-.14)).and(lag.lessThan(1.12)),()=>{
+          const amp=cos(lag.mul(10.8)).mul(smoothstep(-.14,.08,lag)).mul(smoothstep(.06,1.12,lag).oneMinus())
+            .mul(smoothstep(.03,2.4,age).oneMinus()).mul(wave.z).mul(.145).div(d.add(.65).sqrt());
           ripple.addAssign(local.mul(amp).div(max(d,.15)));
         });
       });
@@ -1395,24 +1387,16 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const channelBounds=new THREE.Sphere(new THREE.Vector3(...stripToWorld((inlet+brink)/2,200,0)),61);
   const cover=terrainCuts(world);
   const eyeFrustum = new THREE.Frustum(), clipMatrix = new THREE.Matrix4();
-  // A flat reach can carry water. Sample the course once per longitude,
-  // not a full flow texture per terrain cell. Both arms drain to the sea.
-  const bedData=new Float32Array(NX*4);
-  for(let i=0;i<NX;i++){
-    const s=(i+.5)*DX,{centre,width}=valley(s);
-    const slope=(valley(s+12).centre-valley(s-12).centre)/24;
-    const speed=(s<13500?-1:1)*Math.min(.93,41/width)/Math.hypot(1,slope);
-    bedData.set([centre,width,speed,speed*slope],4*i);
-  }
-  const bedTex=tex(bedData,NX,1,THREE.RGBAFormat,THREE.FloatType);
   const waterMat = new THREE.MeshPhysicalNodeMaterial({ior:1.333});
   {
     const wV=fold(wTex);
     // Long swells displace actual vertices, only in sufficiently deep
     // water. Fade them out before the coarse tile edges can split.
     const windV=blown(snapS,zV,uTime);
-    const driftV=sin(snapS.mul(swell.s).add(zV.mul(swell.z)).sub(uTime.mul(swell.time)));
-    const fetch=smoothstep(.47,3.1,wV.sub(hBaseV)).mul(smoothstep(105,45,patchDistance));
+    const waterPoint=vec2(snapS,zV);
+    const surfaceDistance=length(bend(snapS,wV,zV).sub(uCamPos));
+    const driftV=lift(waterPoint,uTime,windV).add(wakeLift(waterPoint,surfaceDistance,uTime));
+    const fetch=smoothstep(.015,.63,wV.sub(hBaseV)).mul(smoothstep(105,45,surfaceDistance));
     // Use the pool material and its real wave coordinates right up to
     // the brink. The lower gallery still belongs to the original grid.
     const race=tile.w.lessThan(0),along=gp.x.mul(tile.z).div(GRID);
@@ -1420,7 +1404,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const zz=select(race,tile.y.sub(gp.y.mul(tile.w).div(GRID)),zV);
     const crest=mix(edge.x,edge.y,along.mul(.5).min(1));
     const run=mix(crest,edge.z,along.sub(2).max(0).div(brink-inlet-2));
-    const surfaceV=select(race,run,wV.add(driftV.mul(swell.height).mul(fetch).mul(windV)));
+    const surfaceV=select(race,run,wV.add(driftV.mul(fetch)));
     const vW=varying(vec3(sx,surfaceV,zz),'vWater');
     const ruffle=varying(select(race,.82,windV),'vGust');
     const course=varying(select(race,smoothstep(0,4,along),0),'vCourse');
@@ -1436,42 +1420,17 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const east=at(eW,0),west=at(-eW,0),north=at(0,eW),south=at(0,-eW);
     const gW=vec2(east.g.sub(west.g),north.g.sub(south.g)).div(2*eW);
     const allWet=smoothstep(.4,-4,max(max(east.r,west.r),max(north.r,south.r)));
-    const bed=texture(bedTex,vec2(s.div(CIRC),.5)).level(float(0));
-    const channel=smoothstep(176,71,bed.y).mul(smoothstep(1.07,.55,abs(z.sub(bed.x)).div(bed.y)));
-    const downhill=gW.mul(float(-25).max(float(-1.6).div(length(gW).max(.001))));
-    const river=bed.zw.mul(channel).add(downhill.mul(channel.mul(-.44).add(1)));
-    const flow=mix(river.mul(allWet),vec2(1.24,0),course);
-    const flowSpeed=length(flow);
-    // Give a scrolling patch zero weight on the frame when it rewinds.
-    const ph0 = fract(t.mul(0.18)), ph1 = fract(t.mul(0.18).add(0.5)), wph = abs(ph0.mul(2).sub(1)).oneMinus();
-    const fo0=flow.mul(ph0).div(.18),fo1=flow.mul(ph1).div(.18);
-    const drift=smoothstep(.16,.01,flowSpeed);
-    // Only the transition from a still lake to running water needs
-    // both fields. Elsewhere skip the unused gradients entirely.
-    const rippled=(o:any,wind:any)=>Fn(()=>{
-      const n=float(0).toVar();
-      If(drift.lessThan(1),()=>{
-        const first=ringNoise(pN.sub(fo1),.5,o),second=ringNoise(pN.sub(fo0),.5,o.add(17));
-        n.assign(mix(first,second,wph));
-      });
-      If(drift.greaterThan(0),()=>{n.assign(mix(n,ringNoise(pN,.5,o.add(wind.mul(t))),drift));});
-      return n;
-    })();
-    const swellX=ringNoise(pN,.09,vec2(-.084,-.032).mul(t));
-    const swellZ=ringNoise(pN,.09,vec2(13,7).add(vec2(-.067,-.022).mul(t)));
-    const finer=vec2(rippled(vec2(0),vec2(-.34,-.131)),rippled(vec2(4,9),vec2(-.298,-.093)));
-    const swellNoise=vec2(swellX,swellZ);
-    const wn=swellNoise.mul(.081).add(finer.mul(flowSpeed.mul(.49).add(1).mul(.059)));
     const wDist=length(positionWorld.sub(cameraPosition));
-    const waves=waveField(pN,t,ruffle,swellNoise.add(finer.mul(.56)));
-    const wake=wakeAt(pN,wDist,t);
-    // The hanging fall strikes this lake, not the ground beneath it.
+    const resolution=varying(select(race,0,fetch),'vWaveDepth');
+    const waves=waveField(pN,t,ruffle,resolution);
+    const wake=wakeAt(pN,wDist,t).mul(smoothstep(27,16,wDist));
+    // Wave train radiating from the actual foot of the hanging fall.
     const impact=pN.sub(uCascade.xy),impactRange=length(impact);
     const surge=smoothstep(42,7,impactRange);
-    const outward=impact.div(impactRange.max(.8)).mul(sin(impactRange.mul(2.1).sub(t.mul(6.2)).add(finer.x.mul(2))))
+    const outward=impact.div(impactRange.max(.8)).mul(sin(impactRange.mul(2.1).sub(t.mul(4.54))))
       .mul(surge.mul(.079));
-    const ripples=outward.add(wn.mul(ruffle.mul(.72).add(.66)).add(waves.slope).add(wake));
-    const nS = normalize(vec3(ripples.x, 1, ripples.y).mul(vec3(smoothstep(900.0, 60.0, wDist).mul(0.8).add(0.2), 1, smoothstep(900.0, 60.0, wDist).mul(0.8).add(0.2))));
+    const ripples=outward.add(waves.slope).add(wake).sub(gW.mul(allWet).clamp(-.17,.17));
+    const nS=normalize(vec3(ripples.x,1,ripples.y));
     const fr = frame(s);
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
     waterMat.normalNode = transformNormalToView(nW);
@@ -1485,62 +1444,19 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const peat=smoothstep(3040,3550,s).mul(smoothstep(5830,5330,s)).mul(smoothstep(580,763,z));
     const shoal=mix(mix(vec3(.047,.134,.103),vec3(.079,.092,.044),peat),vec3(.102,.234,.222),high);
     const body=mix(shoal,mix(vec3(.005,.032,.043),vec3(.031,.098,.136),high),smoothstep(.5,20,depth));
-    // foam where the water thins out at the shore; on the sea it laps up and down the beach
-    const seaW = smoothstep(2.0, 0.5, vW.y);
-    const lap = sin(t.mul(0.9).add(s.mul(Math.round(.045*R)/R)).add(z.mul(0.03))).mul(0.09).mul(seaW);
-    // on fast water, thin streaks of foam drawn out along the current and carried with it
-    // Use distance across the bed rather than rotating the whole noise
-    // field about longitude zero. Thin filaments follow a turning reach.
-    const streak = (fo:any,o:number) => {
-      const across=z.sub(mix(fo.y,bed.x,channel)).add(swellZ.mul(.39));
-      const centre=vec2(s.sub(fo.x),across.mul(3.4));
-      return ringNoise(centre,1.28,vec2(o)).mul(.78)
-        .add(ringNoise(centre,2.76,vec2(o+13)).mul(.22));
-    };
-    const streaks=Fn(()=>{
-      const stream=float(0).toVar();
-      If(flowSpeed.greaterThan(.39).and(wDist.lessThan(150)),()=>{
-        stream.assign(smoothstep(.298,.56,mix(streak(fo1,0),streak(fo0,31),wph)));
-      });
-      return stream;
-    })();
-    const foamN=ringNoise(pN,.8,vec2(-.48,-.15).mul(t)).mul(.5).add(finer.y.mul(.33));
-    // Foam fans out below each gate; the two races at the gorge curl
-    // around the rock under the bridge. Reuse the wave and foam fields.
-    const raceFoamPhase = abs(z.add(2).add(wn.x.mul(12)).mul(.193).sin());
-    const plume = smoothstep(58,47,abs(z)).mul(smoothstep(26,3,abs(s.sub(16375)).add(foamN.mul(9))))
-      .mul(raceFoamPhase.mul(.39).add(.50).add(foamN.mul(.85)));
-    const eddy = smoothstep(318,102,abs(s.sub(12755))).mul(smoothstep(56,29,abs(z)))
-      .mul(smoothstep(.19,.61,foamN.add(wn.y.mul(2.1)))).mul(.45);
-    // A very shallow triangle in a still backwater is not a breaking
-    // wave. Only the exposed bay washes up the beach. A river can carry
-    // foam, but not up its dry skirt or on the ends of the coarse mesh.
-    const surf=seaW.mul(smoothstep(.32,0,depth.add(lap)))
-      .mul(smoothstep(-.19,.27,foamN)).mul(ruffle.mul(.49).add(.41));
+    // Aerate at impacts and steep drops only. Quiet banks meet the
+    // displaced surface directly; no coloured ribbons or animated foam.
     const found=smoothstep(.012,.13,depth);
-    const raceFoam=streaks.mul(smoothstep(.39,1.55,flowSpeed)).mul(.234)
-      .mul(smoothstep(.21,.83,depth)).mul(smoothstep(150,30,wDist));
-    const boil=smoothstep(19,5,impactRange.add(foamN.mul(12))).mul(smoothstep(-.42,.27,foamN.add(swellX.mul(.46))));
-    const foam=surf.mul(smoothstep(250,40,wDist)).add(raceFoam).add(max(boil,max(plume,eddy))).mul(found).clamp(0,1);
-    // water running down a steep chute (a slot canyon's bed, a cascade) is white: ropes pouring
-    // down, the height being the coordinate along the fall
-    // A waterline close to the eye spans sub-millimetre pixel footprints.
-    // World coordinates lose those bits and turn the face test into speckle.
+    const boil=smoothstep(13,3,impactRange).mul(.52);
+    const plunge=smoothstep(54,41,abs(z)).mul(smoothstep(19,3,abs(s.sub(16376)))).mul(.48);
+    const foam=max(boil,plunge).mul(found);
     const waterCross=cross(dFdx(positionView),dFdy(positionView));
     const upDot=abs(dot(normalize(waterCross),transformNormalToView(fr.up)));
-    const steepW=smoothstep(.92,.72,upDot).mul(allWet).mul(found).mul(smoothstep(.4,1.18,flowSpeed));
-    const chute=Fn(()=>{
-      const whiten=float(0).toVar();
-      If(steepW.greaterThan(0),()=>{
-        const across=s.add(z).mul(.7);
-        const rope=mx_noise_float(vec2(across.mul(.5),vW.y.mul(.08).add(t.mul(1.8)))).mul(.6)
-          .add(mx_noise_float(vec2(across.mul(1.6),vW.y.mul(.22).add(t.mul(3.3)))).mul(.4));
-        whiten.assign(steepW.mul(smoothstep(-.4,.4,rope).mul(.45).add(.5)));
-      });
-      return whiten;
-    })();
+    const steepW=smoothstep(.92,.72,upDot).mul(allWet).mul(found);
+    const chute=steepW.mul(.68);
+    waterMat.outputNode=waterHighlights();
     waterMat.colorNode = mix(body, vec3(0.75, 0.78, 0.78), max(foam, chute).clamp(0, 1));
-    waterMat.roughnessNode = waves.blur.mul(.13).add(.193).add(foam.mul(.32));
+    waterMat.roughnessNode = waves.blur.mul(.076).add(.136).add(foam.mul(.32));
     waterMat.metalnessNode = float(0);
     const {cosv,fres,ray}=waterView(nW,positionWorld.sub(cameraPosition));
     const day=shadowFn({P:positionWorld,L:uSun}).mul(smoothstep(-.065,.12,dot(fr.up,uSun)));
@@ -1570,7 +1486,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       });
       return occlusion;
     })();
-    const skyOpening=mix(vec3(skyGap.mul(.76).add(.24)),vec3(.18,.31,.26),shore.mul(.9));
+    const skyOpening=mix(vec3(skyGap.mul(.91).add(.09)),vec3(.12,.24,.16),shore.mul(.94));
     const bank=skyRefl.mul(skyOpening).add(vec3(.56,.68,.75).mul(veil).mul(day.mul(.87).add(.13)));
     waterMat.emissiveNode = bank.mul(fres).mul(select(frontFacing,1,.045)).add(vec3(.59,.69,.73).mul(foam).mul(day.mul(.72).add(.078))).add(body.mul(vec3(0.3, 0.45, 0.7)).mul(uSunE).mul(day.mul(0.08).add(0.01)));
     // shallow water is clear over its bed (the terrain darkens the bed with depth) and closes
@@ -1580,7 +1496,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // where a river drops over a cliff the height map stands its surface up into a sheet hanging
     // off the rock; the fall is drawn by falls.ts instead, so a steep surface is not drawn here
     const level = smoothstep(0.35, 0.6, upDot);
-    const pathDepth=depth.mul(course.mul(.78).add(1));
+    // Refracted path through the water column (Snell, air → water).
+    const transmission=cosv.mul(cosv).sub(1).div(1.333**2).add(1).sqrt();
+    const pathDepth=depth.div(transmission).mul(course.mul(.78).add(1));
     const topOpacity = mix(max(max(float(1).sub(exp(pathDepth.mul(-1.1))).mul(0.95), fres.mul(1.3)), foam), chute, steepW).clamp(0.0, 0.97).mul(level);
     // From below, bottom depth no longer measures the optical path. Leave the overhead
     // window clear and close it at grazing incidence, where the underside reflects.
@@ -1823,7 +1741,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // Integrate the air, contact shade and water column once. Bloom and
   // the final exposure read the same linear image, before tone mapping.
   const litScene = rtt(composite,null,null,{depthBuffer:false});
-  const bl = bloom(litScene, 0.105, 0.4, 2.45);
+  const bl = bloom(litScene, .075, .34, 2.65);
   // tone map and encode here, then anti-alias the final image (thin edges crawled when moving)
   pipeline.outputColorTransform = false;
   const finalOut = () => fxaa(renderOutput(litScene.add(bl)));
@@ -1863,6 +1781,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     update(phi, time) {
       const spray=cascadeAt(time);
       uCascade.value.set(spray.s,spray.z,spray.ds,spray.dz);
+      traces.transport(time);
       const L = sunDir(phi);
       uSun.value.set(L[0], L[1], L[2]); uPhi.value = phi; uTime.value = time;jets(time);
       uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, renderer.domElement.height);
@@ -1876,9 +1795,18 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       landNear.submit();
       const th=Math.atan2(camW.x,-camW.y),sCam=((th*R)%CIRC+CIRC)%CIRC;
       uGrassCell.value.set(Math.round(sCam/GSP)%Math.round(CIRC/GSP),Math.round(camW.z/GSP));uCamS.value.set(sCam,camW.z);
-      const dt=lastT<0?0:time-lastT;
+      // A title preview or restored save can be hours away on the
+      // simulation clock. Never integrate that seek as a gameplay frame.
+      const dt=lastT<0||time-lastT>.25?0:Math.max(0,time-lastT);
       updateSeal(camW,camera.fov);
-      boats.update(camW,time);vill.roomsNear(camW,dt);works(sCam,time);trees.update(sCam,camW.z,camW,camera.fov);rocks.update(sCam,camW.z);
+      boats.update(camW,time);
+      // Passing skiffs disturb the same surface even with no passenger.
+      for(const b of boats.fleet){
+        if(Math.abs(offset(b.s-sCam))>23||Math.abs(b.z-camW.z)>23||Math.abs(b.h-(R-Math.hypot(camW.x,camW.y)))>18)continue;
+        const {speed}=boats.at(b.route,time);
+        if(speed>1)traces.splash(b.s-2.36*Math.cos(b.yaw),b.z-2.36*Math.sin(b.yaw),time,.58);
+      }
+      vill.roomsNear(camW,dt);works(sCam,time);trees.update(sCam,camW.z,camW,camera.fov);rocks.update(sCam,camW.z);
       trees.trim(eyeFrustum,beam,sunShadows.midColumn,camW,camera.fov);rocks.trim(eyeFrustum,beam,camW);
       bellcaps.trim(eyeFrustum,beam,sunShadows.midColumn,camW,camera.fov);
       const el=-L[0]*Math.sin(th)+L[1]*Math.cos(th);

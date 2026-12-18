@@ -24,7 +24,7 @@ button {
 }
 button:focus { outline: 0 }
 button:focus-visible, button.selected, button:hover { color: var(--brass); border-color: var(--brass) }
-button.selected::before { content: '◇'; position: absolute; left: -1.14em; color: var(--brass) }
+button.selected::before { content: ''; position: absolute; top: 50%; left: -1.03em; width: .5em; height: .5em; border: 1px solid var(--brass); transform: translateY(-50%) rotate(45deg) }
 
 /* The landscape continues to the right of the title and paused sheets. */
 #title {

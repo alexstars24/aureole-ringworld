@@ -7,7 +7,10 @@ import { offset } from './country.ts';
 // around the circuit let us cross longitude zero without a change of phase.
 export const breeze={s:Math.PI*2*231/CIRC,z:.021,time:.73};
 export const gust={s:Math.PI*2*788/CIRC,z:.084,time:1.92};
-export const swell={s:Math.PI*2*1294/CIRC,z:.095,time:1.62,height:.048};
+export const veer={s:Math.PI*2*53/CIRC,z:-.013,time:.285};
+export function crosswind(s:number,z:number,t:number){
+  return .24+.49*Math.sin(veer.time*t-veer.s*s-veer.z*z);
+}
 export function airAt(s:number,z:number,t:number){
   return .5+.33*Math.sin(breeze.time*t-breeze.s*s-breeze.z*z)+.17*Math.sin(gust.time*t-gust.s*s-gust.z*z);
 }
@@ -36,8 +39,8 @@ export function ringWindAt(s: number, z: number, h: number, t: number): WindVec 
 
   // 1. Gentle high-altitude prevailing breeze along +s (strengthens smoothly above h = 180 m)
   const alt = ss(140, 420, h);
-  let ws = alt * 1.4 * pulse;
-  let wz = alt * 0.25 * Math.sin(s * Math.PI * 2 / CIRC * 3 + t * 0.08);
+  let ws = (.28+alt*1.12)*pulse;
+  let wz = ws*crosswind(s,z,t);
   let wh = 0;
 
   // 2. Glass rim-wall cascade & rebound band: cool air slides down the 1 km glazing near |z| > 1060 m,

@@ -1,3 +1,4 @@
+import { currentAt } from './ring/water.ts';
 // Thin desktop entry: the simulation, atlas, input, score and land keep
 // separate state. Survey flight is independent of developer render overrides.
 import * as THREE from 'three/webgpu';
@@ -9,7 +10,7 @@ import { Neighbours } from './game/neighbours.ts';
 import { gap,wrap,offset,type Point } from './ring/country.ts';
 import { channelAt } from './ring/spillway.ts';
 import { dispatchAt } from './ring/dispatch.ts';
-import { islandView, skyPoolAt, fullWindAt, updraftColumnAt } from './ring/sky-islands.ts';
+import { islandView, poolCurrent, skyPoolAt, fullWindAt, updraftColumnAt } from './ring/sky-islands.ts';
 import { crossing } from './ring/masonry.ts';
 import { footing as hoofGround, alight, saddleTop, ride as lope, seatRise, saddleHeight, type Mount, type Path } from './ring/bridle.ts';
 import { clearHull, rippleAtBlade, row, type Voyage } from './ring/boatways.ts';
@@ -20,7 +21,7 @@ import { createSound } from './audio/sound.ts';
 import { soundscape } from './audio/valleys.ts';
 import { createPlayer,P,type Mode,type World,type Player } from './game/player.ts';
 import { createMaren } from './render/maren.ts';
-import { settings,resume,store,opening,checkpoint,recordTravel,restorePosition } from './game/shelf.ts';
+import { settings,resume,store,blank,opening,checkpoint,recordTravel,restorePosition } from './game/shelf.ts';
 import { withinReach, facing, acrossWall } from './game/reach.ts';
 import { Controls } from './game/controls.ts';
 import { advanceFlight,aerialView } from './game/flight.ts';
@@ -196,6 +197,7 @@ function trackNeighbours(){
 }
 const physics:World={ground:solidGround,platform,water,circ:CIRC,halfWidth:HW,
   soffit:(s,z,h)=>RS.masonry.soffit(s,z,h),
+  current:(s,z,h,d)=>skyPoolAt(s,z,h)!==undefined?poolCurrent(s,z):currentAt(s,z,simTime,d),
   wind:(s,z,h)=>fullWindAt(s,z,h,simTime),
   updraftColumn:updraftColumnAt,
   collide(s,z,r,h,fromS,fromZ){
@@ -301,8 +303,11 @@ function followBody(dt:number,oldH:number,oldMode:Mode){
     RS.traces.tread(st.s,st.z,Math.atan2(st.vz,st.vs),hero.step()%2?1:-1,simTime);
   }
   if(st.mode==='swim'&&st.submerged<.57&&(oldMode!=='swim'||st.speed>.42))
-    RS.traces.splash(st.s,st.z,simTime,oldMode==='swim'?.45:1.4);
-  if(aboard&&(Array.isArray(aboard)||Math.abs(aboard.speed)>.48))RS.traces.splash(st.s-3*Math.cos(st.yaw),st.z-3*Math.sin(st.yaw),simTime,.53);
+    RS.traces.splash(st.s,st.z,simTime,oldMode==='swim'?.45:1.4,st.h);
+  if(aboard&&!Array.isArray(aboard)&&Math.abs(aboard.speed)>.48){
+    const trail=2.36*Math.sign(aboard.speed);
+    RS.traces.splash(aboard.s-trail*Math.cos(st.yaw),aboard.z-trail*Math.sin(st.yaw),simTime,.53);
+  }
   RS.residents.visitor=mounted??st;RS.fauna.visitor=mounted??st;
   const glass=!surveying()&&controls.down('mark');
   const view=tracking.frame(dt,st,oldH,oldMode,orbit,glass?{...options,firstPerson:true}:options,hero.group.matrix.elements,seated);
@@ -343,20 +348,23 @@ function render(dt: number) {
 
 // dynamic resolution: the render scale follows the frame rate, so a warm, throttled
 // MacBook Air keeps its smoothness and a cool one gets the sharper picture
-let renderScale = Math.min(1,1.16/devicePixelRatio), perfT = 0, perfFrames = 0, calm = 0, slow = 0, failedAt = 9, failedT = 0;
+let renderScale = Math.min(1,1.16/devicePixelRatio), perfT = 0, perfFrames = 0, calm = 0, slow = 0, failedAt = 9;
+const failedEye=new THREE.Vector3(),failedAim=new THREE.Vector3(),aimDir=new THREE.Vector3();
 // with hysteresis: every change resamples the whole picture, so flipping up and down every few
 // seconds read as the image shimmering even when standing still. Lower quickly when slow; raise
-// only after 6 calm seconds, and not back to a scale that was too slow within the last minute.
+// only after sustained headroom. Retry a rejected scale after changing scenery, not on a timer.
 function adaptResolution(dt: number) {
   if ((window as any).__noAdapt || dt>.25) return;
-  perfT += dt; perfFrames++; failedT += dt;
+  perfT += dt; perfFrames++;
   if (perfT < 1.0) return;
   const fpsNow = perfFrames / perfT; perfT = 0; perfFrames = 0;
-  if (failedT > 60) failedAt = 9;
+  const lens=RS.camera;
+  lens.getWorldDirection(aimDir);
+  if(lens.position.distanceToSquared(failedEye)>55**2||aimDir.dot(failedAim)<.68)failedAt=9;
   let next = renderScale;
   if (fpsNow < 52) { slow++; calm = 0; } else if (fpsNow >= 57) { calm++; slow = 0; } else { calm = 0; slow = 0; }
-  if (slow >= 2 || fpsNow < 30) { failedAt = renderScale; failedT = 0; next = renderScale * (fpsNow < 30 ? 0.85 : 0.92); slow = 0; }
-  else if (calm >= 6 && performance.now()-lastTurn>450 && renderScale * 1.06 < failedAt - 0.01) { next = renderScale * 1.06; calm = 0; }
+  if (slow >= 2 || fpsNow < 30) { failedAt=renderScale; failedEye.copy(lens.position);failedAim.copy(aimDir); next = renderScale * (fpsNow < 30 ? 0.85 : 0.92); slow = 0; }
+  else if (calm >= 8 && performance.now()-lastTurn>900 && renderScale * 1.06 < failedAt - 0.01) { next = renderScale * 1.06; calm = 0; }
   next = Math.min(devicePixelRatio<=1?1.15:.86, Math.max(.46, next));
   if (Math.abs(next - renderScale) > 0.01) { renderScale = next; resize(); }
 }
@@ -510,7 +518,7 @@ function rowBoat(dt:number){
        if(x!==s||z!==t)return false;
      }
      return true;
-   });
+   },currentAt(boat.s,boat.z,simTime));
    if(dipping){
      soundtrack?.cue('oar');
      for(const k of [-1,1])if((dipping&(k>0?2:1))&&!RS.boats.highBank(boat,k,level)){
@@ -669,7 +677,11 @@ function travel(dt:number){
  }
  if(mounted)rideOverland(dt);else if(aboard)rowBoat(dt);else stepPlayer(dt);
  saveAcc+=dt;
- if(saveAcc>5){saveAcc=0;save();}
+ if(saveAcc>5){
+   saveAcc=0;
+   if(window.requestIdleCallback)window.requestIdleCallback(()=>save(),{timeout:750});
+   else save();
+ }
 }
 function frame(now:number){
  requestAnimationFrame(frame);frameCount++;
@@ -688,7 +700,7 @@ function frame(now:number){
    if(!menus.active&&!playing()){
      // Live establishing shot looks through the river arches, not at a static backdrop.
      simTime+=dt;cameraMode='fixed';hero.group.visible=false;
-     cam.s=12406+Math.sin(simTime*.04)*21;cam.z=89+Math.cos(simTime*.043)*20;cam.h=222+Math.sin(simTime*.053)*5;cam.yaw=-.429;cam.pitch=.174;phi=skyFor(12800,.74);
+     cam.s=12406;cam.z=109;cam.h=222;cam.yaw=-.429;cam.pitch=.174;phi=skyFor(12800,.74);
      render(dt);
    }
    return;
@@ -722,7 +734,7 @@ function frame(now:number){
 }
 let wasMarking=false,mixMode='';
 function input(){
- $('begin').onclick=enter;$('options').onclick=()=>menus.open('settings');
+ $('begin').onclick=enter;$('new-game').onclick=()=>menus.open('confirm');$('options').onclick=()=>menus.open('settings');
  cv.addEventListener('click',lock);
  let lockTime=-Infinity;
  document.addEventListener('pointerlockchange',()=>{
@@ -761,6 +773,27 @@ async function boot(){
  world=await loadWorld();const tLoad=performance.now();
  $('sub').textContent='Drawing the two shores…';
  RS=await createScene(cv,world);
+ // Snapshot only mutable gameplay state, before applying any saved positions.
+ // Keep object identities used by the atlas, route planners and render batches.
+ const home=RS.mounts.animals.map(m=>({...m})),moored=RS.boats.dinghies.map(b=>({...b.route}));
+ const dawn=RS.residents.remember();
+ function restart(){
+   for(const key of book.unlit??[])RS.lamps.set(key,true);
+   for(const w of RS.windows)w.night=undefined;
+   for(const loom of RS.looms.values())loom.reset();
+   for(const well of RS.wells)well.step(3);
+   RS.traces.reset();RS.masonry.bridge=false;
+   RS.boats.dinghies.forEach((b,i)=>Object.assign(b.route,moored[i]));
+   RS.mounts.animals.forEach((m,i)=>{
+     Object.assign(m,home[i]);m.h=solidGround(m.s,m.z);Object.assign(m,hoofGround(bridlePath,m));
+   });
+   RS.residents.restore(dawn);
+   for(const key of Object.keys(book))Reflect.deleteProperty(book,key);
+   Object.assign(book,blank());
+   display.reset();saveAcc=hudAcc=simTime=0;orbit.dist=4.8;
+   player=createPlayer(physics,opening.s,opening.z);
+   enter();updateExposure(0,true);save();
+ }
  // Restore only known craft on a still navigable surface. Ignore stale
  // positions after a bake that has moved the shore or put up a pier.
  for(const [i,b] of (book.boats??[]).entries()){
@@ -794,12 +827,12 @@ async function boot(){
  menus=folio(book,controls,{
    chart:fieldAtlas(world,book,RS.villages,houses,RS.masonry,RS.canopyAt,RS.boats.dinghies.map(v=>v.route),RS.mounts.animals),
    pose:()=>({s:player.st.s,z:player.st.z,h:player.st.h,yaw:orbit.yaw}),
-   flying:surveying,sun:()=>phi,save,restore:()=>restore(true),lock,signal,fly:startSurvey,leave:leaveSurvey,
+   flying:surveying,sun:()=>phi,restart,save,restore:()=>restore(true),lock,signal,fly:startSurvey,leave:leaveSurvey,
  });
  $('sub').textContent='Lighting the valley…';
  placeCamera();RS.update(phi,0);
  await RS.renderer.compileAsync(RS.scene,RS.camera);
- if(book.duration>0)$('begin').textContent='Continue';
+ if(book.duration>0||book.rest){$('begin').textContent='Continue';$('new-game').hidden=false;}
  $('entries').hidden=false;$('sub').hidden=true;input();
   // debug hooks for tools/shots.mjs and tools/perf.mjs
   (window as any).__dbg = {

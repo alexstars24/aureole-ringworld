@@ -159,34 +159,29 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
 
   // light-space basis for snapping the moving maps to whole texels (no shimmer as they follow)
   const ex = new THREE.Vector3(), ey = new THREE.Vector3(), ez = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);
-  const lastL = new THREE.Vector3(), farEye=new THREE.Vector3(), farAim=new THREE.Vector3();
+  const farSun=new THREE.Vector3(),midSun=new THREE.Vector3(), farEye=new THREE.Vector3(), farAim=new THREE.Vector3();
   let farFov=0;
-  const follow = [{ L: mid, ahead: 250, moved: 120, slot: 1, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() },
-                  { L: near, ahead: 24, moved: 8, slot: 0, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() }];
+  const follow = [{ L: mid, ahead: 250, moved: 72, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() },
+                  { L: near, ahead: 24, moved: 8, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() }];
   const f0 = new THREE.Vector3();
-  let frame = 0;
+
   return {
     column,midColumn,
     /** L: unit vector toward the sun; cam, fwd: camera position and view direction (world). */
     update(L: THREE.Vector3, cam: THREE.Vector3, fwd: THREE.Vector3, fov:number) {
-      far.l.position.copy(L).multiplyScalar(2 * R); far.l.target.position.set(0, 0, 0);
       ez.copy(L); ex.crossVectors(up, ez).normalize(); ey.crossVectors(ez, ex);
-      // The sun turns 0.004 degrees a frame at normal speed. How far that moves a shadow depends
-      // on its height: a shadow's length goes as 1/tan(elevation), so near dawn and dusk a long
-      // shadow's tip slides metres per frame and a map refreshed only now and then makes it jump.
-      // Update the smaller near square every moving frame: feet, branches and
-      // the traveller's shadow must not freeze for three frames at midday.
-      // Stagger the expensive static landscape maps.
-      const turned = L.distanceTo(lastL) > 5e-3;
-      const camLen = Math.hypot(cam.x, cam.y) || 1, elev = Math.abs(Math.asin(Math.max(-1, Math.min(1, -(L.x * cam.x + L.y * cam.y) / camLen))));
-      const low = elev < 0.12, midSun = elev < 0.3;
-      const fi = frame++;
-      const farEvery = low ? 4 : midSun ? 8 : 16, folEvery = low ? 2 : 4;
-      // A map jump or a new view through the glass changes the actual
-      // terrain in the far map. Never show the previous cut for 15 frames.
+      // A frame counter strobes at different speeds on different GPUs.
+      // Budget projected shadow travel instead, shortening the interval
+      // at grazing incidence. Never move a cached light without its depth.
+      const camLen=Math.hypot(cam.x,cam.y)||1;
+      const elevation=Math.abs((L.x*cam.x+L.y*cam.y)/camLen);
+      const rate=THREE.MathUtils.smoothstep(elevation,.03,.46);
+      const farShift=.00022+.00077*rate,midShift=.00011+.00015*rate;
       const changedCut=cam.distanceToSquared(farEye)>180*180||Math.abs(fov-farFov)>9||
         (fov<53&&fwd.dot(farAim)<.88);
-      if (turned || changedCut || fi % farEvery === 0) {
+      if (changedCut || farSun.distanceToSquared(L)>=farShift*farShift) {
+        farSun.copy(L);
+        far.l.position.copy(L).multiplyScalar(2*R);
         far.s.needsUpdate=true;
         farEye.copy(cam);farAim.copy(fwd);farFov=fov;
       }
@@ -195,7 +190,8 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
         f0.copy(cam).addScaledVector(fwd, F.ahead);
         const a = Math.round(f0.dot(ex) / texel) * texel, b = Math.round(f0.dot(ey) / texel) * texel, d = f0.dot(ez);
         F.c.copy(ex).multiplyScalar(a).addScaledVector(ey, b).addScaledVector(ez, d);
-        if (F.L===near || turned || changedCut || (fi + F.slot) % folEvery === 0 || F.c.distanceTo(F.last) > F.moved) {
+        if (F.L===near || changedCut || midSun.distanceToSquared(L)>=midShift*midShift || F.c.distanceTo(F.last) > F.moved) {
+          if(F.L===mid)midSun.copy(L);
           F.last.copy(F.c);
           F.L.l.position.copy(F.c).addScaledVector(L, 2 * R); F.L.l.target.position.copy(F.c);
           F.L.s.needsUpdate = true;
@@ -211,7 +207,7 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
       bound(column.planes,near);
       bound(midColumn.planes,mid);
       for (const o of [far.l, far.l.target, mid.l, mid.l.target, near.l, near.l.target]) o.updateMatrixWorld();
-      if (turned) lastL.copy(L);
+
     },
     layers: { far, mid, near },
   };

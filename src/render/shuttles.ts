@@ -23,6 +23,7 @@ export function shuttle(B:Builder,q:House,key:number){
     attach(mesh:T.Mesh){part=mesh;mesh.matrixAutoUpdate=false;this.step(0);},
     get busy(){return elapsed<.82;},
     get side(){return sign;},
+    reset(){elapsed=.82;sign=-1;this.step(0);},
     pass(){
       if(this.busy)return;
       elapsed=0;sign=-sign;
