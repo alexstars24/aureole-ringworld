@@ -2,6 +2,10 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Standalone seal · Astra
+
+- Live check on the first deployment: both bridge controls and the Oculus arrival worked, but Chrome requested the absent host-root icon twice. Embed a small variant of the title seal in the entry file, without a host path or a second file. Rebuilt, passed 187 tests and decoded the inline image in Chrome on disk. Lowered and raised the crossing and flew to the court without console errors. Recheck the public URL in a clean profile after deployment.
+
 ## 2026-12-15 · Two evenings and a working mill crossing · Astra
 
 - Separate direct sunlight, hemisphere fill, nearby air and the response of the eye. Use the local ring opening at the receiver, not the camera's hour. A single street lamp field had lit the wrong storeys. Register the wick, floor and receiving height; separate the hearing floor, upper drum, mill and street lights. First pass overlit the bases of columns. Narrowed the spill and compared the same sightlines by day and night. In a 120-frame sunset the eye then brightened early at the tangent (mean grey 87 to 112). Projecting a broad sky patch through the rim instead gave 83 to 78 over frames 57–65, while the last direct light still reached the roof.

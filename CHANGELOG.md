@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Astra · Embed the ring seal as the tab icon so shared builds do not request an absent host icon.
+
 - 2026-12-15 · Astra · Rework sunlight, shadow and deck lighting, raise the island court, carry current over the falls, restore control in lift and let both banks operate the mill bridge.
 
 - 2026-12-15 · Astra · Open both palace galleries and roof gardens, with eight village records, supper seating and four resident workers behind the dais.
