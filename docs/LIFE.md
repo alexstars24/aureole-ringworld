@@ -14,6 +14,8 @@ A return visit should find a familiar person at a plausible point in their day. 
 
 **Exchange.** Each of the 216 townspeople, including the smiths, buyers, porters, mill workers and 22 keepers of shops on the span, has a distinct address and bed. A neighbour can call from the porch. Only someone at home and free to answer can come outside to receive them. A worker carries water back from the well. Stall ledges take two parcels each. Buyers can collect what someone else has left. These are movements of goods, not prices or a simulated economy.
 
+**On the island.** Two scribes and two stewards bring the household count to 220. They carry parcels out from their rooms, work at the long tables and sleep behind the dais. In each gallery the pair share the middle station and have a separate outer table each. A scribe takes longer over a page than a steward over a setting. The light at the hall, not in the valley or at the traveller’s position, sends them home. Ask about a discrepancy in the rolls or the place kept for the last courier.
+
 The street clock keeps running out of view. A compatible save carries the journey along each walk, task progress, station use and the stock left at a stall. A changed street plan starts new routines without erasing the traveller's journey.
 
 ## Habitat

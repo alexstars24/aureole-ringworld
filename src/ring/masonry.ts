@@ -44,7 +44,7 @@ export class Masonry {
   rooms:House[]=[];
   windows:Shutter[]=[];
   chimes:Chime[]=[];
-  benches:{s:number;z:number;h:number}[]=[];
+  benches:{s:number;z:number;h:number;face:1|-1}[]=[];
   grid=new Map<number,Block[]>();
   bridge=false;
   private lowering=false;

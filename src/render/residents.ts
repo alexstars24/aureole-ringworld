@@ -132,8 +132,8 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
   });
 
   return Object.assign(walkers,{
-    update(dt:number,camS:number,night:number,camZ=0,open=false,time=0,localNight?:number[]){
-      walkers.step(dt,camS,night,camZ,open,time,localNight);
+    update(dt:number,camS:number,night:number,camZ=0,open=false,time=0,localNight?:number[],courtNight=night){
+      walkers.step(dt,camS,night,camZ,open,time,localNight,courtNight);
       const n=meshes.map(()=>0);
       for(const w of people){
         let moving=w.moving;
@@ -144,7 +144,7 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
         let dw = Math.abs(w.s - camS); dw = Math.min(dw, CIRC - dw);
         const distance=Math.hypot(dw,w.z-camZ);if(distance>375)continue;
         const artisan=w.house&&w.house.room!.fit!.trade==='cottage'?craftAt(w.house):null;
-        const profile=w.post==='smith'?4:w.post==='miller'?5:
+        const profile=w.post==='scribe'?6:w.post==='steward'?8:w.post==='smith'?4:w.post==='miller'?5:
           artisan==='turn'?8:artisan==='weave'?6:artisan==='measure'?7:
           w.post==='host'?[6,1,8,7,7,1,8,0][w.v.index]:w.robe?(w.seed<.48?6:1):w.scale<.85?0:w.seed<.33?7:w.seed<.58?8:0;
         const role=distance>53?(profile===6||profile===1?3:2):profile;

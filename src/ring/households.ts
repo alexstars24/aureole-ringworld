@@ -4,9 +4,10 @@
 import { itinerary, type Point, type Trip, type streetPlanner } from './errands.ts';
 import { localToStrip, type House, type Village } from './villages.ts';
 import { market, marketPath } from './workday.ts';
+import { lodgings } from './court-life.ts';
 import { quarters } from './quarters.ts';
 
-export type Post = 'host'|'road'|'span'|'porter'|'miller'|'buyer'|'smith';
+export type Post = 'host'|'road'|'span'|'porter'|'miller'|'buyer'|'smith'|'scribe'|'steward';
 type Planner=ReturnType<typeof streetPlanner>;
 function dwelling(house:House,plan:Planner){
   const q=house,room=q.room!,fit=room.fit!,shop=room.stairs,bridge=fit.trade==='bridge';
@@ -121,6 +122,24 @@ export function households(v:Village,rooms:House[],plan:Planner){
   if(v.index===4){
     const span=rooms.filter(q=>q.room?.fit?.trade==='bridge');
     for(const [k,q] of span.slice(0,22).entries())homes.push(spanLife(q,span,k,plan));
+  }
+  return homes;
+}
+
+// Keep these households separate from street planning: ground samples
+// along these paths describe the valley several hundred metres below.
+export function courtHouseholds(rooms:House[],plan:Planner){
+  const homes:Household[]=[];
+  for(const q of lodgings){
+    const room=rooms.find(r=>r.s===q.s&&r.z===q.z&&r.floor===q.h);
+    if(!room)continue;
+    const home=dwelling(room,plan);
+    for(const work of q.stops){
+      const path:Point[]=[...home.porch.path,[q.lane,q.z],[q.lane,q.turn],[work.via,q.turn],[work.via,work.z]];
+      if(work.via!==work.s)path.push([work.s,work.z]);
+      home.trips.push(itinerary(path,'tally',q.face,plan.station('table:'+work.s+':'+work.z)));
+    }
+    homes.push({...home,post:q.post});
   }
   return homes;
 }

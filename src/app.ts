@@ -551,6 +551,10 @@ function action(){
 }
 function interact(){
  const target=action();if(!target)return;
+ if('record' in target){
+   const {name,entry}=target.record;
+   soundtrack?.cue('turn');toast(name+'  ·  '+entry,7400);return;
+ }
  if('register' in target){
    soundtrack?.cue('turn');toast(dispatchAt(target.register,simTime),5500);return;
  }
@@ -565,12 +569,13 @@ function interact(){
  if(target.label==='Sit down'){
    const {s,z,h}=player.st;
    save();footing={s,z,h};player.resetMotion();
-   Object.assign(player.st,target.seat,{yaw:Math.PI/2});
-   orbit.yaw=Math.PI/2;orbit.pitch=-.068;
+   Object.assign(player.st,target.seat);
+   orbit.yaw=target.seat.yaw;orbit.pitch=-.068;
    soundtrack?.cue('land');return;
  }
  if(target.label==='Stand up'){stand();return;}
  if(target.label==='Talk'){
+   toast('');
    RS.residents.talk.talk(target.person,RS.masonry.bridge);hudAcc=1;return;
  }
  hero.gesture(target.label==='Greet');

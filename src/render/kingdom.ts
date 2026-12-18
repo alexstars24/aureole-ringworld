@@ -182,6 +182,9 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
        const y=start+height*f, w=r*(watch&&f>.7?.124:.089);
        const point=(n:number,b:number)=>p(n*w,y+w*b);
        const color=rand()<.4?gold:ink;
+       // The two low western towers start below the hearing pavement.
+       // Their first lights would otherwise emerge at ankle height.
+       if(s===seat.s&&x===78&&y-4*w<seat.h+.5)continue;
        // A splayed surround casts its own shadow into the upper light.
        if(watch&&f>.7){
          const corners=[[1,-4],[-1,-4],[-1,2],[0,3.6],[1,2]];
@@ -466,18 +469,18 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    }
    body.add(s+x,z+d,3.2,9,h,h+2.41);
  }
- function bench(x:number,d:number,h:number){
-   body.benches.push({s:s+x,z:z+d,h:h+.53});
-   block(x,d,3.21,.59,h+.42,h+.53,oak,6,true);
-   block(x,d-.27,3.21,.078,h+.75,h+1.19,oak,6,true);
+ function bench(x:number,d:number,h:number,face:1|-1=1){
+   body.benches.push({s:s+x,z:z+d,h:h+.53,face});
+   block(x,d,3.21,.59,h+.42,h+.53,oak,JOINERY,true);
+   block(x,d-.27*face,3.21,.078,h+.75,h+1.19,oak,JOINERY,true);
    for(const k of [-1,1]){
      block(x+k*1.29,d,.16,.54,h-.3,h+.43,base);
-     block(x+k*1.29,d-.28,.16,.16,h,h+1.24,oak,WOOD);
+     block(x+k*1.29,d-.28*face,.16,.16,h,h+1.24,oak,WOOD);
    }
-   for(let j=0;j<6;j++)block(x-.26+j*.1,d-.224,.031,.02,h+.837,h+1.04-(j%3)*.041,gold,METAL);
+   for(let j=0;j<6;j++)block(x-.26+j*.1,d-.224*face,.031,.02,h+.837,h+1.04-(j%3)*.041,gold,METAL);
  }
  // Road wards share a roof and a blue pennant. Each carpenter cuts a different
- // inlay on the backboard. The bench faces the road (+z), clear of the lane.
+ // inlay on the backboard. The bench faces the road, clear of the lane.
  function refuge(p:Place){
    const x=-2.83,y=floor(p.s+x,p.z),e=y+2.56;
    bench(x,0,y);

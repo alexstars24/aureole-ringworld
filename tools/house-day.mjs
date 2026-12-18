@@ -42,7 +42,7 @@ try{
          const steps=Math.ceil(Math.hypot(x-a,z-b)*4);
          for(let k=1;k<=steps;k++){
            const s=a+(x-a)*k/steps,y=b+(z-b)*k/steps;
-           const [u,v]=R.masonry.push(s,y,w.post==='span'?272.15:R.groundAt(s,y),.23,1.72);
+           const [u,v]=R.masonry.push(s,y,w.post==='span'?272.15:w.post==='scribe'||w.post==='steward'?w.house.ground:R.groundAt(s,y),.23,1.72);
            if(Math.hypot(u-s,v-y)>.001)clipped++;
          }
        }
@@ -72,12 +72,16 @@ try{
    }
    sim.update(.02,1500,0,-580);
    for(const [w,set] of tasks)if((set.has('water')||set.has('market')||set.has('tally'))&&set.has('rest')&&sim.people.includes(w))away++;
-   return {workers:workers.length,people:sim.people.length,addresses:new Set(workers.map(w=>w.house)).size,
+   const court=workers.filter(w=>w.post==='steward'||w.post==='scribe').map(w=>({
+     name:w.name,post:w.post,worked:tasks.get(w).has('tally'),rested:tasks.get(w).has('rest')
+   }));
+   return {court,workers:workers.length,people:sim.people.length,addresses:new Set(workers.map(w=>w.house)).size,
       visits:workers.reduce((n,w)=>n+w.homeLife.porch.station.take,0),
       deliveries:sim.counters.reduce((n,q)=>n+q.station.put,0),collected:sim.counters.reduce((n,q)=>n+q.station.take,0),motion,stops,clipped,conflicts,jump,worst,towns:[...towns],away,slept,
       tasks:[...new Set([...tasks.values()].flatMap(s=>[...s]))],still:workers.filter(w=>w.task==='rest').length};
  });
  console.log(loom,report,errors);
+ assert(report.court.length===4&&report.court.every(w=>w.worked&&w.rested));
  assert.equal(report.people,report.workers);assert.equal(report.addresses,report.people);
  assert(report.tasks.includes('answer')&&report.visits>12&&report.deliveries>30&&report.collected>25);
  assert.equal(report.conflicts,0);assert.equal(report.clipped,0);assert(report.jump<.32);assert(report.away>20);

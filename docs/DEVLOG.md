@@ -2,6 +2,14 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Working wings of the high court · Astra
+
+- The galleries now hold eight readable village copies and three supper tables. The paired outside stairs rise 18 m to separate gardens. Kept a clear transverse walk in front of the gate. Split the roof pavement into short chords and replaced the first stacked crowns with irregular branches. The first dining layout left no place to sit; the new benches face inwards, and rising restores the approach position.
+- Two scribes and two stewards live in four rooms behind the dais. They reserve work stations, carry loads, answer questions and return to bed by the light at the court. Their routes are appended after the 216 valley residents. A matching older street clock retains existing progress. No geography bake required.
+- The first route probe used the valley height. Probing the gallery floor exposed 44 cuts at the piers in front of the two middle tables. Rerouted through the next bay and added a full-hall regression. In Chrome on the disk build, `house-day` then measured no cuts or station conflicts; 220 addresses, 220 sleepers, exact reload. All four workers reached both work and rest. Staged a visit to a scribe and a steward at their actual working tables, asked about the copies and supper, backed away and checked the work clock resumed. Cleared old reading text on entering conversation and repeated the check.
+- Rebuilt and passed 183 tests in 29 files. `presence`: ordinary wing from a staged summit, both meadow approaches, both roof returns from the gate, eight cases, four live registers, seating in both directions, 37 bench approaches, 153 stair buildings. `door-sight`: 480 entrances, 378,246 samples, zero cuts. `free-roam --doors`, `close-pass`, `conversations` and `look-flight` passed. Compared the Oculus at 240, 625 and 1,940 m, returning to 625 m with zero image delta.
+- The tables are set, not a simulated feast. No active court session, travelling courier or royal household simulation. The 17 high balcony rooms still require flight. No physical gamepad or sustained performance comparison.
+
 ## 2026-12-15 · The two registers · Astra
 
 - Crownbridge now keeps the public copies for all eight villages. The House of the Eight has a four-sided belfry on the existing council roof. Its map arrival faces the door from the return walk. Keep the bell stage as a service opening (flight only), not an occupied upper room. The palace carries the same eight-petal seal over the gate and the chair. Raised the dome on an open drum. The first broad gold courses flattened the copper at a distance; narrowed them to eight principal ribs and a lower row of lozenges. Thin the shells on the small cupolas so their bores stay positive.

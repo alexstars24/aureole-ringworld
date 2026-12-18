@@ -46,7 +46,7 @@ export { nearSpacing } from './terrain-cuts.ts';
 import { shoreField } from '../ring/shore.ts';
 import { createFalls, pressureLine } from './falls.ts';
 import { createSkyIslands } from './sky-islands.ts';
-import { skyPoolAt } from '../ring/sky-islands.ts';
+import { courtSite, skyPoolAt } from '../ring/sky-islands.ts';
 import { kingdom } from './kingdom.ts';
 import { millWorks } from './works.ts';
 import { Masonry } from '../ring/masonry.ts';
@@ -370,7 +370,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   };
   const bend = (s: any, h: any, z: any) => { const th = s.div(R), r = float(R).sub(h); return vec3(sin(th).mul(r), cos(th).mul(r).negate(), z); };
   // the houses first: their lamps and windows make the night light the other materials read
-  const masonry = new Masonry(),contacts=softContacts();
+  const masonry = new Masonry(),contacts=softContacts(),court=courtSite();
   const groundAt = (ts: number, tz: number) => sampleField(world.height, ts, tz) + detailAt(ts, tz);
   const vill = createVillages(scene, villages, { contacts,stone:surfaces.stone, shadowFn, uSun, uSunE, uTime, layer: MID_CASTER }, (ts, tz) => sampleField(world.height, ts, tz), B => kingdom(B,(x,z)=>sampleField(world.height,x,z),world.places,masonry,groundAt));
   // The grass compute pass needs drainage and ground occupancy together.
@@ -1865,12 +1865,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       bellcaps.trim(eyeFrustum,beam,sunShadows.midColumn,camW,camera.fov);
       const el=-L[0]*Math.sin(th)+L[1]*Math.cos(th);
       const night=1-sunLit([camW.x,camW.y,camW.z],L)*THREE.MathUtils.smoothstep(el,-.04,.12);
-      const localNight=villages.map(({site:v})=>{
+      const nightAt=(v:{s:number;h:number;z:number})=>{
         const angle=v.s/R,elevation=-L[0]*Math.sin(angle)+L[1]*Math.cos(angle);
         return 1-sunLit(stripToWorld(v.s,v.h+1.6,v.z),L)*THREE.MathUtils.smoothstep(elevation,-.04,.12);
-      });
+      };
+      const localNight=villages.map(({site})=>nightAt(site));
       boards.update(sCam,camW.z,dt,localNight);
-      residents.update(dt,sCam,night,camW.z,masonry.bridge,time,localNight);
+      residents.update(dt,sCam,night,camW.z,masonry.bridge,time,localNight,nightAt(court));
       for(const worker of residents.people){
         if(worker.draw){
           const well=vill.wells[worker.v.index];

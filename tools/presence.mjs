@@ -1,5 +1,6 @@
 // Stage the approaches only. Use normal inputs for the actual interactions
 // and a new browser profile so the release file cannot modify an owner save.
+import {archive,wingRise,wingStair} from '../src/ring/court-life.ts';
 import {registers,dispatchAt} from '../src/ring/dispatch.ts';
 import {court, courtSite} from '../src/ring/sky-islands.ts';
 import assert from 'node:assert/strict';
@@ -134,6 +135,50 @@ try{
   },{site,stairZ:court.stairZ});
   console.log('Oculus meadow to dais and back, both stairs:',paths);
   assert(paths.length===2&&paths.every(h=>Math.abs(h-site.h-.72)<.001));
+  const terraces=await p.evaluate(({site,wingStair})=>{
+    const d=__dbg,pl=d.player(),st=pl.st,heights=[];
+    for(const k of [-1,1]){
+      pl.resetMotion();
+      Object.assign(st,{s:site.s+85,z:site.z,h:site.h,mode:'ground'});
+      const lane=k<0?37.32:39.12;
+      const path=[[85,0],[85,lane],[149.5,lane],[149.5,wingStair.z],[112,wingStair.z],[112,40],[140,40]];
+      for(const [x,u] of [...path.slice(1),...path.slice(0,-1).reverse()]){
+        const s=site.s+x,z=site.z+k*u;
+        for(let n=0;n<1250&&Math.hypot(s-st.s,z-st.z)>.125;n++){
+          pl.update(1/60,{moveX:0,moveY:1,camYaw:Math.atan2(z-st.z,s-st.s)});
+          if(st.mode!=='ground')throw Error('Lost footing at '+[st.s,st.z,st.h]);
+        }
+        if(Math.hypot(s-st.s,z-st.z)>.15)throw Error('Wing blocked at '+[st.s,st.z,st.h]+' to '+[s,z]);
+        if(x===140||u===0)heights.push(st.h-site.h);
+      }
+    }
+    return heights;
+  },{site,wingStair});
+  console.log('Roof walks from the gate and back:',terraces);
+  assert.deepEqual(terraces,[wingRise,0,wingRise,0]);
+  for(const record of archive){
+    await p.evaluate(({s,z,h})=>{
+      const d=__dbg,pl=d.player();pl.resetMotion();
+      Object.assign(pl.st,{s,z:z+1.48,h,mode:'ground',yaw:-Math.PI/2});
+      Object.assign(d.orbit,{yaw:-Math.PI/2,pitch:-.32});
+    },record);
+    await wait('Read record');await p.keyboard.press('e');
+    await p.waitForFunction(text=>document.getElementById('toast').textContent===text,record.name+'  ·  '+record.entry,{timeout:3000});
+  }
+  console.log('Read all',archive.length,'village records');
+  for(const k of [-1,1]){
+    const z=await p.evaluate(({site,k})=>{
+      const d=__dbg,pl=d.player();pl.resetMotion();
+      const z=site.z+35+k*1.53,yaw=k*Math.PI/2;
+      Object.assign(pl.st,{s:site.s+109.62,z,h:site.h,yaw,mode:'ground'});
+      Object.assign(d.orbit,{yaw,pitch:-.91});return z;
+    },{site,k});
+    await wait('Sit down');await p.keyboard.press('e');await wait('Stand up');
+    assert(Math.abs(await p.evaluate(()=>__dbg.orbit.yaw)+k*Math.PI/2)<.01);
+    await p.keyboard.press('e');await frames(4);
+    assert(Math.abs(await p.evaluate(()=>__dbg.player().st.z)-z)<.02);
+  }
+  console.log('Two-sided seating and return passed');
   for(const desk of registers){
     const time=await p.evaluate(({s,z,h,yaw})=>{
       const d=__dbg,pl=d.player();
@@ -186,8 +231,9 @@ try{
     const blocked=[];
     for(const b of seats){
       pl.resetMotion();
-      Object.assign(pl.st,{s:b.s,z:b.z+1.38,h:d.solidGround(b.s,b.z+1.38,b.h),yaw:-Math.PI/2});
-      Object.assign(d.orbit,{yaw:-Math.PI/2,pitch:-.57});
+      const z=b.z+b.face*1.27,yaw=-b.face*Math.PI/2;
+      Object.assign(pl.st,{s:b.s,z,h:d.solidGround(b.s,z,b.h),yaw});
+      Object.assign(d.orbit,{yaw,pitch:-.68});
       if(d.action()?.label!=='Sit down')blocked.push([b.s,b.z,b.h,pl.st.h]);
     }
     d.sky(-.48);

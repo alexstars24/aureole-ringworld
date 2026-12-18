@@ -62,6 +62,10 @@ A petition lies open on blue cloth. A courier takes its twin by the high road to
 
 The eight long petals of the seal belong to the eight villages. Each weaves its own sign for the palace gate. The great copper ribs above the hall follow the eight divisions of the seal. The chair below it belongs to one household, but the cloth at the gate must come from all eight.
 
+The eight cases beneath the blue hangings each hold a village copy. The scribes have to copy the corrections too. A figure struck through in the barley accounts once spared the crown forty loaves a day until a baker pointed out the smaller hand below it. The children who carried water to the cutting had been counted in the second sum. At Seven Wells the old bread list is still kept folded in its cover. Its high copy opens out across the reading ledge.
+
+The rooms behind the chair belong to the people who tend the two galleries. The scribes work on the dry side; the stewards keep the long tables opposite. A place is left set even after the last meal. A courier held below by the wind is owed supper at the hour of arrival. On the roofs the low stone beds keep a little soil out of the wind. The last light reaches the flowers there long after the tables are in shade.
+
 ### The second crossing
 
 A later court put a toll on the new stone bridge to pay for an enlargement of the palace. Drovers took the high road. A hospice on the ridge acquired a second stable, then a weaving room; innkeepers below lost more in a season than the toll brought in. The settlement of the dispute made the centre of the bridge a public street. Shops could rent the bays on its sides, but a cart had to be able to pass without opening a gate.

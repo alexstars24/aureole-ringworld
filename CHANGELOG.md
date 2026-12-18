@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Astra · Open both palace galleries and roof gardens, with eight village records, supper seating and four resident workers behind the dais.
+
 - 2026-12-15 · Astra · Crown the island palace with a gilded dome and connect it to the House of the Eight at Crownbridge with timed public petitions, rulings and a bell.
 
 - 2026-12-15 · Astra · Move the sole castle to High Downs Oculus, free the nursery from its stays and return the eight ground settlements to village life.

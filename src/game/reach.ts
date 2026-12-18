@@ -6,16 +6,18 @@ import { localToStrip,type House } from '../ring/villages.ts';
 import type { Walker } from '../ring/townsfolk.ts';
 import type { RingScene } from '../render/scene.ts';
 import type { Voyage } from '../ring/boatways.ts';
+import { archive } from '../ring/court-life.ts';
 import { registers, type Register } from '../ring/dispatch.ts';
 import { vault } from '../ring/formations.ts';
 import { offset } from '../ring/country.ts';
 import { P,type Body } from './player.ts';
 
 type Target =
+  | {label:'Read record';record:typeof archive[number]}
   | {label:'Read petition'|'Read ruling';register:Register}
   | {label:'Board skiff'|'Take oars';route:Voyage}
   | {label:'Ride Woolback'|'Scratch muzzle';mount:RingScene['mounts']['animals'][number]}
-  | {label:'Sit down';seat:{s:number;z:number;h:number}}
+  | {label:'Sit down';seat:{s:number;z:number;h:number;yaw:number}}
   | {label:'Light lamp'|'Snuff lamp';key:string}
   | {label:'Pass shuttle';loom:NonNullable<ReturnType<RingScene['looms']['get']>>}
   | {label:'Draw water';well:RingScene['wells'][number]}
@@ -87,6 +89,10 @@ export function withinReach(st:Body,look:{pitch:number;yaw:number},scene:RingSce
     if(blocked(scene,s,z,eye,a,b,c,d,target.label==='Draw water'?1.15:0))return;
     best=score;result=target;
   }
+  if(Math.abs(st.h-archive[0].h)<.32)for(const record of archive){
+    if(Math.abs(record.s-s)>2.6||z<=record.z||z-record.z>2.6)continue;
+    consider({label:'Read record',record},record.s,record.z+.04,record.h+1.23,2.49);
+  }
   for(const register of registers){
     if(Math.abs(register.s-s)>2.5||Math.abs(register.z-z)>2.5||Math.abs(register.h-st.h)>.32)continue;
     consider({label:register.reply?'Read ruling':'Read petition',register},register.s,register.z,register.h+1.15,2.23);
@@ -115,9 +121,10 @@ export function withinReach(st:Body,look:{pitch:number;yaw:number},scene:RingSce
   for(const b of scene.masonry.benches){
     // The back is solid. Approach from the clear side and sit on the
     // nearest length of board, not the middle of a long bench.
-    if(z<=b.z+.33||z>b.z+1.88||Math.abs(b.s-s)>1.74||Math.abs(b.h-st.h-.53)>.4)continue;
+    const approach=(z-b.z)*b.face;
+    if(approach<=.33||approach>1.88||Math.abs(b.s-s)>1.74||Math.abs(b.h-st.h-.53)>.4)continue;
     const x=Math.max(b.s-1.12,Math.min(b.s+1.12,s));
-    consider({label:'Sit down',seat:{s:x,z:b.z+.091,h:b.h}},x,b.z+.21,b.h+.12,2.24);
+    consider({label:'Sit down',seat:{s:x,z:b.z+.091*b.face,h:b.h,yaw:b.face*Math.PI/2}},x,b.z+.21*b.face,b.h+.12,2.24);
   }
   if(Math.abs(s-vault.s)<190)for(const q of scene.masonry.chimes){
     const a=s-q.s,b=z-q.z,d=Math.hypot(a,b);

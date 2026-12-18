@@ -13,6 +13,8 @@ Build a plausible country around a single extraordinary sight: the landscape ret
 
 Read the bridge from water level: the open bell stage breaks the low roofs without competing with the two spans. Save the multiple spires, gilt copper ribs and tall lantern for the island. At the west meadow the eight hangings should fit under the drum. Inside, the leaves in the vault open out above the inlaid floor. At the chair the eight petals sit **above** the keys. Compare `bridge-bell`, `letter-desk`, `royal-road`, `palace-sky` and `palace-dais` on the play file.
 
+At walking height, compare `court-archive`, `court-supper`, `court-lane` and `court-roof`. Keep the coloured spines and the heavy oak ledges legible along the aisle. The writing, bindings and table settings resolve closer in. Let the small trees and planted beds sit below the cupolas so the crown still dominates the view from the meadow.
+
 ### Material continuity
 
 Begin with the job of the object and its dimensions in metres. Identify the load, the path of water and the surfaces people handle. Fit the actual opening, support and walking surface before marking a joint. Preserve what can be recognised at each scale:

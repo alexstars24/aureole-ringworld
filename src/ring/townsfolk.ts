@@ -1,6 +1,6 @@
 // Routines use the light at home, not the visitor's light or draw distance.
 import { streetPlanner, type Destination, type Counter, type Trip } from './errands.ts';
-import { households, type Household, type Post } from './households.ts';
+import { courtHouseholds, households, type Household, type Post } from './households.ts';
 import { workday,browsingAngle } from './workday.ts';
 import { localToStrip,type House,type Village } from './villages.ts';
 import { craftAt,roomFloor,roomLocal,pushRoom,type Craft } from './rooms.ts';
@@ -87,6 +87,11 @@ function arrive(w:Walker,dark:boolean,open:boolean){
   }
   if(!outward){atHome(w,dark,rhythm);return;}
   w.task=w.trip.stop;w.draw=w.task==='water';
+  if(w.task==='tally'&&(w.post==='scribe'||w.post==='steward')){
+    w.cargo=0;
+    w.pause=w.post==='scribe'?31+rhythm*27:14+rhythm*18;
+    return;
+  }
   w.pause=w.task==='rest'?1:w.task==='water'?4.9:w.task==='visit'?7+rhythm*13:4+rhythm*5;
 }
 
@@ -142,16 +147,25 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
     const [x,y]=masonry.push(s,z,h,r,1.8);
     return x===s&&y===z;
   };
+  const staff:Walker[]=[];
   const counters:Counter[]=[],towns=villages.map(v=>{
     const plan=streetPlanner(v,groundAt,street);
     counters.push(...plan.counters);
-    return households(v,masonry.rooms,plan).map((home,i)=>create(v,home,i,plan.counters));
+    const locals=households(v,masonry.rooms,plan).map((home,i)=>create(v,home,i,plan.counters));
+    if(v.index===3)for(const home of courtHouseholds(masonry.rooms,plan)){
+      staff.push(create(v,home,locals.length+staff.length,plan.counters));
+    }
+    return locals;
   });
   const people=towns.flat(),talk=new StreetTalk();
   // Store progress on surveyed routes, never arbitrary saved locations.
   // A changed street layout discards only the town clock, not the journey.
-  let layout=1;
-  const routes=people.map(({homeLife:h})=>{
+  const oldCount=people.length;
+  people.push(...staff);
+  for(const w of staff)towns[w.v.index].push(w);
+  let layout=1,oldLayout=1;
+  const routes=people.map(({homeLife:h},i)=>{
+    if(i===oldCount)oldLayout=layout;
     const choices=[h.porch,h.bed,h.answer,h.shift,h.run,h.crossing,...h.trips].filter((t):t is Trip=>!!t);
     for(const t of choices)for(const [s,z] of t.path)layout=Math.imul(layout,31)+Math.round(s*100)*137+Math.round(z*100)|0;
     return choices;
@@ -170,6 +184,7 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
   }
   function footHeight(w:Walker){
     const q=w.house,a=q.room!.stairs,[x,z]=roomLocal(q,w.s,w.z);
+    if(w.post==='scribe'||w.post==='steward')return Math.max(q.ground,roomFloor(q,x,z,q.floor));
     if(w.post==='span')return Math.max(272.15,roomFloor(q,x,z,q.floor));
     if(w.post==='miller'&&Math.abs(w.z)<=crossing.leaf+crossing.approach)return crossing.h;
     const h=groundAt(w.s,w.z);
@@ -192,6 +207,11 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
       ])};
     },
     restore(save?:TownClock){
+      // Older journeys have the same street routes, without the staff
+      // appended at the end. Keep all their jobs and counter reservations.
+      if(staff.length&&save?.layout===oldLayout&&Array.isArray(save.people)&&save.people.length===oldCount){
+        save={...save,layout,people:save.people.concat(this.remember().people.slice(oldCount))};
+      }
       if(save?.layout!==layout||!Array.isArray(save.stock)||save.stock.length!==counters.length||
         !save.stock.every(n=>Number.isInteger(n)&&n>=0&&n<=2)||!Array.isArray(save.people)||save.people.length!==people.length)return false;
       const booked=new Set();
@@ -220,12 +240,13 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
       return true;
     },
     visitor:null as null|{s:number;z:number;h:number},
-    step(dt:number,camS:number,night:number,camZ=0,open=false,time=0,localNight?:number[]){
+    step(dt:number,camS:number,night:number,camZ=0,open=false,time=0,localNight?:number[],courtNight=night){
       dt=Math.max(0,Math.min(dt,.1));this.working=false;
       const v=this.visitor,work=workday(time);
       talk.step(dt,v);
       for(const w of people){
-        const dark=(localNight?.[w.v.index]??night)>.51+.134*w.seed;
+        const onIsland=w.post==='scribe'||w.post==='steward';
+        const dark=(onIsland?courtNight:localNight?.[w.v.index]??night)>.51+.134*w.seed;
         const {run,crossing}=w.homeLife;
         if(crossing&&open&&w.trip===run&&!w.crossed&&w.dir>0){
           const t=w.t;startShift(w,true);w.t=t;
@@ -238,6 +259,7 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
         else{
           w.pause=Math.max(0,w.pause-dt);
           if(w.task==='rest'&&dark)w.pause=2+w.seed*8;
+          if(onIsland&&dark&&w.task==='tally')w.pause=Math.min(w.pause,1.1);
           if(w.task==='forge'&&dark)w.pause=Math.min(w.pause,.35);
           if(w.task==='visit')talk.exchange(w,residents.get(w.trip.station!),dt);
           if(!w.handed&&w.pause>0&&w.pause<2.17){
@@ -283,7 +305,7 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
           }
         }
         if(!held){
-          if(side&&!inside&&w.post!=='span'&&w.post!=='miller'&&!street(px+sz*side,pz-cx*side,.3))side*=.26;
+          if(side&&!inside&&w.post!=='span'&&w.post!=='miller'&&w.post!=='scribe'&&w.post!=='steward'&&!street(px+sz*side,pz-cx*side,.3))side*=.26;
           const dx=sz*side-w.ds,dy=-cx*side-w.dz;
           const drift=Math.min(1,dt*1.19/Math.max(.001,Math.hypot(dx,dy)));
           w.ds+=dx*drift;w.dz+=dy*drift;
@@ -316,8 +338,9 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
           this.working||=Math.abs(camS-w.s)<600;
           w.look*=work.rest;w.moving=-1.112-.82*work.raise;
         }else if(w.pace<.12&&!held&&(bench||w.draw||['water','market','tally','mill','quay','browse'].includes(w.task))){
-          const rate=w.task==='water'?1.31:w.task==='weave'?2.74:w.task==='measure'?1.18:w.task==='turn'?.69:1.78;
+          const rate=w.task==='tally'&&w.post==='scribe'?.93:w.task==='water'?1.31:w.task==='weave'?2.74:w.task==='measure'?1.18:w.task==='turn'?.69:1.78;
           w.moving=-4+Math.sin(w.phase*rate)*(.56+.34*Math.cos(w.phase*.67));
+          if(w.post==='scribe'&&w.task==='tally'&&Math.floor(before/8)!==Math.floor(w.phase/8))talk.sound(w,'bind');
           if((w.task==='measure'||w.task==='bind'||w.task==='turn')&&
             Math.floor(before*rate/6.283)!==Math.floor(w.phase*rate/6.283))talk.sound(w,w.task);
         }

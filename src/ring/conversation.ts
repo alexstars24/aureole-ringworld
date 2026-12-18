@@ -52,6 +52,10 @@ const street:Topic[][]=[
 ];
 
 function atWork(w:Walker,bridge:boolean):Work{
+  if(w.post==='scribe')return [w.cargo?'The ink is dry. These can go out to the long tables.':'I keep the valley copies here.',
+    'Which copy counts?', 'The bridge sets the date. If a line differs, we lay both books open and read them together.'];
+  if(w.post==='steward')return [w.cargo?'Another parcel from the stores.':'We leave the last place set for the night courier.',
+    'Why set a place so late?', 'You can wait half a day for a good wind. It seems hard to make a person wait for supper too.'];
   if(w.cargo===2)return ['Mind the bucket. I’ve filled it rather high.', 'Which well?', 'The one on the green. Wind it up slowly at the end or you’ll get the whole rim wet.'];
   if(w.task==='visit'||w.task==='answer'){
     if(w.task==='answer')return [w.cargo?'I’ve just taken this in for a neighbour.':'I heard someone at the door.', 'Do you share a workshop?', 'No. We take turns bringing things round. Saves a wasted walk if somebody’s gone out.'];
@@ -82,8 +86,15 @@ function atWork(w:Walker,bridge:boolean):Work{
   }
 }
 
+const palace:Topic[]=[
+  ['Where did the old records go?', 'Across from the supper tables, under the blue cloth. Each village has its own case.'],
+  ['Why plant on the roof?', 'Up there the bees find the flowers before the court falls into shade. We keep the roots low in the wind.'],
+  ['What are the two keys for?', 'One opens the sluice house, the other the grain store. Nobody works a gate on an empty stomach.'],
+  ['How do you get above the arches?', 'Go past the last table towards the lodgings. The outside stairs climb back towards the meadow.'],
+];
+
 export function conversation(w:Walker,bridge:boolean){
-  const [line,question,answer]=atWork(w,bridge),local=street[w.v.index];
+  const [line,question,answer]=atWork(w,bridge),local=w.post==='scribe'||w.post==='steward'?palace:street[w.v.index];
   const turn=(Math.floor(w.seed*37)+w.homeLife.index)%local.length;
   return {person:w,line,topics:[[question,answer],local[turn],local[(turn+1)%local.length]] as Topic[]};
 }

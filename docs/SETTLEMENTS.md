@@ -23,13 +23,15 @@ The only castle stands on High Downs Oculus. Approach from the west meadow. Two 
 
 Walk between the two galleries, through the lower arches, across the inlaid sun and up the four steps of the dais. The open eye overhead and the different keys set into the chair should be legible from the hall. The [history of the two keys](WORLD.md#the-court-above-the-downs) explains the separate approaches. Read the petition and reply on either side of the great gate. Both buildings display the most recent local copies, so they can disagree while a letter is travelling. Hearings, couriers and distributions of grain belong to the setting, not a running court simulation.
 
+Blue cloth marks the archive, red the supper gallery. Eight cases face three writing tables. Each case has one older record open to read, separate from the current business at the entrance. In the opposite arcade, three long tables have benches facing in from both sides. A lane behind the dais serves four furnished lodgings. From the far end of either gallery, turn out to the open stair. It doubles back 33 m and rises 18 m to the planted walk above the arches. Each garden has a separate return by the same stair.
+
 ## Access standard
 
 An occupied building should be enterable. An upper room needs a route from the ground: a stair with a bottom approach, continuous support, headroom and a usable return. A landing reached only in flight is unfinished access. A structural pier, sealed water main or collapsed ruin can be solid when the reason is visible.
 
 From the entrance, lead to a hearth, desk or working surface without walking through fittings. Leave room to pass a person. Check what is *over* the walker as carefully as the footing. Walk the whole approach, both door jambs and the way out.
 
-There are 459 lower entrances plus 15 high watch rooms and two cistern rooms. The latter 17 have balcony access in flight only. In the lower streets, 153 ranges have 232 additional stair flights; these internal landings do not count as separate houses. The stair occupies one side of the room. A parallel aisle takes a walker back to the start of the next flight. Leave the turn clear at both ends, even beside a bed.
+There are 463 non-balcony entrances including the four palace lodgings plus 15 high watch rooms and two cistern rooms. The latter 17 have balcony access in flight only. In the lower streets, 153 ranges have 232 additional stair flights; these internal landings do not count as separate houses. The stair occupies one side of the room. A parallel aisle takes a walker back to the start of the next flight. Leave the turn clear at both ends, even beside a bed.
 
 ## Variation that changes use
 

@@ -35,6 +35,8 @@ Use the eye direction independently of the camera arm. Solve from the final body
 
 `src/ring/sky-islands.ts` owns the island poses, walkable sections, wind columns and the court plan. The west apron and graded paths belong to the island surface. The court origin is offset from the shaft; use `courtSite()` for the hearing floor. `palace.ts` builds its approaches, galleries and hearing hall; `kingdom.ts` adds the curtain walls and towers. The court uses the fixed phase-one pose in the normal masonry batches. Moving an island would also require moving these batches, seats and contact surfaces. Use `tools/distance.mjs` with `oculus,bed,city,port` for the skyline checks.
 
+`src/ring/court-life.ts` places the rooms, records, work points and stairs relative to that floor. `src/render/court-wings.ts` fits the galleries and roof walks. `households.ts` routes the island staff through the open bays. Sample routes at the actual walking level, never the valley height. `townsfolk.ts` appends the four staff after the street roster and checks the old route hash before extending a pre-court clock. A load with incompatible paths must still fail validation.
+
 `src/ring/dispatch.ts` defines the two pairs of public registers, the bell and the approach over the bridge walk. `regalia.ts` draws the seal and desks; `reach.ts` checks distance and sight. Derive each posted copy from elapsed play time, not the local sun or the time a building becomes visible. The bridge bell observes the return stamp and does not replay missed returns. No new save fields.
 
 `vault.ts` returns each arch into the stone and reports the occupied spans. For a dome register annular sections, not solid cylinders. For stairs draw the treads separately but register a single run in `src/ring/masonry.ts`: support, underside, foot angle and lens clearance all use its grade. Check the landing on descent. Keep projecting door trim in `Room.trim` for the lens, separate from walls that stop the body.
@@ -89,7 +91,7 @@ node tools/controls-check.mjs captures/controls  # bindings, zoom, drag, pin, fl
 node tools/land-cover.mjs                 # area estimate and threshold sensitivity
 node tools/bridle.mjs captures/riding      # approach, saddle, ascent, saves, reins and flight
 node tools/wonders.mjs captures/wonders   # six returns, underground swim, collision and chime
-node tools/presence.mjs captures/presence # stair access and eye motion, summit glide, both palace approaches, four registers, shutters, boats, tracks, grazing and woodland
+node tools/presence.mjs captures/presence # stair access and eye motion, summit glide, both palace approaches, roof walks, seating, eight archive cases, four registers, shutters, boats, tracks, grazing and woodland
 node tools/conversations.mjs captures/talk # visit, single speaker, choices, departure, pad and flight
 node tools/house-day.mjs captures/day    # shuttle, stops, errands away from the eye, rest, return
 node tools/door-sight.mjs captures/door  # threshold triangles and deck clearance under shop floors

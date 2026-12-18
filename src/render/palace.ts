@@ -3,6 +3,7 @@
 import {court, courtSite} from '../ring/sky-islands.ts';
 import {Builder,WALL,ROOF,WOOD,METAL,LINEN,JOINERY} from './masonry-kit.ts';
 import {hanging,RUNNER} from './weavings.ts';
+import {courtWings} from './court-wings.ts';
 import {seal} from './regalia.ts';
 import {vault} from './vault.ts';
 import type {Masonry} from '../ring/masonry.ts';
@@ -11,8 +12,8 @@ const stone=WALL+8,copper=ROOF+40;
 const lime=[.725,.604,.436],pier=[.388,.304,.211],cream=[.925,.799,.571],shade=[.205,.164,.131],
   roof=[.062,.15,.132],brass=[.605,.326,.092],chestnut=[.174,.065,.028],madder=[.339,.034,.02],blue=[.032,.089,.132];
 
-type Stair=(z:number,start:number,end:number,lo:number,hi:number,width:number,across:boolean)=>void;
-type Seat=(x:number,z:number,h:number)=>void;
+export type Stair=(z:number,start:number,end:number,lo:number,hi:number,width:number,across:boolean)=>void;
+export type Seat=(x:number,z:number,h:number,face?:1|-1)=>void;
 
 export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
   const {s,z:originZ,h:floor}=courtSite(),centre=court.hallX;
@@ -152,17 +153,17 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
       }
     }
     slab(122,k*36,63,13,floor+16,floor+17,cream,true);
-    slab(122,k*36,64,14,floor+17,floor+18,roof,true,copper);
-    for(const x of [107,122,137])seat(x,k*36,floor);
+
     for(const x of [92,152]){
       for(const a of [-1,1])for(const t of [-1,1])column(x+a*4.1,k*36+t*4.1,.59,floor+18,floor+25);
       slab(x,k*36,12,12,floor+25,floor+26,cream,true);
       dome(x,k*36,6,floor+26,6.9,12);
     }
     slab(76,k*48.65,.49,2.7,floor,floor+1.04,pier,true);
-    // A sheltered bench faces the open registry, not the back of a pier.
+    // High cloth marks the two working galleries from the hearing floor.
     for(let j=0;j<3;j++)hanging(B,107+j*15,floor+14.7,k*41-.95,3.38,9.63,k<0?2:3,k<0?blue:madder);
   }
+  courtWings(B,body,stair,seat);
   slab(155.75,0,.49,100,floor,floor+1.15,pier,true);
   // The high gate is set *behind* the stair-to-stair walk. Its middle
   // bay frames the throne and the two side bays lead to the galleries.
