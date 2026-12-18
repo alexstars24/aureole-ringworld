@@ -1,5 +1,6 @@
 // Stage the approaches only. Use normal inputs for the actual interactions
 // and a new browser profile so the release file cannot modify an owner save.
+import {registers,dispatchAt} from '../src/ring/dispatch.ts';
 import {court, courtSite} from '../src/ring/sky-islands.ts';
 import assert from 'node:assert/strict';
 import {mkdirSync} from 'node:fs';
@@ -133,6 +134,22 @@ try{
   },{site,stairZ:court.stairZ});
   console.log('Oculus meadow to dais and back, both stairs:',paths);
   assert(paths.length===2&&paths.every(h=>Math.abs(h-site.h-.72)<.001));
+  for(const desk of registers){
+    const time=await p.evaluate(({s,z,h,yaw})=>{
+      const d=__dbg,pl=d.player();
+      pl.resetMotion();
+      Object.assign(pl.st,{s:s+Math.cos(yaw)*1.32,z:z+Math.sin(yaw)*1.32,h,yaw:yaw+Math.PI});
+      Object.assign(d.orbit,{yaw:yaw+Math.PI,pitch:-.36});
+      return d.book.duration;
+    },desk);
+    const label=desk.reply?'Read ruling':'Read petition';
+    await wait(label);await p.keyboard.press('e');
+    const expected=dispatchAt(desk,time);
+    await p.waitForFunction(text=>document.getElementById('toast').textContent===text,expected,{timeout:3000});
+    console.log(desk.upper?'Court':'Bridge',label,expected);
+    await p.evaluate(()=>{__dbg.orbit.yaw+=Math.PI;});
+    assert.notEqual(await p.evaluate(()=>__dbg.action()?.label),label);
+  }
   for(const top of [false,true]){
     await p.evaluate(top=>{
       const d=__dbg,pl=d.player(),q=d.RS.masonry.rooms.find(q=>q.room.stairs);

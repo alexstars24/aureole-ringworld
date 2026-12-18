@@ -4,6 +4,8 @@ import { preferenceRows, bindings, type Direction, type MenuButton } from '../ui
 import { seats,wrap,gap,type Point,type Pose } from '../ring/country.ts';
 import { CIRC } from '../ring/const.ts';
 import { changeScale,mapPointer,panMap,type fieldAtlas } from './atlas.ts';
+import type { View } from './camera.ts';
+import { house,houseApproach } from '../ring/dispatch.ts';
 import { skyStations } from '../ring/sky-islands.ts';
 import { locality } from '../ring/atlas.ts';
 import { $,distance } from '../ui/hud.ts';
@@ -12,7 +14,7 @@ export function folio(book:RecordBook,controls:Controls,game:{
    chart:ReturnType<typeof fieldAtlas>;
    pose:()=>Pose; flying:()=>boolean; sun:()=>number;
    save:()=>void; restore:()=>void; lock:()=>void; signal:(message:string)=>void;
-   fly:(point?:Point)=>void; leave:()=>void;
+   fly:(point?:Point|View)=>void; leave:()=>void;
  }){
  const {save,restore,lock,signal}=game;
  const stage=$('page'),o=controls.opts;
@@ -55,7 +57,7 @@ export function folio(book:RecordBook,controls:Controls,game:{
    open('map',cursorAction);
  }
  function zoom(step:number){changeScale(cursor,step);redraw();}
- function fly({s,z}:Point){game.fly({s,z});close();}
+ function fly(point:Point|View){game.fly('pitch' in point?point:{s:point.s,z:point.z});close();}
  function flyHere(){fly(cursor);}
  function pin(name:string,{s,z}:Point){book.pin={name,s,z};close();signal('Pin set  ·  '+name);}
  function pinHere(){pin(locality(cursor).name,cursor);}
@@ -105,8 +107,8 @@ export function folio(book:RecordBook,controls:Controls,game:{
      if(first){cursor.s=eye.s;cursor.z=eye.z;wide=false;}
      const target=book.pin;
      const current=target?button('Show pin',()=>detail(target),distance(gap(target,eye))):'';
-     const islands=flying?skyStations.map(({arrival,name})=>({...arrival,name})):[];
-     const places=[...seats,...islands,...book.sightings].map(p=>button(p.name,()=>flying?fly(p):pin(p.name,p),distance(gap(p,eye))));
+     const arrivals=flying?[...skyStations.map(({arrival,name})=>({...arrival,name})),{...houseApproach,name:house.name}]:[];
+     const places=[...seats,...arrivals,...book.sightings].map(p=>button(p.name,()=>flying?fly(p):pin(p.name,p),distance(gap(p,eye))));
      const bar=wide?'':`<div class="chartbar"><span id="district"></span><span id="range"></span>`+
        button('−',()=>zoom(-1),'','zoom')+button('+',()=>zoom(1),'','zoom')+'</div>';
      if(!first&&!which)which=actions.length;

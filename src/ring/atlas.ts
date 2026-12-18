@@ -1,3 +1,4 @@
+import { house } from './dispatch.ts';
 import { landmarks } from './habitats.ts';
 import { court, courtSite, skyStations } from './sky-islands.ts';
 import survey from '../assets/atlas.json';
@@ -22,6 +23,7 @@ export function locality(p:Point & {h?:number}){
 }
 export function atlasLabel(s: number,z: number,h?:number) {
   // A map cursor sees the projected site. A walker beneath it sees the valley.
+  if ((h===undefined||h>=house.h-1) && Math.abs(s-house.s)<23 && Math.abs(z-house.z)<26) return house.name;
   const site=courtSite();
   if ((h===undefined || h>=site.h-court.rise-1) && s-site.s>=48 && s-site.s<=177 && Math.abs(z-site.z)<70) return court.name;
   for(const island of skyStations)if((h===undefined||h>island.p.h-115)&&dx(s-island.p.s)**2+(z-island.p.z)**2<island.r**2)return island.name;

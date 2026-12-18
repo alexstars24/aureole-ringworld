@@ -9,6 +9,10 @@ Build a plausible country around a single extraordinary sight: the landscape ret
 - **Walking in:** alternate shelter and long views. Read the harbour by its terraced headland, the bridge village by its arches and the sky castle by the towers rising behind its dome. Let a stair, doorway or rower give the eye a human measure.
 - **Within reach:** place joints according to load and grain, stains below ironwork, wear at a hand or foot and a damp margin beside water. Match texture scale across corners. Preserve detail inside a shaded door while the sky is in view. Compare the same surface in motion at two render scales.
 
+### Two uses of the same seal
+
+Read the bridge from water level: the open bell stage breaks the low roofs without competing with the two spans. Save the multiple spires, gilt copper ribs and tall lantern for the island. At the west meadow the eight hangings should fit under the drum. Inside, the leaves in the vault open out above the inlaid floor. At the chair the eight petals sit **above** the keys. Compare `bridge-bell`, `letter-desk`, `royal-road`, `palace-sky` and `palace-dais` on the play file.
+
 ### Material continuity
 
 Begin with the job of the object and its dimensions in metres. Identify the load, the path of water and the surfaces people handle. Fit the actual opening, support and walking surface before marking a joint. Preserve what can be recognised at each scale:

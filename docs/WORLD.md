@@ -48,11 +48,19 @@ The village registry at Crownbridge keeps the signed deed of surrender. The reli
 
 Two islands turn with the ring without resting on it. The builders set a field core inside each mass of rock. The field holds the rock at a fixed station relative to the moving hull. In a crosswind it is the trees that bend. Smaller pieces lie along the same field, separated by gaps wide enough to lose a wing in poor air. The word *chain* comes from the order in which the couriers name them.
 
-At **High Downs Oculus** a great shaft passes through the island. Air rises through it from below. The first refuge on its eastern shoulder held copies of the water accounts. A flood could ruin every book on the river and leave these dry. Each spring two clerks compared the copies, one reading from the bridge roll, the other following on the high roll. On the day they disagreed, neither could issue a measure alone.
+At **High Downs Oculus** a great shaft passes through the island. Air rises through it from below. The first refuge on its eastern shoulder held copies of the water accounts. A flood could ruin every book on the river and leave these dry. Each spring a clerk carried the bridge roll up to the refuge and read it aloud while a second clerk followed the high roll. Once, a whole reach of winter repairs was missing from the high roll. The crew had gone unpaid. From then on, where the rolls differed, neither clerk could issue a measure alone.
 
 The refuge grew into the **Court of the Keys**, the only castle on the ring. Its builders cut a level shelf into the shoulder and used the stone they took out to raise the hall. Copper went up a sheet at a time. The west meadow was left open for landings. Two paths divide around the shaft. One led the water clerks to their gallery, the other the grain wardens to theirs. Both arrive at the same oak chair. The two keys on its back have different teeth.
 
-A claim may still be lodged at the bridge. The day of receipt there binds the court, even if contrary winds delay the couriers for a week. The keys that actually open the store and winding house stay below, within walking distance of the crews.
+### The House of the Eight
+
+The refuge was a good place to keep a record and a wretched place to bring a grievance. During a week of crosswinds the last grain barge missed its claim for a grounded crew. Its master had been waiting at the foot of the mountain since the first morning. The boatmen began to leave a copy at the bridge and have the toll clerk mark the day.
+
+Today the **House of the Eight** stands there. Each village sends one witness for the season. The witnesses keep the rolls, check the stated measures and see that the answers are read in public. They cannot grant a release or dismiss a claim. The date entered at the bridge binds the crown, however long the crossing takes. The keys that actually open the store and winding house stay below, within walking distance of the crews.
+
+A petition lies open on blue cloth. A courier takes its twin by the high road to the launch above the downs, then rides the rising air to the palace. The ruling is entered on red at the high desk before a copy comes down by wing. The low bell sounds once when the copy reaches the bridge. It calls the porters and boat crews close enough to hear it. A carter may have to take the answer a full valley further.
+
+The eight long petals of the seal belong to the eight villages. Each weaves its own sign for the palace gate. The great copper ribs above the hall follow the eight divisions of the seal. The chair below it belongs to one household, but the cloth at the gate must come from all eight.
 
 ### The second crossing
 
@@ -112,7 +120,7 @@ There is snow below the crest where by rights it ought to melt first. A powered 
 
 ### Crown Gorge · Crownbridge
 
-The river splits around a stone spur below the dam. From a boat Crownbridge looks far too big for a village. Most of what rises out of the water is the weight of two crossings: the street that takes carts and the higher arcade that carries water. Shops occupy the edges of the first. Beyond the low council roof, two narrow walks look back across the reservoir. The water clerks can see the marks on the opposite bank without leaving the village.
+The river splits around a stone spur below the dam. Crownbridge is the largest of the eight villages. Crews waiting for a release, witnesses with their households and masons kept on through the wet months all need beds here. Most of what rises out of the water is the weight of two crossings: the street that takes carts and the higher arcade that carries water. Shops occupy the edges of the first. A short turn off the cart road leads to the House of the Eight, beneath the open bell tower. Beyond its copper roof, two narrow walks look back across the reservoir. The water clerks can see the marks on the opposite bank without leaving the village.
 
 Behind the dry bank the red cap rock breaks into isolated tables. Sand gathers beyond them in long ridges with a short slip face. A western wall can weather to bare red stone while sand lies against the sheltered door on the other side. The reservoir above the gorge is called Needlewater. The high end of Linden's street remains dry; its well and lower foundations lie under the water.
 
@@ -180,7 +188,7 @@ Ringworld（环世界） is the game. The novel is *Ringworld*（环形世界）
 
 **Current geography.** Chalkwater Bay（白垩湾）, The Cornlands（谷田平原）, Cedar Vale（杉林谷）, The High Downs（高牧原）, Crown Gorge（冠峡）, The Seven Falls（七瀑）, The Long Lakes（长湖群）, The Reed Isles（芦苇群岛）. The Veil（气幕） spans the opening above the glass. Needlewater（针湖） is the upper reservoir.
 
-**Royal precinct.** The Court of the Keys（双钥宫） stands on High Downs Oculus（高原天眼岛）. West Step IV（西阶四岛） is a rising-air station on the approach. Needlewater Cascade（针水悬瀑岛） is the second major floating island.
+**Royal precinct.** The Court of the Keys（双钥宫） stands on High Downs Oculus（高原天眼岛）. The House of the Eight（八村议事厅） keeps the public rolls at Crownbridge（冠桥村）. West Step IV（西阶四岛） is a rising-air station on the approach. Needlewater Cascade（针水悬瀑岛） is the second major floating island.
 
 **Settlements.** Linden（椴树镇） is the partly submerged first settlement. The Kingdom of the Two Valleys（双谷王国） grew out of the reservoir compact. Its eight ground villages in circuit order are Bellhaven（钟湾村）, Barleyford（麦渡村）, Cedarholt（杉林村）, Highfold（高牧村）, Crownbridge（冠桥村）, Seven Wells（七泉修院）, Stonequay（石埠村） and Reedwick（苇汀村）. Water rises from the first to the fifth through buried pumps and flows back on the surface through both valleys. The roadside shelters are Tern Reach（燕鸥湾）, Two Stones（双石亭）, The Barley Mile（麦里亭）, Red Moss（红苔亭）, Ram’s Saddle（羊鞍岭）, The West Approach（西引道）, Water’s End（水尽亭）, Last Light（暮光亭）, The Weir（堰口亭）, The Deep Steps（深阶亭） and The Reed Watch（望苇亭）.
 

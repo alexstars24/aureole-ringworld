@@ -3,6 +3,8 @@
 import { upperGround } from './overhangs.ts';
 import { dividers, inlet, brink, raceFloor } from '../ring/spillway.ts';
 import { court, courtSite } from '../ring/sky-islands.ts';
+import { house } from '../ring/dispatch.ts';
+import { readingStands, seal } from './regalia.ts';
 import { palace } from './palace.ts';
 import { vault } from './vault.ts';
 import { charterFront } from './charter-front.ts';
@@ -25,6 +27,7 @@ const stone=WALL+8,sheet=ROOF+40;
 const cladding=(c:number[])=>c===base?stone:c===gold?METAL:c===slate?ROOF+24:sheet;
 export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place[],body:Masonry,surface=floor) {
  upperGround(B,body,surface);
+ readingStands(B,body);
  buildQuarters(B,body,floor);
  fieldEdges(B,body,floor);
  const rand=mulberry(633),seat=courtSite();
@@ -668,9 +671,9 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  // The council chamber has a gable perpendicular to the lower halls.
  block(-61,0,39,45,251,272.21,sand,stone,true,true);
  block(-61,-24,7,4.5,244,272.21,trim,stone,true,true);
- shop(B,body,s-61,z,-Math.PI/2,39,45,272.32,272.21,.657,'council',sand,stone);
+ shop(B,body,house.s,house.z,-Math.PI/2,39,45,house.h,272.21,.657,'council',sand,stone);
  B.at(s,z,Math.PI/2);
- block(-61,0,39,45,272.32+CEILING,285.35,sand,stone,true,true);
+ block(-61,0,39,45,house.h+CEILING,285.35,sand,stone,true,true);
  charterFront(B,body,s,z);
  for(const k of [-1,1]){
    lantern(-61+k*2.62,-23.88,274.86);
@@ -688,6 +691,50 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  for(let j=0;j<10;j++)body.add(s-61,(j-4.5)*4.76,44,4.76,285.35,295-Math.abs(j-4.5)*.97,false,true);
  rose(-81.4,0,288.8,3.36);
  block(-80.8,0,1.44,44,284.2,284.94,trim);
+ // House of the Eight. A public bell, visible through four openings,
+ // not a defensive keep. Its plinth cuts into both slopes of the roof.
+ block(-61,0,21,21,290,303,sand,stone,true);
+ for(const k of [-1,1]){
+   const x=-61+k*9.2;
+   for(const u of [-9.2,9.2]){
+     block(x,u,3.38,3.38,289,319,base,stone,true);
+     block(x,u,3.65,3.65,302,304,trim,stone,true);
+     block(x,u,3.56,3.56,311,312,trim,stone,true);
+     shaft(x,u,1.07,320,325,trim,true);
+     taper(x,u,1.34,.15,325,328,patina,8);
+     body.add(s+x,u,1.55,1.55,325,328,true);
+   }
+   vault(B,x,0,15.1,3.14,311,6,319,14,(d,w,h)=>body.add(s+x,d,3.14,w,h,319));
+   B.at(s-61,k*9.2,0);
+   vault(B,0,0,15.1,3.14,311,6,319,14,(d,w,h)=>body.add(s-61+d,k*9.2,w,3.14,h,319));
+   B.at(s,z,Math.PI/2);
+ }
+ for(const y of [302,318.9]){
+   block(-61,0,23,23,y,y+.84,trim,stone,true,true);
+   block(-61,0,23.33,23.33,y+.84,y+1.12,patina,sheet,true);
+ }
+ for(let face=0;face<4;face++){
+   B.at(house.s,house.z,face*Math.PI/2);
+   seal(B,-10.54,298.5,0,2.81);
+   for(const k of [-1,1])lancet(-10.52,k*5.61,295,1.64,5.87);
+ }
+ B.at(s,z,Math.PI/2);
+ // Bell mouth, turned shoulders, yoke and clapper.
+ block(-61,0,1.4,17,316.9,318.4,oak,WOOD,true);
+ shaft(-61,0,.33,304.9,318.9,base,true);
+ shaft(-61,0,.76,304.5,305.5,gold,true);
+ for(const [b,t,r,a] of [[306,306.6,3.8,3.7],[306.6,308,3.7,2.54],[308,314,2.54,1.85],[314,315.1,1.85,.71],[315.1,317,.71,.62]]){
+   taper(-61,0,r,a,b,t,b===306||b===314?gold:patina,16);
+   body.add(s-61,0,2*r,2*r,b,t,true);
+ }
+ for(const [b,t,r,a] of [[320,321.1,15.2,13],[321.1,327,13,6],[327,327.6,6,6],[327.6,333,6,.34]]){
+   taper(-61,0,r,a,b,t,b===327?gold:patina,8);
+   for(let j=0;j<6;j++){
+     const w=2*(r+(a-r)*j/6);
+     body.add(s-61,0,w,w,b+(t-b)*j/6,b+(t-b)*(j+1)/6,true);
+   }
+ }
+ banner(-61,0,332.8,6,blue);
  for(let j=0;j<3;j++){
    const x=-149+j*17,top=170+j*24,w=104-j*9,b=top-24;
    block(x+28,0,56,w,137,top,grey,stone,true,true);

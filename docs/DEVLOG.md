@@ -2,6 +2,13 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · The two registers · Astra
+
+- Crownbridge now keeps the public copies for all eight villages. The House of the Eight has a four-sided belfry on the existing council roof. Its map arrival faces the door from the return walk. Keep the bell stage as a service opening (flight only), not an occupied upper room. The palace carries the same eight-petal seal over the gate and the chair. Raised the dome on an open drum. The first broad gold courses flattened the copper at a distance; narrowed them to eight principal ribs and a lower row of lozenges. Thin the shells on the small cupolas so their bores stay positive.
+- Four lecterns use one dispatch index per quarter turn. The eight written exchanges repeat after two turns. At 0, 105, 165 and 270 seconds the bridge receives a petition, the palace receives its copy, a ruling is entered, and the bridge posts it. World time advances away from both halls. The bell observes that last change, not the player's proximity. The system does not simulate a flying courier, hearings or changes to water levels.
+- Rebuilt the disk file and ran 181 tests in 28 files. Chrome: flew to the bridge by map, dropped to the walk at 272.21 and walked through to the floor at 272.32. Tested both map destinations in `look-flight`. In `presence`, reached the meadow by wing from the staged summit, walked both stairs to the dais and back, then staged each desk, read with E and turned away. All 153 stair buildings passed. `door-sight`: zero cuts across 476 doors and 375,318 samples. `close-pass` and `free-roam --doors` passed. Checked both skylines at 240, 625 and 1,940 m and back (625 m return delta zero in both views).
+- Offline synthesis in Chrome: one local bell across the return boundary, none away, submerged or starting after delivery. No physical gamepad, full two-turn real-time playthrough or other hardware tested. No bake or save migration needed for the registers.
+
 ## 2026-12-15 · One castle above eight villages · Astra
 
 - Builds on the pilot islands in `da91927`. The visible cables belonged to the older Hanging Nursery. Removed the stays, raking masts and their contacts. Kept the timber approach for walkers. The two housings below the bed leave the drain open.

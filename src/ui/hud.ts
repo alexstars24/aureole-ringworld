@@ -26,10 +26,10 @@ export function createHud(input:Controls){
   let lastPrompt='',toastTimer=0,captionTimer=0;
   const key=(a:Action)=>`<kbd>${input.name(a)}</kbd>`;
 
-  function toast(text:string){
+  function toast(text:string,duration=2200){
     $('toast').textContent=text;
     clearTimeout(toastTimer);
-    if(text)toastTimer=window.setTimeout(()=>$('toast').textContent='',2200);
+    if(text)toastTimer=window.setTimeout(()=>$('toast').textContent='',duration);
   }
   function caption(text:string){
     if(!input.opts.captions)return;

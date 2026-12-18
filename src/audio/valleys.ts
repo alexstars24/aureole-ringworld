@@ -1,5 +1,6 @@
 // Original score: three eight-bar airs, arranged by place and light. Resonators and
 // envelopes are generated locally. Schedule a bar ahead against the audio clock.
+import { bell as registry, dispatchNumber } from '../ring/dispatch.ts';
 import { vents, discharge } from '../ring/formations.ts';
 import { airAt } from '../ring/wind.ts';
 import { valley, gap, offset } from '../ring/country.ts';
@@ -50,6 +51,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  const ring=resonances(c,bed);
  const runnel=noiseLayer(1160,1.08),spindrift=noiseLayer(4870,.73);
  const leaves=noiseLayer(3320,1.06),branches=noiseLayer(764,1.77),fire=noiseLayer(546,1.3),surf=noiseLayer(636,.63),thunder=noiseLayer(216,1.22);
+ let lastRuling:number|undefined;
  let nextDrop=0,nextSpark=0,nextRustle=0,nextBell=5;
  const wind=noiseLayer(386,.83),rush=noiseLayer(1060,.82),river=noiseLayer(2580,.57),cloth=noiseLayer(684,2.02);
  function tick(hz:number,loud:number,duration:number,q=1,delay=0,direction=0){
@@ -285,6 +287,18 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
      ring(now+1.72,220,7.2,strength*.83,bellPan,true);
      nextBell=now+78;caption?.('Two bells over the water');
    }
+   // A single low stroke when the new ruling reaches the public desk.
+   // Advance the stamp even out of earshot; returning is not a delivery.
+   const stamp=dispatchNumber({upper:false,reply:true},clock);
+   if(lastRuling!==undefined&&stamp!==lastRuling&&!under){
+     const range=distance(registry.s,registry.z,registry.h);
+     if(range<360){
+       const power=.092*(inRoom?.55:outside)/(1+(range/118)**1.68);
+       ring(now+.02,164.81,8.4,power,orient(registry.s,registry.z,yaw,st),true);
+       caption?.('The registry bell');
+     }
+   }
+   lastRuling=stamp;
    if(now>nextSpark&&heat>0){
      nextSpark=now+.089+Math.random()**2*.61;
      const flicker=.028+Math.random()*.139;

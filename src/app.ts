@@ -8,6 +8,7 @@ import { localToStrip, villageMaskAt } from './ring/villages.ts';
 import { Neighbours } from './game/neighbours.ts';
 import { gap,wrap,offset,type Point } from './ring/country.ts';
 import { channelAt } from './ring/spillway.ts';
+import { dispatchAt } from './ring/dispatch.ts';
 import { islandView, skyPoolAt, fullWindAt, updraftColumnAt } from './ring/sky-islands.ts';
 import { crossing } from './ring/masonry.ts';
 import { footing as hoofGround, alight, saddleTop, ride as lope, seatRise, saddleHeight, type Mount, type Path } from './ring/bridle.ts';
@@ -378,7 +379,7 @@ function placePilot(view:Partial<View>){
  tracking.reset(orbit.dist);
  followBody(0,st.h,'flight');
 }
-function startSurvey(point?:Point){
+function startSurvey(point?:Point|View){
  stopTalk();
  stand();
  if(mounted)dismount(true);
@@ -387,8 +388,9 @@ function startSurvey(point?:Point){
  const st=player.st;
  tracking.clearSamples();
  cameraMode='survey';override=null;
- placePilot(point?islandView(point.s,point.z)??aerialView(point,-.94,tracking.drySurface):
-   {h:Math.max(st.h,tracking.drySurface(st.s,st.z))+P.eye});
+ if(!point)placePilot({h:Math.max(st.h,tracking.drySurface(st.s,st.z))+P.eye});
+ else if('pitch' in point)placePilot(point);
+ else placePilot(islandView(point.s,point.z)??aerialView(point,-.94,tracking.drySurface));
  mouse.reset();wasMarking=false;hudAcc=1;
  display.reset();
  if(point)updateExposure(0,true);
@@ -549,6 +551,9 @@ function action(){
 }
 function interact(){
  const target=action();if(!target)return;
+ if('register' in target){
+   soundtrack?.cue('turn');toast(dispatchAt(target.register,simTime),5500);return;
+ }
  if(target.label==='Dismount'){dismount();hudAcc=1;return;}
  if(target.label==='Ride Woolback'){
    save();player.resetMotion();mounted=target.mount;

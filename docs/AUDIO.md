@@ -11,6 +11,7 @@ Three original eight-bar airs use bowed strings, harp and reed. The harbour give
 | Listener | What should be audible |
 |---|---|
 | Lane to house | A step changes from paving to boards to wool. The near fire comes forward and the reflection shortens. |
+| House of the Eight | One low stroke when a ruling reaches the bridge. Listen from the return walk, then indoors. No arrival chime on entering earshot. |
 | Bridge to water | The arch gives a longer return. A dive softens outside activity. A wheel stroke should coincide with a passing paddle. |
 | Forest to open sky | Leaves thin with height. Wind and wing cloth tell speed without covering the landing. |
 | On soft ground | Separate loose grit, damp ground and dry sand from paving. Follow a boot print back to the step that made it. |

@@ -13,11 +13,15 @@ The [history of the eight settlements](WORLD.md#the-circuit) explains why people
 | Stonequay | Align lifting frames and long roofs with the descent to the lake. | A loaded cradle needs a clear way down. Dress blocks beside the yard; reuse the offcuts at thresholds. |
 | Reedwick | Pile houses and sheds turn towards channels. | A straight door in a round wall opens onto a landing. Leave room for reeds to dry and for a hull to turn. |
 
+## House of the Eight
+
+At Crownbridge follow the return walk off the bridge street. A single open belfry marks the public hall among the long roofs. The bell hangs above the ridge, clear of the four arches. The seal faces each approach. The return walk lines up with the fanlight, door and long blue aisle. The first pair of desks stand to either side, leaving the centre open. The bell stage is outside the hall and has no public stair.
+
 ## Court of the Keys
 
-The only castle stands on High Downs Oculus. Approach from the west meadow. Two paths divide around the wind shaft and meet the stairs at the foot of the east terrace. Pass under either gate onto a common court. Ten watch towers rise in unequal pairs, highest at the far end. The undercroft is open to the rock shelf. Above, four small domes flank the tall copper roof of the hearing hall. The open sides let someone sitting in the galleries see the approaches.
+The only castle stands on High Downs Oculus. Approach from the west meadow. Two paths divide around the wind shaft and meet the stairs at the foot of the east terrace. Pass under either gate onto a common court. Ten watch towers rise in unequal pairs, highest at the far end. The undercroft is open to the rock shelf. Above, four small domes flank the hearing hall. Its 28 m gateway carries the eight village hangings. The second open drum lifts the gilded copper dome above the entrance; the crown rises about 112 m above the hearing floor. The open sides let someone sitting in the galleries see the approaches.
 
-Walk between the two galleries, through the lower arches, across the inlaid sun and up the four steps of the dais. The open eye overhead and the different keys set into the chair should be legible from the hall. The [history of the two keys](WORLD.md#the-court-above-the-downs) explains the separate approaches. Hearings and distributions of grain belong to the setting, not a running court simulation.
+Walk between the two galleries, through the lower arches, across the inlaid sun and up the four steps of the dais. The open eye overhead and the different keys set into the chair should be legible from the hall. The [history of the two keys](WORLD.md#the-court-above-the-downs) explains the separate approaches. Read the petition and reply on either side of the great gate. Both buildings display the most recent local copies, so they can disagree while a letter is travelling. Hearings, couriers and distributions of grain belong to the setting, not a running court simulation.
 
 ## Access standard
 

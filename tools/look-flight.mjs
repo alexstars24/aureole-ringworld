@@ -151,6 +151,11 @@ try{
    assert(island.hero.h>680&&Math.abs(island.hero.s-10861)<1&&Math.abs(island.hero.z-392)<1);
    await shot('sky-court');
    await press('m');await until(()=>__dbg.menus.page==='map');
+   await p.getByRole('button',{name:/^House of the Eight/}).first().click();await frames(10);
+   const porch=await read();
+   assert(Math.abs(porch.hero.s-12739)<.1&&Math.abs(porch.hero.z+41)<.1&&Math.abs(porch.orbit.yaw-Math.PI/2)<.01);
+   await shot('registry');
+   await press('m');await until(()=>__dbg.menus.page==='map');
    await p.getByRole('button',{name:/^Crownbridge/}).first().click();await frames(14);
    assert(Math.abs((await read()).view.s-12800)<200);await shot('bridge-village');
    await press('m');await p.getByRole('button',{name:'Opposite shore'}).click();

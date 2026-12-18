@@ -6,11 +6,13 @@ import { localToStrip,type House } from '../ring/villages.ts';
 import type { Walker } from '../ring/townsfolk.ts';
 import type { RingScene } from '../render/scene.ts';
 import type { Voyage } from '../ring/boatways.ts';
+import { registers, type Register } from '../ring/dispatch.ts';
 import { vault } from '../ring/formations.ts';
 import { offset } from '../ring/country.ts';
 import { P,type Body } from './player.ts';
 
 type Target =
+  | {label:'Read petition'|'Read ruling';register:Register}
   | {label:'Board skiff'|'Take oars';route:Voyage}
   | {label:'Ride Woolback'|'Scratch muzzle';mount:RingScene['mounts']['animals'][number]}
   | {label:'Sit down';seat:{s:number;z:number;h:number}}
@@ -84,6 +86,10 @@ export function withinReach(st:Body,look:{pitch:number;yaw:number},scene:RingSce
     // the coping, not through that cylinder to the centre of its bucket.
     if(blocked(scene,s,z,eye,a,b,c,d,target.label==='Draw water'?1.15:0))return;
     best=score;result=target;
+  }
+  for(const register of registers){
+    if(Math.abs(register.s-s)>2.5||Math.abs(register.z-z)>2.5||Math.abs(register.h-st.h)>.32)continue;
+    consider({label:register.reply?'Read ruling':'Read petition',register},register.s,register.z,register.h+1.15,2.23);
   }
   for(const q of local){
     const [u,v]=roomLocal(q,s,z);

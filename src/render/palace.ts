@@ -2,7 +2,8 @@
 // measured from the audience floor; all runs and seats share its frame.
 import {court, courtSite} from '../ring/sky-islands.ts';
 import {Builder,WALL,ROOF,WOOD,METAL,LINEN,JOINERY} from './masonry-kit.ts';
-import {hanging} from './weavings.ts';
+import {hanging,RUNNER} from './weavings.ts';
+import {seal} from './regalia.ts';
 import {vault} from './vault.ts';
 import type {Masonry} from '../ring/masonry.ts';
 
@@ -32,7 +33,7 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
   // A shell, not a stack of solid cylinders. The oculus remains open.
   // Inner ribs and outer seams lie on the same meridians.
   function dome(x:number,z:number,r:number,b:number,rise:number,n:number){
-    const m=9;
+    const m=9, skin=Math.min(.57,r*.075);
     for(let j=0;j<m;j++){
       const a=j*1.43/m,c=(j+1)*1.43/m;
       const low=b+rise*Math.sin(a),high=b+rise*Math.sin(c);
@@ -48,12 +49,29 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
           const k=inside?-1:1;
           B.quad(pts,uv,[k*nr*ca,k*ny,k*nr*sa],col,mat);
         };
-        panel(-.5,.5,0,false,i%3?roof:[.074,.175,.142],copper);
-        panel(-.5,.5,-.57,true,i%2?blue:[.046,.108,.14],stone);
+        const great=r>20;
+        const gilded=great&&j===8;
+        panel(-.5,.5,0,false,gilded?[.84,.417,.084]:i%3?roof:[.074,.175,.142],gilded?METAL:copper);
+        const inlay=great&&(j===7||j===0);
+        panel(-.5,.5,-skin,true,inlay?brass:i%2?blue:[.046,.108,.14],inlay?METAL:stone);
+        if(great&&j>0&&j<7){
+          // Tapered leaves radiate from the eye on the inner vault.
+          const wide=i%4===0?.4:i%2===0?.26:.16;
+          const w=(v:number)=>.082+wide*Math.sin(Math.PI*(v-1)/6);
+          const points=[p(-w(j),ra-.86,low),p(w(j),ra-.86,low),p(w(j+1),rb-.86,high),p(-w(j+1),rb-.86,high)];
+          B.quad(points,[[0,0],[1,0],[1,1],[0,1]],[-nr*ca,-ny,-nr*sa],i%2===0?brass:[.092,.25,.23],i%2===0?METAL:stone);
+        }
         // Follow the facet rather than its circumscribing circle.
         const k=1/Math.cos(da/2);
         panel(-.035,.035,ra*(k-1)+.08,false,brass,METAL);
-        panel(-.041,.041,-.85,true,cream,stone);
+        if(great&&i%4===0)panel(-.18,.18,ra*(k-1)+.036,false,[.818,.438,.108],METAL);
+        if(great&&j===1){
+          // Raised lower hem. One gilt lozenge per facet above the arcade.
+          const midR=(ra+rb)/2+.065,midY=(low+high)/2;
+          const jewel=[p(0,ra+.064,low),p(-.32,midR,midY),p(0,rb+.064,high),p(.32,midR,midY)];
+          B.quad(jewel,[[0,0],[0,1],[1,1],[1,0]],[nr*ca,ny,nr*sa],brass,METAL);
+        }
+        panel(-.041,.041,great?-1.04:-skin*1.35,true,cream,stone);
       }
       // Approximate the inclined shell in short radial sections, keeping
       // the whole space below it and the hole in its crown clear.
@@ -61,17 +79,17 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
       for(let k=0;k<steps;k++){
         const y=low+(high-low)*k/steps,t=low+(high-low)*(k+1)/steps;
         const outer=ra-(ra-rb)*k/steps+.09;
-        const inner=(ra-(ra-rb)*(k+1)/steps)*Math.cos(Math.PI/n)-.62;
+        const inner=(ra-(ra-rb)*(k+1)/steps)*Math.cos(Math.PI/n)-skin-.05;
         body.add(s+x,originZ+z,outer*2,outer*2,y,t,true).bore=inner;
       }
     }
     const eye=r*Math.cos(1.43),top=b+rise*Math.sin(1.43);
-    body.add(s+x,originZ+z,2*eye,2*eye,top-.18,top+.52,true).bore=eye-.57;
+    body.add(s+x,originZ+z,2*eye,2*eye,top-.18,top+.52,true).bore=eye-skin;
     B.cyl(x,z,eye,top-.18,top+.52,n,brass,METAL);
-    B.cyl(x,z,eye-.57,top-.18,top+.52,n,brass,METAL);
+    B.cyl(x,z,eye-skin,top-.18,top+.52,n,brass,METAL);
     for(let i=0;i<n;i++){
       const p=(j:number,q:number)=>[x+q*Math.cos(j*2*Math.PI/n),top+.52,z+q*Math.sin(j*2*Math.PI/n)];
-      const ring=[p(i,eye),p(i,eye-.57),p(i+1,eye-.57),p(i+1,eye)];
+      const ring=[p(i,eye),p(i,eye-skin),p(i+1,eye-skin),p(i+1,eye)];
       B.quad(ring,ring.map(([x,,z])=>[x,z]),[0,1,0],cream,stone);
     }
   }
@@ -146,6 +164,37 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
     for(let j=0;j<3;j++)hanging(B,107+j*15,floor+14.7,k*41-.95,3.38,9.63,k<0?2:3,k<0?blue:madder);
   }
   slab(155.75,0,.49,100,floor,floor+1.15,pier,true);
+  // The high gate is set *behind* the stair-to-stair walk. Its middle
+  // bay frames the throne and the two side bays lead to the galleries.
+  const gate=90;
+  for(const k of [-1,1]){
+    const d=k*16;
+    slab(gate,d,5,4.2,floor,floor+38,lime,true);
+    for(const i of [-1,1])column(gate-2.7,d+i*1.78,.72,floor,floor+36);
+    for(const [y,w,h,c] of [[0,7,1.32,pier],[1.32,6.2,.43,cream],[19,6,.59,cream],[34,6,.72,brass],[36,7,2,cream]] as const)
+      slab(gate-.38,d,w,w*.79,floor+y,floor+y+h,c,true,c===brass?METAL:stone);
+    vault(B,gate,k*23.55,11.2,3.8,floor+10,7.1,floor+19,12,
+      (v,w,y)=>body.add(s+gate,originZ+v,3.8,w,y,floor+19));
+    slab(gate,k*30.05,4.76,2.12,floor,floor+20.6,lime,true);
+    slab(gate,k*24,5,14,floor+19,floor+19.6,cream,true);
+    // Long pennants read clearly from across the shaft.
+    slab(gate-3,d,1.82,5.9,floor+32.5,floor+32.82,brass,false,METAL);
+    hanging(B,gate-3.95,floor+32.51,d,5.15,11.8,k>0?1:4,k>0?madder:blue,0,1);
+    // Flanking open cupolas, each supported by four small piers.
+    for(const u of [-1,1])for(const v of [-1,1])column(gate+u*1.92,d+v*1.92,.48,floor+38,floor+44.4);
+    slab(gate,d,6.3,6.3,floor+44.4,floor+45.15,cream,true);
+    dome(gate,d,3.14,floor+45.15,5.5,12);
+  }
+  vault(B,gate,0,28,4.9,floor+14,13,floor+35,24,
+    (v,w,y)=>body.add(s+gate,originZ+v,4.9,w,y,floor+35));
+  for(const [y,w,h,c] of [[34.6,5.4,.7,cream],[35.3,5.65,1.1,blue],[36.4,5.93,.31,brass],[36.71,6.21,.58,cream]] as const)
+    slab(gate,0,w,30,floor+y,floor+y+h,c,true,c===brass?METAL:stone);
+  seal(B,gate-2.49,floor+30.9,0,3.32);
+  for(let j=0;j<8;j++){
+    const z=(j<4?-1:1)*(5.36+2.26*(j%4));
+    slab(gate-2.52,z,.72,2.21,floor+33.67,floor+33.9,brass,false,METAL);
+    hanging(B,gate-2.94,floor+33.68,z,1.95,4.58,j,undefined,0,1);
+  }
   // The circular hearing hall. Paired open arches above the great bays
   // light the inner vault. The main axes fall between columns.
   const radius=23,n=16,da=2*Math.PI/n,chord=2*radius*Math.sin(da/2),apothem=radius*Math.cos(da/2);
@@ -166,7 +215,41 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
       body.add(xx,originZ+zz,2.65,2.65,floor+33.52,floor+36.15,true);
     }
   }
-  dome(centre,0,23.7,floor+36,27,32);
+  // A second, open drum lifts the dome above the gate. The eight longer
+  // finials repeat the eight points of the seal. Clear air through the eye.
+  for(let i=0;i<n;i++){
+    const a=i*da, angle=a-da/2;
+    const x=centre+radius*Math.cos(angle),z=radius*Math.sin(angle);
+    column(x,z,1.14,floor+36,floor+53);
+    B.at(s+centre+apothem*Math.cos(a),originZ+apothem*Math.sin(a),Math.PI/2+a);
+    vault(B,0,0,chord-2,2.23,floor+45,5.4,floor+53,10,(v,w,y)=>{
+      body.add(s+centre+apothem*Math.cos(a)-v*Math.sin(a),originZ+apothem*Math.sin(a)+v*Math.cos(a),w+1.36,w+1.36,y,floor+53,true);
+    });
+    for(const [y,h,w,c] of [[36,.65,3.38,cream],[36.65,.57,3.49,brass],[51.3,1.7,3.86,cream],
+      [53,1.36,4.27,blue],[54.36,.55,4.84,brass],[54.91,1.01,5.28,cream]] as const)
+      B.box(-w/2,w/2,floor+y,floor+y+h,-chord/2-.48,chord/2+.48,c,c===brass?METAL:stone,true);
+    reset();
+    const px=centre+24.36*Math.cos(angle),pz=24.36*Math.sin(angle);
+    column(px,pz,.73,floor+36,floor+52);
+    const tip=floor+(i%2?59:63);
+    B.cyl(px,pz,.52,floor+55.8,tip,8,cream,stone);
+    body.add(s+px,originZ+pz,1.1,1.1,floor+55.8,tip+.95,true);
+    B.cyl(px,pz,.7,tip-.3,tip+.35,8,brass,METAL);
+    B.cyl(px,pz,.24,tip+.35,tip+.95,8,brass,METAL);
+  }
+  for(const [y,h] of [[36,1.22],[51.3,4.62]]){
+    body.add(s+centre,originZ,50.5,50.5,floor+y,floor+y+h,true).bore=19.9;
+  }
+  dome(centre,0,24.8,floor+55.92,39,32);
+  // A light well with a second, smaller crown. No beam crosses the opening.
+  const collar=floor+55.92+39*Math.sin(1.43)+.52;
+  for(let j=0;j<8;j++){
+    const a=j*Math.PI/4;
+    column(centre+3.27*Math.cos(a),3.27*Math.sin(a),.36,collar,collar+8.2);
+  }
+  B.cyl(centre,0,4.02,collar+8.2,collar+8.89,16,brass,METAL);
+  body.add(s+centre,originZ,8.04,8.04,collar+8.2,collar+8.89,true).bore=2.82;
+  dome(centre,0,4.03,collar+8.89,7.7,16);
   // The brass circle under the oculus is its plan at floor level.
   // One long ray for each bay, a short one between; split the paving
   // radially so a curved ring never swallows a flat inset.
@@ -183,6 +266,18 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
       if(r===0)points.pop();
       B[r===0?'tri':'quad'](points,points.map(([u,,v])=>[u-centre,v]),[0,1,0],c,c===brass?METAL:stone);
     }
+  }
+  // A woven aisle stops at the inlaid sun. The panels and floor share
+  // the same four-metre chords, so the fabric stays above the paving.
+  for(let x=80;x<115;x+=4){
+    const end=Math.min(115,x+4),y=floor+.035;
+    B.quad([[x,y,-2.84],[x,y,2.84],[end,y,2.84],[end,y,-2.84]],
+      [[0,(x-80)/7],[1,(x-80)/7],[1,(end-80)/7],[0,(end-80)/7]],[0,1,0],madder,RUNNER,35);
+  }
+  for(const k of [-1,1]){
+    // Suspended from the eastern bays, clear of the dais canopy.
+    slab(140,k*9,1.44,8.14,floor+21,floor+21.48,brass,false,METAL);
+    hanging(B,139.2,floor+21,k*9,6.32,16.87,k<0?4:1,k<0?blue:madder,0,1);
   }
   // The audience dais faces the public stair. Two different keys are
   // picked out in brass against the back of the oak chair.
@@ -201,6 +296,27 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
     slab(133,k*.94,2.23,.27,h+1.32,h+1.51,brass,false,METAL);
     hanging(B,133,h+8.1,k*4,5.9,6.5,4,madder);
   }
+  // The seal belongs to the eight villages. Set it over the keys,
+  // on a carved screen between the rear posts, not on the chair.
+  slab(136,0,.26,7.54,h,h+8.12,chestnut,true,JOINERY);
+  slab(135.84,0,.08,7.24,h+.34,h+7.86,blue,false,stone);
+  for(const y of [.28,.96,7.65])slab(135.75,0,.24,7.44,h+y,h+y+.13,brass,false,METAL);
+  for(const k of [-1,1]){
+    for(const d of [1.75,3.51]){
+      slab(135.65,k*d,.32,.25,h+.42,h+7.67,chestnut,false,JOINERY);
+      for(const y of [.79,1.11,5.88,7.36])slab(135.64,k*d,.37,.32,h+y,h+y+.12,brass,false,METAL);
+    }
+    const stem=k*2.63;
+    // Copper channels in the blue ground run down to the water line.
+    for(let i=-2;i<=2;i++){
+      const z=stem+i*.247,cap=h+5.18-.59*Math.abs(i);
+      slab(135.735,z,.092,.048,h+1.1,cap,brass,false,METAL);
+      const point=(d:number,y:number)=>[135.66,cap+y,z+d];
+      B.quad([point(0,0),point(-.102,.3),point(0,.68),point(.102,.3)],[[0,0],[0,1],[1,1],[1,0]],[-1,0,0],cream,stone);
+    }
+    seal(B,135.74,h+6.59,stem,.53);
+  }
+  seal(B,135.745,h+5.92,0,1.38);
   // Deep oak coffers break up the underside of the canopy. The rib
   // pattern is legible even looking back from behind the seat.
   slab(133,0,7.8,9.1,h+8.2,h+8.56,chestnut,true,JOINERY);

@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Astra · Crown the island palace with a gilded dome and connect it to the House of the Eight at Crownbridge with timed public petitions, rulings and a bell.
+
 - 2026-12-15 · Astra · Move the sole castle to High Downs Oculus, free the nursery from its stays and return the eight ground settlements to village life.
 
 - 2026-12-18 · maaaxishere111 · Add the pilot sky island archipelago (High Downs Oculus, Needlewater Cascade, and two fragment anchor chains) with enclosed anti-gravity core chambers, 3D ring wind currents, and vertical updraft elevator columns with ceiling hover-lock.
