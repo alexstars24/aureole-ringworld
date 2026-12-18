@@ -19,7 +19,7 @@ const measure = (off) => p.evaluate(`(async () => {
   for (const o of meshes) o.visible = window.__vis.get(o) && tag(o) !== '${off}';
   const sun = sc.children.find(o => o.isDirectionalLight);
   sun.castShadow = '${off}' !== 'shadows'; RS.noPost = '${off}' === 'post';
-  if (!window.__bg) window.__bg = sc.backgroundNode; sc.backgroundNode = '${off}' === 'sky' ? null : window.__bg;
+  sc.getObjectByName('Celestial sphere').visible = '${off}' !== 'sky';
   await new Promise(r => setTimeout(r, 700));
   const f0 = __dbg.frames(), t0 = performance.now();
   await new Promise(r => setTimeout(r, ${SEC * 1000}));

@@ -124,6 +124,25 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
     const entry=rural||kiln||floor(s,z+b+1.3)>=floor(s,z-b-1.3)?1:-1;
     // Project the footing beyond the cut edge of the boards, never through it.
     box(0,0,w+.084,d+.084,bottom,base-.21,marl,STONE);
+    // The toe steps up the actual slope. The wet lower courses widen
+    // only where exposed; the street steps have their own foundation.
+    const toe=tint(marl,.51+seed*.14);
+    for(const k of signs)for(const side of [true,false]){
+      if(!side&&k===entry)continue;
+      const run=side?d:w,n=Math.ceil(run/2.65),pitch=run/n;
+      for(let j=0;j<n;j++){
+        const u=(j+.5)*pitch-run/2;
+        const x=side?k*(a+.066):u,t=side?u:k*(b+.066);
+        const soil=floor(s+x,z+t),cap=base-.24;
+        if(soil>cap-.18)continue;
+        const belt=cap-.29*Math.floor((cap-soil-.14)/.29);
+        const block=(lo:number,hi:number,size:number,c:Tint)=>
+          box(x,t,side?size:pitch-.016,side?pitch-.016:size,lo,hi,c,sandstone);
+        block(soil-.57,belt,.245,toe);
+        block(belt,cap,.139,tint(marl,.81+.13*Math.sin(j+3*seed)));
+        block(cap,base-.19,.207,marl);
+      }
+    }
     const q=shop(B,body,s,z,entry*Math.PI/2,w,d,base,floor(s,z+entry*(b+1.3)),seed,trade,wall,code,0,storeys,story);
     if(court)arcade(B,body,q);
     B.at(s,z,Math.PI/2);
@@ -208,10 +227,38 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
       for(let j=0;j<storeys;j++){
         const y=base+j*story, f=front+k*.053;
         const facade=(width:number,X:number,Z:number,side:boolean)=>{
-          const p=(q:number,H:number)=>[X+(side?0:q*k),y+H,Z+(side?-q*k:0)];
-          const style=code;
-          B.quad([p(-width/2,0),p(width/2,0),p(width/2,story-.21),p(-width/2,story-.21)],
-            [[0,0],[width,0],[width,story-.21],[0,story-.21]],side?[k,0,0]:[0,0,k],wall,style,width,2+seed+.036*j);
+          // A continuous outer wythe with splayed jambs. Keep the sash
+          // just outside the supporting wall, behind the shutter leaves.
+          const n=side?[k,0,0]:[0,0,k],u=side?[0,0,-k]:[k,0,0];
+          const p=(x:number,h:number,out:number)=>[X+u[0]*x+n[0]*out,y+h,Z+u[2]*x+n[2]*out];
+          const face=(l:number,r:number,lo:number,hi:number,out=.05)=>{
+            const uv=[[l,lo],[r,lo],[r,hi],[l,hi]];
+            B.quad(uv.map(([x,h])=>p(x,h,out)),uv.map(([x,h])=>[x+width/2,h]),n,wall,code,width,2+seed+.036*j);
+          };
+          const count=Math.floor((width-1.4)/2.4)+1;
+          face(-width/2,width/2,0,.76);
+          face(-width/2,width/2,2.38,story-.21);
+          let edge=-width/2;
+          const reveal=timber?oak:tint(marl,.83);
+          const corners=(r:number,l:number,h:number)=>[[-r,l],[r,l],[r,h],[-r,h]];
+          const inner=corners(.43,.795,2.35),outer=corners(.49,.76,2.38);
+          for(let i=0;i<count;i++){
+            const x=(i-(count-1)*.5)*2.4;
+            face(edge,x-.49,.76,2.38);
+            face(x-.43,x+.43,.795,2.35,-.04);
+            for(let m=0;m<4;m++){
+              const t=(m+1)%4,len=m%2?1.62:.98;
+              const corner=(j:number,near:boolean)=>{
+                const [dx,h]=(near?outer:inner)[j];
+                return p(x+dx,h,near?.05:-.04);
+              };
+              const normal=[[0,1,0],u.map(v=>-v),[0,-1,0],u][m];
+              B.quad([corner(m,true),corner(t,true),corner(t,false),corner(m,false)],
+                [[0,0],[len,0],[len,.11],[0,.11]],normal,reveal,timber?JOINERY:STONE);
+            }
+            edge=x+.49;
+          }
+          face(edge,width/2,.76,2.38);
         };
         if(j?k===entry:k!==entry)facade(w,0,f,false);
         if(j)facade(d,(a+.053)*k,0,true);
@@ -248,8 +295,8 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
               const leaf=(i*.131+keep+v*.07+1)%1;
               const shut=leaf>.936?.284:.629;
               const t=u+v*shut;
-              box(t,front+k*.118,.377,.092,y+.88,y+2.244,shutters,WOOD);
-              for(const h of [.99,2.06])box(t,front+k*.174,.352,.031,y+h,y+h+.065,coal,METAL);
+              box(t,front+k*.155,.377,.092,y+.88,y+2.244,shutters,WOOD);
+              for(const h of [.99,2.06])box(t,front+k*.211,.352,.031,y+h,y+h+.065,coal,METAL);
             }else box(x,front+k*.115,.138,.22,y-.013,y+story-.213,oak,WOOD);
           }
         }
@@ -348,7 +395,15 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
       if(storeys>=3){
         // Projecting timber galleries on the upper, lake-facing floor.
         const h=e-story;
-        box(0,b+.57,w*.78,1.43,h-.28,h+.05,oak,WOOD);
+        box(0,b+.57,w*.78,1.43,h-.28,h+.05,oak,JOINERY,true);
+        box(0,b+1.08,w*.8,.25,h-.47,h-.28,dye,WOOD);
+        // Carry the outer beam on paired knees, not a floating deck.
+        B.at(s,z,Math.PI);
+        for(let j=-2;j<=2;j++){
+          const u=j*w*.192;
+          B.rake(b+.04,h-1.39,b+1.19,h-.32,-u-.095,-u+.095,.21,oak);
+        }
+        B.at(s,z,Math.PI/2);
         trim(true);
         box(0,b+1.18,w*.81,.2,h+.93,h+1.07,dye,WOOD);
         for(let j=-4;j<=4;j++)box(j*w*.096,b+1.18,.134,.16,h,h+1.04,oak,WOOD);

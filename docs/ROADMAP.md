@@ -23,7 +23,7 @@ Write about the world independent of the traveller. Let centuries of choices lea
 
 - Review a whole day's work at a house and a shared station. Improve handoffs, individual behaviour and work sounds before adding routine counts.
 - Tune movement after the ground and approaches settle. Compare first and third person and keyboard and controller. Test on a physical Xbox controller when available.
-- Compare close materials, night readability and cost along the same forest, waterfront and crowded street routes. Run a sustained thermal test before claiming the [performance target](TECHNICAL_DESIGN.md#rendering-and-performance).
+- Compare close materials, night readability and cost along the same forest, waterfront and crowded street routes. Clear 40 fps in each fixed 1920 × 1248 view before aiming for 60. Run a sustained thermal test before claiming the [performance target](TECHNICAL_DESIGN.md#rendering-and-performance).
 
 ## Later
 

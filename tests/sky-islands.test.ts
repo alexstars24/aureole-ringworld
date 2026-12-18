@@ -1,11 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { PILOT_ISLANDS, buildSkyIslands, court, courtSite, courtClearing, islandView, skyPoolAt, updraftAt, fullWindAt, updraftColumnAt } from '../src/ring/sky-islands.ts';
+import { PILOT_ISLANDS, buildSkyIslands, court, courtSite, courtClearing, islandView, skyPoolAt, updraftColumnAt } from '../src/ring/sky-islands.ts';
 import { locality } from '../src/ring/atlas.ts';
-import { ringWindAt } from '../src/ring/wind.ts';
 import { Masonry } from '../src/ring/masonry.ts';
 import { gap, seats } from '../src/ring/country.ts';
 import { roadAt } from '../src/ring/trails.ts';
-import { createPlayer, idleInput, type World } from '../src/game/player.ts';
+import { createPlayer, idleInput, P, type World } from '../src/game/player.ts';
 
 describe('pilot sky islands', () => {
   it('keeps all islands floating with valid parentage and safe ground footprints', () => {
@@ -78,7 +77,7 @@ describe('pilot sky islands', () => {
         const floor = masonry.support(s + x, z + dz, site.h);
         expect(Math.abs(floor - last)).toBeLessThan(.5);
         expect(courtClearing(x, dz)).toBe(true);
-        expect(updraftAt(s + x, z + dz, h)).toBe(0);
+        expect(updraftColumnAt(s+x,z+dz,h)).toBeNull();
         last = floor;
       }
       expect(last).toBeCloseTo(site.h - court.rise, 0);
@@ -131,7 +130,7 @@ describe('pilot sky islands', () => {
   it('allows a deliberate dive, fold and relaunch inside a shaft without pulling a wing through masonry',()=>{
     const {s,z,h}=court.island.anchorPose;
     const world:World={ground:()=>0,water:()=>-10,circ:24000,halfWidth:1200,
-      wind:(x,d,y)=>fullWindAt(x,d,y,0),updraftColumn:updraftColumnAt};
+      updraftColumn:updraftColumnAt};
     const wing=(w=world)=>{
       const p=createPlayer(w,s,z);
       Object.assign(p.st,{h,mode:'glide',vh:0});
@@ -144,6 +143,12 @@ describe('pilot sky islands', () => {
       fold.update(1/60,idleInput);
       roof.update(1/60,idleInput);
     }
+    // From rest a wing cannot descend 4 m in 2/3 s under 13 m/s²
+    // gravity. A deliberate dive leaves the column without a thrust kick.
+    const fall=.5*P.gravity*(40/60)**2;
+    expect(h-dive.st.h).toBeGreaterThan(.8*fall);
+    expect(h-dive.st.h).toBeLessThanOrEqual(fall);
+    for(let i=0;i<20;i++)dive.update(1/60,{...idleInput,down:true});
     expect(dive.st.h).toBeLessThan(h-4);
     expect(fold.st.mode).toBe('air');
     expect(fold.st.vh).toBeLessThan(0);
@@ -159,30 +164,14 @@ describe('pilot sky islands', () => {
     expect(speed(0,.5)).toBeCloseTo(speed(0,1)*.5,4);
   });
 
-  it('lifts a gliding wing inside the oculus updraft and carries it in the 3D ring wind field', () => {
+  it('lifts a gliding wing inside the oculus updraft without a global crosswind', () => {
     const oculus = PILOT_ISLANDS.find(q => q.id === 'I-01')!;
     const { s, z, h } = oculus.anchorPose;
-    expect(updraftAt(s, z, h)).toBeGreaterThan(7);
-    expect(updraftAt(1500, -470, 50)).toBe(0);
-
-    // Rim-wall rebound ridge-lift & glass-face downdraft
-    const rebound = ringWindAt(11500, 900, 450, 0);
-    expect(rebound.wh).toBeGreaterThan(1.5);
-    expect(rebound.wz).toBeLessThan(-0.5);
-    const glassCascade = ringWindAt(11500, 1170, 450, 0);
-    expect(glassCascade.wh).toBeLessThan(-0.5);
-    expect(fullWindAt(11500,1170,450,0).wh).toBe(glassCascade.wh);
-    expect(fullWindAt(11500,-1170,450,0).wh).toBe(ringWindAt(11500,-1170,450,0).wh);
-
-    // High-altitude tailwind corridor between I-01 and I-02 stays gentle and controllable (2-6 m/s)
-    const jet = fullWindAt(12200, 290, 520, 0);
-    expect(jet.ws).toBeGreaterThan(2);
-    expect(jet.ws).toBeLessThan(6.5);
-    expect(jet.wh).toBeGreaterThan(0.5);
+    expect(updraftColumnAt(s,z,h)?.speed).toBeGreaterThan(7);
+    expect(updraftColumnAt(1500,-470,50)).toBeNull();
 
     const w: World = {
       ground: () => 0, water: () => -10, circ: 24000, halfWidth: 1200,
-      wind: (ps, pz, ph) => fullWindAt(ps, pz, ph, 0),
       updraftColumn: updraftColumnAt,
     };
     // Enter the oculus updraft column at 20 m/s: arrests horizontal drift, shoots straight to topH, and locks altitude
@@ -199,11 +188,12 @@ describe('pilot sky islands', () => {
     expect(Math.abs(p.st.s - s)).toBeGreaterThan(oculus.updraft!.radius);
     expect(p.st.mode).toBe('glide');
 
-    // Steering authority check: gliding inside the strong horizontal jet stream must still turn 90 deg cleanly
+    // Outside the lift a bank costs altitude and still turns cleanly.
     const pTurn = createPlayer(w, 12200, 290);
     pTurn.st.h = 520; pTurn.st.mode = 'glide'; pTurn.st.yaw = 0; pTurn.st.vs = 20; pTurn.st.vz = 0; pTurn.st.vh = -1;
     for (let i = 0; i < 90; i++) pTurn.update(1 / 60, { ...idleInput, camYaw: Math.PI / 2 });
     const diff = Math.abs(Math.atan2(Math.sin(Math.PI / 2 - pTurn.st.yaw), Math.cos(Math.PI / 2 - pTurn.st.yaw)));
     expect(diff).toBeLessThan(0.25);
+    expect(pTurn.st.h).toBeLessThan(520);
   });
 });

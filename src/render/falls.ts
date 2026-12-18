@@ -6,7 +6,7 @@
 import * as THREE from 'three/webgpu';
 import { discharge, springs, vents } from '../ring/formations.ts';
 import { blown } from './wind.ts';
-import { dot, attribute, uniform, select, sin, vec2, vec3, float, varying, smoothstep, mx_noise_float, transformNormalToView, max, mix, normalize, length, positionWorld, cameraPosition } from 'three/tsl';
+import { dot, attribute, uniform, select, sin, vec2, vec3, float, varying, smoothstep, mx_noise_float, transformNormalToView, mix, normalize, length, positionWorld, cameraPosition } from 'three/tsl';
 import { NX, NZ, DX, HW, stripToWorld } from '../ring/const.ts';
 import { races, brink, raceLevel } from '../ring/spillway.ts';
 import { mulberry } from '../ring/noise.ts';
@@ -24,6 +24,7 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) 
   const { water: W, wet } = world;
   const at = (x: number, y: number) => y * NX + ((x % NX) + NX) % NX;
   const pos: number[] = [], uv: number[] = [], nrm: number[] = [], idx: number[] = [];
+  const age:number[]=[],phase:number[]=[];
   const nb = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
   let lips = 0;
   for (let y = 6; y < NZ - 6; y++) for (let x = 0; x < NX; x++) {
@@ -42,14 +43,20 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) 
     const s0 = (x + 0.5) * DX + fx * DX * 0.9, z0 = -HW + (y + 0.5) * DX + fz * DX * 0.9;
     const hw = DX * 0.75, px = -fz * hw, pz = fx * hw;                 // half width across the fall
     const top = W[i] + 0.1, bot = base - 0.3, b0 = pos.length / 3;
-    // the curtain leans out a little as it falls
+    // Equal time steps give a curved silhouette and an accelerating fall.
     const lean = Math.min(6, (top - bot) * 0.08);
-    for (const [k, h, out] of [[0, top, 0], [1, bot, lean]] as const) for (const side of [-1, 1]) {
-      pos.push(s0 + px * side + fx * out, h, z0 + pz * side + fz * out);
-      uv.push((s0 + px * side) * fz * -1 + (z0 + pz * side) * fx, h);   // across, height
-      nrm.push(-fx, -fz, 10+k);
+    const duration=Math.sqrt(2*(top-bot)/9.81);
+    for(let j=0;j<=10;j++){
+      const u=j/10,h=top-(top-bot)*u*u,out=lean*u;
+      for(const side of [-1,1]){
+        pos.push(s0+px*side+fx*out,h,z0+pz*side+fz*out);
+        uv.push((s0+px*side)*-fz+(z0+pz*side)*fx,h);
+        nrm.push(-fx,-fz,out);
+        age.push(u*duration);phase.push(0);
+      }
+      const k=b0+2*j;
+      if(j)idx.push(k-2,k-1,k,k-1,k+1,k);
     }
-    idx.push(b0, b0 + 1, b0 + 2, b0 + 1, b0 + 3, b0 + 2);
     lips++;
   }
   // Seven unequal sluices. The stone lip must carry each stream clear of
@@ -57,22 +64,23 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) 
   // sooner; their neighbours have different throws and lateral drift.
   const rand = mulberry(3109);
   for (const [centre,width,reach] of races) {
-    const count = Math.ceil(width / 1.63), step = width / count;
+    const count = Math.ceil(width / 1.12), step = width / count;
     for (let strand=0; strand<count; strand++) {
       const base = pos.length/3, offset = (strand+.5)*step-width/2;
-      const throwS = reach*(.74+.45*rand()), drift = offset*.32 + (rand()-.5)*2.8;
-      const angle = 6.28*rand(), breadth = .26+.47*rand();
+      const throwS = reach*(.89+.24*rand()), drift = offset*.23 + (rand()-.5)*1.63;
+      const angle = 6.28*rand(), breadth = .06+.16*rand();
       // Shared edges until the stream is clear of the masonry. The old
       // first chord fell *through* the deck; only bright rectangles at
       // its upstream end and the dangling tails were visible.
-      for(let j=0;j<=20;j++){
-        const u=j/20,x=brink+throwS*u;
+      for(let j=0;j<=40;j++){
+        const u=j/40,x=brink+throwS*u;
         const h=raceLevel(brink)-55.1*u*u;
         const z=centre+offset+drift*u*u+.49*Math.sin(angle+u*9)*u;
         for (const side of [-1,1]) {
           const d=z+side*step*(.5+u*u*breadth+.16*u*(1+Math.sin(angle+13*u)));
           pos.push(x+side*.23*u,h,d);uv.push(d,h);
           nrm.push(1,side*.14*u,x-brink);
+          age.push(u*Math.sqrt(2*55.1/9.81));phase.push(angle);
         }
         if(j){const k=base+j*2;idx.push(k-2,k-1,k,k-1,k+1,k);}
       }
@@ -84,36 +92,43 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) 
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));   // (s, h, z) on the strip
   g.setAttribute('fuv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('travel',new THREE.Float32BufferAttribute(age,1));
+  g.setAttribute('jetPhase',new THREE.Float32BufferAttribute(phase,1));
   g.setAttribute('fallN', new THREE.Float32BufferAttribute(nrm, 3));
   g.setIndex(idx);
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e7);
   const P = attribute('position', 'vec3'), fuv = attribute('fuv', 'vec2'), fnA = attribute('fallN', 'vec3');
-  const m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  const m = new THREE.MeshLambertNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false });
   m.forceSinglePass=true;
-  m.positionNode = C.bend(P.x, P.y, P.z);
+  // A parcel keeps its release time as it accelerates. Perturb its
+  // horizontal momentum at the sluice, not the height of the whole fall.
+  const flight=attribute('travel','float'),seed=attribute('jetPhase','float');
+  const release=C.uTime.sub(flight);
+  const surge=sin(release.mul(3.2).add(P.z.mul(.51))).mul(.14)
+    .add(sin(release.mul(6.7).add(seed)).mul(.074));
+  const drift=flight.mul(smoothstep(.1,1.2,flight));
+  m.positionNode=C.bend(P.x.add(drift.mul(surge)),P.y,P.z.add(drift.mul(sin(seed.add(release.mul(4.3)))).mul(.086)));
   const fr = C.frame(P.x);
   const vUV = varying(fuv, 'vFallUV');
   const run=varying(fnA.z,'vFallRun');
   const turn=smoothstep(-.19,.95,run);
   const air=smoothstep(.07,2.37,run);
-  // The short film over the lip and the falling ribbons are one
-  // continuous stream. Advect the same two bands down the fall.
-  const path=run.sub(vUV.y);
-  const comb=mx_noise_float(vec2(vUV.x.mul(.55),path.mul(.06).sub(C.uTime.mul(1.6))));
-  const chop=mx_noise_float(vec2(vUV.x.mul(1.7),path.mul(.16).sub(C.uTime.mul(3.2))));
-  const film=normalize(fr.up.add(fr.t.mul(chop.mul(.11))).add(vec3(0,0,comb.mul(.096))));
-  const falling=normalize(fr.t.mul(fnA.x).add(vec3(0, 0, fnA.y)).add(fr.up.mul(.15)));
+  const released=varying(float(release),'vRelease'),elapsed=varying(flight,'vTravel');
+  // The stream thins as it accelerates. Aeration starts inside each
+  // falling jet and spreads through the broken lower third.
+  const comb=sin(vUV.x.mul(2.71).add(released.mul(4.36))).mul(.54)
+    .add(sin(vUV.x.mul(4.7).sub(released.mul(7.2))).mul(.29));
+  const chop=sin(vUV.x.mul(11.9).add(released.mul(13.8)).add(comb.mul(2.2)));
+  const film=normalize(fr.up.add(fr.t.mul(chop.mul(.08))).add(vec3(0,0,comb.mul(.076))));
+  const falling=normalize(fr.t.mul(fnA.x).add(vec3(0,0,fnA.y.add(chop.mul(.24)))).add(fr.up.mul(.13)));
   m.normalNode=transformNormalToView(normalize(mix(film,falling,turn)));
-  const h=vUV.y,ropes=comb.mul(.6).add(chop.mul(.4));
-  const dist = length(positionWorld.sub(cameraPosition));
-  const body = smoothstep(-.46, .29, ropes.add(smoothstep(168,146,h).mul(.14)));
-  const current=mix(vec3(.012,.067,.074),vec3(.079,.198,.178),smoothstep(-.42,.58,comb.add(chop.mul(.46))));
-  m.colorNode=mix(current,mix(vec3(.42,.47,.47),vec3(.82,.84,.84),body),air);
-  const spray=smoothstep(158,146,h).mul(.13);
-  m.emissiveNode=mix(current.mul(.16),vec3(.55,.72,.8).mul(body.mul(.32).add(.29).add(spray)),air).mul(sprayLight(C,m.positionNode,P.x));
-  m.roughnessNode=mix(float(.155),float(.55),air);m.metalnessNode=float(0);
-  const torn=max(body.mul(.85),smoothstep(400,1500,dist).mul(.6)).mul(.92);
-  m.opacityNode=mix(float(.91),torn,air);
+  const spray=smoothstep(2.71,3.36,elapsed);
+  const froth=smoothstep(.52,2.89,elapsed.add(comb.mul(.54)).add(chop.mul(.19))).mul(air);
+  const body=mix(vec3(.035,.118,.128),vec3(.38,.506,.523),froth);
+  m.colorNode=body;
+  m.emissiveNode=body.mul(froth.mul(.25).add(.21).add(spray.mul(.12))).mul(sprayLight(C,m.positionNode,P.x));
+  const density=comb.mul(.27).add(chop.mul(.12)).add(.59).sub(elapsed.mul(.082)).add(spray.mul(.22));
+  m.opacityNode=mix(float(.88),density.clamp(.09,.82),air);
   const mesh = new THREE.Mesh(g, m);
   mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.renderOrder = 1;   // casts no shadow
   scene.add(mesh);
@@ -124,9 +139,9 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) 
 // share one small, frustum-culled draw, with no full-screen fog pass.
 function plungeMist(scene: THREE.Scene, C: FallLight, races: number[][]) {
   const random=mulberry(408), xyz:number[]=[], uv:number[]=[], ix:number[]=[];
-  for (const [z,width,reach] of races) for(let j=0;j<9;j++) {
+  for (const [z,width,reach] of races) for(let j=0;j<5;j++) {
     const a=random()*Math.PI, ds=Math.cos(a), dz=Math.sin(a);
-    const x=brink+reach+random()*6, d=z+(random()-.5)*width*1.25;
+    const x=brink+reach+random()*3, d=z+((j+random())/5-.5)*width*1.23;
     const h=(4+random()*width)*(j<3?1.2:.66), size=4+random()*8;
     const base=xyz.length/3;
     for(const y of [0,1])for(const sign of [-1,1]){
@@ -147,7 +162,7 @@ function plungeMist(scene: THREE.Scene, C: FallLight, races: number[][]) {
   const edge=length(f.xy).add(swirl.mul(.31));
   const fade=smoothstep(1,7,length(positionWorld.sub(cameraPosition)));
   m.colorNode=vec3(.48,.58,.62).mul(sprayLight(C,m.positionNode,p.x));
-  m.opacityNode=smoothstep(.99,.05,edge).mul(smoothstep(1,.56,length(f.xy))).mul(.41).mul(fade);
+  m.opacityNode=smoothstep(.99,.05,edge).mul(smoothstep(1,.56,length(f.xy))).mul(.54).mul(fade);
   const mesh=new THREE.Mesh(g,m);mesh.renderOrder=2;scene.add(mesh);
 }
 

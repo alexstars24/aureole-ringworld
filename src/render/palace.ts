@@ -365,6 +365,55 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
     for(let j=0;j<3;j++)hanging(B,107+j*15,floor+14.7,k*41-.95,3.38,9.63,k<0?2:3,k<0?blue:madder);
   }
   courtWings(B,body,stair,seat);
+  // Tie the detached loggias back into the high court. The larger
+  // vault frames the open walk below, from the stair to the east wall.
+  // Its springing bears on the tower and the first loggia pier.
+  for(const k of [-1,1]){
+    const bridgeZ=k*80.35,top=floor+42;
+    vault(B,87,bridgeZ,32.7,3.24,floor+21,17.6,top,28,
+      (z,w,y)=>body.add(s+87,originZ+z,3.24,w,y,top));
+    slab(87,bridgeZ,4,34,top-.99,top-.25,blue);
+    slab(87,bridgeZ,4.46,34,top-.25,top+.28,cream,true);
+    slab(87,bridgeZ,4.52,34,top+.28,top+.43,brass,false,METAL);
+    // A pierced crest above the arch, with the same copper coping as
+    // the lanterns. Keep daylight visible between the two silhouettes.
+    for(let j=-3;j<=3;j++){
+      const z=bridgeZ+j*5;
+      column(87,z,.48,top+.43,top+6.1);
+      if(j<3)vault(B,87,z+2.5,4.1,1.03,top+3.5,1.9,top+6.1,8,
+        (v,w,y)=>body.add(s+87,originZ+v,1.03,w,y,top+6.1));
+    }
+    slab(87,bridgeZ,1.88,31.8,top+6.1,top+6.72,roof,true,copper);
+    // Two great inclined ribs carry thrust from the drum to the middle
+    // of each flank. Their undersides stay above the roof gardens.
+    const axis=118;
+    B.at(s+axis,originZ,Math.PI);
+    for(const [start,finish] of [[36,24],[55,39]]){
+      const point=(j:number)=>{
+        const t=j/12;
+        return [k*(23+32*t),floor+start-(start-finish)*(1-Math.sqrt(1-.98*t*t))];
+      };
+      for(let j=0;j<12;j++){
+        const [a,lo]=point(j),[b,hi]=point(j+1);
+        B.rake(a,lo,b,hi,-1.19,1.19,2.42,j%3?lime:pier,stone);
+        B.rake(a,lo+.42,b,hi+.42,-1.43,1.43,.42,cream,stone);
+        B.rake(a,lo+.56,b,hi+.56,-1.49,1.49,.14,roof,copper);
+        body.stairs(false,s+axis,originZ+b,originZ+a,2.86,hi+.56,lo+.56,0,hi-2.42,2.98);
+      }
+    }
+    reset();
+    // The arch loads are carried by three stepped towers. Leave the
+    // lantern doors above them free and the garden approaches below.
+    for(const [x,left,right] of [[103.5,94.8,113.9],[132.5,122.1,141.2]]){
+      B.at(s+x,originZ+k*59,0);
+      vault(B,0,(left+right)/2-x,right-left,3.8,floor+20,12,floor+35,18,
+        (v,w,y)=>body.add(s+x+v,originZ+k*59,w,3.8,y,floor+35));
+      reset();
+      slab((left+right)/2,k*59,right-left,4.1,floor+33.6,floor+34.5,blue);
+      slab((left+right)/2,k*59,right-left,4.52,floor+35,floor+35.72,cream,true);
+      slab((left+right)/2,k*59,right-left,4.36,floor+35.72,floor+36,roof,true,copper);
+    }
+  }
   slab(155.75,0,.49,100,floor,floor+1.15,pier,true);
   // The high gate is set *behind* the stair-to-stair walk. Its middle
   // bay frames the throne and the two side bays lead to the galleries.

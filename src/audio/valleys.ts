@@ -2,7 +2,7 @@
 // envelopes are generated locally. Schedule a bar ahead against the audio clock.
 import { bell as registry, dispatchNumber } from '../ring/dispatch.ts';
 import { vents, discharge } from '../ring/formations.ts';
-import { cascadeAt, fullWindAt } from '../ring/sky-islands.ts';
+import { cascadeAt } from '../ring/sky-islands.ts';
 import { airAt } from '../ring/wind.ts';
 import { valley, gap, offset } from '../ring/country.ts';
 import { workday,market } from '../ring/workday.ts';
@@ -54,7 +54,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  const leaves=noiseLayer(3320,1.06),branches=noiseLayer(764,1.77),fire=noiseLayer(546,1.3),surf=noiseLayer(636,.63),thunder=noiseLayer(216,1.22);
  let lastRuling:number|undefined;
  let nextDrop=0,nextSpark=0,nextRustle=0,nextBell=5;
- const wind=noiseLayer(386,.83),rush=noiseLayer(1060,.82),river=noiseLayer(2580,.57),cloth=noiseLayer(684,2.02);
+ const rush=noiseLayer(1060,.82),river=noiseLayer(2580,.57),cloth=noiseLayer(684,2.02);
  function tick(hz:number,loud:number,duration:number,q=1,delay=0,direction=0){
    const t=c.currentTime+.01+delay,src=c.createBufferSource(),bp=c.createBiquadFilter(),env=c.createGain();
    src.buffer=buffer;bp.type='bandpass';bp.frequency.value=hz;bp.Q.value=q;env.gain.setValueAtTime(.0001,t);env.gain.linearRampToValueAtTime(loud,t+.008);env.gain.exponentialRampToValueAtTime(.0001,t+duration);
@@ -277,7 +277,6 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
        ring(now+.089,437+Math.random()*220,.19,.006*brook,pan);
      }
    }
-   const shelter=1-.56*canopy, high=Math.min(1,env.height/90);
    const shore=outside/(1+(d/15)**2), hearth=env.hearth;
    const firePan=hearth?orient(hearth.s,hearth.z,yaw,st):0;
    const heat=hearth?1/(1+(distance(hearth.s,hearth.z,hearth.h)/3.9)**2):0;
@@ -342,14 +341,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
      tick(1290,.31*level,.85,.63,.055,wood);tick(2980,.12*level,.59,1.1,.21,wood);
    }
    previousHit=strike;previousPaddle=paddle;
-   // Hear gusts on the windward side. Hovering in free flight has no
-   // sail; speed over the ground alone cannot describe a lifting column.
-   const flow=fullWindAt(st.s,st.z,st.h,clock);
-   const crosswind=flow.ws*sin(yaw)-flow.wz*Math.cos(yaw);
-   const breezePan=.12*sin(clock*.18)+.49*Math.tanh(crosswind*.43);
-   const lift=Math.min(1,Math.abs(flow.wh)/18);
    const flightAir=flying?Math.min(1,Math.hypot(st.speed,st.vh)/23):0;
-   wind((.068*air*shelter+.025*high+.095*flightAir+.064*lift)*(.69+.31*day)*outside,breezePan,now);
    const violence=1/(1+(falls/62)**2),sink=under?.29:1;
    let steam=0,plume=0;
    for(const v of vents){
@@ -359,11 +351,11 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
      if(force>steam){steam=force;plume=orient(v.s,v.z,yaw,st);}
    }
    const source=steam>violence?plume:fallsPan;
-   rush((flying?.04*flightAir+.06*lift+Math.max(0,-st.vh)*.005:0)+(.18*violence+.31*steam)*outside,source,now);
+   rush((flying?.04*flightAir+Math.max(0,-st.vh)*.005:0)+(.18*violence+.31*steam)*outside,source,now);
    thunder((.17*violence+.21*steam)*outside*(.9+.1*sin(clock*1.61)),source*.47,now);
    const rising=(.12+.092*Math.cos(clock*2.41))/(1+(spring/12)**2);
    river((.061/(1+d/21)+.104*violence+rising)*outside,spring<38?orient(14480,-76,yaw,st):falls<90?fallsPan:pan,now);
-   cloth(st.mode==='glide'?(.029+.045*air)*(.45+.55*flightAir):0,breezePan*.7,now);
+   cloth(st.mode==='glide'?(.029+.045*air)*(.45+.55*flightAir):0,0,now);
    tone.frequency.setTargetAtTime(under?540:inRoom?7960:cave?5790+chamber*5360:15900,now,.09);
    immersion.gain.setTargetAtTime(sink,now,.1);
    if((st.mode==='ground'||swim||st.mode==='climb')&&st.speed>.65&&now>lastStep){

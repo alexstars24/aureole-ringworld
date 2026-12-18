@@ -234,6 +234,22 @@ for(let i=0;i<NX;i++)for(const dir of [-1,1]){
     W[k]=H[k]<rivers[i].level-.025?rivers[i].level:-100;
   }
 }
+// Submerged gravel bars and scour channels. Keep a navigable low
+// bed, the edge of every bank, engineered aprons and the drowned town.
+// Bake once so diving, collision, roots and the rendered bed agree.
+for(let i=0;i<N;i++){
+  const depth=W[i]-H[i];
+  if(depth<2.2)continue;
+  const s=(i%NX+.5)*DX,z=(Math.floor(i/NX)+.5)*DX-HW;
+  if(Math.abs(s-16360)<100||Math.abs(s-13000)<85||
+     Math.abs(s-13500)<115&&z< -245||Math.abs(s-3010)<510&&z< -540)continue;
+  const q=rivers[i%NX],cross=z-q.centre;
+  const broad=fbm(s,z,273,3,848),fine=fbm(s,z,944,2,771);
+  const ridge=cross+12*broad+3.2*fine;
+  const bars=Math.cos(ridge*.236+Math.sin(2*Math.PI*143*s/CIRC)*1.8);
+  const relief=(ss(.05,.99,bars)*.72-.34+1.91*broad+.55*fine)*ss(2.2,6,depth);
+  H[i]+=Math.min(depth-2.2,relief)*ss(3*DX,12*DX,HW-Math.abs(z));
+}
 const pt=(i:number)=>({s:(i%NX+.5)*DX,z:(Math.floor(i/NX)+.5)*DX-HW});
 function peak(a:number,b:number){let j=-1;for(let i=0;i<N;i++)if(i%NX>=a/DX&&i%NX<b/DX&&(j<0||H[i]>H[j])) j=i; return {...pt(j),h:+H[j].toFixed(2)};}
 function course(a:number,b:number) {

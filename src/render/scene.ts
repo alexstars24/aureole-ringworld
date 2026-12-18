@@ -1,4 +1,5 @@
-import { waterSky, waterView, waveField, lift, waterHighlights } from './water-light.ts';
+import { pondweed } from './pondweed.ts';
+import { waterBlend, reflectBanks, waterSky, waterView, waveField, lift, waterHighlights } from './water-light.ts';
 import { cliffLayers, duneGrain, glacierGrain, ringNoise, ringUV, soilSamples, swaths, meadowColour, windGrass } from './land-grain.ts';
 import { desertBed, groundCover } from './ground-cover.ts';
 import { vaultLight } from './vault-light.ts';
@@ -20,7 +21,7 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, Loop, frontFacing, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
   normalize, dot, length, abs, select, min, exp, transformNormalToView, wgslFn, wgsl, pass, screenUV, screenSize, getViewPosition,
-  cameraPosition, positionView, positionWorldDirection, reflectVector, normalWorld as normalWorldGeo,
+  cameraPosition, cameraProjectionMatrix, modelViewMatrix, positionView, positionWorldDirection, reflectVector, normalWorld as normalWorldGeo,
   mx_noise_float, smoothstep, fract, pow, int, instanceIndex, instancedArray, renderOutput, rtt, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray, mx_atan2, cross,
 } from 'three/tsl';
 import { ambient, lampLight, LAMPS } from './light.ts';
@@ -57,7 +58,7 @@ import { createBellcaps } from './flora.ts';
 import { createBoats } from './boats.ts';
 import { createFauna } from './fauna.ts';
 import { REGION_LEN } from '../ring/regions.ts';
-import { createSunShadows, sunShafts, softContacts, CAP_DEPTH, NEAR_CASTER, MID_CASTER, SUN_LAND, SUN_NEAR } from './shadows.ts';
+import { createSunShadows, sunShafts, softContacts, CAP_DEPTH, NEAR_CASTER, MID_CASTER, SUN_LAND, SUN_NEAR, SUN_MID } from './shadows.ts';
 
 export interface RingScene {
   renderer: THREE.WebGPURenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
@@ -456,6 +457,22 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   const traces=surfaceTraces();
   const soles=uniformArray(traces.prints,'vec4'),rings=uniformArray(traces.rings,'vec4');
+  // One deposit across the wet margin and the cheaper submerged pass.
+  // Evaluate depth on the same folded triangle as the interface.
+  const bedDepth=varying(fold(wTex).sub(hBaseV),'vBedDepth');
+  function riverBed(p:any,uv:any,depth:any){
+    const grad=texture(gradTex,uv).rg;
+    const warp=texture(noiseTex,ringUV(p,233)).level(float(0)).rg.sub(.5);
+    const pebbles=smoothstep(.12,.54,length(grad).add(warp.y.mul(.83)).add(.18));
+    const fine=ringUV(p,3.6).add(warp.mul(.67)),coarse=ringUV(p,1.94).add(warp.mul(.23));
+    const albedo=(layer:number,uv:any)=>texture(gC,uv).depth(int(layer)).rgb.div(vec3(...gMean[layer] as [number,number,number]));
+    const sand=albedo(L.sand,fine).mul(vec3(.224,.193,.139));
+    const gravel=albedo(L.gravel,coarse).mul(vec3(.169,.153,.131));
+    const soil=mix(sand,gravel,pebbles).mul(warp.x.mul(.61).add(.91));
+    const brine=smoothstep(.55,.96,texture(rTex,uv).r).mul(smoothstep(-532,-650,p.y));
+    const colour=mix(soil,vec3(.245,.438,.359),brine).mul(exp(depth.min(32).mul(vec3(-.13,-.069,-.045))));
+    return {grad,fine,coarse,pebbles,colour};
+  }
   const terrainMat = new THREE.MeshStandardNodeMaterial();
   const landPosition=bend(snapS,hV,zV);
   terrainMat.positionNode=landPosition;
@@ -580,7 +597,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const chalk=chalkAt(s,h.add(n2.mul(4)));
     const brine=smoothstep(.55,.96,arid).mul(float(1).sub(smoothstep(-650,-532,z)));
     const crust=brine.mul(float(1).sub(smoothstep(280.36,283,h.add(n2.mul(.54)).add(n3f.mul(.13)))));
-    const depthBed = texture(wTex, uvS).r.sub(h).max(0);   // only where water actually lies
+    const depthBed=bedDepth.max(0);
     const woodW = smoothstep(.013,.94,pk.g).mul(.84);
     const lieG = lieOf(pk);
     // bare dry soil where the land is dry and exposed (steep, on ridges), not in random spots
@@ -810,12 +827,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       If(depthBed.lessThan(.8),()=>{alb.assign(dryLand);});
       // the bed under shallow water: silt, and light lost with depth (red first)
       If(depthBed.greaterThan(ON), () => {
-        // Fine silt settles in sheltered hollows; coarse shingle shows on sloping or scoured beds.
-        const scour = smoothstep(0.15, 0.65, slope.add(wet.mul(0.38)).add(n2.mul(0.14)));
-        const silt = vec3(0.21, 0.18, 0.115).mul(detailG(col1(L.sand, pN, dq, 2.8), 0.9));
-        const shingle = vec3(0.15, 0.145, 0.117).mul(detailG(col1(L.gravel, pN, dq, 1.8), 1.3));
-        alb.assign(mix(alb, mix(mix(silt, shingle, scour),vec3(.245,.438,.359),brine), smoothstep(0.0, 0.8, depthBed)));
-        alb.assign(alb.mul(exp(min(depthBed, 24).mul(vec3(-0.13, -0.069, -0.045)))));
+        const bed=riverBed(pN,uvS,depthBed);
+        alb.assign(mix(alb,bed.colour,smoothstep(0,.8,depthBed)));
       });
       // the wet band at the waterline: darker
       alb.assign(alb.mul(float(1).sub(SH.wetBand.mul(0.42))));
@@ -1067,13 +1080,15 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     terrainMat.emissiveNode = shaded.mul(fill.add(lampLight(P, day))).add(villGlow).add(reedGlow);
   }
   // The height field behind the viewer is needed only in the sun passes.
-  const landEye=tileBatch(),landSun=tileBatch(),landNear=tileBatch();
+  const landEye=tileBatch(),landSun=tileBatch(),landNear=tileBatch(),landMid=tileBatch();
   const terrain=new THREE.Mesh(landEye.geometry,terrainMat),caster=new THREE.Mesh(landSun.geometry,reliefOnly);
   terrain.frustumCulled=false;terrain.receiveShadow=true;terrain.renderOrder=1;
   caster.frustumCulled=false;caster.castShadow=true;caster.layers.set(SUN_LAND);
   const localCaster=new THREE.Mesh(landNear.geometry,reliefOnly);
   localCaster.layers.set(SUN_NEAR);localCaster.castShadow=true;localCaster.frustumCulled=false;
-  scene.add(terrain,caster,localCaster);
+  const midCaster=new THREE.Mesh(landMid.geometry,reliefOnly);
+  midCaster.layers.set(SUN_MID);midCaster.castShadow=true;midCaster.frustumCulled=false;
+  scene.add(terrain,caster,localCaster,midCaster);
 
   // A second ground sample for the two thin roofs. Only shade roots on
   // the upper side of the lip; the cave floor must stay bare underneath.
@@ -1154,7 +1169,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   // The short, fine undergrowth fills the gaps between larger tussocks.
   // Let the longer blades carry the colour into the coarser field.
-  const grassMeshes: THREE.Mesh[] = [], grassComputes: any[] = [roots.survey];
+  const grassLayers:{meshes:THREE.Mesh[];reach:number;compute:any}[]=[];
+  let planted=false;
   // Everything that is the same for a whole tuft (where it stands, how tall, its colour, whether
   // the ring shades it) is worked out once per tuft per frame in a compute pass and read by the
   // vertex shader, instead of in every vertex.
@@ -1164,7 +1180,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     geo.instanceCount=NT;
     const gA = instancedArray(NT, 'vec4'), gB = instancedArray(NT, 'vec4'), gC = instancedArray(NT, 'vec4');
     const tracks=rIn===0?instancedArray(NT,'vec2'):null;
-    grassComputes.push(Fn(() => {
+    const compute=Fn(() => {
       const {gs,r1,r2,r3}=meadowPoint(grassCentre,offsets.element(instanceIndex),SP);
       const gS=gs.x,gZ=gs.y;
       const { hG, gxG, gzG, dens, wheat, greens, wetG, rgG, nG2, soil, water, hay } = meadowAt(gS, gZ);
@@ -1180,7 +1196,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       gA.element(instanceIndex).assign(vec4(hG, grassHeight, width, dayG));
       gB.element(instanceIndex).assign(vec4(baseCol, r2));
       gC.element(instanceIndex).assign(vec4(gxG, gzG, gS, gZ));
-    })().compute(NT));
+    })().compute(NT);
     // Lambert: a blade field reads as a soft diffuse surface
     const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
     const A4 = gA.element(instanceIndex), B4 = gB.element(instanceIndex), C4 = gC.element(instanceIndex);
@@ -1240,12 +1256,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     m.emissiveNode = varying(colG.mul(ambient(A4.w, float(0.85), uSunE).add(lampLight(positionWorld, A4.w))), 'vAmbG' + N);
     const mesh = new THREE.Mesh(geo, m);
     mesh.frustumCulled = false; mesh.receiveShadow = true;
-    scene.add(mesh); grassMeshes.push(mesh);
+    scene.add(mesh);grassLayers.push({meshes:[mesh],reach:rOut,compute});
   };
   grassLayer(112,GSP,tuftGeometry(4,2,.032),0,16.5,1.09);
   grassLayer(36,.27,tuftGeometry(11,2,.014),0,4.6,.91);
   grassLayer(156,.55,tuftGeometry(3,1,.067),12.5,42,1.13);
-  const grassMesh = grassMeshes[0];
   const lastGrassCell=new THREE.Vector2(Infinity,Infinity);
   let lastGrassSun=Infinity,lastSteps=0;
   // Bilinear climate samples need all four corners. Gardens, roof soil
@@ -1271,8 +1286,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     },
     day:(s,h,z)=>shadowFn({P:bend(s,h,z),L:uSun}),
   });
-  grassComputes.push(flowers.compute);
-  grassMeshes.push(...flowers.meshes);
+  grassLayers.push(flowers);
   scene.add(...flowers.meshes);
 
   // ---- lamp-reeds (docs/WORLD.md): stands of tall reeds along marsh and lake shallows whose
@@ -1429,7 +1443,26 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const surge=smoothstep(42,7,impactRange);
     const outward=impact.div(impactRange.max(.8)).mul(sin(impactRange.mul(2.1).sub(t.mul(4.54))))
       .mul(surge.mul(.079));
-    const ripples=outward.add(waves.slope).add(wake).sub(gW.mul(allWet).clamp(-.17,.17));
+    // The seven jets do not land in a rectangle. Use distance from
+    // each landing segment for the boil and travelling pressure rings.
+    const pool=Fn(()=>{
+      const response=vec3(0).toVar();
+      If(abs(s.sub(brink)).lessThan(46).and(abs(z).lessThan(89)).and(vW.y.lessThan(155)),()=>{
+        const nearest=float(1e4).toVar(), offset=vec2(0).toVar();
+        for(const [centre,width,reach] of races){
+          const dz=z.sub(centre),delta=vec2(s.sub(brink+reach),dz.sub(dz.clamp(-width*.46,width*.46)));
+          const r=dot(delta,delta);
+          If(r.lessThan(nearest),()=>{nearest.assign(r);offset.assign(delta);});
+        }
+        const r=nearest.sqrt();
+        const turbulence=sin(t.mul(3.2).sub(r.mul(1.51)).add(z.mul(.51)));
+        const energy=smoothstep(23,2,r);
+        const pressure=offset.div(r.max(1)).mul(turbulence.mul(.084)).mul(energy);
+        response.assign(vec3(pressure,smoothstep(7.4,1,r.add(turbulence.mul(.67))).mul(.61)));
+      });
+      return response;
+    })();
+    const ripples=outward.add(pool.xy).add(waves.slope).add(wake).sub(gW.mul(allWet).clamp(-.17,.17));
     const nS=normalize(vec3(ripples.x,1,ripples.y));
     const fr = frame(s);
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
@@ -1448,28 +1481,21 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // displaced surface directly; no coloured ribbons or animated foam.
     const found=smoothstep(.012,.13,depth);
     const boil=smoothstep(13,3,impactRange).mul(.52);
-    const plunge=smoothstep(54,41,abs(z)).mul(smoothstep(19,3,abs(s.sub(16376)))).mul(.48);
-    const foam=max(boil,plunge).mul(found);
+    const foam=max(boil,pool.z).mul(found);
     const waterCross=cross(dFdx(positionView),dFdy(positionView));
     const upDot=abs(dot(normalize(waterCross),transformNormalToView(fr.up)));
     const steepW=smoothstep(.92,.72,upDot).mul(allWet).mul(found);
     const chute=steepW.mul(.68);
-    waterMat.outputNode=waterHighlights();
-    waterMat.colorNode = mix(body, vec3(0.75, 0.78, 0.78), max(foam, chute).clamp(0, 1));
-    waterMat.roughnessNode = waves.blur.mul(.076).add(.136).add(foam.mul(.32));
-    waterMat.metalnessNode = float(0);
     const {cosv,fres,ray}=waterView(nW,positionWorld.sub(cameraPosition));
+    waterMat.outputNode=waterHighlights();
+    waterMat.colorNode = mix(body.mul(fres.oneMinus()), vec3(0.75, 0.78, 0.78), max(foam, chute).clamp(0, 1));
+    waterMat.roughnessNode = waves.blur.mul(.081).add(.176).add(foam.mul(.32));
+    waterMat.metalnessNode = float(0);
     const day=shadowFn({P:positionWorld,L:uSun}).mul(smoothstep(-.065,.12,dot(fr.up,uSun)));
     const skyRefl=waterSky(ray,fr.up,uSun,uSunE,day);
-    // At a low eye height the river alternately reflects the dark bank,
-    // bright air and (in the plunge pool) the curtain above the water.
-    // Project just that plane, without a second render of the entire ring.
+    // The live reflection includes the fall. A miss sees only the
+    // surveyed horizon, never an assumed bright curtain.
     const slope=dot(ray,fr.up), ds=dot(ray,fr.t);
-    const throwS=s.sub(16374).div(ds.negate().max(.02));
-    const hitZ=z.add(ray.z.mul(throwS)), hitH=slope.mul(throwS);
-    const veil=smoothstep(0,8,throwS).mul(smoothstep(194,132,throwS)).mul(smoothstep(-.24,-.47,ds))
-      .mul(smoothstep(57,45,abs(hitZ))).mul(smoothstep(-1,3,hitH)).mul(smoothstep(56,43,hitH))
-      .mul(abs(sin(hitZ.mul(.196))).mul(.36).add(.17));
     const skyGap=smoothstep(-.14,.19,slope);
     // Project the reflected ray onto the actual shore profile rather than
     // assuming open sky. Curvature matters at the longer two samples.
@@ -1487,7 +1513,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       return occlusion;
     })();
     const skyOpening=mix(vec3(skyGap.mul(.91).add(.09)),vec3(.12,.24,.16),shore.mul(.94));
-    const bank=skyRefl.mul(skyOpening).add(vec3(.56,.68,.75).mul(veil).mul(day.mul(.87).add(.13)));
+    const bank=skyRefl.mul(skyOpening);
+    waterBlend(waterMat);
     waterMat.emissiveNode = bank.mul(fres).mul(select(frontFacing,1,.045)).add(vec3(.59,.69,.73).mul(foam).mul(day.mul(.72).add(.078))).add(body.mul(vec3(0.3, 0.45, 0.7)).mul(uSunE).mul(day.mul(0.08).add(0.01)));
     // shallow water is clear over its bed (the terrain darkens the bed with depth) and closes
     // up as it deepens; the reflection stays at grazing angles, the foam is opaque
@@ -1499,7 +1526,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // Refracted path through the water column (Snell, air → water).
     const transmission=cosv.mul(cosv).sub(1).div(1.333**2).add(1).sqrt();
     const pathDepth=depth.div(transmission).mul(course.mul(.78).add(1));
-    const topOpacity = mix(max(max(float(1).sub(exp(pathDepth.mul(-1.1))).mul(0.95), fres.mul(1.3)), foam), chute, steepW).clamp(0.0, 0.97).mul(level);
+    const topOpacity = mix(max(max(float(1).sub(exp(pathDepth.mul(-.31))).mul(.986), fres.sqrt()), foam), chute, steepW).clamp(0.0, 0.97).mul(level);
     // From below, bottom depth no longer measures the optical path. Leave the overhead
     // window clear and close it at grazing incidence, where the underside reflects.
     const underside = max(foam, mix(float(0.84), float(0.045), smoothstep(0.62, 0.76, cosv))).mul(level);
@@ -1512,6 +1539,31 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     waterMat.forceSinglePass = true;
     waterMat.maskNode = depth.greaterThan(.001).and(level.greaterThan(0));
   }
+  // Shade the wet bed first with the same folded vertices. With strict
+  // depth on land, opaque submerged fragments never run the much more
+  // expensive terrestrial shader. No z offset or gap at a tile edge.
+  const bottom=new THREE.MeshStandardNodeMaterial({roughness:.88});
+  bottom.positionNode=landPosition;
+  (bottom as any).receivedShadowPositionNode=varying(landPosition,'vWorldT');
+  {
+    const p=vStrip.xz,uv=stripUV(p.x,p.y),fr=frame(p.x);
+    const depth=bedDepth;
+    bottom.maskNode=depth.greaterThan(.82);
+    const {grad,fine,coarse,pebbles,colour}=riverBed(p,uv,depth);
+    const detail:any=mix(texture(gN,fine).depth(int(L.sand)).rg,texture(gN,coarse).depth(int(L.gravel)).rg,pebbles);
+    const slope=detail.sub(.5).mul(1.1).sub(grad);
+    const normal=normalize(fr.up.add(fr.t.mul(slope.x)).add(vec3(0,0,slope.y)));
+    const day=shadowFn({P:positionWorld,L:uSun});
+    bottom.normalNode=transformNormalToView(normal);
+    bottom.colorNode=colour;
+    bottom.emissiveNode=colour.mul(ambient(day,float(.88),uSunE,dot(fr.up,uSun)));
+  }
+  const bedEye=tileBatch();
+  const sediment=new THREE.Mesh(bedEye.geometry,bottom);
+  sediment.name='Submerged shelf';sediment.frustumCulled=false;sediment.receiveShadow=true;
+  terrainMat.depthFunc=THREE.LessDepth;
+  scene.add(sediment);
+  const updateBed=pondweed(scene,world,masonry,{bend,frame,uTime,uSun,uSunE,shadowFn});
   const water = new THREE.Mesh(waterEye.geometry,waterMat);
   createFalls(scene, world, { bend, frame, uTime, shadowFn, uSun, uSunE });
   const jets=pressureLine(scene,{bend,frame,uTime});
@@ -1562,6 +1614,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     m.opacityNode = mix(fres.mul(.62).add(.021),float(.49),frame);
     const refl = skyCheapFn({ dir: reflectVector, sun: uSun, sunE: uSunE });
     m.emissiveNode = refl.mul(fres).mul(float(1).sub(frame)).add(vec3(0.3, 0.32, 0.36).mul(uSunE).mul(0.002).mul(frame));
+    m.forceSinglePass=true;
     const glass = new THREE.Mesh(g, m);
     glass.frustumCulled = false; glass.renderOrder = 2;
     scene.add(glass);
@@ -1575,6 +1628,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const VR = R - WALL_H;
     const g = new THREE.RingGeometry(2, VR, 360, 24);
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    m.forceSinglePass=true;
     const P = positionWorld, rr = length(vec2(P.x, P.y)), ang: any = mx_atan2(P.y, P.x);
     const t = uTime;
     const vdir = normalize(P.sub(cameraPosition));
@@ -1660,8 +1714,17 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const sunShadows = createSunShadows(scene, sun, camera,uSun);
   const vL = new THREE.Vector3(), vFwd = new THREE.Vector3();
 
-  // ---- sky ----
-  scene.backgroundNode = skyFn({ dir: positionWorldDirection, phi: uPhi, time: uTime, px: uPx });
+  // Draw the stars after solids, before glass and water. With reversed
+  // depth only uncovered pixels can pass at zero. The view transform
+  // acts on directions, so the shell never moves with the observer.
+  const space=new THREE.MeshBasicNodeMaterial({side:THREE.BackSide,depthWrite:false,depthFunc:THREE.EqualDepth});
+  const skyView=modelViewMatrix.mul(vec4(positionGeometry,0));
+  const clip=cameraProjectionMatrix.mul(vec4(skyView.xyz,1));
+  space.vertexNode=vec4(clip.xy,0,clip.w);
+  space.colorNode=skyFn({dir:positionWorldDirection,phi:uPhi,time:uTime,px:uPx});
+  const sky=new THREE.Mesh(new THREE.SphereGeometry(1,32,32),space);
+  sky.renderOrder=10;sky.name='Celestial sphere';sky.frustumCulled=false;
+  scene.add(sky);
 
   // ---- post: the ring's air over everything, bloom, tone map ----
   const pipeline = new THREE.RenderPipeline(renderer);
@@ -1672,6 +1735,15 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const uInvProj = uniform(new THREE.Matrix4()), uCamWorld = uniform(new THREE.Matrix4());
   const uUnder = uniform(0), uUnderDepth = uniform(0), uUnderLight = uniform(1);
   const shadeVault=vaultLight(masonry,groundAt);
+  const project=uniform(clipMatrix);
+  // Trace only the reflected field at half pitch. Its rough surface
+  // filters fine detail. Reapply full-resolution coverage at every edge.
+  const reflection=rtt(Fn(()=>{
+    const z=dep.sample(screenUV).r;
+    const v=getViewPosition(screenUV,z,uInvProj);
+    const dir=normalize(uCamWorld.mul(vec4(v,0)).xyz);
+    return reflectBanks(col,dep,project,uCamPos,dir,length(v),z,uTime,uUnder);
+  })(),null,null,{depthBuffer:false,resolutionScale:.5});
   const composite = Fn(() => {
     const d = dep.sample(screenUV).r;
     const vpos = getViewPosition(screenUV, d, uInvProj);
@@ -1694,7 +1766,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const angle=a.z.div(da).add(b.z.div(db));
       return max(0,angle.sub(.09)).mul(smoothstep(radius*5,radius,max(da,db)));
     };
-    If(footprint.lessThan(.3),()=>{
+    If(footprint.lessThan(.3).and(col.a.greaterThan(.5)),()=>{
       const wide=crease(1,1,.53).add(crease(-1,1,.53));
       contact.subAssign(wide.mul(.125).mul(smoothstep(.30,.075,footprint)).min(.27));
       If(footprint.lessThan(.105),()=>{
@@ -1707,7 +1779,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // or lamps beside the eye. Retain colour in the pale sand and snow.
     const upEye=normalize(vec3(uCamPos.xy.negate(),0));
     const darkEye=float(1).sub(smoothstep(-.12,.24,dot(upEye,uSun)));
-    const surface=col.rgb.mul(contact).mul(a.w);
+    const image=col.rgb.add(reflection.rgb.sub(col.rgb.mul(reflection.a)).mul(col.a.oneMinus().clamp(0,1)));
+    const surface=image.mul(contact).mul(a.w);
     const farSide=smoothstep(2450,6240,tmax).mul(step(.0000001,d));
     const radiance=dot(surface,vec3(.21,.72,.07));
     const gain=float(1).div(float(1).add(farSide.mul(darkEye).mul(radiance.mul(1.52).min(1.28))));
@@ -1721,8 +1794,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const towardsAir = dot(rd, localUp);
       const exitDist = uUnderDepth.div(max(.001, towardsAir));
       const tw = min(min(tmax, 400), select(towardsAir.greaterThan(.001), exitDist, float(400)));
-      const absorb = exp(vec3(0.42, 0.11, 0.07).mul(tw).negate().mul(0.25));
-      const haze = vec3(0.011, 0.036, 0.034).mul(uSunE).mul(uUnderLight).mul(exp(uUnderDepth.mul(-0.06)));
+      const absorb = exp(vec3(.39,.151,.122).mul(tw).negate().mul(0.25));
+      const haze = vec3(.008,.026,.029).mul(uSunE).mul(uUnderLight).mul(exp(uUnderDepth.mul(-.078)));
       // At a grazing exit the real interface would reflect the bed, not transmit
       // mountains. Approximate the unresolved return with local water light, leaving
       // nearby swimmers and rocks in front of the interface untouched.
@@ -1742,6 +1815,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // the final exposure read the same linear image, before tone mapping.
   const litScene = rtt(composite,null,null,{depthBuffer:false});
   const bl = bloom(litScene, .075, .34, 2.65);
+  bl.setResolutionScale(.33);
   // tone map and encode here, then anti-alias the final image (thin edges crawled when moving)
   pipeline.outputColorTransform = false;
   const finalOut = () => fxaa(renderOutput(litScene.add(bl)));
@@ -1763,14 +1837,17 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     cuts=cover(camW,eyeFrustum,camera.fov);
     for(const q of cuts){
       landSun.add(q);
-      if(eyeFrustum.intersectsSphere(q.land))landEye.add(q);
+      if(eyeFrustum.intersectsSphere(q.land)){
+        landEye.add(q);
+        if(q.water)bedEye.add(q);
+      }
       if(q.water&&eyeFrustum.intersectsSphere(q.water))waterEye.add(q);
     }
     if(eyeFrustum.intersectsSphere(channelBounds)){
       for(const [centre,width] of races)waterEye.channel(inlet,centre-width/2,brink-inlet,width,
         raceLevel(inlet),raceLevel(inlet+2),raceLevel(brink),raceFloor);
     }
-    landSun.submit();landEye.submit();waterEye.submit();
+    landSun.submit();landEye.submit();waterEye.submit();bedEye.submit();
     return cuts.length;
   };
 
@@ -1791,8 +1868,15 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       camera.getWorldDirection(vFwd);
       sunShadows.update(vL.set(L[0], L[1], L[2]), camW, vFwd, camera.fov);
       const beam=sunShadows.column;
-      for(const q of cuts)if(beam.intersectsSphere(q.land))landNear.add(q);
+      // The middle camera used to draw the whole strip. Cull against
+      // its own frozen light column, never against the eye or the bank.
+      const refresh=sunShadows.layers.mid.s.needsUpdate;
+      for(const q of cuts){
+        if(beam.intersectsSphere(q.land))landNear.add(q);
+        if(refresh&&sunShadows.midColumn.intersectsSphere(q.land))landMid.add(q);
+      }
       landNear.submit();
+      if(refresh)landMid.submit();
       const th=Math.atan2(camW.x,-camW.y),sCam=((th*R)%CIRC+CIRC)%CIRC;
       uGrassCell.value.set(Math.round(sCam/GSP)%Math.round(CIRC/GSP),Math.round(camW.z/GSP));uCamS.value.set(sCam,camW.z);
       // A title preview or restored save can be hours away on the
@@ -1845,11 +1929,19 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       for(const herd of fauna.herds.values())for(const q of herd.beasts)if(close(q.s,q.z))
         contacts.add(q.s,q.z,groundAt(q.s,q.z),q.size*1.22);
       for(const q of wood.near)if(close(q.s,q.z))contacts.add(q.s,q.z,q.h,q.size*.45);
+      updateBed(sCam,camW.z,R-Math.hypot(camW.x,camW.y));
       const agl=R-Math.hypot(camW.x,camW.y)-sampleField(world.height,sCam,camW.z);
       uGrassFade.value=1-THREE.MathUtils.smoothstep(agl,60,160);
-      const planted=uGrassFade.value>.001&&supportsGrass(sCam,camW.z);
-      for(const g of grassMeshes)g.visible=planted;
-      reedMesh.visible=grassMesh.visible&&(regionAt(sCam).basins>.09||waterMeadow(sCam,camW.z)>.04)&&Math.abs(sampleField(shore.dist,sCam,camW.z))<44;
+      // The distance transform overestimates by at most 8.3%; include
+      // the half-cell error and keep the 44 m reed stand at the shore.
+      const bank=sampleField(shore.dist,sCam,camW.z);
+      planted=uGrassFade.value>.001&&bank> -51&&supportsGrass(sCam,camW.z);
+      for(const {meshes,reach} of grassLayers){
+        const show=planted&&bank> -(reach*1.09+4);
+        if(show&&!meshes[0].visible)lastGrassSun=Infinity;
+        for(const mesh of meshes)mesh.visible=show;
+      }
+      reedMesh.visible=planted&&(regionAt(sCam).basins>.09||waterMeadow(sCam,camW.z)>.04)&&Math.abs(bank)<44;
       uInvProj.value.copy(camera.projectionMatrixInverse); uCamWorld.value.copy(camera.matrixWorld); uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
       {
         const thc = Math.atan2(camW.x, -camW.y), sc2 = ((thc * R) % CIRC + CIRC) % CIRC, hc = R - Math.hypot(camW.x, camW.y);
@@ -1871,9 +1963,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     render() {
       // Wind, the direct light and cast shadows are live in the material.
       // Recompute planting on a move, a footfall, or a change in sky fill.
-      if(grassMesh.visible&&(!lastGrassCell.equals(uGrassCell.value)||lastSteps!==traces.steps||
+      if(planted&&(!lastGrassCell.equals(uGrassCell.value)||lastSteps!==traces.steps||
          Math.abs(uPhi.value-lastGrassSun)>.00032)){
-        for(const c of grassComputes)renderer.compute(c);
+        renderer.compute(roots.survey);
+        for(const layer of grassLayers)if(layer.meshes[0].visible)renderer.compute(layer.compute);
         lastGrassCell.copy(uGrassCell.value);lastGrassSun=uPhi.value;lastSteps=traces.steps;
       }
       if((rs as any).noPost)renderer.render(scene,camera);else pipeline.render();

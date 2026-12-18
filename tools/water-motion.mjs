@@ -18,9 +18,15 @@ try{
   await p.goto(pathToFileURL(process.argv[2]||'Ringworld.html').href+'?manual');
   await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});
   await p.addStyleTag({content:'#title,#keys,#hud,#markers,#help,#codex,.ui{display:none!important}'});
+  // Queue completion is not presentation. Wait for the compositor
+  // after a jump; manual mode does not advance the simulation here.
+  const presented=async()=>{
+    await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    return p.screenshot();
+  };
   const sample=async time=>{
     await p.evaluate(t=>__dbg.renderShot(3,t),time);
-    const frame=await p.screenshot();
+    const frame=await presented();
     return sharp(frame).extract({left:235,top:320,width:330,height:135}).greyscale().raw().toBuffer();
   };
   for(const name of ['mill-stream','lake-glint','lake-channel','sky-pool','sky-outlet','sky-pool-night']){
@@ -29,12 +35,15 @@ try{
     const start=await sample(0),repeat=await sample(0),moving=await sample(.38);
     const still=delta(start,repeat),motion=delta(repeat,moving);
     console.log(name,{still,motion});
+    assert(still<.1,name+' changed at fixed simulation time');
     assert(motion>still+.28,name+' has no legible motion');
     if(name==='lake-glint'){
       for(const t of [0,.7,1.2,2.1]){
         const frame=await sample(t),white=frame.filter(v=>v>240).length/frame.length;
         const shadow=frame.filter(v=>v<120).length/frame.length;
-        console.log('glare',t,{white,shadow});
+        const p99=frame.sort()[Math.floor(frame.length*.99)];
+        console.log('glare',t,{white,shadow,p99});
+        assert(p99<205,'solar reflection lost its midtones');
         assert(white<.13&&shadow>.24,'the sun erased the shaded water');
       }
     }
@@ -62,5 +71,20 @@ try{
       }
     }
   }
+  // Suppress only the non-shadow-casting jets above the waterline.
+  // A painted curtain or a sky-only reflection would not change here.
+  const dam=VANTAGES.find(v=>v.name==='waterline');
+  await p.evaluate('(()=>{'+dam.code+'})()');
+  const reflected=async visible=>{
+    await p.evaluate(async show=>{
+      const falls=__dbgRS.scene.children.find(o=>o.geometry?.attributes.jetPhase);
+      falls.visible=show;
+      await __dbg.renderShot(3,1.2);
+    },visible);
+    return sharp(await presented()).extract({left:145,top:387,width:490,height:80}).greyscale().raw().toBuffer();
+  };
+  const on=await reflected(true),off=await reflected(false),again=await reflected(true);
+  console.log('reflected jets',{changed:delta(on,off),restored:delta(on,again)});
+  assert(delta(on,off)>delta(on,again)+1,'the reflected pool did not follow the visible jets');
   assert.deepEqual(errors,[]);
 }finally{await b.close();}

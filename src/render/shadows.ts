@@ -147,7 +147,7 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
   // trees and buildings stay out of the whole-ring map: its texels, stretched by a low sun,
   // would print them as long blocks.
   far.s.camera.layers.mask = 1 | (1<<SUN_LAND);
-  mid.s.camera.layers.mask = far.s.camera.layers.mask | (1<<MID_CASTER) | (1<<SUN_MID);
+  mid.s.camera.layers.mask = 1 | (1<<MID_CASTER) | (1<<SUN_MID);
   near.s.camera.layers.mask = 1 | (1<<MID_CASTER) | (1<<NEAR_CASTER) | (1<<SUN_NEAR);
   // A column through the entire ring, not a camera-distance test. A tree
   // behind the eye or a slope high overhead can still cross the sun.

@@ -5,7 +5,7 @@
 import { Stratum, type Section } from './strata.ts';
 import { fbm, ss } from './noise.ts';
 import { offset } from './country.ts';
-import { crosswind, airAt, ringWindAt, type WindVec } from './wind.ts';
+import { crosswind, airAt } from './wind.ts';
 import type { Masonry } from './masonry.ts';
 
 export type IslandArchetype = 'oculus' | 'cascade' | 'fragment';
@@ -190,7 +190,7 @@ export const court = {
   originX: -30, landing: 20, rise: 12.25, stairZ: 44.3, hallX: 120, walkZ: 78,
   rearX:189, wingZ:111, galleryRise:10,
   // Distance from drawing origin, offset either side, radius, shaft height.
-  towers: [[78,29,5.3,51],[89,59,7.1,78],[118,59,5.1,54],[147,59,7,91],[164,22,8.3,115]],
+  towers: [[78,29,5.3,51],[89,59,7.1,83],[118,59,5.1,69],[147,59,7,107],[164,22,8.3,124]],
 } as const;
 
 export function courtSite(){
@@ -548,35 +548,6 @@ export function updraftColumnAt(s: number, z: number, h: number): UpdraftColumnH
     }
   }
   return best;
-}
-
-/** Vertical updraft air speed (m/s) at (s, z, h) from oculus wind shafts and relay thermals. */
-export function updraftAt(s: number, z: number, h: number): number {
-  let lift = 0;
-  for (const spec of PILOT_ISLANDS) {
-    const u = spec.updraft;
-    if (!u || spec.status === 'fallen') continue;
-    const baseH = spec.anchorPose.h + spec.dropOffset;
-    const lo = baseH + u.minLocalH, hi = baseH + u.maxLocalH;
-    if (h < lo || h > hi) continue;
-    const ds = offset(s - (spec.anchorPose.s + u.localS));
-    const dz = z - (spec.anchorPose.z + u.localZ);
-    const r = Math.hypot(ds, dz);
-    if (r >= u.radius) continue;
-    const radial = ss(u.radius, u.radius * 0.25, r);
-    const vertical = ss(lo, lo + 20, h) * ss(hi, hi - 22, h);
-    lift = Math.max(lift, u.lift * radial * vertical);
-  }
-  return lift;
-}
-
-/** Full 3D wind vector (m/s) combining the ring wind field (rim-wall currents, high-altitude
- *  jet streams, geyser thermals) with island-local updraft columns (oculus shaft & relay shards). */
-export function fullWindAt(s: number, z: number, h: number, t: number): WindVec {
-  const base = ringWindAt(s, z, h, t);
-  const localLift = updraftAt(s, z, h);
-  // An absent column must not cancel the downdraft beside the glass.
-  return { ...base, wh: base.wh + localLift };
 }
 
 // Flight-map jumps must not leave a traveller below the selected island.

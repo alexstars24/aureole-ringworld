@@ -15,8 +15,6 @@ export interface World {
   current?(s:number,z:number,h:number,depth:number):{s:number;z:number};
   platform?(s:number,z:number,h:number):number;
   soffit?(s:number,z:number,h:number):number;
-  /** optional local 3D wind field (m/s): ws along ring, wz across, wh vertical */
-  wind?(s:number,z:number,h:number):{ws:number;wz:number;wh:number};
   /** optional vertical updraft elevator column that shoots straight to topH and holds altitude there */
   updraftColumn?(s:number,z:number,h:number):{centerS:number;centerZ:number;radius:number;dist:number;bottomH:number;topH:number;speed:number}|null;
   /** water surface height at (s, z) (below the ground where there is no water) */
@@ -185,14 +183,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
       return;
     }
     const yaw=st.yaw,brake=inp.walk||inp.moveY<-.3;
-    const wf=w.wind?w.wind(st.s,st.z,st.h):null;
-    const hasWind=!!wf&&(Math.abs(wf.ws)+Math.abs(wf.wz)+Math.abs(wf.wh)>0.05);
-    // Separate air-relative velocity from ambient wind carry so horizontal wind never
-    // locks or fights the glider's yaw steering authority.
-    const carryScale=brake?0.35:0.55;
-    const wCarryS=hasWind&&wf?wf.ws*carryScale:0;
-    const wCarryZ=hasWind&&wf?wf.wz*carryScale:0;
-    const relS=st.vs-wCarryS, relZ=st.vz-wCarryZ;
+    const relS=st.vs, relZ=st.vz;
     const speed=Math.hypot(relS,relZ);
     // Heading follows the airframe, not the eye. Fast banks have a
     // larger radius and bleed speed. The same limit applies after a fold.
@@ -206,24 +197,8 @@ export function createPlayer(w: World, s0: number, z0: number) {
     // Stall first, then build lift. Only gravity and the fall already
     // in progress can pay for horizontal acceleration; never create
     // kinetic energy by repeatedly opening and closing the wing.
-    // Looking down to select a landing is not a command to fight a
-    // thermal. A deliberate dive spills lift even at the shaft centre.
-    const pitchDive=inp.down?1:dive*Math.max(0,Math.min(1,(3.5-(wf?.wh??0))*.66));
-    const sink=P.glideSink+pitchDive*pitchDive*11+(brake?.68:0)+Math.abs(st.bank)*1.12;
+    const sink=P.glideSink+dive*dive*11+(brake?.68:0)+Math.abs(st.bank)*1.12;
     const stall=Math.max(0,1-speed/16);
-    if(hasWind && wf){
-      const prevVh=st.vh;
-      const vertical=inp.down?Math.min(0,wf.wh):wf.wh;
-      const targetVh=vertical-sink-stall*3.2-5.5*pitchDive;
-      const nextVh=prevVh+(targetVh-prevVh)*(1-Math.exp(-dt*4.5));
-      const want=speed+(target-speed)*(1-Math.exp(-dt*(brake?3.8:1.6)));
-      const airSpd=Math.max(6.5,Math.min(want,speed+dt*14)*Math.exp(-dt*Math.abs(st.bank)*.11));
-      st.vs=Math.cos(st.yaw)*airSpd+wCarryS;
-      st.vz=Math.sin(st.yaw)*airSpd+wCarryZ;
-      st.vh=nextVh;
-      st.h+=(prevVh+nextVh)*.5*dt;
-      return;
-    }
     const down=Math.min(-st.vh+P.gravity*dt*.85,Math.max(.65,-st.vh+(sink+stall*8+3.6*dive+st.vh)*(1-Math.exp(-dt*3.3))));
     const drop=dt*(down-st.vh)*.5;
     const work=Math.max(0,speed*speed+st.vh*st.vh+2*P.gravity*drop-down*down);

@@ -29,9 +29,11 @@ At walking height, compare `court-archive`, `court-supper`, `court-lane` and `co
 
 ### Moving water
 
-Follow a single crest, then turn away from the sun. The river should carry fine broken threads past the mill even on the level reach. Wind pulls smaller ripples across them. Separate the glints from the darker reflection of the bank. The upper lake drains over a worn stone channel into a broken curtain. Below, look for a spreading disturbance where it lands. At night keep spray readable without turning it into a source of light.
+Follow a single crest, then turn away from the sun. Watch the reflected mill piers break up as ripples pass. Look for an impulse moving with the river, independently of the crests. Separate the glints from the darker reflection of the bank. The upper lake drains over a worn stone channel into a broken curtain. Below, look for a spreading disturbance where it lands. At night keep spray readable without turning it into a source of light.
 
 Compare `mill-stream`, `lake-glint`, `sky-pool`, `sky-outlet`, `sky-plunge`, `falls-night` and `sky-pool-night`. At the court compare the dark stone and gilt collars of the hearing floor to the outer arcade from `court-walk`, then retreat to `court-west` for the silhouette.
+
+At `waterline` the seven sluices have distinct throws and landing zones. The broken jets should appear below their source, without a second luminous curtain. Check `mill-bed` and `drowned-well` for rooted leaves and readable sediment. Compare `court-arc` with `court-ribs`: open sky should show beneath the load-bearing arches. At `boat-street` look across the splayed window reveals and along the stepped plinth.
 
 ## Material continuity
 

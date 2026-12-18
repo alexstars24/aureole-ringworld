@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Astra · Reflect live banks and falling water, temper glare, carve connected kettles and plant the shallows. Clear crosswinds from the wing, rebuild terrace bays and tie the high court together with open vaults. Run `npm run bake`.
+
 - 2026-12-15 · Astra · Couple small waves, drift and wind to movement and lighting. Extend the palace with a walkable east circuit. Parallelise startup, restart in place from the title, stabilise distant light and record the collaborators’ worldbuilding plan.
 
 - 2026-12-15 · Astra · Embed the ring seal as the tab icon so shared builds do not request an absent host icon.

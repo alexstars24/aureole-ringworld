@@ -156,5 +156,5 @@ export function wildflowers(site:Garden){
     mesh.frustumCulled=false;mesh.receiveShadow=true;
     return mesh;
   }
-  return {compute,meshes:[batch(true),batch(false)]};
+  return {reach,compute,meshes:[batch(true),batch(false)]};
 }

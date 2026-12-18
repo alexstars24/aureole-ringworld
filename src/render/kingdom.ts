@@ -1267,7 +1267,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  shaft(0,0,1.53,g-.47,g+1.17,base,true,20);shaft(0,0,1.69,g+1.07,g+1.34,trim,false,20);
  for(let i=0;i<28;i++){
    const d=-87+4*i,y=floor(s,z+d);
-   block(0,d,5.6,4,y-1,y+.125,base,stone);
+   block(0,d,5.6,4,y-1,y+.125,base,stone,true,true);
    if(i%4===0)for(const side of [-1,1])shaft(side*3.45,d,.39,y-1,y+1.75,trim,true);
  }
  for(const side of [-1,1])for(let i=0;i<10;i++){

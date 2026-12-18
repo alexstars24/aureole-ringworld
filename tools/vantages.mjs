@@ -3,6 +3,11 @@ import { homes } from '../src/ring/homes.ts';
 // Eye level and long views of the same country. Coordinates in metres on the
 // unrolled strip; angles in degrees, light in radians after local noon.
 const routes=[
+ ['kettle-high',8350,-825,251,0,-26,-.54,true],
+ ['kettle-ridge',8526,-863,1.7,6,-4,-.54],
+ ['mill-bed',4560,-14,-.86,165,-13,-.45],
+ ['lake-bed',13516,-156,-2.08,71,-12,-.52],
+ ['kettle-bed',8552,-915,-5.45,51,-6,-.56],
  ['bend',2874,-805.6,15.07,1,2,-.42,true],
  ['throat',2930,-816.3,15.1,154,16,-.68,true],
  ['vault-bridge',2944,-824.4,22.42,177,0,-.4,true],
@@ -237,6 +242,8 @@ const routes=[
  ['court-lodge',11014,531,584,0,14,.47,true],
  ['court-walk',10995,498,573.91,0,6,-.37,true],
  ['court-wing',10959,529,583,-13,10,-.47,true],
+ ['court-arc',10944,498,583.9,0,21,.66,true],
+ ['court-ribs',10922,566,627,-45,3,.76,true],
  ['court-light',10789,399,582,5,9,.89,true],
  ['court-low',10855,412,566.4,3,14,.97,true],
  ['court-lamps',10995,498,573.91,0,6,2.86,true],

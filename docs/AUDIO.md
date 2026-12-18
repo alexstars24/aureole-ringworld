@@ -13,12 +13,12 @@ Three original eight-bar airs use bowed strings, harp and reed. The harbour give
 | Lane to house | A step changes from paving to boards to wool. The near fire comes forward and the reflection shortens. |
 | House of the Eight | One low stroke when a ruling reaches the bridge. Listen from the return walk, then indoors. No arrival chime on entering earshot. |
 | Bridge to water | The arch gives a longer return. A dive softens outside activity. A wheel stroke should coincide with a passing paddle. |
-| Forest to open sky | Leaves thin with height. Wind follows air speed and lift; only an open wing has cloth noise. The hanging fall pans from its lip to its wind-shifted foot as the listener descends. |
+| Forest to open sky | Leaves thin with height. Keep a stationary hover quiet. Flight rush follows actual travel and descent; only an open wing has cloth noise. There is no continuous wind bed. The hanging fall pans from its lip to its wind-shifted foot as the listener descends. |
 | On soft ground | Separate loose grit, damp ground and dry sand from paving. Follow a boot print back to the step that made it. |
 | At the oars | A short splash belongs to the catch. Do not repeat it on the return or when coasting. |
 | Under cover | Shutters knock against their stops. A tapped stem has a hollow pitched answer unlike the sound of wood. |
 | At the three outlets | A quiet leak precedes each pulse. The far plume's rush follows its rise. |
-| Under limestone | Let footsteps, drips and pitched crystal strikes share a longer tail. Do not follow a silent roof with outdoor wind at full level. |
+| Under limestone | Let footsteps, drips and pitched crystal strikes share a longer tail. Attenuate outdoor sources beneath the rock. |
 | At work | Give striking, snuffing, drawing water, the shuttle and moving bridge different attacks and durations. Keep a distant mallet in phase with its visible source. |
 
 ## At the doorstep

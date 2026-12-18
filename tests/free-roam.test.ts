@@ -8,6 +8,7 @@ import {roomFloor,roomIndex,pushRoom,roomLocal,roomAt,blocksSight,CEILING} from 
 import {valley} from '../src/ring/country.ts';
 import {rainShadow,savanna} from '../src/ring/rain-shadow.ts';
 import {DX,HW,NX,NZ,stripToWorld} from '../src/ring/const.ts';
+import {roots} from '../src/render/pondweed.ts';
 import {Scene,Vector3} from 'three/webgpu';
 import {createBoats} from '../src/render/boats.ts';
 import {createPlayer,idleInput} from '../src/game/player.ts';
@@ -209,5 +210,32 @@ it('crosses a narrow parapet but refuses a high step, a low overhead beam or a s
   const submerged=atEdge(1.35,4,true);Object.assign(submerged.st,{submerged:1,h:-2.25});
   for(const q of [atEdge(1.82,3),atEdge(1,4,false,true),submerged]){
     q.update(1/60,jump);expect(q.st.mode).not.toBe('mantle');
+  }
+});
+
+
+it('joins the west kettles under water but leaves the winding divide dry',()=>{
+  const depth=(x:number,z:number)=>sampleField(world.water,8670+x,-860+z)-sampleField(world.height,8670+x,-860+z);
+  for(const [x,z] of [[-226,-77],[-109,-53],[63,-101],[208,-63],[-149,91],[65,92],[240,117]])
+    expect(depth(x,z)).toBeGreaterThan(2);
+  for(let x=-205;x<=-122;x+=2)
+    expect(depth(x,-61+.27*(x+167)-6*Math.sin(x/13))).toBeGreaterThan(.5);
+  for(let x=-300;x<=300;x+=3)
+    expect(depth(x,6+23*Math.sin(x/85)+9*Math.sin(x/31))).toBeLessThan(-.5);
+});
+
+it('regrows the same submerged patches after a circuit without floating roots or exposed tips',()=>{
+  const patch=(x:number)=>{
+    const leaves:number[][]=[];
+    for(let i=x-17;i<=x+17;i++)for(let j=-17;j<=17;j++)
+      roots(world,i,j,(...row)=>leaves.push(row));
+    return leaves;
+  };
+  const leaves=patch(4500/4);
+  expect(leaves.length).toBeGreaterThan(40);
+  expect(patch((4500+NX*DX)/4)).toEqual(leaves);
+  for(const [s,h,z,size] of leaves){
+    expect(h).toBe(sampleField(world.height,s,z));
+    expect(h+size).toBeLessThan(sampleField(world.water,s,z));
   }
 });

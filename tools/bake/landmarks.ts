@@ -197,6 +197,30 @@ export function landforms(H:Float32Array,W:Float32Array){
     const terrace=ss(142,197,q+65*n)*(7+6*g)+ss(-127,-225,q+n*36)*(11+9*n);
     return 78.1+terrace+1.84*n+g*.9+ss(.8,0,fade)*(6+21*n)-fade*cut*(9+6*n);
   });
+  // A stranded outwash fan. Buried ice left depressions on both sides
+  // of a winding gravel spine; two lobes share a narrow flooded neck.
+  const kettles=[
+    [-226,-77,92,46,.33,6],[-109,-53,78,61,-.29,9],[63,-101,69,43,.61,6],
+    [208,-63,63,78,-.68,11],[-149,91,78,54,-.25,7],[65,92,119,57,.18,10],
+    [240,117,42,26,-.49,3],
+  ];
+  patch(8670,-860,474,297,101,(u,v,n,g)=>{
+    const bend=23*Math.sin(u/85)+9*Math.sin(u/31)+11*n;
+    const spine=v-bend-6;
+    const gravel=5.6*Math.exp(-spine*spine/337)*(1+.27*g);
+    let bed=3.76+2.34*n+.81*g;
+    for(const [x,z,w,d,a,depth] of kettles){
+      // Meltwater followed the ice margin rather than a concentric rim.
+      const dx=u-x+24*n+8*Math.sin(v*.051),c=Math.cos(a),s=Math.sin(a);
+      const dz=v-z+15*g+12*Math.sin(u*.044+v*.013)+.0027*dx*dx;
+      const r=Math.hypot((dx*c+dz*s)/w,(dz*c-dx*s)/d);
+      bed=Math.min(bed,-depth+(depth+5)*ss(.06,1.35,r+.11*g)+.58*n);
+    }
+    // A breached collar joins the west pair below the water table.
+    const neck=v+61-.27*(u+167)+6*Math.sin(u/13);
+    bed=Math.min(bed,-2.65+ss(0,1,Math.hypot(neck/24,(u+167)/89))*7.8+.62*g);
+    return 101+bed+gravel;
+  });
   sculptBasins(patch);
 }
 
