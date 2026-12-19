@@ -11,7 +11,7 @@ export const layout = {
   wing: { key:'KeyV', pad:3, label:'Glide / fold in air' },
   grab: { key:'KeyR', pad:4, label:'Grip a steep slope' },
   down: { key:'KeyC', pad:1, label:'Dive / descend / brake' },
-  sprint: { key:'ShiftLeft', pad:7, label:'Sprint / fast stroke' },
+  sprint: { key:'ShiftLeft', pad:7, label:'Sprint / fast stroke / trim wing' },
   walk: { key:'AltLeft', pad:6, label:'Walk / slow' },
   use: { key:'KeyE', pad:2, label:'Interact / speak' },
   mark: { key:'KeyQ', pad:5, label:'Look closer / mark' },

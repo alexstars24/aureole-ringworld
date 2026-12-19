@@ -5,7 +5,7 @@ import { CIRC,HW } from '../ring/const.ts';
 
 // Edition 3 also carries the parked journal. Loading a walking save does not
 // require the narrative, and writing one preserves its existing entries.
-export type Pin = Point & {name:string};
+export type Pin = Point & {name:string;h?:number};
 type Checkpoint = Pose & {pitch?:number};
 export type RecordBook = {
   edition:number; clock:number; duration:number;
@@ -49,6 +49,8 @@ export function recordTravel(book:RecordBook,st:Body,look:Look,water:number,town
   }
   rememberGround(book,st,look,water);
   if(!book.pin||gap(book.pin,st)>=5)return false;
+  // A meadow in the air and a valley below it share a map address.
+  if(book.pin.h!==undefined&&Math.abs(book.pin.h-st.h)>=5)return false;
   book.pin=null;
   return true;
 }
@@ -136,7 +138,7 @@ export function resume():RecordBook {
     for(const p of [v.rest,v.previous,v.wingSave]){
       if(p&&(!Number.isFinite(p.pitch)||Math.abs(p.pitch)>Math.PI/2))delete p.pitch;
     }
-    const validPin=(p:RecordBook['pin'])=>p&&typeof p.name==='string'&&Number.isFinite(p.s)&&Number.isFinite(p.z)&&Math.abs(p.z)<=HW&&p.s>=0&&p.s<CIRC;
+    const validPin=(p:RecordBook['pin'])=>p&&typeof p.name==='string'&&(p.h===undefined||Number.isFinite(p.h))&&Number.isFinite(p.s)&&Number.isFinite(p.z)&&Math.abs(p.z)<=HW&&p.s>=0&&p.s<CIRC;
     if(!validPin(v.pin))v.pin=null;
     if(!Array.isArray(v.unlit))delete v.unlit;
     else v.unlit=v.unlit.filter((k:unknown)=>typeof k==='string'&&/^\d+:-?\d+$/.test(k)).slice(0,1024);

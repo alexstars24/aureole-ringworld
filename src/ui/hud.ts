@@ -1,5 +1,5 @@
 import type { Controls, Action } from '../game/controls.ts';
-import type { Body } from '../game/player.ts';
+import { P, type Body } from '../game/player.ts';
 import type { StreetTalk } from '../ring/conversation.ts';
 import type { Pin } from '../game/shelf.ts';
 import { gap, offset, type Point } from '../ring/country.ts';
@@ -44,7 +44,7 @@ export function createHud(input:Controls){
     place.getAnimations().forEach(a=>a.cancel());
     if(name)place.animate([{opacity:0},{opacity:1,offset:.13},{opacity:1,offset:.69},{opacity:0}],3000);
   }
-  function direction(p:Point,yaw:number,pin:Pin|null){
+  function direction(p:Point & {h?:number},yaw:number,pin:Pin|null){
     if(!input.opts.guided||!pin){
       if(bearing.firstChild){bearing.replaceChildren();bearing.removeAttribute('aria-label');}
       return;
@@ -53,7 +53,9 @@ export function createHud(input:Controls){
     if(!bearing.firstChild)bearing.append(document.createElement('i'),document.createElement('span'));
     // Turn with the eye every frame. Do not reflow the numerals on every turn.
     const arrow=bearing.firstElementChild as HTMLElement,readout=bearing.lastElementChild!;
-    const label=range<5?'':distance(range);
+    const above=pin.h!==undefined&&p.h!==undefined?pin.h-p.h:0;
+    const label=range>=5?distance(range):Math.abs(above)>=5?(above>0?'↑ ':'↓ ')+distance(Math.abs(above)):'';
+    arrow.hidden=range<5;
     arrow.style.transform=label?`rotate(${Math.atan2(dz,ds)-yaw}rad)`:'';
     if(readout.textContent!==label)readout.textContent=label;
     if(bearing.getAttribute('aria-label')!==pin.name)bearing.setAttribute('aria-label',pin.name);
@@ -62,14 +64,25 @@ export function createHud(input:Controls){
     if(html===lastPrompt)return;
     $('prompt').innerHTML=lastPrompt=html;
   }
-  function update(time:number,st:Body,action:string|undefined,aim:boolean,focus:Point|null){
+  function update(time:number,st:Body,action:string|undefined,aim:boolean,focus:(Point & {h?:number})|null){
     // The way out is always available, but it should not sit across
     // the view for the entire crossing, ride or rest.
     const seated=action==='Dismount'||action==='Leave skiff'||action==='Stand up';
     const hint=hints(time,!input.opts.guided||aim?null:seated?'seat':action?null:
       st.mode==='swim'||st.mode==='climb'?st.mode:
       st.mode==='ground'&&Math.hypot(st.groundS,st.groundZ)>.9?'slope':null);
-    if(aim)prompt(focus?distance(gap(st,focus)):'');
+    if(aim){
+      // A rangefinder, not a promise of a clear path. Read the vertical
+      // allowance at steady trimmed speed; banks and launch cost extra.
+      const range=focus?gap(st,focus):0;
+      let label=focus?distance(range):'';
+      if(focus?.h!==undefined&&range>55&&st.h>focus.h&&
+          (st.mode==='ground'||st.mode==='glide')&&input.opts.guided&&!seated){
+        const spare=Math.floor(st.h-focus.h-range*P.trimSink/P.glideFwd);
+        label+='  ·  Trim '+(spare>=0?'+':'')+spare+' m';
+      }
+      prompt(label);
+    }
     else if(action&&(!seated||hint==='seat')&&(input.opts.guided||action==='Lower bridge'||action==='Raise bridge'||action==='Cancel lift'))prompt(key('use')+action);
     else if(hint==='swim')prompt(key('down')+'Dive　'+key('jump')+'Rise');
     else if(hint==='climb')prompt(key('down')+'Let go');

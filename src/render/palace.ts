@@ -45,10 +45,13 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
   // Inner ribs and outer seams lie on the same meridians.
   function dome(x:number,z:number,r:number,b:number,rise:number,n:number){
     const m=9, skin=Math.min(.57,r*.075);
+    // Larger roof panels bow out above the springing. The lining,
+    // ribs, collision and the clear eye use this same section.
+    const profile=(a:number)=>r*Math.cos(a)+(r>20?2.88*Math.sin(Math.PI*a/1.43)**2:0);
     for(let j=0;j<m;j++){
       const a=j*1.43/m,c=(j+1)*1.43/m;
       const low=b+rise*Math.sin(a),high=b+rise*Math.sin(c);
-      const ra=r*Math.cos(a),rb=r*Math.cos(c);
+      const ra=profile(a),rb=profile(c);
       const length=Math.hypot(ra-rb,high-low),ny=(ra-rb)/length,nr=(high-low)/length;
       for(let i=0;i<n;i++){
         const da=2*Math.PI/n,mid=i*da,ca=Math.cos(mid),sa=Math.sin(mid);
@@ -86,7 +89,7 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
       }
       // Approximate the inclined shell in short radial sections, keeping
       // the whole space below it and the hole in its crown clear.
-      const steps=Math.ceil((ra-rb)/.76);
+      const steps=Math.max(1,Math.ceil((ra-rb)/.76));
       for(let k=0;k<steps;k++){
         const y=low+(high-low)*k/steps,t=low+(high-low)*(k+1)/steps;
         const outer=ra-(ra-rb)*k/steps+.09;
@@ -202,7 +205,70 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
     pendant(B,rear,high+7,z,.49,2.4);
   }
   for(const k of [-1,1]){
-    rail(rear,k*125.7,15,.6);
+    // The end bays of the transverse walk open onto two cantilevered
+    // flight decks. Their roots take the thrust at the last deep piers.
+    const root=court.launchStart,tip=court.launchEnd;
+    const dye=k>0?madder:blue;
+    const span=(a:number,b:number)=>k*(a+b)/2;
+    for(const i of [-1,1]){
+      const x=rear+i*6.3;
+      // Fan out of the existing column, ending just below the lip.
+      B.at(s+x,originZ,Math.PI);
+      for(let j=0;j<12;j++){
+        const u=j/12,v=(j+1)/12;
+        const y=(t:number)=>high-1.32-18*(1-Math.sqrt(1-(1-t)**2));
+        const a=k*(root+(tip-root)*u),b=k*(root+(tip-root)*v);
+        B.rake(a,y(u),b,y(v),-1.05,1.05,1.9,pier,stone);
+        B.rake(a,y(u),b,y(v),-1.18,1.18,.37,cream,stone);
+        body.stairs(false,s+x,originZ+a,originZ+b,2.1,y(u),y(v),0,y(u)-1.9,1.9);
+        if(j<9){
+          B.box(a-.22,a+.22,y(u)-.2,high-1.2,-.52,.52,lime,stone,true);
+          body.add(s+x,originZ+a,1.04,.44,y(u)-.2,high-1.2);
+        }
+      }
+      reset();
+      rail(x,span(root,tip-4),.54,tip-root-4);
+      // The inner faces are set far enough apart to launch a full wing.
+      for(const t of [root+2,root+10,root+18,tip-4]){
+        slab(x,k*t,1,1,high,high+1.34,cream,true);
+        slab(x,k*t,1.08,1.08,high+1.34,high+1.52,brass,true,METAL);
+      }
+      // Splayed buttresses rise above the gallery roof. The paired
+      // lanterns mark the way out from the opposite shore.
+      const px=rear+i*7.8,pz=k*root;
+      const crown=high+55;
+      slab(px,pz,5.6,5.6,high+20.46,high+24,pier,true);
+      column(px,pz,2.16,high+24,crown);
+      for(const v of [-1,1])column(px+v*1.94,pz+k*1.78,.48,high+24,crown-1);
+      slab(px,pz,5.9,5.9,crown-1,crown,cream,true);
+      slab(px,pz,6.1,6.1,crown,crown+.48,brass,true,METAL);
+      for(const a of [-1,1])for(const b of [-1,1])
+        column(px+a*1.84,pz+b*1.84,.42,crown+.48,crown+7);
+      pendant(B,px,crown+7,pz,.76,4.9);
+      slab(px,pz,6,6,crown+7,crown+7.68,cream,true);
+      dome(px,pz,3,crown+7.68,i<0?8:13,12);
+      hanging(B,px-2.45,crown-4,pz,3.45,18,i+1,dye,0,1);
+      slab(px-2.33,pz,.75,4.3,crown-4,crown-3.58,brass,false,METAL);
+    }
+    // A tall, open eye between the lights, over the older roof.
+    B.at(s+rear,originZ+k*root,0);
+    vault(B,0,0,11.6,3.52,high+35,13,high+52,18,
+      (v,w,y)=>body.add(s+rear+v,originZ+k*root,w,3.52,y,high+52));
+    reset();
+    slab(rear,k*root,15.6,4.2,high+52,high+52.62,brass,true,METAL);
+    slab(rear,k*root,15.6,4.6,high+52.62,high+53.8,roof,true,copper);
+    // Five measured paving bays. The final transverse mark lies one
+    // running stride inside an unrailed, unobstructed take-off lip.
+    const run=(tip-root)/5;
+    for(let j=0;j<5;j++){
+      const z=k*(root+(j+.5)*run);
+      slab(rear,z,14,run,high-1.35,high,j%2?lime:cream,true);
+      for(const i of [-1,1]){
+        slab(rear+i*2.13,z,.48,run,high+.003,high+.018,dye);
+        slab(rear+i*2.43,z,.061,run,high+.003,high+.019,brass,false,METAL);
+      }
+      slab(rear,z+k*(run/2-1.45),j===4?5.4:1.6,.16,high+.005,high+.024,brass,false,METAL);
+    }
     // A broad flight ascends to an open, three-bay loggia. The tall
     // copper canopy has a pierced drum, so sky reaches the stair head.
     const d=k*court.wingZ;
@@ -388,10 +454,12 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
     // of each flank. Their undersides stay above the roof gardens.
     const axis=118;
     B.at(s+axis,originZ,Math.PI);
-    for(const [start,finish] of [[36,24],[55,39]]){
+    // A high third bow climbs from the outer tower to the projecting
+    // eaves. Keep slits of sky between the separate load paths.
+    for(const [start,finish] of [[36,24],[55,39],[69,48]]){
       const point=(j:number)=>{
         const t=j/12;
-        return [k*(23+32*t),floor+start-(start-finish)*(1-Math.sqrt(1-.98*t*t))];
+        return [k*(start===69?27+28*t:23+32*t),floor+start-(start-finish)*(1-Math.sqrt(1-.98*t*t))];
       };
       for(let j=0;j<12;j++){
         const [a,lo]=point(j),[b,hi]=point(j+1);
@@ -500,7 +568,7 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
   }
   // A flared drum carries the wider shell. Sixteen paired lights between
   // the ribs frame the sky from below. Keep the centre clear to the eye.
-  const drum=70,rim=29.25,rise=53,eye=rim*Math.cos(1.43);
+  const drum=70,rim=29.25,rise=61,eye=rim*Math.cos(1.43);
   for(let i=0;i<n;i++){
     const a=i*da,angle=a-da/2,ca=Math.cos(a),sa=Math.sin(a);
     const x=centre+apothem*ca,z=apothem*sa;

@@ -100,3 +100,24 @@ it('holds distant shadow cameras with their depth until the sun or the view actu
   eye.z+=250;
   expect(aim(.002,23)).toEqual([true,true,true]);
 });
+
+it('restores a shrinking rock to the eye and both sun lists without repopulating',()=>{
+  const scene=new T.Scene(),g=new T.InstancedBufferGeometry(),f=new T.Frustum();
+  g.setAttribute('ri',new T.InstancedBufferAttribute(new Float32Array([44,2,5,1,96,5,2,1]),4));
+  g.setAttribute('rj',new T.InstancedBufferAttribute(new Float32Array(8),4));
+  g.instanceCount=2;
+  let edge=0;
+  const v=visibleInstances(scene,g,new T.MeshBasicMaterial(),MID_CASTER,'ri','rj',
+    {cuts:[],bands:[],active:s=>s>edge},'column');
+  f.intersectsSphere=()=>true;
+  v.populate();
+  for(edge of [0,70,100,0]){
+    v.trim(f,f,undefined,f);
+    for(const m of scene.children as T.Mesh<T.InstancedBufferGeometry>[]){
+      const list=[44,96].filter(s=>s>edge);
+      expect(m.geometry.instanceCount).toBe(list.length);
+      expect(m.visible).toBe(!!list.length);
+      list.forEach((s,i)=>expect(m.geometry.getAttribute('ri').getX(i)).toBe(s));
+    }
+  }
+});

@@ -26,7 +26,7 @@ const stillWater=[
 ];
 const roots=[53,50,43,46,53,43,45,50];
 const bass=[50,53,43,46,50,48,45,50],f=(m:number)=>440*2**((m-69)/12);
-type Listener=Pick<Body,'s'|'z'|'h'|'mode'|'speed'|'vh'|'submerged'|'groundS'|'groundZ'>;
+type Listener=Pick<Body,'s'|'z'|'h'|'mode'|'speed'|'vh'|'submerged'|'groundS'|'groundZ'> & {trim?:number};
 export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  const immersion=c.createGain();
  const master=c.createGain(),bed=c.createGain(),score=c.createGain(),tone=c.createBiquadFilter(),limiter=c.createDynamicsCompressor();
@@ -355,7 +355,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    thunder((.17*violence+.21*steam)*outside*(.9+.1*sin(clock*1.61)),source*.47,now);
    const rising=(.12+.092*Math.cos(clock*2.41))/(1+(spring/12)**2);
    river((.061/(1+d/21)+.104*violence+rising)*outside,spring<38?orient(14480,-76,yaw,st):falls<90?fallsPan:pan,now);
-   cloth(st.mode==='glide'?(.029+.045*air)*(.45+.55*flightAir):0,0,now);
+   cloth(st.mode==='glide'?(.029+.045*air)*(.45+.55*flightAir)*(1-.59*(st.trim??0)):0,0,now);
    tone.frequency.setTargetAtTime(under?540:inRoom?7960:cave?5790+chamber*5360:15900,now,.09);
    immersion.gain.setTargetAtTime(sink,now,.1);
    if((st.mode==='ground'||swim||st.mode==='climb')&&st.speed>.65&&now>lastStep){

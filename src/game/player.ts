@@ -48,7 +48,7 @@ export const P = {
   jumpV: 4.8, gravity: 13, waterJumpV: 5.0,
   swim: 1.7, swimFast: 2.7, swimDepth: 1.25, diveSpeed: 1.7, bedClearance: .30,
   climb: 2.08, climbSlope: 1.0, climbExit: 0.65,
-  glideFwd: 20.5, glideSink: 1.24,
+  glideFwd: 20.5, glideSink: 1.24, trimSink: .78,
   eye: 1.59,
   stamina: 100, regen: 14, regenDelay: 1.6,
   cost: { dash: 2, sprint: 2.6, climb: 2.2, climbJump: 5, swimFast: 9 },
@@ -77,7 +77,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
     landed: 0,            // seconds since touching down (for the landing pose)
     climbPhase: 0, climbSlope: 0, groundS: 0, groundZ: 0,
     submerged: 0,         // metres below the ordinary surface-swim position
-    bank:0, pull:0,
+    bank:0, pull:0, trim:0,
     dash: 0,              // seconds left of the sprint's opening burst
     events: [] as TravelEvent[],
   };
@@ -133,7 +133,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
   function resetMotion(){
     ledge=null;st.pull=0;
     jumpBuffer=coyote=gripDelay=deploy=reachTime=0;sprintWas=descentHeldOnArrival=false;
-    Object.assign(st,{speed:0,vs:0,vz:0,vh:0,mode:'ground',submerged:0,bank:0,stagger:0,dash:0,
+    Object.assign(st,{speed:0,vs:0,vz:0,vh:0,mode:'ground',submerged:0,bank:0,trim:0,stagger:0,dash:0,
       climbPhase:0,groundS:0,groundZ:0,climbSlope:0,landed:1});st.events.length=0;
   }
   function glide(dt:number,inp:Input){
@@ -143,16 +143,20 @@ export function createPlayer(w: World, s0: number, z0: number) {
     // Heading follows the airframe, not the eye. Fast banks have a
     // larger radius and bleed speed. The same limit applies after a fold.
     if(speed>.4)st.yaw+=Math.atan2(relZ*Math.cos(yaw)-relS*Math.sin(yaw),relS*Math.cos(yaw)+relZ*Math.sin(yaw));
+    // Tension straightens the swept spars. Resist a turn until the
+    // traveller eases the lines. Diving or stalling releases them too.
+    const dive=inp.down?1:Math.max(0,Math.min(1,(-(inp.pitch??0)-.18)/1.18));
+    const stretch=inp.sprint&&!brake&&speed>16?Math.max(0,1-4*dive):0;
+    st.trim+=(stretch-st.trim)*(1-Math.exp(-dt*(stretch>st.trim?1.7:6)));
     const before=st.yaw;
-    turnToward(inp.camYaw+inp.moveX*.91,Math.min(3.1,(brake?30:23)/Math.max(speed,1)),dt);
+    turnToward(inp.camYaw+inp.moveX*.91,Math.min(3.1,(brake?30:23-13*st.trim)/Math.max(speed,1)),dt);
     const rate=(st.yaw-before)/Math.max(.0001,dt);
     st.bank+=(rate*.32-st.bank)*(1-Math.exp(-5*dt));
-    const dive=inp.down?1:Math.max(0,Math.min(1,(-(inp.pitch??0)-.18)/1.18));
     const target=brake?8.5:P.glideFwd+dive*14.5;
     // Stall first, then build lift. Only gravity and the fall already
     // in progress can pay for horizontal acceleration; never create
     // kinetic energy by repeatedly opening and closing the wing.
-    const sink=P.glideSink+dive*dive*11+(brake?.68:0)+Math.abs(st.bank)*1.12;
+    const sink=P.glideSink+(P.trimSink-P.glideSink)*st.trim+dive*dive*11+(brake?.68:0)+Math.abs(st.bank)*1.12;
     const stall=Math.max(0,1-speed/16);
     const down=Math.min(-st.vh+P.gravity*dt*.85,Math.max(.65,-st.vh+(sink+stall*8+3.6*dive+st.vh)*(1-Math.exp(-dt*3.3))));
     const drop=dt*(down-st.vh)*.5;
@@ -200,7 +204,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
     const wing=inp.wing&&(st.mode==='air'||st.mode==='glide');
     jumpBuffer=wing?0:inp.jumpPressed?.126:Math.max(0,jumpBuffer-dt);
     coyote=st.mode==='ground'?.114:Math.max(0,coyote-dt);
-    if(st.mode!=='glide')st.bank*=Math.exp(-dt*8);
+    if(st.mode!=='glide'){st.bank*=Math.exp(-dt*8);st.trim=0;}
     deploy=Math.max(0,deploy-dt);
     if(wing&&st.mode==='glide'){
       coyote=deploy=0;setMode('air');

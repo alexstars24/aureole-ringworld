@@ -261,6 +261,12 @@ function stepPlayer(dt:number){
  steer(dt);
  const oldH=st.h,oldMode=st.mode;
  const input=ctl.travel(orbit);
+ // Keep flying straight while looking through the glass. The pilot can
+ // still bank with the stick and deliberately dive with the down key.
+ if(st.mode==='glide'&&ctl.down('mark')){
+   input.camYaw=st.yaw;
+   input.pitch=0;
+ }
  if(footing){
    if(input.jumpPressed||input.downPressed||Math.hypot(input.moveX,input.moveY)>.08)stand();
    else{followBody(dt,oldH,oldMode);return;}
@@ -425,8 +431,8 @@ function traceSight(){
  let near=0;
  function at(t:number){
    const x=origin.x+t*dir.x,y=origin.y+t*dir.y,z=origin.z+t*dir.z,s=wrap(Math.atan2(x,-y)*R),h=R-Math.hypot(x,y);
-   let height=h-ground(s,z);
-   if(height>0&&h<720){
+   let height=h-Math.max(RS.groundAt(s,z),water(s,z,h));
+   if(height>0&&h<800){
      // Stop at the actual roof or pier being viewed, not the slope behind it.
      height=Math.min(height,RS.masonry.eyeGap(s,z,h,0));
      for(const q of rooms(s,z))if(nearRoom(q,s,z)&&h>=q.floor){
@@ -443,14 +449,14 @@ function traceSight(){
    if(v.height>0){near=t;continue;}
    let far=t;for(let i=0;i<13;i++){const m=(far+near)/2;if(at(m).height>0)near=m;else far=m;}
    const q=at(far);
-   return {s:q.s,z:q.z,name:locality(q).name};
+   return {s:q.s,z:q.z,h:q.h,name:locality(q).name};
  }
  return null;
 }
 function sight(){
  const pin=traceSight();
  if(pin){
-   book.pin=pin;book.sightings=[pin,...book.sightings.filter(p=>gap(p,pin)>20)].slice(0,20);
+   book.pin=pin;book.sightings=[pin,...book.sightings.filter(p=>gap(p,pin)>20||p.h!==undefined&&Math.abs(p.h-pin.h)>20)].slice(0,20);
    toast('Sighted  ·  '+pin.name);soundtrack?.cue('mark');save();return;
  }
  toast('Aim at the land to mark a place');

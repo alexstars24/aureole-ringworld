@@ -4,16 +4,14 @@ import * as T from 'three/webgpu';
 import { R } from '../ring/const.ts';
 import { NEAR_CASTER, SUN_NEAR, SUN_MID } from './shadows.ts';
 export function visibleInstances(scene:T.Scene,source:T.InstancedBufferGeometry,mat:T.Material,layer:number,first:string,second:string,
-  closer?:{cuts:T.InstancedBufferGeometry[];bands:readonly number[]},mid:'stand'|'proxy'|'column'='stand'){
+  closer?:{cuts:T.InstancedBufferGeometry[];bands:readonly number[];active?:(s:number,z:number,h:number)=>boolean},mid:'stand'|'proxy'|'column'='stand'){
   if(mid==='stand'||layer===NEAR_CASTER){
     const caster=new T.Mesh(source,mat);caster.layers.set(layer===NEAR_CASTER?SUN_NEAR:SUN_MID);
     caster.castShadow=true;caster.frustumCulled=false;scene.add(caster);
   }
   const input=source.getAttribute(first).array,input2=source.getAttribute(second).array;
   const sphere=new T.Sphere(),upright=first==='ti'||first==='bi',bounds=new Float32Array(input.length);
-  // The sun always uses the parent cut. Only the eye needs extra facets.
-  const split=closer?new Uint8Array(input.length/4):null;
-  function view(shadow=0,base=source,level=0){
+  function view(shadow=0,base=source){
     const seen=new Int32Array(input.length/4);
     const geo=new T.InstancedBufferGeometry();geo.setIndex(base.index);
     for(const [key,attr] of Object.entries(base.attributes))geo.setAttribute(key,attr);
@@ -21,24 +19,22 @@ export function visibleInstances(scene:T.Scene,source:T.InstancedBufferGeometry,
     const a=new T.InstancedBufferAttribute(new Float32Array(input.length),4);
     const b=new T.InstancedBufferAttribute(new Float32Array(input2.length),4);
     geo.setAttribute(first,a);geo.setAttribute(second,b);
-    function trim(frustum:T.Frustum){
-      let n=0,start=Infinity,end=0;
-      for(let i=0;i<source.instanceCount;i++){
-        if(!shadow&&split&&split[i]!==level)continue;
-        const j=i*4;sphere.center.fromArray(bounds,j);sphere.radius=bounds[j+3];
-        if(!frustum.intersectsSphere(sphere))continue;
-        if(seen[n]!==i){
-          start=Math.min(start,n*4);end=n*4+4;seen[n]=i;
-          for(let k=0;k<4;k++){a.array[n*4+k]=input[j+k];b.array[n*4+k]=input2[j+k];}
-        }
-        n++;
+    let n=0,start=Infinity,end=0;
+    function append(i:number){
+      if(seen[n]!==i){
+        start=Math.min(start,n*4);end=n*4+4;seen[n]=i;
+        for(let k=0;k<4;k++){a.array[n*4+k]=input[i*4+k];b.array[n*4+k]=input2[i*4+k];}
       }
+      n++;
+    }
+    function submit(){
       if(end)for(const attr of [a,b]){attr.clearUpdateRanges();attr.addUpdateRange(start,end-start);attr.needsUpdate=true;}
       geo.instanceCount=n;mesh.visible=n>0;
+      n=end=0;start=Infinity;
     }
-    return {seen,trim};
+    return {seen,append,submit};
   }
-  const eyes=[view(),...(closer?.cuts.map((q,i)=>view(0,q,i+1))??[])];
+  const eyes=[view(),...(closer?.cuts.map(q=>view(0,q))??[])];
   const near=layer===NEAR_CASTER?null:view(SUN_NEAR);
   const middle=mid==='column'?view(SUN_MID):null;
   function populate(){
@@ -52,18 +48,27 @@ export function visibleInstances(scene:T.Scene,source:T.InstancedBufferGeometry,
     }
   }
   return {populate,trim(frustum:T.Frustum,column?:T.Frustum,camera?:T.Vector3,midColumn?:T.Frustum,zoom=1){
-    if(closer&&camera&&split)for(let i=0;i<source.instanceCount;i++){
-      const j=i*4,x=camera.x-bounds[j],y=camera.y-bounds[j+1],z=camera.z-bounds[j+2];
-      const d2=x*x+y*y+z*z,r=input[j+3]*zoom;
+    // Scan each population once. Shadows use the parent regardless
+    // of where the viewer is looking. Only visible objects need a cut.
+    for(let i=0;i<source.instanceCount;i++){
+      const j=i*4;
+      if(closer?.active&&!closer.active(input[j],input[j+1],input[j+3]))continue;
+      sphere.center.fromArray(bounds,j);sphere.radius=bounds[j+3];
+      if(near&&column?.intersectsSphere(sphere))near.append(i);
+      if(middle&&midColumn?.intersectsSphere(sphere))middle.append(i);
+      if(!frustum.intersectsSphere(sphere))continue;
       let level=0;
-      for(const band of closer.bands){
-        if(d2>=r*r*band*band)break;
-        level++;
+      if(closer&&camera){
+        const d2=camera.distanceToSquared(sphere.center),r=input[j+3]*zoom;
+        for(const band of closer.bands){
+          if(d2>=r*r*band*band)break;
+          level++;
+        }
       }
-      split[i]=level;
+      eyes[level].append(i);
     }
-    for(const eye of eyes)eye.trim(frustum);
-    if(column)near?.trim(column);
-    if(midColumn)middle?.trim(midColumn);
+    for(const eye of eyes)eye.submit();
+    if(column)near?.submit();
+    if(midColumn)middle?.submit();
   }};
 }

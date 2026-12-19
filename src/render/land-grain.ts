@@ -62,6 +62,19 @@ export function duneGrain(q:Surface,lee:any,slip:any){
   return mix(vec3(.394,.21,.108),face,lee);
 }
 
+// Long snow flutes collect behind an exposed lip. Keep the same
+// brushed relief in the light response and the change from ice to firn.
+export function snowFlutes(q:Surface,windward:any){
+  const bend=vec2(q.n1.mul(.045),q.n2.mul(.037).add(q.n1.mul(.084)));
+  const fans=grain(q,across,.004,.024,bend,.41);
+  const cut=grain(q,across,.019,.124,vec2(fans.b.mul(.08),fans.a.mul(.095)),.64);
+  const shelter=smoothstep(-.39,.22,windward).mul(.53).add(.47);
+  const ribs=fans.g.sub(fans.r).mul(.66).add(cut.b.sub(cut.g).mul(.47));
+  const drift=ribs.mul(shelter).clamp(-1,1);
+  const scarp=fans.a.sub(fans.b).mul(.047).add(cut.r.sub(cut.a).mul(.072));
+  return vec3(vec2(-.333,.943).mul(scarp.mul(shelter)),drift);
+}
+
 export function glacierGrain(q:Surface,slope:any,catchment:any){
   const x=q.p.x.sub(ice.s);
   const flow=q.p.y.sub(ice.z).sub(x.mul(.26)).sub(sin(x.div(66)).mul(13));
@@ -92,6 +105,11 @@ export function glacierGrain(q:Surface,slope:any,catchment:any){
 // The eye above the field sees the same leaf as the eye in it. Vary its
 // value along the slope and at the water's edge. Reserve straw for soil
 // that is actually drying out, and keep it distinct from harvested grain.
+export function pastureGrowth(lie:{ridge:any;hollow:any},water:any,wet:any){
+  return smoothstep(-.23,.83,lie.hollow.sub(lie.ridge).mul(.43)
+    .add(smoothstep(98,8,water).mul(.46)).add(wet.mul(.36)));
+}
+
 export function meadowColour(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,water:any,h:any,gz:any,slope:any,straw:any){
   const edge=smoothstep(136,9,water);
   const exposed=gz.mul(-2.5).clamp(-1,1).mul(smoothstep(.025,.28,slope));
@@ -106,7 +124,9 @@ export function meadowColour(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:an
   const fell=mix(lea,vec3(.103,.144,.08),upland.mul(.69));
   const green=mix(fell,vec3(.218,.163,.078),smoothstep(.43,.78,arid.sub(moisture.mul(.15))));
   const hay=mix(vec3(.357,.225,.056),vec3(.274,.192,.051),moisture.add(.38).clamp(0,1));
-  return mix(green,hay,straw);
+  const growth=pastureGrowth(lie,water,wet);
+  // Denser hollows hold green leaves below the dry flowering heads.
+  return mix(green,hay,straw).mul(mix(vec3(1.06,1.025,.98),vec3(.78,.91,1.04),growth));
 }
 
 // Lines of seed heads follow a prevailing wind. Broad changes in leaf

@@ -117,6 +117,9 @@ export function ashWing(root:T.Group,limbs:ReturnType<typeof blockTraveller>['li
    for(const {k,sail,grip,cords} of rig){
      grip.visible=opened>.66;
      if(wing.visible){
+       // Straighten the swept leading edges about their root. Rigging
+       // below follows the two moving eyes, even during a bank.
+       sail.rotation.y=-k*.247*st.trim;
        sail.rotation.z=k*(.009+.049*load+.053*(pressure-.5)+.013*cos(5.1*time+1.2*k))-.073*st.bank;
        sail.updateMatrix();
      }

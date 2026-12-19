@@ -30,7 +30,11 @@ export const swells=[
   mode(.31,.083,.014,.7),mode(.46,-.23,.009,1.9),mode(.64,.42,.006,4.2),
 ];
 export const ripples=[
-  mode(1.29,-.39,.007,2.1),mode(2.24,1.51,.0048,.3),mode(3.91,-2.43,.0035,5.7),
+  // Spread the low band around the prevailing direction. The several
+  // crests that still resolve from a distant bank form short packets,
+  // rather than leaving a single train of parallel lines.
+  mode(1.29,-.39,.0047,2.1),mode(.91,.76,.0051,4.48),mode(1.64,.19,.0039,.54),
+  mode(2.24,1.51,.0042,.3),mode(3.91,-2.43,.0035,5.7),
   mode(6.73,1.78,.0029,2.8),mode(8.12,6.34,.0021,1.6),mode(13.6,-4.32,.0015,3.4),
   mode(19.24,7.62,.0012,4.1),mode(22.21,-15.65,.00087,6.1),
 ];

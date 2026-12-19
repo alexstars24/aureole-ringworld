@@ -61,7 +61,11 @@ export function folio(book:RecordBook,controls:Controls,game:{
  function zoom(step:number){changeScale(cursor,step);redraw();}
  function fly(point:Point|View){game.fly('pitch' in point?point:{s:point.s,z:point.z});close();}
  function flyHere(){fly(cursor);}
- function pin(name:string,{s,z}:Point){book.pin={name,s,z};close();signal('Pin set  ·  '+name);}
+ function pin(name:string,p:Point & {h?:number}){
+   const {s,z}=p;
+   book.pin=book.sightings.some(mark=>mark===p)?{name,s,z,h:p.h}:{name,s,z};
+   close();signal('Pin set  ·  '+name);
+ }
  function pinHere(){pin(locality(cursor).name,cursor);}
  let bindingsIndex=0;
  // The button order is the navigation order for mouse, keyboard and pad.

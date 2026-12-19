@@ -58,11 +58,19 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  }
  function banner(x:number,d:number,y:number,H:number,col=silk,hand=1){
     const top=y+H;
-    block(x,d,.11,.11,y,top,oak,WOOD);
+    // A long high-court staff needs a tapered socket. At street
+    // distance the narrow harbour pole left the standard floating.
+    const mast=s===seat.s?Math.max(.055,H*.022):.055;
+    if(mast>.055){
+      taper(x,d,mast*1.52,mast*.64,y-.12,top,oak);
+      shaft(x,d,mast*1.62,y,y+H*.084,gold);
+      shaft(x,d,mast*.95,top-H*.14,top-H*.065,gold);
+      body.add(s+x,z+d,mast*2,mast*2,y,top,true);
+    }else block(x,d,.11,.11,y,top,oak,WOOD);
     shaft(x,d,.108,top-.102,top+.038,gold);
     taper(x,d,.148,.036,top+.038,top+.205,gold);
     taper(x,d,.036,0,top+.205,top+.278,gold);
-    block(x+hand*H*.126,d,H*.308,.057,y+H*.9,y+H*.93,gold,METAL);
+    block(x+hand*H*.126,d,H*.308,Math.max(.057,mast),y+H*.895,y+H*.93,gold,METAL);
     B.cloth.push({s:s+x+hand*H*.147,z:z+d,y:y+H*.906,w:H*.23,h:H*.62,dye:col});
  }
  // The awning and its counter are part of the silhouette. Only the goods

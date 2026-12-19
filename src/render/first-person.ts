@@ -43,7 +43,8 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
         x=side*.73;y=-.207+(motion?.007*Math.sin(now*3+k*.24):0);z=.587;
         tilt=1.92;roll=-.26;
       }else if(raised){
-        x=side*.96;y=-.177+st.bank*k*.075;z=.58;tilt=2.15;roll=-.13;
+        x=side*(.96-st.trim*.16);y=-.177+st.bank*k*.075-st.trim*.047;
+        z=.58-st.trim*.056;tilt=2.15-.18*st.trim;roll=-.13-.12*st.trim;
       }else if(st.mode==='mantle'){
         const lift=Math.sin(st.pull*Math.PI);
         x=side*.85;y=-.28+.19*lift-.23*st.pull;z=.59-.16*st.pull;tilt=1.86+.38*lift;

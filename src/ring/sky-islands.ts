@@ -207,11 +207,11 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
 ];
 
 // East shoulder of the Oculus. The drawing origin lies west of the shaft.
-// Both stair landings clear the 40 m wind column even at the inner rail.
+// Both stair landings clear the open shaft even at the inner rail.
 export const court = {
   island: PILOT_ISLANDS.find(q=>q.id==='I-01')!, name: 'Court of the Keys',
   originX: -30, landing: 20, rise: 12.25, stairZ: 44.3, hallX: 120, walkZ: 78,
-  rearX:189, wingZ:111, galleryRise:10,
+  rearX:189, wingZ:111, galleryRise:10, launchStart:126, launchEnd:164,
   // Distance from drawing origin, offset either side, radius, shaft height.
   towers: [[78,29,5.3,51],[89,59,7.1,83],[118,59,5.1,69],[147,59,7,107],[164,22,8.3,124]],
 } as const;
@@ -223,7 +223,8 @@ export function courtSite(){
 }
 
 export function courtClearing(x:number,z:number){
-  return (x>-16 && Math.abs(z)<132) || (x>-91 && Math.abs(Math.abs(z)-court.stairZ)<10)
+  return (Math.abs(x-court.rearX-court.originX)<12&&Math.abs(z)<court.launchEnd+2)
+    || (x>-16 && Math.abs(z)<132) || (x>-91 && Math.abs(Math.abs(z)-court.stairZ)<10)
     || (x<0 && Math.abs(z)<36);
 }
 
@@ -236,7 +237,7 @@ function oculusUpperShape(spec: SkyIslandSpec): (x: number, z: number) => Sectio
     const n1 = fbm(x + s, z + oz, 200, 3, 71);
     const n2 = fbm(x + s, z + oz, 560, 2, 19);
     // True closed ring island matching docs/SKY_ISLANDS_DESIGN.md (no Pac-Man slice):
-    // Asymmetric upland mountain ring with a central vertical oculus wind-tunnel shaft (r ~ 27 m).
+    // Asymmetric upland mountain ring with a central vertical shaft (r ~ 27 m).
     const outerR = 114 + 11.5 * Math.sin(ang * 2 + 0.35) + 7.5 * Math.cos(ang * 3 - 0.6) + 11.0 * n1;
     const oculusR = 26.5 + 2.2 * Math.sin(ang * 3 + 1.1) + 1.8 * n2;
     // A buried spur continues under the east towers. Keep the shaft cut
@@ -268,7 +269,13 @@ function oculusUpperShape(spec: SkyIslandSpec): (x: number, z: number) => Sectio
     const apron = ss(87,101,Math.abs(z));
     const bench = ss(-12-13*apron,7-12*apron,x)*ss(145,132,Math.abs(z))*ss(0,8,edge);
     const grade = Math.max(bench,path*ss(62,42,x));
-    const high = natural + grade*(court.landing-.13-natural);
+    // The shelf breaks into a stair of harder beds. Leave solid
+    // footings under the galleries, the bore and west meadow uncut.
+    const shoulder=ss(0,35,x)*ss(24,0,outer)*
+      Math.max(ss(170,184,x),ss(131,145,Math.abs(z)));
+    const fault=outer+4*n1+1.6*fracture;
+    const benches=4*ss(20,14,fault)+6*ss(12,7,fault)+7*ss(5,0,fault);
+    const high = natural + grade*(court.landing-.13-natural)-shoulder*benches;
 
     // Dramatic inverted conical mountain keel tapering deep underneath (-72 m beneath the thick ring)
     // while keeping an open underside throat funnel beneath the central oculus!
@@ -279,7 +286,7 @@ function oculusUpperShape(spec: SkyIslandSpec): (x: number, z: number) => Sectio
     let low = -7.5 - ringCore * outerTaper * (26 + 15 * Math.max(0, dir) + 25 * crag + 24 * spire)
               - ss(0, 18, edge) * 9.0 - 7 * n2 - 4 * fracture;
 
-    // Open underside throat flare around the central oculus so gliders can dive under the mountain and shoot up the shaft
+    // Open underside throat flare around the central oculus so a folded wing can drop through the open shaft
     const throat = ss(oculusR + 22, oculusR + 3, r);
     low = low * (1 - throat) + Math.max(low, -14.5) * throat;
 
@@ -392,6 +399,9 @@ function cascadeVaultShape(spec: SkyIslandSpec): (x: number, z: number) => Secti
 function fragmentShape(spec: SkyIslandSpec): (x: number, z: number) => Section {
   const { s, z: oz, yaw } = spec.anchorPose;
   const R0 = spec.radius;
+  // Pitch and roll are grades on the surveyed footprint. Bake both
+  // faces here so trees, landing contacts and the rendered cut agree.
+  const riseX=Math.tan(spec.anchorPose.roll??0),riseZ=-Math.tan(spec.anchorPose.pitch??0);
   const c = Math.cos(yaw), sn = Math.sin(yaw);
   const kind = spec.fragmentKind ?? 'pad';
   return (x, z) => {
@@ -417,7 +427,8 @@ function fragmentShape(spec: SkyIslandSpec): (x: number, z: number) => Section {
     const keel = kind === 'wedge' ? 28 : kind === 'rib' ? 19 : 21;
     const skew = 0.50 + 0.50 * Math.sin(lx * 0.08 + lz * 0.09 + yaw);
     const low = -4.5 - mass * keel * (0.65 + 0.75 * Math.abs(n1) + 0.5 * skew) - 3.0 * Math.abs(n2);
-    return { edge, low: Math.min(low, high - 3.2), high };
+    const tilt=riseX*x+riseZ*z;
+    return { edge, low: Math.min(low, high - 3.2)+tilt, high:high+tilt };
   };
 }
 
@@ -430,8 +441,10 @@ function makeDualStratum(
   localFn: (x: number, z: number) => Section,
 ) {
   const local = new Stratum({ s: 0, z: 0 }, width, depth, step, localFn);
-  const world = new Stratum(origin, width, depth, step, (x, z) => {
-    const q = localFn(x, z);
+  // The same grid order and size: sample the rock only once.
+  let i=0;
+  const world = new Stratum(origin, width, depth, step, () => {
+    const q = local.vertices[i++];
     return { edge: q.edge, low: baseH + q.low, high: baseH + q.high };
   });
   return { local, world };

@@ -205,3 +205,42 @@ it('keeps a surface mark during the descent and counts the landing once',()=>{
   expect(book.towns).toEqual([0]);expect(book.paths).toHaveLength(1);
   expect(recordTravel(book,st,look,0,0)).toBe(false);
 });
+
+it('keeps a sighted height above a lower path, including after reload',()=>{
+  const world={ground:()=>12,water:()=>0,circ:24000,halfWidth:1200};
+  const book=blank(),{st}=createPlayer(world,23999,0),look={yaw:0,pitch:0};
+  book.pin={s:1,z:0,h:531,name:'Landing'};
+  vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify(book)});
+  try{
+    const saved=resume();
+    expect(recordTravel(saved,st,look,0,-1)).toBe(false);
+    st.h=532;
+    expect(recordTravel(saved,st,look,0,-1)).toBe(true);
+    expect(saved.pin).toBeNull();
+  }finally{vi.unstubAllGlobals();}
+});
+
+it('trades manoeuvrability for range without adding thrust or altitude',()=>{
+  const flight=(sprint:boolean)=>{
+    const p=createPlayer({ground:()=>0,water:()=>-1,circ:24000,halfWidth:1200},20,0);
+    const q=p.st;
+    Object.assign(q,{mode:'glide',h:200,vs:20.5,vh:-1.24,yaw:0});
+    const energy=()=>13*q.h+.5*(q.vs*q.vs+q.vz*q.vz+q.vh*q.vh);
+    let gain=-Infinity;
+    for(let i=0;i<660;i++){
+      const e=energy();
+      p.update(1/60,{...idleInput,sprint,camYaw:i<600?0:1.6});
+      gain=Math.max(gain,energy()-e);
+    }
+    expect(gain).toBeLessThan(.00001);
+    expect(q.h).toBeLessThan(200);
+    const result={h:q.h,yaw:q.yaw};
+    p.update(.1,{...idleInput,down:true,sprint});
+    expect(q.trim).toBeLessThan(.6);
+    p.resetMotion();expect(q.trim).toBe(0);
+    return result;
+  };
+  const free=flight(false),trim=flight(true);
+  expect(trim.h-free.h).toBeGreaterThan(3);
+  expect(trim.yaw).toBeLessThan(free.yaw*.7);
+});

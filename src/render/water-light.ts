@@ -8,6 +8,21 @@ function phase(p:any,t:any,w:typeof swells[number]){
   return dot(p,vec2(w.s,w.z)).sub(t.mul(w.rate)).add(w.phase);
 }
 
+// Short waves bend in the orbital motion of the longer trains. q is
+// the advected coordinate, with its two derivative columns. Use the
+// same phase and Jacobian for the reflection and the lit interface.
+function carried(p:any,t:any){
+  let q=p, ds:any=vec2(1,0), dz:any=vec2(0,1);
+  for(const w of swells.slice(0,2)){
+    const a=phase(p,t,w), axis=vec2(w.s/w.k,w.z/w.k);
+    const travel=axis.mul(w.amplitude*12);
+    q=q.add(travel.mul(cos(a)));
+    const shear=travel.mul(sin(a));
+    ds=ds.sub(shear.mul(w.s));dz=dz.sub(shear.mul(w.z));
+  }
+  return {q,ds,dz};
+}
+
 export function lift(p:any,t:any,wind:any){
   let h:any=float(0);
   for(const w of swells)h=h.add(sin(phase(p,t,w)).mul(w.amplitude));
@@ -18,18 +33,20 @@ export function lift(p:any,t:any,wind:any){
 // the normal until unresolved; transfer their variance to the specular lobe.
 export function waveField(p:any,t:any,wind:any,fetch:any){
   const dx:any=dFdx(p),dy:any=dFdy(p);
-  const band=(waves:typeof swells)=>{
+  const drift=carried(p,t);
+  const band=(waves:typeof swells,small=false)=>{
     let slope:any=vec2(0);
     for(const w of waves){
-      const axis=vec2(w.s,w.z);
+      const k=vec2(w.s,w.z);
+      const axis=small?vec2(dot(k,drift.ds),dot(k,drift.dz)):k;
       const footprint=max(abs(dot(dx,axis)),abs(dot(dy,axis)));
       const resolve=smoothstep(2.85,.62,footprint);
-      slope=slope.add(axis.mul(cos(phase(p,t,w)).mul(resolve).mul(-w.amplitude)));
+      slope=slope.add(axis.mul(cos(phase(small?drift.q:p,t,w)).mul(resolve).mul(-w.amplitude)));
     }
     return slope;
   };
   const long=band(swells).mul(wind.mul(.46).add(.54)).mul(fetch);
-  const short=band(ripples).mul(wind.mul(.69).add(.405));
+  const short=band(ripples,true).mul(wind.mul(.69).add(.405));
   return {slope:long.add(short),blur:smoothstep(.04,.82,max(length(dx),length(dy)))};
 }
 
@@ -91,7 +108,7 @@ export function waterBlend(m:T.Material){
 export function reflectBanks(col:any,dep:any,project:any,eye:any,rd:any,distance:any,depth:any,time:any,under:any){
   return Fn(()=>{
     const result=vec4(0).toVar();
-    If(col.a.lessThan(.5).and(under.lessThan(.01)).and(distance.lessThan(340)).and(depth.greaterThan(0)),()=>{
+    If(col.a.lessThan(.5).and(under.lessThan(.01)).and(distance.lessThan(660)).and(depth.greaterThan(0)),()=>{
       const p=eye.add(rd.mul(distance)),up:any=normalize(vec3(p.xy.negate(),0));
       const raw=float(mx_atan2(p.x,p.y.negate()) as any).mul(R);
       const s=raw.lessThan(0).select(raw.add(CIRC),raw);
@@ -99,16 +116,18 @@ export function reflectBanks(col:any,dep:any,project:any,eye:any,rd:any,distance
       // Resolve the optical slope from the same dispersion modes as the
       // lit surface. Long waves die out with the displaced grid.
       const wind=blown(s,p.z,time);
-      const band=(waves:typeof swells)=>{
+      const drift=carried(q,time);
+      const band=(waves:typeof swells,small=false)=>{
         let v:any=vec2(0);
-        for(const w of waves)v=v.add(vec2(w.s,w.z).mul(cos(phase(q,time,w)).mul(-w.amplitude)));
+        for(const w of waves)v=v.add(vec2(w.s,w.z).mul(cos(phase(small?drift.q:q,time,w)).mul(-w.amplitude)));
+        if(small)return vec2(dot(v,drift.ds),dot(v,drift.dz));
         return v;
       };
       // The optical footprint lengthens at grazing incidence. Preserve
       // the glints in the direct BRDF, not as disjoint reflected pixels.
       const footprint=distance.div(abs(dot(up,rd)).max(.035));
       const slope=band(swells).mul(wind.mul(.46).add(.54)).mul(smoothstep(105,45,distance))
-        .add(band(ripples.slice(0,4)).mul(wind.mul(.69).add(.405)).mul(smoothstep(420,61,footprint)));
+        .add(band(ripples.slice(0,4),true).mul(wind.mul(.69).add(.405)).mul(smoothstep(980,68,footprint).mul(.86).add(.14)));
       const normal=normalize(vec3(up.x.add(up.y.mul(slope.x)),up.y.sub(up.x.mul(slope.x)),float(slope.y)));
       const {ray,fres}=waterView(normal,rd);
       const rise=dot(ray,up);
@@ -117,22 +136,27 @@ export function reflectBanks(col:any,dep:any,project:any,eye:any,rd:any,distance
         const start=project.mul(vec4(p,1)),dir=project.mul(vec4(ray,0));
         const clip=start.add(dir.mul(min(510,start.w.mul(.93).div(dir.w.negate().max(.001)))));
         const b=clip.xyz.div(clip.w).mul(vec3(.5,-.5,1)).add(vec3(.5,.5,0));
-        const lo=float(0).toVar(),hi=float(2).toVar(),hit=vec3(0).toVar();
+        const lo=float(0).toVar(),hi=float(2).toVar(),hit=vec4(0).toVar();
         Loop(9,({i})=>{
-          const u=float(i).add(1).div(6).min(1);
+          // Dense first steps catch the foot of the bank; uniform
+          // strides can jump straight from water to sky over a low spit.
+          const u=float(i).add(1).div(6).min(1).pow(2);
           const f=hi.lessThanEqual(1).select(lo.add(hi).mul(.5),u);
           const at=mix(a,b,f).toVar();
           const z=dep.sample(at.xy).level(0).r;
           const diff=z.sub(at.z);
           If(diff.greaterThan(0),()=>{
-            hit.assign(vec3(at.xy,diff.div(z.max(.000001))));
+            hit.assign(vec4(at.xy,diff.div(z.max(.000001)),z));
             hi.assign(f);
           }).Else(()=>{lo.assign(f);});
         });
         const border=min(hit.xy,hit.xy.oneMinus());
         const sample=col.sample(hit.xy).level(0);
+        // Fade whole reflected objects at their source depth. Weighting
+        // only the reflecting pixel cuts the feet off distant trees.
+        const sourceDistance=distance.mul(depth).div(hit.w.max(.000001));
         const confidence=smoothstep(0,.045,min(border.x,border.y)).mul(smoothstep(.29,.033,hit.z))
-          .mul(smoothstep(295,92,distance)).mul(smoothstep(.008,.063,rise)).mul(sample.a.clamp(0,1));
+          .mul(smoothstep(660,530,distance).mul(smoothstep(910,440,sourceDistance))).mul(smoothstep(.001,.033,rise)).mul(sample.a.clamp(0,1));
         const strength=fres.mul(1.12).min(.94).mul(confidence).mul(col.a.oneMinus());
         result.assign(vec4(sample.rgb.min(vec3(.69)).mul(strength),strength));
       });

@@ -22,7 +22,7 @@ Open the game above and select **Explore**. On return, **Continue** resumes your
 | Action | Keyboard / mouse | Xbox |
 |---|---|---|
 | Move / look | WASD / mouse | Left / right stick |
-| Sprint / walk or brake | Shift / Alt | RT / LT |
+| Sprint or trim wing / walk or brake | Shift / Alt | RT / LT |
 | Jump / vault / rise | Space | A |
 | Open or fold the wing above a drop | Double-tap Space or press V | Double-tap A or press Y |
 | Dive / release grip | C | B |
@@ -50,17 +50,19 @@ Open the game above and select **Explore**. On return, **Continue** resumes your
 
 **Above and below.** Look for the three holes in the limestone at **The Sounding Vaults**. From the dry entrance follow the high fork over the lower walk, tap a blue-green crystal with E / X, or take one of three crosscuts down to the stream. Both levels have a way back. On the far bank take the long timber way up to **The Hanging Nursery**. Walk rather than sprint across **The Blue Stair**. Below the high country, follow the break in **The Keels**, wait for the three spouts at **The Breathers** and look for the dry crossing through **The White Orchard**.
 
-**From a height.** Step out and double-tap jump. The wing opens into your direction of travel. Look to steer, pitch down or hold dive to gain speed, and ease up or brake for a landing. Bank early at speed; folding the wing keeps your momentum. A wing loses height in still air. Ride a rising current to gain height, steer out near the top or dive to leave it. Hold the field glass to check the surface distance to a point and release to mark it on the map. The map retains up to 20 recent sightings.
+**From a height.** Step out and double-tap jump. The wing opens into your direction of travel. Look to steer, pitch down or hold dive to gain speed, and ease up or brake for a landing. Bank early at speed; folding the wing keeps your momentum. At speed, hold **Shift / RT** to stretch the wing for distance. Release to turn tightly. You always lose height.
 
-**Reading the map.** Drag or use WASD / the left stick. Zoom with the wheel, + and − or RB and LB. At street scale a pale notch shows the entrance. The lines on the hills are 12 metres apart in elevation. The map is a plan view: where streets overlap it does not separate levels. Press Q / X to pin the cursor or F / Y to fly there. **Show pin** brings a distant mark back into view. The bearing follows the camera during flight; passing overhead does not clear the mark. Land, climb or swim within five metres to reach it.
+**Field glass.** Hold **Q / RB** to look and release to mark a surface. When looking down from land or a glide with bearings on, **Trim +12 m** means about twelve metres to spare at steady speed on a straight course. Allow extra for launch, turns and intervening ridges. Looking through the glass in flight does not steer or dive. The map retains twenty sightings, including elevation.
+
+**Reading the map.** Drag or use WASD / the left stick. Zoom with the wheel, + and − or RB and LB. At street scale a pale notch shows the entrance. The lines on the hills are 12 metres apart in elevation. The map is a plan view: where streets overlap it does not separate levels. Press Q / X to pin the cursor or F / Y to fly there. **Show pin** brings a distant mark back into view. The bearing follows the camera during flight; passing overhead does not clear the mark. Land, climb or swim within five metres to reach it. For glass sightings, match the height too.
 
 **In town.** Face a passer-by to greet them. Approach the open side of a bench, look down and press E / X to sit. You can use the field glass while seated. Start walking or interact again to stand. At the well, draw water and watch the crank and bucket. Inside, the little caged oil lamp stands on the back shelf or writing desk. Its light can be snuffed and relit; the house remembers even after a reload. Use E / X for all of these while standing on the ground. Turning off hints hides the local prompts.
 
 **The village and the crown.** From the bridge street, take the return walk to the belfry or use **F → M → House of the Eight**, then **F** to land. Walk in and look down at either book. Use **E / X** to read the petition on blue or the ruling on red. At the palace the partner desks stand just inside the great arch. The records change with world time. A single bell at the bridge means a reply has arrived.
 
-**The sky castle.** From the White Nail, open the wing towards the stepping stones below High Downs Oculus. Catch the rising air at West Step IV and brake over the western meadow. Follow either path around the open shaft, through a gate and into the Court of the Keys. To preview it directly, press **F → M → High Downs Oculus**. The other island shortcut, **Needlewater Cascade**, takes you above the hanging lake.
+**The sky castle.** From the White Nail, aim at the grass just west of the shaft on High Downs Oculus. Open the wing early and hold **Shift / RT**. Keep your gaze level on the crossing. Release about 125 m out, dip if high and brake with **Alt / LT** over the meadow. Follow either path around the open shaft, through a gate and into the Court of the Keys. To preview it directly, press **F → M → High Downs Oculus**. The other island shortcut, **Needlewater Cascade**, takes you above the hanging lake.
 
-**The high circuit.** At the west meadow, look for the wide stairs furthest from the shaft. Climb to either domed lodge. Go on past the hanging lamps, turn along the east gallery behind the towers, then descend to the opposite covered walk and return to the meadow.
+**The high circuit.** At the west meadow, look for the wide stairs furthest from the shaft. Climb to either domed lodge. Go on past the hanging lamps, turn along the east gallery behind the towers, then descend to the opposite covered walk and return to the meadow. Or follow the red or blue paving to the open end of a launch deck. Run, jump at the last brass crossbar and open the wing.
 
 **Inside the palace.** Land on the meadow with **F** before walking in. Under the blue hangings, look down at an open book and press **E / X** to read a village record. The red gallery opposite has long tables and seats on both sides. Walk past the last table and turn outwards for the stair to the roof garden. The four doors behind the dais belong to the scribes and stewards. Greet one, then use **E / X** again to talk.
 

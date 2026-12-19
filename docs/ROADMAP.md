@@ -17,7 +17,12 @@ Improve terrain, buildings and the logic of everyday life before adding narrativ
 
 The two collaborators plan to discuss the setting first and then use AI to help write and edit a substantial [World](WORLD.md) in their own voice. The existing AI-written draft is working material. Some foundations may survive; no unexplored paragraph becomes canon by default. Names should be easy to recall and say, with room for history rather than obscurity.
 
-Write about the world independent of the traveller. Let centuries of choices leave physical, social and artistic traces. Connect the engineered habitat and its limits to settlement, architecture, authority, livelihoods, belief and art. Distinguish what happened from the stories people tell about it, including conflicting traditions. Explore ideas freely, even when the current engine cannot represent them. Decide separately what to build. The writing phase has not started. Do not fill in history or rename places on behalf of the collaborators.
+Write about the world independent of the traveller. Let centuries of choices leave physical, social and artistic traces. Connect the engineered habitat and its limits to settlement, architecture, authority, livelihoods, belief and art. Distinguish what happened from the stories people tell about it, including conflicting traditions. Explore ideas freely, even when the current engine cannot represent them. Decide separately what to build. The joint rewrite has not started. Improve the draft as better ideas emerge from play. Leave the long history and final names to the collaborators.
+
+## Experiments to consider — not in the game
+
+- **A route left behind.** Try a hand winch on the lower shards. The first ascent needs reachable successive holds. On the return the traveller could rig a removable downhill cargo line between two points already visited. It carries a traveller or a load; it never supports an island.
+- **A second shoreline.** A mill release might uncover worn paving, mooring sockets and a way beneath a spillway. Let a wet line on a pier, grounded boats and the retreat of feeding birds announce the change. Test the reverse journey as water returns before opening the path.
 
 ## Continuing playtests
 

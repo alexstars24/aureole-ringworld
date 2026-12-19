@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Astra · Cross from the White Nail on a trimmed wing, measure a landing with the field glass and launch from either end of the rebuilt palace gallery. Align tilted rocks with footing, rework snow and pasture, and refine water reflections. No rebake.
+
 - 2026-12-19 · maaaxishere111 · Remove vertical updraft elevator columns from the sky islands and player flight physics, and ring High Downs Oculus with ten additional floating rock shards (`F-11`–`F-20`) to prepare for future player-built grapple/zipline traversal.
 
 - 2026-12-15 · Astra · Reflect live banks and falling water, temper glare, carve connected kettles and plant the shallows. Clear crosswinds from the wing, rebuild terrace bays and tie the high court together with open vaults. Run `npm run bake`.

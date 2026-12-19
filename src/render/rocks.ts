@@ -80,12 +80,19 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     const day=varying(C.shadowFn({P:C.bend(ri.x,ri.z.add(2),ri.y),L:C.uSun}),'vDayRk');
     m.emissiveNode=col.mul(ambient(day,lithic.y.mul(.5).add(.5),C.uSunE));
   }
+  // Population extends 40 m past the last possible rock. Suppress
+  // only the zero-scale tail, never the band in which stones shrink.
+  function active(s:number,z:number,size:number){
+    const ds=offset(s-C.uCamS.value.x),dz=z-C.uCamS.value.y;
+    const reach=Math.min(size*78+71,220)+.02;
+    return ds*ds+dz*dz<reach*reach;
+  }
   const kinds=[3,17,29,35,157,777].map(seed=>{
     const [geo,...cuts]=rockCuts(seed);
     const inst = new Float32Array(MAXR * 4), inst2 = new Float32Array(MAXR * 4);
     const a1 = new THREE.InstancedBufferAttribute(inst, 4), a2 = new THREE.InstancedBufferAttribute(inst2, 4);
     geo.setAttribute('ri', a1); geo.setAttribute('rj', a2); geo.instanceCount = 0;
-    const eye=visibleInstances(scene,geo,m,C.layer,'ri','rj',{cuts,bands:rockBands});
+    const eye=visibleInstances(scene,geo,m,C.layer,'ri','rj',{cuts,bands:rockBands,active});
     return { geo, inst, inst2, a1, a2, eye, n: 0 };
   });
 

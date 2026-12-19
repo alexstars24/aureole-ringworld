@@ -1,6 +1,6 @@
 import { pondweed } from './pondweed.ts';
 import { waterBlend, reflectBanks, waterSky, waterView, waveField, lift, waterHighlights } from './water-light.ts';
-import { cliffLayers, duneGrain, glacierGrain, ringNoise, ringUV, soilSamples, swaths, meadowColour, windGrass } from './land-grain.ts';
+import { pastureGrowth, snowFlutes, cliffLayers, duneGrain, glacierGrain, ringNoise, ringUV, soilSamples, swaths, meadowColour, windGrass } from './land-grain.ts';
 import { desertBed, groundCover } from './ground-cover.ts';
 import { vaultLight } from './vault-light.ts';
 import { packStock } from './pack-animal.ts';
@@ -678,6 +678,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const bank=snowBase.add(cover.z.mul(1.76).add(n2.mul(.146)).add(n3f.mul(.13)).mul(crustEdge));
     const snowW=mix(snowBase,smoothstep(.21,.68,bank),.86);
     const exposed=max(max(rockW,dryW),max(snowW,woodW));
+    const flutes=Fn(()=>{
+      const f=vec3(0).toVar();
+      If(snowW.greaterThan(ON),()=>{f.assign(snowFlutes(surface,windward).mul(snowW));});
+      return f;
+    })();
     const dryLand = Fn(() => {
       const alb=vec3(0).toVar();
       // A full layer of sand has no underlying grass to resolve. Skip
@@ -896,8 +901,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       });
       If(snowW.greaterThan(ON), () => {
         const firn=detail(col1(L.snow,pN,dq,5),.87);
-        const fresh=smoothstep(-.26,.34,catchment.add(cover.z.mul(2.23)).add(n2.mul(.17)).sub(slope.mul(.51)).add(.17));
-        const rime=mix(vec3(.337,.48,.58),vec3(.554,.626,.68),fresh);
+        const fresh=smoothstep(-.26,.34,catchment.add(flutes.z.mul(.33)).add(cover.z.mul(1.68)).add(n2.mul(.17)).sub(slope.mul(.51)).add(.17));
+        const rime=mix(vec3(.321,.442,.55),vec3(.657,.698,.725),fresh);
         alb.assign(mix(alb,rime.mul(firn).mul(n2.mul(.143).add(1)),snowW));
       });
       If(marble.greaterThan(ON),()=>{
@@ -1052,12 +1057,12 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const curl=smoothstep(-.212,-.086,windward).mul(.29).sub(.145).mul(lip);
     // Compensate for the smoothing of the short face by the 4 m survey.
     const rakeWind=lee.mul(.165).add(1);
-    const nS = normalize(vec3(gx.mul(rakeWind).add(rdx.mul(grain)).add(curl.mul(.943)).negate().add(cover.x).add(detailNormal.x.div(detailNormal.z.max(.2)).mul(kd)).add(midN),
-      1,gz.mul(rakeWind).add(rdz.mul(grain)).add(curl.mul(.333)).negate().add(cover.y).add(detailNormal.y.div(detailNormal.z.max(.2)).mul(kd)).sub(midN)));
+    const nS = normalize(vec3(gx.mul(rakeWind).add(rdx.mul(grain)).add(curl.mul(.943)).negate().add(cover.x).add(flutes.x).add(detailNormal.x.div(detailNormal.z.max(.2)).mul(kd)).add(midN),
+      1,gz.mul(rakeWind).add(rdz.mul(grain)).add(curl.mul(.333)).negate().add(cover.y).add(flutes.y).add(detailNormal.y.div(detailNormal.z.max(.2)).mul(kd)).sub(midN)));
     const fr = frame(s);
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
     terrainMat.normalNode = transformNormalToView(nW);
-    terrainMat.roughnessNode = mix(mix(float(0.92), float(0.5), snowW),float(.34),ice).mul(mix(float(1), float(0.75), smoothstep(10.0, 13.0, flow))).mul(float(1).sub(SH.wetBand.mul(0.45))).add(cover.w).clamp(.26,1);
+    terrainMat.roughnessNode = mix(mix(float(0.92), float(.67).add(flutes.z.mul(.14)), snowW),float(.34),ice).mul(mix(float(1), float(0.75), smoothstep(10.0, 13.0, flow))).mul(float(1).sub(SH.wetBand.mul(0.45))).add(cover.w).clamp(.26,1);
     terrainMat.metalnessNode = float(0);
     // ambient: sky above (blue by day, the lit arch at night) and ground bounce; the analytic
     // ring shadow says whether this point sees the day
@@ -1192,7 +1197,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const leaf=lea.mul(vec3(.99,1.01,.957)).mul(r3.mul(.32).add(.86).add(nG2.mul(.09)));
       const baseCol=select(wheat,vec3(.34,.26,.09),select(greens,vec3(.049,.115,.026),leaf));
       const dayG = shadowFn({ P: bend(gS, hG.add(1), gZ), L: uSun });
-      const grassHeight=height.mul(select(wheat.or(greens),1,hay.mul(.42).add(1)));
+      const growth=pastureGrowth(lie,water,wetG);
+      const grassHeight=height.mul(select(wheat.or(greens),1,
+        hay.mul(.42).add(1).mul(growth.mul(.62).add(.82))));
       gA.element(instanceIndex).assign(vec4(hG, grassHeight, width, dayG));
       gB.element(instanceIndex).assign(vec4(baseCol, r2));
       gC.element(instanceIndex).assign(vec4(gxG, gzG, gS, gZ));
@@ -1476,7 +1483,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const high=smoothstep(392,431,vW.y);
     const peat=smoothstep(3040,3550,s).mul(smoothstep(5830,5330,s)).mul(smoothstep(580,763,z));
     const shoal=mix(mix(vec3(.047,.134,.103),vec3(.079,.092,.044),peat),vec3(.102,.234,.222),high);
-    const body=mix(shoal,mix(vec3(.005,.032,.043),vec3(.031,.098,.136),high),smoothstep(.5,20,depth));
+    // Blue survives longer than red. Broad shallow shelves still
+    // transmit light; the shadow of the hanging lake receives skylight.
+    const extinction=exp(vec3(.245,.108,.069).mul(depth.max(0).negate()));
+    const body=mix(mix(vec3(.005,.032,.043),vec3(.031,.098,.136),high),shoal,extinction);
     // Aerate at impacts and steep drops only. Quiet banks meet the
     // displaced surface directly; no coloured ribbons or animated foam.
     const found=smoothstep(.012,.13,depth);
@@ -1515,7 +1525,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const skyOpening=mix(vec3(skyGap.mul(.91).add(.09)),vec3(.12,.24,.16),shore.mul(.94));
     const bank=skyRefl.mul(skyOpening);
     waterBlend(waterMat);
-    waterMat.emissiveNode = bank.mul(fres).mul(select(frontFacing,1,.045)).add(vec3(.59,.69,.73).mul(foam).mul(day.mul(.72).add(.078))).add(body.mul(vec3(0.3, 0.45, 0.7)).mul(uSunE).mul(day.mul(0.08).add(0.01)));
+    waterMat.emissiveNode = bank.mul(fres).mul(select(frontFacing,1,.045)).add(vec3(.59,.69,.73).mul(foam).mul(day.mul(.72).add(.078))).add(body.mul(vec3(.34,.57,.72)).mul(uSunE).mul(day.mul(.126).add(.01)));
     // shallow water is clear over its bed (the terrain darkens the bed with depth) and closes
     // up as it deepens; the reflection stays at grazing angles, the foam is opaque
     waterMat.transparent = true;

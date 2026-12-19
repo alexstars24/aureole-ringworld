@@ -3,6 +3,7 @@
 // rotating anti-gravity core, hanging lake, misty waterfall in
 // island-local coordinates driven by a live pose uniform so a future collapse drops it intact.
 import * as THREE from 'three/webgpu';
+import { stripToWorld } from '../ring/const.ts';
 import {
   frontFacing, select, texture, int, attribute, uniform, vec2, vec3, float, sin, cos, abs, dot, mix,
   smoothstep, step, normalize, length, positionGeometry, normalGeometry,
@@ -34,7 +35,6 @@ export interface SkyIslandHandle {
   spec: SkyIslandSpec;
   group: THREE.Group;
   uPose: { value: THREE.Vector4 };
-  uTilt: { value: THREE.Vector2 };
 }
 
 const cross3 = (a: number[], b: number[]) => [
@@ -54,27 +54,19 @@ function buildTerrainGeometry(item: BuiltSkyIsland): THREE.BufferGeometry {
   const pos: number[] = [], nrm: number[] = [], info: number[] = [], idx: number[] = [];
   const { spec } = item;
 
-  const pushTri = (pts: number[][], norms: number[][], edges: number[], kindCode: number, flip = false) => {
-    const order = flip ? [0, 2, 1] : [0, 1, 2];
-    const base = pos.length / 3;
-    for (const i of order) {
-      const p = pts[i], n = norms[i];
-      pos.push(p[0], p[1], p[2]);
-      nrm.push(n[0], n[1], n[2]);
-      info.push(edges[i], kindCode);
-    }
-    idx.push(base, base + 1, base + 2);
-  };
-  const pushPoly = (pts: number[][], norms: number[][], edges: number[], kindCode: number, flip = false) => {
-    for (let i = 1; i < pts.length - 1; i++) {
-      pushTri([pts[0], pts[i], pts[i + 1]], [norms[0], norms[i], norms[i + 1]], [edges[0], edges[i], edges[i + 1]], kindCode, flip);
-    }
-  };
-  const flatPoly = (pts: number[][], edgeVal: number, kindCode: number, flip = false) => {
-    const p0 = pts[0], p1 = flip ? pts[2] : pts[1], p2 = flip ? pts[1] : pts[2];
-    const n = norm3(cross3(sub3(p1, p0), sub3(p2, p0)));
-    pushPoly(pts, pts.map(() => n), pts.map(() => edgeVal), kindCode, flip);
-  };
+  // Interior top and bottom triangles share their corners. Keep hard
+  // edges on cut faces, and split vertices only across material changes.
+  function vertex(p:number[],n:number[],edge:number,kind:number){
+    const i=pos.length/3;
+    pos.push(p[0],p[1],p[2]);nrm.push(n[0],n[1],n[2]);info.push(edge,kind);
+    return i;
+  }
+  function wall(a:number[],b:number[],c:number[],d:number[]){
+    const n=norm3(cross3(sub3(b,a),sub3(c,a)));
+    const i=vertex(a,n,0,0);
+    vertex(b,n,0,0);vertex(c,n,0,0);vertex(d,n,0,0);
+    idx.push(i,i+1,i+2,i,i+2,i+3);
+  }
 
   for (const { stratum, kind } of item.localStrata) {
     const sampleH = (s: Stratum, x: number, z: number, k: 'high' | 'low', fallback: number) =>
@@ -88,6 +80,15 @@ function buildTerrainGeometry(item: BuiltSkyIsland): THREE.BufferGeometry {
       return norm3([(hx0 - hx1) * upSign, 2 * d * upSign, (hz0 - hz1) * upSign]);
     };
 
+    const caches=Array.from({length:6},()=>new Map<Corner,number>());
+    function index(p:Corner,material:number,top:boolean){
+      const cache=caches[top?material:5],old=cache.get(p);
+      if(old!==undefined)return old;
+      const k=top?'high':'low';
+      const i=vertex([p.x,p[k],p.z],smoothNorm(p,k,top?1:-1),Math.max(p.edge,0),material);
+      cache.set(p,i);
+      return i;
+    }
     stratum.faces((points: Corner[], cut) => {
       const cx = points.reduce((a, p) => a + p.x, 0) / points.length;
       const cz = points.reduce((a, p) => a + p.z, 0) / points.length;
@@ -98,17 +99,14 @@ function buildTerrainGeometry(item: BuiltSkyIsland): THREE.BufferGeometry {
       } else if (spec.archetype === 'fragment' && spec.fragmentKind === 'rib') {
         const c = Math.cos(spec.anchorPose.yaw), sn = Math.sin(spec.anchorPose.yaw);
         const lz = Math.abs(-cx * sn + cz * c);
-        topKind = lz < 6.2 ? 3 : 0;
+        // Flush metal: a straight raised beam floated above sloping stone.
+        topKind = lz < .93 && Math.abs(cx*c+cz*sn)<spec.radius*.78 ? 4 : lz < 6.2 ? 3 : 0;
       }
 
-      const topPts = points.map(p => [p.x, p.high, p.z]);
-      const botPts = points.map(p => [p.x, p.low, p.z]);
-      const topNorms = points.map(p => smoothNorm(p, 'high', 1));
-      const botNorms = points.map(p => smoothNorm(p, 'low', -1));
-      const edges = points.map(p => Math.max(0, p.edge));
-
-      pushPoly(topPts, topNorms, edges, topKind, false);
-      pushPoly(botPts, botNorms, edges, 0, true);
+      const top=points.map(p=>index(p,topKind,true)),bottom=points.map(p=>index(p,0,false));
+      for(let i=1;i<points.length-1;i++){
+        idx.push(top[0],top[i],top[i+1],bottom[0],bottom[i+1],bottom[i]);
+      }
 
       if (cut) {
         const [a, b] = cut;
@@ -124,22 +122,11 @@ function buildTerrainGeometry(item: BuiltSkyIsland): THREE.BufferGeometry {
         let left=profile(a,0),right=profile(b,0);
         for(let j=1;j<=levels;j++){
           const l=profile(a,j/levels),r=profile(b,j/levels);
-          flatPoly([left,right,r,l],0,0);
+          wall(left,right,r,l);
           left=l;right=r;
         }
       }
     });
-  }
-
-  // On Builder rib fragments, place a crisp raised brass spine inlay
-  if (spec.archetype === 'fragment' && spec.fragmentKind === 'rib') {
-    const c = Math.cos(spec.anchorPose.yaw), sn = Math.sin(spec.anchorPose.yaw);
-    const L = spec.radius * 0.78, w = 0.85, y0 = 3.6, y1 = 4.35;
-    const xf = (lx: number, ly: number, lz: number) => [lx * c - lz * sn, ly, lx * sn + lz * c];
-    flatPoly([xf(-L, y1, -w), xf(L, y1, -w), xf(L, y1, w), xf(-L, y1, w)], 4, 4, false);
-    for (const sg of [-1, 1]) {
-      flatPoly([xf(-L, y0, sg * w), xf(L, y0, sg * w), xf(L, y1, sg * w), xf(-L, y1, sg * w)], 4, 4, sg < 0);
-    }
   }
 
   const geo = new THREE.BufferGeometry();
@@ -449,17 +436,17 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       spec.anchorPose.z,
       spec.anchorPose.yaw,
     ));
-    const uTilt = uniform(new THREE.Vector2(spec.anchorPose.pitch ?? 0, spec.anchorPose.roll ?? 0));
-
-    const applyIslandPose = (lp: any) => {
-      const cp = cos(uTilt.x), sp = sin(uTilt.x);
-      const cr = cos(uTilt.y), sr = sin(uTilt.y);
-      const y1 = lp.y.mul(cp).sub(lp.z.mul(sp));
-      const z1 = lp.y.mul(sp).add(lp.z.mul(cp));
-      const x2 = lp.x.mul(cr).sub(y1.mul(sr));
-      const y2 = lp.x.mul(sr).add(y1.mul(cr));
-      return { s: uPose.x.add(x2), h: uPose.y.add(y2), z: uPose.z.add(z1) };
-    };
+    const applyIslandPose = (p:any) => ({s:uPose.x.add(p.x),h:uPose.y.add(p.y),z:uPose.z.add(p.z)});
+    // Positions are bent in the vertex shader. Give each fixed rock and
+    // its trees a world bound for BOTH the eye and the sun cameras.
+    // Bending shortens the arc at these positive heights. Allow room for
+    // crown motion. The animated jets and core keep independent bounds.
+    function bound(geo:THREE.BufferGeometry){
+      geo.computeBoundingSphere();
+      const sphere=geo.boundingSphere!;
+      sphere.radius+=sphere.center.length()+3;
+      sphere.center.set(...stripToWorld(uPose.value.x,uPose.value.y,uPose.value.z));
+    }
 
     // ---- 1. Island Terrain Mesh (per-pixel meadow, smooth wet lake shore, stratified cliff rock) ----
     {
@@ -503,13 +490,21 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const bed = mix(grain(L.strata,vec2(lx,height).div(46)),grain(L.strata,vec2(lz,height).div(39)),
         smoothstep(.26,.88,abs(nx)));
       const chips = grain(L.rock,vec2(lx.add(ly.mul(.68)),lz.sub(ly.mul(.54))).div(6.3));
-      const rockCol = mix(rockDark,rockLight,smoothstep(-.25,.45,vNy))
-        .mul(bed.mul(.75).add(chips.mul(.62)).add(1).max(.29));
+      // Bedding continues through adjacent faces; oxidised seams are
+      // exposed below the pale cap. Use the same skew in the foot ledges.
+      const seam=height.mul(.46).add(lz.mul(.074)).add(bed.mul(.63));
+      const ledge=smoothstep(.57,.96,cos(seam)).mul(smoothstep(.81,.26,abs(vNy)));
+      const cap=smoothstep(-19,14,ly.add(nMid.mul(3.6)));
+      const course=mix(vec3(.113,.126,.143),vec3(.43,.346,.245),cap);
+      const cliff=mix(course,vec3(.162,.111,.085),ledge.mul(.71));
+      const rockCol=mix(cliff,mix(rockDark,rockLight,smoothstep(-.25,.45,vNy)),smoothstep(.21,.83,abs(vNy)))
+        .mul(bed.mul(.88).add(chips.mul(.61)).add(nMid.mul(.15)).add(1).max(.29));
 
       const goldMix = smoothstep(4.5, 22.0, ly.add(nMacro.mul(5.5)));
-      const turfBase = mix(vec3(0.21, 0.30, 0.10), vec3(0.39, 0.35, 0.13), goldMix);
+      const turfBase = mix(vec3(.108,.176,.062), vec3(.23,.207,.081), goldMix);
+      const tuft = grain(L.grass,vec2(lx.add(lz.mul(.57)),lz.sub(lx.mul(.57))).div(17.8));
       const sod = grain(L.grass,vec2(lx,lz).div(4.8));
-      const turfCol = turfBase.mul(nMid.mul(.16).add(.82)).mul(nFine.mul(.08).add(sod.mul(.57)).add(.97));
+      const turfCol = turfBase.mul(nMid.mul(.12).add(.95)).mul(nFine.mul(.065).add(sod.mul(.63)).add(tuft.mul(.47)).add(1).max(.37));
       const isTopBiome = smoothstep(0.5, 0.8, vKind).mul(smoothstep(1.5, 1.2, vKind));
       const grassMask = isTopBiome
         .mul(smoothstep(0.72, 0.89, vNy.add(nMid.mul(0.08))))
@@ -554,7 +549,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       mat.emissiveNode = alb.mul(ambient(day, up, C.uSunE, dot(fr.up,C.uSun)));
 
       const mesh = new THREE.Mesh(geo, mat);
-      mesh.frustumCulled = false;
+      bound(geo);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       group.add(mesh);
@@ -588,7 +583,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         mat.emissiveNode = vCol.mul(ambient(day, up, C.uSunE, dot(fr.up,C.uSun)));
 
         const mesh = new THREE.Mesh(treeGeo, mat);
-        mesh.frustumCulled = false;
+        bound(treeGeo);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         group.add(mesh);
@@ -729,7 +724,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
     }
 
     scene.add(group);
-    handles.push({ spec, group, uPose, uTilt });
+    handles.push({ spec, group, uPose });
   }
 
   return {
@@ -738,7 +733,10 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       for (const h of handles) {
         const p = h.spec.anchorPose;
         h.uPose.value.set(p.s, p.h + h.spec.dropOffset, p.z, p.yaw);
-        h.uTilt.value.set(p.pitch ?? 0, p.roll ?? 0);
+        for(const m of h.group.children){
+          if(m instanceof THREE.Mesh&&m.frustumCulled)
+            m.geometry.boundingSphere.center.set(...stripToWorld(p.s,p.h+h.spec.dropOffset,p.z));
+        }
       }
     },
   };

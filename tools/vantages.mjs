@@ -253,6 +253,8 @@ const routes=[
  ['court-inner-night',11006,420,573.93,0,18,2.86,true],
  ['mill-gold',4559,7,26,184,6,1.23,true],
  ['mill-night',4559,7,26,184,6,2.82,true],
+ ['court-launch',11109,545,583.92,90,-10,-.59,true],
+ ['court-ports',11196,671,593,-119,6,-.54,true],
  ['court-west',10789,399,582,5,9,-.62,true],
  ['palace-east',11208,556,659,-139,-18,.73,true],
  ['palace-hall',11006,420,573.93,0,18,-.69,true],

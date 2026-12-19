@@ -54,7 +54,7 @@ The village registry at Crownbridge keeps the signed deed of surrender. The reli
 
 Two islands turn with the ring without resting on it. The builders set a field core inside each mass of rock. The field holds the rock at a fixed station relative to the moving hull. In a crosswind it is the trees that bend. Smaller pieces lie along the same field, separated by gaps wide enough to lose a wing in poor air. The word *chain* comes from the order in which the couriers name them.
 
-At **High Downs Oculus** a great shaft passes through the island. Air rises through it from below. The first refuge on its eastern shoulder held copies of the water accounts. A flood could ruin every book on the river and leave these dry. Each spring a clerk carried the bridge roll up to the refuge and read it aloud while a second clerk followed the high roll. Once, a whole reach of winter repairs was missing from the high roll. The crew had gone unpaid. From then on, where the rolls differed, neither clerk could issue a measure alone.
+At **High Downs Oculus** a great shaft passes through the island. From the lip one can look past the gallery to the moving shadows of the birds below. The first refuge on its eastern shoulder held copies of the water accounts. A flood could ruin every book on the river and leave these dry. Each spring a clerk carried the bridge roll up to the refuge and read it aloud while a second clerk followed the high roll. Once, a whole reach of winter repairs was missing from the high roll. The crew had gone unpaid. From then on, where the rolls differed, neither clerk could issue a measure alone.
 
 The refuge grew into the **Court of the Keys**, the only castle on the ring. Its builders cut a level shelf into the shoulder and used the stone they took out to raise the hall. Copper went up a sheet at a time. The west meadow was left open for landings. Two paths divide around the shaft. One led the water clerks to their gallery, the other the grain wardens to theirs. Both arrive at the same oak chair. The two keys on its back have different teeth.
 
@@ -68,7 +68,11 @@ The refuge was a good place to keep a record and a wretched place to bring a gri
 
 Today the **House of the Eight** stands there. Each village sends one witness for the season. The witnesses keep the rolls, check the stated measures and see that the answers are read in public. They cannot grant a release or dismiss a claim. The date entered at the bridge binds the crown, however long the crossing takes. The keys that actually open the store and winding house stay below, within walking distance of the crews.
 
-A petition lies open on blue cloth. A courier takes its twin by the high road to the launch above the downs, then rides the rising air to the palace. The ruling is entered on red at the high desk before a copy comes down by wing. The low bell sounds once when the copy reaches the bridge. It calls the porters and boat crews close enough to hear it. A carter may have to take the answer a full valley further.
+A petition lies open on blue cloth. A courier carries its twin up the White Nail. The summit stands higher than the court meadow. A good pilot crosses the valley in a single long descent, folds the wing on the grass and walks the last stairs with the paper still dry.
+
+The palace has one landing field and two ways out. At either end of the high gallery the paving runs out into empty air. The blue stones lead to the road bank, the red to the grazing bank. In the days when both took off from the meadow a departing pilot could meet an arriving wing head on. The last brass bar on each new deck is set a stride short of the edge. A mason measures that stride in the boots of a courier.
+
+The ruling is entered on red at the high desk before a copy comes down by wing. The low bell sounds once when the copy reaches the bridge. It calls the porters and boat crews close enough to hear it. A carter may have to take the answer a full valley further.
 
 The eight long petals of the seal belong to the eight villages. Each weaves its own sign for the palace gate. The great copper ribs above the hall follow the eight divisions of the seal. The chair below it belongs to one household, but the cloth at the gate must come from all eight.
 
@@ -204,7 +208,7 @@ Ringworld（环世界） is the game. The novel is *Ringworld*（环形世界）
 
 **Current geography.** Chalkwater Bay（白垩湾）, The Cornlands（谷田平原）, Cedar Vale（杉林谷）, The High Downs（高牧原）, Crown Gorge（冠峡）, The Seven Falls（七瀑）, The Long Lakes（长湖群）, The Reed Isles（芦苇群岛）. The Veil（气幕） spans the opening above the glass. Needlewater（针湖） is the upper reservoir.
 
-**Royal precinct.** The Court of the Keys（双钥宫） stands on High Downs Oculus（高原天眼岛）. The House of the Eight（八村议事厅） keeps the public rolls at Crownbridge（冠桥村）. West Step IV（西阶四岛） is a rising-air station on the approach. Needlewater Cascade（针水悬瀑岛） is the second major floating island.
+**Royal precinct.** The Court of the Keys（双钥宫） stands on High Downs Oculus（高原天眼岛）. The House of the Eight（八村议事厅） keeps the public rolls at Crownbridge（冠桥村）. West Step IV（西阶四岛） lies below the final approach to the landing meadow. Needlewater Cascade（针水悬瀑岛） is the second major floating island.
 
 **Settlements.** Linden（椴树镇） is the partly submerged first settlement. The Kingdom of the Two Valleys（双谷王国） grew out of the reservoir compact. Its eight ground villages in circuit order are Bellhaven（钟湾村）, Barleyford（麦渡村）, Cedarholt（杉林村）, Highfold（高牧村）, Crownbridge（冠桥村）, Seven Wells（七泉修院）, Stonequay（石埠村） and Reedwick（苇汀村）. Water rises from the first to the fifth through buried pumps and flows back on the surface through both valleys. The roadside shelters are Tern Reach（燕鸥湾）, Two Stones（双石亭）, The Barley Mile（麦里亭）, Red Moss（红苔亭）, Ram’s Saddle（羊鞍岭）, The West Approach（西引道）, Water’s End（水尽亭）, Last Light（暮光亭）, The Weir（堰口亭）, The Deep Steps（深阶亭） and The Reed Watch（望苇亭）.
 

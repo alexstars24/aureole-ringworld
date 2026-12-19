@@ -92,27 +92,26 @@ try{
   });
   console.log('Stair profile and maximum successive eye-step difference (m):',motion);
   for(const r of motion)assert(r.n>24&&r.err<.001&&r.jitter<.002);
-  // Start on the summit, not in the air. Catch West Step IV and steer
-  // out of the column onto the meadow, without survey flight.
+  // No columns or survey flight. Keep both spars tensioned until
+  // crossing the last fragment; leave room to brake on the meadow.
   const site=courtSite();
   const arrival=await p.evaluate(({s,z,h})=>{
     const d=__dbg,pl=d.player(),q=pl.st;
     pl.resetMotion();
     Object.assign(q,{s:10630,z:-1190,h:d.solidGround(10630,-1190,680),yaw:1.43,mode:'ground',stamina:100});
-    let lifted=false,glided=false;
+    let glided=false,peak=0;
     for(let i=0;i<8000;i++){
-      if(q.z>99&&q.h>572)lifted=true;
-      const ds=(lifted?s-66:10845)-q.s,dz=(lifted?z:135)-q.z;
-      const dist=Math.hypot(ds,dz);
-      pl.update(1/60,{moveX:0,moveY:1,camYaw:Math.atan2(dz,ds),sprint:i<70,
+      const ds=s-66-q.s,dz=z-q.z,dist=Math.hypot(ds,dz);
+      const excess=q.h-h-3;
+      pl.update(1/60,{moveX:0,moveY:1,camYaw:Math.atan2(dz,ds),sprint:dist>125,
         jump:i>=12&&i<20,jumpPressed:i===12,wing:i===25,
-        down:lifted&&dist<65&&q.h>h+7,walk:lifted&&dist<52});
-      if(q.mode==='glide')glided=true;
-      if(glided&&q.mode==='ground')return {lifted,ds:q.s-s,dz:q.z-z,height:q.h-h};
+        down:dist<excess*3.5&&excess>6,walk:dist<48});
+      if(q.mode==='glide'){glided=true;peak=Math.max(peak,q.h);}
+      if(glided&&q.mode==='ground')return {peak,ds:q.s-s,dz:q.z-z,height:q.h-h};
     }
   },court.island.anchorPose);
   console.log('White Nail to Oculus by wing:',arrival);
-  assert(arrival?.lifted&&Math.abs(arrival.ds+66)<20&&Math.abs(arrival.dz)<50&&Math.abs(arrival.height)<10);
+  assert(arrival&&arrival.peak<637&&Math.abs(arrival.ds+66)<20&&Math.abs(arrival.dz)<50&&Math.abs(arrival.height)<10);
   const paths=await p.evaluate(({site,stairZ})=>{
     const d=__dbg,p=d.player(),st=p.st,ends=[];
     for(const side of [-1,1]){
@@ -160,6 +159,7 @@ try{
       pl.resetMotion();
       Object.assign(st,{s:site.s+34,z:site.z+k*court.wingZ,h:d.solidGround(site.s+34,site.z+k*court.wingZ,site.h),mode:'ground',yaw:0});
       for(const [x,z,rise] of [[court.rearX,k*court.wingZ,court.galleryRise],
+        [court.rearX,k*(court.launchEnd-1.5),court.galleryRise],
         [court.rearX,-k*court.walkZ,court.galleryRise],[144,-k*court.walkZ,0]]){
         for(let i=0;i<4800;i++){
           const a=site.s+x-st.s,b=site.z+z-st.z;
@@ -175,6 +175,55 @@ try{
     return heights;
   },{site,court});
   console.log('Both lodges, east gallery and return stairs:',loop);
+  // Leave from both open ends under normal gravity. No teleport
+  // during the run and no invisible end rail or collision below the lip.
+  for(const sign of [-1,1]){
+    const flight=await p.evaluate(({site,court,sign})=>{
+      const pl=__dbg.player(),q=pl.st;
+      pl.resetMotion();
+      const yaw=sign*Math.PI/2;
+      Object.assign(q,{s:site.s+court.rearX,z:site.z+sign*(court.launchEnd-9),
+        h:site.h+court.galleryRise,yaw,stamina:100});
+      for(let i=0;i<220;i++)pl.update(1/60,{camYaw:yaw,moveY:1,moveX:0,sprint:true,
+        jumpPressed:i===69,jump:i>=69&&i<76,wing:i===84,down:false,walk:false});
+      return {mode:q.mode,beyond:sign*(q.z-site.z)-court.launchEnd,height:q.h};
+    },{site,court,sign});
+    console.log('Gallery takeoff',sign,flight);
+    assert(flight.mode==='glide'&&flight.beyond>12&&flight.height<site.h+court.galleryRise);
+  }
+  // Sight from the north deck. Release the glass to save the measured height.
+  await p.evaluate(({site,court})=>{
+    const d=__dbg,pl=d.player();pl.resetMotion();
+    Object.assign(pl.st,{s:site.s+court.rearX,z:site.z+court.launchEnd-.35,h:site.h+court.galleryRise,
+      yaw:Math.PI/2,mode:'ground'});
+    Object.assign(d.orbit,{yaw:Math.PI/2,pitch:-1.06});
+  },{site,court});
+  await p.keyboard.down('q');
+  await p.waitForFunction(()=>document.querySelector('#prompt').textContent.includes('Trim '),null,{timeout:4000});
+  await frames(10);
+  console.log('Glass at launch:',await p.textContent('#prompt'));
+  await photo('launch-glass');
+  await p.keyboard.up('q');
+  await frames(4);
+  assert(await p.evaluate(()=>{
+    const pin=__dbg.book.pin;
+    return pin&&pin.h>0&&pin.h<300&&pin.z>700;
+  }));
+  // Glass a site to the side and below while flying. The pilot, not
+  // the optics, should decide whether to bank or dive.
+  await p.keyboard.down('q');
+  const looking=await p.evaluate(()=>{
+    const d=__dbg,pl=d.player(),q=pl.st;
+    d.book.pin=null;pl.resetMotion();
+    Object.assign(q,{s:10820,z:-300,h:615,yaw:0,vs:20.5,vh:-1.24,mode:'glide'});
+    Object.assign(d.orbit,{yaw:1.2,pitch:-1});
+    for(let i=0;i<60;i++)d.stepPlayer(1/60);
+    return {yaw:q.yaw,h:q.h};
+  });
+  await p.keyboard.up('q');await frames(4);
+  console.log('Glass during glide:',looking);
+  assert(Math.abs(looking.yaw)<.01&&looking.h>613&&looking.h<615);
+  await p.evaluate(()=>{__dbg.book.pin=null;});
   const terraces=await p.evaluate(({site,wingStair})=>{
     const d=__dbg,pl=d.player(),st=pl.st,heights=[];
     for(const k of [-1,1]){
