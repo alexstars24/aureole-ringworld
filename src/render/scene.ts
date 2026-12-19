@@ -39,7 +39,7 @@ import SurveyWorker from './survey.worker.ts?worker&inline';
 import {survey} from './survey.ts';
 import { createFalls, pressureLine } from './falls.ts';
 import { createSkyIslands } from './sky-islands.ts';
-import { cascadeAt, courtSite, poolCurrent, skyPoolAt } from '../ring/sky-islands.ts';
+import { PILOT_ISLANDS, cascadeAt, courtSite, poolCurrent, skyPoolAt } from '../ring/sky-islands.ts';
 import { kingdom } from './kingdom.ts';
 import { millWorks } from './works.ts';
 import { Masonry } from '../ring/masonry.ts';
@@ -130,10 +130,13 @@ function surfaceTraces(){
     },
     splash(s:number,z:number,time:number,force:number,h=0){
       if(time>=last&&time-last<.32&&force<1)return;
-      const flow=skyPoolAt(s,z,h)!==undefined?poolCurrent(s,z):currentAt(s,z,time);
+      const upper=skyPoolAt(s,z,h)!==undefined;
+      const flow=upper?poolCurrent(s,z):currentAt(s,z,time);
       const slot=wave++%rings.length;
       sources[slot].set(s,z,flow.s,flow.z);
-      rings[slot].set(s,z,force,time);
+      // Sign selects the water layer. A boot in the spring must not
+      // create a second wake hundreds of metres below it.
+      rings[slot].set(s,z,upper?-force:force,time);
       last=lastSplash.value=time;
     }};
 }
@@ -1383,7 +1386,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
           const lag=d.sub(age.mul(2.62));
           const front=exp(lag.mul(lag).mul(-.48));
           const tail=exp(lag.add(1.6).mul(lag.add(1.6)).mul(-.55));
-          h.addAssign(front.sub(tail).mul(wave.z).mul(.009)
+          h.addAssign(front.sub(tail).mul(wave.z.max(0)).mul(.009)
             .mul(smoothstep(0,.18,age)).mul(smoothstep(2.4,.18,age)));
         });
       });
@@ -1391,16 +1394,17 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     return h.mul(smoothstep(36,21,distance));
   })();
   // An impact sends a train of rings away from its original point.
-  const wakeAt=(pN:any,wDist:any,t:any)=>Fn(()=>{
+  const wakeAt=(pN:any,wDist:any,t:any,upper=false)=>Fn(()=>{
     const ripple=vec2(0).toVar();
     If(wDist.lessThan(27).and(t.sub(traces.lastSplash).lessThan(2.4)),()=>{
       Loop(traces.rings.length,({i})=>{
         const wave=(rings as any).element(i),age=t.sub(wave.w),delta=pN.sub(wave.xy);
+        const force=(upper?wave.z.negate():wave.z).max(0);
         const local=vec2(delta.x.sub(delta.x.div(CIRC).round().mul(CIRC)),delta.y);
         const d=length(local),lag=age.mul(1.62).sub(d);
         If(age.greaterThanEqual(0).and(age.lessThan(2.4)).and(lag.greaterThan(-.14)).and(lag.lessThan(1.12)),()=>{
           const amp=cos(lag.mul(10.8)).mul(smoothstep(-.14,.08,lag)).mul(smoothstep(.06,1.12,lag).oneMinus())
-            .mul(smoothstep(.03,2.4,age).oneMinus()).mul(wave.z).mul(.145).div(d.add(.65).sqrt());
+            .mul(smoothstep(.03,2.4,age).oneMinus()).mul(force).mul(.145).div(d.add(.65).sqrt());
           ripple.addAssign(local.mul(amp).div(max(d,.15)));
         });
       });
@@ -1450,10 +1454,15 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const waves=waveField(pN,t,ruffle,resolution);
     const wake=wakeAt(pN,wDist,t).mul(smoothstep(27,16,wDist));
     // Wave train radiating from the actual foot of the hanging fall.
-    const impact=pN.sub(uCascade.xy),impactRange=length(impact);
-    const surge=smoothstep(42,7,impactRange);
-    const outward=impact.div(impactRange.max(.8)).mul(sin(impactRange.mul(2.1).sub(t.mul(4.54))))
-      .mul(surge.mul(.079));
+    const fall=PILOT_ISLANDS.find(q=>q.cascade)!.cascade!;
+    const axis=vec2(-fall.dirZ,fall.dirS),delta=pN.sub(uCascade.xy);
+    const lane=dot(delta,axis),span=fall.width*.77;
+    const impact=delta.sub(axis.mul(lane.clamp(-span,span))),impactRange=length(impact);
+    const surge=smoothstep(29,3,impactRange);
+    const churn=sin(lane.mul(1.78).add(t.mul(3.64))).mul(.63)
+      .add(sin(lane.mul(.72).sub(t.mul(5.27))).mul(.48));
+    const outward=impact.div(impactRange.max(.8)).mul(sin(impactRange.mul(2.1).sub(t.mul(4.54)).add(churn)))
+      .mul(surge.mul(.081));
     // The seven jets do not land in a rectangle. Use distance from
     // each landing segment for the boil and travelling pressure rings.
     const pool=Fn(()=>{
@@ -1496,13 +1505,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // Aerate at impacts and steep drops only. Quiet banks meet the
     // displaced surface directly; no coloured ribbons or animated foam.
     const found=smoothstep(.012,.13,depth);
-    const boil=smoothstep(13,3,impactRange).mul(.52);
+    const boil=smoothstep(7.4,1.4,impactRange.add(churn)).mul(.68);
     const foam=max(boil,pool.z).mul(found);
     const waterCross=cross(dFdx(positionView),dFdy(positionView));
     const upDot=abs(dot(normalize(waterCross),transformNormalToView(fr.up)));
     const steepW=smoothstep(.92,.72,upDot).mul(allWet).mul(found);
     const chute=steepW.mul(.68);
-    waterMat.outputNode=waterHighlights();
+    waterMat.outputNode=waterHighlights(nW,fr.up,depth);
     waterMat.colorNode = mix(body.mul(light.body), vec3(0.75, 0.78, 0.78), max(foam, chute).clamp(0, 1));
     waterMat.roughnessNode = waves.blur.mul(.127).add(.138).add(foam.mul(.32));
     waterMat.metalnessNode = float(0);
@@ -1512,23 +1521,42 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // surveyed horizon, never an assumed bright curtain.
     const slope=dot(ray,fr.up), ds=dot(ray,fr.t);
     const skyGap=smoothstep(-.14,.19,slope);
-    // Project the reflected ray onto the actual shore profile rather than
-    // assuming open sky. Curvature matters at the longer two samples.
-    const blocked=(d:number)=>{
-      const range=ds.mul(d), uv=stripUV(s.add(range),z.add(ray.z.mul(d)));
-      const land=texture(hTex,uv).level(float(0)).r;
-      const line=vW.y.add(slope.mul(d)).sub(range.mul(range).div(2*R));
-      return smoothstep(-.029,.063,land.sub(line).div(d));
-    };
-    const shore=Fn(()=>{
-      const occlusion=float(0).toVar();
-      If(wDist.lessThan(620),()=>{
-        occlusion.assign(max(blocked(26),max(blocked(105),blocked(330))).mul(smoothstep(620,250,wDist)));
+    // The screen-space ray can miss a bank just behind the camera.
+    // Trace its broader silhouette in the survey, in the ring's curved
+    // frame. Sample the material and light at the first visible slope.
+    const bank=Fn(()=>{
+      const open=skyRefl.mul(skyGap.mul(.91).add(.09));
+      const result=open.toVar();
+      If(wDist.lessThan(620).and(slope.lessThan(.66)).and(fres.greaterThan(.023)),()=>{
+        const hit=vec3(0).toVar();
+        for(const d of [9,23,51,98,177,302,489]){
+          const range=ds.mul(d),across=z.add(ray.z.mul(d));
+          const uv=stripUV(s.add(range),across);
+          const land=texture(hTex,uv).level(float(0)).r;
+          const line=vW.y.add(slope.mul(d)).sub(range.mul(range).div(2*R));
+          const clear=smoothstep(-.012,.041,land.sub(line).div(d))
+            .mul(smoothstep(0,.64,land.sub(vW.y))).mul(smoothstep(HW,HW-6,abs(across)));
+          const weight=hit.z.oneMinus().mul(clear);
+          hit.addAssign(vec3(uv,1).mul(weight));
+        }
+        If(hit.z.greaterThan(.002),()=>{
+          const uv=hit.xy.div(hit.z);
+          const grad=texture(gradTex,uv).level(float(0)).rg;
+          const tint=texture(rTex,uv).level(float(0));
+          const grove=texture(forTex,uv).level(float(0)).r;
+          const landFrame=frame(uv.x.mul(CIRC));
+          const normal=normalize(landFrame.up.sub(landFrame.t.mul(grad.x)).sub(vec3(0,0,grad.y)));
+          const leaf=mix(vec3(.125,.185,.066),vec3(.039,.085,.047),grove);
+          const earth=mix(leaf,vec3(.37,.214,.11),tint.r);
+          const bare=mix(earth,vec3(.173,.149,.115),smoothstep(.39,1.2,length(grad)));
+          const colour=mix(bare,vec3(.49,.58,.66),tint.g.mul(smoothstep(1.2,.41,length(grad))));
+          const light=dot(normal,uSun).max(0).mul(.51).add(.17).mul(day.mul(.93).add(.07));
+          const reflected=colour.mul(light).mul(uSunE.mul(.2));
+          result.assign(mix(open,reflected,hit.z.mul(smoothstep(620,250,wDist))));
+        });
       });
-      return occlusion;
+      return result;
     })();
-    const skyOpening=mix(vec3(skyGap.mul(.91).add(.09)),vec3(.12,.24,.16),shore.mul(.94));
-    const bank=skyRefl.mul(skyOpening);
     waterBlend(waterMat);
     waterMat.emissiveNode = bank.mul(light.mirror).mul(select(frontFacing,1,.045)).add(vec3(.59,.69,.73).mul(foam).mul(day.mul(.72).add(.078))).add(body.mul(light.body).mul(vec3(.32,.46,.64)).mul(uSunE).mul(day.mul(.126).add(.01)));
     // shallow water is clear over its bed (the terrain darkens the bed with depth) and closes
@@ -1707,10 +1735,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     }
     return false;
   };
+  // Survey the upper beds with the same tree models and distance cuts as the valley.
+  createSkyIslands(scene, masonry, { wakeAt, uCascade, bend, frame, shadowFn, uSun, uSunE, uTime, ground: gC, means: gMean });
   const trees = createTrees(scene, world, forest, villages, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && wildGround(ts,tz) && !nearBellcap(ts, tz), { prints:surfaces.crowns, bark:surfaces.stone, bend, frame, shadowFn, uSun, uSunE, uTime, uCamS, layers: { near: NEAR_CASTER, far: MID_CASTER } },masonry.strata,packData);
   const rocks = createRocks(scene, world, shore, { color: gC, normal:gN,means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && wildGround(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, layer: MID_CASTER },masonry);
-  const skyIslands = createSkyIslands(scene, masonry, { wakeAt, uCascade, bend, frame, shadowFn, uSun, uSunE, uTime, ground: gC, means: gMean });
-  void skyIslands;
 
   const wood=woodland(scene,groundAt,(s,z)=>sampleField(world.water,s,z),fSampler,
     (s,z)=>wildGround(s,z)&&villageAllows(villages,s,z,'tree',.45));
@@ -1927,7 +1955,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
           if(loom&&!loom.busy){loom.pass();residents.talk.sound(worker,'shuttle');}
         }
       }
-      wood.update(sCam,camW.z,time,fauna.visitor,trees.trunks);
+      wood.update(sCam,camW.z,time,fauna.visitor,trees.trunks,L);
       fauna.update(dt,sCam,camW.z);lastT=time;
       contacts.clear();
       const close=(s:number,z:number)=>Math.abs(offset(s-sCam))<17&&Math.abs(z-camW.z)<17;

@@ -72,6 +72,60 @@ If a new figure style is proposed, review one complete, licensed or original, dr
 
 Use the same serif typography, spacing, fine rules and restrained accent from title to atlas. Show only the next useful hint. Check controller focus, captions and a small window with large values. [Controls](../README.md#play) · [Asset credits](../ASSETS.md)
 
+## Spring to crown
+
+Five original Sunburst studies, 1536 × 1024, high quality. **Concepts, not game screenshots.** Reine and Norwegian mountain streams were points of observation, not source textures. Compare the real play file at foot height, looking downstream and on the return. The evidence for a convincing bank is where a foot sinks, the current turns and a plant can survive, not the number of small stones.
+
+### 01 · The ford
+
+[View study](concepts/brook.jpg) · Look for a dark root bank against a sunlit gravel fan. A diagonal sill changes the surface upstream and downstream. In play, follow the four changes of grade in `sky-ford` and `sky-spring`. The simulation has a rock cut, wet steps and rooted shelves, not the tangled root canopy in the study.
+
+<details><summary>Original brief</summary>
+
+> Photograph an exquisite small mountain brook, handheld from the uneven bank at a walker's height. A 3–5 metre wide clear stream comes through a cool mixed forest into morning sun. Show me what the moving water really does when a piece of inclined rock crosses only part of its path: water piling up, a translucent folded tongue, a shallow riffle over small stones, narrow flecks of trapped bubbles and a shadowed still pocket in the lee. The bed goes from visible brown and slate pebbles to a jade pool under reflected trees. Banks are different: one is an exposed root mass, a damp dark undercut with moss and long grasses; opposite, glacial till sorted into a curving fan of pale smooth cobbles, fine grit, willow saplings. Interlocking masses rather than evenly spaced scatter. A bend hides the next reach. A small opening in the far canopy shows the other side of a habitable ring arching faintly up into the sky. The water is the subject. 32mm natural history field photography, fast shutter, plausible soft daylight and excellent shadow colour, fine depth of field, no long exposure or stylization. Full bleed, no lettering.
+
+</details>
+
+### 02 · The vanishing edge
+
+[View study](concepts/narrows.jpg) · A bright bed disappears beneath the main current, then the landscape itself drops away. Compare `sky-riffle`, `sky-outlet` and `sky-brink`. Keep the inside bar low and the shaded bank broken. Look for a difference in pace before adding white water.
+
+<details><summary>Original brief</summary>
+
+> From a person's eye barely above a cold lake on a summer morning, a wide shallow pool suddenly draws together and turns between lichen-dark ribs of bedrock. We are at the head of a mountain cataract. Some of the rock is still submerged and the structure of the attached stone can be followed through the water. On the right a sunlit sliver of shingle curls into a secluded miniature beach. On the left a wind-damaged stand of pines grows in clefts. The water goes away from us, towards a dangerous gently curved vanishing edge into sky. Beyond it the inside surface of a massive ring habitat carries a landscape up into the heavens. Show the tension between broad, tranquil reflected shapes and tightened small cross waves at a narrow throat. A sparkling transparent film just a few centimetres deep slips down the side of one rock where the flow divides. No spectacle added to the water itself; the setting is already extraordinary. A single, sharply focused, natural-light cinematic landscape photograph. No text.
+
+</details>
+
+### 03 · A crown that lets light through
+
+[View study](concepts/court.jpg) · An open brief led to a second silhouette around the dome, with sky between the rising leaves. Compare `court-light`, `court-low` and `court-east`. In play the ribs return to the drum and a vaulted spine carries the gallery lights. The high gardens pouring water through a succession of inhabited arches remain a study.
+
+<details><summary>Original brief</summary>
+
+> Imagine the greatest royal residence ever built on a vast suspended island inside an inhabited ring world. Surprise me with an utterly original architectural idea. Give yourself absolute freedom with scale, silhouette, structure, materials, colour and the number and nature of its spaces. I want the vertigo of being a solitary person walking toward something generations have built, a size revealed in stages through thresholds rather than an aerial overview. Let this be a real place to explore: sightlines between districts, glimpses through deep openings, tiny occupied galleries, distance dissolving into the air. The astonishing overall mass should have its own logic when traced from roof all the way to foundations. A ravishing, impossible but photographically convincing day on a real world. Compose a single unforgettable cinematic frame at human height. No titles, labels or interface. Do not reference an existing fictional property.
+
+</details>
+
+### 04 · A working inlet — study only
+
+[View study](concepts/inlet.jpg) · Look at the spaces between houses, not their paint. A braced boathouse needs water under the outer bay, a ramp at the inner bay and a dry path back home. Try a landing where the long way by foot and the short way across the inlet reveal different sides of the same workshop.
+
+<details><summary>Original brief</summary>
+
+> A field photograph from a narrow grassy tongue looking across a winding flooded glacier valley. Learn from Reine in Norway, but invent a new inhabited place, in a vast engineered landscape. Deeply scalloped shoreline, a startling interplay of house-sized islands and channels, a tiny rock outcrop with drying racks, timber boathouses on braced piles, slipways reaching dark clear water, parallel roofs like a family yet each building individually repaired and extended. Let one weathered ochre house sit apart, inhabited, a dinghy in its shadow. A stream threads the foreground meadow into this basin. Across the water the enormous mountains read as eroded continuous ridges cut by ice, toes half-buried in pale talus, not a row of isolated cones. The mirrored image of the far bank breaks in the wind. Low sunlight under passing cloud. Large format, no artificial saturation, no text. One image.
+
+</details>
+
+### 05 · Four kinds of horizon — study only
+
+[View study](concepts/wilds.jpg) · Read a hollow by the lean of the grass; put the broadest crowns over the damp drainage route; let young trees share a decaying trunk; trace a line of fallen stone across a tongue of ice to the ridge that shed it. These are proposals to test in the existing landscape, not four new biomes.
+
+<details><summary>Original brief</summary>
+
+> A comparative field atlas in four equal photographic panels edge to edge with no gutters, NO labels or words. Each is a sublime but physically credible, immersive, deep-focus nature documentary frame. Upper left: on foot looking across rolling grassland, a shallow swale carries new green growth down the grain of the land, seedheads catching backlight in loose warm waves. Upper right: a sparse savanna, trees of many ages in extended families around a seasonally wet depression, dark wind-scoured foreground, luminous tawny distance under a storm front. Lower left: inside cool old growth forest from knee level, a vast fallen tree overgrown into a nursery, nurse roots arch over ferns, mushroom shelves, daylight filtering through a gap to reveal depth between trunks. Lower right: winter upland from the edge of an ice field where enormous flowing fans of snow split over a submerged rock ridge, blue shadow seams, wind fluting, a folded line of moraine and a quiet meltwater tarn. Each one has a different composition and sense of scale. Honest reflected light even in shadow, highly resolved natural materials. No text or people.
+
+</details>
+
 ## Banks and inhabited streets
 
 Six original text-to-image studies for Ringworld, 15 December 2026. Sunburst, 1536 × 1024, medium quality. These are **reference images**, not gameplay. In each row, land is on the left and construction is on the right: 01 / 04, 02 / 05, 03 / 06.

@@ -32,6 +32,8 @@ try{
    const R=__dbg.RS,sim=R.residents,workers=sim.people.filter(w=>w.house);
    sim.visitor=null;
    const tasks=new Map(workers.map(w=>[w,new Set()])),motion=Array(8).fill(0),stops={},towns=new Set();
+   let carried=0,deliveredHome=0,furthest=0;
+   const buyers=workers.filter(w=>w.post==='buyer'),returning=new Set();
    let jump=0,worst=null,clipped=0,away=0,slept=0,conflicts=0;
    for(const w of workers){
      if(w.homeLife.trips.length)motion[w.v.index]++;
@@ -52,6 +54,16 @@ try{
    for(let i=0;i<6800;i++){
      const dark=3300<=i&&i<5250;
      sim.update(.1,9000,+dark,988,false,i*.1);
+     for(const w of buyers){
+       if(w.cargo&&w.task==='browse'&&w.handed&&!returning.has(w)){
+         const reach=Math.min(...w.counters.map(q=>Math.hypot(w.s-q.s,w.z-q.z)));
+         furthest=Math.max(reach,furthest);returning.add(w);carried++;
+       }
+       if(returning.has(w)&&!w.cargo){
+         if(!w.t&&w.trip===w.homeLife.shift)deliveredHome++;
+         returning.delete(w);
+       }
+     }
      const occupied=new Set();
      for(const [j,w] of workers.entries()){
        const point=prev[j];
@@ -75,12 +87,13 @@ try{
    const court=workers.filter(w=>w.post==='steward'||w.post==='scribe').map(w=>({
      name:w.name,post:w.post,worked:tasks.get(w).has('tally'),rested:tasks.get(w).has('rest')
    }));
-   return {court,workers:workers.length,people:sim.people.length,addresses:new Set(workers.map(w=>w.house)).size,
+   return {carried,deliveredHome,furthest,court,workers:workers.length,people:sim.people.length,addresses:new Set(workers.map(w=>w.house)).size,
       visits:workers.reduce((n,w)=>n+w.homeLife.porch.station.take,0),
       deliveries:sim.counters.reduce((n,q)=>n+q.station.put,0),collected:sim.counters.reduce((n,q)=>n+q.station.take,0),motion,stops,clipped,conflicts,jump,worst,towns:[...towns],away,slept,
       tasks:[...new Set([...tasks.values()].flatMap(s=>[...s]))],still:workers.filter(w=>w.task==='rest').length};
  });
  console.log(loom,report,errors);
+ assert(report.carried>0&&report.deliveredHome>0&&report.furthest<1.2);
  assert(report.court.length===4&&report.court.every(w=>w.worked&&w.rested));
  assert.equal(report.people,report.workers);assert.equal(report.addresses,report.people);
  assert(report.tasks.includes('answer')&&report.visits>12&&report.deliveries>30&&report.collected>25);

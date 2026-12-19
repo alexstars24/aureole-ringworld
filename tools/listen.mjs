@@ -16,7 +16,7 @@ try{
     const scenes=[['port',0,1500,-432,4.1,'ground'],['fire',0,home.s-1.5,home.z,27.18,'ground'],
       ['forest',2,7740,-307,140,'ground'],['gallery',5,16361,-30,150,'ground'],
       ['lake',4,13503,-333,254.8,'swim'],['under',4,13503,-333,252,'swim'],['dry-chamber',1,2874,-805.6,13.5,'ground'],['river',1,2944,-776.6,8.75,'swim'],
-      ['sand',4,14330,1062,299,'ground'],['porch',0,1500,-580,27,'ground'],['closed',0,1500,-580,27,'ground'],['crossing',3,10600,0,530,'glide'],['music',5,16361,-30,150,'ground'],['muted',0,1500,-432,4.1,'ground']];
+      ['brook',4,13606,163,516.5,'ground'],['lip',4,13518,94,516,'swim'],['impact',4,13524,93,256,'swim'],['sand',4,14330,1062,299,'ground'],['porch',0,1500,-580,27,'ground'],['closed',0,1500,-580,27,'ground'],['crossing',3,10600,0,530,'glide'],['music',5,16361,-30,150,'ground'],['muted',0,1500,-432,4.1,'ground']];
     const tracks=[];
     for(const [name,area,s,z,h,mode] of scenes){
       let seed=6241;Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
@@ -78,6 +78,8 @@ try{
   }
   const named=Object.fromEntries(raw.map(s=>[s.name,s]));
   wav(raw.slice(0,6),'Field-sound'); wav([named.music],'Across-the-water');
+  wav([named.brook,named.lip,named.impact],'Brook-lip-and-impact');
+  assert(named.impact.low>named.lip.low);
   wav([named.crossing],'Long-crossing');
   wav([named.porch],'At-the-door');
   assert(named.porch.dB>named.closed.dB+12&&named.porch.diff>.25);

@@ -78,6 +78,9 @@ function arrive(w:Walker,dark:boolean,open:boolean){
   w.dir*=-1;w.handed=false;
   if(w.trip===shift&&outward&&!dark){startShift(w,open);return;}
   if(w.trip===run||w.trip===crossing){
+    // A buyer coming back across the common keeps the purchase
+    // in hand all the way down the surveyed route to the home bench.
+    if(!outward&&w.post==='buyer'&&w.cargo){start(w,shift!,-1);return;}
     if(!outward&&(dark||w.post==='smith'||w.rounds%11===0)){
       start(w,shift!,-1);w.cargo=0;return;
     }
@@ -95,14 +98,27 @@ function arrive(w:Walker,dark:boolean,open:boolean){
   w.pause=w.task==='rest'?1:w.task==='water'?4.9:w.task==='visit'?7+rhythm*13:4+rhythm*5;
 }
 
-// A delivery remains on the actual stall until a buyer takes it. The
-// buyer carries it across the green and puts it down before collecting.
+// Approach the fuller free rack, then the other one. The last step
+// stays inside the ordinary saved lane offset. Do not take goods
+// through the seller, another delivery or a passing traveller.
+function purchase(w:Walker){
+  const [,z]=w.dir>0?w.path[0]:w.path[w.path.length-1];
+  let rack;
+  for(const c of w.counters){
+    if(c.side!==-w.dir||!c.station.stock||c.station.occupied)continue;
+    if(!rack||c.station.stock>rack.station.stock)rack=c;
+  }
+  if(!rack)return;
+  return {rack,ds:.41*rack.side,dz:Math.sign(rack.z-z)*1.03};
+}
+
 function handover(w:Walker){
   w.handed=true;
   if(w.task==='browse'){
-    w.cargo=0;
-    const rack=w.counters.find(c=>c.side===-w.dir&&c.station.stock);
-    if(rack){rack.station.stock--;rack.station.take++;w.cargo=1;}
+    const q=purchase(w);
+    if(q&&!w.cargo&&Math.hypot(q.rack.s-w.s,q.rack.z-w.z)<1.12){
+      q.rack.station.stock--;q.rack.station.take++;w.cargo=1;
+    }
   }else if(w.task==='market'){
     const shelf=w.trip.station!;
     if(w.cargo&&shelf.stock<2){shelf.stock++;shelf.put++;w.cargo=0;}
@@ -281,6 +297,7 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
         w.sleep=Math.max(0,Math.min(1,w.sleep+dt*(w.task==='rest'&&w.pause>1?.72:-1.1)));
         if(w.pause<=0&&!held&&w.task!=='travel'){
           if(!w.t&&w.trip!==run&&w.trip!==crossing)leaveHome(w,dark);
+          else if(w.task==='browse'&&w.dir>0&&w.cargo)start(w,w.homeLife.shift!,-1);
           else{w.task='travel';w.draw=false;}
         }
         const [px,pz,angle]=position(w),cx=Math.cos(angle),sz=Math.sin(angle);
@@ -304,9 +321,10 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
             break;
           }
         }
+        const buying=w.task==='browse'&&!w.handed&&!w.cargo?purchase(w):undefined;
         if(!held){
           if(side&&!inside&&w.post!=='span'&&w.post!=='miller'&&w.post!=='scribe'&&w.post!=='steward'&&!street(px+sz*side,pz-cx*side,.3))side*=.26;
-          const dx=sz*side-w.ds,dy=-cx*side-w.dz;
+          const dx=(buying?.ds??sz*side)-w.ds,dy=(buying?.dz??-cx*side)-w.dz;
           const drift=Math.min(1,dt*1.19/Math.max(.001,Math.hypot(dx,dy)));
           w.ds+=dx*drift;w.dz+=dy*drift;
         }
@@ -331,7 +349,8 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
         w.moving=w.pace;
         const [s,z,a]=position(w),q=w.house;
         const bench=w.pause>.38&&!w.t&&w.trip!==run&&w.trip!==crossing;
-        const target=held&&v?Math.atan2(v.z-w.z,v.s-w.s):w.task==='browse'?browsingAngle(w.dir,w.pause,w.phase):
+        const target=held&&v?Math.atan2(v.z-w.z,v.s-w.s):
+          buying?Math.atan2(buying.rack.z-w.z,buying.rack.s-w.s):w.task==='browse'?browsingAngle(w.dir,w.pause,w.phase):
           bench?a+Math.PI:w.pause>.38?w.trip.face:a+(w.dir<0?Math.PI:0);
         const df=Math.atan2(Math.sin(target-w.f),Math.cos(target-w.f));
         w.f+=df*(1-Math.exp(-dt*6));

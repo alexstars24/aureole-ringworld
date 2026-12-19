@@ -29,7 +29,7 @@ try{
     const frame=await presented();
     return sharp(frame).extract({left:235,top:320,width:330,height:135}).greyscale().raw().toBuffer();
   };
-  for(const name of ['mill-stream','lake-glint','lake-channel','sky-pool','sky-outlet','sky-pool-night']){
+  for(const name of ['mill-stream','lake-glint','lake-channel','sky-pool','sky-outlet','sky-riffle','sky-brook','sky-pool-night']){
     const v=VANTAGES.find(v=>v.name===name);
     await p.evaluate('(()=>{'+v.code+'})()');
     const start=await sample(0),repeat=await sample(0),moving=await sample(.38);
@@ -63,7 +63,7 @@ try{
       assert(drift.distance>.35&&drift.distance<.51&&drift.repeat===0);
       await p.evaluate(()=>__dbg.RS.traces.reset());
     }
-    if(out&&['sky-outlet','lake-glint','mill-stream'].includes(name)){
+    if(out&&['sky-outlet','sky-riffle','sky-brook','lake-glint','mill-stream'].includes(name)){
       mkdirSync(out+'/'+name,{recursive:true});
       for(let i=0;i<60;i++){
         await p.evaluate(t=>__dbg.renderShot(2,t),i/20);

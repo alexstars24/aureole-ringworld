@@ -343,7 +343,14 @@ function cascadeShape(spec: SkyIslandSpec): (x: number, z: number) => Section {
     const n1 = fbm(x + s, z + oz, 190, 3, 53);
     const n2 = fbm(x + s, z + oz, 560, 2, 29);
     const oval = Math.hypot(x / 82, z / 64);
-    const edge = (1 - oval) * 70 + 7.2 * n1;
+    const dx=x-pool.localS,dz=z-pool.localZ;
+    const along=dx*cas.dirS+dz*cas.dirZ,across=dz*cas.dirS-dx*cas.dirZ;
+    const cut=poolSection(spec,along);
+    const rib=fbm(x+s,z+oz,1850,3,307);
+    // Bring the rock to the actual lip under the whole sheet. Otherwise
+    // part of the channel floats in space and another part hits the rim.
+    const mouth=ss(48,65,along)*ss(23,11,Math.abs(across));
+    const edge=(1-mouth)*((1-oval)*70+7.2*n1+2.6*rib)+mouth*(cas.run-along);
     const rim = ss(0, 12.5, edge);
 
     // Windward NE stone ridge shelters the hanging lake; SW bank stays low and landable
@@ -351,16 +358,65 @@ function cascadeShape(spec: SkyIslandSpec): (x: number, z: number) => Section {
     let high = 4.2 + 21.0 * ridge + 2.8 * n1 + 0.9 * n2 - (1 - rim) * 3.0;
 
     // Carve top condensation lake basin (diameter ~76 m, depth ~3.3 m)
-    const pr = Math.hypot(x - pool.localS, z - pool.localZ);
-    const basin = ss(pool.radius + 11, pool.radius - 7, pr);
-    const bed = pool.localSurfaceH - pool.bedDepth * ss(pool.radius, 8, pr) + 0.5 * n2;
-    high = high * (1 - basin) + bed * basin;
+    const pr=Math.hypot(dx,dz);
+    const shore=pr+(3.9*n1+2.2*rib)*ss(12,32,pr);
+    const basin=ss(pool.radius+10,pool.radius-6,shore);
+    // A gravel fan shoals the north shore. A dipping bed of hard rock
+    // crosses the beach and reappears in the water as a broken skerry.
+    const fan=ss(22,2,Math.hypot(dx+12,(dz-27)*1.3));
+    const ledge=ss(7,1,Math.abs(dx+.54*dz-21+rib*2))*ss(20,7,Math.abs(dz+12));
+    const bed=pool.localSurfaceH-pool.bedDepth*ss(pool.radius,8,shore)
+      +.47*n2+.29*rib+1.84*fan+2.05*ledge;
+    high=high*(1-basin)+bed*basin;
 
-    // Carve wide stone weir spillway notch toward Crownbridge / Needlewater
-    const along = (x - pool.localS) * cas.dirS + (z - pool.localZ) * cas.dirZ;
-    const perp = Math.abs(-(x - pool.localS) * cas.dirZ + (z - pool.localZ) * cas.dirS);
-    const notch = ss(pool.radius - 17, pool.radius - 4, along) * ss(cas.width * 0.72, cas.width * 0.34, perp);
-    high = high * (1 - notch) + Math.min(high, cas.localH - 0.67) * notch;
+    // Deep outer bend, walkable inside gravel bench and an eroded
+    // throat. Keep the drifting line deep all the way to the free edge.
+    const v=across-cut.centre;
+    const width=cas.width*.5;
+    const point=ss(16,2,Math.abs(along-47))*ss(2,7,v);
+    const narrows=ss(12,1,Math.abs(along-58))*ss(-2,-8,v);
+    const bank=Math.abs(v)+(.86*rib+1.82*narrows+2.0*point)*ss(71,60,along);
+    const notch=ss(16,32,along)*ss(width+5.4,width-1.1,bank);
+    const shelf=ss(2.4,width,bank);
+    const scour=1.96+.28*rib+.33*ss(6,0,Math.abs(along-53));
+    const channel=cut.h-scour+shelf*(1.73+.91*point+.45*narrows)*ss(74,66,along);
+    high=high*(1-notch)+channel*notch;
+
+    // Three oblique beds of resistant stone. Each dips beneath the
+    // swimming line. The inside beach grows into the lee of the first.
+    if(along>27&&along<70){
+      const seam=along+.56*v+.74*rib;
+      const bench=ss(5.5,.8,Math.abs(seam-38))+.88*ss(4,.6,Math.abs(seam-55));
+      const spur=ss(4.7,.65,Math.abs(seam-64));
+      const left=bench*ss(-2.35,-5.85,v)*ss(-14,-9,v);
+      const right=spur*ss(1.65,5,v)*ss(14,8,v);
+      const beach=ss(12,2,Math.abs(along-46+.32*v))*ss(1.55,5.7,v)*ss(13,7,v);
+      const relief=ss(27,34,along)*ss(70,66,along);
+      // A low, washed apron beyond the inside bank. Break the opposite
+      // edge into tilted steps rather than grass growing on a smooth hump.
+      high+=relief*((2.58+.53*rib)*(left+right)+beach*(.42+.24*rib));
+      const apron=ss(14,5,Math.abs(along-45))*ss(3.5,7,v)*ss(14,9,v);
+      high-=Math.max(0,high-cut.h-.12-.12*(v-5)-.27*rib)*apron;
+      const rock=ss(28,33,along)*ss(68,65,along)*ss(-1.7,-4.85,v)*ss(-15,-10,v);
+      const ledges=Math.max(.92*ss(3.8,.68,Math.abs(seam-32)),bench,spur*.82);
+      const face=cut.h-.26-(v+4)*.25+ledges*1.52+rib*.64+.32*n2;
+      high=Math.max(high,high+(face-high)*rock);
+    }
+
+    // The spring cuts down through four resistant ledges into the lake.
+    // Incise the banks before the wet bed, preserving dry stone along
+    // the sheet boundary even where the channel turns sharply.
+    if(along< -28&&along> -springReach&&Math.abs(v)<19){
+      const r=-along,rock=Math.abs(v+.35*rib);
+      const scour=.54+.46*ss(1.6,.4,cut.speed);
+      const width=1.46+.67*ss(1.9,.42,cut.speed)+.29*n2;
+      const toe=ss(width*.35,width+1,rock);
+      const bench=cut.h-scour+toe*(scour+.51)+.19*rib;
+      const side=ss(width+1,v>0?16:10,rock);
+      const ledge=ss(.35,.88,Math.sin(1.36*cut.h+v*.71+2.23*rib));
+      const ravine=bench+(high-bench)*side+side*(1-side)*(rib*3.1+3.3*ledge+.16*v);
+      high+=(ravine-high)*ss(28,36,r)*ss(springReach,springReach-4,r);
+    }
 
     // Sculpted deep inverted mountain spire underneath Needlewater Cascade; carve enclosed vault behind falls
     const mass = ss(0, 36, edge);
@@ -454,7 +510,7 @@ function makeDualStratum(
 export function buildSkyIslands(masonry?: Masonry): BuiltSkyIsland[] {
   const built: BuiltSkyIsland[] = [];
   for (const spec of PILOT_ISLANDS) {
-    const origin = { s: spec.anchorPose.s, z: spec.anchorPose.z };
+    const origin = spec.anchorPose;
     const baseH = spec.anchorPose.h + spec.dropOffset;
     const localStrata: BuiltSkyIsland['localStrata'] = [];
     const worldStrata: Stratum[] = [];
@@ -472,7 +528,7 @@ export function buildSkyIslands(masonry?: Masonry): BuiltSkyIsland[] {
           baseH + ch - spec.core.radius, baseH + ch + spec.core.radius, true);
       }
     } else if (spec.archetype === 'cascade') {
-      const main = makeDualStratum(origin, baseH, 196, 160, 3.5, cascadeShape(spec));
+      const main = makeDualStratum(origin, baseH, 196, 160, .91, cascadeShape(spec));
       localStrata.push({ stratum: main.local, kind: 'upper' });
       worldStrata.push(main.world);
       const vault = makeDualStratum(origin, baseH, 130, 100, 2.8, cascadeVaultShape(spec));
@@ -499,39 +555,79 @@ export function buildSkyIslands(masonry?: Masonry): BuiltSkyIsland[] {
   return built;
 }
 
-// One centreline for the falling ribbons, the disturbance below and the
-// listener. Average several seconds of wind over the long drop: the foot
-// of the curtain must not follow every gust at the lip instantaneously.
+// Channel coordinates are measured from the lake centre down its outlet.
+// Both the drifter and the optical wave packets follow this bend.
 const needle=PILOT_ISLANDS.find(q=>q.cascade)!;
-export function cascadeAt(time:number,height=-Infinity){
-  const {anchorPose:p,pool,cascade:f}=needle;
-  const top=p.h+needle.dropOffset+f!.localH;
-  const u=Math.max(0,Math.min(1,(top-height)/f!.drop));
-  const t=(Math.sqrt(.0144+3.52*u)-.12)/1.76;
-  const reach=f!.run+17.5*t**.72;
-  const wind=(airAt(p.s,p.z,time)+airAt(p.s,p.z,time-2)+airAt(p.s,p.z,time-4))/3;
-  const side=(crosswind(p.s,p.z,time)+crosswind(p.s,p.z,time-2)+crosswind(p.s,p.z,time-4))/3;
-  const ds=10+wind*16,dz=side*ds*.72;
-  return {s:p.s+pool!.localS+f!.dirS*reach+ds*t*t,z:p.z+pool!.localZ+f!.dirZ*reach+dz*t*t,
-    h:top-u*f!.drop,ds,dz};
-}
-
-// The reservoir and outlet form one cross-section. Do not end the
-// swimming surface at a circular edge or start the fall inside the cliff.
+const springBeds=[[36,5.4,1.46],[43.1,4.8,2.23],[50.6,6.2,3.12],[59.4,4.2,2.72]];
+export const springReach=68;
 export function poolSection(spec:SkyIslandSpec,along:number){
   const pool=spec.pool!,fall=spec.cascade!;
   const radius=pool.radius+2.5;
   const chord=Math.sqrt(Math.max(0,radius*radius-along*along));
-  const halfWidth=Math.max(chord,along>=0?fall.width*.5:0);
-  const h=pool.localSurfaceH+(fall.localH-pool.localSurfaceH)*ss(pool.radius-6,fall.run,along);
-  return {halfWidth,h};
+  if(along< -27){
+    const r=-along;
+    const centre=ss(28,38,r)*(1.96*Math.sin((r-36)*.31)+.92*Math.sin(r*.58));
+    let h=pool.localSurfaceH,speed=.09+.48*ss(29,36,r);
+    for(const [start,span,rise] of springBeds){
+      const t=ss(start,start+span,r);
+      h+=rise*t;
+      speed+=6*t*(1-t);
+    }
+    return {halfWidth:Math.max(chord,4.4),h,centre,speed};
+  }
+  const centre=3.45*ss(20,44,along)*ss(65,44,along)-1.24*ss(49,59,along)*ss(72,59,along);
+  const margin=3.2*ss(fall.run,fall.run-6,along);
+  const halfWidth=Math.max(chord,along>=0?fall.width*.5+margin:0);
+  // Most of the head is lost at the three constrictions, not in the pools.
+  const steps=ss(38,42,along)+ss(55,59,along)+ss(59,63,along);
+  const drop=.34*ss(pool.radius-6,fall.run,along)+.22*steps;
+  const h=pool.localSurfaceH+(fall.localH-pool.localSurfaceH)*drop;
+  const throat=ss(6,1,Math.abs(along-41))+.87*ss(6,1,Math.abs(along-58));
+  const speed=.09+.78*ss(3,45,along)+1.11*ss(46,fall.run,along)+.47*throat;
+  return {halfWidth,h,centre,speed};
 }
 
+// Individual sound sources at the four breaks, not a waterfall that
+// follows the listener. Use the same bed section as the visible water.
+export const springSteps=springBeds.map(([start,span])=>{
+  const u=-start-span*.5,{centre,h}=poolSection(needle,u),p=needle.anchorPose;
+  const f=needle.cascade!,pool=needle.pool!;
+  return {s:p.s+pool.localS+u*f.dirS-centre*f.dirZ,z:p.z+pool.localZ+u*f.dirZ+centre*f.dirS,h:p.h+h};
+});
+
 export function poolCurrent(s:number,z:number){
-  const {anchorPose:p,pool,cascade:f}=needle;
-  const along=offset(s-p.s-pool!.localS)*f!.dirS+(z-p.z-pool!.localZ)*f!.dirZ;
-  const speed=.06+.62*ss(0,f!.run,along);
-  return {s:speed*f!.dirS,z:speed*f!.dirZ};
+  const {anchorPose:p,pool,cascade}=needle,f=cascade!;
+  const x=offset(s-p.s-pool!.localS),y=z-p.z-pool!.localZ;
+  const u=x*f.dirS+y*f.dirZ;
+  const {centre,speed}=poolSection(needle,u);
+  const v=y*f.dirS-x*f.dirZ-centre;
+  const tangent=poolSection(needle,u+.5).centre-poolSection(needle,u-.5).centre;
+  const bank=u< -28?ss(.38,2.25,Math.abs(v))*ss(-28,-37,u):ss(1.6,f.width*.5,Math.abs(v))*ss(7,35,u);
+  const run=speed*(1-.84*bank);
+  const cross=run*tangent;
+  return {s:run*f.dirS-cross*f.dirZ,z:run*f.dirZ+cross*f.dirS};
+}
+
+// Elapsed time, not height fraction, indexes a parcel leaving the lip.
+// Gravity bends it down from a horizontal tangent. The same path drives
+// the rendered sheet, the listener and the disturbance on the reservoir.
+export function fallPath(spec:SkyIslandSpec){
+  const f=spec.cascade!;
+  const duration=Math.sqrt(2*f.drop/9.81);
+  return {duration,throwDistance:poolSection(spec,f.run).speed*duration};
+}
+
+export function cascadeAt(time:number,height=-Infinity){
+  const {anchorPose:p,pool,cascade}=needle,f=cascade!;
+  const top=p.h+needle.dropOffset+f.localH;
+  const u=Math.max(0,Math.min(1,(top-height)/f.drop));
+  const t=Math.sqrt(u),path=fallPath(needle);
+  const reach=f.run+path.throwDistance*t;
+  const wind=(airAt(p.s,p.z,time)+airAt(p.s,p.z,time-2)+airAt(p.s,p.z,time-4))/3;
+  const side=(crosswind(p.s,p.z,time)+crosswind(p.s,p.z,time-2)+crosswind(p.s,p.z,time-4))/3;
+  const ds=10+wind*16,dz=side*ds*.72;
+  return {s:p.s+pool!.localS+f.dirS*reach+ds*u,z:p.z+pool!.localZ+f.dirZ*reach+dz*u,
+    h:top-u*f.drop,ds,dz};
 }
 
 /** Local water elevation of the hanging pool; the valley grid is unchanged. */
@@ -546,9 +642,9 @@ export function skyPoolAt(s: number, z: number, h: number): number | undefined {
     const f=spec.cascade!;
     if(Math.abs(ds)>f.run+f.width||Math.abs(dz)>f.run+f.width)continue;
     const along=ds*f.dirS+dz*f.dirZ;
-    if(along< -spec.pool.radius-2.5||along>f.run+1e-6)continue;
+    if(along< -springReach||along>f.run+1e-6)continue;
     const cut=poolSection(spec,along);
-    if(Math.abs(dz*f.dirS-ds*f.dirZ)<=cut.halfWidth)return baseH+cut.h;
+    if(Math.abs(dz*f.dirS-ds*f.dirZ-cut.centre)<=cut.halfWidth)return baseH+cut.h;
   }
   return undefined;
 }

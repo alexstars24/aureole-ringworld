@@ -193,15 +193,28 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
       slab(x,z+9,3.22,18,high+16.71,high+17.58,blue);
     }
   }
+  // Close each pair of gallery columns with a transverse stone rib.
+  // The capitals take the thrust, leaving the full floor and both
+  // launches clear. The longitudinal spine carries the lamp hangers.
+  for(let i=-7;i<=7;i++){
+    const z=i*18;
+    B.at(s+rear,originZ+z,0);
+    vault(B,0,0,13.04,1.64,high+11.67,5.46,high+18,12,
+      (v,w,b)=>body.add(s+rear+v,originZ+z,w,1.64,b,high+18));
+    reset();
+  }
   for(let i=-7;i<7;i++){
     const z=i*18+9;
+    slab(rear,z,1.16,16.44,high+17.16,high+18,pier,true);
+    slab(rear,z,1.38,16.44,high+17.08,high+17.16,cream);
+    slab(rear,z,1.59,1.59,high+16.82,high+17.08,blue);
     slab(rear,z,18,18,high-2,high,cream,true);
     slab(rear,z,19.5,18,high+18,high+19,lime,true);
     slab(rear,z,19.85,18,high+19,high+19.37,brass,false,METAL);
     slab(rear,z,19.44,18,high+19.37,high+20.46,roof,true,copper);
     for(const side of [-1,1])slab(rear+side*2.13,z,.46,18,high+.003,high+.019,blue);
     if(Math.abs(z)<72&&i%2===0)seat(rear+4.74,z,high);
-    slab(rear,z,.09,.09,high+7,high+18,brass,false,METAL);
+    slab(rear,z,.09,.09,high+7,high+16.82,brass,false,METAL);
     pendant(B,rear,high+7,z,.49,2.4);
   }
   for(const k of [-1,1]){
@@ -603,6 +616,62 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
   B.cyl(centre,0,4.86,collar+10.2,collar+11.12,16,brass,METAL);
   body.add(s+centre,originZ,9.72,9.72,collar+10.2,collar+11.12,true).bore=3.4;
   dome(centre,0,4.86,collar+11.12,10.72,16);
+  // Eight folded sun leaves spring from the drum. A rib on each edge
+  // frames an open lancet, leaving the outer shell visible through it.
+  for(let i=0;i<8;i++){
+    const a=(i+.5)*Math.PI/4,ca=Math.cos(a),sa=Math.sin(a);
+    // The two east leaves curl closer to the shell: the beacon
+    // galleries occupy the outer 41–58 m band at this height.
+    const east=i===0||i===7,reach=east?8.3:22;
+    const height=east?42:i%2?47:54;
+    function leaf(t:number,w:number,back=0){
+      const curved=Math.sin(t*2.17);
+      const radius=rim-1.74+curved*reach+(east?1:2.8)*(1-w*w)*Math.sin(Math.PI*t)-back;
+      const span=(9.3+(east?3:7.6)*Math.sin(t*Math.PI))*(1-.98*t*t);
+      return [centre+radius*ca-w*span*sa,floor+drum-.4+height*(.39*t+.61*t*t),radius*sa+w*span*ca];
+    }
+    const face=(p:number[][],colour:number[],mat:number,u:number,v:number)=>{
+      const [a,b,,d]=p;
+      const x=b.map((k,i)=>k-a[i]),y=d.map((k,i)=>k-a[i]);
+      const n=[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]];
+      const w=Math.hypot(...x),h=Math.hypot(...y),l=Math.hypot(...n);
+      if(l>1e-6)B.quad(p,[[u,v],[u+w,v],[u+w,v+h],[u,v+h]],n.map(k=>k/l),colour,mat);
+    };
+    const hole=(t:number)=>.56*Math.sin(Math.PI*Math.max(0,Math.min(1,(t-.2)/.6)));
+    for(let j=0;j<20;j++){
+      const t=j/20,T=(j+1)/20;
+      for(const side of [-1,1]){
+        const edge=(t:number,k:number)=>side*(hole(t)+(1-hole(t))*k);
+        const strips=[0,.1,.46,.54,.89,1];
+        for(let k=1;k<strips.length;k++){
+          const u=strips[k-1],v=strips[k],metal=k%2===1;
+          const strip=(d:number)=>[leaf(t,edge(t,u),d),leaf(T,edge(T,u),d),leaf(T,edge(T,v),d),leaf(t,edge(t,v),d)];
+          const front=strip(0),back=strip(.81);
+          face(side>0?front:front.reverse(),metal?brass:cream,metal?METAL:stone,u*12,t*height);
+          face(side<0?back:back.reverse(),metal?brass:roof,metal?METAL:copper,u*12,t*height);
+        }
+        for(const k of [0,1]){
+          if(!k&&(j<4||j>=16))continue;
+          const a=edge(t,k),b=edge(T,k);
+          const rimFace=[leaf(t,a),leaf(t,a,.81),leaf(T,b,.81),leaf(T,b)];
+          face(side===(k?1:-1)?rimFace:rimFace.reverse(),brass,METAL,0,t*height);
+        }
+        if(j===19){
+          const cap=[leaf(1,0),leaf(1,0,.81),leaf(1,side,.81),leaf(1,side)];
+          face(side>0?cap:cap.reverse(),brass,METAL,0,0);
+        }
+        // Follow the taper in short round sections, never a solid
+        // enclosing cylinder across the space between leaves.
+        const mid=(t+T)*.5,lo=leaf(t,0)[1],hi=leaf(T,0)[1];
+        const span=leaf(mid,edge(mid,1)),base=leaf(mid,edge(mid,0));
+        const count=Math.ceil(Math.hypot(span[0]-base[0],span[2]-base[2])/1.45);
+        for(let m=0;m<count;m++){
+          const [x,,z]=leaf(mid,edge(mid,(m+.5)/count),.4);
+          body.add(s+x,originZ+z,2.13,2.13,lo,hi,true);
+        }
+      }
+    }
+  }
   // The brass circle under the oculus is its plan at floor level.
   // One long ray for each bay, a short one between; split the paving
   // radially so a curved ring never swallows a flat inset.

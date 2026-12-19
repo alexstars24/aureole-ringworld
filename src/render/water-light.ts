@@ -1,6 +1,8 @@
 import * as T from 'three/webgpu';
 import {R,CIRC,HW} from '../ring/const.ts';
 import {blown} from './wind.ts';
+import {cameraProjectionMatrix,cameraProjectionMatrixInverse,positionView,transformNormalToView,frontFacing,
+  viewportTexture,viewportDepthTexture,getViewPosition,refract} from 'three/tsl';
 import {Fn,If,Loop,mx_atan2,screenUV,min,abs,cos,dFdx,dFdy,dot,float,length,max,mix,normalize,output,positionWorld,pow,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl';
 import {swells,ripples} from '../ring/water.ts';
 
@@ -80,15 +82,56 @@ export function bedFocus(p:any,t:any,depth:any,sun:any,frame:any,range:any){
   })();
 }
 
-// Roll off sub-pixel solar reflections before the bloom pass. Preserve
-// hue and leave shadow, transmitted light and ordinary sky untouched.
-export function waterHighlights(){
+const bedColour=new T.FramebufferTexture(1,1);
+bedColour.magFilter=bedColour.minFilter=T.LinearFilter;
+const bedDepth=new T.DepthTexture(1,1,T.FloatType);
+const opaque:any=viewportTexture(screenUV,null,bedColour);
+// The runtime accepts an explicit depth texture; the declarations omit
+// that argument. Reversed depth requires float rather than default uint.
+const distanceBuffer:any=(viewportDepthTexture as any)(screenUV,null,bedDepth);
+
+// One pre-water colour and depth snapshot shared by both bodies. Follow
+// Snell's ray to the local bed plane, correct for the measured relief and
+// reject dry foreground silhouettes, sky, screen edges and deep misses.
+export function waterHighlights(n:any,up:any,depth:any){
+  // Compress the solar reflection before adding the transmitted light.
   const y=dot(output.rgb,vec3(.2126,.7152,.0722)),excess=y.sub(.15).max(0);
   // Compress the entire solar lobe, including its core. A rational
   // shoulder on sqrt radiance retains separation between bright facets.
   const shoulder=excess.mul(3).add(1).sqrt().sub(1);
   const mapped=y.sub(excess).add(shoulder.div(shoulder.mul(3.85).add(1.5)));
-  return vec4(output.rgb.mul(mapped.div(y.max(.00001))),output.a);
+  const surface=output.rgb.mul(mapped.div(y.max(.00001)));
+  const normal=transformNormalToView(n),vertical=transformNormalToView(up);
+  return Fn(()=>{
+    const result=vec4(surface,output.a).toVar();
+    const range=length(positionView);
+    If(frontFacing.and(range.lessThan(68)).and(depth.greaterThan(.025)).and(depth.lessThan(8)),()=>{
+      const ray=refract(normalize(positionView),normal,1/1.333);
+      const down=dot(ray,vertical).negate().max(.34);
+      const project=(d:any)=>{
+        const clip=cameraProjectionMatrix.mul(vec4(positionView.add(ray.mul(d.div(down))),1));
+        return clip.xy.mul(vec2(.5,-.5)).div(clip.w.max(.01)).add(.5);
+      };
+      const probe=(uv:any)=>{
+        const z=distanceBuffer.sample(uv).level(0).r;
+        const point=getViewPosition(uv,z.max(.0000001),cameraProjectionMatrixInverse);
+        return dot(positionView.sub(point),vertical);
+      };
+      const step=probe(project(depth)).clamp(0,8);
+      const uv=project(mix(depth,step,.74));
+      const actual=probe(uv),border=min(uv,uv.oneMinus());
+      const weight=smoothstep(0,.056,min(border.x,border.y)).mul(smoothstep(.015,.18,actual))
+        .mul(smoothstep(.73,.12,abs(actual.sub(step)).div(depth.add(.38))))
+        .mul(smoothstep(68,35,range)).mul(smoothstep(8,4,depth)).mul(smoothstep(.025,.1,depth));
+      // Retain ordinary source-alpha blending for a miss. Only replace
+      // the transmitted fraction, without attenuating the reflection.
+      const incoming=weight.mul(output.a.oneMinus());
+      const alpha=output.a.add(incoming);
+      const colour=surface.mul(output.a).add(opaque.sample(uv).level(0).rgb.mul(incoming));
+      result.assign(vec4(colour.div(alpha.max(.00001)),alpha));
+    });
+    return result;
+  })();
 }
 
 // Direct sunlight is already evaluated by the shadowed material. A second
@@ -135,7 +178,7 @@ export function column(depth:any,cosv:any,fres:any,density:any){
 
 // Keep normal colour blending. Mark the interface in unused scene alpha
 // so the air pass can trace through its existing depth and radiance
-// buffers. No framebuffer copies and no mirrored second scene.
+// buffers. No mirrored second scene.
 export function waterBlend(m:T.Material){
   m.blending=T.CustomBlending;
   m.blendSrc=T.SrcAlphaFactor;

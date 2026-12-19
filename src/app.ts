@@ -310,9 +310,11 @@ function followBody(dt:number,oldH:number,oldMode:Mode){
     if(stair){st.groundS=stair.across?stair.grade:0;st.groundZ=stair.across?0:stair.grade;}
   }
   hero.update(dt,st,simTime,daylight(st.s,st.h+1.4,st.z),seated,stroke);
-  if(st.mode==='ground'&&oldMode==='ground'&&!seated&&previous!==hero.step()&&st.speed>.4&&
-     Math.abs(st.h-RS.groundAt(st.s,st.z))<.09){
-    RS.traces.tread(st.s,st.z,Math.atan2(st.vz,st.vs),hero.step()%2?1:-1,simTime);
+  if(st.mode==='ground'&&oldMode==='ground'&&!seated&&previous!==hero.step()&&st.speed>.4){
+    const side=hero.step()%2?1:-1,yaw=Math.atan2(st.vz,st.vs);
+    if(water(st.s,st.z,st.h)>st.h+.024)
+      RS.traces.splash(st.s-.114*side*Math.sin(yaw),st.z+.114*side*Math.cos(yaw),simTime,.49,st.h);
+    else if(Math.abs(st.h-RS.groundAt(st.s,st.z))<.09)RS.traces.tread(st.s,st.z,yaw,side,simTime);
   }
   if(st.mode==='swim'&&st.submerged<.57&&(oldMode!=='swim'||st.speed>.42))
     RS.traces.splash(st.s,st.z,simTime,oldMode==='swim'?.45:1.4,st.h);

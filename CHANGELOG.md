@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Astra · Wade down a four-step spring, drift through the hanging lake and glide off its lip. Rebuild island groves, refraction, falls and sound, open the palace crown and let market purchases travel home. No new bake over 9bfc89b.
+
 - 2026-12-15 · Astra · Fly with ordinary movement, look without measuring, explore hooked shallows and broken snow shores, and return to the shutters you left. Rework reflected light, woodland and sound. Run `npm run bake`.
 
 - 2026-12-15 · Astra · Cross from the White Nail on a trimmed wing, measure a landing with the field glass and launch from either end of the rebuilt palace gallery. Align tilted rocks with footing, rework snow and pasture, and refine water reflections. No rebake.

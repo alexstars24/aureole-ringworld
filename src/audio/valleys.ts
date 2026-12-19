@@ -2,7 +2,7 @@
 // envelopes are generated locally. Schedule a bar ahead against the audio clock.
 import { bell as registry, dispatchNumber } from '../ring/dispatch.ts';
 import { vents, discharge } from '../ring/formations.ts';
-import { cascadeAt } from '../ring/sky-islands.ts';
+import { cascadeAt, springSteps } from '../ring/sky-islands.ts';
 import { waveAt } from '../ring/water.ts';
 import { airAt } from '../ring/wind.ts';
 import { valley, gap, offset } from '../ring/country.ts';
@@ -261,6 +261,9 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    const d=Math.hypot(Math.max(0,Math.abs(st.z-v.centre)-v.width),Math.max(0,st.h-v.level));
    const skyFall=cascadeAt(clock,st.h);
    const nearSky=distance(skyFall.s,skyFall.z,skyFall.h);
+   const impact=cascadeAt(clock);
+   const footDistance=distance(impact.s,impact.z,impact.h);
+   const impactPan=orient(impact.s,impact.z,yaw,st);
    const lowFall=distance(16356,0,Math.max(150,Math.min(st.h,200)));
    const falls=Math.min(lowFall,nearSky);
    const wheel=distance(4467,-19,20),spring=distance(14480,-76,260);
@@ -281,9 +284,16 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    const air=.29+.86*airAt(st.s,st.z,clock);
    // A moving underground watercourse is still audible from the upper
    // path. Its position follows the lower meander when the head turns.
-   const brook=env.torrent;
+   let headwater=0,panSum=0;
+   for(const q of springSteps){
+     const gain=1/(1+(distance(q.s,q.z,q.h)/6)**2);
+     if(gain<.01)continue;
+     headwater+=gain;
+     panSum+=gain*orient(q.s,q.z,yaw,st);
+   }
+   const brook=env.torrent+headwater*outside*.85;
    runnel((.071+.018*sin(clock*1.6)+.007*sin(clock*.74))*brook,
-     brook>0?.84*orient(st.s,env.channel,yaw,st):0,now);
+     headwater>0?.84*panSum/headwater:brook>0?.84*orient(st.s,env.channel,yaw,st):0,now);
    const skim=Math.max(0,air-.62)*env.drift;
    spindrift(skim*.066*outside,.73*sin(.34-yaw),now);
    if(cave&&now>nextDrop&&!under){
@@ -291,7 +301,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
      const pan=Math.random()*1.6-.8;
      tick(2790,.027,.061,1.36,.005,pan);
      ring(now+.021,712+Math.random()*460,.24,.011,pan);
-     if(brook>.31){
+     if(env.torrent>.31){
        tick(1270,.042*brook,.143,.84,.053,pan);
        ring(now+.089,437+Math.random()*220,.19,.006*brook,pan);
      }
@@ -347,7 +357,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
        for(let i=0;i<4;i++)tick(hz,.047,.135,32,i*.154,side);
      }
    }
-   const message=env.domestic?'A fire crackles on the hearth':falls<110?'Water thunders through the seven arches':spring<28?'Water pulses beneath the stone':wheel<26?'The wheel dips into the millrace':shop<21&&working?'A mallet strikes the workbench':vault&&st.mode==='ground'&&st.speed>.65?'Footsteps echo inside the bridge':d<13&&!swim?'Water close by':'';
+   const message=env.domestic?'A fire crackles on the hearth':nearSky<110?(footDistance<54?'Water breaks across the reservoir':'Water rushes over the island edge'):lowFall<110?'Water thunders through the seven arches':spring<28?'Water pulses beneath the stone':wheel<26?'The wheel dips into the millrace':shop<21&&working?'A mallet strikes the workbench':vault&&st.mode==='ground'&&st.speed>.65?'Footsteps echo inside the bridge':d<13&&!swim?'Water close by':'';
    if(message!==announced){announced=message;if(message)caption?.(message);}
    if(working&&shop<66&&previousHit>=0&&strike!==previousHit){
      const pitch=[431,321,616,336,572,493,936,316][area],j=(strike+2)%3;
@@ -371,7 +381,11 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    }
    const source=steam>violence?plume:fallsPan;
    rush((flying?.04*flightAir+Math.max(0,-st.vh)*.005:0)+(.18*violence+.31*steam)*outside,source,now);
-   thunder((.17*violence+.21*steam)*outside*(.9+.1*sin(clock*1.61)),source*.47,now);
+   // The hiss follows the falling sheet. The low impact belongs to
+   // the plunge pool, heard much more faintly up at the lip.
+   const impactPower=1/(1+(Math.min(footDistance,lowFall)/64)**2);
+   const rumblePan=steam>impactPower?plume:footDistance<lowFall?impactPan:fallsPan;
+   thunder((.17*impactPower+.21*steam)*outside*(.9+.1*sin((clock-Math.min(footDistance,lowFall)/340)*1.61)),rumblePan*.47,now);
    // Sample two swash points on the actual bank. A rising crest
    // presses into gravel; the quieter return drains through it.
    if(probe&&!inRoom&&!cave&&!under&&now>nextLap&&Math.abs(env.bank)<9){

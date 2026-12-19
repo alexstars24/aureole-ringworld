@@ -51,7 +51,7 @@ if (logs.length) console.log([...new Set(logs)].slice(0, 12).join('\n'));
 await b.close();
 if(logs.some(message=>/^(error|PAGEERROR)|GPUValidationError|Invalid CommandBuffer/.test(message)))process.exitCode=1;
 // montage: 3 columns of half-size frames with a caption strip
-const tw = W / 2, th = H / 2, cols = 3, rows = Math.ceil(files.length / cols);
+const tw = Math.ceil(W / 2), th = Math.ceil(H / 2), cols = 3, rows = Math.ceil(files.length / cols);
 const tiles = await Promise.all(files.map(async ([name, f], i) => {
   const svg = Buffer.from(`<svg width="${tw}" height="24"><rect width="100%" height="100%" fill="#141413"/><text x="8" y="17" font-family="Times New Roman" font-size="15" fill="#F0EEE6">${name}</text></svg>`);
   const img = await sharp(f).resize(tw, th).toBuffer();

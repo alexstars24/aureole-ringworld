@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { PILOT_ISLANDS, buildSkyIslands, court, courtSite, courtClearing, islandView, skyPoolAt } from '../src/ring/sky-islands.ts';
+import { PILOT_ISLANDS, buildSkyIslands, court, courtSite, courtClearing, islandView, skyPoolAt, poolCurrent, poolSection, fallPath, cascadeAt } from '../src/ring/sky-islands.ts';
 import { locality } from '../src/ring/atlas.ts';
+import { islandGroves } from '../src/ring/groves.ts';
 import { Masonry } from '../src/ring/masonry.ts';
 import { gap, seats } from '../src/ring/country.ts';
 import { roadAt } from '../src/ring/trails.ts';
@@ -124,6 +125,101 @@ describe('pilot sky islands', () => {
     const vaultCeil = masonry.soffit(s + cs - 6, z + cz - 4, vaultFloor + 1.5);
     expect(vaultFloor).toBeGreaterThan(h - 20);
     expect(vaultCeil - vaultFloor).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('has a continuous ford from the four steps into the pool with dry margins',()=>{
+    const island=buildSkyIslands().find(q=>q.spec.cascade)!;
+    const {spec}=island,p=spec.anchorPose,f=spec.cascade!,bed=island.worldStrata[0];
+    let previous=Infinity;
+    for(let u=-63.8;u<=-30;u+=.125){
+      const cut=poolSection(spec,u);
+      expect(cut.h).toBeLessThanOrEqual(previous);
+      previous=cut.h;
+      for(const side of [-1,0,1]){
+        const v=cut.centre+side*cut.halfWidth;
+        const s=p.s+spec.pool!.localS+u*f.dirS-v*f.dirZ,z=p.z+spec.pool!.localZ+u*f.dirZ+v*f.dirS;
+        const depth=p.h+cut.h-bed.at(s,z)!.high;
+        if(side===0){
+          expect(depth).toBeGreaterThan(.13);
+          expect(depth).toBeLessThan(1.25);
+          expect(skyPoolAt(s,z,p.h+cut.h)).toBeCloseTo(p.h+cut.h);
+        }else expect(depth).toBeLessThan(0);
+      }
+    }
+  });
+
+  it('slows a wading stride against the flow while a stationary traveller holds position',()=>{
+    const walk=(depth:number,s:number,moveY=1)=>{
+      const pl=createPlayer({circ:24000,halfWidth:1200,water:()=>depth,ground:()=>0,current:()=>({s,z:0})},1400,0);
+      for(let i=0;i<90;i++)pl.update(1/60,{...idleInput,moveY});
+      expect(pl.st.mode).toBe('ground');
+      return pl.st.s-1400;
+    };
+    expect(walk(.82,1.3,0)).toBe(0);
+    expect(walk(.82,1.3)).toBeLessThan(walk(0,0));
+    expect(walk(.82,-1.3)).toBeLessThan(walk(.82,1.3));
+  });
+
+  it('roots the upland stands on their own shelf, outside the royal approaches and wet bed',()=>{
+    const m=new Masonry();
+    const islands=buildSkyIslands(m);
+    const all=islandGroves(m.strata);
+    for(const {spec,worldStrata} of islands.filter(q=>q.spec.core)){
+      const p=spec.anchorPose;
+      const trees=all.filter(t=>t.kind===0&&Math.hypot(t.s-p.s,t.z-p.z)<spec.radius);
+      expect(trees.length).toBeGreaterThan(35);
+      for(const t of trees){
+        const q=worldStrata[0].at(t.s,t.z)!;
+        expect(q.high).toBeCloseTo(t.h+.29);
+        if(spec.pool)expect(t.h).toBeGreaterThan(p.h+spec.pool.localSurfaceH);
+        if(spec===court.island)expect(courtClearing(t.s-p.s,t.z-p.z)).toBe(false);
+      }
+    }
+  });
+
+  it('carries a swimmer through the bend into free fall without snapping to the reservoir',()=>{
+    const m=new Masonry();
+    const {spec}=buildSkyIslands(m).find(q=>q.spec.cascade)!;
+    const f=spec.cascade!,p=spec.anchorPose;
+    const point=(u:number,v=0)=>{
+      const x=poolSection(spec,u).centre+v;
+      return [p.s+spec.pool!.localS+u*f.dirS-x*f.dirZ,p.z+spec.pool!.localZ+u*f.dirZ+x*f.dirS] as const;
+    };
+    const speed=(u:number,v=0)=>{
+      const q=poolCurrent(...point(u,v));return q.s*f.dirS+q.z*f.dirZ;
+    };
+    expect(speed(41)).toBeGreaterThan(speed(49));
+    expect(speed(58)).toBeGreaterThan(speed(51));
+    expect(speed(45,6)).toBeLessThan(speed(45)*.65);
+    expect(speed(72)).toBeGreaterThan(speed(33)*2);
+    expect(m.support(...point(46,7),520)).toBeGreaterThan(515.65);
+    const water=(s:number,z:number)=>skyPoolAt(s,z,p.h)??255;
+    for(const rate of [30,60]){
+      const start=point(19);
+      const player=createPlayer({circ:24000,halfWidth:1200,current:poolCurrent,water,
+        ground:(s,z,h=520)=>Math.max(231,m.support(s,z,h)),
+        collide:(s,z,r,h)=>m.push(s,z,h,r,1.78)},...start);
+      const st=player.st;
+      Object.assign(st,{mode:'swim',h:water(...start)-1.25});
+      for(let i=0;i<90*rate&&st.mode==='swim';i++)player.update(1/rate,idleInput);
+      expect(st.mode).toBe('air');
+      expect(st.h).toBeGreaterThan(514);
+      expect(st.vs*f.dirS+st.vz*f.dirZ).toBeGreaterThan(1.85);
+      const [x,y]=point(f.run);
+      expect(Math.hypot(x-st.s,y-st.z)).toBeLessThan(.32);
+      if(rate===30){
+        player.update(1/rate,{...idleInput,wing:true,jumpPressed:true});
+        expect(st.mode).toBe('glide');
+      }else{
+        for(let i=0;i<12*rate&&st.mode==='air';i++)player.update(1/rate,idleInput);
+        expect(st.mode).toBe('swim');
+        expect(st.h).toBeCloseTo(253.75);
+      }
+    }
+    const lip=cascadeAt(0,520),foot=cascadeAt(0),path=fallPath(spec);
+    expect([lip.s,lip.z]).toEqual(point(f.run));
+    expect(foot.h).toBeCloseTo(lip.h-4.905*path.duration**2);
+    expect(foot.s).toBeCloseTo(lip.s+speed(f.run)*path.duration*f.dirS+foot.ds);
   });
 
   it('rings High Downs Oculus with walkable floating rock shards clear of the island hull and palace', () => {

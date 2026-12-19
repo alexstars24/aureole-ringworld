@@ -14,7 +14,7 @@ import { NEAR_CASTER } from './shadows.ts';
 type Sample=(s:number,z:number)=>number;
 type Visitor={s:number;z:number;h:number};
 type Trunk=Visitor&{r:number};
-type Run={s:number;z:number;angle:number;yaw:number;phase:number;size:number;period:number;position:number;refuge:number;until:number};
+type Run={s:number;z:number;angle:number;yaw:number;phase:number;size:number;period:number;position:number;refuge:number;until:number;shelter:number;forage:number};
 export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,allow:(s:number,z:number)=>boolean){
   const parts:T.BufferGeometry[]=[];
   function paint(g:T.BufferGeometry,color:number){
@@ -149,8 +149,20 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
       }
       if(!dry)continue;
       keep.add(id);
-      if(!runs.has(id))runs.set(id,{s:x,z:y,angle,yaw:angle,phase:r()*37,size:.76+r()*.43,
-        period:13+r()*18,position:NaN,refuge:0,until:-1});
+      if(!runs.has(id)){
+        // Compare both ends of a checked run. Under high sun favour
+        // cover. At low light graze where the soil is damp and open.
+        const sample=(k:number)=>{
+          const u=wrap(x+5.5*k*c),v=y+5.5*k*f;
+          const shade=cover(u,v)*(1-.72*canopyGap(u,v));
+          const damp=ss(5,.24,ground(u,v)-water(u,v));
+          return {shade,food:.67*canopyGap(u,v)+.33*damp};
+        };
+        const left=sample(-1),right=sample(1);
+        runs.set(id,{s:x,z:y,angle,yaw:angle,phase:r()*37,size:.76+r()*.43,
+          period:13+r()*18,position:NaN,refuge:0,until:-1,
+          shelter:Math.tanh(6*(right.shade-left.shade)),forage:Math.tanh(5*(right.food-left.food))});
+      }
     }
     if(Math.abs(s-vault.s)<272&&Math.abs(z-vault.z)<102){
       // Moisture persists between slabs at the two lower lips. The
@@ -169,23 +181,34 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
     for(const mesh of [ferns,branches,sedges])mesh.instanceMatrix.needsUpdate=true;
   }
   let last=0;
-  return {near,runs,ferns,branches,update(s:number,z:number,t:number,visitor:Visitor|null,trunks:Trunk[]){
+  return {near,runs,ferns,branches,update(s:number,z:number,t:number,visitor:Visitor|null,trunks:Trunk[],sun:number[]){
     if(Math.hypot(offset(s-a),z-b)>8||!Number.isFinite(a))refresh(s,z,trunks);
     const seek=t<last||t-last>1,dt=Math.max(0,Math.min(t-last,.1));last=t;hares.count=near.length=0;
+    // Only animals directly startled by the body warn neighbours.
+    // A second-hand alarm never relays back or extends its own clock.
+    if(seek)for(const run of runs.values())run.until=-1;
+    if(visitor&&!seek)for(const run of runs.values()){
+      if(!Number.isFinite(run.position)||t<run.until)continue;
+      const c=Math.cos(run.angle),v=Math.sin(run.angle);
+      const x=wrap(run.s+c*run.position),y=run.z+v*run.position;
+      if(Math.hypot(offset(visitor.s-x),visitor.z-y)>5.7||Math.abs(visitor.h-ground(x,y))>3.6)continue;
+      for(const peer of runs.values()){
+        if(!Number.isFinite(peer.position)||peer.until>t)continue;
+        const u=Math.cos(peer.angle),w=Math.sin(peer.angle);
+        const px=wrap(peer.s+peer.position*u),py=peer.z+peer.position*w;
+        if(Math.hypot(offset(px-x),py-y)>8.6||Math.abs(ground(px,py)-visitor.h)>4.2)continue;
+        peer.refuge=(u*offset(visitor.s-px)+w*(visitor.z-py)>0?-1:1)*5.84;
+        peer.until=t+3.4+.14*peer.phase;
+      }
+    }
     for(const run of runs.values()){
       const clock=(t+run.phase)%run.period,half=run.period*.5,out=clock<half,phase=clock%half;
       const c=Math.cos(run.angle),v=Math.sin(run.angle);
-      const target=(out?1:-1)*(ss(0,2.83,phase)*5.6-2.8);
+      const noon=ss(.08,.79,sun[1]*Math.cos(run.s/R)-sun[0]*Math.sin(run.s/R));
+      const bias=run.forage*(1-noon)+run.shelter*noon;
+      const target=(out?1:-1)*(ss(0,2.83,phase)*5.6-2.8)+bias*2.45;
       if(!Number.isFinite(run.position)||seek){
         run.position=target;run.until=-1;run.yaw=run.angle+(out?0:Math.PI);
-      }
-      const dx=visitor?offset(visitor.s-run.s):99,dy=visitor?visitor.z-run.z:99;
-      // Choose one tested end of the run and stay under cover. A close
-      // pass must not flip the destination on every frame.
-      if(visitor&&Math.hypot(dx-c*run.position,dy-v*run.position)<5.7&&
-          Math.abs(visitor.h-ground(run.s,run.z))<3.6){
-        if(t>=run.until)run.refuge=(c*dx+v*dy>run.position?-1:1)*5.84;
-        run.until=t+3.4+.14*run.phase;
       }
       const alarm=t<run.until,speed=alarm?5.2:2.57;
       const delta=Math.max(-dt*speed,Math.min(dt*speed,(alarm?run.refuge:target)-run.position));

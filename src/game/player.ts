@@ -270,6 +270,16 @@ export function createPlayer(w: World, s0: number, z0: number) {
         if (!inp.jumpPressed && inp.grab && !inp.down && gripDelay<=0 && mag > 0.3 && slope.m > P.climbSlope && into > 0.6 && !st.exhausted) { setMode('climb'); st.vs = st.vz = 0; break; }
         // steep ground you are not climbing slides you down
         let ts = ws * target, tz = wz * target;
+        // A planted boot holds. During a stride, shin-deep water
+        // resists motion relative to the flow rather than the bank.
+        const depth=w.water(st.s,st.z)-st.h;
+        if(depth>.055&&mag>.05){
+          const flow=w.current?.(st.s,st.z,st.h,depth*.5);
+          const wet=Math.min(1,(depth-.055)/P.swimDepth);
+          const drag=wet*(.38+.26*wet);
+          ts+=(Math.min(1,mag*2)*(flow?.s??0)-ts)*drag;
+          tz+=(Math.min(1,mag*2)*(flow?.z??0)-tz)*drag;
+        }
         if (slope.m > P.climbSlope * 1.05) { ts -= slope.gs * 5 / slope.m; tz -= slope.gz * 5 / slope.m; }
         // Pressing across the current stride plants the outside foot. Ease
         // continuously through a right angle instead of flipping rates there.
@@ -327,6 +337,15 @@ export function createPlayer(w: World, s0: number, z0: number) {
         if (mag > 0.1) turnToward(Math.atan2(wz, ws), 5.8, dt);
         st.s = wrap(st.s + st.vs * dt); st.z += st.vz * dt;
         const g = w.ground(st.s, st.z, st.h), surf = w.water(st.s, st.z);
+        // The water query can switch to a different lake below a lip.
+        // Leave the upstream surface with the current, never snap to the bed below.
+        if (g < incomingH - .45 && surf < incomingH + P.swimDepth + st.submerged - .45) {
+          st.submerged = 0;
+          st.vh = Math.min(0, st.vh);
+          setMode('air');
+          ballisticStep(dt);
+          break;
+        }
         // Gliding and diving share C. A held landing key stops at the surface;
         // release it and press again to dive. Neutral input brakes and holds depth.
         if (!inp.down || inp.downPressed) descentHeldOnArrival = false;

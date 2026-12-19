@@ -3,6 +3,7 @@
 import { type WorldData, sampleField } from './field.ts';
 import { garden, vault, openRock } from './formations.ts';
 import type { Stratum } from './strata.ts';
+import { PILOT_ISLANDS, courtClearing, poolSection } from './sky-islands.ts';
 import { mulberry } from './noise.ts';
 import { onPlot, quarters } from './quarters.ts';
 import { seats } from './country.ts';
@@ -137,6 +138,62 @@ export function groves(world:WorldData, villages:Village[], beds:Stratum[]=[]) {
   }
   // Screen the final planted positions as well as wild vegetation. Filtering
   // after drawing the seeds preserves unrelated groves when a path moves.
-  return items.filter(t=>Math.abs(roadAt(t.s)-t.z)>3.5 &&
+  const valley=items.filter(t=>Math.abs(roadAt(t.s)-t.z)>3.5 &&
     !(villageMaskAt(villages,t.s,t.z)?.[0]));
+  return valley.concat(islandGroves(beds));
+}
+
+// The upper bed of each island is registered before its lower chamber.
+// No village or road on the valley floor can veto a root on the shelf.
+export function islandGroves(beds:Stratum[]){
+  const trees:Tree[]=[];
+  for(const spec of PILOT_ISLANDS){
+    if(spec.archetype==='fragment'&&spec.fragmentKind!=='pad')continue;
+    const p=spec.anchorPose,bed=beds.find(b=>b.origin===p);
+    if(!bed)continue;
+    const rand=mulberry(7319+Math.round(p.s*3+p.z)),roots:number[][]=[];
+    const target=spec.pool?142:spec.archetype==='oculus'?68:11;
+    for(let i=0;i<target*16&&roots.length<target;i++){
+      const r=spec.radius*(.25+.68*Math.sqrt(rand())),a=rand()*Math.PI*2;
+      const x=Math.cos(a)*r,y=Math.sin(a)*r,s=p.s+x,z=p.z+y;
+      const q=bed.at(s,z),e=bed.at(s+2,z),n=bed.at(s,z+2);
+      if(!q||!e||!n||q.edge<6.5)continue;
+      if(spec.archetype==='oculus'&&courtClearing(x,y))continue;
+      if(Math.hypot(e.high-q.high,n.high-q.high)>(spec.pool?1.44:.76))continue;
+      if(spec.pool&&spec.cascade){
+        const dx=x-spec.pool.localS,dz=y-spec.pool.localZ,f=spec.cascade;
+        const u=dx*f.dirS+dz*f.dirZ,v=dz*f.dirS-dx*f.dirZ-poolSection(spec,u).centre;
+        if(q.high<p.h+spec.dropOffset+poolSection(spec,u).h+.93||u>28&&v>0&&v<14)continue;
+      }
+      if(roots.some(([u,v])=>(x-u)**2+(y-v)**2<12))continue;
+      roots.push([x,y]);
+      const scale=rand(),height=4.6+scale*(spec.pool?10:6.4);
+      trees.push({s,z,h:q.high-.29,height,kind:0,width:.72+.49*rand(),heading:rand()*6.28,tint:rand()});
+      if(!spec.pool)continue;
+      for(let j=0;j<4;j++){
+        const a=rand()*6.28,d=.95+rand()*3.6,l=s+Math.cos(a)*d,w=z+Math.sin(a)*d;
+        const near=bed.at(l,w);
+        if(!near||near.edge<3||Math.abs(near.high-q.high)>1.1)continue;
+        const f=spec.cascade!,u=(l-p.s-spec.pool.localS)*f.dirS+(w-p.z-spec.pool.localZ)*f.dirZ;
+        if(near.high<p.h+spec.dropOffset+poolSection(spec,u).h+.1)continue;
+        trees.push({s:l,z:w,h:near.high-.16,height:.57+rand()*1.46,kind:2,width:.84+.72*rand(),heading:a,tint:rand()});
+      }
+    }
+  }
+  // Low shrubs take hold on the protected benches below the tree line.
+  // Keep the fast chute open and reject roots on unsupported faces.
+  for(const spec of PILOT_ISLANDS){
+    if(!spec.cascade||!spec.pool)continue;
+    const f=spec.cascade,p=spec.anchorPose,b=beds.find(q=>q.origin===p);
+    if(!b)continue;
+    const rnd=mulberry(673);
+    for(let i=0;i<220;i++){
+      const u=-32-33*rnd(),cut=poolSection(spec,u),v=cut.centre+(rnd()<.67?1:-1)*(2.6+4.5*rnd());
+      const s=p.s+spec.pool.localS+u*f.dirS-v*f.dirZ,z=p.z+spec.pool.localZ+u*f.dirZ+v*f.dirS;
+      const q=b.at(s,z),e=b.at(s+.7,z),n=b.at(s,z+.7);
+      if(!q||!e||!n||q.high<p.h+cut.h+.16||Math.hypot(e.high-q.high,n.high-q.high)>.62)continue;
+      trees.push({s,z,h:q.high-.13,height:.51+.92*rnd(),kind:2,width:.75+.6*rnd(),heading:rnd()*6.28,tint:rnd()});
+    }
+  }
+  return trees;
 }

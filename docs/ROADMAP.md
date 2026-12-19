@@ -8,10 +8,14 @@ Improve terrain, buildings and the logic of everyday life before adding narrativ
 
 | Priority | Work | Ready for review when |
 |---|---|---|
+| Water and light | Walk from the spring into the lake. Improve submerged edges, wet rock, root tangles and the breakup of falling water. | Compare [the two stream studies](ART.md#spring-to-crown) with the moving ford in both directions. Keep obstructions, moving reflections, footfalls and the sound of each drop together. Check cost at fixed resolution. |
+| Architecture | Resolve how the upper gardens drain and how a working shore meets its boats. Test the [inlet and crown studies](ART.md#spring-to-crown) before repeating a facade. | Trace the load to the foundations and the route from water or meadow through an occupied room. Keep all tower doors and the eye clear. |
 | Geography | Keep both open plains and rolling country more extensive than any other single landscape. Look for abrupt transitions on detours between the upper and lower walks. | Measure coverage without double counting, then cross each new area in both directions. Compare walking views with the opposite shore. |
 | Movement | Review the relay stands, approach, steering and hand positions over longer mixed routes. Relate tack, oars and wing rigging to what moves. | Approach on foot, mount, steer, stop safely and find the animal again. Check the body, hand contact and view in motion. |
 | Inhabited places | Give people and animals a reason to stop, interact, share space and return. Connect remaining occupied balconies to the ground. | Follow the same individual over a day. Visit the household and check its whole approach and return. |
 | Surfaces | Let a common breeze move water, foliage and cloth. Inspect timber, rock and plaster up close. | Motion is visible at rest without crawling grain, hard cuts or extra camera motion. Measure the cost. |
+
+**Continuity.** Follow one carried parcel from a rack to a home. A next experiment is to put it down at an actual household work surface, then let the next shift use it. Test a distant return, reload and a full shelf. Let these changes be visible in actions and sound, not status text or new errands. Keep the ordinary glide controls and the unmarked view through the glass.
 
 ## Next major collaboration — write the world together
 
