@@ -2,6 +2,11 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Approaching a rail · Codex
+
+- **Handoff.** Documentation only. No bake, control changes or implementation. Read the [camera findings](#2026-12-15--keep-the-traveller-in-frame--codex) below as well. Await the go-ahead before implementing the [movement review](GAME_DESIGN.md#traversal-review).
+- **Current behaviour.** Jump with directional input checks the next metre on the ground at press time. `src/game/ledge.ts` checks rise, clearance and landing. Both views already animate the pull. In a read-only 60 Hz player probe from rest, holding forward and tapping jump at a synthetic 1.12 m high, 0.31 m wide rail crossed it from 0.95 m away but produced an ordinary jump at 1.05 m. This does not measure in-game success rates. `tools/free-roam.mjs` starts the rail check 0.43 m out. Add walking and running approaches when authorised. No crouch exists; the proposal has no assigned key.
+
 ## 2026-12-15 · Keep the traveller in frame · Codex
 
 - **Handoff.** Design and diagnosis only. No game, test, asset or bake changes. No setup change over adfadd0. The [first four checks](ROADMAP.md#now--the-playable-world) are open. Do not start implementation until requested.

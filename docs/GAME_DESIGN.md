@@ -33,6 +33,12 @@ Design targets for both views, not a description of completed fixes:
 - **Passing bodies.** A neighbour may briefly cross the view. Keep camera distance, lens angle and framing steady. Treat persistent obstruction separately; test revealing just the obscured region before moving the eye. Preserve physical contact and never blink the traveller out.
 - **Solid boundaries.** Keep the lens out of walls, roofs and ground. Where a full body cannot fit, favour a continuous shoulder view. Restore the chosen distance smoothly once the way is clear, without oscillating at an edge or silently switching views.
 
+### Traversal review
+
+Keep one deliberate jump input. Approaching a narrow rail should suggest a quick hand plant and leg clearance; a broad ledge calls for pulling the weight up and planting a foot. Water exits start below the lip. Match contact points to the obstacle in both views. Preserve momentum when a safe running vault allows it. Ordinary jumps, a low beam, a blocked landing and a drop with no foothold must not cause an involuntary grab. Check real approaches at different speeds, angles and press times before proposing any new button.
+
+**Candidate, not a binding:** crouching could let the traveller pass under a fallen trunk or look beneath a low arch. Only pursue it with usable routes, a shorter collision volume, matched eye and body heights, quieter steps where warranted and safe headroom before standing. Slow walking already serves careful approaches; a second slow walk alone adds little.
+
 ## Conversation
 
 Let neighbours exchange a word without subtitles or signs overhead. A greeting is enough on a passing walk. A second deliberate action opens a private exchange with that person. Keep their work and the district in the answers. No required dialogue, camera cut or control lock.

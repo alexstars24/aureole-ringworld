@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Record the vault timing boundary and distinguish existing pull-ups from an unassigned crouch proposal.
+
 - 2026-12-15 · Codex · Document camera failures and review criteria for movement, sound and physical depth. No gameplay changes.
 
 - 2026-12-15 · Astra · Wade down a four-step spring, drift through the hanging lake and glide off its lip. Rebuild island groves, refraction, falls and sound, open the palace crown and let market purchases travel home. No new bake over 9bfc89b.
