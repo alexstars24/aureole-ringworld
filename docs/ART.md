@@ -39,6 +39,8 @@ At `waterline` the seven sluices have distinct throws and landing zones. The bro
 
 ## Material continuity
 
+**Depth in motion.** Sidestep, circle and look up under low light across the surface. Twigs should separate from one another, a sill should hide part of a recess, and stones should interrupt the soil line. Give overlapping forms real depth where the viewer can resolve it. A thin leaf may use a card; a whole nearby bough should not vanish edge-on. Reserve textures for finer grain. Simplify by apparent size, preserving gaps, silhouette and shade. Compare the same route in both directions at fixed resolution and record frame cost.
+
 Begin with the job of the object and its dimensions in metres. Identify the load, the path of water and the surfaces people handle. Fit the actual opening, support and walking surface before marking a joint. Preserve what can be recognised at each scale:
 
 | Material | Within reach | As the detail shrinks |

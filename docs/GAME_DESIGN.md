@@ -24,6 +24,15 @@ The person owns position, momentum and senses. First person is the default, with
 | Glide | Double-tap jump over a drop or use the wing control. Spend height, trade a dive for speed and keep momentum on folding. Use ordinary movement: forward extends the glide, back slows the approach, left and right bank. Judge the landing by eye. No powered ascent. |
 | Free flight | Steer the upright traveller. Look independently while coasting. Time continues. Leave at the current feet and heading; safe recovery is separate. |
 
+### Body and camera
+
+Design targets for both views, not a description of completed fixes:
+
+- **First person.** Let actual strides set the alternating transfer of weight, arm swing, sound and marks. Convey starts, braking, slopes and landings mostly through the body; keep distant sights steady. No walking cycle while blocked, airborne or coasting. Reduced motion should preserve contact cues without forcing head sway.
+- **Third person.** Frame the whole traveller at normal walking distance. As the player looks high, let the feet leave first and retain the head and shoulders at the lower edge, with room to see the sky. Preserve the requested view direction. A visible model outside the picture fails this test.
+- **Passing bodies.** A neighbour may briefly cross the view. Keep camera distance, lens angle and framing steady. Treat persistent obstruction separately; test revealing just the obscured region before moving the eye. Preserve physical contact and never blink the traveller out.
+- **Solid boundaries.** Keep the lens out of walls, roofs and ground. Where a full body cannot fit, favour a continuous shoulder view. Restore the chosen distance smoothly once the way is clear, without oscillating at an edge or silently switching views.
+
 ## Conversation
 
 Let neighbours exchange a word without subtitles or signs overhead. A greeting is enough on a passing walk. A second deliberate action opens a private exchange with that person. Keep their work and the district in the answers. No required dialogue, camera cut or control lock.

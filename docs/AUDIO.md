@@ -8,6 +8,14 @@ Three original eight-bar airs use bowed strings, harp and reed. The harbour give
 
 ## Sound in a place
 
+### Listening for a cause
+
+Judge a quiet shore at rest before adding layers. Proximity to water alone does not imply surf. Tie a wash to water actually breaking on the bank, a rustle to nearby movement, and a splash to contact. A distant or hidden source should still have a direction and a reason to be audible. Allow silence between events and between musical phrases.
+
+Trace the reported steady hiss and recurring five taps followed by a pitch drop separately. Isolate score, ambience and individual emitters during a long stationary listen, then walk away and return. Check the source, interval and overlap before changing gain or frequency. Avoid retriggering a phrase simply because the listener crossed a boundary twice.
+
+### Listening routes
+
 | Listener | What should be audible |
 |---|---|
 | Lane to house | A step changes from paving to boards to wool. The near fire comes forward and the reflection shortens. |

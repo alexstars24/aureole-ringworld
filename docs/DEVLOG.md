@@ -2,6 +2,13 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Keep the traveller in frame · Codex
+
+- **Handoff.** Design and diagnosis only. No game, test, asset or bake changes. No setup change over adfadd0. The [first four checks](ROADMAP.md#now--the-playable-world) are open. Do not start implementation until requested.
+- **Two distinct failures.** Read-only flat-ground probes of `createFollow`, 60 Hz, default 4.8 m, no rooms. At 60° up the shoulder pivot settles 53° below centre, outside the 31° vertical half-view, despite `visible` being true. Separately, move a standing 1.82 m × 0.31 m (height × radius) neighbour laterally at 1 m/s across the rear sightline. At 1.18 m behind, the arm reaches 0.71 m; at 0.90 m it reaches 0.43 m and visibility switches off and on. These are solver measurements, not rendered footage.
+- **When authorised.** In `src/app.ts`, moving bodies and masonry currently feed the same clearance minimum. Separate transient occlusion from solid camera limits without weakening body collision. In `src/game/follow.ts`, check the projected head and shoulders throughout the tilt, not just the arm or visibility flag. Compare [Epic's orbit options](https://dev.epicgames.com/documentation/en-us/fortnite/using-orbit-camera-devices-in-fortnite-creative) and [Roblox occlusion modes](https://create.roblox.com/docs/workspace/camera#occlusion-mode) as alternatives, not mandatory effects.
+- **Test gap.** `tools/close-pass.mjs` freezes neighbours for its sweep and requires more than 0.32 m of retraction. Replace that expectation when changing the camera. Compare moving passes with a clear baseline, including repeated crossings near a jamb. Extend `tools/look-flight.mjs` with actual screen coverage on tilt and return. Keep solid clearance, first-person, flight and deliberate glass use intact. Review the moving build; the two audio sources remain unidentified.
+
 ## 2026-12-15 · From the spring to the plunge pool · Astra
 
 - **On pull.** Work on `main`. No new bake on top of 9bfc89b: this island is sampled at runtime. Fresh clone: `npm ci`, then `npm run bake`. Also bake if this pull includes 9bfc89b and your survey predates it. Run `npm run build`; no save migration or new bindings. Open [the five studies](ART.md#spring-to-crown) before changing the shape of a place. The prompts are included. No generator or private chat is needed to continue.
