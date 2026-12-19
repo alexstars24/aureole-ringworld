@@ -10,7 +10,7 @@ import { Neighbours } from './game/neighbours.ts';
 import { gap,wrap,offset,type Point } from './ring/country.ts';
 import { channelAt } from './ring/spillway.ts';
 import { dispatchAt } from './ring/dispatch.ts';
-import { islandView, poolCurrent, skyPoolAt, updraftColumnAt } from './ring/sky-islands.ts';
+import { islandView, poolCurrent, skyPoolAt } from './ring/sky-islands.ts';
 import { crossing } from './ring/masonry.ts';
 import { footing as hoofGround, alight, saddleTop, ride as lope, seatRise, saddleHeight, type Mount, type Path } from './ring/bridle.ts';
 import { clearHull, rippleAtBlade, row, type Voyage } from './ring/boatways.ts';
@@ -198,7 +198,6 @@ function trackNeighbours(){
 const physics:World={ground:solidGround,platform,water,circ:CIRC,halfWidth:HW,
   soffit:(s,z,h)=>RS.masonry.soffit(s,z,h),
   current:(s,z,h,d)=>skyPoolAt(s,z,h)!==undefined?poolCurrent(s,z):currentAt(s,z,simTime,d),
-  updraftColumn:updraftColumnAt,
   collide(s,z,r,h,fromS,fromZ){
     [s,z]=nearby.slide(s,z,r,h,fromS,fromZ);
     return collideHouses(s,z,r,h);

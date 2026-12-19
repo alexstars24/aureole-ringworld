@@ -1,7 +1,7 @@
 # Sky islands terrain design
 
-> **Status: Pilot prototype implemented — crash/collapse architecture reserved (not implemented).**
-> The pilot archipelago (`I-01`, `I-02`, `F-01`–`F-10`), enclosed core vaults and local lift columns are now implemented in [sky-islands.ts](../src/ring/sky-islands.ts) and [sky-islands.ts](../src/render/sky-islands.ts); core destruction and collapse remain intentionally unimplemented. See [Development log](DEVLOG.md) for measured verification and open items.
+> **Status: Pilot prototype implemented — updraft columns removed, Oculus shard ring expanded, grapple/zipline & crash/collapse reserved (not implemented).**
+> The pilot archipelago (`I-01`, `I-02`, `F-01`–`F-20`) and enclosed core vaults are implemented in [sky-islands.ts](../src/ring/sky-islands.ts) and [sky-islands.ts](../src/render/sky-islands.ts); vertical updraft elevators have been removed in favour of a planned grapple-gun / player-placed zipline ascent system, and core destruction/collapse remain intentionally unimplemented. See [Development log](DEVLOG.md) for measured verification and open items.
 
 ---
 
@@ -11,7 +11,7 @@ The field measurements below supersede the proposal figures in sections 1–4. A
 
 - **High Downs Oculus** (`I-01`, 10950, +420, 540 m): the shaft is about 54 m across. The west meadow faces the **Court of the Keys** on the extended east shoulder. Two graded paths pass outside the 40 m lift radius. Each leads up its own stair and through a gate to the hearing floor at 572.25 m. The two outside stairs reach separate roof gardens at 590.25 m. The four staff lodgings open onto the lane behind the dais. The underside gallery and enclosed core remain below. Two outer stairs lead to covered walks beyond the watch towers. Their eastern ends now climb to a shared cross-gallery at 582.25 m. Two domed lodges have their own broad stairs down to the meadow. A 32.7 m arch on each side joins the lodge to the watch tower above the walking route. Paired inclined ribs brace the central drum against the middle towers. The crowned dome reaches about 717 m; the flight-map arrival is at 729 m. The House of the Eight at Crownbridge receives petitions for the crown and displays its replies. It is a public hall, not a second castle.
 - **Needlewater Cascade** (`I-02`, 13580, +140, 515 m): a 76 m pool drains into a rock channel. The lip is 74 m from the centre. The roughly 260 m fall strikes the reservoir below, moving with the wind. Five fragments approach the Oculus from the mountains; another five lead towards the Cascade.
-- **Travel:** There is no global wind field acting on the wing. Only island columns supply lift. Holding dive releases that lift. Launch from the White Nail, ride the column at West Step IV and brake onto the meadow. The free-flight map also offers both islands by name. Routes involving ropes or flying animals below are proposals, not controls.
+- **Travel:** There is no global wind field or vertical updraft elevator acting on the wing; gliding is strictly energy-limited. Ten additional floating rock shards (`F-11`–`F-20`) now orbit **High Downs Oculus** across lower west, north, south, and east tiers to serve as visual framing and anchor stones for a planned player-built grapple/zipline ascent system (not yet implemented). The free-flight map also offers both islands by name. Routes involving ropes, grapple/ziplines, or flying animals below are proposals, not controls.
 - **Scope:** the cores remain intact. The castle uses the fixed island pose at build time. A moving or falling island would also have to move its architecture, benches, collision and map targets.
 
 ## 1. Premises and physical benchmarks

@@ -1,7 +1,7 @@
 // Pilot sky island archipelago: three terrain archetypes (Oculus, Cascade, Fragment),
-// enclosed ancient anti-gravity core chambers reachable via narrow passages, updraft
-// columns, and reserved crash-state hooks. Every island defines geometry in island-local
-// coordinates around anchorPose so a future collapse moves mesh, collision, water and flora intact.
+// enclosed ancient anti-gravity core chambers reachable via narrow passages, and reserved
+// crash-state hooks. Every island defines geometry in island-local coordinates around
+// anchorPose so a future collapse moves mesh, collision, water and flora intact.
 import { Stratum, type Section } from './strata.ts';
 import { fbm, ss } from './noise.ts';
 import { offset } from './country.ts';
@@ -54,16 +54,6 @@ export interface IslandCascade {
   drop: number;
 }
 
-export interface IslandUpdraft {
-  localS: number;
-  localZ: number;
-  radius: number;
-  minLocalH: number;
-  maxLocalH: number;
-  /** Peak upward air speed (m/s) along the column centre */
-  lift: number;
-}
-
 export interface ImpactTarget {
   s: number;
   z: number;
@@ -87,7 +77,6 @@ export interface SkyIslandSpec {
   impactTarget?: ImpactTarget;
   pool?: IslandPool;
   cascade?: IslandCascade;
-  updraft?: IslandUpdraft;
 }
 
 export interface BuiltSkyIsland {
@@ -117,7 +106,6 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
     // Hidden deep inside the thick NE mountain body; reachable from the oculus hanging gallery via an 18 m cliff passage
     core: { localPos: [56, -15.5, 22], radius: 4.8, chamberRadius: 13.5, portalDir: [-0.93, -0.37], intact: true, tint: 'warm' },
     impactTarget: { s: 10950, z: 420, surfaceKind: 'valley', restingH: 155 },
-    updraft: { localS: 0, localZ: 0, radius: 40, minLocalH: -155, maxLocalH: 60, lift: 22 },
   },
   {
     id: 'I-02',
@@ -132,13 +120,11 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
     impactTarget: { s: 13580, z: 140, surfaceKind: 'water', restingH: 255 },
     pool: { localS: -4, localZ: 0, radius: 38, localSurfaceH: 0.65, bedDepth: 3.3 },
     cascade: { run: 74, localH: 0.45, dirS: -0.78, dirZ: -Math.sqrt(1-.78**2), width: 17.5, drop: 260.8 },
-    updraft: { localS: -74, localZ: -56, radius: 44, minLocalH: -255, maxLocalH: 52, lift: 22 },
   },
   // West Approach Chain: bridges The Blue Stair (457 m) into I-01 (540 m)
   {
     id: 'F-01', name: 'West Step I', archetype: 'fragment', fragmentKind: 'pad', parentId: 'I-01',
     anchorPose: { s: 10995, z: -420, h: 432, yaw: 0.3 }, status: 'floating', dropOffset: 0, radius: 29,
-    updraft: { localS: 0, localZ: 0, radius: 34, minLocalH: -70, maxLocalH: 68, lift: 21 },
   },
   {
     id: 'F-02', name: 'West Step II', archetype: 'fragment', fragmentKind: 'rib', parentId: 'I-01',
@@ -151,7 +137,6 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
   {
     id: 'F-04', name: 'West Step IV', archetype: 'fragment', fragmentKind: 'pad', parentId: 'I-01',
     anchorPose: { s: 10845, z: 135, h: 506, yaw: -0.2 }, status: 'floating', dropOffset: 0, radius: 32,
-    updraft: { localS: 0, localZ: 0, radius: 36, minLocalH: -65, maxLocalH: 68, lift: 21 },
   },
   {
     id: 'F-05', name: 'West Sentinel', archetype: 'fragment', fragmentKind: 'rib', parentId: 'I-01',
@@ -161,7 +146,6 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
   {
     id: 'F-06', name: 'Relay Shard I', archetype: 'fragment', fragmentKind: 'pad', parentId: 'I-01',
     anchorPose: { s: 11460, z: 455, h: 542, yaw: 0.15 }, status: 'floating', dropOffset: 0, radius: 35,
-    updraft: { localS: 0, localZ: 0, radius: 38, minLocalH: -90, maxLocalH: 72, lift: 22 },
   },
   {
     id: 'F-07', name: 'Relay Shard II', archetype: 'fragment', fragmentKind: 'rib', parentId: 'I-01',
@@ -170,7 +154,6 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
   {
     id: 'F-08', name: 'Relay Shard III', archetype: 'fragment', fragmentKind: 'pad', parentId: 'I-02',
     anchorPose: { s: 12430, z: 355, h: 545, yaw: 0.45 }, status: 'floating', dropOffset: 0, radius: 36,
-    updraft: { localS: 0, localZ: 0, radius: 38, minLocalH: -100, maxLocalH: 74, lift: 22 },
   },
   {
     id: 'F-09', name: 'Relay Shard IV', archetype: 'fragment', fragmentKind: 'wedge', parentId: 'I-02',
@@ -179,7 +162,47 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
   {
     id: 'F-10', name: 'Relay Shard V', archetype: 'fragment', fragmentKind: 'rib', parentId: 'I-02',
     anchorPose: { s: 13265, z: 210, h: 520, yaw: 0.25 }, status: 'floating', dropOffset: 0, radius: 24,
-    updraft: { localS: 0, localZ: 0, radius: 34, minLocalH: -85, maxLocalH: 66, lift: 21 },
+  },
+  // High Downs Oculus Surrounding Rock Shards: stepped anchor stones orbiting I-01 for future grapple/zipline routes
+  {
+    id: 'F-11', name: 'Oculus Skirt I', archetype: 'fragment', fragmentKind: 'wedge', parentId: 'I-01',
+    anchorPose: { s: 10720, z: 365, h: 355, yaw: 0.45, pitch: 0.08 }, status: 'floating', dropOffset: 0, radius: 22,
+  },
+  {
+    id: 'F-12', name: 'Oculus Skirt II', archetype: 'fragment', fragmentKind: 'pad', parentId: 'I-01',
+    anchorPose: { s: 10760, z: 455, h: 425, yaw: -0.35 }, status: 'floating', dropOffset: 0, radius: 25,
+  },
+  {
+    id: 'F-13', name: 'Oculus Skirt III', archetype: 'fragment', fragmentKind: 'wedge', parentId: 'I-01',
+    anchorPose: { s: 10780, z: 390, h: 488, yaw: 0.85, roll: -0.07 }, status: 'floating', dropOffset: 0, radius: 19,
+  },
+  {
+    id: 'F-14', name: 'North Drift I', archetype: 'fragment', fragmentKind: 'wedge', parentId: 'I-01',
+    anchorPose: { s: 10815, z: 590, h: 515, yaw: -0.65 }, status: 'floating', dropOffset: 0, radius: 24,
+  },
+  {
+    id: 'F-15', name: 'North Drift II', archetype: 'fragment', fragmentKind: 'rib', parentId: 'I-01',
+    anchorPose: { s: 10945, z: 635, h: 552, yaw: 0.25, pitch: -0.06 }, status: 'floating', dropOffset: 0, radius: 20,
+  },
+  {
+    id: 'F-16', name: 'North Drift III', archetype: 'fragment', fragmentKind: 'pad', parentId: 'I-01',
+    anchorPose: { s: 11095, z: 650, h: 530, yaw: 1.1 }, status: 'floating', dropOffset: 0, radius: 27,
+  },
+  {
+    id: 'F-17', name: 'South Crag I', archetype: 'fragment', fragmentKind: 'wedge', parentId: 'I-01',
+    anchorPose: { s: 10945, z: 225, h: 472, yaw: 0.7, roll: 0.08 }, status: 'floating', dropOffset: 0, radius: 21,
+  },
+  {
+    id: 'F-18', name: 'South Crag II', archetype: 'fragment', fragmentKind: 'pad', parentId: 'I-01',
+    anchorPose: { s: 11085, z: 200, h: 510, yaw: -0.5 }, status: 'floating', dropOffset: 0, radius: 23,
+  },
+  {
+    id: 'F-19', name: 'East Key Shard', archetype: 'fragment', fragmentKind: 'wedge', parentId: 'I-01',
+    anchorPose: { s: 11245, z: 350, h: 525, yaw: 0.35, pitch: 0.06 }, status: 'floating', dropOffset: 0, radius: 22,
+  },
+  {
+    id: 'F-20', name: 'East Bridge Crag', archetype: 'fragment', fragmentKind: 'rib', parentId: 'I-01',
+    anchorPose: { s: 11295, z: 510, h: 558, yaw: -0.75 }, status: 'floating', dropOffset: 0, radius: 20,
   },
 ];
 
@@ -515,39 +538,6 @@ export function skyPoolAt(s: number, z: number, h: number): number | undefined {
     if(Math.abs(dz*f.dirS-ds*f.dirZ)<=cut.halfWidth)return baseH+cut.h;
   }
   return undefined;
-}
-
-export interface UpdraftColumnHit {
-  centerS: number;
-  centerZ: number;
-  radius: number;
-  dist: number;
-  bottomH: number;
-  topH: number;
-  speed: number;
-}
-
-/** Query whether (s, z, h) lies inside a vertical updraft elevator column (and its exact top ceiling). */
-export function updraftColumnAt(s: number, z: number, h: number): UpdraftColumnHit | null {
-  let best: UpdraftColumnHit | null = null;
-  for (const spec of PILOT_ISLANDS) {
-    const u = spec.updraft;
-    if (!u || spec.status === 'fallen') continue;
-    const baseH = spec.anchorPose.h + spec.dropOffset;
-    const bottomH = baseH + u.minLocalH;
-    const topH = baseH + u.maxLocalH;
-    if (h < bottomH || h > topH + 1) continue;
-    const centerS = spec.anchorPose.s + u.localS;
-    const centerZ = spec.anchorPose.z + u.localZ;
-    const ds = offset(s - centerS);
-    const dz = z - centerZ;
-    const dist = Math.hypot(ds, dz);
-    if (dist >= u.radius) continue;
-    if (!best || topH > best.topH) {
-      best = { centerS, centerZ, radius: u.radius, dist, bottomH, topH, speed: Math.max(18, u.lift) };
-    }
-  }
-  return best;
 }
 
 // Flight-map jumps must not leave a traveller below the selected island.

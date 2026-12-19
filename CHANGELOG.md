@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-19 · maaaxishere111 · Remove vertical updraft elevator columns from the sky islands and player flight physics, and ring High Downs Oculus with ten additional floating rock shards (`F-11`–`F-20`) to prepare for future player-built grapple/zipline traversal.
+
 - 2026-12-15 · Astra · Reflect live banks and falling water, temper glare, carve connected kettles and plant the shallows. Clear crosswinds from the wing, rebuild terrace bays and tie the high court together with open vaults. Run `npm run bake`.
 
 - 2026-12-15 · Astra · Couple small waves, drift and wind to movement and lighting. Extend the palace with a walkable east circuit. Parallelise startup, restart in place from the title, stabilise distant light and record the collaborators’ worldbuilding plan.

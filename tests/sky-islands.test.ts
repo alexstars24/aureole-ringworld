@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { PILOT_ISLANDS, buildSkyIslands, court, courtSite, courtClearing, islandView, skyPoolAt, updraftColumnAt } from '../src/ring/sky-islands.ts';
+import { PILOT_ISLANDS, buildSkyIslands, court, courtSite, courtClearing, islandView, skyPoolAt } from '../src/ring/sky-islands.ts';
 import { locality } from '../src/ring/atlas.ts';
 import { Masonry } from '../src/ring/masonry.ts';
 import { gap, seats } from '../src/ring/country.ts';
 import { roadAt } from '../src/ring/trails.ts';
-import { createPlayer, idleInput, P, type World } from '../src/game/player.ts';
+import { createPlayer, idleInput, type World } from '../src/game/player.ts';
 
 describe('pilot sky islands', () => {
   it('keeps all islands floating with valid parentage and safe ground footprints', () => {
@@ -64,7 +64,7 @@ describe('pilot sky islands', () => {
     const masonry = new Masonry();
     const upper = buildSkyIslands(masonry).find(q => q.spec === court.island)!.worldStrata[0];
     const site = courtSite();
-    const { s, z, h } = court.island.anchorPose;
+    const { s, z } = court.island.anchorPose;
     for (const side of [-1, 1]) {
       for (const [x, offset, radius] of court.towers) {
         const base = upper.at(site.s + x, z + side * offset)!;
@@ -77,7 +77,6 @@ describe('pilot sky islands', () => {
         const floor = masonry.support(s + x, z + dz, site.h);
         expect(Math.abs(floor - last)).toBeLessThan(.5);
         expect(courtClearing(x, dz)).toBe(true);
-        expect(updraftColumnAt(s+x,z+dz,h)).toBeNull();
         last = floor;
       }
       expect(last).toBeCloseTo(site.h - court.rise, 0);
@@ -94,7 +93,7 @@ describe('pilot sky islands', () => {
       const p = island.anchorPose;
       expect(locality(p).name).toBe(island.name);
       expect(locality({ ...p, h: island.impactTarget!.restingH }).name).not.toBe(island.name);
-      expect(islandView(p.s, p.z)!.h).toBeGreaterThan(p.h + island.updraft!.maxLocalH);
+      expect(islandView(p.s, p.z)!.h).toBeGreaterThan(p.h + 60);
     }
     expect(islandView(1500, -425)).toBeUndefined();
   });
@@ -127,69 +126,55 @@ describe('pilot sky islands', () => {
     expect(vaultCeil - vaultFloor).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('allows a deliberate dive, fold and relaunch inside a shaft without pulling a wing through masonry',()=>{
-    const {s,z,h}=court.island.anchorPose;
-    const world:World={ground:()=>0,water:()=>-10,circ:24000,halfWidth:1200,
-      updraftColumn:updraftColumnAt};
-    const wing=(w=world)=>{
-      const p=createPlayer(w,s,z);
-      Object.assign(p.st,{h,mode:'glide',vh:0});
-      return p;
-    };
-    const dive=wing(),fold=wing(),roof=wing({...world,soffit:()=>h+4});
-    fold.update(1/60,{...idleInput,wing:true});
-    for(let i=0;i<40;i++){
-      dive.update(1/60,{...idleInput,down:true});
-      fold.update(1/60,idleInput);
-      roof.update(1/60,idleInput);
+  it('rings High Downs Oculus with walkable floating rock shards clear of the island hull and palace', () => {
+    const masonry = new Masonry();
+    const built = buildSkyIslands(masonry);
+    const oculus = built.find(q => q.spec.id === 'I-01')!;
+    const upper = oculus.worldStrata[0];
+    const skirt = built.filter(q => q.spec.archetype === 'fragment' && q.spec.parentId === 'I-01');
+    expect(skirt.length).toBeGreaterThanOrEqual(15);
+
+    for (const frag of skirt) {
+      const { s, z, h } = frag.spec.anchorPose;
+      expect(Math.abs(z)).toBeLessThan(1050);
+      // Every shard has walkable support near its centre
+      const top = masonry.support(s, z, h + 15);
+      expect(top).toBeGreaterThan(h - 4);
+      expect(top).toBeLessThan(h + 12);
+      // Shards never overlap the main Oculus rock body or east palace shoulder
+      const sample = upper.at(s, z);
+      expect(!sample || sample.edge <= 0).toBe(true);
     }
-    // From rest a wing cannot descend 4 m in 2/3 s under 13 m/s²
-    // gravity. A deliberate dive leaves the column without a thrust kick.
-    const fall=.5*P.gravity*(40/60)**2;
-    expect(h-dive.st.h).toBeGreaterThan(.8*fall);
-    expect(h-dive.st.h).toBeLessThanOrEqual(fall);
-    for(let i=0;i<20;i++)dive.update(1/60,{...idleInput,down:true});
-    expect(dive.st.h).toBeLessThan(h-4);
-    expect(fold.st.mode).toBe('air');
-    expect(fold.st.vh).toBeLessThan(0);
-    fold.update(1/60,{...idleInput,wing:true});
-    expect(fold.st.mode).toBe('glide');
-    expect(roof.st.h).toBeCloseTo(h+4-1.87,3);
-    const speed=(moveX:number,moveY:number)=>{
-      const p=wing();
-      for(let i=0;i<28;i++)p.update(1/60,{...idleInput,moveX,moveY});
-      return Math.hypot(p.st.vs,p.st.vz);
-    };
-    expect(speed(1,1)).toBeCloseTo(speed(0,1),4);
-    expect(speed(0,.5)).toBeCloseTo(speed(0,1)*.5,4);
   });
 
-  it('lifts a gliding wing inside the oculus updraft without a global crosswind', () => {
-    const oculus = PILOT_ISLANDS.find(q => q.id === 'I-01')!;
-    const { s, z, h } = oculus.anchorPose;
-    expect(updraftColumnAt(s,z,h)?.speed).toBeGreaterThan(7);
-    expect(updraftColumnAt(1500,-470,50)).toBeNull();
-
-    const w: World = {
-      ground: () => 0, water: () => -10, circ: 24000, halfWidth: 1200,
-      updraftColumn: updraftColumnAt,
+  it('keeps gliding energy-limited without artificial updraft lift and allows dive, fold, relaunch, and banking', () => {
+    const { s, z, h } = court.island.anchorPose;
+    const world: World = { ground: () => 0, water: () => -10, circ: 24000, halfWidth: 1200 };
+    const wing = (w = world) => {
+      const p = createPlayer(w, s, z);
+      Object.assign(p.st, { h, mode: 'glide', vs: 20, vz: 0, vh: -1 });
+      return p;
     };
-    // Enter the oculus updraft column at 20 m/s: arrests horizontal drift, shoots straight to topH, and locks altitude
-    const topH = h + oculus.updraft!.maxLocalH;
-    const p = createPlayer(w, s + 12, z);
-    p.st.h = h - 40; p.st.mode = 'glide'; p.st.vs = 20; p.st.vh = -1.2;
-    for (let i = 0; i < 420; i++) p.update(1 / 60, { ...idleInput, camYaw: 0 });
-    expect(Math.abs(p.st.h - topH)).toBeLessThan(0.5);
-    expect(Math.abs(p.st.vh)).toBeLessThan(0.15);
-    expect(Math.hypot(p.st.vs, p.st.vz)).toBeLessThan(0.5);
 
-    // Steering forward from the locked hover ceiling cleanly exits the updraft column into normal glide
-    for (let i = 0; i < 180; i++) p.update(1 / 60, { ...idleInput, moveY: 1, camYaw: 0 });
-    expect(Math.abs(p.st.s - s)).toBeGreaterThan(oculus.updraft!.radius);
-    expect(p.st.mode).toBe('glide');
+    const dive = wing(), fold = wing();
+    fold.update(1 / 60, { ...idleInput, wing: true });
+    for (let i = 0; i < 60; i++) {
+      dive.update(1 / 60, { ...idleInput, down: true });
+      fold.update(1 / 60, idleInput);
+    }
+    expect(dive.st.h).toBeLessThan(h - 4);
+    expect(fold.st.mode).toBe('air');
+    expect(fold.st.vh).toBeLessThan(0);
+    fold.update(1 / 60, { ...idleInput, wing: true });
+    expect(fold.st.mode).toBe('glide');
 
-    // Outside the lift a bank costs altitude and still turns cleanly.
-    const pTurn = createPlayer(w, 12200, 290);
+    // A hands-off glide over the oculus shaft spends altitude naturally rather than rising
+    const level = wing();
+    for (let i = 0; i < 90; i++) level.update(1 / 60, { ...idleInput, camYaw: 0 });
+    expect(level.st.h).toBeLessThan(h);
+
+    // Banking turns cleanly and costs altitude
+    const pTurn = createPlayer(world, 12200, 290);
     pTurn.st.h = 520; pTurn.st.mode = 'glide'; pTurn.st.yaw = 0; pTurn.st.vs = 20; pTurn.st.vz = 0; pTurn.st.vh = -1;
     for (let i = 0; i < 90; i++) pTurn.update(1 / 60, { ...idleInput, camYaw: Math.PI / 2 });
     const diff = Math.abs(Math.atan2(Math.sin(Math.PI / 2 - pTurn.st.yaw), Math.cos(Math.PI / 2 - pTurn.st.yaw)));

@@ -2,6 +2,12 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-19 · Remove island updraft elevators and ring High Downs Oculus with rock shards · maaaxishere111
+
+- **Direction.** Vertical updraft elevator columns felt too sci-fi for the grounded traversal tone. Removed all `updraftColumn` physics and data hooks (`IslandUpdraft`, `updraftColumnAt`) from `src/ring/sky-islands.ts`, `src/game/player.ts`, and `src/app.ts`, leaving ordinary energy-limited gliding intact (environmental wind in `src/ring/wind.ts` for water, cloth, foliage, and waterfall drift is unchanged).
+- **Oculus shard ring.** Added ten stepped floating rock fragments (`F-11`–`F-20`, `parentId: 'I-01'`) around **High Downs Oculus** on its lower west ascent skirt (`h = 355–488 m`), north flank (`h = 515–552 m`), south flank (`h = 472–510 m`), and east approach toward `F-06` (`h = 525–558 m`). All shards stay clear of the main Oculus rock hull and the **Court of the Keys** east shoulder, preparing natural multi-tier anchor stones for a planned grapple-gun / player-placed zipline ascent mechanic (not yet implemented).
+- **Verification.** Updated `tests/sky-islands.test.ts` to verify shard walkability, zero hull/palace overlap, and pure energy-limited gliding; ran full test suite (`npx vitest run --maxWorkers=4`) and production build (`npm run build`). Browser playtest and visual capture not re-run in this pass; no terrain rebake needed.
+
 ## 2026-12-15 · Reflected shores, kettle beds and court vaults · Astra
 
 - **Pull and rebuild.** Run `npm run bake` before testing or building. Refreshed the field atlas with `node tools/atlas-map.mjs`. Kept both browser keys and the story and world drafts unchanged. The collaborators' joint writing project follows work on the playable world.
