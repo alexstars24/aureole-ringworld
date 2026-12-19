@@ -240,3 +240,27 @@ it('keeps seven shallow races between their piers and out of the dry gallery und
     expect(channelAt(brink+.01,z,200)).toBeUndefined();
   }
 });
+
+it('keeps only manual shutters until the next local light change',async()=>{
+  const {rememberBoards,restoreBoards,moveBoards}=await import('../src/ring/masonry.ts');
+  const w={s:13,z:-45,h:22,threshold:.3,open:true,slide:1};
+  const next={...w,h:26};
+  moveBoards(w,false,1);w.open=false;
+  const saved=rememberBoards([w,next]);
+  const fresh={...w,open:true,slide:1};
+  restoreBoards([next,fresh],saved);
+  moveBoards(fresh,false,1);moveBoards(next,false,1);
+  expect(fresh.slide).toBe(0);expect(next.slide).toBe(1);
+  moveBoards(fresh,true,1);
+  expect(rememberBoards([fresh])).toEqual([]);
+  moveBoards(fresh,false,1);expect(fresh.slide).toBe(1);
+});
+
+it('leaves dry shingle between the deep lake and each back channel',()=>{
+  for(const [s,z] of [[13640,288],[13942,208]]){
+    expect(d(s,z-48)).toBeGreaterThan(2);
+    expect(h(s,z)).toBeGreaterThan(255.1);
+    expect(d(s,z+32)).toBeGreaterThan(1.5);
+    expect(h(s,z+96)).toBeGreaterThan(255.1);
+  }
+});

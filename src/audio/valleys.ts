@@ -1,8 +1,9 @@
-// Original score: three eight-bar airs, arranged by place and light. Resonators and
+// Original score: four eight-bar airs, arranged by place and light. Resonators and
 // envelopes are generated locally. Schedule a bar ahead against the audio clock.
 import { bell as registry, dispatchNumber } from '../ring/dispatch.ts';
 import { vents, discharge } from '../ring/formations.ts';
 import { cascadeAt } from '../ring/sky-islands.ts';
+import { waveAt } from '../ring/water.ts';
 import { airAt } from '../ring/wind.ts';
 import { valley, gap, offset } from '../ring/country.ts';
 import { workday,market } from '../ring/workday.ts';
@@ -24,6 +25,13 @@ const stillWater=[
   [50,57,65,76,74,0], [46,53,62,72,69,65], [48,55,64,67,69,72], [43,50,62,70,0,0],
   [46,53,62,77,76,74], [41,48,60,72,69,0], [45,52,62,64,67,64], [50,57,65,62,0,0],
 ];
+// A long crossing: the reed enters after the turn, leaving two
+// complete bars for the rigging and the sound of the valley below.
+const crossing=[
+ [50,57,0,0],[48,55,69,74],[46,53,77,76],[43,50,74,0],
+ [41,48,0,0],[43,50,69,72],[45,52,71,69],[50,57,62,0],
+];
+type Air=boolean|'water'|'crossing';
 const roots=[53,50,43,46,53,43,45,50];
 const bass=[50,53,43,46,50,48,45,50],f=(m:number)=>440*2**((m-69)/12);
 type Listener=Pick<Body,'s'|'z'|'h'|'mode'|'speed'|'vh'|'submerged'|'groundS'|'groundZ'> & {trim?:number};
@@ -53,6 +61,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  const runnel=noiseLayer(1160,1.08),spindrift=noiseLayer(4870,.73);
  const leaves=noiseLayer(3320,1.06),branches=noiseLayer(764,1.77),fire=noiseLayer(546,1.3),surf=noiseLayer(636,.63),thunder=noiseLayer(216,1.22);
  let lastRuling:number|undefined;
+ let nextLap=0,aloft=0,lastCrossing=-Infinity;
  let nextDrop=0,nextSpark=0,nextRustle=0,nextBell=5;
  const rush=noiseLayer(1060,.82),river=noiseLayer(2580,.57),cloth=noiseLayer(684,2.02);
  function tick(hz:number,loud:number,duration:number,q=1,delay=0,direction=0){
@@ -122,8 +131,8 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
      hit(780,.29,.43,.46,.74);hit(374,.23,.37,.72,.91);hit(244,.19,.21,1.2,2.89);
    }
  }
- let answering:boolean|'water'=false,phrase=0;
- function play(area:number,answer:boolean|'water'=false){begin=area;answering=answer;bar=0;beat=c.currentTime+.18;}
+ let answering:Air=false,phrase=0;
+ function play(area:number,answer:Air=false){begin=area;answering=answer;bar=0;beat=c.currentTime+.18;}
  let footing:ReturnType<typeof acoustics>['surface']='grass';
  function hoof(side:number,row:number,speed:number){
    const force=(.54+.46*Math.min(1,speed/8))*(.82+row*.25);
@@ -170,7 +179,17 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    if(tag==='dawn'){note(74,c.currentTime,1.9,.034,'bell',.38);note(72,c.currentTime+.51,1.5,.034,'bell',-.34);}
    if(tag==='paper'){tick(2860,.094,.24,.66);tick(1680,.127,.27,.66,.081);}
  }
- function barAt(at:number,index:number,area:number,answer:boolean|'water'=false){
+ function barAt(at:number,index:number,area:number,answer:Air=false){
+    if(answer==='crossing'){
+      const [base,fifth,call,fall]=crossing[index],beat=.47;
+      note(base,at,beat*6.35,.042,'bow',-.28);
+      note(fifth,at+beat*.34,beat*5.8,.026,'bow',.24);
+      note(base+24,at+beat*.5,beat*3.1,.038,'harp',-.47);
+      if(call)note(call,at+beat,beat*(fall?2.7:4.39),.046,'reed',.16);
+      if(fall)note(fall,at+beat*3.9,beat*2.63,.045,'reed',.12);
+      if(index===3||index===6)note(fifth+12,at+beat*4.82,beat*2.19,.032,'harp',.52);
+      return at+beat*6;
+    }
     if(answer==='water'){
       const [bass,fifth,middle,call,reply,tail]=stillWater[index],beat=area===5?.424:area===7?.477:.456;
       const low=area===2||area===3||area===4;
@@ -252,7 +271,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    footing=surface;
    const town=seats[area],shop=distance(town.s+market.counter,town.z+market.z,town.h+1),workPan=orient(town.s+market.counter,town.z+market.z,yaw,st);
    const chamber=Math.min(1,Math.max(0,(env.headroom-2.5)/7.5));
-   const outside=inRoom?.19:cave?.104+.2*chamber:gallery?.65:1;
+   const outside=inRoom?.19+.64*env.aperture:cave?.104+.2*chamber:gallery?.65:1;
    const str=outside/(1+(shop/12)**2);
    const {strike,paddle}=workday(clock);
    const stoneHall=vault||gallery||cave,under=st.submerged>.32;
@@ -353,10 +372,32 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    const source=steam>violence?plume:fallsPan;
    rush((flying?.04*flightAir+Math.max(0,-st.vh)*.005:0)+(.18*violence+.31*steam)*outside,source,now);
    thunder((.17*violence+.21*steam)*outside*(.9+.1*sin(clock*1.61)),source*.47,now);
+   // Sample two swash points on the actual bank. A rising crest
+   // presses into gravel; the quieter return drains through it.
+   if(probe&&!inRoom&&!cave&&!under&&now>nextLap&&Math.abs(env.bank)<9){
+     nextLap=now+.18;
+     const edge=(s:number,z:number)=>probe(s,z,st.h).bank??0;
+     const a=edge(st.s+2,st.z)-edge(st.s-2,st.z),b=edge(st.s,st.z+2)-edge(st.s,st.z-2);
+     const len=Math.hypot(a,b),d=env.bank;
+     if(len>.5){
+       const x=st.s-a*d/len,z=st.z-b*d/len;
+       for(const sign of [-1,1]){
+         const u=x+sign*b*3/len,v=z-sign*a*3/len;
+         const bed=probe(u,v,st.h);
+         if(Math.abs(bed.ground-st.h)>4||Math.abs(bed.bank??99)>3)continue;
+         const crest=waveAt(u,v,clock).h;
+         if(crest<.006||waveAt(u,v,clock-.19).h>=crest)continue;
+         const level=(.024+crest*2.4)/(1+.055*d*d),pan=orient(u,v,yaw,st);
+         tick(524,level,.49,.58,0,pan);tick(1880,level*.66,.71,.63,.086,pan);
+         tick(934,level*.41,.69,.59,.42,pan);
+         nextLap=now+.78;break;
+       }
+     }
+   }
    const rising=(.12+.092*Math.cos(clock*2.41))/(1+(spring/12)**2);
    river((.061/(1+d/21)+.104*violence+rising)*outside,spring<38?orient(14480,-76,yaw,st):falls<90?fallsPan:pan,now);
    cloth(st.mode==='glide'?(.029+.045*air)*(.45+.55*flightAir)*(1-.59*(st.trim??0)):0,0,now);
-   tone.frequency.setTargetAtTime(under?540:inRoom?7960:cave?5790+chamber*5360:15900,now,.09);
+   tone.frequency.setTargetAtTime(under?540:inRoom?6270+8430*env.aperture:cave?5790+chamber*5360:15900,now,.09);
    immersion.gain.setTargetAtTime(sink,now,.1);
    if((st.mode==='ground'||swim||st.mode==='climb')&&st.speed>.65&&now>lastStep){
      const step=swim?.48:Math.min(.67,(1.23+Math.min(5,st.speed)*.335)/(2*st.speed));lastStep=now+step;side*=-1;
@@ -384,7 +425,10 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
        for(let i=0;i<3;i++)tick(1200+Math.random()*2000,level*gain*(i===0?.7:.38),.088,1.6,.044+i*.019,shoe);
      }
    }
-   if(begin<0&&now>nextPhrase){
+   aloft=st.mode==='glide'?aloft+elapsed:0;
+   if(begin<0&&aloft>4.5&&now-lastCrossing>132&&now>beat+4){
+     play(area,'crossing');lastCrossing=now;
+   }else if(begin<0&&now>nextPhrase){
      const order=phrase++%3;
      const waterside=day<.35||area===5||area===7||d<19&&area!==0;
      play(area,order===(waterside?0:2)?'water':(order===(waterside?2:1))!==(area===2||area===3||area===6));

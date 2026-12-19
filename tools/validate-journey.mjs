@@ -31,7 +31,7 @@ try{
  await p.click('#begin');await press('Enter');await read('roll');
  await p.keyboard.down('w');await wait(()=>__dbg.player().st.z<-492);await p.keyboard.up('w');await read('wing');
  await press('v');await frames(42);console.log('wing open',await pos());await photo('wing');
- await stage(1497,-562,-1.57);await p.evaluate(()=>{__dbg.orbit.pitch=1.5;});await frames(3);await press('q');await frames(3);
+ await stage(1497,-562,-1.57);await p.evaluate(()=>{__dbg.orbit.pitch=1.5;});await frames(3);await p.keyboard.down('q');await frames(12);await press('e');await p.keyboard.up('q');await frames(3);
  console.log('far sight',await p.evaluate(()=>__dbg.book.pin));await photo('far-shore');
  const towns=await p.evaluate(()=>__dbg.world.towns);
  for(const [i,t] of towns.entries()){

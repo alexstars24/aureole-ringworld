@@ -42,7 +42,7 @@ export function acoustics(st:Pick<Body,'s'|'z'|'h'|'mode'|'groundS'|'groundZ'>,a
   const soft=(land?.bank??Infinity)<2.6?'mud':(land?.bank??Infinity)<6?'sand':grit||cinder(s,z)>.4||quarry(s,z)>.45||saltPan(s,z)>.5?'grit':
     arid>.56?'sand':canopy>.17?'needles':'grass';
   const surface=st.mode==='swim'?'water':rug?'wool':room||boards?'wood':blueIce(s,z)>.64?'ice':rock?'stone':ground>420?'snow':soft;
-  return {domestic,hearth,room,vault,cave,gallery,surface,headroom,torrent,channel,drift,canopy:canopy*(1-ss(8,63,height)),height} as const;
+  return {domestic,hearth,room,bank:land?.bank??Infinity,aperture:interior?.aperture??0,vault,cave,gallery,surface,headroom,torrent,channel,drift,canopy:canopy*(1-ss(8,63,height)),height} as const;
 }
 
 // Small modal sounds: wood flexing, metal cooling and the two cast bells.

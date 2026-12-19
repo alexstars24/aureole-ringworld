@@ -16,11 +16,11 @@ try{
     const scenes=[['port',0,1500,-432,4.1,'ground'],['fire',0,home.s-1.5,home.z,27.18,'ground'],
       ['forest',2,7740,-307,140,'ground'],['gallery',5,16361,-30,150,'ground'],
       ['lake',4,13503,-333,254.8,'swim'],['under',4,13503,-333,252,'swim'],['dry-chamber',1,2874,-805.6,13.5,'ground'],['river',1,2944,-776.6,8.75,'swim'],
-      ['sand',4,14330,1062,299,'ground'],['porch',0,1500,-580,27,'ground'],['closed',0,1500,-580,27,'ground'],['music',5,16361,-30,150,'ground'],['muted',0,1500,-432,4.1,'ground']];
+      ['sand',4,14330,1062,299,'ground'],['porch',0,1500,-580,27,'ground'],['closed',0,1500,-580,27,'ground'],['crossing',3,10600,0,530,'glide'],['music',5,16361,-30,150,'ground'],['muted',0,1500,-432,4.1,'ground']];
     const tracks=[];
     for(const [name,area,s,z,h,mode] of scenes){
       let seed=6241;Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
-      const music=name==='music', duration=music?24:sceneTime;
+      const music=name==='music'||name==='crossing', duration=music?24:sceneTime;
       const c=new OfflineAudioContext(2,rate*duration,rate);
       const game=AudioTest.soundscape(c,()=>({ground:h,canopy:name==='forest'?.86:0,paved:false,soffit:name==='dry-chamber'?16.74:name==='river'?18:Infinity}));
       const pose={s,z,h,mode,speed:0,groundS:0,groundZ:0,submerged:name==='under'?2:0,vh:0};
@@ -29,7 +29,7 @@ try{
         // same note scheduling as the game, without the waterfall bed.
         game.mix(false,.82,.65);
         let time=.18;
-        for(let bar=0;bar<8;bar++)time=game.barAt(time,bar,area,'water');
+        for(let bar=0;bar<8;bar++)time=game.barAt(time,bar,area,name==='crossing'?'crossing':'water');
       }else{
         const adjust=t=>{
           if(name==='porch'||name==='closed'||name==='muted'){
@@ -78,6 +78,7 @@ try{
   }
   const named=Object.fromEntries(raw.map(s=>[s.name,s]));
   wav(raw.slice(0,6),'Field-sound'); wav([named.music],'Across-the-water');
+  wav([named.crossing],'Long-crossing');
   wav([named.porch],'At-the-door');
   assert(named.porch.dB>named.closed.dB+12&&named.porch.diff>.25);
   wav([named['dry-chamber'],named.river,named.sand],'Limestone-and-sand');

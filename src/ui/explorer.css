@@ -64,14 +64,16 @@ button.selected::before { content: ''; position: absolute; top: 50%; left: -1.03
 }
 #bearing { top: 4.5vh }
 #bearing i { display: block; margin: 0 auto 4px; width: 13px; height: 16px; background: var(--linen); clip-path: polygon(50% 0,100% 96%,50% 70%,0 96%) }
-#bearing:has(span:empty) i { height: 13px; clip-path: none; background: none; border: 2px solid; border-radius: 50% }
+#bearing i[hidden] { display: none }
 #prompt, #subtitle { background: var(--ink); padding: .36em .84em; border-inline: 1px solid var(--line) }
 #prompt:empty, #subtitle:empty, #toast:empty, #bearing:empty { display: none }
 kbd, .bindings span { font: inherit; font-variant-numeric: tabular-nums; color: var(--brass) }
 kbd { padding-right: .63em; border-right: 1px solid var(--line); margin-right: .63em }
 #toast { top: 23vh; font: italic 1.2em var(--display); max-width: 85% }
 #subtitle { color: var(--paper); font-style: italic }
-#sight { top: 50%; transform: translate(-50%,-50%); font-size: 41px; color: #fff7d9 }
+#sight { top: 50%; transform: translate(-50%,-50%); width: 7px; height: 7px;
+  border: 1px solid #fff7d9ab; border-radius: 50%; box-shadow: 0 0 2px #1019129c }
+#hud:has(#sight:not([hidden])) #place { visibility: hidden }
 #stamina { width: 100px; position: absolute; left: 3.5vw; bottom: 2.5vh; height: 3px; background: #cfad78; transform-origin: left }
 #perf { position: absolute; top: 12px; right: 18px; color: #eee; font: 13px monospace; display: none }
 

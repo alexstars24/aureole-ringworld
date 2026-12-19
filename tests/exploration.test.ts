@@ -88,7 +88,7 @@ it('limits unsupported acceleration and carries dive momentum through folding',(
  // Check the energy bound on every step, then the eventual dive speed.
  const energy=()=>13*pl.st.h+.5*(pl.st.vh**2+pl.st.speed**2);
  for(let i=0;i<135;i++){
-   const before=energy();pl.update(1/60,{...start,wing:i===0,down:true});
+   const before=energy();pl.update(1/60,{...start,wing:i===0,pitch:-1.36});
    expect(energy()).toBeLessThanOrEqual(before+.00001);
    if(i===44)expect(pl.st.speed).toBeGreaterThan(14);
  }
@@ -221,7 +221,7 @@ it('keeps a sighted height above a lower path, including after reload',()=>{
 });
 
 it('trades manoeuvrability for range without adding thrust or altitude',()=>{
-  const flight=(sprint:boolean)=>{
+  const flight=(moveY:number)=>{
     const p=createPlayer({ground:()=>0,water:()=>-1,circ:24000,halfWidth:1200},20,0);
     const q=p.st;
     Object.assign(q,{mode:'glide',h:200,vs:20.5,vh:-1.24,yaw:0});
@@ -229,18 +229,49 @@ it('trades manoeuvrability for range without adding thrust or altitude',()=>{
     let gain=-Infinity;
     for(let i=0;i<660;i++){
       const e=energy();
-      p.update(1/60,{...idleInput,sprint,camYaw:i<600?0:1.6});
+      p.update(1/60,{...idleInput,moveY,camYaw:i<600?0:1.6});
       gain=Math.max(gain,energy()-e);
     }
     expect(gain).toBeLessThan(.00001);
     expect(q.h).toBeLessThan(200);
     const result={h:q.h,yaw:q.yaw};
-    p.update(.1,{...idleInput,down:true,sprint});
+    p.update(.1,{...idleInput,moveY:-1});
     expect(q.trim).toBeLessThan(.6);
     p.resetMotion();expect(q.trim).toBe(0);
     return result;
   };
-  const free=flight(false),trim=flight(true);
+  const free=flight(0),trim=flight(1);
   expect(trim.h-free.h).toBeGreaterThan(3);
   expect(trim.yaw).toBeLessThan(free.yaw*.7);
+});
+
+it('keeps a deliberate sight separate from use even between frames',()=>{
+ const c=new Controls(defaults());
+ for(const k of ['KeyQ','KeyE'])c.keyboard(k,true);
+ for(const k of ['KeyE','KeyQ'])c.keyboard(k,false);
+ expect(c.take('sight')).toBe(true);
+ expect(c.take('use')).toBe(false);
+ c.keyboard('KeyQ',true);c.keyboard('KeyQ',false);
+ expect(c.take('sight')).toBe(false);
+});
+
+it('uses one glide axis; modifiers and looking down while coasting do not move it',()=>{
+ const fly=(moveY:number,extra={})=>{
+   const p=createPlayer({ground:()=>0,water:()=>-1,circ:24000,halfWidth:1200},20,0);
+   Object.assign(p.st,{mode:'glide',h:200,vs:18,vh:-1.2,yaw:0});
+   for(let i=0;i<180;i++)p.update(1/60,{...idleInput,moveY,...extra});
+   return [p.st.vs,p.st.h];
+ };
+ expect(fly(1,{walk:true,sprint:true,down:true})).toEqual(fly(1));
+ expect(fly(0,{pitch:-1.4})).toEqual(fly(0));
+ const speeds=[-1,-.5,0,.5,1].map(y=>fly(y)[0]);
+ expect(speeds[0]).toBeGreaterThan(0);
+ for(let i=1;i<speeds.length;i++)expect(speeds[i]).toBeGreaterThan(speeds[i-1]);
+});
+
+it('recognises a simultaneous field glass and interact on the pad',()=>{
+ const c=new Controls(defaults());
+ c.poll({buttons:Array.from({length:8},(_,i)=>({pressed:i===2||i===5,value:i===2||i===5?1:0})),axes:[]});
+ expect(c.take('sight')).toBe(true);
+ expect(c.take('use')).toBe(false);
 });

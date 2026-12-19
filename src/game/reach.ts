@@ -106,7 +106,7 @@ export function withinReach(st:Body,look:{pitch:number;yaw:number},scene:RingSce
     const [a,b]=localToStrip(q.s,q.z,q.heading,x,t);
     consider({label:unlit.includes(key)?'Light lamp':'Snuff lamp',key},a,b,q.floor+y,2.35);
   }
-  if(local.some(q=>q.room!.stairs&&st.h>q.floor+2))for(const w of scene.windows){
+  for(const q of local)for(const w of q.room!.lights??[]){
     if(Math.abs(w.s-s)>3||Math.abs(w.z-z)>3||Math.abs(w.h-eye)>.72)continue;
     consider({label:w.open?'Close shutters':'Open shutters',window:w},w.s,w.z,w.h,2.46);
   }

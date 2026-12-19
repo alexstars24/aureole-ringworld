@@ -3,7 +3,7 @@
 import { CIRC, HW, DX, NX, NZ, R } from './const.ts';
 import { sampleField, type WorldData } from './field.ts';
 import { regionAt } from './regions.ts';
-import { fbm, hash } from './noise.ts';
+import { fbm, hash, ss } from './noise.ts';
 import { cinder, floodwood, glade, springBank } from './habitats.ts';
 import { rainShadow, savanna } from './rain-shadow.ts';
 import { groves } from './groves.ts';
@@ -36,8 +36,14 @@ export const PLANTED=forms.length;
 export const profile=(form:number)=>form%PLANTED;
 export const treeForm=(form:number)=>forms[profile(form)].kind;
 
-// Seed and exposure matter independently of age. Consecutive cohorts
-// still grow together on the same side of a clearing.
+// Windthrow leaves long gaps. Seedlings establish along their ragged
+// margins before the crowns meet. The same openings feed the fern bed.
+export function canopyGap(s:number,z:number){
+  const bend=fbm(s,z,119,2,702);
+  const cut=fbm(s+.42*z,z*2.27+39*bend,177,3,733);
+  return ss(.095,.44,cut+.37*bend);
+}
+
 export function habit(fir:boolean,wet:boolean,spring:boolean,exposure:number,age:number,roll:number) {
   if(wet)return roll<.41?8:9;
   if(spring)return roll<.24?5:roll<.42?8:7;
@@ -84,7 +90,10 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     const a=hash(col,row,501), b=hash(col,row,502);
     const s=(col+(a&65535)/65536)*DS,z=(row+(a>>>16)/65536)*DZ-HW;
     const f=density(s,z);
-    if((b&65535)/65536>f*.85+.012||Math.abs(z)>HW-4)continue;
+    const chance=(b&65535)/65536;
+    if(chance>f+.012||Math.abs(z)>HW-4)continue;
+    const gap=f>.09?canopyGap(s,z):0;
+    if(chance>f*(.96-.87*gap)+.012)continue;
     if(rainShadow(s,z)>.68||glade(s,z)>.72||cinder(s,z)>.71)continue;
     const alder=floodwood(s,z)>.43;
     const spring=s>14300&&s<15060&&springBank(s,z)<137;
@@ -104,7 +113,7 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     const extra=hash(col,row,504),roll=(extra&1023)/1024;
     const open=Math.max(0,Math.min(1,1-f+.38*grade-.27*cohort));
     const form=spread?(roll<.62?7:roll<.95?6:4):habit(fir,alder,spring,open,size,roll);
-    const age=(.46+size*.94)*(spread?.76:1);
+    const age=(.46+size*.94)*(spread?.76:1)*(1-.42*gap);
     const height=(fir?(region.index===2?23.7:17):alder?10:spring?8.7:13)*
       age*(.78+.34*f+.18*cohort)*(form===5?1.33:form===3?.87:1);
     const base=h+detailAt(s,z)-.25-grade*.41;

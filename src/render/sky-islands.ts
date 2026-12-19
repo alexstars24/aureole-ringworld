@@ -9,7 +9,7 @@ import {
   smoothstep, step, normalize, length, positionGeometry, normalGeometry,
   varying, transformNormalToView, mx_noise_float, positionWorld, cameraPosition,
 } from 'three/tsl';
-import { waterBlend, waterSky, waterView, waveField, lift, waterHighlights } from './water-light.ts';
+import { waterBlend, column, waterSky, waterView, waveField, lift, waterHighlights } from './water-light.ts';
 import { L } from './ground.ts';
 import { ambient } from './light.ts';
 import { blown, heading } from './wind.ts';
@@ -662,20 +662,20 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const {ray,fres,cosv}=waterView(n,positionWorld.sub(cameraPosition));
       const sky=waterSky(ray,up,C.uSun,C.uSunE,day);
       const bank=mix(vec3(.21,.34,.26),vec3(1),smoothstep(.02,.49,dot(ray,up)));
-      const deep=smoothstep(0,3.1,flow.z);
-      const body=mix(vec3(.061,.182,.149),vec3(.009,.068,.083),deep);
+      const light=column(flow.z,cosv,fres,float(.32));
+      const deep=smoothstep(0,3.6,light.path);
+      const body=mix(vec3(.061,.182,.149),vec3(.007,.045,.068),deep).mul(light.body);
       const froth=smoothstep(fall.run-3,fall.run,flow.x).mul(.28);
       waterBlend(mat);
       mat.outputNode=waterHighlights();
       mat.colorNode=mix(body,vec3(.64,.76,.71),froth);
-      mat.roughnessNode=waves.blur.mul(.062).add(.158).add(froth.mul(.32));
+      mat.roughnessNode=waves.blur.mul(.127).add(.138).add(froth.mul(.32));
       mat.metalnessNode=float(0);
       mat.emissiveNode=body.mul(ambient(day,float(1),C.uSunE)).mul(.67)
-        .add(sky.mul(bank).mul(fres).mul(select(frontFacing,1,.04)));
+        .add(sky.mul(bank).mul(light.mirror).mul(select(frontFacing,1,.04)));
       // Extinction along the sight line, not the vertical depth. A slant
       // view into the basin has a longer path even at night.
-      const transmitted=flow.z.max(0).mul(-.32).div(cosv.max(.25)).exp();
-      const surface=transmitted.mul(fres.oneMinus()).oneMinus().add(froth).min(.98);
+      const surface=light.alpha.add(froth).min(.98);
       const below=mix(.86,.055,smoothstep(.62,.76,cosv));
       mat.opacityNode=select(frontFacing,surface,below).mul(smoothstep(0,.21,flow.z));
       mat.maskNode=flow.z.greaterThan(.003);

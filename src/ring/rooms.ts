@@ -8,6 +8,7 @@ export interface Room {
   // Projecting trim above and beside the opening can catch a following
   // camera even when the person fits underneath it.
   trim:Box[];
+  lights?:import('./masonry.ts').Shutter[];
   fit?:{trade:string;door:number;doorX:number;front:number;steps:Box[];windows:number[];runner:number;style?:Style;stove?:Box};
   stairs?:{rise:number;levels:number;edge:number;run:number};
   partition?:boolean;plan?:number;domestic?:boolean;
@@ -188,7 +189,9 @@ export function roomAt(candidates:House[],s:number,z:number,h:number){
       const level=Math.round((h-q.floor)/stair.rise);
       const rug=level>0&&level<stair.levels&&Math.abs(h-q.floor-level*stair.rise)<.1&&
         Math.abs(x)<Math.min(1.225,q.w*.12)&&Math.abs(t)<Math.min(3.56,q.d*.5-1.22);
-      return {rug,hearth:null};
+      const window=q.room!.lights?.[level-1];
+      const aperture=window?window.slide**2*(3-2*window.slide)/(1+((window.s-s)**2+(window.z-z)**2)/13):0;
+      return {rug,hearth:null,aperture};
     }
     const rug=fit?Math.abs(x)<runnerHalfWidth(fit.trade,q.w)&&Math.abs(t-.23)<fit.runner/2:Math.abs(x)<.65&&t>1.27-q.d/2&&t<q.d/2-.42;
     const stove=fit?.stove, dx=stove?(stove[0]+stove[1])/2:-3.51,dz=stove?stove[5]-.25:-3.22;

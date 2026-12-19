@@ -198,7 +198,7 @@ try{
    await p.reload();await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});await p.click('#begin');await frames(4);
    const here=await p.evaluate(()=>({...__dbg.player().st}));assert(Math.hypot(here.s-point.s,here.z-point.z,here.h-point.h)<.05);
    await p.keyboard.down('q');await frames(27);assert(await p.evaluate(()=>__dbg.RS.camera.fov<25&&!__dbg.hero().hands.frame.visible));
-   await photo('glass');await p.keyboard.up('q');await frames(28);
+   await photo('glass');await p.keyboard.press('e');await p.keyboard.up('q');await frames(28);
    assert(await p.evaluate(()=>__dbg.RS.camera.fov>61&&!!__dbg.book.pin&&__dbg.hero().hands.frame.visible));
    await p.keyboard.press('Tab');await p.getByRole('button',{name:'Start over…'}).click();
    await p.evaluate(()=>window.previousGrid=__dbg.world.height);

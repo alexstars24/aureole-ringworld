@@ -159,7 +159,7 @@ describe('pilot sky islands', () => {
     const dive = wing(), fold = wing();
     fold.update(1 / 60, { ...idleInput, wing: true });
     for (let i = 0; i < 60; i++) {
-      dive.update(1 / 60, { ...idleInput, down: true });
+      dive.update(1 / 60, { ...idleInput, moveY: 1, pitch: -1.36 });
       fold.update(1 / 60, idleInput);
     }
     expect(dive.st.h).toBeLessThan(h - 4);

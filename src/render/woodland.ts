@@ -8,12 +8,13 @@ import { CIRC,HW,R,stripToWorld } from '../ring/const.ts';
 import { vault,gallery } from '../ring/formations.ts';
 import { offset,wrap } from '../ring/country.ts';
 import { hash,mulberry,ss } from '../ring/noise.ts';
+import { canopyGap } from '../ring/stands.ts';
 import { NEAR_CASTER } from './shadows.ts';
 
 type Sample=(s:number,z:number)=>number;
 type Visitor={s:number;z:number;h:number};
 type Trunk=Visitor&{r:number};
-type Run={s:number;z:number;angle:number;yaw:number;phase:number;size:number;alarm:number};
+type Run={s:number;z:number;angle:number;yaw:number;phase:number;size:number;period:number;position:number;refuge:number;until:number};
 export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,allow:(s:number,z:number)=>boolean){
   const parts:T.BufferGeometry[]=[];
   function paint(g:T.BufferGeometry,color:number){
@@ -51,6 +52,21 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
     paint(blade.rotateY(a),[0x687a33,0x576835,0x849445,0x58642a][i%4]);
   }
   const ferns=batch(330);
+  // A rosette of arching sedge among the low fronds. Each tapered
+  // blade has a folded midrib and a different outward bend.
+  for(let i=0;i<16;i++){
+    const h=.34+rand()*.56,bend=.11+rand()*.39,w=.012+rand()*.019;
+    const leaf=new T.BufferGeometry(),points:number[]=[],faces:number[]=[];
+    for(let j=0;j<=4;j++){
+      const t=j/4,y=h*t*(1.3-t*.65)-.039,z=bend*(t*t+.14),a=w*(1-t*t);
+      points.push(-a,y,z,0,y+a*.64,z-a*.47,a,y,z);
+      if(j)for(let k=j*3;k<j*3+2;k++)faces.push(k-3,k,k+1,k+1,k-2,k-3);
+    }
+    leaf.setAttribute('position',new T.Float32BufferAttribute(points,3));
+    leaf.setIndex(faces);leaf.computeVertexNormals();
+    paint(leaf.rotateY(i*2.4),[0x8b923b,0x777835,0x9e9648,0x56652a][i%4]);
+  }
+  const sedges=batch(260);
   // The little fruiting bodies follow the edge of a decaying branch.
   paint(new T.CylinderGeometry(.069,.105,1.48,8).rotateZ(1.48).translate(0,.043,0),0x553720);
   for(let i=0;i<6;i++){
@@ -87,7 +103,7 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
   const runs=new Map<number,Run>();
   const near:(Visitor&{size:number})[]=[];
   function refresh(s:number,z:number,trunks:Trunk[]){
-    a=s;b=z;ferns.count=branches.count=0;
+    a=s;b=z;ferns.count=branches.count=sedges.count=0;
     const keep=new Set<number>();
     // Exact 3 m lattice around the ring including its seam.
     for(let u=Math.floor(s/3)-15;u<=Math.floor(s/3)+15;u++)for(let v=Math.floor(z/3)-15;v<=Math.floor(z/3)+15;v++){
@@ -97,14 +113,26 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
       const density=cover(x,y);
       if(density<.18)continue;
       const r=mulberry(id);
-      if(r()>.59*density||!allow(x,y))continue;
+      const gap=canopyGap(x,y);
+      if(r()>(.47+.46*gap)*density||!allow(x,y))continue;
       const h=ground(x,y),angle=r()*6.283;
       if(water(x,y)>h-.16)continue;
       const scale=.65+.77*r();
       if(r()<.18&&Math.abs(ground(x+.69*Math.sin(angle),y-.69*Math.cos(angle))-h)<.11)
         place(branches,x,y,h,angle,scale);
-      else place(ferns,x,y,h,angle,scale);
-      if(r()>.068)continue;
+      else place(ferns,x,y,h,angle,scale*(.84+.47*gap));
+      if(gap>.16){
+        // Rhizomes spread in colonies rather than a second even scatter.
+        const seed=mulberry(id^92643);
+        for(let j=0;j<1+Math.floor(gap*3);j++){
+          const theta=angle+j*2.4,span=.53+seed()*.88;
+          const p=wrap(x+Math.cos(theta)*span),q=y+Math.sin(theta)*span,k=ground(p,q);
+          if(Math.abs(k-h)<.52&&water(p,q)<k-.1&&allow(p,q))
+            place(sedges,p,q,k,theta,.38+seed()*.83);
+        }
+      }
+      // Feed near the cover line in small groups, not at every log.
+      if(r()>.016+.045*gap*(1-gap)*4)continue;
       const c=Math.cos(angle),f=Math.sin(angle);
       // Reject a blocked *run*, not the animal halfway through its hop.
       // The trunk list covers this disk plus the tree refresh distance.
@@ -121,7 +149,8 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
       }
       if(!dry)continue;
       keep.add(id);
-      if(!runs.has(id))runs.set(id,{s:x,z:y,angle,yaw:angle,phase:r()*18,size:.76+r()*.43,alarm:0});
+      if(!runs.has(id))runs.set(id,{s:x,z:y,angle,yaw:angle,phase:r()*37,size:.76+r()*.43,
+        period:13+r()*18,position:NaN,refuge:0,until:-1});
     }
     if(Math.abs(s-vault.s)<272&&Math.abs(z-vault.z)<102){
       // Moisture persists between slabs at the two lower lips. The
@@ -137,26 +166,36 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
       }
     }
     for(const id of runs.keys())if(!keep.has(id))runs.delete(id);
-    for(const mesh of [ferns,branches])mesh.instanceMatrix.needsUpdate=true;
+    for(const mesh of [ferns,branches,sedges])mesh.instanceMatrix.needsUpdate=true;
   }
   let last=0;
   return {near,runs,ferns,branches,update(s:number,z:number,t:number,visitor:Visitor|null,trunks:Trunk[]){
     if(Math.hypot(offset(s-a),z-b)>8||!Number.isFinite(a))refresh(s,z,trunks);
-    const dt=Math.max(0,Math.min(t-last,.1));last=t;hares.count=near.length=0;
+    const seek=t<last||t-last>1,dt=Math.max(0,Math.min(t-last,.1));last=t;hares.count=near.length=0;
     for(const run of runs.values()){
-      const clock=(t+run.phase)%18,out=clock<9,phase=clock%9;
+      const clock=(t+run.phase)%run.period,half=run.period*.5,out=clock<half,phase=clock%half;
       const c=Math.cos(run.angle),v=Math.sin(run.angle);
-      const along=(out?1:-1)*(ss(0,3,phase)*5.6-2.8);
+      const target=(out?1:-1)*(ss(0,2.83,phase)*5.6-2.8);
+      if(!Number.isFinite(run.position)||seek){
+        run.position=target;run.until=-1;run.yaw=run.angle+(out?0:Math.PI);
+      }
       const dx=visitor?offset(visitor.s-run.s):99,dy=visitor?visitor.z-run.z:99;
-      const alarm=visitor&&Math.abs(visitor.h-ground(run.s,run.z))<3.6&&Math.hypot(dx-c*along,dy-v*along)<5.7;
-      const goal=alarm?Math.sign(along-c*dx-v*dy||1)*3.1:0;
-      const delta=Math.max(-dt*4.6,Math.min(dt*4.6,goal-run.alarm));
-      run.alarm+=delta;
-      const x=wrap(run.s+c*(along+run.alarm)),y=run.z+v*(along+run.alarm);
-      const hopping=Math.abs(delta)>.001||phase<3;
-      const beat=hopping?Math.abs(Math.sin((Math.abs(delta)>.001?t*10:phase*Math.PI*2))):0;
-      const yaw=run.angle+((delta?delta<0:phase>8.69?out:!out)?Math.PI:0);
-      run.yaw+=(yaw-run.yaw)*(1-Math.exp(-dt*16));
+      // Choose one tested end of the run and stay under cover. A close
+      // pass must not flip the destination on every frame.
+      if(visitor&&Math.hypot(dx-c*run.position,dy-v*run.position)<5.7&&
+          Math.abs(visitor.h-ground(run.s,run.z))<3.6){
+        if(t>=run.until)run.refuge=(c*dx+v*dy>run.position?-1:1)*5.84;
+        run.until=t+3.4+.14*run.phase;
+      }
+      const alarm=t<run.until,speed=alarm?5.2:2.57;
+      const delta=Math.max(-dt*speed,Math.min(dt*speed,(alarm?run.refuge:target)-run.position));
+      run.position+=delta;
+      const x=wrap(run.s+c*run.position),y=run.z+v*run.position;
+      const moving=Math.min(1,Math.abs(delta)/Math.max(.0001,dt*1.6));
+      const beat=moving*Math.abs(Math.sin((t+run.phase)*(alarm?10:6.7)));
+      const facing=alarm?run.refuge<0:phase>half-.46?out:!out;
+      const yaw=run.angle+((Math.abs(delta)>.001?delta<0:facing)?Math.PI:0);
+      run.yaw+=Math.atan2(Math.sin(yaw-run.yaw),Math.cos(yaw-run.yaw))*(1-Math.exp(-dt*16));
       const h=ground(x,y)+beat*.169;
       place(hares,x,y,h,run.yaw,run.size,.96+.06*Math.sin(4*t+run.phase)+beat*.126);
       near.push({s:x,z:y,h,size:run.size});

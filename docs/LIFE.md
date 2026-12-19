@@ -34,7 +34,7 @@ The street clock keeps running out of view. A compatible save carries the journe
 
 ## Places to pause
 
-The roadside benches, hospice seats and harbour green face an open view. Sit from the front and watch without stopping the clock. Stand on the ground you approached from. The field glass works from a bench and through an open upstairs light. Closing the shutters blocks the sightline.
+The roadside benches, hospice seats and harbour green face an open view. Sit from the front and watch without stopping the clock. Stand on the ground you approached from. The field glass works from a bench and through an open upstairs light. Closing the shutters blocks the sightline and dulls outside sounds. The boards stay as the traveller left them, even on reload, until the next local change of light.
 
 ## Return test
 

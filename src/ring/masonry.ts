@@ -10,6 +10,29 @@ export interface Shutter {
   s:number;z:number;h:number;threshold:number;night?:boolean;open:boolean;slide:number;
 }
 export function boardTravel(w:Shutter){return 1.86*w.slide*w.slide*(3-2*w.slide);}
+// Only exceptional latches need saving. Identity follows the opening,
+// not the order that neighbourhoods happen to be built in.
+const latch=(w:Shutter)=>[w.s,w.z,w.h].map(x=>Math.round(x*10)).join(':');
+export function rememberBoards(windows:Shutter[]){
+  return windows.filter(w=>w.open===w.night).map(w=>latch(w)+':'+Number(w.open));
+}
+export function restoreBoards(windows:Shutter[],saved?:string[]){
+  const keys=new Set(saved);
+  for(const w of windows){
+    const key=latch(w);
+    w.night=keys.has(key+':1')?true:keys.has(key+':0')?false:undefined;
+    if(w.night!==undefined){w.open=w.night;w.slide=+w.open;}
+  }
+}
+export function moveBoards(w:Shutter,night:boolean,dt:number){
+  if(w.night!==night){
+    w.open=!night;
+    if(w.night===undefined)w.slide=+w.open;
+    w.night=night;
+  }
+  const gap=+w.open-w.slide;
+  w.slide+=Math.sign(gap)*Math.min(Math.abs(gap),Math.max(0,dt)*1.17);
+}
 type Stair={across:boolean;grade:number;low:number;nose:number;thickness?:number};
 export interface Block {stair?:Stair;bore?:number;lights?:Shutter[];indoor?:boolean;x:number;z:number;a:number;b:number;bottom:number;top:number;round:boolean;deck:boolean;rise:number}
 // One continuous walking line through the centres of the treads. Collision

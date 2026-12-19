@@ -11,7 +11,7 @@ import { gap,wrap,offset,type Point } from './ring/country.ts';
 import { channelAt } from './ring/spillway.ts';
 import { dispatchAt } from './ring/dispatch.ts';
 import { islandView, poolCurrent, skyPoolAt } from './ring/sky-islands.ts';
-import { crossing } from './ring/masonry.ts';
+import { crossing, rememberBoards, restoreBoards } from './ring/masonry.ts';
 import { footing as hoofGround, alight, saddleTop, ride as lope, seatRise, saddleHeight, type Mount, type Path } from './ring/bridle.ts';
 import { clearHull, rippleAtBlade, row, type Voyage } from './ring/boatways.ts';
 import { locality } from './ring/atlas.ts';
@@ -73,6 +73,7 @@ function save(){
    book.clock=phi;
    book.bridgeDown=RS.masonry.targetDown;
    book.wards=RS.residents.remember();
+   book.shutters=rememberBoards(RS.windows);
    book.delays=RS.boats.fleet.map(v=>v.pilot.late());
    book.boats=RS.boats.dinghies.map(({route:{s,z,yaw}})=>({s,z,yaw,h:water(s,z)}));
    book.stock=RS.mounts.animals.map(({s,z,h,yaw})=>({s,z,h,yaw}));
@@ -91,7 +92,7 @@ function restore(recover=false){
  orbit.pitch=options.firstPerson?-.055:-.155;
  restorePosition(book,player,physics,orbit,recover);
  tracking.reset(orbit.dist);
- controls.clear();mouse.reset();wasMarking=false;
+ controls.clear();mouse.reset();
 }
 function lock(){if(!controls.pad&&playing()&&!menus.active&&document.pointerLockElement!==cv){try{cv.requestPointerLock()?.catch(()=>{});}catch{/* dragging is also supported */}}}
 function enter(){
@@ -108,6 +109,7 @@ function enter(){
  // The active-world clock resumes the rowers and feeding runs together.
  simTime=book.duration;
  RS.residents.restore(book.wards);
+ restoreBoards(RS.windows,book.shutters);
  RS.boats.fleet.forEach((v,i)=>v.pilot.at(simTime,book.delays?.[i]??0));
  const ticket=book.passage,boat=ticket&&RS.boats.all[ticket.index];
  const last=book.saddle,m=last&&RS.mounts.animals[last.index];
@@ -262,7 +264,7 @@ function stepPlayer(dt:number){
  const oldH=st.h,oldMode=st.mode;
  const input=ctl.travel(orbit);
  // Keep flying straight while looking through the glass. The pilot can
- // still bank with the stick and deliberately dive with the down key.
+ // still bank with the stick.
  if(st.mode==='glide'&&ctl.down('mark')){
    input.camYaw=st.yaw;
    input.pitch=0;
@@ -271,7 +273,13 @@ function stepPlayer(dt:number){
    if(input.jumpPressed||input.downPressed||Math.hypot(input.moveX,input.moveY)>.08)stand();
    else{followBody(dt,oldH,oldMode);return;}
  }
+ const heading=st.yaw;
  player.update(dt,input);
+ if(oldMode==='glide'&&st.mode==='glide'&&input.moveX&&!ctl.down('mark')){
+   // Follow a sustained bank so a held stick can turn past 90 degrees.
+   const turn=st.yaw-heading;
+   if(turn*input.moveX>0)orbit.yaw+=Math.sign(turn)*Math.min(Math.abs(turn),Math.abs(input.moveX)*dt*3.1);
+ }
  for(const e of st.events){
    if(e==='open-wing')soundtrack?.cue('wing');
    if(e==='enter-water')soundtrack?.cue('water');
@@ -401,7 +409,7 @@ function startSurvey(point?:Point|View){
  if(!point)placePilot({h:Math.max(st.h,tracking.drySurface(st.s,st.z))+P.eye});
  else if('pitch' in point)placePilot(point);
  else placePilot(islandView(point.s,point.z)??aerialView(point,-.94,tracking.drySurface));
- mouse.reset();wasMarking=false;hudAcc=1;
+ mouse.reset();hudAcc=1;
  display.reset();
  if(point)updateExposure(0,true);
 }
@@ -414,7 +422,7 @@ function leaveSurvey(){
  st.mode=st.h<=floor+.04?'ground':'air';
  if(st.mode==='ground')st.h=floor;
  cameraMode='body';$('hud').hidden=false;$('toast').textContent='';
- controls.endFlight();mouse.reset();wasMarking=false;hudAcc=1;
+ controls.endFlight();mouse.reset();hudAcc=1;
  save();
 }
 function fly(dt:number){
@@ -617,7 +625,7 @@ function interact(){
  }else if(target.label==='Greet'){
    RS.residents.talk.greet(target.person);
  }else if('window' in target){
-   target.window.open=!target.window.open;soundtrack?.cue('shutter');
+   target.window.open=!target.window.open;soundtrack?.cue('shutter');save();
  }else if('crystal' in target){
    RS.chime(target.crystal);soundtrack?.cue('crystal',target.crystal.length);
    caption('A clear note travels down the vault');
@@ -650,7 +658,7 @@ function updateLocation(dt:number){
    display.meters(st,aim);display.conversation(talk.active);
  }
  const here=st;
- display.direction(here,cam.yaw,book.pin);
+ display.direction(here,cam.yaw,aim?null:book.pin);
  hudAcc+=dt;
  if(hudAcc<.104)return;
  hudAcc=0;
@@ -659,7 +667,7 @@ function updateLocation(dt:number){
  $('perf').textContent=`${Math.round(fps)} fps`;
  if(!travelling)return;
  if(!aboard&&!footing&&recordTravel(book,st,orbit,water(st.s,st.z),town))toast('Reached the mark');
- display.update(simTime,st,action()?.label,aim,aim?traceSight():null);
+ display.update(simTime,st,action()?.label,aim);
 }
 
 function travel(dt:number){
@@ -671,10 +679,8 @@ function travel(dt:number){
    else if(controls.take('use'))talk.ask(0);
    else if(controls.take('grab')&&talk.active.topics.length>1)talk.ask(1);
    if(!talk.active)hudAcc=1;
- }else if(controls.take('use'))interact();
- const marking=controls.down('mark'),tapped=controls.take('mark');
- if(!marking&&(wasMarking||tapped))sight();
- wasMarking=marking;
+ }else if(controls.take('sight'))sight();
+ else if(controls.take('use'))interact();
  if(aboard){
    const jump=controls.take('jump');
    if(jump||controls.take('down'))stepOff(jump);
@@ -700,7 +706,7 @@ function frame(now:number){
    sound.volume((paused?.16:1)*volume);
  }
  if(paused){
-   stopTalk();mouse.reset();wasMarking=false;menus.padFrame(edges,dt);c.tap.clear();
+   stopTalk();mouse.reset();menus.padFrame(edges,dt);c.tap.clear();
    if(!menus.active&&!playing()){
      // Live establishing shot looks through the river arches, not at a static backdrop.
      simTime+=dt;cameraMode='fixed';hero.group.visible=false;
@@ -736,7 +742,7 @@ function frame(now:number){
  soundtrack?.update(ear,cam.yaw,regionAt(ear.s).index,daylight(ear.s,ear.h+1.4,ear.z),false,options.volume,options.music,caption,simTime,RS.residents.working);
  jsAcc+=performance.now()-before;
 }
-let wasMarking=false,mixMode='';
+let mixMode='';
 function input(){
  $('begin').onclick=enter;$('new-game').onclick=()=>menus.open('confirm');$('options').onclick=()=>menus.open('settings');
  cv.addEventListener('click',lock);
@@ -783,7 +789,6 @@ async function boot(){
  const dawn=RS.residents.remember();
  function restart(){
    for(const key of book.unlit??[])RS.lamps.set(key,true);
-   for(const w of RS.windows)w.night=undefined;
    for(const loom of RS.looms.values())loom.reset();
    for(const well of RS.wells)well.step(3);
    RS.traces.reset();RS.masonry.bridge=false;

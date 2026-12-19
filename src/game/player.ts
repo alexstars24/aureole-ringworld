@@ -137,31 +137,33 @@ export function createPlayer(w: World, s0: number, z0: number) {
       climbPhase:0,groundS:0,groundZ:0,climbSlope:0,landed:1});st.events.length=0;
   }
   function glide(dt:number,inp:Input){
-    const yaw=st.yaw,brake=inp.walk||inp.moveY<-.3;
+    const yaw=st.yaw,forward=Math.max(0,inp.moveY),brake=Math.max(0,-inp.moveY);
     const relS=st.vs, relZ=st.vz;
     const speed=Math.hypot(relS,relZ);
     // Heading follows the airframe, not the eye. Fast banks have a
     // larger radius and bleed speed. The same limit applies after a fold.
     if(speed>.4)st.yaw+=Math.atan2(relZ*Math.cos(yaw)-relS*Math.sin(yaw),relS*Math.cos(yaw)+relZ*Math.sin(yaw));
-    // Tension straightens the swept spars. Resist a turn until the
-    // traveller eases the lines. Diving or stalling releases them too.
-    const dive=inp.down?1:Math.max(0,Math.min(1,(-(inp.pitch??0)-.18)/1.18));
-    const stretch=inp.sprint&&!brake&&speed>16?Math.max(0,1-4*dive):0;
+    // The same axis as walking. Forward settles the wing into a long
+    // glide, back cups it for a short approach. Looking down on its own
+    // never dives. A steep forward aim spends height for speed.
+    const dive=forward*Math.max(0,Math.min(1,(-(inp.pitch??0)-.54)/.82));
+    const stretch=forward*Math.max(0,Math.min(1,(speed-13)/4))*
+      Math.max(0,1-4*dive)*(1-Math.abs(inp.moveX));
     st.trim+=(stretch-st.trim)*(1-Math.exp(-dt*(stretch>st.trim?1.7:6)));
     const before=st.yaw;
-    turnToward(inp.camYaw+inp.moveX*.91,Math.min(3.1,(brake?30:23-13*st.trim)/Math.max(speed,1)),dt);
+    turnToward(inp.camYaw+inp.moveX*.91,Math.min(3.1,(23+7*brake-13*st.trim)/Math.max(speed,1)),dt);
     const rate=(st.yaw-before)/Math.max(.0001,dt);
     st.bank+=(rate*.32-st.bank)*(1-Math.exp(-5*dt));
-    const target=brake?8.5:P.glideFwd+dive*14.5;
+    const target=17+(P.glideFwd-17)*forward-8.5*brake+dive*14.5;
     // Stall first, then build lift. Only gravity and the fall already
     // in progress can pay for horizontal acceleration; never create
     // kinetic energy by repeatedly opening and closing the wing.
-    const sink=P.glideSink+(P.trimSink-P.glideSink)*st.trim+dive*dive*11+(brake?.68:0)+Math.abs(st.bank)*1.12;
+    const sink=P.glideSink+(P.trimSink-P.glideSink)*st.trim+dive*dive*11+brake*1.25+Math.abs(st.bank)*1.12;
     const stall=Math.max(0,1-speed/16);
     const down=Math.min(-st.vh+P.gravity*dt*.85,Math.max(.65,-st.vh+(sink+stall*8+3.6*dive+st.vh)*(1-Math.exp(-dt*3.3))));
     const drop=dt*(down-st.vh)*.5;
     const work=Math.max(0,speed*speed+st.vh*st.vh+2*P.gravity*drop-down*down);
-    const want=speed+(target-speed)*(1-Math.exp(-dt*(brake?3.8:1.6)));
+    const want=speed+(target-speed)*(1-Math.exp(-dt*(1.6+2.2*brake)));
     const next=Math.min(want,speed+dt*14,Math.sqrt(work))*Math.exp(-dt*Math.abs(st.bank)*.11);
     st.vs=Math.cos(st.yaw)*next;st.vz=Math.sin(st.yaw)*next;st.vh=-down;
     st.h-=drop;

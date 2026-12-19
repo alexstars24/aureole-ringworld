@@ -21,14 +21,17 @@ export function roots(world:Pick<WorldData,'height'|'water'>,x:number,y:number,e
   const bed=(s:number,z:number)=>sampleField(world.height,s,z);
   const depth=sampleField(world.water,s,z)-bed(s,z);
   if(depth<.25||depth>10||Math.abs(s-16360)<38&&Math.abs(z)<69)return;
-  const cover=ss(-.31,.23,fbm(s,z,1260,2,811))*ss(10,4,depth);
+  // Daughter shoots occupy gaps around the parent below low water.
+  // Larger beds flourish in the light on the quiet shelf, not in rapids.
+  const shelf=ss(.36,1.6,depth)*ss(8,3,depth);
+  const cover=ss(-.39,.23,fbm(s,z,1260,2,811))*ss(10,4,depth);
   if(random()>cover)return;
   const flow=currentAt(s,z,0,depth);
-  const n=3+Math.floor(cover*6),dye=random();
+  const n=3+Math.min(6,Math.floor(cover*5+shelf*3)),dye=random();
   for(let j=0;j<n;j++){
-    const a=random()*Math.PI*2,r=1.78*random();
+    const a=random()*Math.PI*2,r=(1.78+.69*shelf)*Math.sqrt(random());
     const u=wrap(s+r*Math.cos(a)),v=z+r*Math.sin(a),h=bed(u,v),d=sampleField(world.water,u,v)-h;
-    const size=Math.min(d*.69,.37+.71*random())*ss(10,4,d);
+    const size=Math.min(d*.71,.37+.71*random()+shelf*.61)*ss(10,4,d);
     if(size<.23||Math.hypot(bed(u+1,v)-bed(u-1,v),bed(u,v+1)-bed(u,v-1))>.88)continue;
     emit(u,h,v,size,random()*Math.PI*2,flow.s,flow.z,dye*.74+random()*.26);
   }
@@ -60,7 +63,7 @@ export function pondweed(scene:T.Scene,world:WorldData,masonry:Masonry,C:{bend:a
   const p:any=positionGeometry,angle=flow.x,c=cos(angle),s=sin(angle);
   const rotate=(x:any,z:any)=>vec2(x.mul(c).sub(z.mul(s)),x.mul(s).add(z.mul(c)));
   const base=C.bend(root.x,root.y,root.z);
-  const size=root.w.mul(smoothstep(29,19,length(base.sub(cameraPosition))));
+  const size=root.w.mul(smoothstep(29,22,length(base.sub(cameraPosition))));
   const t=p.y.max(0),time=C.uTime;
   const flutter=sin(time.mul(1.84).add(root.z.mul(.57)).sub(root.x.mul(2000*Math.PI/CIRC)).sub(t.mul(2.9)));
   const bend=flow.yz.mul(.81).add(vec2(.075,.044).mul(flutter)).mul(t.mul(t));

@@ -1,5 +1,5 @@
 import { pondweed } from './pondweed.ts';
-import { waterBlend, reflectBanks, waterSky, waterView, waveField, lift, waterHighlights } from './water-light.ts';
+import { waterBlend, column, bedFocus, reflectBanks, waterSky, waterView, waveField, lift, waterHighlights } from './water-light.ts';
 import { pastureGrowth, snowFlutes, cliffLayers, duneGrain, glacierGrain, ringNoise, ringUV, soilSamples, swaths, meadowColour, windGrass } from './land-grain.ts';
 import { desertBed, groundCover } from './ground-cover.ts';
 import { vaultLight } from './vault-light.ts';
@@ -464,14 +464,18 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const grad=texture(gradTex,uv).rg;
     const warp=texture(noiseTex,ringUV(p,233)).level(float(0)).rg.sub(.5);
     const pebbles=smoothstep(.12,.54,length(grad).add(warp.y.mul(.83)).add(.18));
-    const fine=ringUV(p,3.6).add(warp.mul(.67)),coarse=ringUV(p,1.94).add(warp.mul(.23));
+    const fine=ringUV(p,3.6,.8,.6).add(warp.mul(.67)),coarse=ringUV(p,1.94,.96,-.28).add(warp.mul(.23));
     const albedo=(layer:number,uv:any)=>texture(gC,uv).depth(int(layer)).rgb.div(vec3(...gMean[layer] as [number,number,number]));
     const sand=albedo(L.sand,fine).mul(vec3(.224,.193,.139));
     const gravel=albedo(L.gravel,coarse).mul(vec3(.169,.153,.131));
-    const soil=mix(sand,gravel,pebbles).mul(warp.x.mul(.61).add(.91));
+    // Finer, paler deposits collect alongside the gravel ribbons.
+    const drift=texture(noiseTex,ringUV(p,87,.6,-.8)).level(float(0)).rg.sub(.5);
+    const bar=smoothstep(-.31,.34,drift.x.mul(1.6).add(warp.y));
+    const soil=mix(sand.mul(bar.mul(.49).add(.71)),gravel,pebbles).mul(warp.x.mul(.61).add(.91));
     const brine=smoothstep(.55,.96,texture(rTex,uv).r).mul(smoothstep(-532,-650,p.y));
     const colour=mix(soil,vec3(.245,.438,.359),brine).mul(exp(depth.min(32).mul(vec3(-.13,-.069,-.045))));
-    return {grad,fine,coarse,pebbles,colour};
+    const focus=bedFocus(p,uTime,depth,uSun,frame(p.x),length(positionWorld.sub(cameraPosition)));
+    return {grad,fine,coarse,pebbles,colour,focus};
   }
   const terrainMat = new THREE.MeshStandardNodeMaterial();
   const landPosition=bend(snapS,hV,zV);
@@ -833,7 +837,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       // the bed under shallow water: silt, and light lost with depth (red first)
       If(depthBed.greaterThan(ON), () => {
         const bed=riverBed(pN,uvS,depthBed);
-        alb.assign(mix(alb,bed.colour,smoothstep(0,.8,depthBed)));
+        alb.assign(mix(alb,bed.colour.mul(bed.focus),smoothstep(0,.8,depthBed)));
       });
       // the wet band at the waterline: darker
       alb.assign(alb.mul(float(1).sub(SH.wetBand.mul(0.42))));
@@ -1482,11 +1486,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // pick up tannins from the drowned banks. Keep deeper water dark.
     const high=smoothstep(392,431,vW.y);
     const peat=smoothstep(3040,3550,s).mul(smoothstep(5830,5330,s)).mul(smoothstep(580,763,z));
-    const shoal=mix(mix(vec3(.047,.134,.103),vec3(.079,.092,.044),peat),vec3(.102,.234,.222),high);
+    const shoal=mix(mix(vec3(.053,.127,.104),vec3(.079,.092,.044),peat),vec3(.091,.211,.223),high);
+    const {cosv,fres,ray}=waterView(nW,positionWorld.sub(cameraPosition));
+    const light=column(depth,cosv,fres,course.mul(.19).add(.215).add(peat.mul(.13)).add(high.mul(.071)));
     // Blue survives longer than red. Broad shallow shelves still
     // transmit light; the shadow of the hanging lake receives skylight.
-    const extinction=exp(vec3(.245,.108,.069).mul(depth.max(0).negate()));
-    const body=mix(mix(vec3(.005,.032,.043),vec3(.031,.098,.136),high),shoal,extinction);
+    const extinction=exp(vec3(.284,.141,.081).mul(light.path.negate()));
+    const body=mix(mix(vec3(.003,.019,.037),vec3(.017,.069,.104),high),shoal,extinction);
     // Aerate at impacts and steep drops only. Quiet banks meet the
     // displaced surface directly; no coloured ribbons or animated foam.
     const found=smoothstep(.012,.13,depth);
@@ -1496,10 +1502,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const upDot=abs(dot(normalize(waterCross),transformNormalToView(fr.up)));
     const steepW=smoothstep(.92,.72,upDot).mul(allWet).mul(found);
     const chute=steepW.mul(.68);
-    const {cosv,fres,ray}=waterView(nW,positionWorld.sub(cameraPosition));
     waterMat.outputNode=waterHighlights();
-    waterMat.colorNode = mix(body.mul(fres.oneMinus()), vec3(0.75, 0.78, 0.78), max(foam, chute).clamp(0, 1));
-    waterMat.roughnessNode = waves.blur.mul(.081).add(.176).add(foam.mul(.32));
+    waterMat.colorNode = mix(body.mul(light.body), vec3(0.75, 0.78, 0.78), max(foam, chute).clamp(0, 1));
+    waterMat.roughnessNode = waves.blur.mul(.127).add(.138).add(foam.mul(.32));
     waterMat.metalnessNode = float(0);
     const day=shadowFn({P:positionWorld,L:uSun}).mul(smoothstep(-.065,.12,dot(fr.up,uSun)));
     const skyRefl=waterSky(ray,fr.up,uSun,uSunE,day);
@@ -1525,7 +1530,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const skyOpening=mix(vec3(skyGap.mul(.91).add(.09)),vec3(.12,.24,.16),shore.mul(.94));
     const bank=skyRefl.mul(skyOpening);
     waterBlend(waterMat);
-    waterMat.emissiveNode = bank.mul(fres).mul(select(frontFacing,1,.045)).add(vec3(.59,.69,.73).mul(foam).mul(day.mul(.72).add(.078))).add(body.mul(vec3(.34,.57,.72)).mul(uSunE).mul(day.mul(.126).add(.01)));
+    waterMat.emissiveNode = bank.mul(light.mirror).mul(select(frontFacing,1,.045)).add(vec3(.59,.69,.73).mul(foam).mul(day.mul(.72).add(.078))).add(body.mul(light.body).mul(vec3(.32,.46,.64)).mul(uSunE).mul(day.mul(.126).add(.01)));
     // shallow water is clear over its bed (the terrain darkens the bed with depth) and closes
     // up as it deepens; the reflection stays at grazing angles, the foam is opaque
     waterMat.transparent = true;
@@ -1533,10 +1538,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // where a river drops over a cliff the height map stands its surface up into a sheet hanging
     // off the rock; the fall is drawn by falls.ts instead, so a steep surface is not drawn here
     const level = smoothstep(0.35, 0.6, upDot);
-    // Refracted path through the water column (Snell, air → water).
-    const transmission=cosv.mul(cosv).sub(1).div(1.333**2).add(1).sqrt();
-    const pathDepth=depth.div(transmission).mul(course.mul(.78).add(1));
-    const topOpacity = mix(max(max(float(1).sub(exp(pathDepth.mul(-.31))).mul(.986), fres.sqrt()), foam), chute, steepW).clamp(0.0, 0.97).mul(level);
+    const topOpacity = mix(max(light.alpha,foam), chute, steepW).clamp(0, .99).mul(level);
     // From below, bottom depth no longer measures the optical path. Leave the overhead
     // window clear and close it at grazing incidence, where the underside reflects.
     const underside = max(foam, mix(float(0.84), float(0.045), smoothstep(0.62, 0.76, cosv))).mul(level);
@@ -1559,13 +1561,15 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const p=vStrip.xz,uv=stripUV(p.x,p.y),fr=frame(p.x);
     const depth=bedDepth;
     bottom.maskNode=depth.greaterThan(.82);
-    const {grad,fine,coarse,pebbles,colour}=riverBed(p,uv,depth);
-    const detail:any=mix(texture(gN,fine).depth(int(L.sand)).rg,texture(gN,coarse).depth(int(L.gravel)).rg,pebbles);
-    const slope=detail.sub(.5).mul(1.1).sub(grad);
+    const {grad,fine,coarse,pebbles,colour,focus}=riverBed(p,uv,depth);
+    const sandN=texture(gN,fine).depth(int(L.sand)).rg.sub(.5);
+    const stoneN=texture(gN,coarse).depth(int(L.gravel)).rg.sub(.5);
+    const slope=mix(vec2(sandN.x.mul(.8).add(sandN.y.mul(.6)),sandN.y.mul(.8).sub(sandN.x.mul(.6))),
+      vec2(stoneN.x.mul(.96).sub(stoneN.y.mul(.28)),stoneN.y.mul(.96).add(stoneN.x.mul(.28))),pebbles).mul(1.1).sub(grad);
     const normal=normalize(fr.up.add(fr.t.mul(slope.x)).add(vec3(0,0,slope.y)));
     const day=shadowFn({P:positionWorld,L:uSun});
     bottom.normalNode=transformNormalToView(normal);
-    bottom.colorNode=colour;
+    bottom.colorNode=colour.mul(focus);
     bottom.emissiveNode=colour.mul(ambient(day,float(.88),uSunE,dot(fr.up,uSun)));
   }
   const bedEye=tileBatch();

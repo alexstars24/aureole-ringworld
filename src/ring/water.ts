@@ -29,14 +29,17 @@ function mode(x:number,z:number,amplitude:number,phase:number){
 export const swells=[
   mode(.31,.083,.014,.7),mode(.46,-.23,.009,1.9),mode(.64,.42,.006,4.2),
 ];
+// Each group has two neighbouring directions and frequencies. Their
+// interference gives a crest finite length and a slower travelling envelope.
+// Keep both members of each pair in the low-resolution reflection pass.
 export const ripples=[
-  // Spread the low band around the prevailing direction. The several
-  // crests that still resolve from a distant bank form short packets,
-  // rather than leaving a single train of parallel lines.
-  mode(1.29,-.39,.0047,2.1),mode(.91,.76,.0051,4.48),mode(1.64,.19,.0039,.54),
-  mode(2.24,1.51,.0042,.3),mode(3.91,-2.43,.0035,5.7),
-  mode(6.73,1.78,.0029,2.8),mode(8.12,6.34,.0021,1.6),mode(13.6,-4.32,.0015,3.4),
-  mode(19.24,7.62,.0012,4.1),mode(22.21,-15.65,.00087,6.1),
+  mode(.94,.62,.0072,2.1),mode(1.22,.23,.0064,4.48),
+  mode(1.73,-.82,.0061,.54),mode(2.19,-.31,.0054,.3),
+  mode(2.01,2.76,.0047,1.3),mode(2.96,2.29,.0043,5.7),
+  mode(4.62,-2.14,.0039,2.8),mode(5.02,-3.91,.0031,.1),
+  mode(7.43,3.59,.0027,1.6),mode(8.74,1.36,.0022,3.4),
+  mode(7.13,11.29,.0018,4.1),mode(11.02,9.13,.00157,6.1),
+  mode(18.44,-2.65,.0012,.42),mode(21.72,-9.99,.001,3.83),
 ];
 export function waveAt(s:number,z:number,time:number){
   const energy=.54+.46*airAt(s,z,time);

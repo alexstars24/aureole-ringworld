@@ -5,7 +5,7 @@ import { movingFinish } from './surfaces.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { R,stripToWorld } from '../ring/const.ts';
 import { NEAR_CASTER } from './shadows.ts';
-import { boardTravel,type Shutter } from '../ring/masonry.ts';
+import { boardTravel,moveBoards,type Shutter } from '../ring/masonry.ts';
 
 export function shutters(scene:T.Scene,windows:Shutter[],surface:T.DataArrayTexture){
   const pieces:T.BufferGeometry[]=[];
@@ -38,12 +38,7 @@ export function shutters(scene:T.Scene,windows:Shutter[],surface:T.DataArrayText
     mesh.count=0;
     for(const w of windows){
       const night=dark[Math.floor(w.s/3000)]>w.threshold;
-      if(w.night!==night){
-        w.open=!night;
-        if(w.night===undefined)w.slide=+w.open;
-        w.night=night;
-      }
-      w.slide+=Math.sign(+w.open-w.slide)*Math.min(Math.abs(+w.open-w.slide),Math.max(0,dt)*1.17);
+      moveBoards(w,night,dt);
       if(Math.abs(s-w.s)>167||Math.abs(z-w.z)>167)continue;
       for(const k of [-1,1]){
         const x=w.s+k*(.972+boardTravel(w));

@@ -29,6 +29,8 @@ At walking height, compare `court-archive`, `court-supper`, `court-lane` and `co
 
 ### Moving water
 
+At `shingle-hook` read the dry crest, the shallow return channel and the deep lake as one section. Then stand at `shingle-lee`. A submerged toe should fade into clear water, not disappear under a painted rim. Inspect the broken sunlight at `lake-glint` and the cooler shade at `sky-pool`. Keep reflection separate from transmitted light: the final blend already applies opacity.
+
 Follow a single crest, then turn away from the sun. Watch the reflected mill piers break up as ripples pass. Look for an impulse moving with the river, independently of the crests. Separate the glints from the darker reflection of the bank. The upper lake drains over a worn stone channel into a broken curtain. Below, look for a spreading disturbance where it lands. At night keep spray readable without turning it into a source of light.
 
 Compare `mill-stream`, `lake-glint`, `sky-pool`, `sky-outlet`, `sky-plunge`, `falls-night` and `sky-pool-night`. At the court compare the dark stone and gilt collars of the hearing floor to the outer arcade from `court-walk`, then retreat to `court-west` for the silhouette.

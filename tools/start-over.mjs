@@ -23,6 +23,8 @@ try{
   await p.waitForFunction(()=>JSON.parse(localStorage['ringworld.settings.3']||'{}').firstPerson===false);
   await p.evaluate(()=>{
     const d=__dbg;
+    const w=d.RS.windows[0];
+    w.open=w.night;
     d.book.pin={name:'old',s:512,z:0};
     d.RS.masonry.bridge=true;
     d.RS.boats.dinghies[0].route.s+=9;
@@ -35,6 +37,12 @@ try{
   await p.keyboard.press('ArrowDown');await p.keyboard.press('Enter');
   await button('Cancel');
   assert(await p.evaluate(()=>__dbg.book.pin.name==='old'&&__dbg.RS.masonry.bridge));
+  await button('Continue');
+  assert(await p.evaluate(()=>{
+    const w=__dbg.RS.windows[0];
+    return w.night!==undefined&&w.open===w.night&&__dbg.book.shutters.length>0;
+  }),'manual shutter did not survive reload');
+  await p.reload();await ready();
   await p.evaluate(()=>{window.original=__dbg.RS;window.grid=__dbg.world.height;});
   await button('New game');
   await p.evaluate(()=>{window.start=performance.now();});
@@ -45,7 +53,7 @@ try{
       const d=__dbg;
       const saved=JSON.parse(localStorage['ringworld.two-shores.3']);
       return {ms:performance.now()-window.start,same:d.RS===window.original&&d.world.height===window.grid,
-        reset:!d.book.pin&&!saved.pin&&!d.RS.masonry.bridge&&d.RS.boats.dinghies[0].route.s===1513.35
+        reset:!saved.shutters?.length&&!d.book.pin&&!saved.pin&&!d.RS.masonry.bridge&&d.RS.boats.dinghies[0].route.s===1513.35
           &&d.player().st.s===1500&&!d.aboard()&&!d.mounted()&&!d.sitting(),
         settings:JSON.parse(localStorage['ringworld.settings.3']).firstPerson===false};
     });

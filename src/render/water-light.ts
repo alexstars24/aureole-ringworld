@@ -13,9 +13,9 @@ function phase(p:any,t:any,w:typeof swells[number]){
 // same phase and Jacobian for the reflection and the lit interface.
 function carried(p:any,t:any){
   let q=p, ds:any=vec2(1,0), dz:any=vec2(0,1);
-  for(const w of swells.slice(0,2)){
+  for(const w of swells){
     const a=phase(p,t,w), axis=vec2(w.s/w.k,w.z/w.k);
-    const travel=axis.mul(w.amplitude*12);
+    const travel=axis.mul(w.amplitude*16);
     q=q.add(travel.mul(cos(a)));
     const shear=travel.mul(sin(a));
     ds=ds.sub(shear.mul(w.s));dz=dz.sub(shear.mul(w.z));
@@ -40,14 +40,44 @@ export function waveField(p:any,t:any,wind:any,fetch:any){
       const k=vec2(w.s,w.z);
       const axis=small?vec2(dot(k,drift.ds),dot(k,drift.dz)):k;
       const footprint=max(abs(dot(dx,axis)),abs(dot(dy,axis)));
-      const resolve=smoothstep(2.85,.62,footprint);
+      const resolve=smoothstep(3.02,.83,footprint);
       slope=slope.add(axis.mul(cos(phase(small?drift.q:p,t,w)).mul(resolve).mul(-w.amplitude)));
     }
     return slope;
   };
   const long=band(swells).mul(wind.mul(.46).add(.54)).mul(fetch);
-  const short=band(ripples,true).mul(wind.mul(.69).add(.405));
+  const short=band(ripples,true).mul(wind.mul(.98).add(.38));
   return {slope:long.add(short),blur:smoothstep(.04,.82,max(length(dx),length(dy)))};
+}
+
+// Follow a sun ray from a shallow bed back to the refracting surface.
+// To first order, variations in irradiance are minus the divergence of
+// horizontal ray displacement. A crest concentrates light, a trough
+// spreads it. Discard unresolved wavelengths and deep, scattered light.
+// This is a weak-lens approximation, not a texture projected on the bed.
+export function bedFocus(p:any,t:any,depth:any,sun:any,frame:any,range:any){
+  const mu=dot(sun,frame.up);
+  return Fn(()=>{
+    const gain=float(1).toVar();
+    If(depth.lessThan(8).and(range.lessThan(38)).and(mu.greaterThan(.12)),()=>{
+      const eta=1/1.333;
+      const vertical=mu.mul(mu).sub(1).mul(eta*eta).add(1).sqrt();
+      const intercept=p.add(vec2(dot(sun,frame.t),sun.z).mul(depth.mul(eta).div(vertical)));
+      const drift=carried(intercept,t);
+      const wind=blown(intercept.x,intercept.y,t);
+      let curvature:any=float(0);
+      for(const w of ripples.slice(0,12)){
+        const theta=phase(drift.q,t,w);
+        const spread=depth.mul(w.k*.028);
+        curvature=curvature.add(sin(theta).mul(w.amplitude*w.k*w.k).div(spread.mul(spread).add(1)));
+      }
+      const focus=curvature.mul(depth).mul(mu.mul(eta).div(vertical).oneMinus())
+        .mul(wind.mul(.98).add(.38));
+      const visible=smoothstep(38,19,range).mul(smoothstep(8,3.3,depth)).mul(smoothstep(.12,.43,mu));
+      gain.addAssign(visible.mul(focus.div(abs(focus).mul(1.6).add(1))));
+    });
+    return gain;
+  })();
 }
 
 // Roll off sub-pixel solar reflections before the bloom pass. Preserve
@@ -64,13 +94,14 @@ export function waterHighlights(){
 // Direct sunlight is already evaluated by the shadowed material. A second
 // sun in emissive light would show through roofs and pool cliffs.
 export function waterSky(ray:any,up:any,sun:any,energy:any,day:any){
-  const lit=day.mul(smoothstep(-.075,.16,dot(sun,up)));
+  // Local shade cuts the direct beam, not the entire sky hemisphere.
+  const lit=day.mul(.46).add(.54).mul(smoothstep(-.075,.16,dot(sun,up)));
   const horizon=pow(float(1).sub(abs(dot(ray,up)).min(1)),4);
   const low=smoothstep(.5,.04,dot(sun,up));
   const forward=dot(ray,sun).max(0).pow(5);
-  const air=mix(vec3(.254,.365,.447),vec3(.82,.411,.156),low.mul(forward));
+  const air=mix(vec3(.218,.326,.437),vec3(.82,.411,.156),low.mul(forward));
   // A narrow, luminous horizon changes rapidly when a crest tips.
-  const sky=mix(vec3(.039,.098,.187),air,horizon)
+  const sky=mix(vec3(.038,.102,.206),air,horizon)
     .add(vec3(.19,.218,.235).mul(horizon.mul(horizon)));
   const twilight=vec3(.009,.021,.047).add(vec3(.091,.122,.174).mul(horizon));
   // At night a rising ray can still see daylight on the opposite
@@ -89,6 +120,17 @@ export function waterView(n:any,incident:any){
   const dir=normalize(vec3(incident)),mu=dot(n,dir);
   const cosv=abs(mu).clamp(.02,1);
   return {cosv,ray:dir.sub(n.mul(mu.mul(2))),fres:pow(cosv.oneMinus(),5).mul(.9796).add(.0204)};
+}
+
+// Refract the path through the column, then partition incident light.
+// The renderer multiplies the fragment by opacity during compositing;
+// un-premultiply first, or shallow reflections are attenuated twice.
+export function column(depth:any,cosv:any,fres:any,density:any){
+  const transmitted=cosv.mul(cosv).sub(1).div(1.333**2).add(1).sqrt();
+  const path=depth.max(0).div(transmitted);
+  const scatter=path.mul(density).negate().exp().oneMinus().mul(fres.oneMinus());
+  const alpha=scatter.add(fres).max(.001);
+  return {path,alpha,body:scatter.div(alpha),mirror:fres.div(alpha)};
 }
 
 // Keep normal colour blending. Mark the interface in unused scene alpha
@@ -127,7 +169,7 @@ export function reflectBanks(col:any,dep:any,project:any,eye:any,rd:any,distance
       // the glints in the direct BRDF, not as disjoint reflected pixels.
       const footprint=distance.div(abs(dot(up,rd)).max(.035));
       const slope=band(swells).mul(wind.mul(.46).add(.54)).mul(smoothstep(105,45,distance))
-        .add(band(ripples.slice(0,4),true).mul(wind.mul(.69).add(.405)).mul(smoothstep(980,68,footprint).mul(.86).add(.14)));
+        .add(band(ripples.slice(0,6),true).mul(wind.mul(.98).add(.38)).mul(smoothstep(910,42,footprint).mul(.86).add(.09)));
       const normal=normalize(vec3(up.x.add(up.y.mul(slope.x)),up.y.sub(up.x.mul(slope.x)),float(slope.y)));
       const {ray,fres}=waterView(normal,rd);
       const rise=dot(ray,up);

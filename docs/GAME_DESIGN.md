@@ -6,7 +6,7 @@
 
 The player chooses a destination, decides how to reach it and follows whatever catches their attention on the way. This is the only core activity. Open directly into the country. No required itinerary, unlocks, timed courses, species list or narrative gate.
 
-- **From a distance**, a large shape should make sense: the dam holds back a lake, an elevated street joins two banks. The field glass can mark actual ground overhead.
+- **From a distance**, a large shape should make sense: the dam holds back a lake, an elevated street joins two banks. The field glass magnifies actual ground overhead. Looking leaves no mark unless the traveller deliberately records the place.
 - **On approach**, the landscape presents a choice. A crest costs a climb but buys a long descent. A low route reveals the spaces under a bridge. Leave stretches of quiet between discoveries.
 - **At hand**, let the player try something. A lamp goes dark, a loom answers a stroke, the mill leaves lower into a path across the water. Use one contextual action with a clear reach and an unobstructed target.
 - **On return**, a familiar street should be recognisable in different light. Workers finish an errand while the player is away. A changed lamp stays changed. A different approach reveals a door hidden on the first visit.
@@ -21,7 +21,7 @@ The person owns position, momentum and senses. First person is the default, with
 | Swim and dive | Cross the surface in either view. Hold depth with no rise or dive command. Pull out onto a reachable edge. |
 | Ride overland | Approach the saddle or muzzle. Six feet must find a dry line before a turn or descent. Follow the eye independently of the reins. Leave the animal in a place that can be found again. |
 | Board or row | A passenger can look about and leave mid-crossing. At the oars, steer the hull independently of the eye. A grounded bow should back out. A boat left behind becomes a reason to recognise that bank. |
-| Glide | Double-tap jump over a drop or use the wing control. Spend height, trade a dive for speed and keep momentum on folding. Tension the spars for range or slacken them for turns. Use the field glass to compare landing heights. No powered ascent. |
+| Glide | Double-tap jump over a drop or use the wing control. Spend height, trade a dive for speed and keep momentum on folding. Use ordinary movement: forward extends the glide, back slows the approach, left and right bank. Judge the landing by eye. No powered ascent. |
 | Free flight | Steer the upright traveller. Look independently while coasting. Time continues. Leave at the current feet and heading; safe recovery is separate. |
 
 ## Conversation

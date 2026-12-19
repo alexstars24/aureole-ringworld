@@ -156,15 +156,30 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
       box(0,entry*(b-.09),w,.18,y0,e,wall,code,true);
       const back=-entry*(b-.09);
       const rear=body.add(s,z+back,w,.18,y0,e);
-      rear.lights=[];
+      rear.lights=[];q.room!.lights=rear.lights;
       for(let j=1;j<storeys;j++){
         const y=base+j*story;
-        const window={s,z:z+back+entry*.169,h:y+1.695,threshold:.33+.45*((seed*39+.41*(j-1))%1),open:true,slide:1};
+        const window={s,z:z+back+entry*.195,h:y+1.695,threshold:.33+.45*((seed*39+.41*(j-1))%1),open:true,slide:1};
         rear.lights.push(window);body.windows.push(window);
         box(0,back,w,.18,j===1?y0:y,y+.9,wall,code);
         box(0,back,w,.18,y+2.44,y+story,wall,code);
         for(const k of signs)box(k*(a+1.9)*.5,back,a-1.9,.18,y+.9,y+2.44,wall,code);
-        box(0,back,4.05,.43,y+.87,y+.98,oak,WOOD);
+        // A stone drip outside, an oak header bearing on two jambs.
+        // Leave the full 3.81 m travel of each leaf clear inside.
+        const outside=back-entry*.18;
+        box(0,outside,4.29,.37,y+.81,y+.976,marl,STONE);
+        box(0,back-entry*.046,4.47,.255,y+2.44,y+2.68,oak,WOOD);
+        for(const k of signs)box(1.97*k,outside,.184,.166,y+.976,y+2.441,oak,WOOD);
+        trim(true);
+        for(const k of signs){
+          box(1.64*k,outside,.23,.272,y+.57,y+.81,marl,STONE);
+          box(k*3.855,back+entry*.19,.08,.187,y+.86,y+2.551,oak,WOOD);
+        }
+        for(const level of [.904,2.486]){
+          box(0,back+entry*.193,7.72,.225,y+level-.043,y+level+.043,oak,WOOD);
+          box(0,back+entry*.292,7.74,.039,y+level-.064,y+level+.064,coal,METAL);
+        }
+        trim(false);
         for(let i=-2;i<=2;i++)box(i*.917,back,.115,.23,y+.98,y+2.44,oak,WOOD);
       }
       // Each flight lies over the previous one. Return by the centre aisle.

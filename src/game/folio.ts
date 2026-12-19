@@ -116,9 +116,9 @@ export function folio(book:RecordBook,controls:Controls,game:{
      const eye=game.pose();
      if(first){cursor.s=eye.s;cursor.z=eye.z;wide=false;}
      const target=book.pin;
-     const current=target?button('Show pin',()=>detail(target),distance(gap(target,eye))):'';
+     const current=target?button('Show pin',()=>detail(target),target.h===undefined?distance(gap(target,eye)):''):'';
      const arrivals=flying?[...skyStations.map(({arrival,name})=>({...arrival,name})),{...houseApproach,name:house.name}]:[];
-     const places=[...seats,...arrivals,...book.sightings].map(p=>button(p.name,()=>flying?fly(p):pin(p.name,p),distance(gap(p,eye))));
+     const places=[...seats,...arrivals,...book.sightings].map(p=>button(p.name,()=>flying?fly(p):pin(p.name,p),book.sightings.includes(p)?'':distance(gap(p,eye))));
      const bar=wide?'':`<div class="chartbar"><span id="district"></span><span id="range"></span>`+
        button('−',()=>zoom(-1),'','zoom')+button('+',()=>zoom(1),'','zoom')+'</div>';
      if(!first&&!which)which=actions.length;

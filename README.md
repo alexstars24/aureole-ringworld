@@ -22,12 +22,12 @@ Open the game above and select **Explore**. On return, **Continue** resumes your
 | Action | Keyboard / mouse | Xbox |
 |---|---|---|
 | Move / look | WASD / mouse | Left / right stick |
-| Sprint or trim wing / walk or brake | Shift / Alt | RT / LT |
+| Sprint / walk | Shift / Alt | RT / LT |
 | Jump / vault / rise | Space | A |
 | Open or fold the wing above a drop | Double-tap Space or press V | Double-tap A or press Y |
-| Dive / release grip | C | B |
+| Dive underwater / release grip | C | B |
 | Grip steep terrain | R | LB |
-| Look closer / mark on release | Hold Q | Hold RB |
+| Look closer | Hold Q | Hold RB |
 | Interact / board or leave a boat | E | X |
 | Map / pause | M / Tab | View / Menu |
 | Bearings and hints / hide display in flight | G | Left stick click |
@@ -36,7 +36,7 @@ Open the game above and select **Explore**. On return, **Continue** resumes your
 
 **Settings.** Select **Controls** to see the live keyboard bindings or Xbox layout. Select a keyboard action, then press a key to reassign it. Conflicting keys swap. Use the left and right arrows or D-pad to adjust values. **Bearings & hints** hides place names, the pin indicator and brief swimming and climbing reminders without turning off sound captions or the mill control.
 
-**On foot.** Head towards a low wall or rail and jump to climb onto or vault it if there is a clear landing. At the waterline, face a low jetty and press forward and jump to pull up. Underwater, release the rise and dive controls to hold depth. Inside the settlements, walk straight through the open doorways. Through 480 doorways you can enter cottages, raised homes, shops, stores, watch rooms, a mill, galleries and a council chamber. At Crownbridge, climb from the water landing to the west galleries or take the south return off the bridge street to the council chamber. In 153 street buildings the timber stairs lead to working lofts and sleeping places. Face an upstairs window to work its shutters. The 15 watch chambers and two cistern rooms still require flight to their balconies. Not every shaft, tower or ruin has an interior.
+**On foot.** Head towards a low wall or rail and jump to climb onto or vault it if there is a clear landing. At the waterline, face a low jetty and press forward and jump to pull up. Underwater, release the rise and dive controls to hold depth. Inside the settlements, walk straight through the open doorways. Through 480 doorways you can enter cottages, raised homes, shops, stores, watch rooms, a mill, galleries and a council chamber. At Crownbridge, climb from the water landing to the west galleries or take the south return off the bridge street to the council chamber. In 153 street buildings the timber stairs lead to working lofts and sleeping places. Face an upstairs window to work its shutters. Your choice survives a reload until the household changes them at dusk or dawn. The 15 watch chambers and two cistern rooms still require flight to their balconies. Not every shaft, tower or ruin has an interior.
 
 **On the street.** Face someone and press E / X to greet them. Press it again for **Talk**. Ask about work or the district with E / X and R / LB. C / B says farewell. You can also turn away or walk off. The street keeps moving. There are no speech labels over heads.
 
@@ -50,9 +50,9 @@ Open the game above and select **Explore**. On return, **Continue** resumes your
 
 **Above and below.** Look for the three holes in the limestone at **The Sounding Vaults**. From the dry entrance follow the high fork over the lower walk, tap a blue-green crystal with E / X, or take one of three crosscuts down to the stream. Both levels have a way back. On the far bank take the long timber way up to **The Hanging Nursery**. Walk rather than sprint across **The Blue Stair**. Below the high country, follow the break in **The Keels**, wait for the three spouts at **The Breathers** and look for the dry crossing through **The White Orchard**.
 
-**From a height.** Step out and double-tap jump. The wing opens into your direction of travel. Look to steer, pitch down or hold dive to gain speed, and ease up or brake for a landing. Bank early at speed; folding the wing keeps your momentum. At speed, hold **Shift / RT** to stretch the wing for distance. Release to turn tightly. You always lose height.
+**From a height.** Step out and double-tap jump. Hold W for distance, S to slow down and descend, A or D to turn. On a controller use the left stick. Let go to coast. Looking steeply down while moving forward trades height for speed. Folding keeps your momentum.
 
-**Field glass.** Hold **Q / RB** to look and release to mark a surface. When looking down from land or a glide with bearings on, **Trim +12 m** means about twelve metres to spare at steady speed on a straight course. Allow extra for launch, turns and intervening ridges. Looking through the glass in flight does not steer or dive. The map retains twenty sightings, including elevation.
+**Field glass.** Hold **Q / RB** to look. Lower it to continue. To keep a place on the map, press **E / X** while looking. The glass gives no distance or landing estimate. It does not steer the wing.
 
 **Reading the map.** Drag or use WASD / the left stick. Zoom with the wheel, + and − or RB and LB. At street scale a pale notch shows the entrance. The lines on the hills are 12 metres apart in elevation. The map is a plan view: where streets overlap it does not separate levels. Press Q / X to pin the cursor or F / Y to fly there. **Show pin** brings a distant mark back into view. The bearing follows the camera during flight; passing overhead does not clear the mark. Land, climb or swim within five metres to reach it. For glass sightings, match the height too.
 

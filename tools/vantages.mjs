@@ -3,6 +3,8 @@ import { homes } from '../src/ring/homes.ts';
 // Eye level and long views of the same country. Coordinates in metres on the
 // unrolled strip; angles in degrees, light in radians after local noon.
 const routes=[
+ ['shingle-hook',13517,470,439,-33,-33,-.69,true],
+ ['shingle-lee',13640,287,259,10,-5,-.43,true],
  ['kettle-high',8350,-825,251,0,-26,-.54,true],
  ['kettle-ridge',8526,-863,1.7,6,-4,-.54],
  ['mill-bed',4560,-14,-.86,165,-13,-.45],

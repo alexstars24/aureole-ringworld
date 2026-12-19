@@ -12,7 +12,7 @@ import { fbm,ss } from '../../src/ring/noise.ts';
 const mix=(a:number,b:number,f:number)=>a+(b-a)*f;
 export function landforms(H:Float32Array,W:Float32Array){
   function patch(x:number,y:number,a:number,b:number,level:number|((u:number,v:number)=>number),
-    shape:(u:number,v:number,n:number,g:number,base:number)=>number,rounded=false){
+    shape:(u:number,v:number,n:number,g:number,base:number)=>number,rounded=false,connected=false){
     for(let j=Math.max(0,Math.floor((y+HW-b)/DX));j<Math.min(NZ,(y+HW+b)/DX);j++)
       for(let i=Math.floor((x-a)/DX);i<(x+a)/DX;i++){
         const s=(i+.5)*DX,z=(j+.5)*DX-HW,k=j*NX+i;
@@ -24,10 +24,11 @@ export function landforms(H:Float32Array,W:Float32Array){
         const f=ss(0,21,margin)*(1-ss(rounded?.61:.71,1,edge+n*(rounded?.057:.123)));
         const datum=typeof level==='number'?level:level(u,v);
         if(!f||W[k]>-100&&datum===-100)continue;
-        const h=shape(u,v,n,g,H[k]);
+        const base=H[k],h=shape(u,v,n,g,base);
         H[k]=mix(H[k],h,f);
-        // Only fully enclosed bowls may have their own water table.
-        if(datum===0||f===1||W[k]>-100)W[k]=H[k]<datum-.03?datum:-100;
+        // Only enclosed bowls get a new water table. A spit shares the
+        // existing reservoir level all the way through its blended toe.
+        if(datum===0||f===1||W[k]>-100||connected&&h!==base)W[k]=H[k]<datum-.03?datum:-100;
       }
   }
   // The salt works have three basins. Water in the two deeper ones
@@ -99,6 +100,29 @@ export function landforms(H:Float32Array,W:Float32Array){
     return 181+u*.049+v*.016+g*1.6+4*n+
       (1-exit)*(table*cut*(57+16*n+4*g)+bench*6+ss(213,271,Math.abs(v))*(18+53*n));
   });
+  // Two longshore spits on the uninhabited side of the high lake.
+  // Rework the actual shallows: a submerged toe, a low walkable shingle
+  // crest and a drowned channel behind it. Leave the shipping lane deep.
+  patch(13776,294,386,210,255,(u,v,n,g,base)=>{
+    const s=13776+u,z=294+v,{centre,width}=valley(s);
+    const bank=z-centre-width;
+    const sand=fbm(s+.65*z,z*2.7,295,3,472);
+    const wash=fbm(s-.34*z,z*.68,158,3,462);
+    const hook=(x:number,origin:number,length:number)=>{
+      const t=(x-origin)/length;
+      const reach=ss(-.19,.16,t)*ss(1.16,.93,t);
+      const root=ss(.44,-.06,t);
+      const spine=bank+79-97*(t-.69)**2-16*Math.sin(5*t)-22*n-9*g
+        -root*43+12*wash-ss(.78,1.03,t)*27;
+      const rib=Math.abs(spine+3*sand);
+      const crest=ss(31-14*t+11*wash+11*root,3,rib+4*g+2*sand);
+      const cut=ss(48,9,Math.abs(spine-48+8*g+16*wash))*(1-root);
+      const shoal=253.5+.022*spine+crest*(3.8-1.8*t)-cut*2.3+1.17*g+.69*sand+1.6*wash+root*2;
+      return {reach:reach*ss(93,38,rib+21*wash),shoal};
+    };
+    const west=hook(u,-296,281),east=hook(-u,-243,155);
+    return mix(mix(base,west.shoal,west.reach),east.shoal,east.reach);
+  },true,true);
   // The old head of a hanging glacier. A tongue of moraine divides
   // two deep blue pools. Cross its neck to reach the snow saddle; a
   // second, higher walk follows the stepped lip of the entire cirque.
@@ -110,9 +134,18 @@ export function landforms(H:Float32Array,W:Float32Array){
     const back=ss(2,-152,y+21*g);
     const spur=ss(141,229,r+26*n)*(1-saddle);
     const moraine=ss(53,7,Math.abs(u-divideLine(v)+10*n+6*g));
-    const scrape=ss(117,58,r)*(1-ss(0,.71,moraine));
+    // Shorelines follow the old direction of flow. Short rock ribs on
+    // the scoured side; a fan of sorted till on the lee side. Keep the
+    // through walk on the medial moraine above the water.
+    const rib=fbm(u+.53*v,v*2.4,284,3,512);
+    const headland=ss(165,40,Math.abs(u+148))*ss(-10,-75,v);
+    const fan=ss(156,37,Math.abs(u-145+.56*v))*ss(4,75,v);
+    const shore=ss(48,84,r)*ss(136,104,r);
+    const cut=r+shore*(9*rib+19*headland+fan*(28+13*g)+7*Math.sin(.071*u+.04*v+3*n));
+    const scrape=ss(117,58,cut)*(1-ss(0,.71,moraine));
+    const ledge=ss(108,83,cut)*ss(47,93,cut)*ss(12,49,Math.abs(u-divideLine(v)));
     const lapse=ss(145,286,v+11*n+6*g);
-    return 442.8+4.1*n+g*2.7-scrape*(28+7*n)+sill*(8+13*n+7*g)+
+    return 442.8+4.1*n+g*2.7+ledge*(4+7*rib)+shore*(2.4*rib+1.7*g)-scrape*(28+7*n)+sill*(8+13*n+7*g)+
       spur*(back*(55+46*n+26*g)-9+27*n+13*g)+moraine*(3.12+n)+.012*Math.abs(u)-lapse*(108+68*n);
   },true);
   // A seep in a deflation hollow between the long dunes. Its fresh

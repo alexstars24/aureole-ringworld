@@ -11,10 +11,10 @@ export const layout = {
   wing: { key:'KeyV', pad:3, label:'Glide / fold in air' },
   grab: { key:'KeyR', pad:4, label:'Grip a steep slope' },
   down: { key:'KeyC', pad:1, label:'Dive / descend / brake' },
-  sprint: { key:'ShiftLeft', pad:7, label:'Sprint / fast stroke / trim wing' },
+  sprint: { key:'ShiftLeft', pad:7, label:'Sprint / fast stroke' },
   walk: { key:'AltLeft', pad:6, label:'Walk / slow' },
   use: { key:'KeyE', pad:2, label:'Interact / speak' },
-  mark: { key:'KeyQ', pad:5, label:'Look closer / mark' },
+  mark: { key:'KeyQ', pad:5, label:'Field glass' },
   atlas: { key:'KeyM', pad:8, label:'Field atlas' },
   guide: { key:'KeyG', pad:10, label:'Toggle bearings' },
   menu: { key:'Tab', pad:9, label:'Pause / settings' },
@@ -46,7 +46,7 @@ type Pad={buttons:readonly Pick<GamepadButton,'pressed'|'value'>[];axes:readonly
 const pressed=(b:Pad['buttons'][number])=>b.pressed||b.value>.4;
 
 export class Controls {
-  held=new Set<string>();tap=new Set<Action>();pad=false;buttons:boolean[]=[];axes=[0,0,0,0];
+  held=new Set<string>();tap=new Set<Action|'sight'>();pad=false;buttons:boolean[]=[];axes=[0,0,0,0];
   private activePad=-1;
   private blocked=new Set<number>();
   private parked:number[]=[];
@@ -59,7 +59,8 @@ export class Controls {
       if(now-this.jumpAt<=360){this.tap.add('wing');this.jumpAt=-Infinity;}
       else this.jumpAt=now;
     }
-    this.tap.add(a);
+    // Capture the chord at the edge, even if the glass is lowered before the frame.
+    this.tap.add(a==='use'&&this.down('mark')?'sight':a);
   }
   capture:Action|null=null;
   opts:Options;
@@ -132,12 +133,13 @@ export class Controls {
     const edges=b.map((v,i)=>v&&!this.buttons[i]);
     if(edges.some(Boolean)||this.axes.some(x=>Math.abs(x)>.05))this.pad=true;
     if(!p)this.pad=false;
+    this.buttons=b;
     for(const a of actions)if(edges[layout[a].pad])this.press(a);
-    this.buttons=b;return edges;
+    return edges;
   }
   down(a:Action){return this.held.has(this.opts.bind[a])||!!this.buttons[layout[a].pad];}
   name(a:Action){return this.pad?padLabels[layout[a].pad]??'Left stick':shortKey(this.opts.bind[a]);}
-  take(a:Action){return this.tap.delete(a);}
+  take(a:Action|'sight'){return this.tap.delete(a);}
   active(a:Action){return this.take(a)||this.down(a);}
   travel(look:{yaw:number;pitch:number}):Input{
     return {...this.movement(),camYaw:look.yaw,pitch:look.pitch,

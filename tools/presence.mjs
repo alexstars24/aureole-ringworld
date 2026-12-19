@@ -92,7 +92,7 @@ try{
   });
   console.log('Stair profile and maximum successive eye-step difference (m):',motion);
   for(const r of motion)assert(r.n>24&&r.err<.001&&r.jitter<.002);
-  // No columns or survey flight. Keep both spars tensioned until
+  // No columns, modifiers or survey flight. Hold forward until
   // crossing the last fragment; leave room to brake on the meadow.
   const site=courtSite();
   const arrival=await p.evaluate(({s,z,h})=>{
@@ -102,10 +102,10 @@ try{
     let glided=false,peak=0;
     for(let i=0;i<8000;i++){
       const ds=s-66-q.s,dz=z-q.z,dist=Math.hypot(ds,dz);
-      const excess=q.h-h-3;
-      pl.update(1/60,{moveX:0,moveY:1,camYaw:Math.atan2(dz,ds),sprint:dist>125,
+      const approach=dist<43;
+      pl.update(1/60,{moveX:0,moveY:approach?-1:1,camYaw:Math.atan2(dz,ds),
         jump:i>=12&&i<20,jumpPressed:i===12,wing:i===25,
-        down:dist<excess*3.5&&excess>6,walk:dist<48});
+        pitch:0});
       if(q.mode==='glide'){glided=true;peak=Math.max(peak,q.h);}
       if(glided&&q.mode==='ground')return {peak,ds:q.s-s,dz:q.z-z,height:q.h-h};
     }
@@ -191,7 +191,7 @@ try{
     console.log('Gallery takeoff',sign,flight);
     assert(flight.mode==='glide'&&flight.beyond>12&&flight.height<site.h+court.galleryRise);
   }
-  // Sight from the north deck. Release the glass to save the measured height.
+  // A look must not draw numbers, alter the map or require a button to dismiss.
   await p.evaluate(({site,court})=>{
     const d=__dbg,pl=d.player();pl.resetMotion();
     Object.assign(pl.st,{s:site.s+court.rearX,z:site.z+court.launchEnd-.35,h:site.h+court.galleryRise,
@@ -199,12 +199,13 @@ try{
     Object.assign(d.orbit,{yaw:Math.PI/2,pitch:-1.06});
   },{site,court});
   await p.keyboard.down('q');
-  await p.waitForFunction(()=>document.querySelector('#prompt').textContent.includes('Trim '),null,{timeout:4000});
-  await frames(10);
-  console.log('Glass at launch:',await p.textContent('#prompt'));
+  await frames(25);
+  assert(await p.evaluate(()=>__dbg.RS.camera.fov<25&&!document.querySelector('#prompt').textContent));
   await photo('launch-glass');
-  await p.keyboard.up('q');
-  await frames(4);
+  await p.keyboard.up('q');await frames(14);
+  assert(await p.evaluate(()=>!__dbg.book.pin&&!__dbg.book.sightings.length));
+  await p.keyboard.down('q');await frames(19);await p.keyboard.press('e');
+  await p.keyboard.up('q');await frames(4);
   assert(await p.evaluate(()=>{
     const pin=__dbg.book.pin;
     return pin&&pin.h>0&&pin.h<300&&pin.z>700;
@@ -224,6 +225,26 @@ try{
   console.log('Glass during glide:',looking);
   assert(Math.abs(looking.yaw)<.01&&looking.h>613&&looking.h<615);
   await p.evaluate(()=>{__dbg.book.pin=null;});
+  // Hold a bank beyond a quarter turn, then release it without the
+  // view pulling the pilot back to the old heading.
+  const turns=await p.evaluate(()=>{
+    const d=__dbg,pl=d.player(),q=pl.st,turns=[];
+    for(const sign of [1,-1]){
+      pl.resetMotion();d.controls.clear();
+      Object.assign(q,{s:10000,z:-300,h:700,yaw:0,vs:17,vh:-1.24,mode:'glide'});
+      Object.assign(d.orbit,{yaw:0,pitch:0});
+      const key=sign===1?'KeyD':'KeyA';
+      d.controls.keyboard(key,true);
+      for(let i=0;i<100;i++)d.stepPlayer(1/60);
+      d.controls.keyboard(key,false);
+      const turn=q.yaw;
+      for(let i=0;i<60;i++)d.stepPlayer(1/60);
+      turns.push({turn,drift:q.yaw-turn});
+    }
+    return turns;
+  });
+  console.log('Held turn, then release:',turns);
+  assert(turns[0].turn>1.57&&turns[1].turn< -1.57&&turns.every(v=>Math.abs(v.drift)<.01));
   const terraces=await p.evaluate(({site,wingStair})=>{
     const d=__dbg,pl=d.player(),st=pl.st,heights=[];
     for(const k of [-1,1]){
