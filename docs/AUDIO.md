@@ -4,22 +4,33 @@ A bend in a river should be audible before it becomes visible. Give the listener
 
 ## Score
 
-**When to play.** Take the relationship between wandering and silence in Minecraft as the reference, not its melodies or instrumentation. A journey can begin with footsteps alone. Choose the next piece after a variable rest. Let the listener walk out of the valley where it began without a crossfade or restart. After the last note, give the place back to the listener.
+### Agreed direction
 
-**What to write.** Original Celtic-inspired music. A wind player carries a whole thought. Reserve the harp for a change in colour, a return or the two unequal accents of a dance. Let entire phrases go by without it. The cello grounds the harmony, while the violin enters softly on an inner note, joins across the bar and has long rests. A notated melody for editing need not be a solo in play. Use the lift of two groups of three, open fifths, a raised sixth in the Dorian passages and an occasional short cut. Let a long note or a missing downbeat do as much work as an ornament. Keep the same musical family across the ring without imposing the same mood everywhere.
+Write an original instrumental score with a Celtic identity and the range of a full orchestra. No singing, wordless voices or choir. This applies to the score, not to residents or wildlife. Use Minecraft as a reference for when music arrives and leaves room for silence. Take from the Middle-earth scores the idea that a familiar theme can carry different meanings through orchestration. Do not quote existing music or assign a looping track to each biome.
 
-**Co-writing.** Exchange editable eight-bar melody sketches in MusicXML or MuseScore at concert pitch. The owner revises the line in MuseScore Studio and returns the edited notation or comments by bar. Retain the native MuseScore master and exchange MusicXML. Sing or play the phrase without accompaniment: can the listener follow the opening gesture, anticipate a return and hear why a surprise resolves? Develop the agreed melody before writing harmony, variants or orchestration. Review a rendered performance before replacing any game cue. This is a creative exchange, not a live link to the game.
+### One theme first
 
-**In play.** The notes are currently written in TypeScript. MS Basic supplied instrument samples, not the composition or a notation project. The current score has four 56-bar arrangements. The quay opens with clarinet, the uplands with flute. The crossing leaves its first bar open to harp and cello. The opening returns on harp before the last statement and a slowing cadence.
+Build the main theme around **Mi–Re–Do–La** (E–D–C–A). Use the original eight bars of *Across the Water* in `aa4da72`, not the delayed entrance in `64469aa`. In 6/8, counting eighth notes, the first two bars are **E(3) D(3) | C(3) A(2) F(1)**. Start on the downbeat. Keep the line easy to sing, remember and edit. Carry the phrase through breaths with a held bass or a shared note. Shape dynamics and releases before changing rhythm. Avoid an abrupt dance break, a new ornament on every turn or a change of player halfway through a thought.
 
-**Across the Water.** In the area 5 listening render, compare these passages:
+Discuss the musical idea first. Exchange an eight-bar concert-pitch melody in MuseScore or MusicXML. Keep the owner's editable master intact. Review the bare tune together, then agree on harmony and instrumentation, then audition the performance before changing game audio. Develop other cues from the theme only after it holds together on its own.
 
-- **0:21 · A, bars 9–16.** The flute is a provisional main theme. Keep the E–D, C–A–F contour for the next editing pass. A low D crosses barlines. The A lifts before the melody rests on B-flat. Lean into the high F, then let E–D slip away. The harp enters only in the second half.
-- **0:41 · Low duet.** Let the clarinet and cello carry eight bars alone.
-- **1:01 · Quay dance.** The flute takes a quicker 6/8, with one upper cut and one lower tap inside the beat. The harp marks two pulses. Leave the next eight bars for its return to the opening.
-- **1:39 · B, bars 41–48.** The lower clarinet answers A–D–F in concert pitch. The G bass and B-natural in the second half give it a Dorian turn. This is an independent reply, not a transcription. A and B are adjacent only in the editable 16-bar melody reduction.
+### Initial palette
 
-The [recorded note bank](../ASSETS.md#instrument-samples--2026-12-15) supplies harp, cello, violin, flute for the whistle line, and clarinet. These are sampled notes, not live takes of the pieces. Check attacks and sustained notes separately; a short loop can go out of tune even when the attack sounds right.
+| Instrument | Role |
+|---|---|
+| Irish whistle (tin whistle) | Clear, bright melody for an open road. |
+| Low whistle | A softer, lower statement with audible breath. |
+| Celtic harp | A sparse answer or a bridge between phrases. Leave whole passages without it. |
+| Strings (violins, violas, cellos and double basses) | Sustained bass, open fifths and gradual changes of harmony. Keep the violin within the ensemble. |
+| French horn | A broad statement at a major vista or the court. Save it for scale. |
+
+Most exploration passages need only two or three of these colours. The five are a starting palette, not a requirement to play together. Prefer real, redistributable instrument recordings. A generic concert flute is not a whistle sample.
+
+### Playback and release status
+
+Travel biases the next selection after a variable rest. A region change does not interrupt a piece. Let the environment be heard between pieces.
+
+The published game at `64469aa` has four 56-bar arrangements written in TypeScript. The [recorded note bank](../ASSETS.md#instrument-samples--2026-12-15) supplies orchestral harp, cello, violin, flute and clarinet. The new palette and original-rhythm return above are design decisions, not a new audio release. For comparison, the area 5 render of *Across the Water* at that commit has flute at 0:21, a low duet at 0:41, a faster interlude at 1:01 and clarinet at 1:39.
 
 ## Sound in a place
 

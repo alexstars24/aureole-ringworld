@@ -2,6 +2,12 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · One instrumental theme first · Codex
+
+- **Handoff.** Documentation only over 64469aa. No rebake, new samples, gameplay changes or deployment. See the [score brief](AUDIO.md#score) for the five initial colours and the distinction between the released arrangement and the agreed direction.
+- **Checks.** Compared the written opening in aa4da72 with 64469aa. All 224 tests passed against the tracked code in an isolated checkout. This does not evaluate the sound of a future arrangement.
+- **Next discussion.** Review the original eight bars without accompaniment. Can the listener sing the opening back and follow the line across the breath? Agree on the melody before recording, arranging or integrating any changes.
+
 ## 2026-12-15 · Breathing room for the water air · Codex
 
 - **Setup.** No rebake over aa4da72. Same sample bank, credits, settings and music selection clock. The flute is a provisional theme for co-writing. The clarinet now has an original answer; retire the attempted transcription. See [Audio](AUDIO.md#score) for the listening map.
