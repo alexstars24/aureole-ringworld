@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Pack buildings and cull unseen plants, fit dome inlays, fix flying gravel and return shadows, align both views with footsteps and restore the water theme with an Irish whistle answer.
+
 - 2026-12-15 · Codex · Agree on an instrumental Celtic and orchestral score, five initial colours and the original Mi–Re–Do–La rhythm. Documentation only.
 
 - 2026-12-15 · Codex · Repair detuned clarinet loops and give the water theme a breathing flute line, open fifths, a dance interlude and a new lower reply.

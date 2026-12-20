@@ -1,11 +1,11 @@
 import { pondweed } from './pondweed.ts';
-import { farSurface, REFRACTION_RANGE, waterBlend, column, bedFocus, reflectBanks, waterSky, waterView, waveField, waveSpectrum, lift, waterHighlights } from './water-light.ts';
+import { farSurface, REFRACTION_RANGE, waterSurface, column, bedFocus, reflectBanks, waterSky, waterView, waveField, waveSpectrum, lift, waterHighlights } from './water-light.ts';
 import { snowFlutes, cliffLayers, duneGrain, glacierGrain, ringNoise, ringUV, soilSamples, swaths, meadow, windGrass } from './land-grain.ts';
 import { desertBed, groundCover } from './ground-cover.ts';
 import { vaultLight } from './vault-light.ts';
 import { packStock } from './pack-animal.ts';
 import { shutters } from './shutters.ts';
-import { printBuckets, lastStep, meadowBed, meadowCells, meadowPoint, relativeTo, tuftGeometry } from './meadow-cells.ts';
+import { plantCulling, printBuckets, lastStep, meadowBed, meadowCells, meadowPoint, relativeTo, tuftGeometry } from './meadow-cells.ts';
 import { woodland } from './woodland.ts';
 import { longFields } from '../ring/fields.ts';
 import { channelAt, inlet, brink, raceFloor, raceLevel, races } from '../ring/spillway.ts';
@@ -19,7 +19,7 @@ import { waterMeadow } from '../ring/rain-shadow.ts';
 // the GPU), water, rim walls, the sky with Erebus, the ring's air, sun and shadows.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, Loop, atomicAdd, atomicStore, storage, uint, frontFacing, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
+  Fn, Loop, uint, frontFacing, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
   normalize, dot, length, abs, select, min, exp, transformNormalToView, wgslFn, wgsl, pass, screenUV, screenSize, getViewPosition,
   cameraPosition, cameraProjectionMatrix, modelViewMatrix, positionView, positionWorldDirection, reflectVector, normalWorld as normalWorldGeo,
   mx_noise_float, smoothstep, fract, pow, int, instanceIndex, instancedArray, renderOutput, rtt, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray, mx_atan2, cross,
@@ -96,7 +96,8 @@ export interface RingScene {
   debugShadow(name: 'far' | 'mid' | 'near' | null): void;
   update(phi: number, time: number): void;
   render(): void;
-  tiles: number;
+  readonly patches:readonly Patch[];
+  readonly tiles:number;
 }
 
 // Physical marks live on the receiving surface, not on floating planes.
@@ -280,7 +281,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   for(const atlas of [gC,gN,surfaces.stone,villTex,gradTex,sTex,forTex]){
     atlas.onUpdate=()=>{atlas.source.data.data=null;};
   }
-  const uVill = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(villages[k].site.s, villages[k].site.z, villages[k].half, 0) : new THREE.Vector4(0, 0, 1, 0)), 'vec4');
+  const uVill = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(villages[k].site.s, villages[k].site.z, villages[k].half, villages[k].style.wallPat) : new THREE.Vector4(0, 0, 1, 0)), 'vec4');
   const uRoofC = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(...villages[k].style.roof, 0) : new THREE.Vector4()), 'vec4');
   const uPathC = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(...villages[k].style.path, 0) : new THREE.Vector4()), 'vec4');
   /** village ground at strip (s, z): { m: path, yard, field, roof; code: field code; pc: path colour } */
@@ -310,7 +311,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       .add(uint(cell.y).mul(uint(MASK))).add(uint(cell.x));
     const word=codes.element(offset.div(uint(4)));
     const code=float(word.shiftRight(offset.mod(uint(4)).mul(uint(8))).bitAnd(uint(255))).mul(select(outside,1,inside));
-    return { m, code, pathZ, rc: (uRoofC as any).element(ii).xyz, vi };
+    return { m, code, pathZ, masonry:P.w.lessThan(3).or(inside.lessThan(.5)), rc: (uRoofC as any).element(ii).xyz, vi };
   };
   // The stone on the road changes with the nearest quarries, not at
   // a district line. The two banks also meet through the last district.
@@ -370,8 +371,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       for(let i=Math.floor((q.s-radius)/DX);i<=(q.s+radius)/DX;i++){
         if(j<0||j>=NZ)continue;
         const x=(i+.5)*DX-q.s,z=(j+.5)*DX-HW-q.z,t=j*NX+(i+NX)%NX;
-        if(Math.abs(x*v-z*c)>q.w/2+DX||Math.abs(x*c+z*v)>q.d/2+DX)continue;
-        if(q.floor-world.height[t]<5)growth[t*2+1]=255;
+        // Grade the margin in the footprint's own frame. The old full
+        // extra grid cell cleared rectangular lawns around every cabin.
+        const gap=Math.max(Math.abs(x*v-z*c)-q.w/2,Math.abs(x*c+z*v)-q.d/2);
+        if(gap<DX&&q.floor-world.height[t]<5)
+          growth[t*2+1]=Math.max(growth[t*2+1],Math.round(255*(1-THREE.MathUtils.smoothstep(gap,0,DX))));
       }
     }
   }
@@ -410,8 +414,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const d = h.sub(w);
     const band = smoothstep(-1.0, -0.4, d).mul(smoothstep(1.8, 0.4, d));
     const patch = smoothstep(0.3, 0.46, texture(noiseTex, ringUV(q,90).add(0.29)).level(float(0)).g);
+    // The two working piers interrupt the colony, including its distant glow.
+    const pier=max(abs(q.x.sub(22500)).div(4.2),abs(q.y.add(112)).div(52));
+    const yard=max(abs(q.x.sub(22500)).div(25),abs(q.y.add(105)).div(37));
     const clear=max(abs(q.x.sub((inlet+brink)/2)).div(15),abs(q.y).div(71));
-    return band.mul(smoothstep(0.15, 0.45, basins)).mul(patch).mul(smoothstep(1,1.18,clear));
+    return band.mul(smoothstep(0.15, 0.45, basins)).mul(patch).mul(smoothstep(1,1.18,min(clear,min(pier,yard))));
   };
 
   // ---- terrain ----
@@ -552,7 +559,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // A lip is exposed at a real shoulder. Let a sand skirt cover the
     // chipped foot, and windblown dust settle on the flatter shelves.
     const face=smoothstep(.072,.415,slope);
-    const spur=smoothstep(.31,.87,driftBed.b.add(n2.mul(.128)).add(n3f.mul(.048))).mul(face.mul(.35).add(.65));
+    const spur=smoothstep(.31,.87,driftBed.b.add(n2.mul(.128)).add(n3f.mul(.048))).mul(face.mul(.68).add(.32));
     const straw=strawAt(s,substrate.z);
     const outcrop=max(select(s.greaterThanEqual(15500),substrate.z,0),spur);
     // Cross the major faults with two oblique planes. Neither has a
@@ -674,7 +681,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       .mul(float(1).sub(smoothstep(.23,.53,slope))).mul(smoothstep(.15,1.8,SH.above));
     // A cut cannot describe a doorway once the whole frontage is
     // subpixel. The village field takes over before then.
-    const ashlar=apron.mul(float(1).sub(smoothstep(.23,.66,footprint)));
+    // Flagstones belong to a masonry threshold, not a ring of
+    // paving in the grass outside a log cabin.
+    const duffWear=select(VG.masonry,0,apron.mul(VG.m.r.oneMinus()).mul(.89));
+    const ashlar=select(VG.masonry,apron.mul(smoothstep(.38,.81,occupied))
+      .mul(float(1).sub(smoothstep(.23,.66,footprint))),0);
     // Loose fragments in washed cuts and at the shoulder of a path.
     // A rotated second scale shares albedo and surface relief, never
     // screen-space grain. Limit both reads to the patch underfoot.
@@ -841,7 +852,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
           const split=smoothstep(.81,1,cos(tread));
           const ridge=sin(tread).mul(.09).sub(split.mul(.18)).mul(smoothstep(1.3,.23,footprint));
           const tone=smoothstep(-.81,.77,seam.add(chip).add(vein).sub(.34));
-          const rind=mix(vec3(.308,.107,.056),vec3(.465,.201,.093),tone);
+          // Ochre beds share the sand's mineral colour; the slope
+          // mask above already leaves a sand skirt on gentler shelves.
+          const rind=mix(vec3(.325,.141,.048),vec3(.473,.235,.084),tone);
           const marks=chip.mul(.72).add(ridge).add(1);
           dryRock.assign(mix(dryRock,rind.mul(marks).mul(mix(grit,wall,face)),spur));
         });
@@ -904,6 +917,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         alb.assign(mix(alb, dirt, max(VG.m.r, VG.m.a)));
         // from afar the houses are smaller than a pixel: the ground under them takes the roof colour
         alb.assign(mix(alb, VG.rc.mul(0.85), VG.m.a.mul(smoothstep(450.0, 1100.0, dist))));
+      });
+      If(duffWear.greaterThan(ON),()=>{
+        const duff=detailG(col1(L.forest,pN,dq,3.5),.9);
+        const litter=mix(vec3(.067,.057,.028),vec3(.163,.119,.066),smoothstep(-.46,.56,n2.add(n3f.mul(.63))));
+        alb.assign(mix(alb,litter.mul(duff),duffWear));
       });
       If(ashlar.greaterThan(ON),()=>{
         // Half-bonded flags at different widths. Filter mortar using the
@@ -1009,6 +1027,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
           nd.assign(mix(nd,chip,rockW));
         });
         If(shoreW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.sand, pN, dq, 3.0), shoreW)); });
+        If(duffWear.greaterThan(ON),()=>{nd.assign(mix(nd,nrm1(L.forest,pN,dq,3.5),duffWear));});
         If(ashlar.greaterThan(ON),()=>{nd.assign(mix(nd,nrm1(L.rock,pN,dq,3.6),ashlar));});
         If(grit.greaterThan(ON),()=>{
           const c=nrm1(L.gravel,chips,chipD,1);
@@ -1186,7 +1205,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const rowsG = cropRows(vec2(gS, gZ), VGg.code, VGg.vi);
     const wheat = inField.and(gType.equal(1)), greens = inField.and(gType.equal(2));
     dens = select(inField, select(wheat, smoothstep(0.25, 0.55, rowsG), select(greens, smoothstep(0.45, 0.75, rowsG).mul(0.9), float(0))).mul(step(wG, hG.sub(0.2))), dens);
-    dens = dens.mul(step(cover.g,.12)).mul(smoothstep(.8,2.6,float(HW).sub(abs(gZ)))).mul(float(1).sub(VGg.m.r)).mul(float(1).sub(VGg.m.a)).mul(float(1).sub(VGg.m.g.mul(0.3)));
+    dens = dens.mul(smoothstep(.46,.025,cover.g)).mul(smoothstep(.8,2.6,float(HW).sub(abs(gZ)))).mul(float(1).sub(VGg.m.r)).mul(float(1).sub(VGg.m.a)).mul(float(1).sub(VGg.m.g.mul(0.3)));
     // The three isolated works stand outside the town planting masks.
     const clear=(s:number,z:number,w:number,l:number)=>step(1,max(abs(gS.sub(s)).div(w),abs(gZ.sub(z)).div(l)));
     dens=dens.mul(clear(1690,-1170,7.6,30)).mul(clear(11418,-467,10,20)).mul(clear(13500,-372,8,61));
@@ -1212,8 +1231,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // Cull tufts after planting, not when shading each blade. Keep the
   // address of the original cell for gusts, bent stems and footprints.
   const grassPlanes=Array.from({length:5},()=>new THREE.Vector4());
-  const planes=uniformArray<'vec4'>(grassPlanes,'vec4');
+  const compact=plantCulling(grassPlanes);
   const grassCull:THREE.ComputeNode[]=[];
+  const reedCull:THREE.ComputeNode[]=[];
   let grassViewChanged=true;
   const grassLayers:{meshes:THREE.Mesh[];reach:number;compute:any}[]=[];
   let planted=false;
@@ -1249,28 +1269,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     })().compute(NT);
     // Lambert: a blade field reads as a soft diffuse surface
     const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
-    const args=new THREE.IndirectStorageBufferAttribute(new Uint32Array([geo.index!.count,0,0,0,0]),1);
-    geo.setIndirect(args);
-    const draw=storage(args,'uint',5).toAtomic();
-    const visible=instancedArray(NT,'uint');
-    const reset=Fn(()=>{atomicStore(draw.element(1),uint(0));})().compute(1);
-    const cull=Fn(()=>{
+    const cell=compact(geo,NT,grassCull,()=>{
       const a=gA.element(instanceIndex),cell=gC.element(instanceIndex);
-      const root=vec4(bend(cell.z,a.x,cell.w),1);
-      // Bound the full blade including its sideways bend, not just the
-      // point at its root. A grazing view must not cut off the tips.
-      const radius=a.y.mul(2.6).add(a.z.mul(.74)).add(.6);
-      let keep=a.y.greaterThan(0);
-      for(let i=0;i<grassPlanes.length;i++){
-        keep=keep.and(dot(planes.element(i),root).greaterThan(radius.negate()));
-      }
-      If(keep,()=>{
-        const slot=atomicAdd(draw.element(1),uint(1)).toVar();
-        visible.element(slot).assign(instanceIndex);
-      });
-    })().compute(NT);
-    grassCull.push(reset,cull);
-    const cell=visible.element(instanceIndex);
+      return {root:bend(cell.z,a.x,cell.w),radius:a.y.mul(2.6).add(a.z.mul(.74)).add(.6),alive:a.y.greaterThan(0)};
+    });
     const A4 = gA.element(cell), B4 = gB.element(cell), C4 = gC.element(cell);
     const hG=A4.x,gxG=C4.x,gzG=C4.y,gS=C4.z,gZ=C4.w;
     // Survey infrequently, but taper continuously with the actual eye.
@@ -1370,11 +1372,12 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const k = rp.length / 3; rp.push(...a, ...b, ...c, ...d);
       rq.push(0, 0, part, 1, 0, part, 1, 1, part, 0, 1, part); ri.push(k, k + 1, k + 2, k, k + 2, k + 3);
     };
-    // three leaves bowing outward (two segments each), one stalk and its seed head (crossed)
+    // Three arching leaves, one stalk and its seed head (crossed).
     for (let b = 0; b < 3; b++) {
       const a = b / 3 * Math.PI * 2 + 0.4, ca = Math.cos(a), sa = Math.sin(a), hb = 0.75 + 0.1 * b, w = 0.04;
       const P = (y: number, side: number) => { const l = 0.18 * y * y; return [ca * l - sa * w * side * (1 - y), y * hb, sa * l + ca * w * side * (1 - y)]; };
-      quad(P(0, -1), P(0, 1), P(1, 1), P(1, -1), 0);
+      quad(P(0,-1),P(0,1),P(.56,1),P(.56,-1),0);
+      quad(P(.56,-1),P(.56,1),P(1,1),P(1,-1),0);
     }
     for (const [cx, cz] of [[1, 0], [0, 1]]) {
       const w = 0.006;
@@ -1387,19 +1390,28 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     g.setAttribute('rq', new THREE.Float32BufferAttribute(rq, 3));
     g.setIndex(ri);
     const cells=meadowCells(RN,RSP,RN*RSP/2);
-    g.setAttribute('cells',new THREE.InstancedBufferAttribute(cells,2));g.instanceCount=cells.length/2;
-    const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
-    const {gs,r1,r2,r3}=meadowPoint(grassCentre,attribute('cells','vec2'),RSP);
-    const gS=gs.x,gZ=gs.y;
-    const hR = texture(hTex, stripUV(gS, gZ)).level(float(0)).r, wR = texture(wTex, stripUV(gS, gZ)).level(float(0)).r;
-    const basins = texture(rTex, stripUV(gS, gZ)).level(float(0)).a;
-    const pierClear=max(abs(gS.sub(22500)).div(4.2),abs(gZ.add(112)).div(52));
-    const yardClear=max(abs(gS.sub(22500)).div(25),abs(gZ.add(105)).div(37));
-    const zone = reedZone(hR, wR, basins, gs).mul(step(1,min(pierClear,yardClear)));
-    const dC=length(relativeTo(gs,uCamS));
-    const fade = smoothstep(RN * RSP * 0.5, RN * RSP * 0.36, dC).mul(uGrassFade);
-    const on = step(r3, zone.mul(1.1)).mul(fade);
-    const hgt = float(1.7).add(r1.mul(1.1)).mul(on), wid = float(0.9).add(r2.mul(0.5)).mul(on);
+    const count=cells.length/2,offsets=instancedArray(cells,'vec2').toReadOnly();
+    const plantedRoots=instancedArray(count,'vec4'),habit=instancedArray(count,'vec4');
+    g.instanceCount=count;
+    const m=new THREE.MeshLambertNodeMaterial({side:THREE.DoubleSide});
+    const index=compact(g,count,reedCull,()=>{
+      const {gs,r1,r2,r3}=meadowPoint(grassCentre,offsets.element(instanceIndex),RSP);
+      const uv=stripUV(gs.x,gs.y);
+      const bed=texture(hTex,uv).level(float(0)).r,water=texture(wTex,uv).level(float(0)).r;
+      const zone=reedZone(bed,water,texture(rTex,uv).level(float(0)).a,gs);
+      // Short straw on the dry margin, tall green spears at the wet toe.
+      const dry=smoothstep(.18,1.54,bed.sub(water));
+      const tall=r1.mul(1.1).add(1.7).mul(dry.mul(-.39).add(1));
+      plantedRoots.element(instanceIndex).assign(vec4(gs,bed,tall));
+      habit.element(instanceIndex).assign(vec4(r1,r2,r3,dry));
+      return {root:bend(gs.x,bed.add(tall.mul(.5)),gs.y),radius:tall.mul(.88).add(.24),
+        alive:r3.lessThan(zone.mul(1.1))};
+    });
+    const site=plantedRoots.element(index),seed=habit.element(index);
+    const gS=site.x,gZ=site.y,hR=site.z,r1=seed.x,r2=seed.y,r3=seed.z;
+    const dC=length(relativeTo(site.xy,uCamS));
+    const fade=smoothstep(RN*RSP*.5,RN*RSP*.36,dC).mul(uGrassFade);
+    const hgt=site.w.mul(fade),wid=r2.mul(.5).add(.9).mul(fade);
     const pl = positionGeometry, q = attribute('rq', 'vec3'), part = q.z;
     const ang = r3.mul(40.0), ca = cos(ang), sa = sin(ang);
     const sway = blown(gS,gZ,uTime);
@@ -1417,12 +1429,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // the head: a rounded club
     const hy = qF.y.sub(0.875).div(0.075), hx = qF.x.sub(0.5).mul(2);
     (m as any).maskNode = select(qF.z.greaterThan(1.5), hx.mul(hx).add(hy.mul(hy).pow(4)).lessThan(1.0), qF.z.greaterThan(-1));
-    const leafC = mix(vec3(0.05, 0.075, 0.025), vec3(0.15, 0.15, 0.06), qF.y).mul(r2.mul(0.3).add(0.85));
+    const tip=varying(mix(vec3(.121,.175,.048),vec3(.304,.193,.067),seed.w).mul(r2.mul(.3).add(.85)),'reedTip');
+    const leafC=mix(vec3(.05,.075,.025),tip,qF.y);
     const headC = vec3(0.13, 0.075, 0.035);
     const colR = select(qF.z.greaterThan(1.5), headC, leafC);
     m.colorNode = colR;
     const dayR: any = varying(shadowFn({ P: bend(gS, hR.add(1.5), gZ), L: uSun }), 'vDayR');
-    const flick = sin(uTime.mul(0.9).add(r1.mul(30))).mul(0.2).add(0.8);
+    const flick = sin(uTime.mul(0.9).add(varying(r1,'reedPhase').mul(30))).mul(0.2).add(0.8);
     m.emissiveNode = colR.mul(ambient(dayR, float(0.8), uSunE))
       .add(select(qF.z.greaterThan(1.5), vec3(1.0, 0.5, 0.14).mul(float(1).sub(dayR)).mul(flick).mul(0.35), vec3(0)));
     reedMesh = new THREE.Mesh(g, m);
@@ -1473,7 +1486,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const channelBounds=new THREE.Sphere(new THREE.Vector3(...stripToWorld((inlet+brink)/2,200,0)),61);
   const cover=terrainCuts(world);
   const eyeFrustum = new THREE.Frustum(), clipMatrix = new THREE.Matrix4();
-  const waterMat = new THREE.MeshPhysicalNodeMaterial({ior:1.333});
+  const waterMat = waterSurface();
   {
     const wV=fold(wTex);
     // Long swells displace actual vertices, only in sufficiently deep
@@ -1571,7 +1584,6 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     waterMat.outputNode=waterHighlights(nW,fr.up,depth);
     waterMat.colorNode = mix(body.mul(light.body), vec3(0.75, 0.78, 0.78), max(foam, chute).clamp(0, 1));
     waterMat.roughnessNode = waves.blur.mul(.127).add(.138).add(foam.mul(.32));
-    waterMat.metalnessNode = float(0);
     const day=shadowFn({P:positionWorld,L:uSun}).mul(smoothstep(-.065,.12,dot(fr.up,uSun)));
     const skyRefl=waterSky(ray,fr.up,uSun,uSunE,day);
     // The live reflection includes the fall. A miss sees only the
@@ -1614,12 +1626,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       });
       return result;
     })();
-    waterBlend(waterMat);
     waterMat.emissiveNode = bank.mul(light.mirror).mul(select(frontFacing,1,.045)).add(vec3(.59,.69,.73).mul(foam).mul(day.mul(.72).add(.078))).add(body.mul(light.body).mul(vec3(.32,.46,.64)).mul(uSunE).mul(day.mul(.126).add(.01)));
     // shallow water is clear over its bed (the terrain darkens the bed with depth) and closes
     // up as it deepens; the reflection stays at grazing angles, the foam is opaque
-    waterMat.transparent = true;
-    waterMat.side = THREE.DoubleSide;   // the surface seen from below
     // where a river drops over a cliff the height map stands its surface up into a sheet hanging
     // off the rock; the fall is drawn by falls.ts instead, so a steep surface is not drawn here
     const level = smoothstep(0.35, 0.6, upDot);
@@ -1633,7 +1642,6 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // Branch only on a scalar. A branch around the expressions emits
     // the entire wave and wake twice, then again for the reflection.
     waterMat.opacityNode = mix(underside,topOpacity,select(frontFacing,1,0)).mul(smoothstep(0,.086,depth));
-    waterMat.forceSinglePass = true;
     waterMat.maskNode = depth.greaterThan(.001).and(level.greaterThan(0));
   }
   // Shade the wet bed first with the same folded vertices. With strict
@@ -1941,11 +1949,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const p=eyeFrustum.planes[i];
       grassPlanes[i].set(p.normal.x,p.normal.y,p.normal.z,p.constant);
     }
-    if(surveyChanged){
-      cuts=cover(camW,eyeFrustum,camera.fov);
-      for(const q of cuts)landSun.add(q);
-      landSun.submit();
-    }
+    if(surveyChanged)cuts=cover(camW,eyeFrustum,camera.fov);
     let refract=false;
     for(const q of cuts){
       if(eyeFrustum.intersectsSphere(q.land)){
@@ -1966,13 +1970,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // Do not request an opaque scene snapshot for an empty water draw.
     water.visible=waterEye.geometry.instanceCount>0;
     water.material=refract?waterMat:distantWater;
-    islands.selectWater(camW);
+    islands.selectView(camW,camera.fov);
     sediment.visible=bedEye.geometry.instanceCount>0;
     return true;
   };
 
   const rs: RingScene = {
-    renderer, scene, camera, pipeline, tiles: 0, trees: () => trees.count(), shadows: sunShadows,
+    renderer, scene, camera, pipeline, get patches(){return cuts;}, get tiles(){return cuts.length;}, trees: () => trees.count(), shadows: sunShadows,
     surfaces, chime:vill.chime, looms:vill.looms,wells:vill.wells, lamps:vill.lampsByRoom, residents, canopyAt:fSampler, bellcaps: bellcaps.list, tapCap:bellcaps.tap, bankAt:(s,z)=>sampleField(shore.dist,s,z), boats, fauna, uSunE, villages, places: world.places, masonry,
     groundAt,traces,mounts:packStock(scene,surfaces.cloth,uSunE,shadowFn,uSun),wood,windows:boards.windows,boulders:rocks.blocks,trunks:trees.trunks,
     update(phi, time) {
@@ -1986,20 +1990,23 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       sun.position.set(L[0] * 2 * R, L[1] * 2 * R, L[2] * 2 * R); sun.target.position.set(0, 0, 0);
       sun.intensity = .84 * uSunE.value;
       const viewChanged = selectTiles();
-      rs.tiles = cuts.length;
       camera.getWorldDirection(vFwd);
       sunShadows.update(vL.set(L[0], L[1], L[2]), camW, vFwd, camera.fov);
       const beam=sunShadows.column;
       // The middle camera used to draw the whole strip. Cull against
       // its own frozen light column, never against the eye or the bank.
-      const {mid,midPartner}=sunShadows.layers;
+      const {mid,midPartner,far,farPartner}=sunShadows.layers;
       const refresh=mid.s.needsUpdate||midPartner.s.needsUpdate;
+      const distant=far.s.needsUpdate||farPartner.s.needsUpdate;
+      // A depth snapshot only consumes geometry on its refresh frame.
       for(const q of cuts){
+        if(distant)landSun.add(q);
         if(beam.intersectsSphere(q.land))landNear.add(q);
         if(refresh&&sunShadows.midColumn.intersectsSphere(q.land))landMid.add(q);
       }
       landNear.submit();
       if(refresh)landMid.submit();
+      if(distant)landSun.submit();
       const th=Math.atan2(camW.x,-camW.y),sCam=((th*R)%CIRC+CIRC)%CIRC;
       uGrassCell.value.set(Math.round(sCam/GSP)%Math.round(CIRC/GSP),Math.round(camW.z/GSP));uCamS.value.set(sCam,camW.z);
       // A title preview or restored save can be hours away on the
@@ -2015,7 +2022,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       }
       vill.roomsNear(camW,dt);works(sCam,time);trees.update(sCam,camW.z,camW,camera.fov);rocks.update(sCam,camW.z);
       trees.trim(viewChanged?eyeFrustum:null,beam,refresh?sunShadows.midColumn:null,camW,camera.fov);rocks.trim(eyeFrustum,beam,camW);
-      bellcaps.trim(eyeFrustum,beam,sunShadows.midColumn,camW,camera.fov);
+      bellcaps.trim(viewChanged?eyeFrustum:null,beam,refresh?sunShadows.midColumn:undefined,camW,camera.fov);
       const el=-L[0]*Math.sin(th)+L[1]*Math.cos(th);
       const night=1-sunLit([camW.x,camW.y,camW.z],L)*THREE.MathUtils.smoothstep(el,-.04,.12);
       const nightAt=(v:{s:number;h:number;z:number})=>{
@@ -2053,7 +2060,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         contacts.add(q.s,q.z,groundAt(q.s,q.z),q.size*1.22);
       for(const q of wood.near)if(close(q.s,q.z))contacts.add(q.s,q.z,q.h,q.size*.45);
       updateBed(sCam,camW.z,R-Math.hypot(camW.x,camW.y));
-      const agl=R-Math.hypot(camW.x,camW.y)-sampleField(world.height,sCam,camW.z);
+      const hc=R-Math.hypot(camW.x,camW.y),gl=sampleField(world.height,sCam,camW.z);
+      const agl=hc-gl;
       uGrassFade.value=1-THREE.MathUtils.smoothstep(agl,60,160);
       // The distance transform overestimates by at most 8.3%; include
       // the half-cell error and keep the 44 m reed stand at the shore.
@@ -2064,11 +2072,12 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         if(show&&!meshes[0].visible)lastGrassSun=Infinity;
         for(const mesh of meshes)mesh.visible=show;
       }
-      reedMesh.visible=planted&&(regionAt(sCam).basins>.09||waterMeadow(sCam,camW.z)>.04)&&Math.abs(bank)<44;
+      const reeds=planted&&(regionAt(sCam).basins>.09||waterMeadow(sCam,camW.z)>.04)&&Math.abs(bank)<44;
+      if(reeds&&!reedMesh.visible)grassViewChanged=true;
+      reedMesh.visible=reeds;
       uInvProj.value.copy(camera.projectionMatrixInverse); uCamWorld.value.copy(camera.matrixWorld); uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
       {
-        const thc = Math.atan2(camW.x, -camW.y), sc2 = ((thc * R) % CIRC + CIRC) % CIRC, hc = R - Math.hypot(camW.x, camW.y);
-        const wl = skyPoolAt(sc2,camW.z,hc)??channelAt(sc2,camW.z,hc)??sampleField(world.water,sc2,camW.z), gl = sampleField(world.height, sc2, camW.z);
+        const wl=skyPoolAt(sCam,camW.z,hc)??channelAt(sCam,camW.z,hc)??sampleField(world.water,sCam,camW.z);
         const under = wl > gl + 0.05 && hc < wl;
         uUnder.value = under ? THREE.MathUtils.smoothstep(wl - hc, 0, 0.14) : 0; uUnderDepth.value = under ? wl - hc : 0;
         const P = [camW.x, camW.y, camW.z];
@@ -2096,6 +2105,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       }
       if(planted&&grassViewChanged){
         renderer.compute(grassCull);
+        if(reedMesh.visible)renderer.compute(reedCull);
         grassViewChanged=false;
       }
       // The world root stays at identity. Pose descendants once after

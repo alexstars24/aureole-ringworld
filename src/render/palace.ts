@@ -55,37 +55,35 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
       const length=Math.hypot(ra-rb,high-low),ny=(ra-rb)/length,nr=(high-low)/length;
       for(let i=0;i<n;i++){
         const da=2*Math.PI/n,mid=i*da,ca=Math.cos(mid),sa=Math.sin(mid);
-        const p=(f:number,q:number,y:number)=>[x+q*Math.cos(mid+f*da),y,z+q*Math.sin(mid+f*da)];
-        const panel=(lo:number,hi:number,out:number,inside:boolean,col:number[],mat:number)=>{
-          const pts=[p(hi,ra+out,low),p(lo,ra+out,low),p(lo,rb+out,high),p(hi,rb+out,high)];
-          const u=(i+lo)*da*r,v=(i+hi)*da*r,uv=[[v,a*r],[u,a*r],[u,c*r],[v,c*r]];
+        // Cut the courses out of one chord. The old gold strips followed
+        // a larger circle and floated clear of the narrowing copper roof.
+        const p=(f:number,q:number,y:number)=>{
+          const radial=q*Math.cos(da*.5),across=2*q*f*Math.sin(da*.5);
+          return [x+radial*ca-across*sa,y,z+radial*sa+across*ca];
+        };
+        const panel=(l:number,h:number,L:number,H:number,inside:boolean,col:number[],mat:number)=>{
+          const d=inside?skin:0;
+          const pts=[p(h,ra-d,low),p(l,ra-d,low),p(L,rb-d,high),p(H,rb-d,high)];
+          const uv=[[h,a],[l,a],[L,c],[H,c]].map(([u,v])=>[(i+u)*da*r,v*r]);
           if(inside){pts.reverse();uv.reverse();}
           const k=inside?-1:1;
           B.quad(pts,uv,[k*nr*ca,k*ny,k*nr*sa],col,mat);
         };
-        const great=r>20;
-        const gilded=great&&j===8;
-        panel(-.5,.5,0,false,gilded?[.84,.417,.084]:i%3?roof:[.074,.175,.142],gilded?METAL:copper);
-        const inlay=great&&(j===7||j===0);
-        panel(-.5,.5,-skin,true,inlay?brass:i%2?blue:[.046,.108,.14],inlay?METAL:stone);
-        if(great&&j>0&&j<7){
-          // Tapered leaves radiate from the eye on the inner vault.
-          const wide=i%4===0?.4:i%2===0?.26:.16;
-          const w=(v:number)=>.082+wide*Math.sin(Math.PI*(v-1)/6);
-          const points=[p(-w(j),ra-.86,low),p(w(j),ra-.86,low),p(w(j+1),rb-.86,high),p(-w(j+1),rb-.86,high)];
-          B.quad(points,[[0,0],[1,0],[1,1],[0,1]],[-nr*ca,-ny,-nr*sa],i%2===0?brass:[.092,.25,.23],i%2===0?METAL:stone);
-        }
-        // Follow the facet rather than its circumscribing circle.
-        const k=1/Math.cos(da/2);
-        panel(-.035,.035,ra*(k-1)+.08,false,brass,METAL);
-        if(great&&i%4===0)panel(-.18,.18,ra*(k-1)+.036,false,[.818,.438,.108],METAL);
-        if(great&&j===1){
-          // Raised lower hem. One gilt lozenge per facet above the arcade.
-          const midR=(ra+rb)/2+.065,midY=(low+high)/2;
-          const jewel=[p(0,ra+.064,low),p(-.32,midR,midY),p(0,rb+.064,high),p(.32,midR,midY)];
-          B.quad(jewel,[[0,0],[0,1],[1,1],[1,0]],[nr*ca,ny,nr*sa],brass,METAL);
-        }
-        panel(-.041,.041,great?-1.04:-skin*1.35,true,cream,stone);
+        const great=r>20,gilded=great&&j===8,wide=great&&i%4===0;
+        const inlay=great&&(j===7||j===0),leaf=great&&j>0&&j<7;
+        const course=(inside:boolean,l:number,h:number,field:number[],surface:number,trim:number[],finish:number)=>{
+          panel(-.5,-l,-.5,-h,inside,field,surface);
+          panel(-l,l,-h,h,inside,trim,finish);
+          panel(l,.5,h,.5,inside,field,surface);
+        };
+        const rib=wide?.18:.035;
+        if(gilded)panel(-.5,.5,-.5,.5,false,[.84,.417,.084],METAL);
+        else course(false,rib,rib,i%3?roof:[.074,.175,.142],copper,wide?[.818,.438,.108]:brass,METAL);
+        // Inlaid leaves replace the lining, never a second surface
+        // underneath it. Both edges meet the same joint one tier up.
+        const w=(v:number)=>leaf?.082+(i%4===0?.4:i%2===0?.26:.16)*Math.sin(Math.PI*(v-1)/6):.041;
+        course(true,w(j),w(j+1),inlay?brass:i%2?blue:[.046,.108,.14],inlay?METAL:stone,
+          leaf?(i%2===0?brass:[.092,.25,.23]):cream,leaf&&i%2===0?METAL:stone);
       }
       // Approximate the inclined shell in short radial sections, keeping
       // the whole space below it and the hole in its crown clear.

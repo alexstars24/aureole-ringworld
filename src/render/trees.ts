@@ -1,6 +1,5 @@
 import { blown, heading } from './wind.ts';
-import { cinder, glade } from '../ring/habitats.ts';
-import { rainShadow } from '../ring/rain-shadow.ts';
+import { brushSurvey, brushRadius as RB } from '../ring/understory.ts';
 // The survey owns sites and growth form. These are the nearby branching skeletons.
 import * as THREE from 'three/webgpu';
 import {WALK,BANK,RIDGE,broadleaf,conifer,bush,foliageLayers} from './tree-model.ts';
@@ -9,10 +8,9 @@ import {RIND} from './surfaces.ts';
 import { attribute, uniformArray, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, length, positionGeometry, normalGeometry, cross, Fn, If, int, dFdx, dFdy, vec2, dot, texture, select, positionWorld, cameraPosition } from 'three/tsl';
 import { visibleInstances } from './visible.ts';
 import { ambient } from './light.ts';
-import { CIRC, HW, R, DX, NX, NZ } from '../ring/const.ts';
-import { sampleField, type WorldData } from '../ring/data.ts';
-import { regionAt } from '../ring/regions.ts';
-import { fbm, hash, mulberry } from '../ring/noise.ts';
+import { CIRC, R } from '../ring/const.ts';
+import { type WorldData } from '../ring/data.ts';
+import { mulberry } from '../ring/noise.ts';
 
 import type { Stratum } from '../ring/strata.ts';
 import { surveyStands, treeForm, profile, forms, range2, trunk, ALDER, FIR } from '../ring/stands.ts';
@@ -143,7 +141,7 @@ export interface TreeCtx {
   layers: { near: number; far: number };
 }
 
-const RB=128, REFRESH=20;
+const REFRESH=20;
 export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, villages: Village[], detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: TreeCtx, beds:Stratum[], ground:Uint8Array) {
   const fol = foliageTextures(C.prints);
   const shape=uniformArray(forms.map(q=>new THREE.Vector4(q.y,q.f,q.b,0)),'vec4');
@@ -254,8 +252,9 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
   ]);
   const bushes=[WALK,RIDGE].map(cut=>[batch(bush(5,cut),scrub,cut),batch(bush(43,cut,true),scrub,cut)]);
   const kinds=[...trees.flat(),...bushes.flat()];
-  const CB=4, NEAR_B=43;
+  const NEAR_B=43;
   const fAt=forestSampler(forest);
+  const understory=brushSurvey(world,fAt,detailAt,allow);
   const survey=surveyStands(world,villages,beds,fAt,detailAt,allow,ground);
   const crowns=distantCrowns(scene,fol,C,survey,shape,paint);
   const trunks:{s:number;z:number;h:number;top:number;r:number}[]=[];
@@ -298,41 +297,13 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const o=4*K.n++;
         K.inst.set([p.s,p.z,p.h,p.height],o);K.inst2.set([p.heading,p.width,p.tint,0],o);
       }
-      // bushes: forest edges, understory, stream banks, scattered thickets on open ground
-      const NCB = CIRC / CB;
-      const b0 = Math.floor((camS - RB) / CB), b1 = Math.floor((camS + RB) / CB);
-      const q0 = Math.max(0, Math.floor((camZ - RB + HW) / CB)), q1 = Math.min(Math.floor(2 * HW / CB) - 1, Math.floor((camZ + RB + HW) / CB));
-      for (let cy = q0; cy <= q1; cy++) for (let cx = b0; cx <= b1; cx++) {
-        const wcx = ((cx % NCB) + NCB) % NCB;
-        const h1 = hash(wcx, cy, 521), h2 = hash(wcx, cy, 522), h3 = hash(wcx, cy, 523);
-        const s = (wcx + (h1 & 0xFFFF) / 65536) * CB, z = -HW + (cy + (h1 >>> 16) / 65536) * CB;
-        if(Math.abs(z)>HW-4)continue;
-        let dS = Math.abs(s - camS); dS = Math.min(dS, CIRC - dS);
-        const d = Math.hypot(dS, z - camZ); if (d > RB) continue;
-        const f = fAt(s, z);
-        const edge = f > 0.02 && f < 0.65 ? 1 - Math.abs(f - 0.3) / 0.35 : 0;
-        const thicket = Math.max(0, fbm(s, z, 480, 2, 531) * 2.2 - 0.25);
-        let p = 0.012 + 0.3 * edge + 0.1 * f + 0.22 * thicket;
-        if ((h2 & 0xFFFF) / 65536 > p||cinder(s,z)>.67||glade(s,z)>.66) continue;
-        const h = sampleField(world.height, s, z), wl = sampleField(world.water, s, z);
-        if (wl > h - 0.25 || h < 1.5 || Math.abs(camH-h)>RB) continue;
-        const sl = Math.abs(sampleField(world.height, s + 4, z) - sampleField(world.height, s - 4, z)) / 8 + Math.abs(sampleField(world.height, s, z + 4) - sampleField(world.height, s, z - 4)) / 8;
-        if (sl > 0.9) continue;
-        const R = regionAt(s);
-        if (h > 380 - R.cold * 150) continue;
-        const flow = world.flow[Math.min(NZ - 1, Math.floor((z + HW) / DX)) * NX + Math.floor(s / DX) % NX] / 12;
-        p *= (1-.97*rainShadow(s,z))*(1 - 0.65 * R.arid) * (flow > 6 && h - wl < 4 ? 2.2 : 1);
-        if ((h2 & 0xFFFF) / 65536 > p) continue;
-        if (!allow(s, z, (h3 >>> 20) / 4096)) continue;
-        const scrub = (h3 & 0xFF) / 255 < 0.15 + 0.5 * Math.min(1, R.cold + R.arid);
-        const K = bushes[d<NEAR_B?0:1][scrub?1:0]; if (K.n >= K.limit) continue;
-        const r4 = ((h3 >>> 8) & 0xFFFF) / 65536, r5 = (h3 >>> 24) / 255;
-        const height = (0.9 + 1.7 * r4 * r4) * (1 + 0.4 * f) * (scrub ? 0.8 : 1);
-        const o = K.n * 4;
-        K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = h + detailAt(s, z) - 0.12 - sl * height * 0.3; K.inst[o + 3] = height;
-        K.inst2[o] = r5 * 6.283; K.inst2[o + 1] = 1.0 + 0.5 * r5; K.inst2[o + 2] = Math.min(1, (h2 >>> 16) / 65536 * 0.7 + R.arid * 0.6);
-        K.n++;
-      }
+      understory(camS,camZ,camH,(p,d2)=>{
+        const K=bushes[d2<NEAR_B**2?0:1][+p.scrub];
+        if(K.n>=K.limit)return;
+        const j=4*K.n++;
+        K.inst[j]=p.s;K.inst[j+1]=p.z;K.inst[j+2]=p.h;K.inst[j+3]=p.height;
+        K.inst2[j]=p.angle;K.inst2[j+1]=p.width;K.inst2[j+2]=p.tint;
+      });
       for (const k of kinds) {
         k.a1.needsUpdate = true; k.a2.needsUpdate = true;
         k.a1.clearUpdateRanges(); k.a1.addUpdateRange(0, k.n * 4); k.a2.clearUpdateRanges(); k.a2.addUpdateRange(0, k.n * 4);

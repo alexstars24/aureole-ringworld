@@ -488,12 +488,11 @@ export async function createVillages(scene: THREE.Scene, villages: Village[], C:
   hangCloth(scene,B.cloth,C);
   const g = new THREE.BufferGeometry(), data=B.finish();
   g.setAttribute('position', new THREE.BufferAttribute(data.pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(data.nrm, 3));
-  g.setAttribute('bcol', new THREE.BufferAttribute(data.col, 3));
-  g.setAttribute('bmeta', new THREE.BufferAttribute(data.meta, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(data.nrm, 4, true));
+  g.setAttribute('bcol', new THREE.BufferAttribute(data.col, 4, true));
+  g.setAttribute('bmeta', new THREE.BufferAttribute(data.meta, 2));
   g.setAttribute('bmeta2', new THREE.BufferAttribute(data.meta2, 2));
   g.setAttribute('indoor',new THREE.BufferAttribute(data.indoor,4,true));
-  B.ranges.at(-1)!.end=B.idx.length;
   const { lampAtP } = lampMaps(villages, lightsOf, groundAt, B.lights);
 
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
@@ -514,13 +513,13 @@ export async function createVillages(scene: THREE.Scene, villages: Village[], C:
   const high=smoothstep(-.27,.51,dot(up,reflected));
   const grazing=facing.abs().oneMinus().max(0).pow(4);
   const sky=mix(vec3(.186,.135,.092),vec3(.225,.399,.644),high).mul(day.mul(.91).add(.09));
-  const gloss=select(pane,.42,select(code.equal(METAL),.62,select(code.equal(ROOF+40),.39,.0)));
-  const returnLight=sky.mul(gloss).mul(grazing.mul(.65).add(.35)).mul(mix(alb,vec3(1),select(pane,.5,.09)));
+  const gloss=select(code.equal(METAL),.62,select(code.equal(ROOF+40),.39,pane.mul(.42)));
+  const returnLight=sky.mul(gloss).mul(grazing.mul(.65).add(.35)).mul(mix(alb,vec3(1),mix(.09,.5,pane)));
   const amb = alb.mul(ambient(day,nUp,C.uSunE,elev)).add(returnLight);
   const backlit=select(glass,.201,lit).mul(2.27).mul(lead.mul(-.93).add(1)).mul(ripple);
   const flame=float(1).sub(smoothstep(.051,.268,vv.sub(.177).abs())).mul(2.47).add(.81);
   const glow=select(rose,enamel.mul(vec3(1.41,1.19,.831)),
-    select(pane,warm.mul(backlit).mul(bcol.g.mul(.95).add(.718)),select(kind.equal(GLOW),warm.mul(select(code.equal(LANTERN),flame,6.1)),vec3(0))));
+    mix(select(kind.equal(GLOW),warm.mul(select(code.equal(LANTERN),flame,6.1)),vec3(0)),warm.mul(backlit).mul(bcol.g.mul(.95).add(.718)),pane));
   const wallness = float(1).sub(abs(dot(normal, up)));
   const pool=Fn(()=>{
     const spill=vec3(0).toVar();
@@ -592,31 +591,14 @@ export async function createVillages(scene: THREE.Scene, villages: Village[], C:
   const chime=(q:Chime)=>blow.value.set(...stripToWorld(q.s,q.h,q.z),C.uTime.value);
   m.emissiveNode=lamps.add(sheen).add(answer.mul(vec3(.17,.55,.45)).mul(growth)).add(select(litInterior,warm.mul(bcol.g.mul(1.63).add(.67)),vec3(0)));
   const fittings:{child:THREE.Mesh;radius2:number}[]=[];
-  // Copy directly into the final index arrays. Avoid millions of boxed
-  // indices and a separate pass to compute each bound.
-  const mesh=new THREE.Group(),tiles=new Map<number,{count:number;index:Uint32Array;box:THREE.Box3}>();
-  for(const {key,start,end} of B.ranges){
-    if(end<=start)continue;
-    let tile=tiles.get(key);
-    if(!tile){
-      tile={count:0,index:new Uint32Array(0),box:new THREE.Box3()};
-      tiles.set(key,tile);
-    }
-    tile.count+=end-start;
-  }
-  for(const tile of tiles.values()){tile.index=new Uint32Array(tile.count);tile.count=0;}
-  const point=new THREE.Vector3(),moving=[...looms.values()];
-  for(const {key,start,end} of B.ranges){
-    if(end<=start)continue;
-    const tile=tiles.get(key)!;
-    for(let i=start;i<end;i++){
-      const j=B.idx[i];
-      tile.index[tile.count++]=j;
-      tile.box.expandByPoint(point.fromArray(data.pos,3*j));
-    }
-  }
-  B.idx.length=0;
-  for(const [key,{index,box}] of tiles){
+  // Pack and release each batch in emission order; no world-sized
+  // temporary index array or second walk over the builder's ranges.
+  const mesh=new THREE.Group(),point=new THREE.Vector3(),moving=[...looms.values()];
+  for(const [key,indices] of B.batches){
+    if(!indices.length)continue;
+    const index=new Uint32Array(indices),box=new THREE.Box3();
+    indices.length=0;
+    for(const j of index)box.expandByPoint(point.fromArray(data.pos,3*j));
     const part=new THREE.BufferGeometry();
     for(const [id,attr] of Object.entries(g.attributes))part.setAttribute(id,attr);
     part.setIndex(new THREE.BufferAttribute(index,1));

@@ -15,28 +15,23 @@ try {
     const view=VANTAGES.find(v=>v.name===name);
     await p.evaluate(`(async()=>{${view.code}; await d.renderShot(1);})()`);
     const r=await p.evaluate(R=>{
-      let terrain,water;
-      // The eye and the local shadow map each use a *subset*. Inspect
-      // all selected terrain tiles, not whichever subset was attached last.
-      __dbgRS.scene.traverse(o=>{
-        if(!o.geometry?.isInstancedBufferGeometry||!o.geometry.attributes.tile)return;
-        if(o.material.transparent)water=o.geometry;
-        else if(o.geometry.instanceCount===__dbgRS.tiles)terrain=o.geometry;
-      });
-      if(!terrain||!terrain.instanceCount||!water)throw new Error('Missing full terrain or water pass');
-      const present=new Set(), keys=g=>g.attributes.tile;
-      const key=(a,i)=>[a.getX(i),a.getY(i),a.getZ(i)].join('/');
+      // A cached sun pass need not have been uploaded on this frame.
+      // Probe all current terrain cuts, independently of the water bounds.
+      const terrain=__dbgRS.patches;
+      const water=__dbgRS.scene.children.find(o=>o.geometry?.attributes.tile&&o.material.transparent)?.geometry;
+      if(!terrain.length||!water)throw new Error('Missing terrain survey or water pass');
+      const present=new Set();
       const channels=new Set();
       for(let i=0;i<water.instanceCount;i++){
-        const t=keys(water);
+        const t=water.attributes.tile;
         if(t.getW(i)<0)channels.add(t.getY(i));
-        else present.add(key(t,i));
+        else present.add([t.getX(i),t.getY(i),t.getZ(i)].join('/'));
       }
-      let visible=0,far=0,missing=0; const {world,sampleField}=__dbgWorld,{camera}=__dbgRS,vec=camera.position.clone(), a=keys(terrain);
-      for(let i=0;i<terrain.instanceCount;i++){
-        const retained=present.has(key(a,i));
+      let visible=0,far=0,missing=0; const {world,sampleField}=__dbgWorld,{camera}=__dbgRS,vec=camera.position.clone();
+      for(const patch of terrain){
+        const retained=present.has([patch.s,patch.z,patch.size].join('/'));
         for(let j=0;j<8;j++)for(let k=0;k<8;k++){
-          const s=a.getX(i)+(j+.5)*a.getZ(i)/8,z=a.getY(i)+(k+.5)*a.getZ(i)/8,wl=sampleField(world.water,s,z);
+          const s=patch.s+(j+.5)*patch.size/8,z=patch.z+(k+.5)*patch.size/8,wl=sampleField(world.water,s,z);
           if(wl-sampleField(world.height,s,z)<.2)continue;
           vec.set((R-wl)*Math.sin(s/R),-(R-wl)*Math.cos(s/R),z); const dist=vec.distanceTo(camera.position); vec.project(camera);
           if(Math.abs(vec.x)>1 || Math.abs(vec.y)>1 || vec.z<0 || vec.z>1)continue;

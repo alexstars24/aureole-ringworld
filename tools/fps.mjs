@@ -21,7 +21,8 @@ const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
 for (const v of VANTAGES) {
   if (ONLY && !ONLY.includes(v.name)) continue;
   await p.evaluate(`(() => { ${v.code}; })()`);
-  await p.waitForTimeout(1500);
+  // Let first-use pipelines and shadow maps settle on both builds.
+  await p.waitForTimeout(Number(process.env.WARMUP_MS||3500));
   const result=await p.evaluate(async ({duration,travel})=>{
     const d=window.__dbg, cam=d.cam, start={...cam}, times=[];
     const first=performance.now(),f=d.frames(),js=d.jsMs();

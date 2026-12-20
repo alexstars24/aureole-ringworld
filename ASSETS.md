@@ -38,7 +38,13 @@ Bell partials, hearth sounds, footfalls and layered ambience use original Web Au
 
 ## Instrument samples · 2026-12-15
 
-The four compositions are original. [airs.bin](src/assets/score/airs.bin) contains 44 mono Ogg Vorbis samples (orchestral harp, soft cello, violin, flute and clarinet) from MuseScore 4’s MS Basic.sf3. Original streams, loop points and tuning, repacked without transcoding. See the [full MS Basic / MuseScore General / FluidR3 credits and MIT notice](src/assets/score/LICENSE.md), also embedded as `score-license` in the standalone HTML. The checked-in subset is enough to build and play; no MuseScore installation is required. To recreate it using the same bank and its adjacent notice, run `python3 tools/airs.py "/path/to/MS Basic.sf3"`. `tools/listen.mjs` renders the same instruments and environmental paths offline.
+The four compositions are original. The checked-in [note bank](src/assets/score/airs.bin) contains 42 mono notes. No external audio, MuseScore installation or network connection is required to play. [Credits and licences](src/assets/score/LICENSE.md) travel in the standalone HTML as `score-license`.
+
+- 35 original Ogg Vorbis streams from MuseScore 4’s MS Basic.sf3: orchestral harp, soft cello, violin and concert flute. Original tuning and loop points. See the MS Basic / MuseScore General / FluidR3 MIT notice above.
+- Seven [Waltons Irish ThinWhistle in D](https://freesound.org/people/cernoel/packs/22189/) notes by cernoel, CC0 1.0. The sources are Freesound’s low-quality Ogg previews, not the uploaded WAVs. The builder trims the first sustained take, adjusts levels, encodes mono Opus and records corrected loop points and tuning. These are not low-whistle recordings.
+
+To recreate the bank use `python3 tools/airs.py "/path/to/MS Basic.sf3" /path/to/whistle-notes` with the adjacent MS Basic notice, FFmpeg and the seven Ogg files named by numeric ID from the script (source pattern `https://cdn.freesound.org/previews/394/{id}_6676530-lq.ogg`). Verify both sample rates with `node tools/score-check.mjs`.
+
 
 ## Block-print cast · 2026-12-13
 

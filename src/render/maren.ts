@@ -1,6 +1,7 @@
 // Maren • block-print traveller, articulated rig and folding ash wing.
 import * as T from 'three/webgpu';
 import { attribute, uniform, dot, float, normalWorld, positionWorld, normalize, vec3 } from 'three/tsl';
+import { strideLength } from './heroMotion.ts';
 import { stroke, swimPitch } from './swimming.ts';
 import { firstPerson } from './first-person.ts';
 import { blockTraveller } from './block-traveller.ts';
@@ -66,8 +67,8 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    head.visible=bag.visible=scarf.visible=!present;
    for(const c of collar)c.visible=!present;
    if(present)group.visible=true;
-   hands.update(camera,visible&&!present,dt,st,phase,now,motion,reachHand,wave,drive);
- },update(dt:number,st:Body,time:number,day=1,seated=false,oars?:number){
+   hands.update(camera,visible&&!present,dt,st,phase,now,motion,reachHand,wave,drive,gait,fast);
+ },update(dt:number,st:Body,time:number,day=1,seated=false,oars?:number,distance=st.speed*dt){
    if(rowing!==undefined&&oars===undefined)for(const {arm,elbow} of limbs){
      arm.scale.setScalar(1);arm.rotation.set(-.68,0,0);elbow.rotation.set(-.42,0,0);
    }
@@ -76,12 +77,16 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    const lerp=(from:number,to:number,rate:number)=>from+(to-from)*(1-Math.exp(-rate*dt));
    progress=ground?Math.min(1,progress+dt/(wave?.94:.46)):1;
    reachHand=sin(PI*progress)**2;
-   const speed=st.speed,flight=mode==='flight',wind=flight?clamp(speed/22,0,1):0;
+   const walked=ground&&!seated?Math.min(distance,dt*(st.speed+1)):0;
+   const speed=ground?walked/Math.max(dt,.001):st.speed,flight=mode==='flight',wind=flight?clamp(speed/22,0,1):0;
    const pace=swim?Math.hypot(speed,st.vh):0;
    drive=lerp(drive,clamp(pace/1.24,0,1),7);
+   const grade=Math.abs(st.groundS*cos(st.yaw)+st.groundZ*sin(st.yaw));
+   const stride=strideLength(speed,grade);
    if(flight)opened=0;
    if(climb)phase=st.climbPhase*2*PI;
-   else if(ground||swim)phase+=dt*2*PI*(swim?.45+pace*.181:speed/(1.23+Math.min(5,speed)*.335));
+   else if(swim)phase+=dt*2*PI*(.45+pace*.181);
+   else phase+=2*PI*walked/stride;
    gait=lerp(gait,ground?Math.min(1,speed/1.2):0,18);fast=lerp(fast,ground?clamp((speed-1.9)*.42,0,1):0,9);
    opened=lerp(opened,float?1:0,10);wet=lerp(wet,swim?1:0,9);
    const pull=mode==='mantle'?sin(PI*st.pull):0;
@@ -91,7 +96,6 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    const dip=ground?.03*Math.exp(-st.landed*15):0;
    // On a stair the support already lifts the eye. Absorb the extra
    // vertical impulse in the knees and let the sleeves carry the step.
-   const grade=Math.abs(st.groundS*cos(st.yaw)+st.groundZ*sin(st.yaw));
    const heave=gait*(.013+.007*fast)/(1+2*grade);
    weight=pull?-.57*tuck:!ground?0:lerp(weight,-heave*cos(phase*2-.22)-dip,27);
    const beat=stroke(phase,drive),deep=swim?clamp(st.submerged/1.06,0,1):0;
@@ -193,11 +197,14 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
      thigh.rotation.x=upper;knee.rotation.x=lerp(knee.rotation.x,bend*(1-opened)+.47*opened,pull?60:24);
      foot.rotation.x=pull?-lean-upper-knee.rotation.x:lerp(foot.rotation.x,riding?-.32:swim?.41+drive*(.42-.61*beat.kick):ground?-upper-knee.rotation.x+lift*.26:.36,24);
      if(ground&&!seated&&opened<.12&&wet<.15){
-       const t=((q/(2*PI)%1)+1)%1, stride=1.23+Math.min(5,speed)*.335;
+       const t=((q/(2*PI)%1)+1)%1;
        const hold=.46-.23*fast, u=clamp((t-hold)/(1-hold),0,1);
        const forward=gait*stride*(t<hold?hold*.5-t:hold*(u*u*(3-2*u)-.5));
        const arc=sin(PI*u)*gait;
-       const raise=arc*(.096+.164*fast)*(.96+.42*cos(PI*u));
+       // Draw up the toe earlier on an ascent; leave room to
+       // straighten the leg before the downhill heel strike.
+       const rise=clamp(incline,-.45,.55);
+       const raise=arc*(.096+.164*fast+.12*Math.abs(rise))*(.96+(.42+.42*rise)*cos(PI*u));
        const down=root.position.y-.089-raise-lateral*k*.092-forward*incline;
        const full=clamp(Math.hypot(down,forward),.31,.7839);
        const flex=Math.acos(clamp((full*full-.396**2-.388**2)/(2*.396*.388),-1,1));

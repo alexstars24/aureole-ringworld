@@ -128,7 +128,18 @@ function reflectedLight(){
 // shader branch never executes. Omit those bindings outside their reach.
 export const REFRACTION_RANGE=68;
 export function farSurface(material:T.MeshPhysicalNodeMaterial){
-  const far=material.clone();
+  // Share only the actual water nodes. Cloning a generic physical
+  // material reads obsolete iridescence fields and couples both passes
+  // to unrelated defaults.
+  const far=waterSurface();
+  far.positionNode=material.positionNode;
+  far.receivedShadowPositionNode=material.receivedShadowPositionNode;
+  far.normalNode=material.normalNode;
+  far.colorNode=material.colorNode;
+  far.roughnessNode=material.roughnessNode;
+  far.emissiveNode=material.emissiveNode;
+  far.opacityNode=material.opacityNode;
+  far.maskNode=material.maskNode;
   far.outputNode=vec4(reflectedLight(),output.a);
   return far;
 }
@@ -215,12 +226,16 @@ export function column(depth:any,cosv:any,fres:any,density:any){
 // Keep normal colour blending. Mark the interface in unused scene alpha
 // so the air pass can trace through its existing depth and radiance
 // buffers. No mirrored second scene.
-export function waterBlend(m:T.Material){
+export function waterSurface(){
+  const m=new T.MeshPhysicalNodeMaterial({ior:1.333,transparent:true,side:T.DoubleSide});
+  m.forceSinglePass=true;
+  m.metalnessNode=float(0);
   m.blending=T.CustomBlending;
   m.blendSrc=T.SrcAlphaFactor;
   m.blendDst=T.OneMinusSrcAlphaFactor;
   m.blendSrcAlpha=T.ZeroFactor;
   m.blendDstAlpha=T.ZeroFactor;
+  return m;
 }
 
 // The reflected segment is straight in screen space, including reversed

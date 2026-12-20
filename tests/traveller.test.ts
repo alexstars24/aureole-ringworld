@@ -3,7 +3,7 @@ import { Matrix4, Vector3 } from 'three';
 import { NodeIO } from '@gltf-transform/core';
 import { inPlaceHips } from '../tools/bake/hipMotion.ts';
 import { kneeAt } from '../src/render/footing.ts';
-import { alignedPhase, cycle, groundGait } from '../src/render/heroMotion.ts';
+import { alignedPhase, cycle, groundGait, strideLength } from '../src/render/heroMotion.ts';
 import { createPlayer, P, idleInput } from '../src/game/player.ts';
 
 const armature = new Matrix4().makeRotationX(Math.PI / 2).scale(new Vector3(0.01, 0.01, 0.01));
@@ -60,4 +60,11 @@ describe('traveller motion', () => {
     pl.update(1 / 60, { ...input, moveY: 0 }); expect(st.climbPhase).toBe(phase);
     for (let i = 0; i < 60; i++)pl.update(1 / 60, { ...input, moveY: -1 }); expect(st.climbPhase).toBeCloseTo(0); expect(st.h).toBeCloseTo(start);
   });
+});
+
+it('shortens the foot path and its clock together on ramps without an extreme cliff cadence',()=>{
+  expect(strideLength(2,0)).toBeCloseTo(1.9);
+  expect(strideLength(2,.4)).toBeLessThan(strideLength(2,0));
+  expect(strideLength(2,-.4)).toBe(strideLength(2,.4));
+  expect(strideLength(10,2)).toBe(strideLength(5,.64));
 });

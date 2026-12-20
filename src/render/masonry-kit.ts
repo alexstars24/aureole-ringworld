@@ -4,7 +4,7 @@ import { hash } from '../ring/noise.ts';
 import { R } from '../ring/const.ts';
 import { localToStrip, type House } from '../ring/villages.ts';
 
-// vertex kinds (meta.z = kind + 8 * pattern)
+// vertex kinds (col.w = kind + 8 * pattern)
 export const WALL = 0, FRONT = 1, ROOF = 2, WOOD = 3, GLOW = 4, STONE = 5;
 export const GLASS = GLOW+8, ROSE = GLOW+32, LANTERN = GLOW+40, CALCITE = STONE+32, KARST = STONE+40, EARTH = STONE+48;
 export const JOINERY = 6, CLOTH = 7, EMBER=GLOW+16, WICK=GLOW+24;
@@ -14,9 +14,14 @@ export const ENDGRAIN=WOOD+8, METAL=STONE+16, GLAZE=STONE+24, LINEN=CLOTH+24, PA
 // arrays of JS doubles and then copying all five into GPU attributes made
 // architectural detail particularly expensive during startup.
 const PAGE = 16384;
+// Normalised four-lane vertex formats. Keep positions, texture metres and
+// room IDs at full precision. Pigment has headroom above white; its spare
+// lane holds the exact material number. 48 rather than 60 bytes per vertex.
+const pigment=(v:number)=>Math.round(Math.min(2,Math.max(0,v))*32767.5);
+const signed=(v:number)=>Math.round(Math.min(1,Math.max(-1,v))*32767);
 function page(n:number){
-  return {pos:new Float32Array(3*n),nrm:new Float32Array(3*n),col:new Float32Array(3*n),
-    meta:new Float32Array(3*n),meta2:new Float32Array(2*n),indoor:new Int8Array(4*n)};
+  return {pos:new Float32Array(3*n),nrm:new Int16Array(4*n),col:new Uint16Array(4*n),
+    meta:new Float32Array(2*n),meta2:new Float32Array(2*n),indoor:new Int8Array(4*n)};
 }
 export function nearKey(s:number,z:number){return -1000000-Math.floor(s/40)*64-Math.floor((z+1200)/40);}
 export class Builder {
@@ -28,7 +33,10 @@ export class Builder {
     const [s,z]=localToStrip(this.s0,this.z0,this.f,x,d);
     this.lights.push({s,z,y,I});
   }
-  idx: number[] = [];
+  // Emit the final spatial batches directly. Returning to an earlier
+  // room appends to its existing list, including animated fittings.
+  readonly batches=new Map<number,number[]>();
+  idx:number[]=[];
   private pages:ReturnType<typeof page>[]=[];
   private count=0;
   finish(){
@@ -42,9 +50,6 @@ export class Builder {
     this.pages=[];this.count=0;
     return out;
   }
-  // Split batches at frame boundaries, never through a face. Each range gets
-  // bounds in bent world space: opposite-shore silhouettes still cast shadows.
-  ranges:{key:number;start:number;end:number}[]=[];
   room?:House;
   plans=new Map<House,number>();
 
@@ -52,11 +57,10 @@ export class Builder {
   private finishSeed=0;
   private s0 = 0; private z0 = 0; private f = 0;
   at(s: number, z: number, f: number, roomKey?:number) {
-    const key=roomKey??Math.floor((s+60)/120)*32+Math.floor((z+1250)/100),last=this.ranges.at(-1);
-    if(last?.key!==key){
-      if(last)last.end=this.idx.length;
-      this.ranges.push({key,start:this.idx.length,end:0});
-    }
+    const key=roomKey??Math.floor((s+60)/120)*32+Math.floor((z+1250)/100);
+    let indices=this.batches.get(key);
+    if(!indices)this.batches.set(key,indices=[]);
+    this.idx=indices;
     this.s0 = s; this.z0 = z; this.f = f;this.sf=Math.sin(f);this.cf=Math.cos(f);
     this.finishSeed=hash(Math.round(s*20),Math.round(z*20),714)/4294967296;
   }
@@ -87,9 +91,10 @@ export class Builder {
     const i=j*3;
     pos[i]=r*st;pos[i+1]=-r*ct;pos[i+2]=z;
     const ns = n[0] * sf + n[2] * cf, nz = -n[0] * cf + n[2] * sf, nh = n[1];
-    nrm[i]=ct*ns-st*nh;nrm[i+1]=st*ns+ct*nh;nrm[i+2]=nz;
-    col[i]=c[0];col[i+1]=c[1];col[i+2]=c[2];
-    meta[i]=u;meta[i+1]=vv;meta[i+2]=code;
+    const k=j*4;
+    nrm[k]=signed(ct*ns-st*nh);nrm[k+1]=signed(st*ns+ct*nh);nrm[k+2]=signed(nz);
+    col[k]=pigment(c[0]);col[k+1]=pigment(c[1]);col[k+2]=pigment(c[2]);col[k+3]=code;
+    meta[j*2]=u;meta[j*2+1]=vv;
     meta2[j*2]=len;meta2[j*2+1]=seed;
     return index;
   }

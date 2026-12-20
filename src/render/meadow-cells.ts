@@ -1,8 +1,33 @@
-import { Fn, If, Loop, dot, float, hash, instanceIndex, instancedArray, select, uint, vec2, vec3 } from 'three/tsl';
+import { atomicAdd, atomicStore, storage, vec4, uniformArray, Fn, If, Loop, dot, float, hash, instanceIndex, instancedArray, select, uint, vec2, vec3 } from 'three/tsl';
 import { nearSpacing } from './terrain-cuts.ts';
-import { InstancedBufferGeometry, Float32BufferAttribute } from 'three/webgpu';
+import { type ComputeNode, type Vector4, IndirectStorageBufferAttribute, InstancedBufferGeometry, Float32BufferAttribute } from 'three/webgpu';
 import { mulberry } from '../ring/noise.ts';
 import { CIRC, HW } from '../ring/const.ts';
+
+export function plantCulling(grassPlanes:Vector4[]){
+  const planes=uniformArray<'vec4'>(grassPlanes,'vec4');
+  // Both the bank and the meadow submit only live plants. Keep the cell
+  // index: wind, footprints and colour must never depend on draw order.
+  return function compact(geo:InstancedBufferGeometry,count:number,queue:ComputeNode[],
+      site:()=>{root:any;radius:any;alive:any}){
+    const args=new IndirectStorageBufferAttribute(new Uint32Array([geo.index!.count,0,0,0,0]),1);
+    geo.setIndirect(args);
+    const draw=storage(args,'uint',5).toAtomic(),visible=instancedArray(count,'uint');
+    const reset=Fn(()=>{atomicStore(draw.element(1),uint(0));})().compute(1);
+    const selectRoots=Fn(()=>{
+      const {root,radius,alive}=site();
+      let keep=alive;
+      for(let i=0;i<grassPlanes.length;i++)
+        keep=keep.and(dot(planes.element(i),vec4(root,1)).greaterThan(radius.negate()));
+      If(keep,()=>{
+        const slot=atomicAdd(draw.element(1),uint(1)).toVar();
+        visible.element(slot).assign(instanceIndex);
+      });
+    })().compute(count);
+    queue.push(reset,selectRoots);
+    return visible.element(instanceIndex);
+  };
+}
 
 // Reject cells outside the growing disc before dispatch. A cell can jitter
 // up to half its diagonal, and the coarse grids can be half a cell out of

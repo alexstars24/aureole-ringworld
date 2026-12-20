@@ -50,8 +50,9 @@ function carpentry(u:any,v:any,foot:any,key:any,logs:any,planks:any,end:any){
 }
 
 export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,contacts:ReturnType<typeof softContacts>){
-  const meta=attribute('bmeta','vec3'),meta2=attribute('bmeta2','vec2'),bcol=attribute('bcol','vec3');
-  const u=meta.x,vv=meta.y,code=meta.z.add(.5).floor(),kind=code.mod(8),pat=code.div(8).floor();
+  const meta=attribute('bmeta','vec2'),meta2=attribute('bmeta2','vec2'),paint=attribute('bcol','vec4');
+  const bcol=paint.rgb.mul(2);
+  const u=meta.x,vv=meta.y,code=round(paint.w.mul(65535)),kind=code.mod(8),pat=code.div(8).floor();
   const len=meta2.x,seed=meta2.y;
   const dist=length(positionWorld.sub(cameraPosition));
   const faceUV=vec2(u,vv),foot=dFdx(faceUV).abs().add(dFdy(faceUV).abs());
@@ -66,9 +67,20 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   // Terrace facades have a separate metric panel for each storey. Never
   // squeeze a second set of loft windows beneath their cornices.
   const panel=seed.greaterThan(1), head=select(panel,2.24,1.65);
-  const inRow1 = vv.greaterThan(.9).and(vv.lessThan(head)), inRow2 = panel.not().and(vv.greaterThan(2.75)).and(vv.lessThan(3.4));
-  const win = isWall.and(len.greaterThan(1.5)).and(abs(u.sub(cWin)).lessThan(0.32)).and(inRow1.or(inRow2)).and(doorSlot.not()).and(nWin.greaterThan(0.5));
-  const winFrame = isWall.and(len.greaterThan(1.5)).and(abs(u.sub(cWin)).lessThan(0.42)).and(vv.greaterThan(0.8).and(vv.lessThan(head.add(.1))).or(panel.not().and(vv.greaterThan(2.65)).and(vv.lessThan(3.5)))).and(doorSlot.not()).and(nWin.greaterThan(0.5));
+  // Intersect a pixel with each finite opening, including the 70 mm
+  // cross. A periodic crossbar produced a second one in tall windows.
+  const row1=vv.lessThan(2.5);
+  const eligible=isWall.and(len.greaterThan(1.5)).and(doorSlot.not())
+    .and(nWin.greaterThan(.5)).and(row1.or(panel.not()));
+  const x=abs(u.sub(cWin)),y=abs(vv.sub(select(row1,head.add(.9).mul(.5),3.075)));
+  const halfY=select(row1,head.sub(.9).mul(.5),.325);
+  const extent=(d:any,r:any,w:any)=>min(float(r).mul(2),float(r).add(w.mul(.5)).sub(d)).div(w).clamp(0,1);
+  const pixel=foot.max(.00025);
+  const frameArea=select(eligible,extent(x,.42,pixel.x).mul(extent(y,halfY.add(.1),pixel.y)),0);
+  const openX=extent(x,.32,pixel.x).sub(extent(x,.035,pixel.x));
+  const openY=extent(y,halfY,pixel.y).sub(extent(y,.035,pixel.y));
+  const opening=select(eligible,openX.mul(openY),0);
+  const glass=code.equal(GLASS),pane=select(glass,1,opening);
   const door = kind.equal(FRONT).and(abs(u.sub(len.div(2))).lessThan(0.5)).and(vv.lessThan(2.0)).and(vv.greaterThan(-0.1));
 
   const log=isWall.and(pat.equal(4)),planked=isWall.and(pat.equal(3)).or(kind.equal(JOINERY)).or(door);
@@ -125,8 +137,8 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const fine=float(1).sub(smoothstep(.037,.21,px));
   const detail=select(end,.04,select(rock,fine.mul(1.04),
     select(calcite,.09,select(timber,.54,select(stone.or(brick),.46,select(turf,1.19,select(roof,.27,0))))).mul(thread)));
-  const baseGain=select(mineral,select(rock,1.28,select(soil,.93,.15)),select(winFrame,0,
-    select(timber,.724,select(stone,.93,select(tile.or(brick),.94,select(roof,select(turf,.976,select(sheet,.25,.84)),select(plaster,.46,0)))))));
+  const baseGain=select(mineral,select(rock,1.28,select(soil,.93,.15)),mix(float(0),
+    select(timber,.724,select(stone,.93,select(tile.or(brick),.94,select(roof,select(turf,.976,select(sheet,.25,.84)),select(plaster,.46,0))))),frameArea.oneMinus()));
   // Slow changes survive the fine scans. The fall line is common to
   // adjoining walls, but along the roof it follows the actual pitch.
   const strip=positionWorld.x.atan(positionWorld.y.negate()).mul(R);
@@ -212,9 +224,9 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   m.normalNode=reliefNormal(du,dv,relief);
   // Window openings and their light share a single physical address.
   const frame=vec3(.13,.09,.06).mul(drip.mul(.24).add(.896));
-  const mull=abs(u.sub(cWin)).lessThan(.035).or(abs(fract(vv).sub(select(inRow1,.27,.07))).lessThan(.035));
-  alb=select(winFrame,frame,alb);
-  const glass=code.equal(GLASS),pane=glass.or(win.and(mull.not()));
+  // The frame and pane have disjoint coverage. Keep the wall colour
+  // outside the opening, even when it occupies a fraction of a pixel.
+  alb=alb.mul(select(glass,0,frameArea.oneMinus())).add(frame.mul(frameArea.sub(opening)));
   const diamond=abs(fract(u.mul(4.05)).sub(.5)).add(abs(fract(vv.mul(2.8)).sub(.5)));
   const lead=float(1).sub(smoothstep(.012,.048,abs(diamond.sub(.5)))).mul(float(1).sub(smoothstep(.017,.072,span)));
   const view=normalize(cameraPosition.sub(positionWorld));
@@ -222,7 +234,7 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const reflected=mix(vec3(.018,.033,.042),vec3(.108,.174,.196),sky)
     .mul(sin(vv.mul(2.6).add(u.mul(.89))).mul(.19).add(.93));
   const ripple=drip.mul(.347).add(rain.mul(.21)).add(.783);
-  alb=select(pane,mix(reflected.mul(ripple),vec3(.023,.027,.028),lead),alb);
+  alb=alb.add(mix(reflected.mul(ripple),vec3(.023,.027,.028),lead).mul(pane));
   const enamel=photo.rgb.mul(photo.rgb).mul(.74);
   const horn=mix(reflected.mul(.8),bcol,drip.mul(.223).add(sky.mul(.316)).add(.214));
   alb=select(code.equal(LANTERN),horn,alb);
@@ -240,7 +252,7 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   m.colorNode=alb;
   const roughness=select(timber,.76,select(tile,.68,select(slate,.733,.915)))
     .add(photo.b.sub(.5).mul(.36).mul(gain)).sub(drip.mul(.071)).clamp(.51,1);
-  m.roughnessNode=select(pane.or(calcite).or(rose).or(code.equal(LANTERN)),.32,select(metal,rain.mul(.21).add(.387),select(sheet,verdigris.mul(.32).add(.284),select(glaze,.31,roughness))));
+  m.roughnessNode=select(calcite.or(rose).or(code.equal(LANTERN)),.32,select(metal,rain.mul(.21).add(.387),select(sheet,verdigris.mul(.32).add(.284),select(glaze,.31,mix(roughness,.32,pane)))));
   m.metalnessNode=select(metal,.61,select(sheet,verdigris.mul(-.49).add(.65),0));
   return {code,kind,seed,kWin,vv,alb,bcol,pane,glass,lead,calcite,growth,view,rose,enamel,ripple};
 }

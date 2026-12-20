@@ -9,10 +9,10 @@ import { rainShadow } from '../ring/rain-shadow.ts';
 // broken ground, scree below cliffs, river banks, and now and then in a meadow.
 import * as THREE from 'three/webgpu';
 import { rockCuts,rockBands } from './fracture.ts';
-import { attribute, cameraPosition, vec2, vec3, length, float, sin, cos, varying, normalize, transformNormalToView, mix, select, smoothstep, positionGeometry, normalGeometry, texture, int, pow, abs, dot } from 'three/tsl';
+import { uniform, attribute, cameraPosition, vec2, vec3, length, float, sin, cos, varying, normalize, transformNormalToView, mix, select, smoothstep, positionGeometry, normalGeometry, texture, int, pow, abs, dot } from 'three/tsl';
 import { visibleInstances } from './visible.ts';
 import { ambient } from './light.ts';
-import { CIRC, HW, DX, NX, NZ } from '../ring/const.ts';
+import { CIRC, HW, DX, NX, NZ, R } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { regionAt } from '../ring/regions.ts';
 import { hash, mulberry, fbm } from '../ring/noise.ts';
@@ -23,6 +23,10 @@ const MAXR = 3200, CELL = 5, RAD = 260;
 export interface RockCtx { bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; uCamS: any; layer: number }
 
 export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreField, ground: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; means: number[][] }, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: RockCtx, body:Masonry) {
+  // The population is a horizontal disc (also used by collisions), but
+  // visibility is three-dimensional. The light and the eye need the
+  // same continuous fade, including during a vertical flight.
+  const eyeHeight=uniform(0);
   const rubble=body.fragments;
   const m = new THREE.MeshStandardNodeMaterial();
   {
@@ -39,7 +43,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     const tilted=rj.w.greaterThan(1),tilt=select(tilted,rj.w.sub(2),0);
     const ct=cos(tilt),st=sin(tilt),tall=p.y.mul(rj.y);
     const lx=p.x.mul(ct).sub(tall.mul(st)),lz=p.z,ly=p.x.mul(st).add(tall.mul(ct));
-    const ds = ri.x.sub(C.uCamS.x).abs(), d = length(vec2(ds.min(float(CIRC).sub(ds)), ri.y.sub(C.uCamS.y)));
+    const ds = ri.x.sub(C.uCamS.x).abs(), d = length(vec3(ds.min(float(CIRC).sub(ds)),ri.y.sub(C.uCamS.y),ri.z.sub(eyeHeight)));
     const reach=ri.w.mul(78).add(71).min(220);
     const scale = ri.w.mul(float(1).sub(smoothstep(reach.sub(42),reach,d))); // reserve the 40 m population refresh band
     const dS = ca.mul(lx).sub(sa.mul(lz)).mul(scale), dZ = sa.mul(lx).add(ca.mul(lz)).mul(scale), dH = ly.mul(scale);
@@ -82,10 +86,10 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
   }
   // Population extends 40 m past the last possible rock. Suppress
   // only the zero-scale tail, never the band in which stones shrink.
-  function active(s:number,z:number,size:number){
+  function active(s:number,z:number,size:number,h:number){
     const ds=offset(s-C.uCamS.value.x),dz=z-C.uCamS.value.y;
     const reach=Math.min(size*78+71,220)+.02;
-    return ds*ds+dz*dz<reach*reach;
+    return ds*ds+dz*dz+(h-eyeHeight.value)**2<reach*reach;
   }
   const kinds=[3,17,29,35,157,777].map(seed=>{
     const [geo,...cuts]=rockCuts(seed);
@@ -246,7 +250,10 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         k.geo.instanceCount = k.n;k.eye.populate();
       }
     },
-    trim(frustum:THREE.Frustum,column:THREE.Frustum,eye:THREE.Vector3){for(const k of kinds)k.eye.trim(frustum,column,eye);},
+    trim(frustum:THREE.Frustum,column:THREE.Frustum,eye:THREE.Vector3){
+      eyeHeight.value=R-Math.hypot(eye.x,eye.y);
+      for(const k of kinds)k.eye.trim(frustum,column,eye);
+    },
     count: () => kinds.reduce((a, k) => a + k.n, 0),
   };
 }

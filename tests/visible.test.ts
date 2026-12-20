@@ -83,7 +83,7 @@ it('refines the eye in the glass without refining either sunlight column',()=>{
   const scene=new T.Scene(),[source,...cuts]=bellCuts();
   source.setAttribute('bi',new T.InstancedBufferAttribute(new Float32Array([0,0,0,10,0,300,0,10]),4));
   source.setAttribute('bj',new T.InstancedBufferAttribute(new Float32Array(8),4));source.instanceCount=2;
-  const v=visibleInstances(scene,source,new T.MeshBasicMaterial(),MID_CASTER,'bi','bj',{cuts,bands:bellBands},'column');
+  const v=visibleInstances(scene,source,new T.MeshBasicMaterial(),MID_CASTER,'bi','bj',{cuts,bands:bellBands,caster:cuts[0]},'column');
   const eye=new T.Frustum(),near=new T.Frustum(),mid=new T.Frustum();
   eye.intersectsSphere=()=>true;near.intersectsSphere=b=>b.center.z<50;mid.intersectsSphere=b=>b.center.z>50;
   const camera=new T.Vector3(0,-R,100);
@@ -92,10 +92,14 @@ it('refines the eye in the glass without refining either sunlight column',()=>{
     v.trim(eye,near,camera,mid,zoom);
     return (scene.children as T.Mesh<T.InstancedBufferGeometry>[]).map(a=>a.geometry.instanceCount);
   };
-  expect(counts(1)).toEqual([1,1,0,1,1]);
-  expect(counts(3)).toEqual([0,1,1,1,1]);
-  expect(counts(1)).toEqual([1,1,0,1,1]);
+  expect(counts(1)).toEqual([0,1,1,0,1,1]);
+  expect(counts(3)).toEqual([0,0,1,1,1,1]);
+  expect(counts(1)).toEqual([0,1,1,0,1,1]);
   const middle=scene.children.at(-1) as T.Mesh<T.InstancedBufferGeometry>;
+  expect(middle.geometry.index).toBe(cuts[0].index);
+  camera.z=1200;
+  expect(counts(1)).toEqual([2,0,0,0,1,1]);
+  expect(source.index!.count).toBeLessThan(cuts[0].index!.count/3);
   expect(middle.geometry.getAttribute('bi').getY(0)).toBe(300);
 });
 

@@ -64,7 +64,7 @@ export function createBellcaps(scene: THREE.Scene, world: WorldData, forest: (s:
   const rest=attribute('rest','vec4'),coarse=attribute('smoothBell','vec4');
   const centre=C.bend(bi.x,bi.z.add(bi.w.mul(.45)),bi.y),zoom=uniform(1);
   const relative=length(centre.sub(cameraPosition)).div(bi.w.mul(panel.y.max(1)).mul(zoom));
-  const refine=smoothstep(.62,1,relative).oneMinus();
+  const refine=Fn((builder:any)=>builder.material?.isShadowPassMaterial?float(1):smoothstep(.62,1,relative).oneMinus())();
   const p=mix(rest.xyz,positionGeometry,refine);
   const nrm=mix(coarse.xyz,normalGeometry,refine);
   const cut=varying(mix(vec2(rest.w,coarse.w),uv(),refine),'vBellCut');
@@ -146,9 +146,9 @@ export function createBellcaps(scene: THREE.Scene, world: WorldData, forest: (s:
     .add(vec3(.027,.328,.162).mul(flash).mul(select(stalk,light.mul(.37).add(.09),light)))
     .add(select(gills,glow.add(transmitted),select(stalk,spill,vec3(0))));
 
-  const visible=visibleInstances(scene,geo,m,C.layer,'bi','bj',{cuts,bands:bellBands},'column');
+  const visible=visibleInstances(scene,geo,m,C.layer,'bi','bj',{cuts,bands:bellBands,caster:cuts[0]},'column');
   visible.populate();
-  function trim(eye:THREE.Frustum,column:THREE.Frustum,mid:THREE.Frustum,cam:THREE.Vector3,fov:number){
+  function trim(eye:THREE.Frustum|null,column:THREE.Frustum,mid:THREE.Frustum|undefined,cam:THREE.Vector3,fov:number){
     zoom.value=Math.min(3.6,Math.max(1,.56/Math.tan(fov*Math.PI/360)));
     visible.trim(eye,column,cam,mid,zoom.value);
   }

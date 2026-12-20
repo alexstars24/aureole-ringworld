@@ -3,6 +3,11 @@ import * as THREE from 'three/webgpu';
 const clamp = THREE.MathUtils.clamp;
 export const settle = (rate: number, dt: number) => -Math.expm1(-rate * dt);
 export const cycle = (n: number) => n - Math.floor(n);
+// Shorten the horizontal stride on a grade. The foot support path
+// and the distance clock use the same length, not two walking rates.
+export function strideLength(speed:number,grade:number){
+  return (1.23+Math.min(5,speed)*.335)/(1+.41*Math.min(.64,Math.abs(grade)));
+}
 // Separate entry/exit speeds so steering or easing against a slope cannot keep
 // restarting two half-faded actions at the same walk/run boundary.
 export function groundGait(previous: string, speed: number) {

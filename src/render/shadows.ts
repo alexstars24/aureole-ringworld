@@ -156,10 +156,14 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
 
   const ex=new THREE.Vector3(),ey=new THREE.Vector3(),up=new THREE.Vector3(0,0,1);
   const centre=new THREE.Vector3(),basis=new THREE.Vector3();
-  const farEye=new THREE.Vector3(),farAim=new THREE.Vector3();
+  const farEye=new THREE.Vector3(),farAim=new THREE.Vector3(),lastEye=new THREE.Vector3();
   let farFov=0,turn=0;
   function update(L:THREE.Vector3,cam:THREE.Vector3,fwd:THREE.Vector3,fov:number){
     const angle=Math.atan2(L.y,L.x)/(2*Math.PI),radius=Math.hypot(L.x,L.y);
+    // A relocation can cross a grid boundary without leaving the old
+    // map's coverage. Do not inherit an unrelated pose's middle grid.
+    const relocated=lastEye.distanceToSquared(cam)>16**2;
+    lastEye.copy(cam);
     const cut=cam.distanceToSquared(farEye)>180**2||Math.abs(fov-farFov)>9||
       (fov<53&&fwd.dot(farAim)<.88);
     if(cut){farEye.copy(cam);farAim.copy(fwd);farFov=fov;}
@@ -168,14 +172,18 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
     function refresh(b:typeof close,margin:number){
       const t=angle*b.cells+b.offset,cell=Math.floor(t);
       b.phase.value=(cell&1)?1-(t-cell):t-cell;
-      if(b!==ring&&b.pivot.distanceToSquared(cam)>(4*margin)**2){
+      // A ring-centred grid swims across the ground as the sun turns.
+      // Anchor the middle pair to the nearest fixed district instead of
+      // the last camera cut: arriving by either route gives the same phase.
+      if(b===local)b.pivot.copy(cam).multiplyScalar(1/margin).round().multiplyScalar(margin);
+      if(b===close&&b.pivot.distanceToSquared(cam)>(4*margin)**2){
         const old=b.maps[turn].l.target.position;
         b.pivot.copy(old.distanceToSquared(cam)<(2*margin)**2?old:cam);
       }
       for(let i=0;i<2;i++){
         const m=b.maps[i],key=(cell+((cell^i)&1))&(b.cells-1);
         const target=m.l.target.position;
-        if(key===m.key && (b===close?i!==turn:!cut) &&
+        if(key===m.key && (b===close?i!==turn:!cut&&!(b===local&&relocated)) &&
            (b===ring||target.distanceToSquared(cam)<=margin**2))continue;
         m.key=key;
         const a=(key-b.offset)*2*Math.PI/b.cells;

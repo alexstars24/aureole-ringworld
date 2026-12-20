@@ -30,7 +30,10 @@ Most exploration passages need only two or three of these colours. The five are 
 
 Travel biases the next selection after a variable rest. A region change does not interrupt a piece. Let the environment be heard between pieces.
 
-The published game at `64469aa` has four 56-bar arrangements written in TypeScript. The [recorded note bank](../ASSETS.md#instrument-samples--2026-12-15) supplies orchestral harp, cello, violin, flute and clarinet. The new palette and original-rhythm return above are design decisions, not a new audio release. For comparison, the area 5 render of *Across the Water* at that commit has flute at 0:21, a low duet at 0:41, a faster interlude at 1:01 and clarinet at 1:39.
+The four 56-bar airs now use a simple arrangement for review. In [score.ts](../src/audio/score.ts), edit the eight bars of `water` once for the opening statement, harp echo and return. Each pair is a sounding MIDI pitch (zero for a rest) and length in eighths. Keep six eighths to a bar. A repeat should be recognisable before adding any ornament.
+
+In the area 5 render of *Across the Water*, the original line enters on concert flute at **0:20.53**. A recorded D tin whistle answers at **0:40.88**, without harp. The opening texture returns, then the harp carries the line at **1:21.59** and the flute returns at **1:41.94**. There is no dance break or clarinet solo. Cello supports the line; violin stays inside the harmony. The [note bank](../ASSETS.md#instrument-samples--2026-12-15) has an orchestral harp and a concert flute, not a lever harp or low whistle. The larger palette above is a direction, not a list of available recordings.
+
 
 ## Sound in a place
 

@@ -2,10 +2,10 @@
 // notice travel with the offline build. See ASSETS.md for provenance.
 import bank from '../assets/score/airs.bin?inline';
 
-type Stop='Harp'|'Cello'|'Violin'|'Flute'|'Clarinet';
+type Stop='Harp'|'Cello'|'Violin'|'Flute'|'Tin';
 type Entry={stop:Stop;key:number;cents:number;a:number;b:number;size:number};
 type Sample=Entry & {buffer:AudioBuffer};
-const stops={cello:'Cello',violin:'Violin',harp:'Harp',reed:'Clarinet',whistle:'Flute'} as const;
+const stops={cello:'Cello',violin:'Violin',harp:'Harp',whistle:'Tin',flute:'Flute'} as const;
 export type Voice=keyof typeof stops;
 
 // Vorbis decoders can trim the last few milliseconds. Clamping only the
@@ -60,22 +60,20 @@ export function ensemble(c:BaseAudioContext,bus:AudioNode){
     src.buffer=take.buffer;
     const speed=2**((m-take.key+take.cents/100)/12);
     src.playbackRate.value=speed;
-    const pluck=stop==='Harp',cut=dur<.09;
+    const pluck=stop==='Harp';
     if(!pluck){
       src.loop=true;
       src.loopStart=take.a;
       src.loopEnd=take.b;
     }
-    // Let the pluck decay on its own. A grace cut borrows the speaking
-    // part of a note, rather than playing just the breath before it.
     const strings=stop==='Violin'||stop==='Cello';
     const wind=!strings&&!pluck;
-    const offset=cut&&!pluck?.085:wind&&dur<.32?.045:0;
-    const duration=pluck?Math.min(dur+.25,take.buffer.duration/speed):dur+(cut?.012:strings?.16:taper?0:.085);
-    const attack=Math.min(duration*.24,pluck?.003:cut?.006:stop==='Violin'?.31:strings?.12:.042);
-    const gain=amp*({Harp:2.5,Cello:1.5,Violin:1.06,Clarinet:1.35,Flute:1.7}[stop]);
+    const offset=stop==='Tin'?.028:0;
+    const duration=pluck?Math.min(dur+.25,take.buffer.duration/speed):dur+(strings?.16:taper?0:.105);
+    const attack=Math.min(duration*.24,pluck?.003:stop==='Violin'?.31:strings?.12:.042);
+    const gain=amp*({Harp:2.5,Cello:1.5,Violin:1.06,Tin:1.55,Flute:1.7}[stop]);
     env.gain.setValueAtTime(0,start);
-    if(wind&&!cut){
+    if(wind){
       // Carry the air across a change of fingering. Save the long
       // diminuendo for a written breath instead of clipping every note.
       const swell=dur>.65;
@@ -85,7 +83,7 @@ export function ensemble(c:BaseAudioContext,bus:AudioNode){
     }else{
       env.gain.linearRampToValueAtTime(gain*(strings?.55:1),start+attack);
       if(strings)env.gain.linearRampToValueAtTime(gain,start+duration*.52);
-      const decay=pluck?1:strings?.67:.9;
+      const decay=pluck?1:.67;
       env.gain.linearRampToValueAtTime(gain*decay,start+Math.max(attack,duration-(pluck?.09:duration*.2)));
     }
     env.gain.linearRampToValueAtTime(0,start+duration);

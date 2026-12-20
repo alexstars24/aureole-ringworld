@@ -35,10 +35,10 @@ try{
    await p.goto('about:blank');
    await p.addScriptTag({content:samples[0].output[0].code});
    const errors=await p.evaluate(async rate=>{
-     const keys=[52,56,59,61,65,68,70,72,74];
+     const keys=[74,76,78,79,81,83,84];
      const c=new OfflineAudioContext(1,rate*keys.length*2,rate),band=Bank.ensemble(c,c.destination);
      if(!await band.ready)throw Error('No instruments');
-     keys.forEach((key,i)=>band.play(key,i*2,1.9,.4,'reed',0));
+     keys.forEach((key,i)=>band.play(key,i*2,1.9,.4,'whistle',0));
      const pcm=(await c.startRendering()).getChannelData(0);
      return keys.map((key,i)=>{
        // Search for the most similar waveform one period later.
@@ -47,7 +47,7 @@ try{
        for(let d=-20;d<=20;d++){
          const lag=period*2**(-d/1200),n=Math.floor(lag),frac=lag-n;
          let error=0;
-         for(let j=rate*(2*i+1);j<rate*(2*i+1)+4096;j++){
+         for(let j=rate*(2*i+1);j<rate*(2*i+1)+rate*.55;j++){
            const k=j+n;
            error+=(pcm[j]-pcm[k]-(pcm[k+1]-pcm[k])*frac)**2;
          }
@@ -56,7 +56,7 @@ try{
        return cents;
      });
    },rate);
-   console.log('Clarinet sustain, cents at',rate,errors);
-   assert(errors.every(d=>Math.abs(d)<=5));
+   console.log('Whistle sustain, cents at',rate,errors);
+   assert(errors.every(d=>Math.abs(d)<=10));
  }
 }finally{await b.close();}

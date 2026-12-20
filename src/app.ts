@@ -290,7 +290,7 @@ function stepPlayer(dt:number){
    if(input.jumpPressed||input.downPressed||Math.hypot(input.moveX,input.moveY)>.08)stand();
    else{followBody(dt,oldH,oldMode);return;}
  }
- const heading=st.yaw;
+ const heading=st.yaw,fromS=st.s,fromZ=st.z;
  player.update(dt,input);
  if(oldMode==='glide'&&st.mode==='glide'&&input.moveX&&!ctl.down('mark')){
    // Follow a sustained bank so a held stick can turn past 90 degrees.
@@ -313,9 +313,12 @@ function stepPlayer(dt:number){
     }
   }
 
-  followBody(dt,oldH,oldMode);
+  // The collision solver can shorten a step. Drive both views, the
+  // footprint and the sound from the ground actually covered.
+  const walked=oldMode==='ground'&&st.mode==='ground'?Math.hypot(offset(st.s-fromS),st.z-fromZ):0;
+  followBody(dt,oldH,oldMode,walked);
 }
-function followBody(dt:number,oldH:number,oldMode:Mode){
+function followBody(dt:number,oldH:number,oldMode:Mode,walked=0){
   const st=player.st;
   const previous=hero.step();
   const stroke=aboard&&!Array.isArray(aboard)?aboard.stroke:undefined;
@@ -326,9 +329,9 @@ function followBody(dt:number,oldH:number,oldMode:Mode){
     const stair=RS.masonry.stairAt(st.s,st.z,st.h);
     if(stair){st.groundS=stair.across?stair.grade:0;st.groundZ=stair.across?0:stair.grade;}
   }
-  hero.update(dt,st,simTime,daylight(st.s,st.h+1.4,st.z),seated,stroke);
+  hero.update(dt,st,simTime,daylight(st.s,st.h+1.4,st.z),seated,stroke,walked);
   const landing=oldMode==='air'||oldMode==='glide'||oldMode==='mantle';
-  const stride=oldMode==='ground'&&previous!==hero.step()&&st.speed>.4;
+  const stride=oldMode==='ground'&&previous!==hero.step()&&walked>.22*dt;
   if(st.mode==='ground'&&!seated&&(stride||landing)){
     const side=hero.step()%2?-1:1,yaw=st.speed>.1?Math.atan2(st.vz,st.vs):st.yaw;
     const wet=water(st.s,st.z,st.h)>st.h+.024;

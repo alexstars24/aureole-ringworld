@@ -1,9 +1,9 @@
 // Sections from buried base to crown. Three charts share the same outline;
-// only the upper one opens out flat. The smallest cut casts the shadow.
+// only the upper one opens out flat. Keep the original sun silhouette.
 import * as T from 'three/webgpu';
 import { ss } from '../ring/noise.ts';
 
-export const bellBands=[19,4.9] as const; // eye distance in body heights
+export const bellBands=[68,19,4.9] as const; // eye distance in body heights
 const TAU=Math.PI*2;
 const section=[
   [.135,-.09],[.108,.045],[.076,.197],[.069,.381],[.074,.449],
@@ -52,10 +52,10 @@ function bell(n:number,band:number,parent?:T.InstancedBufferGeometry){
   const rest:number[]=[],smooth:number[]=[];
   const count=16*n,first:number[]=[];
   for(let part=0;part<3;part++){
-    const lo=parts[part],hi=parts[part+1],rows=(hi-lo)*n;
+    const lo=parts[part],hi=parts[part+1],rows=Math.ceil((hi-lo)*n);
     first.push(pos.length/3);
     for(let j=0;j<=rows;j++)for(let i=0;i<=count;i++){
-      const turn=i/count,a=i===count?0:turn*TAU,step=lo+j/n;
+      const turn=i/count,a=i===count?0:turn*TAU,step=Math.min(hi,lo+j/n);
       const p=sample(step,a);
       const tangent=sample(step,a+TAU/count).sub(sample(step,a-TAU/count));
       const forward=sample(Math.min(step+1/n,parts[3]),a).sub(p).normalize();
@@ -72,8 +72,10 @@ function bell(n:number,band:number,parent?:T.InstancedBufferGeometry){
         rest.push(...p,x);smooth.push(...normal,y);
       }else{
         const q=n/(parent.userData.n as number),w=count/q;
-        const col=Math.min(w-1,Math.floor(i/q)),row=Math.min(rows/q-1,Math.floor(j/q));
-        const u=i/q-col,f=j/q-row,l=parent.userData.first[part]+row*(w+1)+col;
+        // Odd row counts end with a short interval in the skyline cut.
+        // Its last point must coincide with the next chart, not its midpoint.
+        const col=Math.min(w-1,Math.floor(i/q)),row=Math.min(Math.ceil(rows/q)-1,Math.floor(j/q));
+        const u=i/q-col,f=(j-row*q)/Math.min(q,rows-row*q),l=parent.userData.first[part]+row*(w+1)+col;
         // Diagonal from bottom right to top left. Project the new vertices
         // back to this specific triangle, not to the parametric curve.
         const read=(attr:string,ch:number)=>{
@@ -104,6 +106,6 @@ function bell(n:number,band:number,parent?:T.InstancedBufferGeometry){
 }
 
 export function bellCuts(){
-  const far=bell(1,0),stand=bell(2,bellBands[0],far);
-  return [far,stand,bell(4,bellBands[1],stand)];
+  const skyline=bell(.5,0),far=bell(1,bellBands[0],skyline),stand=bell(2,bellBands[1],far);
+  return [skyline,far,stand,bell(4,bellBands[2],stand)];
 }

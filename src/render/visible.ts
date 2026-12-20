@@ -4,7 +4,7 @@ import * as T from 'three/webgpu';
 import { R } from '../ring/const.ts';
 import { NEAR_CASTER, SUN_NEAR, SUN_MID } from './shadows.ts';
 export function visibleInstances(scene:T.Scene,source:T.InstancedBufferGeometry,mat:T.Material,layer:number,first:string,second:string,
-  closer?:{cuts:T.InstancedBufferGeometry[];bands:readonly number[];active?:(s:number,z:number,h:number)=>boolean},mid:'stand'|'proxy'|'column'='stand'){
+  closer?:{cuts:T.InstancedBufferGeometry[];bands:readonly number[];caster?:T.InstancedBufferGeometry;active?:(s:number,z:number,size:number,h:number)=>boolean},mid:'stand'|'proxy'|'column'='stand'){
   if(mid==='stand'){
     const caster=new T.Mesh(source,mat);caster.layers.set(layer===NEAR_CASTER?SUN_NEAR:SUN_MID);
     caster.castShadow=true;caster.frustumCulled=false;scene.add(caster);
@@ -37,8 +37,8 @@ export function visibleInstances(scene:T.Scene,source:T.InstancedBufferGeometry,
   const eyes=[view(),...(closer?.cuts.map(q=>view(0,q))??[])];
   // A small stand can cast directly from its one source. A tree with
   // a separate distant proxy only needs its near cut inside the beam.
-  const near=layer===NEAR_CASTER&&mid==='stand'?null:view(SUN_NEAR);
-  const middle=mid==='column'?view(SUN_MID):null;
+  const near=layer===NEAR_CASTER&&mid==='stand'?null:view(SUN_NEAR,closer?.caster);
+  const middle=mid==='column'?view(SUN_MID,closer?.caster):null;
   function populate(){
     const count=source.instanceCount;
     for(const a of eyes)a.seen.fill(-1,0,count);
@@ -55,7 +55,7 @@ export function visibleInstances(scene:T.Scene,source:T.InstancedBufferGeometry,
     // of where the viewer is looking. Only visible objects need a cut.
     for(let i=0;i<source.instanceCount;i++){
       const j=i*4;
-      if(closer?.active&&!closer.active(input[j],input[j+1],input[j+3]))continue;
+      if(closer?.active&&!closer.active(input[j],input[j+1],input[j+3],input[j+2]))continue;
       sphere.center.fromArray(bounds,j);sphere.radius=bounds[j+3];
       if(near&&column?.intersectsSphere(sphere))near.append(i);
       if(middle&&midColumn?.intersectsSphere(sphere))middle.append(i);

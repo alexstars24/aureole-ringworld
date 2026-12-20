@@ -47,7 +47,7 @@ try{
           const m=(-(u-x)*(depth+d)+x*(e-d))/det;
           if(l<0||m<0||l+m>1)continue;
           const h=y+(v-y)*l+(t-y)*m;
-          if(h>-.15&&h<.1)floors[j].push([h,g.attributes.bmeta.getZ(a)]);
+          if(h>-.15&&h<.1)floors[j].push([h,g.attributes.bcol.array[a*4+3]]);
         }
       }
       if(Math.min(d,e,k)>1.22||Math.max(d,e,k)<-1||Math.min(x,u,r)>.3||Math.max(x,u,r)<-.3)continue;
@@ -58,7 +58,7 @@ try{
         if(l<0||j<0||l+j>1)continue;
         const at=d+(e-d)*l+(k-d)*j;
         if(at>1.22||at< -1)continue;
-        cuts.push({id,kind:plan?.trade??'hall',s:q.s,z:q.z,floor:q.floor,w,up,at:+at.toFixed(3),material:g.attributes.bmeta.getZ(a)});
+        cuts.push({id,kind:plan?.trade??'hall',s:q.s,z:q.z,floor:q.floor,w,up,at:+at.toFixed(3),material:g.attributes.bcol.array[a*4+3]});
       }
     }
    }

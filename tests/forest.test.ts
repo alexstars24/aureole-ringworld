@@ -1,3 +1,4 @@
+import {brushSurvey} from '../src/ring/understory.ts';
 import { expect, it } from 'vitest';
 import sharp from 'sharp';
 import {WALK,BANK,RIDGE,broadleaf,conifer,bush,foliageLayers} from '../src/render/tree-model.ts';
@@ -124,4 +125,26 @@ it('keeps folded leaves on the exposed walking shoots only',()=>{
     }
     expect(leaves>0).toBe(cut===WALK);
   }
+});
+
+it('surveys only new shrub cells when walking, even through the map seam',()=>{
+  let reads=0;
+  const height=new Float32Array(NX*NZ).fill(12);
+  const water=new Float32Array(NX*NZ).fill(10);
+  const survey=brushSurvey({height,water,flow:new Uint8Array(NX*NZ)},()=>{reads++;return .4;},()=>0,()=>true);
+  function sample(s:number){
+    const sites:number[]=[];
+    reads=0;
+    survey(s,0,12,p=>sites.push(p.s,p.z,p.height,p.width));
+    return sites;
+  }
+  const first=sample(CIRC-20);
+  expect(first.length).toBeGreaterThan(20);
+  const initial=reads;
+  sample(0);
+  expect(reads).toBe(5*65);
+  expect(reads).toBeLessThan(initial*.1);
+  expect(sample(CIRC-20)).toEqual(first);
+  sample(7500);
+  expect(sample(CIRC-20)).toEqual(first);
 });

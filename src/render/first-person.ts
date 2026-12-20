@@ -24,19 +24,20 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
     frame.add(arm);
     return {k,arm,hand,grip,bridle,tip:new T.Vector3(),target:new T.Vector3()};
   });
-  let previous='',landing=0;
+
   return {frame,hand:(side:number)=>arms.find(a=>a.k===-side)?.hand,update(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,
-      phase:number,now:number,motion:boolean,reach=0,wave=false,drive=0){
+      phase:number,now:number,motion:boolean,reach=0,wave=false,drive=0,gait=0,fast=0){
     const reset=!frame.visible;
     frame.visible=visible;
     if(!visible)return;
     frame.matrix.copy(camera.matrixWorld).scale(scale);frame.matrixWorldNeedsUpdate=true;
-    if(st.mode==='ground'&&(previous==='air'||previous==='mantle'))landing=st.stagger>0?1:.42;
-    previous=st.mode;landing=reset?0:landing*Math.exp(-dt*10);
-    const run=clamp(st.speed/5,0,1.32),bob=motion?Math.min(1,st.speed/1.4)*(.54+.49*run):0;
+    // Follow the same release, landing age and stride as the boots.
+    // A view switch or a boat ride must not start a new footfall.
+    const landing=st.mode==='ground'?(st.stagger>0?1:.42)*Math.exp(-10*st.landed):0;
+    const bob=motion?gait*(.73+.4*fast):0;
     const side=Math.min(.344,.211*camera.aspect),smooth=reset?1:1-Math.exp(-dt*21);
     for(const {k,arm,hand,grip,bridle,tip,target} of arms){
-      const q=phase+(k<0?Math.PI:0),swing=Math.cos(q),lift=Math.sin(q);
+      const q=phase+(k<0?Math.PI:0),swing=Math.cos(q-.36),lift=Math.sin(q);
       let x=side,y=k<0?-.55:-.263,z=.563,tilt=1.81,roll=-.12;
       const raised=st.mode==='glide';
       if(st.mode==='ride'){

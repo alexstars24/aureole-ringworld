@@ -6,7 +6,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, positionWorld, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, positionGeometry, normalGeometry, select, smoothstep, dot, hash, abs, max, step } from 'three/tsl';
 import { threads } from './surfaces.ts';
 import { ambient, lampLight } from './light.ts';
-import { CIRC } from '../ring/const.ts';
+import { offset } from '../ring/country.ts';
 import type {Village} from '../ring/villages.ts';
 import {craftAt} from '../ring/rooms.ts';
 import type {Masonry} from '../ring/masonry.ts';
@@ -137,11 +137,11 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
       const n=meshes.map(()=>0);
       for(const w of people){
         let moving=w.moving;
-        if(Math.abs(w.s-camS)>375)continue;
+        const dw=Math.abs(offset(w.s-camS));
+        if(dw>375)continue;
         if(w.wave>0&&w.wave<1.48)moving=2+w.wave/1.48;
         const speech=w.saying?Math.min(1,w.inflection*5,w.saying*6)*(.71-.29*Math.cos(w.inflection*16)):0;
         if(w.saying&&moving>=0&&moving<.19)moving=4+speech;
-        let dw = Math.abs(w.s - camS); dw = Math.min(dw, CIRC - dw);
         const distance=Math.hypot(dw,w.z-camZ);if(distance>375)continue;
         const artisan=w.house&&w.house.room!.fit!.trade==='cottage'?craftAt(w.house):null;
         const profile=w.post==='scribe'?6:w.post==='steward'?8:w.post==='smith'?4:w.post==='miller'?5:
@@ -160,7 +160,7 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
       }
       const bags=meshes[9].data;
       for(const rack of walkers.counters){
-        if(!rack.station.stock||Math.hypot(rack.s-camS,rack.z-camZ)>64)continue;
+        if(!rack.station.stock||Math.hypot(offset(rack.s-camS),rack.z-camZ)>64)continue;
         const h=rack.height;
         for(let i=0;i<rack.station.stock;i++){
           const o=n[9]++*12;

@@ -174,12 +174,21 @@ async function materials(p){
   for(const [land,s,z,light] of [['sand',15183,664,.61],['crest',14260,644,-.69],['snow',10427,-861,-.59],['grass',9200,845,.83],['straw',10650,790,.83]]){
     for(const [height,fov,scale=1] of [[42,60],[104,60],[252,60],[555,60],[870,60],[555,24],[555,60,.65]]){
       const label=land+'-'+height+'-'+fov+(scale===1?'':'-reduced');
-      await p.evaluate(async({s,z,light,height,fov,scale})=>{
+      const stones=await p.evaluate(async({s,z,light,height,fov,scale})=>{
         const d=window.__dbg,c=d.RS.camera;
         d.fixScale(scale);d.setSky(d.skyFor(s,light));d.setView(s,z,height,0,-89.98);
         c.fov=fov;c.updateProjectionMatrix();d.hero().group.visible=false;
         await d.renderShot(5,18);
+        let stones=0;
+        d.RS.scene.traverseVisible(o=>{
+          if(o.geometry?.attributes.ri&&c.layers.test(o.layers))stones+=o.geometry.instanceCount;
+        });
+        return stones;
       },{s,z,light,height,fov,scale});
+      if(land==='sand'){
+        if(height===42)assert(stones>0,'Missing nearby stones');
+        if(height>=555)assert.equal(stones,0,'Ground scatter followed the aerial camera');
+      }
       const frame=await p.screenshot({path:out+'/surface-'+label+'.png'});
       const whole=['sand','grass','straw'].includes(land)&&fov===60&&scale===1&&[104,252,555].includes(height)
         ?await country(frame,land,label,height):undefined;
