@@ -3,8 +3,8 @@ import {R,CIRC,HW} from '../ring/const.ts';
 import {blown} from './wind.ts';
 import {cameraProjectionMatrix,cameraProjectionMatrixInverse,positionView,transformNormalToView,frontFacing,
   viewportTexture,viewportDepthTexture,getViewPosition,refract} from 'three/tsl';
-import {Fn,If,Loop,mx_atan2,screenUV,min,abs,cos,dFdx,dFdy,dot,float,length,max,mix,normalize,output,positionWorld,pow,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl';
-import {swells,ripples} from '../ring/water.ts';
+import {Break,Fn,If,Loop,rtt,mx_atan2,screenUV,min,abs,cos,dFdx,dFdy,dot,float,length,max,mix,normalize,output,positionWorld,pow,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl';
+import {swells,chop,catspaw} from '../ring/water.ts';
 
 function phase(p:any,t:any,w:typeof swells[number]){
   return dot(p,vec2(w.s,w.z)).sub(t.mul(w.rate)).add(w.phase);
@@ -14,15 +14,17 @@ function phase(p:any,t:any,w:typeof swells[number]){
 // the advected coordinate, with its two derivative columns. Use the
 // same phase and Jacobian for the reflection and the lit interface.
 function carried(p:any,t:any){
-  let q=p, ds:any=vec2(1,0), dz:any=vec2(0,1);
+  let q=p, long:any=vec2(0), ds:any=vec2(1,0), dz:any=vec2(0,1);
   for(const w of swells){
     const a=phase(p,t,w), axis=vec2(w.s/w.k,w.z/w.k);
     const travel=axis.mul(w.amplitude*16);
-    q=q.add(travel.mul(cos(a)));
+    const tilt=cos(a).mul(w.amplitude);
+    long=long.sub(vec2(w.s,w.z).mul(tilt));
+    q=q.add(axis.mul(tilt.mul(16)));
     const shear=travel.mul(sin(a));
     ds=ds.sub(shear.mul(w.s));dz=dz.sub(shear.mul(w.z));
   }
-  return {q,ds,dz};
+  return {q,ds,dz,long};
 }
 
 export function lift(p:any,t:any,wind:any){
@@ -31,26 +33,48 @@ export function lift(p:any,t:any,wind:any){
   return h.mul(wind.mul(.46).add(.54));
 }
 
-// Match the gradient to the displaced surface. Short waves contribute to
-// the normal until unresolved; transfer their variance to the specular lobe.
-export function waveField(p:any,t:any,wind:any,fetch:any){
-  const dx:any=dFdx(p),dy:any=dFdy(p);
-  const drift=carried(p,t);
-  const band=(waves:typeof swells,small=false)=>{
-    let slope:any=vec2(0);
+// Solve the two propagating fields once per frame, not once for every
+// shaded pixel and again for each reflection. RG and BA store -grad(h),
+// never colour. Mips integrate the slope under a growing pixel footprint.
+// At least three cells across each shortest projected wavelength.
+const GRID=192;
+export function waveSpectrum(t:any){
+  const solve=({period,waves}:typeof chop)=>{
+    const p=screenUV.mul(period),slope=vec2(0).toVar();
     for(const w of waves){
-      const k=vec2(w.s,w.z);
-      const axis=small?vec2(dot(k,drift.ds),dot(k,drift.dz)):k;
-      const footprint=max(abs(dot(dx,axis)),abs(dot(dy,axis)));
-      const resolve=smoothstep(3.02,.83,footprint);
-      slope=slope.add(axis.mul(cos(phase(small?drift.q:p,t,w)).mul(resolve).mul(-w.amplitude)));
+      slope.subAssign(vec2(w.s,w.z).mul(w.amplitude).mul(cos(phase(p,t,w))));
     }
     return slope;
   };
-  const long=band(swells).mul(wind.mul(.46).add(.54)).mul(fetch);
-  const short=band(ripples,true).mul(wind.mul(.98).add(.38));
-  return {slope:long.add(short),blur:smoothstep(.04,.82,max(length(dx),length(dy)))};
+  const field=rtt(Fn(()=>vec4(solve(chop),solve(catspaw)))(),GRID,GRID,{
+    depthBuffer:false,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,
+    generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,
+  });
+  field.name='Wind wave slopes';
+  return field;
 }
+
+type Spectrum=ReturnType<typeof waveSpectrum>;
+
+function surfaceSlope(field:Spectrum,p:any,t:any,wind:any,fetch:any,width:any){
+  const {q,ds,dz,long}=carried(p,t);
+  const sample=(period:number)=>field.sample(q.div(period))
+    .level(width.mul(GRID/period).max(1).log2());
+  const small=sample(chop.period).xy.add(sample(catspaw.period).zw);
+  const gradient=vec2(dot(small,ds),dot(small,dz));
+  return long.mul(wind.mul(.46).add(.54)).mul(fetch)
+    .add(gradient.mul(wind.mul(.98).add(.38)));
+}
+
+export function waveField(field:Spectrum,p:any,t:any,wind:any,fetch:any){
+  const width=max(length(dFdx(p)),length(dFdy(p)));
+  return {slope:surfaceSlope(field,p,t,wind,fetch,width),blur:smoothstep(.04,.82,width)};
+}
+
+// Subsample the same spectrum analytically. Wet ground has no spare
+// texture binding; fine curvature disperses rapidly at depth.
+const focusing=[...chop.waves.filter((_,i)=>i%4===2),
+  ...catspaw.waves.filter((_,i)=>i<12&&i%3===1)];
 
 // Follow a sun ray from a shallow bed back to the refracting surface.
 // To first order, variations in irradiance are minus the divergence of
@@ -68,7 +92,7 @@ export function bedFocus(p:any,t:any,depth:any,sun:any,frame:any,range:any){
       const drift=carried(intercept,t);
       const wind=blown(intercept.x,intercept.y,t);
       let curvature:any=float(0);
-      for(const w of ripples.slice(0,12)){
+      for(const w of focusing){
         const theta=phase(drift.q,t,w);
         const spread=depth.mul(w.k*.028);
         curvature=curvature.add(sin(theta).mul(w.amplitude*w.k*w.k).div(spread.mul(spread).add(1)));
@@ -90,22 +114,34 @@ const opaque:any=viewportTexture(screenUV,null,bedColour);
 // that argument. Reversed depth requires float rather than default uint.
 const distanceBuffer:any=(viewportDepthTexture as any)(screenUV,null,bedDepth);
 
-// One pre-water colour and depth snapshot shared by both bodies. Follow
-// Snell's ray to the local bed plane, correct for the measured relief and
-// reject dry foreground silhouettes, sky, screen edges and deep misses.
-export function waterHighlights(n:any,up:any,depth:any){
+function reflectedLight(){
   // Compress the solar reflection before adding the transmitted light.
   const y=dot(output.rgb,vec3(.2126,.7152,.0722)),excess=y.sub(.15).max(0);
   // Compress the entire solar lobe, including its core. A rational
   // shoulder on sqrt radiance retains separation between bright facets.
   const shoulder=excess.mul(3).add(1).sqrt().sub(1);
   const mapped=y.sub(excess).add(shoulder.div(shoulder.mul(3.85).add(1.5)));
-  const surface=output.rgb.mul(mapped.div(y.max(.00001)));
+  return output.rgb.mul(mapped.div(y.max(.00001)));
+}
+
+// The viewport nodes copy full-size colour and depth even when their
+// shader branch never executes. Omit those bindings outside their reach.
+export const REFRACTION_RANGE=68;
+export function farSurface(material:T.MeshPhysicalNodeMaterial){
+  const far=material.clone();
+  far.outputNode=vec4(reflectedLight(),output.a);
+  return far;
+}
+
+// Follow Snell's ray to the local bed plane, correct for the measured
+// relief and reject foreground silhouettes, edges and deep misses.
+export function waterHighlights(n:any,up:any,depth:any){
+  const surface=reflectedLight();
   const normal=transformNormalToView(n),vertical=transformNormalToView(up);
   return Fn(()=>{
     const result=vec4(surface,output.a).toVar();
     const range=length(positionView);
-    If(frontFacing.and(range.lessThan(68)).and(depth.greaterThan(.025)).and(depth.lessThan(8)),()=>{
+    If(frontFacing.and(range.lessThan(REFRACTION_RANGE)).and(depth.greaterThan(.025)).and(depth.lessThan(8)),()=>{
       const ray=refract(normalize(positionView),normal,1/1.333);
       const down=dot(ray,vertical).negate().max(.34);
       const project=(d:any)=>{
@@ -122,7 +158,7 @@ export function waterHighlights(n:any,up:any,depth:any){
       const actual=probe(uv),border=min(uv,uv.oneMinus());
       const weight=smoothstep(0,.056,min(border.x,border.y)).mul(smoothstep(.015,.18,actual))
         .mul(smoothstep(.73,.12,abs(actual.sub(step)).div(depth.add(.38))))
-        .mul(smoothstep(68,35,range)).mul(smoothstep(8,4,depth)).mul(smoothstep(.025,.1,depth));
+        .mul(smoothstep(REFRACTION_RANGE,35,range)).mul(smoothstep(8,4,depth)).mul(smoothstep(.025,.1,depth));
       // Retain ordinary source-alpha blending for a miss. Only replace
       // the transmitted fraction, without attenuating the reflection.
       const incoming=weight.mul(output.a.oneMinus());
@@ -190,7 +226,7 @@ export function waterBlend(m:T.Material){
 // The reflected segment is straight in screen space, including reversed
 // depth. Refine the first crossing; reject silhouettes and other water.
 // A miss retains the light from the surveyed shore and open sky.
-export function reflectBanks(col:any,dep:any,project:any,eye:any,rd:any,distance:any,depth:any,time:any,under:any){
+export function reflectBanks(field:Spectrum,pixel:any,col:any,dep:any,project:any,eye:any,rd:any,distance:any,depth:any,time:any,under:any){
   return Fn(()=>{
     const result=vec4(0).toVar();
     If(col.a.lessThan(.5).and(under.lessThan(.01)).and(distance.lessThan(660)).and(depth.greaterThan(0)),()=>{
@@ -201,18 +237,11 @@ export function reflectBanks(col:any,dep:any,project:any,eye:any,rd:any,distance
       // Resolve the optical slope from the same dispersion modes as the
       // lit surface. Long waves die out with the displaced grid.
       const wind=blown(s,p.z,time);
-      const drift=carried(q,time);
-      const band=(waves:typeof swells,small=false)=>{
-        let v:any=vec2(0);
-        for(const w of waves)v=v.add(vec2(w.s,w.z).mul(cos(phase(small?drift.q:q,time,w)).mul(-w.amplitude)));
-        if(small)return vec2(dot(v,drift.ds),dot(v,drift.dz));
-        return v;
-      };
-      // The optical footprint lengthens at grazing incidence. Preserve
-      // the glints in the direct BRDF, not as disjoint reflected pixels.
-      const footprint=distance.div(abs(dot(up,rd)).max(.035));
-      const slope=band(swells).mul(wind.mul(.46).add(.54)).mul(smoothstep(105,45,distance))
-        .add(band(ripples.slice(0,6),true).mul(wind.mul(.98).add(.38)).mul(smoothstep(910,42,footprint).mul(.86).add(.09)));
+      // The reflected field has twice the pixel pitch. Average the
+      // long and short axes in log space so a shallow view does not
+      // erase all cross-slope variation along a reflected tree line.
+      const width=distance.mul(pixel).mul(2).div(abs(dot(up,rd)).max(.035).sqrt());
+      const slope=surfaceSlope(field,q,time,wind,smoothstep(105,45,distance),width);
       const normal=normalize(vec3(up.x.add(up.y.mul(slope.x)),up.y.sub(up.x.mul(slope.x)),float(slope.y)));
       const {ray,fres}=waterView(normal,rd);
       const rise=dot(ray,up);
@@ -228,12 +257,19 @@ export function reflectBanks(col:any,dep:any,project:any,eye:any,rd:any,distance
           const u=float(i).add(1).div(6).min(1).pow(2);
           const f=hi.lessThanEqual(1).select(lo.add(hi).mul(.5),u);
           const at=mix(a,b,f).toVar();
+          // The segment cannot return after leaving the screen.
+          // Keep refining a bracket even when its far end lies outside.
+          const margin=min(at.xy,at.xy.oneMinus());
+          If(hi.greaterThan(1).and(min(margin.x,margin.y).lessThan(0)),()=>{Break();});
           const z=dep.sample(at.xy).level(0).r;
           const diff=z.sub(at.z);
           If(diff.greaterThan(0),()=>{
             hit.assign(vec4(at.xy,diff.div(z.max(.000001)),z));
             hi.assign(f);
-          }).Else(()=>{lo.assign(f);});
+          }).Else(()=>{
+            lo.assign(f);
+            If(f.greaterThanEqual(1),()=>{Break();});
+          });
         });
         const border=min(hit.xy,hit.xy.oneMinus());
         const sample=col.sample(hit.xy).level(0);

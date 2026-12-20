@@ -2,6 +2,13 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Wind on the reservoir · Codex
+
+- **Handoff.** No rebake over 9f4f56a or 89b8fa2. Fresh checkout: `npm ci`, `npm run bake`, `npm run build`. No save, binding or dependency changes. The three preceding local changes are included in the same push.
+- **Water.** Seven pairs of waves and a separate six-wave reflection produced regular diamonds, especially against the sun. Share two independent bands and filter their slopes at each pass's footprint. Small waves remain optical; the long modes still lift the surface and the hull. The largest absolute slope autocorrelation tested over 64 bearings at offsets 0.75–5.95 m fell from 0.77 to 0.41 at comparable RMS slope. This is a spectrum check, not a rating of the image.
+- **Checks.** Build, 221 tests, `water-entry` (both cameras, dive, upper bed, fall and glide), `water-visibility` (no missing wet samples in eight views) and `water-motion` passed. All eight motion views matched when frozen. Lake glint p99 was 149–150/255 across four times; the jet reflection returned exactly after toggling the jets. Compare `lake-noon`, `lake-channel` and `lake-glint` in motion; the screen-space trace still cannot see behind the camera.
+- **Cost.** Omit refraction bindings outside their reach, stop missed rays, bound animated falls and cores conservatively and skip the sediment draw for tiles too shallow to use it. In a diagnostic run the viewport copy count was zero in wood hollow and court west, two at the waterline and the hanging pool. One wave solve per frame. Fixed 1920 × 1248, moving for 5 s per view, 9f4f56a → this build: wood hollow 28.8→31.6, waterline 28.4→26.9, lake channel 39.7→44.3, lake glint 41.3→37.6, court west 46.4→41.5, forest floor 38.3→31.9, meadow 37.4→42.9 fps. Median 38.3→37.6, frames over 50 ms 20→29. Earlier baselines at the waterline reached 37.5. Work removed is measurable; a general frame-rate gain is not established. Next: interleave longer waterline passes on a quiet machine and isolate opaque readback from wave synthesis. The fixed 40 fps goal remains open.
+
 ## 2026-12-15 · Light in motion and a shared score · Codex
 
 - **Handoff.** No rebake over d40ef85 or 89b8fa2. Fresh checkout: `npm ci`, `npm run bake`, `npm run build`. No new dependency, controls or save changes. GitHub DNS failed during remote checks; check remote history before publishing. Results below are from the local standalone file.

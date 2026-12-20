@@ -12,7 +12,7 @@ export const MAX_TILES=3072;
 export const BED_DEPTH=.82;
 export type Patch={
   s:number;z:number;size:number;land:T.Sphere;water:T.Sphere|null;
-  relief:number;coast:boolean;deep:boolean;children?:Patch[];d:number;morph:number;
+  relief:number;coast:boolean;deep:boolean;sediment:boolean;children?:Patch[];d:number;morph:number;
   index:number;allow:number;
   west:number;east:number;south:number;north:number
 };
@@ -35,13 +35,16 @@ export function cutReach(size:number,rise:number,coast:boolean,zoom:number){
 export function terrainCuts(world:Pick<WorldData,'height'|'water'>){
   const layer=(initial:number)=>new Float32Array(COLS*ROWS).fill(initial);
   const bottom=layer(Infinity),top=layer(-Infinity),low=layer(Infinity),high=layer(-Infinity);
+  // Retain both draws in a small band around the split. The actual
+  // fragments compare the folded, interpolated depth against BED_DEPTH.
+  const flags=(depth:number)=>(depth>0?1:2)|(depth<=BED_DEPTH+.03?4:0)|(depth>=BED_DEPTH-.03?8:0);
   const wet=new Uint8Array(COLS*ROWS);
   for(let y=0;y<NZ;y++)for(let x=0;x<NX;x++){
     const b=Math.floor(y*DX/BLOCK)*COLS+Math.floor(x*DX/BLOCK),i=y*NX+x;
     const h=world.height[i],w=world.water[i];
     low[b]=Math.min(low[b],h);high[b]=Math.max(high[b],h);
     bottom[b]=Math.min(bottom[b],w);top[b]=Math.max(top[b],w);
-    wet[b]|=(w>h?1:2)|(w-h<=BED_DEPTH+.03?4:0);
+    wet[b]|=flags(w-h);
   }
   function patch(s:number,z:number,size:number):Patch{
     let lo=Infinity,hi=-Infinity,bed=Infinity,peak=-Infinity,relief=0,cover=0;
@@ -63,7 +66,7 @@ export function terrainCuts(world:Pick<WorldData,'height'|'water'>){
         for(let x=Math.floor(s/DX-.5);x<=Math.ceil((s+size)/DX-.5);x++){
           const i=y*NX+(x+NX)%NX,w=world.water[i];
           const depth=w-world.height[i];
-          cover|=(depth>0?1:2)|(depth<=BED_DEPTH+.03?4:0);
+          cover|=flags(depth);
           bed=Math.min(bed,w);peak=Math.max(peak,w);
         }
       }
@@ -71,7 +74,7 @@ export function terrainCuts(world:Pick<WorldData,'height'|'water'>){
     // Both vertex folds and the interpolated bed depth are convex
     // combinations. Skip the dry draw only if every contributing sample
     // (including the bilinear halo) is securely inside the bed pass.
-    return {s,z,size,relief,coast:(cover&3)===3,deep:cover===1,land:sphere(s,z,size,lo-3,hi+4),
+    return {s,z,size,relief,coast:(cover&3)===3,deep:(cover&7)===1,sediment:!!(cover&8),land:sphere(s,z,size,lo-3,hi+4),
       water:cover&1?sphere(s,z,size,bed-.3,peak+.3):null,d:0,morph:0,
       index:(z+HW)/size*(CIRC/size)+s/size,allow:Infinity,
       west:0,east:0,south:0,north:0};

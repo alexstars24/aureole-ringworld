@@ -27,6 +27,7 @@ it('preserves one complete cover including overhead, both rims and every wet cel
       for(let j=Math.max(0,Math.ceil((q.z+HW)/DX-.5));j<NZ&&(j+.5)*DX<far+HW;j++){
         for(let i=Math.max(0,Math.ceil(q.s/DX-.5));i<NX&&(i+.5)*DX<end;i++){
           const k=j*NX+i;
+          if(!q.sediment&&world.water[k]-world.height[k]>BED_DEPTH)lost++;
           if(!world.wet[k])continue;
           if(!q.water){lost++;continue;}
           if((i+j)%43===0&&!q.water.containsPoint(new Vector3(...stripToWorld((i+.5)*DX,world.water[k],(j+.5)*DX-HW))))miss++;

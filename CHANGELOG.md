@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Replace paired ripple trains with a shared directional spectrum, skip distant refraction copies and cull unused bed, core and waterfall draws.
+
 - 2026-12-15 · Codex · Blend sunlight across all three shadow ranges, stabilise thin edges, skip hidden terrain work, measure moving frame times and agree on editable solo sketches for the score.
 
 - 2026-12-15 · Codex · Steady palace shadows, budget grass and lighting work, distinguish dry tussocks from pasture, follow moving sound sources and play the original airs with sampled instruments.

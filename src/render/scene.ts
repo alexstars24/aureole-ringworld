@@ -1,5 +1,5 @@
 import { pondweed } from './pondweed.ts';
-import { waterBlend, column, bedFocus, reflectBanks, waterSky, waterView, waveField, lift, waterHighlights } from './water-light.ts';
+import { farSurface, REFRACTION_RANGE, waterBlend, column, bedFocus, reflectBanks, waterSky, waterView, waveField, waveSpectrum, lift, waterHighlights } from './water-light.ts';
 import { snowFlutes, cliffLayers, duneGrain, glacierGrain, ringNoise, ringUV, soilSamples, swaths, meadow, windGrass } from './land-grain.ts';
 import { desertBed, groundCover } from './ground-cover.ts';
 import { vaultLight } from './vault-light.ts';
@@ -1468,6 +1468,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     return ripple;
   })();
   // ---- water: same tiles, displaced to the water surface ----
+  const spectrum=waveSpectrum(uTime);
   const waterEye=tileBatch(races.length);
   const channelBounds=new THREE.Sphere(new THREE.Vector3(...stripToWorld((inlet+brink)/2,200,0)),61);
   const cover=terrainCuts(world);
@@ -1507,7 +1508,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const allWet=smoothstep(.4,-4,max(max(east.r,west.r),max(north.r,south.r)));
     const wDist=length(positionWorld.sub(cameraPosition));
     const resolution=varying(select(race,0,fetch),'vWaveDepth');
-    const waves=waveField(pN,t,ruffle,resolution);
+    const waves=waveField(spectrum,pN,t,ruffle,resolution);
     const wake=wakeAt(pN,wDist,t).mul(smoothstep(27,16,wDist));
     // Wave train radiating from the actual foot of the hanging fall.
     const fall=PILOT_ISLANDS.find(q=>q.cascade)!.cascade!;
@@ -1662,6 +1663,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   terrainMat.depthFunc=THREE.LessDepth;
   scene.add(sediment);
   const updateBed=pondweed(scene,world,masonry,{bend,frame,uTime,uSun,uSunE,shadowFn});
+  const distantWater=farSurface(waterMat);
   const water = new THREE.Mesh(waterEye.geometry,waterMat);
   createFalls(scene, world, { bend, frame, uTime, shadowFn, uSun, uSunE });
   const jets=pressureLine(scene,{bend,frame,uTime});
@@ -1792,7 +1794,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     return false;
   };
   // Survey the upper beds with the same tree models and distance cuts as the valley.
-  createSkyIslands(scene, masonry, { wakeAt, uCascade, bend, frame, shadowFn, uSun, uSunE, uTime, ground: gC, means: gMean });
+  const islands=createSkyIslands(scene, masonry, { spectrum, wakeAt, uCascade, bend, frame, shadowFn, uSun, uSunE, uTime, ground: gC, means: gMean });
   const trees = createTrees(scene, world, forest, villages, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && wildGround(ts,tz) && !nearBellcap(ts, tz), { prints:surfaces.crowns, bark:surfaces.stone, bend, frame, shadowFn, uSun, uSunE, uTime, uCamS, layers: { near: NEAR_CASTER, far: MID_CASTER } },masonry.strata,packData);
   const rocks = createRocks(scene, world, shore, { color: gC, normal:gN,means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && wildGround(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, layer: MID_CASTER },masonry);
 
@@ -1840,7 +1842,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const z=dep.sample(screenUV).r;
     const v=getViewPosition(screenUV,z,uInvProj);
     const dir=normalize(uCamWorld.mul(vec4(v,0)).xyz);
-    return reflectBanks(col,dep,project,uCamPos,dir,length(v),z,uTime,uUnder);
+    return reflectBanks(spectrum,uPx,col,dep,project,uCamPos,dir,length(v),z,uTime,uUnder);
   })(),null,null,{depthBuffer:false,resolutionScale:.5});
   const composite = Fn(() => {
     const d = dep.sample(screenUV).r;
@@ -1944,20 +1946,27 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       for(const q of cuts)landSun.add(q);
       landSun.submit();
     }
+    let refract=false;
     for(const q of cuts){
       if(eyeFrustum.intersectsSphere(q.land)){
         if(!q.deep)landEye.add(q);
-        if(q.water)bedEye.add(q);
+        if(q.sediment)bedEye.add(q);
       }
-      if(q.water&&eyeFrustum.intersectsSphere(q.water))waterEye.add(q);
+      if(q.water&&eyeFrustum.intersectsSphere(q.water)){
+        waterEye.add(q);
+        refract ||= q.water.distanceToPoint(camW)<REFRACTION_RANGE;
+      }
     }
     if(eyeFrustum.intersectsSphere(channelBounds)){
+      refract ||= channelBounds.distanceToPoint(camW)<REFRACTION_RANGE;
       for(const [centre,width] of races)waterEye.channel(inlet,centre-width/2,brink-inlet,width,
         raceLevel(inlet),raceLevel(inlet+2),raceLevel(brink),raceFloor);
     }
     landEye.submit();waterEye.submit();bedEye.submit();
     // Do not request an opaque scene snapshot for an empty water draw.
     water.visible=waterEye.geometry.instanceCount>0;
+    water.material=refract?waterMat:distantWater;
+    islands.selectWater(camW);
     sediment.visible=bedEye.geometry.instanceCount>0;
     return true;
   };

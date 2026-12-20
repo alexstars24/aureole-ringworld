@@ -9,7 +9,7 @@ import {
   smoothstep, step, normalize, length, positionGeometry, normalGeometry,
   varying, transformNormalToView, mx_noise_float, positionWorld, cameraPosition,
 } from 'three/tsl';
-import { waterBlend, column, bedFocus, waterSky, waterView, waveField, lift, waterHighlights } from './water-light.ts';
+import { farSurface, REFRACTION_RANGE, waterBlend, column, bedFocus, waterSky, waterView, waveField, type waveSpectrum, lift, waterHighlights } from './water-light.ts';
 import { L } from './ground.ts';
 import { ambient } from './light.ts';
 import { blown, heading } from './wind.ts';
@@ -23,6 +23,7 @@ export interface SkyIslandCtx {
   frame: (s: any) => { t: any; up: any };
   wakeAt: (q:any,distance:any,t:any,upper:boolean)=>any;
   shadowFn: any;
+  spectrum: ReturnType<typeof waveSpectrum>;
   uCascade: any;
   uSun: any;
   uSunE: any;
@@ -495,6 +496,7 @@ function impactSpray(spec:SkyIslandSpec,C:SkyIslandCtx){
 export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIslandCtx) {
   const built = buildSkyIslands(masonry);
   const handles: SkyIslandHandle[] = [];
+  const pools:((eye:THREE.Vector3)=>void)[]=[];
 
   for (const item of built) {
     const { spec } = item;
@@ -722,7 +724,9 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         .add(coreTint.mul(glow.mul(1.18).mul(pulse)));
 
       const mesh = new THREE.Mesh(geo, mat);
-      mesh.frustumCulled = false;
+      // Core vertices rotate around their local origin before translation.
+      bound(geo);
+      geo.boundingSphere!.radius+=Math.hypot(cx,cy,cz);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       group.add(mesh);
@@ -760,7 +764,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const ripple=down.mul(cos(b).mul(.52*2.68).add(5.42).div(travel.y))
         .add(tangent.mul(cos(b).mul(-.52*1.17).add(2.79))).mul(cos(c)).mul(rapid).mul(.033);
       const packetSlope=varying(derivative.add(ripple).mul(live).add(down.mul(travel.z)),'vPacketSlope');
-      const waves=waveField(q,t,varying(energy),varying(reach));
+      const waves=waveField(C.spectrum,q,t,varying(energy),varying(reach));
       const wake=C.wakeAt(q,length(positionWorld.sub(cameraPosition)),t,true);
       const slope=waves.slope.add(wake).sub(packetSlope);
       const n=normalize(fr.up.add(fr.t.mul(slope.x)).add(vec3(0,0,slope.y)));
@@ -791,6 +795,10 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       mat.maskNode=flow.z.greaterThan(.003);
       const mesh=new THREE.Mesh(geo,mat);
       bound(geo);
+      const distant=farSurface(mat);
+      pools.push(eye=>{
+        mesh.material=geo.boundingSphere!.distanceToPoint(eye)<REFRACTION_RANGE?mat:distant;
+      });
       mesh.receiveShadow=true;
       mesh.renderOrder=2;
       group.add(mesh);
@@ -832,7 +840,9 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       mat.opacityNode=mix(float(.83),density,broken).mul(mist.mul(-.39).add(1));
 
       const mesh = new THREE.Mesh(geo, mat);
-      mesh.frustumCulled = false;
+      // Maximum drift is hypot(26, .73*26*.72) plus parcel spread.
+      bound(geo);
+      geo.boundingSphere!.radius+=34;
       mesh.renderOrder = 3;
       group.add(mesh);
       group.add(impactSpray(spec,C));
@@ -844,6 +854,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
 
   return {
     handles,
+    selectWater(eye:THREE.Vector3){for(const select of pools)select(eye);},
     syncPoses() {
       for (const h of handles) {
         const p = h.spec.anchorPose;

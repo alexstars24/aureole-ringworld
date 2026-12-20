@@ -1,7 +1,7 @@
 import {expect,it} from 'vitest';
 import {CIRC} from '../src/ring/const.ts';
 import {valley} from '../src/ring/country.ts';
-import {currentAt,swells,waveAt} from '../src/ring/water.ts';
+import {catspaw,chop,currentAt,swells,waveAt} from '../src/ring/water.ts';
 import {crosswind} from '../src/ring/wind.ts';
 import {launches,rocking,row} from '../src/ring/boatways.ts';
 import {createPlayer,idleInput,P} from '../src/game/player.ts';
@@ -54,4 +54,28 @@ it('does not let the current pin a boat to a straight quay or push it through',(
   const b=Object.assign(launches()[0],{s:4500,z:0});
   for(let i=0;i<150;i++)row(b,1/60,{moveX:0,moveY:1},(_,z,r)=>z+r<=.95,{s:0,z:.5});
   expect(b.s).toBeGreaterThan(4506);expect(b.z).toBe(0);
+});
+
+it('keeps wind slopes continuous at the cut and free of a dominant short repeat',()=>{
+  for(const {period,waves} of [chop,catspaw]){
+    expect(Number.isInteger(CIRC/period)).toBe(true);
+    for(const w of waves)for(const k of [w.s,w.z]){
+      const cycles=k*period/(2*Math.PI);
+      expect(cycles).toBeCloseTo(Math.round(cycles),8);
+      expect(Math.abs(cycles)).toBeLessThan(64);
+    }
+  }
+  // Phase-averaged spatial autocorrelation of the slope vector.
+  // Search every bearing, not just along and across the wind.
+  const waves=[...chop.waves,...catspaw.waves];
+  const power=waves.map(w=>(w.k*w.amplitude)**2);
+  const total=power.reduce((a,b)=>a+b,0);
+  expect(Math.sqrt(total/2)).toBeCloseTo(.049,2);
+  let peak=0;
+  for(let r=.75;r<6;r+=.1)for(let i=0;i<64;i++){
+    const x=r*Math.cos(i*Math.PI/64),z=r*Math.sin(i*Math.PI/64);
+    const corr=waves.reduce((sum,w,j)=>sum+power[j]*Math.cos(w.s*x+w.z*z),0);
+    peak=Math.max(peak,Math.abs(corr)/total);
+  }
+  expect(peak).toBeLessThan(.5);
 });
