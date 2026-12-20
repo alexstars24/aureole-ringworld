@@ -9,9 +9,10 @@ export const GRID=24;
 const ROOT=2*HW, LEVELS=6, BLOCK=30, COLS=CIRC/BLOCK, ROWS=2*HW/BLOCK;
 export const nearSpacing=ROOT/(1<<LEVELS)/GRID;
 export const MAX_TILES=3072;
+export const BED_DEPTH=.82;
 export type Patch={
   s:number;z:number;size:number;land:T.Sphere;water:T.Sphere|null;
-  relief:number;coast:boolean;children?:Patch[];d:number;morph:number;
+  relief:number;coast:boolean;deep:boolean;children?:Patch[];d:number;morph:number;
   index:number;allow:number;
   west:number;east:number;south:number;north:number
 };
@@ -40,7 +41,7 @@ export function terrainCuts(world:Pick<WorldData,'height'|'water'>){
     const h=world.height[i],w=world.water[i];
     low[b]=Math.min(low[b],h);high[b]=Math.max(high[b],h);
     bottom[b]=Math.min(bottom[b],w);top[b]=Math.max(top[b],w);
-    wet[b]|=w>h?1:2;
+    wet[b]|=(w>h?1:2)|(w-h<=BED_DEPTH+.03?4:0);
   }
   function patch(s:number,z:number,size:number):Patch{
     let lo=Infinity,hi=-Infinity,bed=Infinity,peak=-Infinity,relief=0,cover=0;
@@ -56,17 +57,21 @@ export function terrainCuts(world:Pick<WorldData,'height'|'water'>){
     }
     // Keep only the texels the bilinear sampler can reach. A single
     // marsh cell in a neighbouring block used to submit acres of water.
-    if(cover===3&&size<=150){
+    if((cover&3)===3&&size<=150){
       cover=0;bed=Infinity;peak=-Infinity;
       for(let y=Math.max(0,Math.floor((z+HW)/DX-.5));y<=Math.min(NZ-1,Math.ceil((z+HW+size)/DX-.5));y++){
         for(let x=Math.floor(s/DX-.5);x<=Math.ceil((s+size)/DX-.5);x++){
           const i=y*NX+(x+NX)%NX,w=world.water[i];
-          cover|=w>world.height[i]?1:2;
+          const depth=w-world.height[i];
+          cover|=(depth>0?1:2)|(depth<=BED_DEPTH+.03?4:0);
           bed=Math.min(bed,w);peak=Math.max(peak,w);
         }
       }
     }
-    return {s,z,size,relief,coast:cover===3,land:sphere(s,z,size,lo-3,hi+4),
+    // Both vertex folds and the interpolated bed depth are convex
+    // combinations. Skip the dry draw only if every contributing sample
+    // (including the bilinear halo) is securely inside the bed pass.
+    return {s,z,size,relief,coast:(cover&3)===3,deep:cover===1,land:sphere(s,z,size,lo-3,hi+4),
       water:cover&1?sphere(s,z,size,bed-.3,peak+.3):null,d:0,morph:0,
       index:(z+HW)/size*(CIRC/size)+s/size,allow:Infinity,
       west:0,east:0,south:0,north:0};
@@ -86,7 +91,7 @@ export function terrainCuts(world:Pick<WorldData,'height'|'water'>){
   const fold=(v:number)=>1-T.MathUtils.smoothstep(v,0,1);
 
   function select(eye:T.Vector3,view:T.Frustum,fov:number){
-    const zoom=Math.max(1,Math.min(1.86,Math.sqrt(.601/Math.tan(fov*Math.PI/360))));
+    const zoom=Math.max(1,Math.min(1.86,Math.sqrt(Math.tan(31*Math.PI/180)/Math.tan(fov*Math.PI/360))));
     let count=roots.length,level=roots;
     leaves.length=0;
     for(let depth=0;level.length;depth++){

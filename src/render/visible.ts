@@ -5,7 +5,7 @@ import { R } from '../ring/const.ts';
 import { NEAR_CASTER, SUN_NEAR, SUN_MID } from './shadows.ts';
 export function visibleInstances(scene:T.Scene,source:T.InstancedBufferGeometry,mat:T.Material,layer:number,first:string,second:string,
   closer?:{cuts:T.InstancedBufferGeometry[];bands:readonly number[];active?:(s:number,z:number,h:number)=>boolean},mid:'stand'|'proxy'|'column'='stand'){
-  if(mid==='stand'||layer===NEAR_CASTER){
+  if(mid==='stand'){
     const caster=new T.Mesh(source,mat);caster.layers.set(layer===NEAR_CASTER?SUN_NEAR:SUN_MID);
     caster.castShadow=true;caster.frustumCulled=false;scene.add(caster);
   }
@@ -35,7 +35,9 @@ export function visibleInstances(scene:T.Scene,source:T.InstancedBufferGeometry,
     return {seen,append,submit};
   }
   const eyes=[view(),...(closer?.cuts.map(q=>view(0,q))??[])];
-  const near=layer===NEAR_CASTER?null:view(SUN_NEAR);
+  // A small stand can cast directly from its one source. A tree with
+  // a separate distant proxy only needs its near cut inside the beam.
+  const near=layer===NEAR_CASTER&&mid==='stand'?null:view(SUN_NEAR);
   const middle=mid==='column'?view(SUN_MID):null;
   function populate(){
     const count=source.instanceCount;

@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {Frustum, Vector3, PerspectiveCamera} from 'three/webgpu';
 import {CIRC, HW, R, DX, NX, NZ, stripToWorld} from '../src/ring/const.ts';
 import {parseWorld} from '../src/ring/field.ts';
-import {terrainCuts, cutReach, nearSpacing, GRID, MAX_TILES, tileBatch} from '../src/render/terrain-cuts.ts';
+import {terrainCuts, cutReach, nearSpacing, GRID, BED_DEPTH, MAX_TILES, tileBatch} from '../src/render/terrain-cuts.ts';
 import {bedWidth,meadowCells,plantingGrid,tuftGeometry} from '../src/render/meadow-cells.ts';
 import {flowerPlots,stalk} from '../src/render/wildflowers.ts';
 
@@ -38,6 +38,24 @@ it('preserves one complete cover including overhead, both rims and every wet cel
     if(h<100)expect(under).toBe(step);
   }
 });
+it('skips dry shading only over fully covered sediment, including the filter halo',()=>{
+  let deep=0;
+  for(const s of [0,16462,23999]){
+    for(const q of select(new Vector3(...stripToWorld(s,148,5)),full,62)){
+      if(!q.deep)continue;
+      deep++;
+      expect(q.water).toBeTruthy();
+      for(let y=Math.max(0,Math.floor((q.z+HW)/DX-.5));y<=Math.min(NZ-1,Math.ceil((q.z+HW+q.size)/DX-.5));y++){
+        for(let x=Math.floor(q.s/DX-.5);x<=Math.ceil((q.s+q.size)/DX-.5);x++){
+          const i=y*NX+(x+NX)%NX;
+          if(world.water[i]-world.height[i]<=BED_DEPTH)throw Error('Uncovered bed at '+[x,y]);
+        }
+      }
+    }
+  }
+  expect(deep).toBeGreaterThan(0);
+});
+
 it('refines relief and shores before flat country and returns to the identical cut',()=>{
   const flat=cutReach(300,0,false,1);
   expect(cutReach(300,0,true,1)).toBeGreaterThan(flat);

@@ -25,15 +25,15 @@ import {
   mx_noise_float, smoothstep, fract, pow, int, instanceIndex, instancedArray, renderOutput, rtt, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray, mx_atan2, cross,
 } from 'three/tsl';
 import { ambient, lampLight, LAMPS } from './light.ts';
-import { sunGlow } from './sun-glow.ts';
-import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
+import { sunGlow, resolveEdges } from './sun-glow.ts';
+
 import { R, HW, CIRC, DX, NX, NZ, WALL_H, WALL_T, stripToWorld, sunDir, sunLit } from '../ring/const.ts';
 
 import { regionAt } from '../ring/regions.ts';
 import { hash as ihash } from '../ring/noise.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { COMMON, SKY, ATMO } from './skyWgsl.ts';
-import { terrainCuts, tileBatch, GRID, type Patch } from './terrain-cuts.ts';
+import { terrainCuts, tileBatch, GRID, BED_DEPTH, type Patch } from './terrain-cuts.ts';
 export { nearSpacing } from './terrain-cuts.ts';
 import SurveyWorker from './survey.worker.ts?worker&inline';
 import {survey} from './survey.ts';
@@ -216,7 +216,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     return (0.35 + 1.25 * ss(0.25, 0.8, Math.hypot(gxv, gzv))) * ss(0.5, 3.0, h - w) * n * flat * (1-ss(.08,.56,built));
   };
   noiseTex.wrapT = THREE.RepeatWrapping;
-  // ---- villages: layout, and their ground as two texture arrays (one layer per region) ----
+  // ---- villages: surface atlas and exact field codes ----
   const villages = layoutVillages(world);
 
   // ---- WGSL helpers ----
@@ -269,21 +269,21 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const villTex = new THREE.DataArrayTexture(vData, MASK, MASK, NV+1);
   villTex.format = THREE.RGBAFormat; villTex.type = THREE.UnsignedByteType; villTex.colorSpace = THREE.NoColorSpace;
   villTex.wrapS = villTex.wrapT = THREE.ClampToEdgeWrapping; villTex.magFilter = THREE.LinearFilter; villTex.minFilter = THREE.LinearMipmapLinearFilter; villTex.generateMipmaps = true; villTex.needsUpdate = true;
-  // field codes (crop type * 64 + id), exact: nearest
-  const villCode = new THREE.DataArrayTexture(vCode, MASK, MASK, NV+1);
-  villCode.format = THREE.RedFormat; villCode.type = THREE.UnsignedByteType; villCode.colorSpace = THREE.NoColorSpace;
-  villCode.wrapS = villCode.wrapT = THREE.ClampToEdgeWrapping; villCode.magFilter = THREE.NearestFilter; villCode.minFilter = THREE.NearestFilter; villCode.generateMipmaps = false; villCode.needsUpdate = true;
+  // Exact indices are data, not images. Four crop bytes per word and
+  // the original road polyline leave the terrain within 16 sampled
+  // textures even when all three shadow ranges interpolate.
+  const codes=instancedArray(new Uint32Array(vCode.buffer),'uint').toReadOnly();
+  const roadLine=instancedArray(towpath,'float').toReadOnly();
   // These immutable upload copies are not the simulation fields. Keep
   // dimensions for texture queries, but do not retain a second atlas in
   // system memory once the device owns it. A new device needs a fresh scene.
-  for(const atlas of [gC,gN,surfaces.stone,villTex,villCode,gradTex,sTex,forTex]){
+  for(const atlas of [gC,gN,surfaces.stone,villTex,gradTex,sTex,forTex]){
     atlas.onUpdate=()=>{atlas.source.data.data=null;};
   }
   const uVill = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(villages[k].site.s, villages[k].site.z, villages[k].half, 0) : new THREE.Vector4(0, 0, 1, 0)), 'vec4');
   const uRoofC = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(...villages[k].style.roof, 0) : new THREE.Vector4()), 'vec4');
   const uPathC = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(...villages[k].style.path, 0) : new THREE.Vector4()), 'vec4');
   /** village ground at strip (s, z): { m: path, yard, field, roof; code: field code; pc: path colour } */
-  const roadTex = tex(towpath,NX,1,THREE.RedFormat,THREE.FloatType);
   const villageAt = (s: any, z: any, lod = false, crops=true) => {
     const vi = s.div(REGION_LEN).floor().add(NV).mod(NV), ii = int(vi);
     const P = (uVill as any).element(ii);
@@ -291,7 +291,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const inside = step(0.0, uv.x).mul(step(uv.x, 1.0)).mul(step(0.0, uv.y)).mul(step(uv.y, 1.0));
     const t = texture(villTex, uv).depth(ii);
     const base = (lod ? t.level(float(0)) : t).mul(inside);
-    const pathZ = texture(roadTex,vec2(s.div(CIRC),.5)).level(float(0)).r;
+    // Same half-cell origin and seam as roadAt().
+    const x=s.div(DX).sub(.5),index=uint(x.floor().add(NX)).mod(uint(NX));
+    const pathZ=mix(roadLine.element(index),roadLine.element(index.add(uint(1)).mod(uint(NX))),fract(x));
     // Integrate the four-metre strip across the projected pixel. At
     // grazing angles a single sample would toggle a whole distant lane.
     const delta=z.sub(pathZ);
@@ -303,8 +305,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const weight=crops?(lod?plots.level(float(0)):plots).b:float(0);
     const m=vec4(max(base.r,road),base.g,max(base.b,weight),base.a);
     const outside=weight.greaterThan(base.b);
-    const code=texture(villCode,select(outside,fieldUV,uv)).depth(select(outside,int(NV),ii))
-      .level(float(0)).r.mul(255).round().mul(select(outside,1,inside));
+    const cell=select(outside,fieldUV,uv).mul(MASK).floor().clamp(0,MASK-1);
+    const offset=uint(select(outside,int(NV),ii)).mul(uint(MASK*MASK))
+      .add(uint(cell.y).mul(uint(MASK))).add(uint(cell.x));
+    const word=codes.element(offset.div(uint(4)));
+    const code=float(word.shiftRight(offset.mod(uint(4)).mul(uint(8))).bitAnd(uint(255))).mul(select(outside,1,inside));
     return { m, code, pathZ, rc: (uRoofC as any).element(ii).xyz, vi };
   };
   // The stone on the road changes with the nearest quarries, not at
@@ -1639,7 +1644,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   {
     const p=vStrip.xz,uv=stripUV(p.x,p.y),fr=frame(p.x);
     const depth=bedDepth;
-    bottom.maskNode=depth.greaterThan(.82);
+    bottom.maskNode=depth.greaterThan(BED_DEPTH);
     const {grad,fine,coarse,pebbles,colour,focus}=riverBed(p,uv,depth);
     const sandN=texture(gN,fine).depth(int(L.sand)).rg.sub(.5);
     const stoneN=texture(gN,coarse).depth(int(L.gravel)).rg.sub(.5);
@@ -1877,7 +1882,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const farSide=smoothstep(2450,6240,tmax).mul(step(.0000001,d));
     const radiance=dot(surface,vec3(.21,.72,.07));
     const gain=float(1).div(float(1).add(farSide.mul(darkEye).mul(radiance.mul(1.52).min(1.28))));
-    const shaft=sunShafts(sunShadows.layers.near.s,uCamPos,rd,tmax,uSun,
+    const shaft=sunShafts(sunShadows,uCamPos,rd,tmax,uSun,
       shadowFn({P:uCamPos,L:uSun}).mul(uUnder.oneMinus()));
     const above = surface.mul(gain).add(a.xyz).add(shaft);
     const result = above.toVar();
@@ -1910,13 +1915,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const bl = sunGlow(litScene);
   // tone map and encode here, then anti-alias the final image (thin edges crawled when moving)
   pipeline.outputColorTransform = false;
-  const finalOut = () => fxaa(renderOutput(litScene.add(bl)));
+  const finalOut = () => resolveEdges(renderOutput(litScene.add(bl)));
   pipeline.outputNode = finalOut();
 
   // ---- level of detail: quadtree over the strip, distances measured on the bent ring ----
   const camW = new THREE.Vector3();
   const previousEye = new THREE.Vector3(Infinity, Infinity, Infinity);
-  let cuts:Patch[]=[];
+  let cuts:Patch[]=[],previousFov=0;
   const previousClip = new THREE.Matrix4();
   const selectTiles = () => {
     camera.getWorldPosition(camW);
@@ -1924,18 +1929,24 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // A stationary view (reading, surveying, pausing) need not traverse/sort/re-upload
     // the same terrain and water every animation frame. A turn or zoom invalidates the view.
     if (camW.equals(previousEye) && clipMatrix.equals(previousClip)) return false;
-    previousEye.copy(camW); previousClip.copy(clipMatrix);
+    // Normal-lens cuts depend only on eye position. Turning still
+    // rebuilds the visible subsets, but not the whole-ring survey.
+    const surveyChanged=!camW.equals(previousEye)||camera.fov!==previousFov||camera.fov<62;
+    previousEye.copy(camW); previousClip.copy(clipMatrix);previousFov=camera.fov;
     eyeFrustum.setFromProjectionMatrix(clipMatrix,camera.coordinateSystem,camera.reversedDepth);
     grassViewChanged=true;
     for(let i=0;i<grassPlanes.length;i++){
       const p=eyeFrustum.planes[i];
       grassPlanes[i].set(p.normal.x,p.normal.y,p.normal.z,p.constant);
     }
-    cuts=cover(camW,eyeFrustum,camera.fov);
+    if(surveyChanged){
+      cuts=cover(camW,eyeFrustum,camera.fov);
+      for(const q of cuts)landSun.add(q);
+      landSun.submit();
+    }
     for(const q of cuts){
-      landSun.add(q);
       if(eyeFrustum.intersectsSphere(q.land)){
-        landEye.add(q);
+        if(!q.deep)landEye.add(q);
         if(q.water)bedEye.add(q);
       }
       if(q.water&&eyeFrustum.intersectsSphere(q.water))waterEye.add(q);
@@ -1944,7 +1955,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       for(const [centre,width] of races)waterEye.channel(inlet,centre-width/2,brink-inlet,width,
         raceLevel(inlet),raceLevel(inlet+2),raceLevel(brink),raceFloor);
     }
-    landSun.submit();landEye.submit();waterEye.submit();bedEye.submit();
+    landEye.submit();waterEye.submit();bedEye.submit();
+    // Do not request an opaque scene snapshot for an empty water draw.
+    water.visible=waterEye.geometry.instanceCount>0;
+    sediment.visible=bedEye.geometry.instanceCount>0;
     return true;
   };
 
@@ -1969,7 +1983,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const beam=sunShadows.column;
       // The middle camera used to draw the whole strip. Cull against
       // its own frozen light column, never against the eye or the bank.
-      const refresh=sunShadows.layers.mid.s.needsUpdate;
+      const {mid,midPartner}=sunShadows.layers;
+      const refresh=mid.s.needsUpdate||midPartner.s.needsUpdate;
       for(const q of cuts){
         if(beam.intersectsSphere(q.land))landNear.add(q);
         if(refresh&&sunShadows.midColumn.intersectsSphere(q.land))landMid.add(q);
@@ -2074,6 +2089,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         renderer.compute(grassCull);
         grassViewChanged=false;
       }
+      // The world root stays at identity. Pose descendants once after
+      // movement, not again for each light camera and the main pass.
+      scene.matrixWorldAutoUpdate=false;
+      scene.updateMatrixWorld();
       if((rs as any).noPost)renderer.render(scene,camera);else pipeline.render();
     },
   };

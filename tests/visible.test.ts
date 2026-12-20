@@ -37,6 +37,23 @@ it('casts off-camera trees into the local sun column without submitting the enti
   expect(near.geometry.getAttribute('ti').getY(0)).toBe(8);
 });
 
+it('culls near branches by the light column independently of the eye and the distant proxy',()=>{
+  const scene=new T.Scene(),g=new T.InstancedBufferGeometry();
+  for(const name of ['ti','tj'])g.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array([20,8,0,4,20,210,0,3]),4));
+  g.instanceCount=2;
+  const tree=visibleInstances(scene,g,new T.MeshBasicMaterial(),NEAR_CASTER,'ti','tj',undefined,'proxy');
+  const eye=new T.Frustum(),sun=new T.Frustum();
+  eye.intersectsSphere=b=>b.center.z>80;sun.intersectsSphere=b=>b.center.z<80;
+  tree.populate();tree.trim(eye,sun);
+  const [view,near]=scene.children as T.Mesh<T.InstancedBufferGeometry>[];
+  expect(view.geometry.getAttribute('ti').getY(0)).toBe(210);
+  expect(near.geometry.getAttribute('ti').getY(0)).toBe(8);
+  expect(near.geometry.instanceCount).toBe(1);
+  sun.intersectsSphere=()=>false;tree.trim(null,sun);
+  expect(near.visible).toBe(false);
+  expect(view.visible).toBe(true);
+});
+
 it('keeps the cap, gills and stem joined on their parent and at full relief',()=>{
   for(const mesh of bellCuts()){
     const {position:p,normal:n,rest:r}=mesh.attributes,tri=mesh.index!.array;
@@ -82,24 +99,26 @@ it('refines the eye in the glass without refining either sunlight column',()=>{
   expect(middle.geometry.getAttribute('bi').getY(0)).toBe(300);
 });
 
-it('holds distant shadow cameras with their depth until the sun or the view actually changes',()=>{
-  const shadows=createSunShadows(new T.Scene(),new T.DirectionalLight(),new T.PerspectiveCamera(),null);
-  const {far,mid,near,partner}=shadows.layers;
+it('keeps distant depth grids fixed on a turn and invalidates both endpoints on a cut',()=>{
+  const sh=createSunShadows(new T.Scene(),new T.DirectionalLight(),new T.PerspectiveCamera(),null);
+  const {far,farPartner,mid,midPartner}=sh.layers;
   const eye=new T.Vector3(0,-R,0),front=new T.Vector3(1,0,0);
-  const aim=(angle:number,fov=62)=>{
-    for(const l of [near,partner,mid,far])l.s.needsUpdate=false;
-    shadows.update(new T.Vector3(Math.sin(angle),Math.cos(angle),.7).normalize(),eye,front,fov);
-    return [near.s.needsUpdate||partner.s.needsUpdate,mid.s.needsUpdate,far.s.needsUpdate];
-  };
-  expect(aim(0)).toEqual([true,true,true]);
-  const where=far.l.position.clone();
-  for(let i=0;i<64;i++)expect(aim(.00004)).toEqual([true,false,false]);
-  expect(far.l.position.equals(where)).toBe(true);
-  expect(aim(.0005)).toEqual([true,true,false]);
-  expect(aim(.002)).toEqual([true,true,true]);
-  expect(aim(.002,23)).toEqual([true,true,true]);
+  function aim(fov=62){
+    for(const l of Object.values(sh.layers))l.s.needsUpdate=false;
+    sh.update(new T.Vector3(1,0,.7).normalize(),eye,front,fov);
+    return [mid,midPartner,far,farPartner].map(m=>m.s.needsUpdate);
+  }
+  const all=[true,true,true,true],none=all.map(()=>false);
+  expect(aim()).toEqual(all);
+  const held=mid.l.position.clone();
+  front.negate();eye.z+=4;
+  expect(aim()).toEqual(none);
+  expect(mid.l.position.equals(held)).toBe(true);
+  eye.z+=75;
+  expect(aim()).toEqual([true,true,false,false]);
+  expect(aim(23)).toEqual(all);
   eye.z+=250;
-  expect(aim(.002,23)).toEqual([true,true,true]);
+  expect(aim(23)).toEqual(all);
 });
 
 it('restores a shrinking rock to the eye and both sun lists without repopulating',()=>{
@@ -132,20 +151,26 @@ it('bounds a mark on both sides of the seam and retires it after eighty seconds'
   printBuckets(marks,93,bits);expect(bits.some(Boolean)).toBe(false);
 });
 
-it('spreads coincident depth refreshes without moving a cached far camera',()=>{
-  const s=createSunShadows(new T.Scene(),new T.DirectionalLight(),new T.PerspectiveCamera(),null);
-  const {mid,far}=s.layers;
-  const aim=(x:number)=>{
-    mid.s.needsUpdate=far.s.needsUpdate=false;
-    s.update(new T.Vector3(x,1,.7).normalize(),new T.Vector3(0,-R,0),new T.Vector3(1,0,0),62);
-    return [mid.s.needsUpdate,far.s.needsUpdate];
+it('staggered distant grids reuse one endpoint at a time, including across the seam',()=>{
+  const sh=createSunShadows(new T.Scene(),new T.DirectionalLight(),new T.PerspectiveCamera(),null);
+  const {mid,midPartner,far,farPartner}=sh.layers;
+  const aim=(cell:number)=>{
+    const a=cell*2*Math.PI/8192;
+    for(const m of Object.values(sh.layers))m.s.needsUpdate=false;
+    sh.update(new T.Vector3(Math.cos(a),Math.sin(a),.7).normalize(),new T.Vector3(0,-R,0),new T.Vector3(1,0,0),62);
+    return [mid,midPartner,far,farPartner].filter(m=>m.s.needsUpdate);
   };
-  expect(aim(0)).toEqual([true,true]);
-  aim(.00042);aim(.00084);
-  const last=far.l.position.clone();
-  expect(aim(.00126)).toEqual([true,false]);
-  expect(far.l.position.equals(last)).toBe(true);
-  expect(aim(.00136)).toEqual([false,true]);
+  expect(aim(4095.4)).toHaveLength(4);
+  expect(aim(4095.6)).toEqual([farPartner]);
+  expect(sh.farPhase.value).toBeCloseTo(.1);
+  const same=mid.l.position.clone();
+  expect(aim(4096.1)).toEqual([midPartner]);
+  expect(mid.l.position.equals(same)).toBe(true);
+  expect(sh.midPhase.value).toBeCloseTo(.1);
+  expect(aim(4096.6)).toEqual([far]);
+  expect(aim(4096.6)).toHaveLength(0);
+  expect(aim(4095.9)).toHaveLength(2);
+  expect(aim(2700)).toHaveLength(4);
 });
 
 it('keeps a common depth endpoint through solar crossings and view turns',()=>{

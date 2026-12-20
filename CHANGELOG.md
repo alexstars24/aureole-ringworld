@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Blend sunlight across all three shadow ranges, stabilise thin edges, skip hidden terrain work, measure moving frame times and agree on editable solo sketches for the score.
+
 - 2026-12-15 · Codex · Steady palace shadows, budget grass and lighting work, distinguish dry tussocks from pasture, follow moving sound sources and play the original airs with sampled instruments.
 
 - 2026-12-15 · Codex · Archive the Presence stage. Steady the travelling camera and starting stairs, give bench vaults a hand plant, fold nearby leaves, and leave real quiet between original Celtic-inspired pieces.

@@ -1,4 +1,5 @@
-import { Fn, dot, float, rtt, screenSize, screenUV, smoothstep, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, max, dot, float, rtt, screenSize, screenUV, smoothstep, vec2, vec3, vec4 } from 'three/tsl';
+import * as T from 'three/webgpu';
 
 // A bright core and a soft skirt. Extract before reducing the image:
 // averaging a tiny sunlit edge with its dark neighbours before applying
@@ -25,4 +26,25 @@ export function sunGlow(image:ReturnType<typeof rtt>){
     }
     return vec4(sum.mul(.105/20),0);
   })(),null,null,{depthBuffer:false,resolutionScale:.125});
+}
+
+// Resolve thin detail in display space. A binary choice of edge axis and
+// the endpoint search both flipped on tiny changes to the input light.
+// Use continuous weights, symmetric about the actual pixel. A smooth
+// ramp cancels; stronger curvature across a single pixel is unresolved.
+export function resolveEdges(colour:any){
+  const image=rtt(colour,null,null,{depthBuffer:false,type:T.UnsignedByteType});
+  return Fn(()=>{
+    const tap=(x:number,y:number)=>image.sample(screenUV.add(vec2(x,y).div(screenSize))).rgb;
+    const c=image.rgb, l=tap(-1,0),r=tap(1,0),u=tap(0,-1),d=tap(0,1);
+    const luma=vec3(.299,.587,.114);
+    const dx=l.add(r).mul(.5).sub(c),dy=u.add(d).mul(.5).sub(c);
+    const x=abs(dot(dx,luma)),y=abs(dot(dy,luma));
+    const edge=abs(dot(l.sub(r),luma)).add(abs(dot(u.sub(d),luma)));
+    const curvature=x.add(y);
+    const amount=smoothstep(.012,.092,curvature).mul(curvature.div(curvature.add(edge).add(.01)));
+    const corner=x.min(y).div(max(x,y).add(.01));
+    const filtered=c.add(dx.add(dy).mul(amount).mul(corner.mul(.11).add(.16)));
+    return vec4(filtered,1);
+  })();
 }

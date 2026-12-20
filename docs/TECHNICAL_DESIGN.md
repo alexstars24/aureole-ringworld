@@ -65,7 +65,7 @@ A confirmed restart replaces the contents of the live book, not the object captu
 ## Rendering and performance
 
 - `survey.worker.ts` computes the derived shore, canopy and terrain grids in parallel with construction. The worker is inlined for disk play. Only derived buffers change owners. If workers are unavailable, run the same `survey.ts` on the main thread. Village batches yield between pairs. The world is still constructed before entry, not streamed from the network.
-- Update the distant shadow cameras and depth maps together by accumulated sun angle, with tighter limits at low elevations. The close pair alternates live depth draws. The two adjacent solar angles share an endpoint; interpolate light visibility, never depth. Keep the local sampling grid independent of camera yaw. The companion map can be one frame old for moving casters. Keep the terrain fragment stage within 16 texture slots. A rejected resolution is not periodically retried at the same viewpoint.
+- Share two adjacent solar angles per shadow range. Never move a cached depth map without its camera. Interpolate visibility, not depth. Keep the local sampling grid independent of camera yaw. Alternate live close casts (one endpoint may be a frame old); stagger the middle and ring grids by half a solar interval. Choose the range by distance to the receiver, and cull casters against the light column, not the eye. Reuse the same close angles for air. The terrain stays within 16 sampled textures: the road polyline and packed field codes are read-only buffers. The identity scene root updates descendants once before drawing. `sun-glow.ts` resolves display edges continuously without a frame history. A rejected resolution is not periodically retried at the same viewpoint.
 
 The first gate is above 40 fps in every test view at a fixed 1920 × 1248. Target 60 fps in ordinary travel and 95% of frames within 33.3 ms during a 20-minute forest and city run on the M4 Air. This is a target, not a measured guarantee. Compare matching views and interleave builds. Never benchmark while the owner may be playing.
 
@@ -121,7 +121,7 @@ node tools/living-world.mjs captures/life # local actions, offscreen movement, l
 node tools/free-roam.mjs captures/roam   # centred and glancing entries, markets, boats, vaults, jetty, field glass and saves
 node tools/water-entry.mjs captures/water # flight, lake entry, depth hold and resurfacing in both views
 node tools/pad-trip.mjs captures/pad     # idle spare controller, disconnect and mid-glide reload
-node tools/shadow-motion.mjs             # court, cloister and lane; frozen, clock-only and return
+node tools/shadow-motion.mjs             # eight views: frozen, clock-only and return
 node tools/sound-water.mjs               # offline call, dive, turn and departure
 node tools/score-check.mjs               # four thematic sections in eight regions
 node tools/listen.mjs captures/audio     # stereo scenes, wall attenuation, mute, two complete arrangements
@@ -130,6 +130,7 @@ node tools/water-motion.mjs Ringworld.html # optional second argument: directory
 node tools/water-visibility.mjs Ringworld.html
 node tools/reel.mjs captures/reel --preview  # omit --preview to render 576 numbered frames
 node tools/shots.mjs survey captures/world build=Ringworld.html meshes=check
+ONLY=wood-hollow,waterline,court-west,forest-floor-eye,ground-meadow-eye MOVE=1 node tools/fps.mjs 5 Ringworld.html
 ADAPT=1 node tools/fps.mjs 4 Ringworld.html
 node tools/load.mjs Ringworld.html forest-floor-eye,bridge-street
 node tools/endurance.mjs 1200             # real-time 20 minute thermal test

@@ -13,12 +13,26 @@ try {
  const p=await b.newPage({viewport:{width:800,height:500}});
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));
- p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,256));});
+ p.on('console',m=>{if(m.type()==='error'||/GPUValidationError/.test(m.text()))errors.push(m.text().slice(0,256));});
  await p.goto(pathToFileURL(process.argv[2]||'Ringworld.html').href+'?manual');
  await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});
  await p.addStyleTag({content:'#title,#keys,#hud,#markers,#help,#codex,.ui{display:none!important}'});
- for (const [s,z,h,yaw,pitch,angle] of [[11006,420,573.93,0,-24,-1.28],[10995,498,573.91,0,-18,-.37],[11064,394,574,79,-19,-.52]]){
+ // The court at walking height, from the western approach, and across
+ // the valley. Include a village, a wooded shore and the starting stairs.
+ const views=[
+   [11006,420,573.93,0,-24,-1.28],[10995,498,573.91,0,-18,-.37],[11064,394,574,79,-19,-.52],
+   [10789,399,605,5,-6,-.62],[1500,-176,103,-90,-11,-.56],
+   [12660,-33.8,174.6,90,23,-.65],[10030,420,790,0,-15,-.76],
+   [8350,-825,430,0,-22,-.54],
+ ];
+ for (const [s,z,h,yaw,pitch,angle] of views){
    const shots=[];
+   // Warm the first presentation separately from the frozen pair.
+   await p.evaluate(async ([s,z,h,yaw,pitch,angle])=>{
+     const d=window.__dbg;
+     d.setView(s,z,2,yaw,pitch);d.setHeight(h);d.setSky(d.skyFor(s,angle));
+     await d.renderShot(3,10);
+   },[s,z,h,yaw,pitch,angle]);
    for(let i=0;i<16;i++){
     await p.evaluate(async([s,z,h,yaw,pitch,angle,i])=>{
       const d=window.__dbg;
