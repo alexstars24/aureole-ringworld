@@ -52,7 +52,7 @@ export class Builder {
   private finishSeed=0;
   private s0 = 0; private z0 = 0; private f = 0;
   at(s: number, z: number, f: number, roomKey?:number) {
-    const key=roomKey??Math.floor((s+150)/300)*32+Math.floor((z+1250)/250),last=this.ranges.at(-1);
+    const key=roomKey??Math.floor((s+60)/120)*32+Math.floor((z+1250)/100),last=this.ranges.at(-1);
     if(last?.key!==key){
       if(last)last.end=this.idx.length;
       this.ranges.push({key,start:this.idx.length,end:0});

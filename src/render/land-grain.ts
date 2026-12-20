@@ -105,12 +105,12 @@ export function glacierGrain(q:Surface,slope:any,catchment:any){
 // The eye above the field sees the same leaf as the eye in it. Vary its
 // value along the slope and at the water's edge. Reserve straw for soil
 // that is actually drying out, and keep it distinct from harvested grain.
-export function pastureGrowth(lie:{ridge:any;hollow:any},water:any,wet:any){
+function pastureGrowth(lie:{ridge:any;hollow:any},water:any,wet:any){
   return smoothstep(-.23,.83,lie.hollow.sub(lie.ridge).mul(.43)
     .add(smoothstep(98,8,water).mul(.46)).add(wet.mul(.36)));
 }
 
-export function meadowColour(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,water:any,h:any,gz:any,slope:any,straw:any){
+export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,water:any,h:any,gz:any,slope:any,straw:any){
   const edge=smoothstep(136,9,water);
   const exposed=gz.mul(-2.5).clamp(-1,1).mul(smoothstep(.025,.28,slope));
   // Water darkens roots. Small gullies should not turn a stand into
@@ -123,10 +123,13 @@ export function meadowColour(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:an
   const lea=mix(bank,vec3(.129,.188,.064),thin);
   const fell=mix(lea,vec3(.103,.144,.08),upland.mul(.69));
   const green=mix(fell,vec3(.218,.163,.078),smoothstep(.43,.78,arid.sub(moisture.mul(.15))));
-  const hay=mix(vec3(.357,.225,.056),vec3(.274,.192,.051),moisture.add(.38).clamp(0,1));
   const growth=pastureGrowth(lie,water,wet);
-  // Denser hollows hold green leaves below the dry flowering heads.
-  return mix(green,hay,straw).mul(mix(vec3(1.06,1.025,.98),vec3(.78,.91,1.04),growth));
+  // Cured grass holds amber on the exposed shoulders. Seed in the
+  // gullies stands taller and paler; live meadow survives at wet toes.
+  const hay=mix(vec3(.312,.156,.043),vec3(.427,.291,.109),growth);
+  const cured=straw.mul(edge.mul(wet).mul(-.56).add(1));
+  const leaf=green.mul(mix(vec3(1.06,1.025,.98),vec3(.78,.91,1.04),growth));
+  return {colour:mix(leaf,hay,cured),growth,cured};
 }
 
 // Lines of seed heads follow a prevailing wind. Broad changes in leaf

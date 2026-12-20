@@ -1,4 +1,6 @@
 // Schedule the same score one bar ahead in play or in the listening study.
+import { bearing, spatialBus, type Point } from './spatial.ts';
+import { ensemble, type Voice } from './ensemble.ts';
 import { bars, programme, unfold, type Air } from './score.ts';
 import { bell as registry, dispatchNumber } from '../ring/dispatch.ts';
 import { vents, discharge } from '../ring/formations.ts';
@@ -57,6 +59,14 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    return (v:number,p:number,t:number)=>{g.gain.setTargetAtTime(v,t,.39);pan.pan.setTargetAtTime(Math.max(-1,Math.min(1,p)),t,.24);};
  }
  const ring=resonances(c,bed);
+ const space=spatialBus(c,bed);
+ const ear={s:0,z:0,h:0,yaw:0};
+ let openness=1;
+ function toll(source:Point,range:number,duration:number){
+   const path=space.track(()=>bearing(ear,source),c.currentTime+duration,
+     d=>openness/(1+(d/range)**1.68));
+   return resonances(c,path);
+ }
  const runnel=noiseLayer(1160,1.08),spindrift=noiseLayer(4870,.73);
  const leaves=noiseLayer(3320,1.06),branches=noiseLayer(764,1.77),fire=noiseLayer(546,1.3),thunder=noiseLayer(216,1.22);
  let lastRuling:number|undefined;
@@ -68,42 +78,16 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    src.buffer=buffer;bp.type='bandpass';bp.frequency.value=hz;bp.Q.value=q;env.gain.setValueAtTime(.0001,t);env.gain.linearRampToValueAtTime(loud,t+.008);env.gain.exponentialRampToValueAtTime(.0001,t+duration);
    const stereo=c.createStereoPanner();stereo.pan.value=direction;src.connect(bp).connect(env).connect(stereo);stereo.connect(bed);stereo.connect(verb);src.start(t,Math.random()*2,duration);
  }
- // Reuse periodic waves instead of rebuilding their octave tables on each note.
- function wave(partials:number[]){return c.createPeriodicWave(new Float32Array(partials.length),Float32Array.from(partials));}
- const voices={bow:wave([0,1,.43,.218,.154,.069,.049,.029,.012,.009]),whistle:wave([0,1,.182,.044,.019,.009]),reed:wave([0,1,.076,.158,.061,.031]),harp:wave([0,1,.326,.149,.068]),bell:wave([0,1,.23,.048,.14,.1])};
- function note(m:number,start:number,dur:number,amp:number,type:keyof typeof voices,pos=0){
+ const players=ensemble(c,score);
+ // The local signal bell is a world sound, independent of the music bus.
+ const bell=c.createPeriodicWave(new Float32Array(6),Float32Array.from([0,1,.23,.048,.14,.1]));
+ function note(m:number,start:number,dur:number,amp:number,type:Voice|'bell',pos=0){
+   if(type!=='bell')return players.play(m,start,dur,amp,type,pos);
    const o=c.createOscillator(),g=c.createGain(),pan=c.createStereoPanner();
-   const string=type==='bow',pluck=type==='harp'||type==='bell';
-   o.setPeriodicWave(voices[type]);o.frequency.value=f(m);
-   const pipe=type==='whistle',cut=dur<.09;
-   // Let a short cut close before the principal note. Delay vibrato
-   // until after the whistle player has settled into a sustained note.
-   o.detune.setValueAtTime(pluck?6:string?-3:-8,start);
-   o.detune.linearRampToValueAtTime(pos*3.1,start+Math.min(dur*.48,pluck?.038:.115));
-   const a=Math.min(dur*.24,pluck?.011:string?.186:pipe?.065:.098);
-   g.gain.setValueAtTime(.00001,start);g.gain.linearRampToValueAtTime(amp,start+a);
-   if(!pluck){g.gain.linearRampToValueAtTime(amp*.76,start+Math.max(a,dur*.84));
-     if(!cut&&(!pipe||dur>.55)){
-       const vib=c.createOscillator(),depth=c.createGain();
-       vib.frequency.value=4.78+pos;
-       depth.gain.setValueAtTime(0,start+(pipe?.26:0));
-       depth.gain.linearRampToValueAtTime(f(m)*(pipe?.003:.0022),start+Math.min(pipe?.67:.39,dur*.75));
-       vib.connect(depth).connect(o.frequency);vib.start(start);vib.stop(start+dur+.7);
-     }
-   }
-   g.gain.exponentialRampToValueAtTime(.00001,start+dur+(cut?.018:pluck?.27:pipe?.14:.62));pan.pan.value=pos;
-   if(string){
-     const air=c.createBiquadFilter();air.type='lowpass';air.Q.value=.29;
-     air.frequency.setValueAtTime(795+f(m),start);air.frequency.exponentialRampToValueAtTime(1760+f(m),start+a);
-     air.frequency.exponentialRampToValueAtTime(620+f(m),start+dur+.29);o.connect(air).connect(g);
-   }else if(type==='harp'){
-     // A plucked string loses its upper partials well before the fundamental.
-     const soundboard=c.createBiquadFilter();soundboard.type='lowpass';soundboard.Q.value=.46;
-     soundboard.frequency.setValueAtTime(f(m)*5,start);
-     soundboard.frequency.exponentialRampToValueAtTime(f(m)*1.22,start+dur*.78);
-     o.connect(soundboard).connect(g);
-   }else o.connect(g);
-   g.connect(pan).connect(type==='bell'?bed:score);o.start(start);o.stop(start+dur+.72);
+   o.setPeriodicWave(bell);o.frequency.value=f(m);
+   g.gain.setValueAtTime(.00001,start);g.gain.linearRampToValueAtTime(amp,start+.011);
+   g.gain.exponentialRampToValueAtTime(.00001,start+dur+.27);pan.pan.value=pos;
+   o.connect(g).connect(pan).connect(bed);o.start(start);o.stop(start+dur+.28);
  }
  let beat=0,bar=0,begin=-1,night=false,lastStep=0,lastSound=-1,contact=0,wading=false;
  const programmeClock=programme();
@@ -278,7 +262,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    bed.gain.setTargetAtTime(paused?.25:1,c.currentTime,.089);
    score.gain.setTargetAtTime(music*1.64,c.currentTime,.13);
  }
- return {cue,barAt,mix,hoof,street,step(side:number,wet=false){contact=side;wading=wet;},update(st:Listener,yaw:number,area:number,day:number,muted:boolean,volume:number,music:number,caption?:(s:string)=>void,clock=c.currentTime,working=day>.46){
+ return {ready:players.ready,cue,barAt,mix,hoof,street,step(side:number,wet=false){contact=side;wading=wet;},update(st:Listener,yaw:number,area:number,day:number,muted:boolean,volume:number,music:number,caption?:(s:string)=>void,clock=c.currentTime,working=day>.46){
    const now=c.currentTime,elapsed=Math.min(.25,now-lastSound);
    if(elapsed<.064&&!contact)return;lastSound=now;
    mix(muted,volume,music);
@@ -301,6 +285,8 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    const town=seats[area],shop=distance(town.s+market.counter,town.z+market.z,town.h+1),workPan=orient(town.s+market.counter,town.z+market.z,yaw,st);
    const chamber=Math.min(1,Math.max(0,(env.headroom-2.5)/7.5));
    const outside=inRoom?.19+.64*env.aperture:cave?.104+.2*chamber:gallery?.65:1;
+   ear.s=st.s;ear.z=st.z;ear.h=st.h+1.5;ear.yaw=yaw;openness=outside;
+   space.update();
    const str=outside/(1+(shop/12)**2);
    const {strike,paddle}=workday(clock);
    const stoneHall=vault||gallery||cave,under=st.submerged>.32;
@@ -338,11 +324,11 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    leaves(rustle*outside*canopy*.062,.68*sin(clock*.33),now);
    branches(rustle*outside*canopy*.071,-.61*sin(clock*.37+.34),now);
    fire(heat*(.102+.036*sin(clock*5.7)),firePan,now);
-   const bell=distance(1517,-619,43), bellPan=orient(1517,-619,yaw,st);
-   if(bell<314&&now>nextBell&&working&&!under){
-     const strength=.073*outside/(1+(bell/89)**1.65);
-     ring(now+.01,293.67,6.8,strength,bellPan,true);
-     ring(now+1.72,220,7.2,strength*.83,bellPan,true);
+   const harbour={s:1517,z:-619,h:43};
+   if(now>nextBell&&working&&!under&&bearing(ear,harbour).dist<314){
+     const strike=toll(harbour,89,9);
+     strike(now+.01,293.67,6.8,.073,0,true);
+     strike(now+1.72,220,7.2,.073*.83,0,true);
      nextBell=now+78;caption?.('Two bells over the water');
    }
    // A single low stroke when the new ruling reaches the public desk.
@@ -351,8 +337,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    if(lastRuling!==undefined&&stamp!==lastRuling&&!under){
      const range=distance(registry.s,registry.z,registry.h);
      if(range<360){
-       const power=.092*(inRoom?.55:outside)/(1+(range/118)**1.68);
-       ring(now+.02,164.81,8.4,power,orient(registry.s,registry.z,yaw,st),true);
+       toll(registry,118,8.5)(now+.02,164.81,8.4,.092,0,true);
        caption?.('The registry bell');
      }
    }
@@ -431,7 +416,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
        ice:[676,.137,3813,.092],sand:[259,.136,2674,.063],mud:[151,.19,746,.093],grit:[411,.157,3210,.084],
        grass:[223,.168,1656,.061],snow:[377,.121,2195,.073],needles:[348,.154,1833,.074],water:[894,.163,2360,.097]}[surface];
      tick(body*(.96+Math.random()*.096),attack*gain,swim?.48:.193,surface==='wood'?2.2:.92,0,shoe);
-     tick(scuff*(.94+.12*Math.random()),level*gain,swim?.43:.19,1,.039,shoe*1.28);
+     tick(scuff*(.94+.12*Math.random())*(1+.62*env.straw),level*gain,swim?.43:.19-.075*env.straw,1,.039,shoe*1.28);
      if(surface==='wood')ring(now+.027,173+side*9,.265,.027*gain,shoe);
      if(surface==='mud')tick(516,.067*gain,.134,.87,.109,shoe);
      if(surface==='grit'||surface==='sand')tick(1840+Math.random()*690,.075*gain,.214,surface==='sand'?.53:1.57,.074,shoe);
@@ -446,10 +431,10 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
        tick(3089,.028*gain*(1+env.drift),.29,.71,.13,-shoe);
      }
      if(surface==='needles'||surface==='snow'||surface==='grass'){
-       for(let i=0;i<3;i++)tick(1200+Math.random()*2000,level*gain*(i===0?.7:.38),.088,1.6,.044+i*.019,shoe);
+       for(let i=0;i<3;i++)tick(1200+Math.random()*2000+1100*env.straw,level*gain*(i===0?.7:.38),.088-.041*env.straw,1.6,.044+i*.019,shoe);
      }
    }
-   if(begin<0&&!muted&&music>0&&volume>0){
+   if(begin<0&&players.loaded()&&!muted&&music>0&&volume>0){
      const water=day<.35||area===5||area===7||d<19&&area!==0;
      const choice=programmeClock.listen(elapsed,st.speed>.42||Math.abs(st.vh)>.5,st.mode==='glide',
        water,area===2||area===3||area===6);

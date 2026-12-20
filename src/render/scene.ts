@@ -1,11 +1,11 @@
 import { pondweed } from './pondweed.ts';
 import { waterBlend, column, bedFocus, reflectBanks, waterSky, waterView, waveField, lift, waterHighlights } from './water-light.ts';
-import { pastureGrowth, snowFlutes, cliffLayers, duneGrain, glacierGrain, ringNoise, ringUV, soilSamples, swaths, meadowColour, windGrass } from './land-grain.ts';
+import { snowFlutes, cliffLayers, duneGrain, glacierGrain, ringNoise, ringUV, soilSamples, swaths, meadow, windGrass } from './land-grain.ts';
 import { desertBed, groundCover } from './ground-cover.ts';
 import { vaultLight } from './vault-light.ts';
 import { packStock } from './pack-animal.ts';
 import { shutters } from './shutters.ts';
-import { lastStep, meadowBed, meadowCells, meadowPoint, relativeTo, tuftGeometry } from './meadow-cells.ts';
+import { printBuckets, lastStep, meadowBed, meadowCells, meadowPoint, relativeTo, tuftGeometry } from './meadow-cells.ts';
 import { woodland } from './woodland.ts';
 import { longFields } from '../ring/fields.ts';
 import { channelAt, inlet, brink, raceFloor, raceLevel, races } from '../ring/spillway.ts';
@@ -19,13 +19,13 @@ import { waterMeadow } from '../ring/rain-shadow.ts';
 // the GPU), water, rim walls, the sky with Erebus, the ring's air, sun and shadows.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, Loop, frontFacing, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
+  Fn, Loop, atomicAdd, atomicStore, storage, uint, frontFacing, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
   normalize, dot, length, abs, select, min, exp, transformNormalToView, wgslFn, wgsl, pass, screenUV, screenSize, getViewPosition,
   cameraPosition, cameraProjectionMatrix, modelViewMatrix, positionView, positionWorldDirection, reflectVector, normalWorld as normalWorldGeo,
   mx_noise_float, smoothstep, fract, pow, int, instanceIndex, instancedArray, renderOutput, rtt, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray, mx_atan2, cross,
 } from 'three/tsl';
 import { ambient, lampLight, LAMPS } from './light.ts';
-import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { sunGlow } from './sun-glow.ts';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { R, HW, CIRC, DX, NX, NZ, WALL_H, WALL_T, stripToWorld, sunDir, sunLit } from '../ring/const.ts';
 
@@ -273,6 +273,12 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const villCode = new THREE.DataArrayTexture(vCode, MASK, MASK, NV+1);
   villCode.format = THREE.RedFormat; villCode.type = THREE.UnsignedByteType; villCode.colorSpace = THREE.NoColorSpace;
   villCode.wrapS = villCode.wrapT = THREE.ClampToEdgeWrapping; villCode.magFilter = THREE.NearestFilter; villCode.minFilter = THREE.NearestFilter; villCode.generateMipmaps = false; villCode.needsUpdate = true;
+  // These immutable upload copies are not the simulation fields. Keep
+  // dimensions for texture queries, but do not retain a second atlas in
+  // system memory once the device owns it. A new device needs a fresh scene.
+  for(const atlas of [gC,gN,surfaces.stone,villTex,villCode,gradTex,sTex,forTex]){
+    atlas.onUpdate=()=>{atlas.source.data.data=null;};
+  }
   const uVill = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(villages[k].site.s, villages[k].site.z, villages[k].half, 0) : new THREE.Vector4(0, 0, 1, 0)), 'vec4');
   const uRoofC = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(...villages[k].style.roof, 0) : new THREE.Vector4()), 'vec4');
   const uPathC = uniformArray(Array.from({ length: NV }, (_, k) => villages[k] ? new THREE.Vector4(...villages[k].style.path, 0) : new THREE.Vector4()), 'vec4');
@@ -464,6 +470,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const substrate=varying(texture(forTex,stripUV(sV,zV)).level(float(0)).gba,'vSubstrate');
 
   const traces=surfaceTraces();
+  const bucketBits=Array<number>(64).fill(0);
+  const buckets=uniformArray<'uint'>(bucketBits,'uint');
+  const candidates:any=wgslFn("fn candidates(bits: u32) -> i32 { return i32(countOneBits(bits)); }");
+  const firstSlot:any=wgslFn('fn firstSlot(mask: u32) -> u32 { return countTrailingZeros(mask); }');
   const soles=uniformArray(traces.prints,'vec4'),rings=uniformArray(traces.rings,'vec4');
   // One deposit across the wet margin and the cheaper submerged pass.
   // Evaluate depth on the same folded triangle as the interface.
@@ -700,9 +710,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       // A full layer of sand has no underlying grass to resolve. Skip
       // the meadow and flower reads together, including in the distance.
       If(dryW.lessThan(1).and(ice.lessThan(1)).and(snowW.lessThan(1)).and(rockW.lessThan(1)),()=>{
-        const lea=meadowColour(lieG,arid,cold,wet,SH.d,h,gz,slope,straw);
+        const {colour:lea,cured}=meadow(lieG,arid,cold,wet,SH.d,h,gz,slope,straw);
         const grain=windGrass(surface,blown(s,z,uTime));
-        const roots=detailG(col1(L.grass,pN,dq,4),.94);
+        const fibre=detailG(col1(L.grass,pN,dq,4),.94);
+        // Keep the relief but not a green cast in the dry litter.
+        const roots=mix(fibre,vec3(dot(fibre,vec3(.25,.65,.1))),cured);
         const rootShade=smoothstep(39,8,dist).mul(.13);
         alb.assign(lea.mul(mix(vec3(1),roots.mul(grain),canopy)).mul(rootShade.oneMinus()));
         // A 7 cm cup on a 45 cm pitch covers less than 2% of the soil.
@@ -1013,7 +1025,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const tread=Fn(()=>{
       const pressed=float(0).toVar(),rim=float(0).toVar();
       If(dist.lessThan(17).and(soft.greaterThan(.1)),()=>{
-        Loop(traces.prints.length,({i})=>{
+        const cell=pN.mul(.5).floor();
+        const key=int(cell.x).bitAnd(7).add(int(cell.y).bitAnd(7).mul(8));
+        const mask=buckets.element(key).toVar();
+        const count=candidates({bits:mask}).toVar();
+        Loop(count,()=>{
+          const i=firstSlot({mask}).toVar();
+          mask.assign(mask.bitAnd(mask.sub(uint(1))));
           const stamp=(soles as any).element(i),age=uTime.sub(stamp.w),d=pN.sub(stamp.xy);
           const ds=d.x.sub(d.x.div(CIRC).round().mul(CIRC));
           If(age.lessThan(80).and(age.greaterThanEqual(0)).and(max(ds.abs(),d.y.abs()).lessThan(.21)),()=>{
@@ -1086,7 +1104,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const villGlow = vec3(1.0, 0.55, 0.22).mul(VG.m.a).mul(float(1).sub(day)).mul(smoothstep(250.0, 1500.0, dist).mul(0.35));
     const reedGlow = Fn(() => {
       const g = vec3(0).toVar();
-      If(day.lessThan(0.99).and(rg.a.greaterThan(0.15)), () => { g.assign(vec3(1.0, 0.5, 0.14).mul(reedZone(h, texture(wTex, uvS).level(float(0)).r, rg.a, pN)).mul(float(1).sub(day)).mul(smoothstep(35.0, 120.0, dist)).mul(0.035)); });
+      If(day.lessThan(0.99).and(rg.a.greaterThan(0.15)), () => { g.assign(vec3(1.0, 0.5, 0.14).mul(reedZone(h, h.add(bedDepth), rg.a, pN)).mul(float(1).sub(day)).mul(smoothstep(35.0, 120.0, dist)).mul(0.035)); });
       return g;
     })();
     // A bank in sand receives substantial warm diffuse light from the
@@ -1181,11 +1199,17 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       });
     }
     const soil=bed.x.equal(hG),grade=select(soil,anchor.yz,vec2(0));
-    return {hG:bed.x,soil,water:SHg.d,gxG:grade.x,gzG:grade.y,dens:bed.y,wheat,greens,inField,wetG,rgG,nG2,hay:strawAt(gS,wood.a)};
+    return {hG:bed.x,soil,water:SHg.d,gxG:grade.x,gzG:grade.y,dens:bed.y,wheat,greens,inField,wetG,rgG,nG2,hay:select(soil.and(inField.not()),strawAt(gS,wood.a),0)};
   };
 
   // The short, fine undergrowth fills the gaps between larger tussocks.
   // Let the longer blades carry the colour into the coarser field.
+  // Cull tufts after planting, not when shading each blade. Keep the
+  // address of the original cell for gusts, bent stems and footprints.
+  const grassPlanes=Array.from({length:5},()=>new THREE.Vector4());
+  const planes=uniformArray<'vec4'>(grassPlanes,'vec4');
+  const grassCull:THREE.ComputeNode[]=[];
+  let grassViewChanged=true;
   const grassLayers:{meshes:THREE.Mesh[];reach:number;compute:any}[]=[];
   let planted=false;
   // Everything that is the same for a whole tuft (where it stands, how tall, its colour, whether
@@ -1205,20 +1229,44 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const height = dens.mul(hk).mul(select(wheat, float(0.85).add(r3.mul(0.25)), select(greens, float(0.25).add(r3.mul(0.1)), float(0.3).add(r3.mul(0.3)).add(wetG.mul(0.35)).mul(float(0.75).add(nG2.mul(0.45))))));
       const width = dens.mul(float(0.9).add(r1.mul(0.5)));
       const lie=lieOf(texture(packTex,stripUV(gS,gZ)).level(float(0)));
-      const lea=meadowColour(lie,rgG.r,rgG.g,wetG,water,hG,gzG,length(vec2(gxG,gzG)),hay);
+      const {colour:lea,growth,cured}=meadow(lie,rgG.r,rgG.g,wetG,water,hG,gzG,length(vec2(gxG,gzG)),hay);
       const leaf=lea.mul(vec3(.99,1.01,.957)).mul(r3.mul(.32).add(.86).add(nG2.mul(.09)));
       const baseCol=select(wheat,vec3(.34,.26,.09),select(greens,vec3(.049,.115,.026),leaf));
       const dayG = shadowFn({ P: bend(gS, hG.add(1), gZ), L: uSun });
-      const growth=pastureGrowth(lie,water,wetG);
-      const grassHeight=height.mul(select(wheat.or(greens),1,
-        hay.mul(.42).add(1).mul(growth.mul(.62).add(.82))));
-      gA.element(instanceIndex).assign(vec4(hG, grassHeight, width, dayG));
+      // Coarse tussocks and short grazed openings, not a tall lawn.
+      // Reuse the existing small-scale growth sample, no extra scatter.
+      const stand=smoothstep(-.29,.31,nG2.add(growth.mul(.19)).sub(.12));
+      const stature=mix(1,stand.mul(1.44).add(.67),cured);
+      const grassHeight=height.mul(select(wheat.or(greens),1,stature.mul(growth.mul(.62).add(.82))));
+      gA.element(instanceIndex).assign(vec4(hG,grassHeight,width.mul(mix(1,.76,cured)),dayG));
       gB.element(instanceIndex).assign(vec4(baseCol, r2));
       gC.element(instanceIndex).assign(vec4(gxG, gzG, gS, gZ));
     })().compute(NT);
     // Lambert: a blade field reads as a soft diffuse surface
     const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
-    const A4 = gA.element(instanceIndex), B4 = gB.element(instanceIndex), C4 = gC.element(instanceIndex);
+    const args=new THREE.IndirectStorageBufferAttribute(new Uint32Array([geo.index!.count,0,0,0,0]),1);
+    geo.setIndirect(args);
+    const draw=storage(args,'uint',5).toAtomic();
+    const visible=instancedArray(NT,'uint');
+    const reset=Fn(()=>{atomicStore(draw.element(1),uint(0));})().compute(1);
+    const cull=Fn(()=>{
+      const a=gA.element(instanceIndex),cell=gC.element(instanceIndex);
+      const root=vec4(bend(cell.z,a.x,cell.w),1);
+      // Bound the full blade including its sideways bend, not just the
+      // point at its root. A grazing view must not cut off the tips.
+      const radius=a.y.mul(2.6).add(a.z.mul(.74)).add(.6);
+      let keep=a.y.greaterThan(0);
+      for(let i=0;i<grassPlanes.length;i++){
+        keep=keep.and(dot(planes.element(i),root).greaterThan(radius.negate()));
+      }
+      If(keep,()=>{
+        const slot=atomicAdd(draw.element(1),uint(1)).toVar();
+        visible.element(slot).assign(instanceIndex);
+      });
+    })().compute(NT);
+    grassCull.push(reset,cull);
+    const cell=visible.element(instanceIndex);
+    const A4 = gA.element(cell), B4 = gB.element(cell), C4 = gC.element(cell);
     const hG=A4.x,gxG=C4.x,gzG=C4.y,gS=C4.z,gZ=C4.w;
     // Survey infrequently, but taper continuously with the actual eye.
     const dist=length(relativeTo(C4.zw,uCamS));
@@ -1235,7 +1283,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const stretch=maturity.sub(.5).mul(blade.z.min(1.2).sub(.46)).mul(.93).add(1);
     let sway=heading(gS,gZ,uTime).mul(gust.mul(.34).add(.032)),rise=height.mul(stretch);
     if(tracks){
-      const foot=tracks.element(instanceIndex);
+      const foot=tracks.element(cell);
       const {push,touch}=brush(gS,gZ,hG,uFeet);
       const pressed=smoothstep(2.8,0,uTime.sub(foot.y)).mul(smoothstep(7.52,5.5,dist));
       const flat=max(touch,pressed);
@@ -1260,15 +1308,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const rim=blade.y.mul(.46).add(.96).add(gust.sub(.5).mul(.19).mul(blade.x));
     const ear=smoothstep(1.21,1.46,blade.z).mul(smoothstep(.43,.94,maturity));
     const straw=smoothstep(.76,.99,blade.z.add(maturity.sub(.5).mul(.23))).mul(blade.x);
-    // The sheath stays alive below a ripe ear. Let individual young
-    // stems stay olive without dyeing an entire stand green.
-    const ripe=smoothstep(.94,1.33,baseCol.r.div(baseCol.g.max(.01)));
-    const shoot=ripe.mul(smoothstep(.42,.08,maturity));
-    const sheath=mix(vec3(.29,.41,.32),vec3(.147,.413,.28),ripe);
-    const tip=mix(vec3(1.31,1.36,1.08),vec3(.63,1.13,.83),shoot);
+    // Let the surveyed leaf supply the pigment all the way down to
+    // the root. The old green sheath recoloured even a fully dry culm.
+    const sheath=vec3(.38,.325,.27);
+    const tip=vec3(1.29,1.31,1.16);
     const fresh=baseCol.mul(mix(sheath,tip,blade.x));
-    const awn=mix(vec3(.17,.19,.078),vec3(.52,.363,.121),ripe);
-    const core=mix(fresh,awn,straw.mul(.49)).mul(rim);
+    const awn=baseCol.mul(vec3(1.46,1.36,1.17));
+    const core=mix(fresh,awn,straw.mul(.64)).mul(rim);
     const colG=mix(core,baseCol.mul(blade.x.mul(.5).add(.68)),smoothstep(12,38,dist).mul(.71))
       .mul(ear.add(1));
     m.colorNode = varying(colG, 'vColG' + N);
@@ -1861,8 +1907,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // Integrate the air, contact shade and water column once. Bloom and
   // the final exposure read the same linear image, before tone mapping.
   const litScene = rtt(composite,null,null,{depthBuffer:false});
-  const bl = bloom(litScene, .075, .34, 2.65);
-  bl.setResolutionScale(.33);
+  const bl = sunGlow(litScene);
   // tone map and encode here, then anti-alias the final image (thin edges crawled when moving)
   pipeline.outputColorTransform = false;
   const finalOut = () => fxaa(renderOutput(litScene.add(bl)));
@@ -1881,6 +1926,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     if (camW.equals(previousEye) && clipMatrix.equals(previousClip)) return false;
     previousEye.copy(camW); previousClip.copy(clipMatrix);
     eyeFrustum.setFromProjectionMatrix(clipMatrix,camera.coordinateSystem,camera.reversedDepth);
+    grassViewChanged=true;
+    for(let i=0;i<grassPlanes.length;i++){
+      const p=eyeFrustum.planes[i];
+      grassPlanes[i].set(p.normal.x,p.normal.y,p.normal.z,p.constant);
+    }
     cuts=cover(camW,eyeFrustum,camera.fov);
     for(const q of cuts){
       landSun.add(q);
@@ -1906,6 +1956,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const spray=cascadeAt(time);
       uCascade.value.set(spray.s,spray.z,spray.ds,spray.dz);
       traces.transport(time);
+      printBuckets(traces.prints,time,bucketBits);
       const L = sunDir(phi);
       uSun.value.set(L[0], L[1], L[2]); uPhi.value = phi; uTime.value = time;jets(time);
       uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, renderer.domElement.height);
@@ -2013,9 +2064,15 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       // Recompute planting on a move, a footfall, or a change in sky fill.
       if(planted&&(!lastGrassCell.equals(uGrassCell.value)||lastSteps!==traces.steps||
          Math.abs(uPhi.value-lastGrassSun)>.00032)){
-        renderer.compute(roots.survey);
-        for(const layer of grassLayers)if(layer.meshes[0].visible)renderer.compute(layer.compute);
+        const survey=[roots.survey];
+        for(const layer of grassLayers)if(layer.meshes[0].visible)survey.push(layer.compute);
+        renderer.compute(survey);
+        grassViewChanged=true;
         lastGrassCell.copy(uGrassCell.value);lastGrassSun=uPhi.value;lastSteps=traces.steps;
+      }
+      if(planted&&grassViewChanged){
+        renderer.compute(grassCull);
+        grassViewChanged=false;
       }
       if((rs as any).noPost)renderer.render(scene,camera);else pipeline.render();
     },

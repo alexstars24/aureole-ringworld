@@ -3,7 +3,7 @@
 import { chromium } from 'playwright-core';
 import { build } from 'vite';
 import assert from 'node:assert/strict';
-const v=await build({configFile:false,logLevel:'error',build:{write:false,lib:{entry:'src/audio/valleys.ts',name:'AudioTest',formats:['iife']}}});
+const v=await build({configFile:false,assetsInclude:['**/*.bin'],logLevel:'error',build:{write:false,lib:{entry:'src/audio/valleys.ts',name:'AudioTest',formats:['iife']}}});
 const b=await chromium.launch({channel:'chrome',headless:true});
 try{
  const p=await b.newPage();await p.addScriptTag({content:v[0].output[0].code});
@@ -11,6 +11,7 @@ try{
    const results=[];
    for(const answer of ['quay','upland','water','crossing'])for(const area of [0,4,5,1,2,3,6,7]){
      const rate=44100,c=new OfflineAudioContext(2,rate*28,rate),orchestra=AudioTest.soundscape(c);
+     if(!await orchestra.ready)throw Error('Score bank unavailable');
      orchestra.mix(false,.8,.65);let end=.1;
      // The second section exposes the regional tune after the prelude.
      for(let n=8;n<16;n++)end=orchestra.barAt(end,n,area,answer);

@@ -12,6 +12,7 @@ import { homes } from '../src/ring/homes.ts';
 import { Masonry } from '../src/ring/masonry.ts';
 import { pushRoom, roofHeight, roomLocal } from '../src/ring/rooms.ts';
 import { fieldStops, nearest, reflections, visit } from '../src/game/journey.ts';
+import { bearing } from '../src/audio/spatial.ts';
 import { acoustics } from '../src/audio/landscape.ts';
 
 const world=parseWorld(inflateSync(readFileSync('src/assets/world.bin')),
@@ -119,4 +120,23 @@ it('changes contact sound on material boundaries, even with a high orbit camera'
   expect(surface(1500,-495,14)).toBe('stone');expect(surface(1500,-428,4.1)).toBe('wood');
   expect(surface(1500,-428,0,true)).toBe('water');expect(surface(1230,-719,130,false,.8)).toBe('needles');
   expect(surface(1240,-776,470)).toBe('snow');expect(surface(1200,-672,17)).toBe('grass');
+});
+
+it('shares the dry grass front with footsteps but not paving or water',()=>{
+  const at=(s:number,paved=false)=>acoustics({s,z:778,h:205,mode:'ground',groundS:0,groundZ:0},3,
+    ()=>({ground:205,canopy:0,paved})).straw;
+  expect(at(10380)).toBeGreaterThan(.99);
+  expect(at(9140)).toBe(0);
+  expect(at(10380,true)).toBe(0);
+  expect(acoustics({s:10380,z:778,h:205,mode:'swim',groundS:0,groundZ:0},3).straw).toBe(0);
+});
+
+it('places a call by the body across the seam, overhead and after a turn',()=>{
+  const ear={s:23998,z:0,h:2,yaw:0};
+  const bird={s:2,z:3,h:2};
+  expect(bearing(ear,bird).dist).toBeCloseTo(5,2);
+  expect(bearing(ear,bird).pan).toBeCloseTo(.6,2);
+  ear.yaw=Math.PI;
+  expect(bearing(ear,bird).pan).toBeCloseTo(-.6,2);
+  expect(bearing(ear,{...ear,h:100}).pan).toBeCloseTo(0);
 });

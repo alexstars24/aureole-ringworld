@@ -1,6 +1,6 @@
 # Technical design
 
-A TypeScript application with Three.js WebGPU rendering, an offline terrain bake, custom movement and Web Audio synthesis. The desktop browser must expose WebGPU. Vite inlines the script, CSS, font and game data into one disk file. [Build instructions](../README.md#build) · [Observed results](DEVLOG.md)
+A TypeScript application with Three.js WebGPU rendering, an offline terrain bake, custom movement and Web Audio. The desktop browser must expose WebGPU. Vite inlines the script, CSS, font and game data into one disk file. [Build instructions](../README.md#build) · [Observed results](DEVLOG.md)
 
 ## Ownership
 
@@ -22,7 +22,7 @@ A TypeScript application with Three.js WebGPU rendering, an offline terrain bake
 - **Change a save:** `src/game/shelf.ts` owns the edition 3 record, surface arrivals, safe positions, settings and migration. The parked story sheets in `journey.ts` and `palimpsest.ts` are outside the active game.
 - `src/ui/` contains settings, bindings, transient feedback and the stylesheet. The release embeds the stylesheet from `index.html` alongside the application.
 - `src/ring/` describes the country and collision. `tools/bake/` compiles relief and sites to local `src/assets/world.bin` and `places.json`.
-- `src/render/` builds the WebGPU scene, articulated traveller, towns, resident population and wildlife. `src/audio/` synthesises the score and environment. `masonry-kit.ts` assembles paged building meshes. `workshop.ts`, `weavings.ts` and `charter-front.ts` supply the merchandise, textiles and council entrance.
+- `src/render/` builds the WebGPU scene, articulated traveller, towns, resident population and wildlife. `src/audio/ensemble.ts` plays the sampled score; `spatial.ts` follows active physical sources independently of music. `masonry-kit.ts` assembles paged building meshes. `workshop.ts`, `weavings.ts` and `charter-front.ts` supply the merchandise, textiles and council entrance.
 
 ## Frame and movement
 
@@ -65,7 +65,7 @@ A confirmed restart replaces the contents of the live book, not the object captu
 ## Rendering and performance
 
 - `survey.worker.ts` computes the derived shore, canopy and terrain grids in parallel with construction. The worker is inlined for disk play. Only derived buffers change owners. If workers are unavailable, run the same `survey.ts` on the main thread. Village batches yield between pairs. The world is still constructed before entry, not streamed from the network.
-- Update the distant shadow cameras and depth maps together by accumulated sun angle, with tighter limits at low elevations. Keep the close map live. A rejected resolution is not periodically retried at the same viewpoint.
+- Update the distant shadow cameras and depth maps together by accumulated sun angle, with tighter limits at low elevations. The close pair alternates live depth draws. The two adjacent solar angles share an endpoint; interpolate light visibility, never depth. Keep the local sampling grid independent of camera yaw. The companion map can be one frame old for moving casters. Keep the terrain fragment stage within 16 texture slots. A rejected resolution is not periodically retried at the same viewpoint.
 
 The first gate is above 40 fps in every test view at a fixed 1920 × 1248. Target 60 fps in ordinary travel and 95% of frames within 33.3 ms during a 20-minute forest and city run on the M4 Air. This is a target, not a measured guarantee. Compare matching views and interleave builds. Never benchmark while the owner may be playing.
 
@@ -121,6 +121,8 @@ node tools/living-world.mjs captures/life # local actions, offscreen movement, l
 node tools/free-roam.mjs captures/roam   # centred and glancing entries, markets, boats, vaults, jetty, field glass and saves
 node tools/water-entry.mjs captures/water # flight, lake entry, depth hold and resurfacing in both views
 node tools/pad-trip.mjs captures/pad     # idle spare controller, disconnect and mid-glide reload
+node tools/shadow-motion.mjs             # court, cloister and lane; frozen, clock-only and return
+node tools/sound-water.mjs               # offline call, dive, turn and departure
 node tools/score-check.mjs               # four thematic sections in eight regions
 node tools/listen.mjs captures/audio     # stereo scenes, wall attenuation, mute, two complete arrangements
 node tools/start-over.mjs Ringworld.html # first visit, Cancel, title and pause restart, saved settings

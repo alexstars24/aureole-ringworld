@@ -3,11 +3,14 @@
 // distance (gain and a little air: high frequencies fade with range) and direction (stereo).
 // For laptop speakers the woolback's voice keeps its energy above 150 Hz in the formants.
 
-export interface Voice { kind: 'woolback' | 'driftwing'; dist: number; pan: number; pitch: number }
+import {spatialBus} from './spatial.ts';
+
+export interface Voice { kind: 'woolback' | 'driftwing'; position:()=>{dist:number;pan:number}; pitch: number }
 
 /** make: for tests, an OfflineAudioContext to render into */
 export function createSound(make?: () => BaseAudioContext) {
   let ctx: any = null, master: GainNode, wet: GainNode, surface: BiquadFilterNode;
+  let space:ReturnType<typeof spatialBus>;
   let immersed = false,volume=1;
   const start = () => {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -15,24 +18,24 @@ export function createSound(make?: () => BaseAudioContext) {
     master = ctx.createGain(); master.gain.value = 0.7;
     surface = ctx.createBiquadFilter(); surface.type = 'lowpass'; surface.Q.value = .6;
     surface.frequency.value = Math.min(20000,ctx.sampleRate*.47); master.connect(surface); surface.connect(ctx.destination);
+    const direct=ctx.createGain();
+    direct.connect(master);
+    space=spatialBus(ctx,direct);
     // a short feedback echo for open country: a hint of space without a reverb impulse
     const dl = ctx.createDelay(1); dl.delayTime.value = 0.23;
     const fb = ctx.createGain(); fb.gain.value = 0.28;
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
-    wet = ctx.createGain(); wet.gain.value = 0.35;
-    wet.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(master);
+    wet = ctx.createGain(); wet.gain.value = .045;
+    direct.connect(wet);wet.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(master);
   };
 
-  /** route a source through distance and direction */
-  const place = (src: AudioNode, v: Voice, level: number, t: number) => {
-    const c: BaseAudioContext = ctx;
-    const g = c.createGain(); g.gain.value = level / (1 + v.dist / 18);
-    const air = c.createBiquadFilter(); air.type = 'lowpass'; air.frequency.value = Math.max(900, 9000 / (1 + v.dist / 120));
-    const pan = c.createStereoPanner(); pan.pan.value = Math.max(-1, Math.min(1, v.pan));
-    src.connect(air); air.connect(g); g.connect(pan); pan.connect(master);
-    const send = c.createGain(); send.gain.value = Math.min(1, 0.3 + v.dist / 300); g.connect(send); send.connect(wet);
-    void t;
-  };
+  function path(v:Voice,end:number,level:number){
+    const range=v.kind==='woolback'?86:245;
+    return space.track(v.position,end,d=>{
+      const edge=Math.min(1,Math.max(0,(range-d)/(.38*range)));
+      return level*edge*edge*(3-2*edge)/Math.hypot(1,d/10);
+    });
+  }
 
   const woolback = (v: Voice) => {
     const c: BaseAudioContext = ctx, t = c.currentTime + 0.02, dur = 1.1 + Math.random() * 0.9;
@@ -52,7 +55,7 @@ export function createSound(make?: () => BaseAudioContext) {
     const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 140; sum.connect(hp);
     const env = c.createGain(); env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(1, t + 0.12);
     env.gain.setValueAtTime(1, t + dur * 0.7); env.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    hp.connect(env); place(env, v, 1.6, t);
+    hp.connect(env).connect(path(v,t+dur+.06,1.34));
     osc.start(t); vib.start(t); osc.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
   };
 
@@ -60,6 +63,7 @@ export function createSound(make?: () => BaseAudioContext) {
     const c: BaseAudioContext = ctx, t = c.currentTime + 0.02;
     // two or three falling notes with a warble, the last one long
     const n = 2 + (Math.random() < 0.5 ? 1 : 0);
+    const call=path(v,t+(n-1)*.47+1.46,.48);
     let at = t;
     for (let k = 0; k < n; k++) {
       const last = k === n - 1, dur = last ? 1.4 : 0.35, f = (1250 - k * 90) * v.pitch;
@@ -70,7 +74,7 @@ export function createSound(make?: () => BaseAudioContext) {
       const g2 = c.createGain(); g2.gain.value = 0.25; o2.connect(g2);
       const env = c.createGain(); env.gain.setValueAtTime(0, at); env.gain.linearRampToValueAtTime(1, at + 0.04);
       env.gain.setValueAtTime(1, at + dur * 0.5); env.gain.exponentialRampToValueAtTime(0.001, at + dur);
-      o.connect(env); g2.connect(env); place(env, v, 0.5, at);
+      o.connect(env); g2.connect(env); env.connect(call);
       for (const x of [o, o2, w]) { x.start(at); x.stop(at + dur + 0.05); }
       at += dur + 0.12;
     }
@@ -78,6 +82,7 @@ export function createSound(make?: () => BaseAudioContext) {
 
   return {
     start,
+    update(){space?.update();},
     // These sources and their hillside echoes are in the air. Ease them together
     // across the interface, with a little hysteresis for a bobbing listener.
     volume(value:number){

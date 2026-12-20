@@ -26,7 +26,8 @@ function singleFile(): Plugin {
         src = src.replace(tag, () => `<script type="module">\n${code}</script>`);
         delete bundle[name];
       }
-      html.source = src;
+      const notice=fs.readFileSync('src/assets/score/LICENSE.md','utf8');
+      html.source = src.replace('</body>',()=>`<script type="text/plain" id="score-license">${notice}</script></body>`);
     },
     closeBundle() {
       if (fs.existsSync('dist/index.html')) { fs.copyFileSync('dist/index.html', process.env.RINGWORLD_OUTPUT || 'Ringworld.html'); fs.rmSync('dist', { recursive: true, force: true }); }

@@ -23,7 +23,7 @@ type Target =
   | {label:'Draw water';well:RingScene['wells'][number]}
   | {label:'Sound crystal';crystal:RingScene['masonry']['chimes'][number]}
   | {label:'Tap stem';s:number;z:number}
-  | {label:'Stroke coat';animal:{calm:number;size:number}}
+  | {label:'Stroke coat';animal:{s:number;z:number;calm:number;size:number}}
   | {label:'Open shutters'|'Close shutters';window:RingScene['windows'][number]}
   | {label:'Greet'|'Talk';person:Walker};
 

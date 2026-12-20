@@ -1,19 +1,42 @@
-// Same airborne call, rendered offline (no loudspeaker or game GPU). Start Vite first.
+// The same call above/below water, and a fly-by during a single phrase.
+// No audio hardware, server or game GPU required.
 import { chromium } from 'playwright-core';
+import { build } from 'vite';
 import assert from 'node:assert/strict';
+const v=await build({configFile:false,logLevel:'error',build:{write:false,lib:{entry:'src/audio/sound.ts',name:'Sound',formats:['iife']}}});
 const b=await chromium.launch({channel:'chrome'});
 try {
-  const p=await b.newPage(); await p.goto('http://localhost:5173/src/audio/sound.ts');
-  const levels=await p.evaluate(async()=>{
-    const {createSound}=await import('/src/audio/sound.ts'); const out=[];
-    for(const depths of [[0],[2],[2,0]]) {
-      const c=new OfflineAudioContext(1,110250,44100), s=createSound(()=>c); s.start();
+  const p=await b.newPage();
+  await p.addScriptTag({content:v[0].output[0].code});
+  const [air,under,up,pass]=await p.evaluate(async()=>{
+    const out=[],rate=44100;
+    for(const depths of [[0],[2],[2,0],[]]){
+      const c=new OfflineAudioContext(2,rate*2.5,rate),s=Sound.createSound(()=>c);
+      s.start();
       for(const depth of depths)s.listenerDepth(depth);
-      const random=Math.random;try { Math.random=()=>.8; s.play({kind:'driftwing',dist:14,pan:0,pitch:1}); } finally { Math.random=random; }
-      const samples=(await c.startRendering()).getChannelData(0).slice(22050,66150);
-      out.push(Math.sqrt(samples.reduce((sum,x)=>sum+x*x,0)/samples.length));
-    } return out;
+      let dist=14,pan=-.75;
+      Math.random=()=>.8;
+      s.play({kind:'driftwing',position:()=>({dist,pan}),pitch:1});
+      if(!depths.length){
+        for(let i=1;i<=45;i++)c.suspend(i/30).then(()=>{
+          pan=Math.min(.75,-.75+i*.1);
+          dist=14+Math.max(0,i-19)*16;
+          s.update();
+          return c.resume();
+        });
+      }
+      const track=await c.startRendering();
+      function energy(channel,from,to){
+        const a=track.getChannelData(channel).slice(rate*from,rate*to);
+        return Math.sqrt(a.reduce((sum,x)=>sum+x*x,0)/a.length);
+      }
+      out.push([0,1].map(ch=>[energy(ch,.08,.2),energy(ch,.56,.68),energy(ch,1.21,1.36)]));
+    }
+    return out;
   });
-  console.log('air / submerged / resurfaced call RMS:',levels);
-  assert(levels[0]>0 && levels[1]>0 && levels[1]<levels[0]*.4); assert(Math.abs(levels[2]/levels[0]-1)<.03);
-} finally { await b.close(); }
+  console.log({air:air.flat(),flyby:pass.flat()});
+  assert(air[0][1]>0&&under[0][1]>0&&under[0][1]<air[0][1]*.4);
+  assert(Math.abs(up[0][1]/air[0][1]-1)<.03);
+  assert(pass[0][0]>2*pass[1][0]&&pass[1][1]>2*pass[0][1]);
+  assert(pass[0][2]+pass[1][2] < .05*(air[0][2]+air[1][2]));
+}finally{await b.close();}

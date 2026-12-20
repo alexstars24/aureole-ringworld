@@ -8,13 +8,15 @@ A bend in a river should be audible before it becomes visible. Give the listener
 
 **What to write.** Original Celtic-inspired music. A low whistle takes a breath, a fiddle answers the shape of the phrase rather than doubling every note, and a harp carries the pulse beneath them. Use the lift of two groups of three, open fifths, a raised sixth in the Dorian passages and an occasional short cut. Let a long note or a missing downbeat do as much work as an ornament. Keep the same musical family across the ring without imposing the same mood everywhere.
 
-The current score has four 56-bar arrangements. The quay starts with a bowed pickup; the upland phrase climbs from D. In *Across the Water*, a whistle falls a third over the harp. *Long Crossing* waits through the opening bar, then climbs out of the lower register. Each develops an eight-bar air, turns to a contrasting theme and brings the first air back over a lower answering line before slowing to a close. These are synthesized instruments. Judge phrasing and timbre separately.
+The current score has four 56-bar arrangements. The quay starts with a bowed pickup; the upland phrase climbs from D. In *Across the Water*, a whistle falls a third over the harp. *Long Crossing* waits through the opening bar, then climbs out of the lower register. Each develops an eight-bar air, turns to a contrasting theme and brings the first air back over a lower answering line before slowing to a close. The [recorded note bank](../ASSETS.md#instrument-samples--2026-12-15) supplies harp, cello, violin, flute for the whistle line, and clarinet. These are sampled notes, not live takes of the pieces. Keep the natural pluck and let bowed and blown notes sustain; check seams, repeated attacks and grace notes by ear.
 
 ## Sound in a place
 
 ### Listening for a cause
 
 Judge a quiet shore at rest before adding layers. Proximity to water alone does not imply surf. Tie a wash to water actually breaking on the bank, a rustle to nearby movement, and a splash to contact. A distant or hidden source should still have a direction and a reason to be audible. Allow silence between events and between musical phrases.
+
+Follow a calling animal in flight, turn across it and leave before the phrase ends. The same emitter should move through the stereo field and recede. Harbour and registry bells share that spatial path. A musical phrase has no position in the valley. The dry grass front changes the texture of existing footsteps, not the number of sounds.
 
 Trace the reported steady hiss and recurring five taps followed by a pitch drop separately. Isolate score, ambience and individual emitters during a long stationary listen, then walk away and return. Check the source, interval and overlap before changing gain or frequency. Avoid retriggering a phrase simply because the listener crossed a boundary twice.
 

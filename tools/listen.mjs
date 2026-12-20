@@ -1,4 +1,4 @@
-// Stereo field recordings of the live synthesiser in controlled conditions.
+// Stereo renders of the live audio engine in controlled conditions.
 // Render the same inputs with and without the mix bus. No microphone, scene
 // capture or network; all suspends are scheduled before the offline render.
 import { chromium } from 'playwright-core';
@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { bars } from '../src/audio/score.ts';
 import { homes } from '../src/ring/homes.ts';
 const out=process.argv[2]||'captures/audio';mkdirSync(out,{recursive:true});
-const v=await build({configFile:false,logLevel:'error',build:{write:false,lib:{entry:'src/audio/valleys.ts',name:'AudioTest',formats:['iife']}}});
+const v=await build({configFile:false,assetsInclude:['**/*.bin'],logLevel:'error',build:{write:false,lib:{entry:'src/audio/valleys.ts',name:'AudioTest',formats:['iife']}}});
 const b=await chromium.launch({channel:'chrome',headless:true});
 const rate=44100, sceneTime=10;
 try{
@@ -32,6 +32,7 @@ try{
       if(music){
         // Isolate the complete original air for the camera study. Use the
         // same note scheduling as the game, without the waterfall bed.
+        if(!await game.ready)throw Error('Score bank unavailable');
         game.mix(false,.82,.65);
         let time=.18;
         for(let bar=0;bar<bars;bar++)time=game.barAt(time,bar,area,name==='crossing'?'crossing':'water');

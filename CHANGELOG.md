@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Steady palace shadows, budget grass and lighting work, distinguish dry tussocks from pasture, follow moving sound sources and play the original airs with sampled instruments.
+
 - 2026-12-15 · Codex · Archive the Presence stage. Steady the travelling camera and starting stairs, give bench vaults a hand plant, fold nearby leaves, and leave real quiet between original Celtic-inspired pieces.
 
 - 2026-12-15 · Codex · Record the vault timing boundary and distinguish existing pull-ups from an unassigned crouch proposal.

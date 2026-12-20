@@ -70,6 +70,19 @@ export function meadowBed(centre:any,surface:(p:any)=>any){
   return {survey,at};
 }
 
+// Hash receiving ground into 2 m squares. A bit names an exact stamp,
+// never a pre-painted footprint. The strip circumference is a multiple
+// of the repeating 16 m window; seams and negative rows wrap identically.
+export function printBuckets(marks:readonly {x:number;y:number;w:number}[],time:number,out:number[]){
+  out.fill(0);
+  marks.forEach(({x,y,w},i)=>{
+    if(time-w>80||time<w)return;
+    for(let z=Math.floor((y-.22)/2);z<=Math.floor((y+.22)/2);z++)
+      for(let s=Math.floor((x-.22)/2);s<=Math.floor((x+.22)/2);s++)
+        out[(s&7)+8*(z&7)]|=1<<i;
+  });
+}
+
 // A footstep already stamped into the soil also flattens nearby shoots.
 // Store its direction and effective time once per tuft. The same grass
 // springs back continuously, even when the eye has stopped moving.

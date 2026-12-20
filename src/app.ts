@@ -17,6 +17,7 @@ import { clearHull, rippleAtBlade, row, type Voyage } from './ring/boatways.ts';
 import { locality } from './ring/atlas.ts';
 import { regionAt } from './ring/regions.ts';
 import { createScene, nearSpacing, type RingScene } from './render/scene.ts';
+import { bearing } from './audio/spatial.ts';
 import { createSound } from './audio/sound.ts';
 import { soundscape } from './audio/valleys.ts';
 import { createPlayer,P,type Mode,type World,type Player } from './game/player.ts';
@@ -128,32 +129,37 @@ function enter(){
 }
 // Keep a flock from turning a modest per-animal call rate into a chorus.
 let voiceT=0,flockRest=0,herdRest=0;
+function listener(){
+  const {s,z,h}=player.st;
+  return {s,z,h:h+P.eye,yaw:cam.yaw};
+}
+function animalPosition(b:{s:number;z:number;size:number}){
+  return bearing(listener(),{s:b.s,z:b.z,h:RS.groundAt(b.s,b.z)+1.2*b.size});
+}
 function animalVoices(dt: number) {
+  sound.update();
   voiceT += dt; if (voiceT < 0.25 || !sound.running) return;
   const step = voiceT; voiceT = 0;flockRest-=step;herdRest-=step;
-  const surface=water(cam.s,cam.z,cam.h);
-  sound.listenerDepth(surface>RS.groundAt(cam.s,cam.z)+.05?surface-cam.h:0);
-  const rs = Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
-  const at = (s: number, z: number, h: number) => {
-    let ds = s - cam.s; if (ds > CIRC / 2) ds -= CIRC; if (ds < -CIRC / 2) ds += CIRC;
-    const dz = z - cam.z, flat = Math.hypot(ds, dz) || 1;
-    return { dist: Math.hypot(flat, h - cam.h), pan: (ds * -rz + dz * rs) / flat };
-  };
+  const {s,z,h}=listener(),surface=water(s,z,h);
+  sound.listenerDepth(surface>RS.groundAt(s,z)+.05?surface-h:0);
   for (const hd of RS.fauna.herds.values()) {
     if(herdRest>0)break;
     for (const b of hd.beasts) {
-      const v = at(b.s, b.z, RS.groundAt(b.s, b.z) + 1.2);
-      if (v.dist < 86 && Math.random() < step / 62) {
-        sound.play({ kind: 'woolback', ...v, pitch: b.size < 0.7 ? 1.5 : 0.85 + 0.3 * ((b.coat * 7) % 1) });
+      if (Math.random()<step/62 && animalPosition(b).dist<86) {
+        sound.play({ kind: 'woolback', position:()=>animalPosition(b), pitch: b.size < 0.7 ? 1.5 : 0.85 + 0.3 * ((b.coat * 7) % 1) });
         herdRest=9+Math.random()*17;break;
       }
     }
   }
   if(flockRest>0)return;
   for (let i = 0; i < RS.fauna.birds.length; i++) {
-    const [s, z, h] = RS.fauna.birdAt(i, simTime), v = at(s, z, h);
-    if (v.dist < 245 && Math.random() < step / 49) {
-      sound.play({ kind: 'driftwing', ...v, pitch: 0.85 + 0.3 * RS.fauna.birds[i][6] });
+    if(Math.random()>=step/49)continue;
+    const position=()=>{
+      const [s,z,h]=RS.fauna.birdAt(i,simTime);
+      return bearing(listener(),{s,z,h});
+    };
+    if(position().dist<245){
+      sound.play({kind:'driftwing',position,pitch:.85+.3*RS.fauna.birds[i][6]});
       flockRest=14+Math.random()*25;break;
     }
   }
@@ -377,30 +383,42 @@ function render(dt: number) {
 
 // dynamic resolution: the render scale follows the frame rate, so a warm, throttled
 // MacBook Air keeps its smoothness and a cool one gets the sharper picture
-let renderScale = Math.min(1,1.16/devicePixelRatio), perfT = 0, perfFrames = 0, calm = 0, slow = 0, failedAt = 9;
+// Start from a pixel budget, not a fraction of an arbitrarily large
+// monitor. Fixed-scale studies deliberately bypass the live budget.
+const pixels=()=>Math.max(1,innerWidth*innerHeight);
+const density=()=>Math.min(2,devicePixelRatio);
+let renderScale = Math.min(1,1.16/density(),Math.sqrt(1600000/pixels())/density()), perfT = 0, perfFrames = 0, calm = 0, slow = 0, failedAt = 9;
 const failedEye=new THREE.Vector3(),failedAim=new THREE.Vector3(),aimDir=new THREE.Vector3();
 // with hysteresis: every change resamples the whole picture, so flipping up and down every few
 // seconds read as the image shimmering even when standing still. Lower quickly when slow; raise
 // only after sustained headroom. Retry a rejected scale after changing scenery, not on a timer.
 function adaptResolution(dt: number) {
-  if ((window as any).__noAdapt || dt>.25) return;
+  if ((window as any).__noAdapt) return;
+  if(dt>.25){perfFrames=calm=slow=perfT=0;return;}
   perfT += dt; perfFrames++;
-  if (perfT < 1.0) return;
+  // A long burst of missed frames needs relief before two full seconds.
+  if(perfT<1&&(perfT<.48||perfFrames/perfT>=38))return;
   const fpsNow = perfFrames / perfT; perfT = 0; perfFrames = 0;
   const lens=RS.camera;
   lens.getWorldDirection(aimDir);
   if(lens.position.distanceToSquared(failedEye)>55**2||aimDir.dot(failedAim)<.68)failedAt=9;
   let next = renderScale;
   if (fpsNow < 52) { slow++; calm = 0; } else if (fpsNow >= 57) { calm++; slow = 0; } else { calm = 0; slow = 0; }
-  if (slow >= 2 || fpsNow < 30) { failedAt=renderScale; failedEye.copy(lens.position);failedAim.copy(aimDir); next = renderScale * (fpsNow < 30 ? 0.85 : 0.92); slow = 0; }
+  if (slow>=2||fpsNow<38) {
+    failedAt=renderScale;failedEye.copy(lens.position);failedAim.copy(aimDir);
+    next=renderScale*Math.max(.76,Math.min(.93,Math.sqrt(fpsNow/52)));
+    slow=0;
+  }
   else if (calm >= 8 && performance.now()-lastTurn>900 && renderScale * 1.06 < failedAt - 0.01) { next = renderScale * 1.06; calm = 0; }
-  next = Math.min(devicePixelRatio<=1?1.15:.86, Math.max(.46, next));
+  const floor=Math.min(.92/density(),Math.sqrt(1000000/pixels())/density());
+  const ceiling=Math.min(devicePixelRatio<=1?1.15:.86,Math.sqrt(2600000/pixels())/density());
+  next=Math.min(ceiling,Math.max(floor,next));
   if (Math.abs(next - renderScale) > 0.01) { renderScale = next; resize(); }
 }
 function resize() {
   // Setting pixel ratio and then size separately clears the canvas twice.
   if(!innerWidth||!innerHeight)return;
-  RS.renderer.setDrawingBufferSize(innerWidth,innerHeight,Math.min(devicePixelRatio,2)*renderScale);
+  RS.renderer.setDrawingBufferSize(innerWidth,innerHeight,density()*renderScale);
   RS.camera.aspect=innerWidth/innerHeight;RS.camera.updateProjectionMatrix();
 }
 
@@ -650,10 +668,12 @@ function interact(){
    RS.tapCap(target.s,target.z);soundtrack?.cue('cap');caption('Hollow notes answer among the trees');
  }else if(target.label==='Scratch muzzle'){
    target.mount.attention=simTime+3.4;
-   sound.play({kind:'woolback',dist:1.7,pan:0,pitch:1.14});
+   const m=target.mount;
+   sound.play({kind:'woolback',position:()=>bearing(listener(),{s:m.s,z:m.z,h:m.h+1.46}),pitch:1.14});
  }else if(target.label==='Stroke coat'){
    target.animal.calm=5.4;
-   sound.play({kind:'woolback',dist:2,pan:0,pitch:target.animal.size<.8?1.42:.91});
+   const b=target.animal;
+   sound.play({kind:'woolback',position:()=>animalPosition(b),pitch:b.size<.8?1.42:.91});
  }else if(target.label==='Pass shuttle'){
    target.loom.pass();soundtrack?.cue('shuttle');caption('Wood rattles against the loom');
  }else if(target.label==='Draw water'){

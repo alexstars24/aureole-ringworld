@@ -1,7 +1,8 @@
 import {expect,it} from 'vitest';
 import * as T from 'three/webgpu';
 import {bellBands,bellCuts} from '../src/render/bellcap';
-import {R} from '../src/ring/const';
+import {R,CIRC} from '../src/ring/const';
+import {printBuckets} from '../src/render/meadow-cells';
 import {visibleInstances} from '../src/render/visible';
 import {createSunShadows,NEAR_CASTER,MID_CASTER} from '../src/render/shadows';
 
@@ -83,12 +84,12 @@ it('refines the eye in the glass without refining either sunlight column',()=>{
 
 it('holds distant shadow cameras with their depth until the sun or the view actually changes',()=>{
   const shadows=createSunShadows(new T.Scene(),new T.DirectionalLight(),new T.PerspectiveCamera(),null);
-  const {far,mid,near}=shadows.layers;
+  const {far,mid,near,partner}=shadows.layers;
   const eye=new T.Vector3(0,-R,0),front=new T.Vector3(1,0,0);
   const aim=(angle:number,fov=62)=>{
-    for(const l of [near,mid,far])l.s.needsUpdate=false;
+    for(const l of [near,partner,mid,far])l.s.needsUpdate=false;
     shadows.update(new T.Vector3(Math.sin(angle),Math.cos(angle),.7).normalize(),eye,front,fov);
-    return [near,mid,far].map(l=>l.s.needsUpdate);
+    return [near.s.needsUpdate||partner.s.needsUpdate,mid.s.needsUpdate,far.s.needsUpdate];
   };
   expect(aim(0)).toEqual([true,true,true]);
   const where=far.l.position.clone();
@@ -120,4 +121,57 @@ it('restores a shrinking rock to the eye and both sun lists without repopulating
       list.forEach((s,i)=>expect(m.geometry.getAttribute('ri').getX(i)).toBe(s));
     }
   }
+});
+
+it('bounds a mark on both sides of the seam and retires it after eighty seconds',()=>{
+  const bits=Array(64).fill(0),marks=[{x:CIRC-.04,y:-.09,w:10},{x:.06,y:.04,w:12}];
+  printBuckets(marks,15,bits);
+  for(const slot of [0,7,56,63])expect(bits[slot]).toBe(3);
+  expect(bits.filter(Boolean)).toHaveLength(4);
+  printBuckets(marks,91,bits);expect(bits[0]).toBe(2);
+  printBuckets(marks,93,bits);expect(bits.some(Boolean)).toBe(false);
+});
+
+it('spreads coincident depth refreshes without moving a cached far camera',()=>{
+  const s=createSunShadows(new T.Scene(),new T.DirectionalLight(),new T.PerspectiveCamera(),null);
+  const {mid,far}=s.layers;
+  const aim=(x:number)=>{
+    mid.s.needsUpdate=far.s.needsUpdate=false;
+    s.update(new T.Vector3(x,1,.7).normalize(),new T.Vector3(0,-R,0),new T.Vector3(1,0,0),62);
+    return [mid.s.needsUpdate,far.s.needsUpdate];
+  };
+  expect(aim(0)).toEqual([true,true]);
+  aim(.00042);aim(.00084);
+  const last=far.l.position.clone();
+  expect(aim(.00126)).toEqual([true,false]);
+  expect(far.l.position.equals(last)).toBe(true);
+  expect(aim(.00136)).toEqual([false,true]);
+});
+
+it('keeps a common depth endpoint through solar crossings and view turns',()=>{
+  const s=createSunShadows(new T.Scene(),new T.DirectionalLight(),new T.PerspectiveCamera(),null);
+  const {near,partner}=s.layers;
+  const eye=new T.Vector3(0,-R,0);
+  function aim(t:number,yaw=0){
+    near.s.needsUpdate=partner.s.needsUpdate=false;
+    const a=t*2*Math.PI/4096;
+    s.update(new T.Vector3(Math.cos(a),Math.sin(a),.7).normalize(),eye,new T.Vector3(Math.sin(yaw),0,Math.cos(yaw)),64);
+    return [near.s.needsUpdate,partner.s.needsUpdate];
+  }
+  expect(aim(-.25)).toEqual([true,true]);
+  expect(s.phase.value).toBeCloseTo(.25);
+  const shared=near.l.position.clone();
+  expect(aim(.25)).toEqual([false,true]);
+  expect(s.phase.value).toBeCloseTo(.25);
+  expect(near.l.position.equals(shared)).toBe(true);
+  expect(aim(.5,Math.PI)).toEqual([true,false]);
+  expect(near.l.position.distanceTo(shared)).toBeLessThan(1e-8);
+  expect(s.phase.value).toBeCloseTo(.5);
+  const odd=partner.l.position.clone();
+  expect(aim(1.01)[0]).toBe(true);
+  expect(partner.l.position.equals(odd)).toBe(true);
+  expect(s.phase.value).toBeCloseTo(.99);
+  expect(aim(132)).toEqual([true,true]);
+  eye.z+=300;
+  expect(aim(132)).toEqual([true,true]);
 });

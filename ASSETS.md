@@ -1,6 +1,6 @@
 # Asset provenance
 
-The current traveller, folding wing, landmarks, heraldry, field atlas and score are original procedural work. The Rocketbox bodies and motion files below belong to the retired two-traveller build and are not loaded by the current game. The terrain, architecture and clothing use the licensed surface photographs listed below. The faces are original geometry and vertex colour, with no portrait maps. No model or audio download is required to play.
+The current traveller, folding wing, landmarks, heraldry, field atlas and compositions are original. The instrument samples are licensed separately below. The Rocketbox bodies and motion files below belong to the retired two-traveller build and are not loaded by the current game. The terrain, architecture and clothing use the licensed surface photographs listed below. The faces are original geometry and vertex colour, with no portrait maps. No model or audio download is required to play.
 
 ## Spring to crown · 2026-12-15
 
@@ -34,7 +34,11 @@ Six new text-only Sunburst studies of the shore, floodplain, mineral pans, awnin
 
 Three original Sunburst concept images informed the massing and landscape: terraced harbor and boat vaults, inhabited arches with two flanking water courts, and a monastery above a curtain of falls. They were visual references only. No generated picture, traced mesh or background plate is in the game. The geometry, plant cutouts, room fittings and water effects are built locally. `docs/concepts/inhabited-ring.jpg` combines six frames of the offline game, including one from `tools/filecheck.mjs` with the controls visible. The other five use staged views from `tools/vantages.mjs`.
 
-The four original arrangements (including *Across the Water* and *Long Crossing*), bell partials, hearth sounds, footfalls and layered ambience are original Web Audio synthesis. No recordings or external libraries of samples are used. `tools/listen.mjs` renders the same instruments and environmental paths offline.
+Bell partials, hearth sounds, footfalls and layered ambience use original Web Audio synthesis.
+
+## Instrument samples · 2026-12-15
+
+The four compositions are original. [airs.bin](src/assets/score/airs.bin) contains 44 mono Ogg Vorbis samples (orchestral harp, soft cello, violin, flute and clarinet) from MuseScore 4’s MS Basic.sf3. Original streams, loop points and tuning, repacked without transcoding. See the [full MS Basic / MuseScore General / FluidR3 credits and MIT notice](src/assets/score/LICENSE.md), also embedded as `score-license` in the standalone HTML. The checked-in subset is enough to build and play; no MuseScore installation is required. To recreate it using the same bank and its adjacent notice, run `python3 tools/airs.py "/path/to/MS Basic.sf3"`. `tools/listen.mjs` renders the same instruments and environmental paths offline.
 
 ## Block-print cast · 2026-12-13
 

@@ -1,8 +1,9 @@
 // Sun shadows in three layers, combined in one custom shadow node:
 //  - far: one map over the whole ring (about 2 m per texel). It carries the shadows that
 //    only a ring has: the far side, mountains a kilometre away. The cap is analytic.
-//  - near: a small map that follows the camera (about 9 cm per texel) for trees, rocks buildings and people. It looks along the same rays through the whole ring, so it
-//    contains every caster the far map has, and simply replaces it near the camera.
+//  - mid: distant silhouettes in the neighbourhood.
+//  - near: two neighbouring solar angles. Interpolate visibility, not depths,
+//    so an arch crossing a texel boundary moves without a one-frame step.
 import * as THREE from 'three/webgpu';
 import { Fn, If, Loop, uniformArray, vec2, vec3, mix, normalize, texture, float, dot, shadow, uniform, vec4, min, max, length, smoothstep, shadowPositionWorld } from 'three/tsl';
 import { R,HW,WALL_H,WALL_T,stripToWorld } from '../ring/const.ts';
@@ -87,7 +88,7 @@ type Layer = { l: Caster; s: THREE.LightShadow; half: number; size: number };
 
 class RingShadowNode extends THREE.ShadowBaseNode {
   private out: any = null;
-  constructor(light: THREE.DirectionalLight, private layers: Layer[],private direction:any) { super(light); }
+  constructor(light: THREE.DirectionalLight, private layers: Layer[],private direction:any, private phase:any) { super(light); }
   updateBefore() { return undefined; /* the maps are scheduled by createSunShadows().update */ }
   setup() {
     // Built once and shared by every material: each shadow() node owns its own map, and the
@@ -104,8 +105,8 @@ class RingShadowNode extends THREE.ShadowBaseNode {
       // Test against the true receiver position, including bent land.
       // Most pixels need only one map. Blend just in the overlap.
       this.setupShadowPosition(builder);
-      const mid=cover(this.layers[1]),near=cover(this.layers[2]);
-      const weights=[mid.oneMinus().mul(near.oneMinus()),mid.mul(near.oneMinus()),near];
+      const mid=cover(this.layers[1]),near=min(cover(this.layers[2]),cover(this.layers[3]));
+      const weights=[mid.oneMinus().mul(near.oneMinus()),mid.mul(near.oneMinus()),near.mul(this.phase.oneMinus()),near.mul(this.phase)];
       const light=float(0).toVar();
       weights.forEach((w,i)=>{
         If(w.greaterThan(0),()=>{light.addAssign(w.mul(maps[i] as any));});
@@ -143,31 +144,40 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
   // Bias is in depth units across the full 17.3 km light volume.
   const far = make(4096, R + 300, -0.0002, 2);       // 2.0 m texels
   const mid = make(3072, 765, -0.00003, 0.5);        // 0.50 m texels
-  const near = make(2048, 86, -0.000004, 0.12);     // 9 cm texels
+  const near = make(1536, 56, -0.000004, 0.11);     // 7.3 cm texels
+  const partner = make(near.size,near.half,near.s.bias,near.s.normalBias);
+  const phase=uniform(0);
   // trees and buildings stay out of the whole-ring map: its texels, stretched by a low sun,
   // would print them as long blocks.
   far.s.camera.layers.mask = 1 | (1<<SUN_LAND);
   mid.s.camera.layers.mask = 1 | (1<<MID_CASTER) | (1<<SUN_MID);
-  near.s.camera.layers.mask = 1 | (1<<MID_CASTER) | (1<<NEAR_CASTER) | (1<<SUN_NEAR);
+  partner.s.camera.layers.mask = near.s.camera.layers.mask = 1 | (1<<MID_CASTER) | (1<<NEAR_CASTER) | (1<<SUN_NEAR);
   // A column through the entire ring, not a camera-distance test. A tree
   // behind the eye or a slope high overhead can still cross the sun.
   const column=new THREE.Frustum(),midColumn=new THREE.Frustum();
 
   camera.layers.enable(NEAR_CASTER); camera.layers.enable(MID_CASTER);
   sun.castShadow = true;
-  (sun.shadow as any).shadowNode = new RingShadowNode(sun, [far, mid, near],direction);
+  (sun.shadow as any).shadowNode = new RingShadowNode(sun, [far, mid, near, partner],direction,phase);
 
   // light-space basis for snapping the moving maps to whole texels (no shimmer as they follow)
   const ex = new THREE.Vector3(), ey = new THREE.Vector3(), ez = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);
   const farSun=new THREE.Vector3(),midSun=new THREE.Vector3(), farEye=new THREE.Vector3(), farAim=new THREE.Vector3();
-  let farFov=0;
-  const follow = [{ L: mid, ahead: 250, moved: 72, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() },
-                  { L: near, ahead: 24, moved: 8, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() }];
-  const f0 = new THREE.Vector3();
-  // A world-origin grid travels several shadow pixels per frame when
-  // the sun turns about a 3.8 km radius. Rotate around a local texel
-  // instead. Rebase to an existing texel, preserving the sampling phase.
-  const anchors=follow.map(()=>new THREE.Vector3());
+  let farFov=0,deferred=false;
+  const centre=new THREE.Vector3(),anchor=new THREE.Vector3(),basis=new THREE.Vector3();
+  // An even number of cells makes the two buffers exchange roles continuously
+  // at midnight too. At the normal clock, a cell spans about 352 ms.
+  const cells=4096,step=2*Math.PI/cells;
+  const pair=[near,partner].map(layer=>({layer,key:-1}));
+  let turn=0;
+  const pivot=new THREE.Vector3();
+  function place(layer:Layer,ray:THREE.Vector3,point:THREE.Vector3){
+    layer.l.position.copy(point).addScaledVector(ray,2*R);
+    layer.l.target.position.copy(point);
+    layer.s.needsUpdate=true;
+    layer.l.updateMatrixWorld();
+    layer.l.target.updateMatrixWorld();
+  }
 
   return {
     column,midColumn,
@@ -183,48 +193,82 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
       const farShift=.00022+.00077*rate,midShift=.00011+.00015*rate;
       const changedCut=cam.distanceToSquared(farEye)>180*180||Math.abs(fov-farFov)>9||
         (fov<53&&fwd.dot(farAim)<.88);
-      if (changedCut || farSun.distanceToSquared(L)>=farShift*farShift) {
+      const farDrift=farSun.distanceToSquared(L);
+      const midDrift=midSun.distanceToSquared(L);
+      // Don't make two large depth passes compete on the same frame.
+      // Allow one short deferral, never on a cut or a large time jump.
+      const defer=!deferred&&!changedCut&&farDrift>=farShift**2&&midDrift>=midShift**2&&midDrift<4*midShift**2
+        &&farDrift<1.5*farShift**2;
+      deferred=defer;
+      if (changedCut || (farDrift>=farShift**2&&!defer)) {
         farSun.copy(L);
-        far.l.position.copy(L).multiplyScalar(2*R);
-        far.s.needsUpdate=true;
+        place(far,L,far.l.target.position);
         farEye.copy(cam);farAim.copy(fwd);farFov=fov;
       }
-      for (const [index,F] of follow.entries()) {
-        const texel = 2 * F.L.half / F.L.size;
-        f0.copy(cam).addScaledVector(fwd, F.ahead);
-        const anchor=anchors[index];
-        const snap=(axis:THREE.Vector3)=>{
-          const base=anchor.dot(axis);
-          return base+Math.round((f0.dot(axis)-base)/texel)*texel;
-        };
-        F.c.copy(ex).multiplyScalar(snap(ex)).addScaledVector(ey,snap(ey)).addScaledVector(ez,f0.dot(ez));
-        if(anchor.distanceToSquared(F.c)>(F.L.half*.4)**2)anchor.copy(F.c);
-        if (F.L===near || changedCut || midSun.distanceToSquared(L)>=midShift*midShift || F.c.distanceTo(F.last) > F.moved) {
-          if(F.L===mid)midSun.copy(L);
-          F.last.copy(F.c);
-          F.L.l.position.copy(F.c).addScaledVector(L, 2 * R); F.L.l.target.position.copy(F.c);
-          F.L.s.needsUpdate = true;
+      centre.copy(cam).addScaledVector(fwd,250);
+      if(changedCut||midDrift>=midShift**2||centre.distanceToSquared(mid.l.target.position)>72**2){
+        midSun.copy(L);
+        const texel=2*mid.half/mid.size;
+        for(const axis of [ex,ey]){
+          const d=centre.dot(axis)-anchor.dot(axis);
+          centre.addScaledVector(axis,Math.round(d/texel)*texel-d);
         }
+        if(anchor.distanceToSquared(centre)>(mid.half*.4)**2)anchor.copy(centre);
+        place(mid,L,centre);
       }
+
+      // One fresh depth pass per ordinary frame. Reuse the shared endpoint
+      // across cells; refresh both on a seek. Animated casters in the
+      // other endpoint are at most one frame old during normal playback.
+      const t=Math.atan2(L.y,L.x)/step,cell=Math.floor(t);
+      phase.value=(cell&1)?1-(t-cell):t-cell;
+      const radius=Math.hypot(L.x,L.y);
+      // Rotating a grid about the centre of the ring scrambles its phase
+      // at street level. Rebase on an existing local texel instead.
+      if(pivot.distanceToSquared(cam)>16**2){
+        const old=pair[turn].layer.l.target.position;
+        pivot.copy(old.distanceToSquared(cam)<8**2?old:cam);
+      }
+      const even=cell+(cell&1),odd=cell+1-(cell&1);
+      // If the nominated buffer would leave the other at a stale
+      // angle, refresh both. Never skip a moving caster twice.
+      for(let i=0;i<2;i++){
+        const slot=pair[i],key=(i?odd:even)&(cells-1);
+        if(i!==turn&&slot.key===key&&slot.layer.l.target.position.distanceToSquared(cam)<=4**2)continue;
+        slot.key=key;
+        const a=slot.key*step;
+        basis.set(radius*Math.cos(a),radius*Math.sin(a),L.z);
+        // Keep the same local grid while walking and looking around.
+        // No view-direction lead on the close map.
+        ex.crossVectors(up,basis).normalize();ey.crossVectors(basis,ex);
+        const unit=2*near.half/near.size;
+        centre.copy(cam);
+        for(const axis of [ex,ey,basis]){
+          const d=cam.dot(axis)-pivot.dot(axis);
+          centre.addScaledVector(axis,Math.round(d/unit)*unit-d);
+        }
+        place(slot.layer,basis,centre);
+      }
+      turn=1-turn;
+      ex.crossVectors(up,ez).normalize();ey.crossVectors(ez,ex);
       function bound(planes:THREE.Plane[],layer:Layer){
         for(const [i,axis] of [ex,ey,ez].entries()){
-          const half=i<2?layer.half+2:DEPTH,centre=layer.l.target.position.dot(axis);
+          const half=i<2?layer.half+(layer===near?12:2):DEPTH,centre=(layer===near?cam:layer.l.target.position).dot(axis);
           planes[2*i].set(axis,half-centre);
           planes[2*i+1].set(axis,-half-centre).negate();
         }
       }
       bound(column.planes,near);
       bound(midColumn.planes,mid);
-      for (const o of [far.l, far.l.target, mid.l, mid.l.target, near.l, near.l.target]) o.updateMatrixWorld();
 
     },
-    layers: { far, mid, near },
+    layers: { far, mid, near, partner }, phase,
   };
 }
 
 // Only the first few dozen metres of air need the moving leaf, branches
 // and arches. The near map already covers this ray even on a quick turn
-// (24 m lead + 54 m path < 86 m half width). Sample its live depth, not
+// (4 m refresh margin + 50 m path < 56 m half width). Sample its live depth, not
 // a second render. Fixed quadrature avoids a crawling stipple on the sky.
 export function sunShafts(layer:THREE.LightShadow,eye:any,ray:any,stop:any,sun:any,day:any){
   const matrix=uniform(layer.matrix);
@@ -238,7 +282,7 @@ export function sunShafts(layer:THREE.LightShadow,eye:any,ray:any,stop:any,sun:a
     If(gain.greaterThan(.013),()=>{
       const start=matrix.mul(vec4(eye,1)).xyz;
       const step=matrix.mul(vec4(ray,0)).xyz;
-      const run=stop.min(54);
+      const run=stop.min(50);
       const visible=float(0).toVar();
       const N=12;
       Loop(N,({i})=>{
