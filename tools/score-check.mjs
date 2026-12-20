@@ -3,7 +3,8 @@
 import { chromium } from 'playwright-core';
 import { build } from 'vite';
 import assert from 'node:assert/strict';
-const v=await build({configFile:false,assetsInclude:['**/*.bin'],logLevel:'error',build:{write:false,lib:{entry:'src/audio/valleys.ts',name:'AudioTest',formats:['iife']}}});
+const bundle=async(entry,name)=>build({configFile:false,assetsInclude:['**/*.bin'],logLevel:'error',build:{write:false,lib:{entry,name,formats:['iife']}}});
+const v=await bundle('src/audio/valleys.ts','AudioTest');
 const b=await chromium.launch({channel:'chrome',headless:true});
 try{
  const p=await b.newPage();await p.addScriptTag({content:v[0].output[0].code});
@@ -27,4 +28,35 @@ try{
  });
  console.table(result);for(const q of result){assert(q.peak<.95&&q.dB>-40&&q.lowRatio<.6&&q.stereo>.001);}
  assert(result[0].seconds>result[1].seconds*1.25);
+ // Measure after the recorded attacks. Shortening a decoded loop can
+ // leave attacks in tune even as the sustained note shifts a semitone.
+ const samples=await bundle('src/audio/ensemble.ts','Bank');
+ for(const rate of [44100,48000]){
+   await p.goto('about:blank');
+   await p.addScriptTag({content:samples[0].output[0].code});
+   const errors=await p.evaluate(async rate=>{
+     const keys=[52,56,59,61,65,68,70,72,74];
+     const c=new OfflineAudioContext(1,rate*keys.length*2,rate),band=Bank.ensemble(c,c.destination);
+     if(!await band.ready)throw Error('No instruments');
+     keys.forEach((key,i)=>band.play(key,i*2,1.9,.4,'reed',0));
+     const pcm=(await c.startRendering()).getChannelData(0);
+     return keys.map((key,i)=>{
+       // Search for the most similar waveform one period later.
+       const period=rate/(440*2**((key-69)/12));
+       let best=Infinity,cents=0;
+       for(let d=-20;d<=20;d++){
+         const lag=period*2**(-d/1200),n=Math.floor(lag),frac=lag-n;
+         let error=0;
+         for(let j=rate*(2*i+1);j<rate*(2*i+1)+4096;j++){
+           const k=j+n;
+           error+=(pcm[j]-pcm[k]-(pcm[k+1]-pcm[k])*frac)**2;
+         }
+         if(error<best){best=error;cents=d;}
+       }
+       return cents;
+     });
+   },rate);
+   console.log('Clarinet sustain, cents at',rate,errors);
+   assert(errors.every(d=>Math.abs(d)<=5));
+ }
 }finally{await b.close();}

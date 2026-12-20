@@ -47,23 +47,56 @@ it('gives each air a different opening phrase and resolves its finger cut',()=>{
   expect(phrases.size).toBe(4);
 });
 
-it('answers the flute with the sung phrase on one woodwind, leaving room for the cadence',()=>{
-  const flute:number[]=[],answer:number[]=[],levels:number[]=[];
-  let time=0;
+it('keeps the flute contour, breathes over the cello and answers in a lower register',()=>{
+  const flute:number[]=[],answer:number[]=[],levels:number[]=[],breaths:number[]=[];
+  let time=0,shortest=Infinity,droneEnd=0;
   for(let bar=0;bar<bars;bar++){
-    const next=unfold((pitch,start,len,gain,voice)=>{
-      if(bar>=8&&bar<16&&voice==='whistle')flute.push(pitch);
-      if(bar>=40&&bar<48&&voice==='reed'){
-        answer.push(pitch);
+    const river=(bar>=8&&bar<16)||(bar>=40&&bar<48);
+    let windEnd=0;
+    const next=unfold((pitch,start,len,gain,voice,_,taper)=>{
+      if(voice==='whistle'||voice==='reed')windEnd=start+len;
+      if(bar>=8&&bar<16&&voice==='whistle'){
+        flute.push(pitch);
         levels.push(gain);
+        shortest=Math.min(shortest,len);
+      }
+      if(taper)breaths.push(bar);
+      if(bar>=40&&bar<48&&voice==='reed')answer.push(pitch);
+      if(river&&bar%8<4)expect(voice).not.toBe('harp');
+      if(river&&voice==='cello'){
+        if(bar%8<4)expect(pitch).toBe(38);
+        droneEnd=start+len;
       }
     },time,bar,'water',5);
-    if(bar<48)expect(next-time).toBeCloseTo(.424*6);
+    if(river){
+      expect(windEnd).toBeLessThanOrEqual(next+1e-8);
+      if(bar%2===0)expect(droneEnd).toBeGreaterThan(next+1);
+      else expect(droneEnd).toBeCloseTo(next-.06);
+      if(bar%4===3)expect(next-time).toBeGreaterThan(.424*6);
+    }
     time=next;
   }
-  expect(flute.slice(0,4)).toEqual([76,74,72,69]);
-  expect(answer).toEqual([76,74,72,69,67,72,69,65,64,62,60,64,65,62]);
-  expect(Math.max(...levels)/Math.min(...levels)).toBeGreaterThan(1.7);
+  expect(flute).toEqual([76,74,72,69,65,67,69,72,70,77,76,74,72,69,64,67,64,62]);
+  expect(shortest).toBeLessThan(.24);
+  expect(breaths).toEqual([11,15,43,47]);
+  expect(answer.slice(0,3)).toEqual([57,62,65]);
+  expect(Math.max(...answer)).toBeLessThan(70);
+  expect(answer).toContain(59);
+  expect(answer.at(-1)).toBe(62);
+  expect(Math.max(...levels)/Math.min(...levels)).toBeGreaterThan(2);
+});
+
+it('fits both dance ornaments inside the pulse and returns the borrowed time',()=>{
+  let at=0;
+  const grace:number[]=[];
+  for(let bar=0;bar<32;bar++){
+    at=unfold((pitch,_,len,_g,v)=>{
+      if(bar>=24&&v==='whistle'&&len<.09)grace.push(pitch);
+    },at,bar,'water',5);
+    if(bar===15||bar===23)expect(at).toBeCloseTo((bar+1)*6*.424);
+  }
+  expect(grace).toEqual([76,77]);
+  expect(at).toBeCloseTo((24+8*.86)*6*.424);
 });
 
 it('keeps the violin in the middle of the ensemble and allows whole phrases without it',()=>{
@@ -80,9 +113,10 @@ it('keeps the violin in the middle of the ensemble and allows whole phrases with
           expect(gain).toBeLessThan(.035);
         }
       },0,bar,air,4);
+      if(bar>=16&&bar<24)expect(parts.has('harp')).toBe(false);
       if(parts.has('violin')){
         entries++;
-        expect(parts.has('harp')&&parts.has('cello')).toBe(true);
+        expect(parts.has('cello')&&(parts.has('harp')||parts.has('whistle')||parts.has('reed'))).toBe(true);
         expect(bar).toBeGreaterThanOrEqual(8);
       }
     }

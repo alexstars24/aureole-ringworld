@@ -2,6 +2,13 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Breathing room for the water air · Codex
+
+- **Setup.** No rebake over aa4da72. Same sample bank, credits, settings and music selection clock. The flute is a provisional theme for co-writing. The clarinet now has an original answer; retire the attempted transcription. See [Audio](AUDIO.md#score) for the listening map.
+- **Playback.** Four of nine clarinet samples decoded shorter than their loop endpoints in Chrome. Clipping just the endpoint changed pitch after the attack (C5 about 74 cents flat at 44.1 kHz). Preserve the period and blend into the loop entrance once at decode. Wind notes swell and taper into written breaths. The 18 flute pitches survive the rhythmic revision. The open fifth spans barlines, the harp sits out the low duet and the dance borrows two ornaments from inside the beat.
+- **Checks.** Build and 224 tests passed. The disk game decoded 44 samples and advanced during a short walk without page errors. Offline Chrome: 32 regional checks; nine clarinet roots within 3 cents at both 44.1 and 48 kHz. Full renders: Across the Water 146 s, peak 0.1407; Long Crossing 165 s, peak 0.149. The 16-bar concert-pitch reduction round-tripped through MuseScore with matching pitches, written onsets and durations. Local review MP3s add 10 dB only to the copies.
+- **Next listen.** Compare A bars 4–5 and B bars 6–8 in headphones on a real walk. Does the bass carry the breath, and does the natural sixth make the reply feel earned? Review the owner's edited flute line before developing further variations. Pitch tests cannot establish the quality of a performance.
+
 ## 2026-12-15 · A call and an answering bank · Codex
 
 - **Handoff.** No rebake over e880993. No change to samples, saves, settings, exploration timing or the earlier local solo sketch. Use the setup in the previous entry. Remote main and the public Pages game were checked for e880993.

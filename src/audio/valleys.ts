@@ -1,6 +1,6 @@
 // Schedule the same score one bar ahead in play or in the listening study.
 import { bearing, spatialBus, type Point } from './spatial.ts';
-import { ensemble, type Voice } from './ensemble.ts';
+import { ensemble } from './ensemble.ts';
 import { bars, programme, unfold, type Air } from './score.ts';
 import { bell as registry, dispatchNumber } from '../ring/dispatch.ts';
 import { vents, discharge } from '../ring/formations.ts';
@@ -62,8 +62,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  const players=ensemble(c,score);
  // The local signal bell is a world sound, independent of the music bus.
  const bell=c.createPeriodicWave(new Float32Array(6),Float32Array.from([0,1,.23,.048,.14,.1]));
- function note(m:number,start:number,dur:number,amp:number,type:Voice|'bell',pos=0){
-   if(type!=='bell')return players.play(m,start,dur,amp,type,pos);
+ function signalBell(m:number,start:number,dur:number,amp:number,pos=0){
    const o=c.createOscillator(),g=c.createGain(),pan=c.createStereoPanner();
    o.setPeriodicWave(bell);o.frequency.value=f(m);
    g.gain.setValueAtTime(.00001,start);g.gain.linearRampToValueAtTime(amp,start+.011);
@@ -111,7 +110,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  }
  let theme:Air='quay';
  function barAt(at:number,bar:number,area:number,theme:Air){
-   return unfold(note,at,bar,theme,area);
+   return unfold(players.play,at,bar,theme,area);
  }
  let footing:ReturnType<typeof acoustics>['surface']='grass';
  function hoof(side:number,row:number,speed:number){
@@ -139,7 +138,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    if(tag==='wing'){tick(680,.46,.66);tick(2260,.19,.34,.88,.1);}
    if(tag==='water')tick(1136,.65,.84,.55);
    if(tag==='turn')tick(2860,.108,.16);
-   if(tag==='mark'){note(81,c.currentTime,.72,.046,'bell');note(74,c.currentTime+.128,.62,.045,'bell');}
+   if(tag==='mark'){signalBell(81,c.currentTime,.72,.046);signalBell(74,c.currentTime+.128,.62,.045);}
    if(tag==='mill'){for(let j=0;j<7;j++)tick(224+j*57,.37,.44,2,j*.22);tick(130,.87,.89,.8,1.74);}
    if(tag==='cap'){
      ring(c.currentTime,227,1.38,.082,0);
@@ -155,8 +154,8 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
      tick(612,.12,.27,.43,.042,-.65);tick(807,.14,.35,.46,.092,.69);
    }
    if(tag==='land'){tick(185,.37,.24,.98);tick(835,.15,.15,.84,.04);}
-   if(tag==='bound'){note(62,c.currentTime+.04,1.9,.051,'bell');note(69,c.currentTime+.26,2.24,.044,'bell');}
-   if(tag==='dawn'){note(74,c.currentTime,1.9,.034,'bell',.38);note(72,c.currentTime+.51,1.5,.034,'bell',-.34);}
+   if(tag==='bound'){signalBell(62,c.currentTime+.04,1.9,.051);signalBell(69,c.currentTime+.26,2.24,.044);}
+   if(tag==='dawn'){signalBell(74,c.currentTime,1.9,.034,.38);signalBell(72,c.currentTime+.51,1.5,.034,-.34);}
    if(tag==='paper'){tick(2860,.094,.24,.66);tick(1680,.127,.27,.66,.081);}
  }
  function mix(paused:boolean,volume:number,music:number){
@@ -347,7 +346,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
      beat=barAt(Math.max(beat,now+.02),bar++,begin,theme);
      if(bar===bars){begin=-1;programmeClock.finish(beat-now);}
    }
-   if(day<.15&&!night){night=true;note(57,now+.04,3,.069,'bell');}
+   if(day<.15&&!night){night=true;signalBell(57,now+.04,3,.069);}
    if(day>.35&&night){night=false;cue('dawn');}
  }};
 }

@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Repair detuned clarinet loops and give the water theme a breathing flute line, open fifths, a dance interlude and a new lower reply.
+
 - 2026-12-15 · Codex · Revoice four airs for woodwinds and harp with supporting strings, keep a shared pulse through each piece and answer the water theme with the sung variation.
 
 - 2026-12-15 · Codex · Replace paired ripple trains with a shared directional spectrum, skip distant refraction copies and cull unused bed, core and waterfall draws.
