@@ -4,6 +4,7 @@
 import * as T from 'three/webgpu';
 import {Fn,attribute,cameraPosition,cameraProjectionMatrix,select,cross,dot,float,mix,normalize,positionGeometry as p,
   smoothstep,texture,transformNormalToView,varying,vec2,vec3,vec4} from 'three/tsl';
+import {foliageLayers} from './tree-model.ts';
 import {sidebearing,plateSpan,breadth} from './branching.ts';
 import { ringNoise } from './land-grain.ts';
 import { SUN_MID } from './shadows.ts';
@@ -80,11 +81,11 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   const turn=varying(smoothstep(-.55,.55,arc.y.abs().sub(arc.x.abs())),'boughTurn');
   const pitch=varying(elevated,'crownPitch');
   const uv=(sign:typeof signs.x)=>vec2(p.x.mul(sign),p.y).mul(.5).add(.5);
-  const front=texture(fol,uv(signs.x)).depth(id.add(4).toInt());
-  const flank=texture(fol,uv(signs.y)).depth(id.add(4+PLANTED).toInt());
+  const front=texture(fol,uv(signs.x)).depth(id.add(foliageLayers).toInt());
+  const flank=texture(fol,uv(signs.y)).depth(id.add(foliageLayers+PLANTED).toInt());
   const sideInk=mix(front,flank,turn);
   const plan=varying(vec2(dot(lateral,u),dot(lateral,v)).mul(.5).add(.5),'crownPlan');
-  const topInk=texture(fol,plan).depth(id.add(4+2*PLANTED).toInt());
+  const topInk=texture(fol,plan).depth(id.add(foliageLayers+2*PLANTED).toInt());
   const ink=mix(sideInk,topInk,pitch);
   (material as any).maskNode=ink.a.greaterThan(.322);
   // Both pigment and normals are premultiplied by coverage. A filtered
@@ -173,9 +174,9 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
         g.cut=n===a.length?a:far.subarray(0,n);g.at=-1;
       }
     },
-    trim(view:T.Frustum,mid:T.Frustum,eye:T.Vector3,fov:number){
-      submit(view,eye,fov,false);
-      submit(mid,eye,fov,true);
+    trim(view:T.Frustum|null,mid:T.Frustum|null,eye:T.Vector3,fov:number){
+      if(view)submit(view,eye,fov,false);
+      if(mid)submit(mid,eye,fov,true);
     }
   };
 }

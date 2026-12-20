@@ -47,7 +47,8 @@ export function visibleInstances(scene:T.Scene,source:T.InstancedBufferGeometry,
       bounds[j+3]=.4+h*(upright?1.32:1.63);
     }
   }
-  return {populate,trim(frustum:T.Frustum,column?:T.Frustum,camera?:T.Vector3,midColumn?:T.Frustum,zoom=1){
+  return {populate,trim(frustum:T.Frustum|null,column?:T.Frustum,camera?:T.Vector3,midColumn?:T.Frustum,zoom=1){
+    if(!frustum&&!(near&&column)&&!(middle&&midColumn))return;
     // Scan each population once. Shadows use the parent regardless
     // of where the viewer is looking. Only visible objects need a cut.
     for(let i=0;i<source.instanceCount;i++){
@@ -56,7 +57,7 @@ export function visibleInstances(scene:T.Scene,source:T.InstancedBufferGeometry,
       sphere.center.fromArray(bounds,j);sphere.radius=bounds[j+3];
       if(near&&column?.intersectsSphere(sphere))near.append(i);
       if(middle&&midColumn?.intersectsSphere(sphere))middle.append(i);
-      if(!frustum.intersectsSphere(sphere))continue;
+      if(!frustum?.intersectsSphere(sphere))continue;
       let level=0;
       if(closer&&camera){
         const d2=camera.distanceToSquared(sphere.center),r=input[j+3]*zoom;
@@ -67,7 +68,7 @@ export function visibleInstances(scene:T.Scene,source:T.InstancedBufferGeometry,
       }
       eyes[level].append(i);
     }
-    for(const eye of eyes)eye.submit();
+    if(frustum)for(const eye of eyes)eye.submit();
     if(column)near?.submit();
     if(midColumn)middle?.submit();
   }};

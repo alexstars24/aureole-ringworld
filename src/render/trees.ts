@@ -3,7 +3,7 @@ import { cinder, glade } from '../ring/habitats.ts';
 import { rainShadow } from '../ring/rain-shadow.ts';
 // The survey owns sites and growth form. These are the nearby branching skeletons.
 import * as THREE from 'three/webgpu';
-import {WALK,BANK,RIDGE,broadleaf,conifer,bush} from './tree-model.ts';
+import {WALK,BANK,RIDGE,broadleaf,conifer,bush,foliageLayers} from './tree-model.ts';
 import {alderSeed,oakSeed,spruceSeed,projections} from './branching.ts';
 import {RIND} from './surfaces.ts';
 import { attribute, uniformArray, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, length, positionGeometry, normalGeometry, cross, Fn, If, int, dFdx, dFdy, vec2, dot, texture, select, positionWorld, cameraPosition } from 'three/tsl';
@@ -21,10 +21,10 @@ import type { Village } from '../ring/villages.ts';
 import { forestSampler } from '../ring/forest.ts';
 
 
-// The four branch prints are true cut-outs. Leaf value and its two local
+// The branch prints are cut-outs; the near folded leaves use the fifth layer. Leaf value and its two local
 // slopes are pre-multiplied before filtering, just like the whole crowns.
 function foliageTextures(crowns:Uint8ClampedArray) {
-  const S=256,layers=4+projections*forms.length,data=new Uint8Array(S*S*4*layers);
+  const S=256,layers=foliageLayers+projections*forms.length,data=new Uint8Array(S*S*4*layers);
   const cv=new OffscreenCanvas(S,S),cx=cv.getContext('2d',{willReadFrequently:true})!;
   const r=mulberry(5031);
   const gray=(v:number)=>'rgb('+Math.round(v*255)+',0,0)';
@@ -119,8 +119,16 @@ function foliageTextures(crowns:Uint8ClampedArray) {
       data[k+2]=Math.round((127+dy*.43)*a);
     }
   }
-  if(crowns.length!==(layers-4)*S*S*4)throw Error('Rebuild the crown prints with the stand survey');
-  data.set(crowns,4*S*S*4);
+  // The outline and fold are geometry. Only the small-scale rib and
+  // herringbone venation belong to the surface.
+  for(let y=0;y<S;y++)for(let x=0;x<S;x++){
+    const k=4*((foliageLayers-1)*S*S+y*S+x),v=y-S*.5;
+    const vein=Math.cos(.27*x-.19*Math.abs(v));
+    data[k]=165+31*Math.exp(-.19*v*v)+9*vein;
+    data[k+1]=127+7*vein;data[k+2]=127+Math.sign(v)*(12+4*vein);data[k+3]=255;
+  }
+  if(crowns.length!==(layers-foliageLayers)*S*S*4)throw Error('Rebuild the crown prints with the stand survey');
+  data.set(crowns,foliageLayers*S*S*4);
   const t=new THREE.DataArrayTexture(data,S,S,layers);
   t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;
   t.needsUpdate=true;
@@ -331,8 +339,9 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         k.geo.instanceCount = k.n;k.eye.populate();
       }
     },
-    trim(frustum:THREE.Frustum,column:THREE.Frustum,mid:THREE.Frustum,eye:THREE.Vector3,fov:number){
+    trim(frustum:THREE.Frustum|null,column:THREE.Frustum,mid:THREE.Frustum|null,eye:THREE.Vector3,fov:number){
       crowns.trim(frustum,mid,eye,fov);
+      // Near casters follow the moving sun even when the eye is still.
       for(const k of kinds)k.eye.trim(frustum,column);
     },
     count: () => kinds.reduce((a, k) => a + k.n, 0),

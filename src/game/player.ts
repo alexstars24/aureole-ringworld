@@ -77,7 +77,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
     landed: 0,            // seconds since touching down (for the landing pose)
     climbPhase: 0, climbSlope: 0, groundS: 0, groundZ: 0,
     submerged: 0,         // metres below the ordinary surface-swim position
-    bank:0, pull:0, trim:0,
+    bank:0, pull:0, tuck:0, handHeight:0, handReach:0, trim:0,
     dash: 0,              // seconds left of the sprint's opening burst
     events: [] as TravelEvent[],
   };
@@ -131,7 +131,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
   let sprintWas = false,jumpBuffer=0,coyote=0,gripDelay=0,deploy=0,reachTime=0;
   let ledge:Ledge|null=null;
   function resetMotion(){
-    ledge=null;st.pull=0;
+    ledge=null;st.pull=st.tuck=0;
     jumpBuffer=coyote=gripDelay=deploy=reachTime=0;sprintWas=descentHeldOnArrival=false;
     Object.assign(st,{speed:0,vs:0,vz:0,vh:0,mode:'ground',submerged:0,bank:0,trim:0,stagger:0,dash:0,
       climbPhase:0,groundS:0,groundZ:0,climbSlope:0,landed:1});st.events.length=0;
@@ -234,10 +234,10 @@ export function createPlayer(w: World, s0: number, z0: number) {
 
     const surface=st.mode==='swim'&&st.submerged<.06&&!inp.down;
     if(mag>.35&&(st.mode==='ground'&&inp.jumpPressed||surface&&(inp.jumpPressed||inp.jump))){
-      ledge=findLedge(w,st,surface,ws,wz);
+      ledge=findLedge(w,st,surface,ws,wz,Math.max(0,st.vs*ws+st.vz*wz));
       if(ledge){
         setMode('mantle');st.pull=0;st.yaw=Math.atan2(wz,ws);
-        st.vs=st.vz=st.vh=st.speed=st.submerged=st.dash=0;
+        st.submerged=st.dash=0;
         st.groundS=st.groundZ=0;
       }
     }
@@ -246,10 +246,16 @@ export function createPlayer(w: World, s0: number, z0: number) {
       if(st.pull===0)jumpBuffer=0;
       coyote=deploy=0;
       st.pull=Math.min(1,st.pull+dt/ledge.duration);
-      const p=overLedge(ledge,st.pull);st.s=wrap(p.s);st.z=p.z;st.h=p.h;
+      const p=overLedge(ledge,st.pull);
+      const ds=p.s-st.s;
+      st.vs=(ds-Math.round(ds/w.circ)*w.circ)/dt;st.vz=(p.z-st.z)/dt;st.vh=(p.h-st.h)/dt;
+      st.s=wrap(p.s);st.z=p.z;st.h=p.h;st.speed=Math.hypot(st.vs,st.vz);
+      st.tuck=p.tuck;st.handHeight=p.handHeight;st.handReach=p.handReach;
       if(st.pull===1){
-        ledge=null;st.landed=0;st.pull=0;setMode('ground');
-        st.vs=ws*mag*P.walk;st.vz=wz*mag*P.walk;st.speed=mag*P.walk;
+        const along=Math.max(0,ws*Math.cos(st.yaw)+wz*Math.sin(st.yaw));
+        const exit=mag*along*Math.max(P.walk,Math.min(ledge.speed*.73,inp.walk?P.walk:P.run));
+        ledge=null;st.landed=0;st.pull=st.tuck=0;setMode('ground');
+        st.vh=0;st.vs=ws*exit;st.vz=wz*exit;st.speed=exit;
       }
       return;
     }

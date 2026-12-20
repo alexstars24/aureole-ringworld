@@ -86,7 +86,7 @@ try{
    },animal);
    console.log('Neighbour',sweep);neighbours.push(sweep);
    assert(sweep.depth>.398&&sweep.worst<.19&&sweep.separation<2.5);
-   assert(sweep.shortest<sweep.longest-.32);
+   assert(sweep.longest-sweep.shortest<.1,'a neighbour changed the framing in the open');
  }
  fs.writeFileSync(out+'/stats.json',JSON.stringify({stats,summary,turns,neighbours}));
  assert.deepEqual(issues,[]);

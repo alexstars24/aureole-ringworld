@@ -7,22 +7,27 @@ type Volume={s:number;z:number;bottom:number;top:number;r:number};
 export class Neighbours {
   private bodies:Volume[]=[];
   private count=0;
-  clear(){this.count=0;}
+  // Trees and rocks are registered first. They stop the lens; passing
+  // bodies still stop a footstep, never the camera.
+  private fixed=0;
+  sealScenery(){this.fixed=this.count;}
+  clear(){this.fixed=this.count=0;}
   add(s:number,z:number,bottom:number,height:number,r:number){
     const top=bottom+height;
     const v=this.bodies[this.count++];
     if(!v){this.bodies.push({s,z,bottom,top,r});return;}
     v.s=s;v.z=z;v.bottom=bottom;v.top=top;v.r=r;
   }
-  gap(s:number,z:number,h:number,r:number){
+  gap(s:number,z:number,h:number,r:number,limit=this.count){
     let gap=Infinity;
-    for(let i=0;i<this.count;i++){
+    for(let i=0;i<limit;i++){
       const v=this.bodies[i];
       if(v.bottom>h+2||v.top<h-2)continue;
       gap=Math.min(gap,Math.max(Math.hypot(offset(s-v.s),z-v.z)-v.r,h-v.top,v.bottom-h)-r);
     }
     return gap;
   }
+  cameraGap(s:number,z:number,h:number,r:number){return this.gap(s,z,h,r,this.fixed);}
   slide(s:number,z:number,r:number,h:number,fromS:number,fromZ:number):[number,number]{
     for(let i=0;i<this.count;i++){
       const v=this.bodies[i];

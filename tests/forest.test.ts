@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import sharp from 'sharp';
-import {WALK,BANK,RIDGE,broadleaf,conifer,bush} from '../src/render/tree-model.ts';
+import {WALK,BANK,RIDGE,broadleaf,conifer,bush,foliageLayers} from '../src/render/tree-model.ts';
 import {spruceSeed,oakSeed,alderSeed,projections} from '../src/render/branching.ts';
 import { CIRC, HW, NX, NZ, stripToWorld } from '../src/ring/const.ts';
 import { ALDER, BROAD, FIR, PLANTED, crownCount, forms, habit, range2, shadeRoot, treeForm } from '../src/ring/stands.ts';
@@ -78,7 +78,8 @@ it('keeps roots below grade and registers bark and leaf coordinates on every cut
         if(uvc.getZ(indices[i+1])!==layer||uvc.getZ(indices[i+2])!==layer)
           throw Error('Interpolating a texture layer across a limb');
         if(layer===0)stem++;
-        else if(layer>=1&&layer<=4)green++;
+        else if(layer>=1&&layer<=foliageLayers)green++;
+        else throw Error('Invalid branch texture');
       }
       expect(Math.min(stem,green)).toBeGreaterThan(0);
       g.computeBoundingBox();
@@ -109,5 +110,18 @@ it('preserves bark, normals, open sky and uncut silhouettes in the distant print
     expect(solid/n).toBeLessThan(.62);
     expect(slopes.size).toBeGreaterThan(10);
     if(i<2*forms.length)expect(values.size).toBeGreaterThan(2);
+  }
+});
+
+it('keeps folded leaves on the exposed walking shoots only',()=>{
+  for(const cut of [WALK,BANK,RIDGE])for(const g of [broadleaf(oakSeed[0],cut),bush(5,cut)]){
+    const {uvc,position}=g.attributes;
+    let leaves=0;
+    for(let i=0;i<uvc.count;i++)if(uvc.getZ(i)===foliageLayers){
+      const height=position.getY(i+2)-(position.getY(i+1)+position.getY(i+3))/2;
+      expect(height).toBeGreaterThan(.001);
+      i+=4;leaves++;
+    }
+    expect(leaves>0).toBe(cut===WALK);
   }
 });

@@ -126,11 +126,11 @@ function enter(){
  }else stepPlayer(.001);
  render(.016);lock();
 }
-// animal voices: woolbacks within 150 m low now and then, driftwings within 700 m call
-let voiceT = 0;
+// Keep a flock from turning a modest per-animal call rate into a chorus.
+let voiceT=0,flockRest=0,herdRest=0;
 function animalVoices(dt: number) {
   voiceT += dt; if (voiceT < 0.25 || !sound.running) return;
-  const step = voiceT; voiceT = 0;
+  const step = voiceT; voiceT = 0;flockRest-=step;herdRest-=step;
   const surface=water(cam.s,cam.z,cam.h);
   sound.listenerDepth(surface>RS.groundAt(cam.s,cam.z)+.05?surface-cam.h:0);
   const rs = Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
@@ -139,13 +139,23 @@ function animalVoices(dt: number) {
     const dz = z - cam.z, flat = Math.hypot(ds, dz) || 1;
     return { dist: Math.hypot(flat, h - cam.h), pan: (ds * -rz + dz * rs) / flat };
   };
-  for (const hd of RS.fauna.herds.values()) for (const b of hd.beasts) {
-    const v = at(b.s, b.z, RS.groundAt(b.s, b.z) + 1.2);
-    if (v.dist < 150 && Math.random() < step / 35) sound.play({ kind: 'woolback', ...v, pitch: b.size < 0.7 ? 1.5 : 0.85 + 0.3 * ((b.coat * 7) % 1) });
+  for (const hd of RS.fauna.herds.values()) {
+    if(herdRest>0)break;
+    for (const b of hd.beasts) {
+      const v = at(b.s, b.z, RS.groundAt(b.s, b.z) + 1.2);
+      if (v.dist < 86 && Math.random() < step / 62) {
+        sound.play({ kind: 'woolback', ...v, pitch: b.size < 0.7 ? 1.5 : 0.85 + 0.3 * ((b.coat * 7) % 1) });
+        herdRest=9+Math.random()*17;break;
+      }
+    }
   }
+  if(flockRest>0)return;
   for (let i = 0; i < RS.fauna.birds.length; i++) {
     const [s, z, h] = RS.fauna.birdAt(i, simTime), v = at(s, z, h);
-    if (v.dist < 700 && Math.random() < step / 28) sound.play({ kind: 'driftwing', ...v, pitch: 0.85 + 0.3 * RS.fauna.birds[i][6] });
+    if (v.dist < 245 && Math.random() < step / 49) {
+      sound.play({ kind: 'driftwing', ...v, pitch: 0.85 + 0.3 * RS.fauna.birds[i][6] });
+      flockRest=14+Math.random()*25;break;
+    }
   }
 }
 
@@ -163,6 +173,7 @@ function trackNeighbours(){
   for(const t of RS.trunks){
     if(Math.abs(offset(t.s-p.s))<21&&Math.abs(t.z-p.z)<21)nearby.add(t.s,t.z,t.h,t.top,t.r);
   }
+  nearby.sealScenery();
   for(const w of RS.residents.people){
     if(Math.abs(w.s-p.s)>21||Math.abs(w.z-p.z)>21)continue;
     if(w.sleep>.5){
@@ -310,9 +321,13 @@ function followBody(dt:number,oldH:number,oldMode:Mode){
     if(stair){st.groundS=stair.across?stair.grade:0;st.groundZ=stair.across?0:stair.grade;}
   }
   hero.update(dt,st,simTime,daylight(st.s,st.h+1.4,st.z),seated,stroke);
-  if(st.mode==='ground'&&oldMode==='ground'&&!seated&&previous!==hero.step()&&st.speed>.4){
-    const side=hero.step()%2?1:-1,yaw=Math.atan2(st.vz,st.vs);
-    if(water(st.s,st.z,st.h)>st.h+.024)
+  const landing=oldMode==='air'||oldMode==='glide'||oldMode==='mantle';
+  const stride=oldMode==='ground'&&previous!==hero.step()&&st.speed>.4;
+  if(st.mode==='ground'&&!seated&&(stride||landing)){
+    const side=hero.step()%2?-1:1,yaw=st.speed>.1?Math.atan2(st.vz,st.vs):st.yaw;
+    const wet=water(st.s,st.z,st.h)>st.h+.024;
+    if(!st.events.includes('hard-landing'))soundtrack?.step(side,wet);
+    if(wet)
       RS.traces.splash(st.s-.114*side*Math.sin(yaw),st.z+.114*side*Math.cos(yaw),simTime,.49,st.h);
     else if(Math.abs(st.h-RS.groundAt(st.s,st.z))<.09)RS.traces.tread(st.s,st.z,yaw,side,simTime);
   }
@@ -324,7 +339,7 @@ function followBody(dt:number,oldH:number,oldMode:Mode){
   }
   RS.residents.visitor=mounted??st;RS.fauna.visitor=mounted??st;
   const glass=!surveying()&&controls.down('mark');
-  const view=tracking.frame(dt,st,oldH,oldMode,orbit,glass?{...options,firstPerson:true}:options,hero.group.matrix.elements,seated);
+  const view=tracking.frame(dt,st,oldH,oldMode,orbit,glass?{...options,firstPerson:true}:options,hero.group.matrix.elements,seated,seated||(glass&&st.mode!=='mantle')?0:hero.weight());
   Object.assign(cam,view.eye);
   hero.group.visible=view.visible;
   follow=view.transform;
@@ -822,7 +837,7 @@ async function boot(){
  (window as any).__dbgRS=RS;(window as any).__dbgWorld={world,sampleField,sunDir,getPhi:()=>phi};
  resize();addEventListener('resize',resize);RS.masonry.bridge=book.bridgeDown??book.ink.includes('mill');
  tracking=createFollow({nearSpacing,rooms,terrain:(s,z)=>RS.groundAt(s,z),water,
-   eyeGap:(s,z,h,r)=>Math.min(RS.masonry.eyeGap(s,z,h,r),nearby.gap(s,z,h,r))});
+   eyeGap:(s,z,h,r)=>Math.min(RS.masonry.eyeGap(s,z,h,r),nearby.cameraGap(s,z,h,r))});
  for(const [i,m] of RS.mounts.animals.entries()){
    const saved=book.stock?.[i];
    const support=saved&&hoofGround(bridlePath,saved);

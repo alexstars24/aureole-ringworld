@@ -34,7 +34,7 @@ Six new text-only Sunburst studies of the shore, floodplain, mineral pans, awnin
 
 Three original Sunburst concept images informed the massing and landscape: terraced harbor and boat vaults, inhabited arches with two flanking water courts, and a monastery above a curtain of falls. They were visual references only. No generated picture, traced mesh or background plate is in the game. The geometry, plant cutouts, room fittings and water effects are built locally. `docs/concepts/inhabited-ring.jpg` combines six frames of the offline game, including one from `tools/filecheck.mjs` with the controls visible. The other five use staged views from `tools/vantages.mjs`.
 
-The third air, *Across the Water*, and the bell partials, hearth sounds, footfalls and layered ambience are original Web Audio synthesis. No recordings or external libraries of samples are used. `tools/listen.mjs` renders the same instruments and environmental paths offline.
+The four original arrangements (including *Across the Water* and *Long Crossing*), bell partials, hearth sounds, footfalls and layered ambience are original Web Audio synthesis. No recordings or external libraries of samples are used. `tools/listen.mjs` renders the same instruments and environmental paths offline.
 
 ## Block-print cast · 2026-12-13
 

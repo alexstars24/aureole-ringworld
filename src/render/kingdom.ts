@@ -1137,7 +1137,19 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    const before=floor(s,z+d+.25)+.17,after=floor(s,z+d-.25)+.17;
    const dir=after>=before?1:-1;
    body.stairs(false,s,z+d+.25*dir,z+d-.25*dir,7.91,Math.min(before,after),Math.max(before,after),0,h-.52);
-   block(0,d,7.91,.5,h-.52,h,j%8?[.458,.417,.331]:chalk);
+   // One continuous quarry cut across the flight. Restarting the same
+   // 50 cm of pavement on every tread stamped long stripes uphill.
+   const c=j%8?[.458,.417,.331]:[.52,.478,.39],a=3.955,front=d+.25,back=d-.25;
+   const v=j*.5;
+   B.quad([[-a,h,front],[a,h,front],[a,h,back],[-a,h,back]],
+     [[0,v],[2*a,v],[2*a,v+.5],[0,v+.5]],[0,1,0],c,stone);
+   for(const side of [-1,1]){
+     const edge=d+side*.25,w=a*side;
+     B.quad([[-w,h-.52,edge],[w,h-.52,edge],[w,h,edge],[-w,h,edge]],
+       [[0,h-.52],[2*a,h-.52],[2*a,h],[0,h]],[0,0,side],c,stone);
+     B.quad([[w,h-.52,edge],[w,h-.52,d-side*.25],[w,h,d-side*.25],[w,h,d+side*.25]],
+       [[v,0],[v+.5,0],[v+.5,.52],[v,.52]],[side,0,0],c,stone);
+   }
  }
  for(let j=0;j<53;j++){
    const d=-10-j*1.65,g=floor(s,z+d);

@@ -239,3 +239,22 @@ it('regrows the same submerged patches after a circuit without floating roots or
     expect(h+size).toBeLessThan(sampleField(world.water,s,z));
   }
 });
+
+it('accepts an early press on approach, not a slope or a low step',()=>{
+  for(const hz of [30,60,120]){
+    const p=atEdge(1.12,.31);
+    p.st.s=8.95;p.update(1/hz,jump);expect(p.st.mode).toBe('mantle');
+    for(let i=0;i<hz&&p.st.mode==='mantle';i++){
+      const {s,h}=p.st;
+      p.update(1/hz,{...jump,jumpPressed:false});
+      expect(Math.hypot(p.st.s-s,p.st.h-h)*hz).toBeLessThan(9);
+      if(p.st.s>10&&p.st.s<10.31)expect(p.st.h).toBeGreaterThanOrEqual(1.12);
+    }
+    expect(p.st.s).toBeGreaterThan(10.65);
+  }
+  const step=atEdge(.29,2);
+  const slope=createPlayer({circ:24000,halfWidth:1200,water:()=>-5,ground:s=>.64*s},0,0);
+  for(const p of [step,slope]){
+    p.update(1/60,jump);expect(p.st.mode).toBe('air');
+  }
+});

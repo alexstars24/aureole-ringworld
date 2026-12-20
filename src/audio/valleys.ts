@@ -1,5 +1,5 @@
-// Original score: four eight-bar airs, arranged by place and light. Resonators and
-// envelopes are generated locally. Schedule a bar ahead against the audio clock.
+// Schedule the same score one bar ahead in play or in the listening study.
+import { bars, programme, unfold, type Air } from './score.ts';
 import { bell as registry, dispatchNumber } from '../ring/dispatch.ts';
 import { vents, discharge } from '../ring/formations.ts';
 import { cascadeAt, springSteps } from '../ring/sky-islands.ts';
@@ -15,7 +15,7 @@ import type { Walker } from '../ring/townsfolk.ts';
 import type { Body } from '../game/player.ts';
 const tune=[ [69,2,72,1,74,3],[76,1,77,2,76,1,72,2],[74,2,69,2,67,2],[65,3,64,1,62,2],
  [62,1,65,1,69,1,72,2,74,1],[79,3,77,1,76,2],[72,1,74,2,69,1,67,2],[65,2,64,1,62,3] ];
-// A second air for upland travel. The reed waits through the harp's
+// A second air for upland travel. The whistle waits through the harp's
 // pickup; the two trade the rising fourth, then leave the last beat bare.
 const reply=[[0,1,65,1,69,2,72,2],[74,3,72,1,69,2],[67,2,70,1,74,2,72,1],[69,4,0,2],
  [0,1,72,1,74,1,77,2,76,1],[74,2,69,1,67,2,65,1],[64,2,67,1,69,2,64,1],[62,5,0,1]];
@@ -25,13 +25,12 @@ const stillWater=[
   [50,57,65,76,74,0], [46,53,62,72,69,65], [48,55,64,67,69,72], [43,50,62,70,0,0],
   [46,53,62,77,76,74], [41,48,60,72,69,0], [45,52,62,64,67,64], [50,57,65,62,0,0],
 ];
-// A long crossing: the reed enters after the turn, leaving two
+// A long crossing: the low whistle enters after the turn, leaving two
 // complete bars for the rigging and the sound of the valley below.
 const crossing=[
  [50,57,0,0],[48,55,69,74],[46,53,77,76],[43,50,74,0],
  [41,48,0,0],[43,50,69,72],[45,52,71,69],[50,57,62,0],
 ];
-type Air=boolean|'water'|'crossing';
 const roots=[53,50,43,46,53,43,45,50];
 const bass=[50,53,43,46,50,48,45,50],f=(m:number)=>440*2**((m-69)/12);
 type Listener=Pick<Body,'s'|'z'|'h'|'mode'|'speed'|'vh'|'submerged'|'groundS'|'groundZ'> & {trim?:number};
@@ -59,10 +58,10 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  }
  const ring=resonances(c,bed);
  const runnel=noiseLayer(1160,1.08),spindrift=noiseLayer(4870,.73);
- const leaves=noiseLayer(3320,1.06),branches=noiseLayer(764,1.77),fire=noiseLayer(546,1.3),surf=noiseLayer(636,.63),thunder=noiseLayer(216,1.22);
+ const leaves=noiseLayer(3320,1.06),branches=noiseLayer(764,1.77),fire=noiseLayer(546,1.3),thunder=noiseLayer(216,1.22);
  let lastRuling:number|undefined;
- let nextLap=0,aloft=0,lastCrossing=-Infinity;
- let nextDrop=0,nextSpark=0,nextRustle=0,nextBell=5;
+ let nextLap=0;
+ let nextDrop=0,nextSpark=0,nextBell=5;
  const rush=noiseLayer(1060,.82),river=noiseLayer(2580,.57),cloth=noiseLayer(684,2.02);
  function tick(hz:number,loud:number,duration:number,q=1,delay=0,direction=0){
    const t=c.currentTime+.01+delay,src=c.createBufferSource(),bp=c.createBiquadFilter(),env=c.createGain();
@@ -71,29 +70,43 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  }
  // Reuse periodic waves instead of rebuilding their octave tables on each note.
  function wave(partials:number[]){return c.createPeriodicWave(new Float32Array(partials.length),Float32Array.from(partials));}
- const voices={bow:wave([0,1,.43,.218,.154,.069,.049,.029,.012,.009]),reed:wave([0,1,.076,.158,.061,.031]),harp:wave([0,1,.326,.149,.068]),bell:wave([0,1,.23,.048,.14,.1])};
+ const voices={bow:wave([0,1,.43,.218,.154,.069,.049,.029,.012,.009]),whistle:wave([0,1,.182,.044,.019,.009]),reed:wave([0,1,.076,.158,.061,.031]),harp:wave([0,1,.326,.149,.068]),bell:wave([0,1,.23,.048,.14,.1])};
  function note(m:number,start:number,dur:number,amp:number,type:keyof typeof voices,pos=0){
    const o=c.createOscillator(),g=c.createGain(),pan=c.createStereoPanner();
    const string=type==='bow',pluck=type==='harp'||type==='bell';
    o.setPeriodicWave(voices[type]);o.frequency.value=f(m);
-   // The reed settles into pitch, the strings have four-millisecond bow
-   // offsets, and the harp has an initial, slightly sharp, string transient.
+   const pipe=type==='whistle',cut=dur<.09;
+   // Let a short cut close before the principal note. Delay vibrato
+   // until after the whistle player has settled into a sustained note.
    o.detune.setValueAtTime(pluck?6:string?-3:-8,start);
-   o.detune.linearRampToValueAtTime(pos*3.1,start+(pluck?.038:.115));
-   const a=pluck?.011:string?.186:.098;
+   o.detune.linearRampToValueAtTime(pos*3.1,start+Math.min(dur*.48,pluck?.038:.115));
+   const a=Math.min(dur*.24,pluck?.011:string?.186:pipe?.065:.098);
    g.gain.setValueAtTime(.00001,start);g.gain.linearRampToValueAtTime(amp,start+a);
    if(!pluck){g.gain.linearRampToValueAtTime(amp*.76,start+Math.max(a,dur*.84));
-     const vib=c.createOscillator(),depth=c.createGain();vib.frequency.value=4.78+pos;depth.gain.setValueAtTime(0,start);depth.gain.linearRampToValueAtTime(f(m)*.0022,start+Math.min(.39,dur*.6));vib.connect(depth).connect(o.frequency);vib.start(start);vib.stop(start+dur+.7);
+     if(!cut&&(!pipe||dur>.55)){
+       const vib=c.createOscillator(),depth=c.createGain();
+       vib.frequency.value=4.78+pos;
+       depth.gain.setValueAtTime(0,start+(pipe?.26:0));
+       depth.gain.linearRampToValueAtTime(f(m)*(pipe?.003:.0022),start+Math.min(pipe?.67:.39,dur*.75));
+       vib.connect(depth).connect(o.frequency);vib.start(start);vib.stop(start+dur+.7);
+     }
    }
-   g.gain.exponentialRampToValueAtTime(.00001,start+dur+(pluck?.27:.62));pan.pan.value=pos;
+   g.gain.exponentialRampToValueAtTime(.00001,start+dur+(cut?.018:pluck?.27:pipe?.14:.62));pan.pan.value=pos;
    if(string){
      const air=c.createBiquadFilter();air.type='lowpass';air.Q.value=.29;
      air.frequency.setValueAtTime(795+f(m),start);air.frequency.exponentialRampToValueAtTime(1760+f(m),start+a);
      air.frequency.exponentialRampToValueAtTime(620+f(m),start+dur+.29);o.connect(air).connect(g);
+   }else if(type==='harp'){
+     // A plucked string loses its upper partials well before the fundamental.
+     const soundboard=c.createBiquadFilter();soundboard.type='lowpass';soundboard.Q.value=.46;
+     soundboard.frequency.setValueAtTime(f(m)*5,start);
+     soundboard.frequency.exponentialRampToValueAtTime(f(m)*1.22,start+dur*.78);
+     o.connect(soundboard).connect(g);
    }else o.connect(g);
    g.connect(pan).connect(type==='bell'?bed:score);o.start(start);o.stop(start+dur+.72);
  }
- let beat=0,bar=0,begin=-1,night=false,lastStep=0,lastSound=-1,nextPhrase=0;
+ let beat=0,bar=0,begin=-1,night=false,lastStep=0,lastSound=-1,contact=0,wading=false;
+ const programmeClock=programme();
  let previousHit=-1,previousPaddle=-1,side=1,announced='',inMenu=false;
  const orient=(s:number,z:number,yaw:number,at:Listener)=>{
    const a=offset(s-at.s),b=z-at.z;
@@ -131,8 +144,21 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
      hit(780,.29,.43,.46,.74);hit(374,.23,.37,.72,.91);hit(244,.19,.21,1.2,2.89);
    }
  }
- let answering:Air=false,phrase=0;
- function play(area:number,answer:Air=false){begin=area;answering=answer;bar=0;beat=c.currentTime+.18;}
+ let theme:Air='quay';
+ function barAt(at:number,bar:number,area:number,theme:Air){
+   const section=Math.floor(bar/8),index=bar%8;
+   if(section%2===0)return unfold(note,at,bar,theme,area);
+   const contrast:Air=theme==='quay'?'upland':theme==='upland'?'water':theme==='crossing'?'upland':'quay';
+   // Reprise in a different register with a sustained answer to the theme.
+   const air=section===3?contrast:theme;
+   const next=airAtBar(at,index,area,air);
+   if(section===5){
+     const root=air==='quay'?bass[index]:air==='upland'?roots[index]:air==='water'?stillWater[index][0]:crossing[index][0];
+     note(root-12,at,(next-at)*1.03,.034,'bow',-.35);
+     note(root+19,at+(next-at)*.39,(next-at)*.62,.031,'reed',.45);
+   }
+   return next;
+ }
  let footing:ReturnType<typeof acoustics>['surface']='grass';
  function hoof(side:number,row:number,speed:number){
    const force=(.54+.46*Math.min(1,speed/8))*(.82+row*.25);
@@ -175,18 +201,18 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
      tick(612,.12,.27,.43,.042,-.65);tick(807,.14,.35,.46,.092,.69);
    }
    if(tag==='land'){tick(185,.37,.24,.98);tick(835,.15,.15,.84,.04);}
-   if(tag==='bound'){note(62,c.currentTime+.04,1.9,.051,'bell');note(69,c.currentTime+.26,2.24,.044,'bell');play(4);}
+   if(tag==='bound'){note(62,c.currentTime+.04,1.9,.051,'bell');note(69,c.currentTime+.26,2.24,.044,'bell');}
    if(tag==='dawn'){note(74,c.currentTime,1.9,.034,'bell',.38);note(72,c.currentTime+.51,1.5,.034,'bell',-.34);}
    if(tag==='paper'){tick(2860,.094,.24,.66);tick(1680,.127,.27,.66,.081);}
  }
- function barAt(at:number,index:number,area:number,answer:Air=false){
+ function airAtBar(at:number,index:number,area:number,answer:Air){
     if(answer==='crossing'){
       const [base,fifth,call,fall]=crossing[index],beat=.47;
       note(base,at,beat*6.35,.042,'bow',-.28);
       note(fifth,at+beat*.34,beat*5.8,.026,'bow',.24);
       note(base+24,at+beat*.5,beat*3.1,.038,'harp',-.47);
-      if(call)note(call,at+beat,beat*(fall?2.7:4.39),.046,'reed',.16);
-      if(fall)note(fall,at+beat*3.9,beat*2.63,.045,'reed',.12);
+      if(call)note(call,at+beat,beat*(fall?2.7:4.39),.046,'whistle',.16);
+      if(fall)note(fall,at+beat*3.9,beat*2.63,.045,'whistle',.12);
       if(index===3||index===6)note(fifth+12,at+beat*4.82,beat*2.19,.032,'harp',.52);
       return at+beat*6;
     }
@@ -200,13 +226,13 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
         if(i>2&&(index===3||index===7))break;
         note(pitch,at+beat*i,beat*2.36,.047-i*.005,'harp',-.56+i*.15);
       }
-      note(call,at+beat*.52,beat*(reply?2.48:4.7),.061,low?'bow':'reed',.22);
+      note(call,at+beat*.52,beat*(reply?2.48:4.7),.061,low?'bow':'whistle',.22);
       if(reply)note(reply,at+beat*3,beat*(tail?1.9:2.7),.055,'bow',.07);
       if(tail)note(tail,at+beat*5.5,beat*1.38,.049,'harp',-.43);
       if(index>3&&index<7)note(call-12,at+beat*.57,beat*3.18,.035,'bow',-.26);
       return at+beat*6;
     }
-    if(answer){
+    if(answer==='upland'){
       const beat=[.482,.37,.512,.431,.353,.46,.408,.5][area],base=roots[index],line=reply[index];
       const echo=(area===2||area===6||index>3);
       note(base,at+.011,beat*5.3,.056,'bow',-.24);
@@ -218,7 +244,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
       let pos=0;
       for(let k=0;k<line.length;k+=2){
         const m=line[k],len=line[k+1];
-        if(m)note(m,at+beat*pos,beat*len*.91,.069,echo?'bow':'reed',echo?-.18:.19);
+        if(m)note(m,at+beat*pos,beat*len*.91,.069,echo?'bow':'whistle',echo?-.18:.19);
         pos+=len;
       }
       if(index===3||index===5)for(const [i,n] of [62,65,69].entries())note(n,at+(3+i)*beat,beat*1.32,.036,'harp',.47);
@@ -252,9 +278,9 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    bed.gain.setTargetAtTime(paused?.25:1,c.currentTime,.089);
    score.gain.setTargetAtTime(music*1.64,c.currentTime,.13);
  }
- return {play,cue,barAt,mix,hoof,street,update(st:Listener,yaw:number,area:number,day:number,muted:boolean,volume:number,music:number,caption?:(s:string)=>void,clock=c.currentTime,working=day>.46){
+ return {cue,barAt,mix,hoof,street,step(side:number,wet=false){contact=side;wading=wet;},update(st:Listener,yaw:number,area:number,day:number,muted:boolean,volume:number,music:number,caption?:(s:string)=>void,clock=c.currentTime,working=day>.46){
    const now=c.currentTime,elapsed=Math.min(.25,now-lastSound);
-   if(elapsed<.064)return;lastSound=now;
+   if(elapsed<.064&&!contact)return;lastSound=now;
    mix(muted,volume,music);
    const flying=st.mode==='glide'||st.mode==='flight',swim=st.mode==='swim',v=valley(st.s);
    const distance=(s:number,z:number,h:number)=>Math.hypot(gap(st,{s,z}),st.h-h);
@@ -267,10 +293,10 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    const lowFall=distance(16356,0,Math.max(150,Math.min(st.h,200)));
    const falls=Math.min(lowFall,nearSky);
    const wheel=distance(4467,-19,20),spring=distance(14480,-76,260);
-   const pan=Math.cos(yaw)*Math.sign(v.centre-st.z)*.75;
    const fallsPan=nearSky<lowFall?orient(skyFall.s,skyFall.z,yaw,st):orient(16368,0,yaw,st);
    const env=acoustics(st,area,probe);
-   const {room:inRoom,vault,gallery,cave,surface,canopy}=env;
+   const {room:inRoom,vault,gallery,cave,canopy}=env;
+   const surface=contact&&wading?'water':env.surface;
    footing=surface;
    const town=seats[area],shop=distance(town.s+market.counter,town.z+market.z,town.h+1),workPan=orient(town.s+market.counter,town.z+market.z,yaw,st);
    const chamber=Math.min(1,Math.max(0,(env.headroom-2.5)/7.5));
@@ -281,7 +307,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    echo.delayTime.setTargetAtTime(inRoom?.029:cave?.027+.084*chamber:gallery?.077:vault?.149:.224,now,.12);
    echoGain.gain.setTargetAtTime(under?.004:cave?.146+.168*chamber:stoneHall?.28:falls<60?.16:inRoom?.074:.02,now,.22);
    reflected.gain.setTargetAtTime(under?.065:cave?.149+.242*chamber:stoneHall?.266:inRoom?.089:.144,now,.47);
-   const air=.29+.86*airAt(st.s,st.z,clock);
+   const air=airAt(st.s,st.z,clock),rustle=Math.max(0,(air-.43)/.57)**2;
    // A moving underground watercourse is still audible from the upper
    // path. Its position follows the lower meander when the head turns.
    let headwater=0,panSum=0;
@@ -306,12 +332,11 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
        ring(now+.089,437+Math.random()*220,.19,.006*brook,pan);
      }
    }
-   const shore=outside/(1+(d/15)**2), hearth=env.hearth;
+   const hearth=env.hearth;
    const firePan=hearth?orient(hearth.s,hearth.z,yaw,st):0;
    const heat=hearth?1/(1+(distance(hearth.s,hearth.z,hearth.h)/3.9)**2):0;
-   leaves(air*outside*canopy*.062,.68*sin(clock*.33),now);
-   branches(air*outside*canopy*.071,-.61*sin(clock*.37+.34),now);
-   surf((.051+.029*sin(clock*1.32))*shore,pan,now);
+   leaves(rustle*outside*canopy*.062,.68*sin(clock*.33),now);
+   branches(rustle*outside*canopy*.071,-.61*sin(clock*.37+.34),now);
    fire(heat*(.102+.036*sin(clock*5.7)),firePan,now);
    const bell=distance(1517,-619,43), bellPan=orient(1517,-619,yaw,st);
    if(bell<314&&now>nextBell&&working&&!under){
@@ -338,26 +363,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
      tick(670+Math.random()*1160,flicker*heat,.034+Math.random()*.101,1.55,0,firePan);
      if(flicker>.14)tick(3430,.083*heat,.049,.97,.046,firePan);
    }
-   // Lap, then the draw of stones on the ebb. The canopy and open uplands
-   // have quieter, widely spaced transients, never a bird glued to the ear.
-   if(now>nextRustle&&!inRoom&&!swim&&!flying&&!cave){
-     nextRustle=now+1.24+Math.random()*3.8;
-     const side=(Math.random()-.5)*1.75;
-     if(skim>.17){
-       const edge=.73*sin(.34-yaw);
-       for(let i=0;i<5;i++)tick(2500+860*Math.random(),.039*skim,.37,.62,.09*i,edge*(i*.48-1));
-     }else if(shore>.19){
-       tick(960,.118*shore,1.28,.76,0,pan);tick(2634,.059*shore,.89,1.02,.43,pan);
-       if(area===0||area===7)ring(now+.27,208+Math.random()*47,.76,.017*shore,side);
-     }else if(canopy>.12){
-       for(let i=0;i<6;i++)tick(1590+Math.random()*1960,.062*canopy,.32,1.4,i*.093,side*(1-.121*i));
-       if(canopy>.52)ring(now+.31,518,.32,.005,side);
-     }else if(day<.44&&area!==3&&env.height<4){
-       const hz=3435+Math.random()*630;
-       for(let i=0;i<4;i++)tick(hz,.047,.135,32,i*.154,side);
-     }
-   }
-   const message=env.domestic?'A fire crackles on the hearth':nearSky<110?(footDistance<54?'Water breaks across the reservoir':'Water rushes over the island edge'):lowFall<110?'Water thunders through the seven arches':spring<28?'Water pulses beneath the stone':wheel<26?'The wheel dips into the millrace':shop<21&&working?'A mallet strikes the workbench':vault&&st.mode==='ground'&&st.speed>.65?'Footsteps echo inside the bridge':d<13&&!swim?'Water close by':'';
+   const message=env.domestic?'A fire crackles on the hearth':nearSky<110?(footDistance<54?'Water breaks across the reservoir':'Water rushes over the island edge'):lowFall<110?'Water thunders through the seven arches':spring<28?'Water pulses beneath the stone':wheel<26?'The wheel dips into the millrace':shop<21&&working?'A mallet strikes the workbench':vault&&st.mode==='ground'&&st.speed>.65?'Footsteps echo inside the bridge':'';
    if(message!==announced){announced=message;if(message)caption?.(message);}
    if(working&&shop<66&&previousHit>=0&&strike!==previousHit){
      const pitch=[431,321,616,336,572,493,936,316][area],j=(strike+2)%3;
@@ -371,7 +377,8 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    }
    previousHit=strike;previousPaddle=paddle;
    const flightAir=flying?Math.min(1,Math.hypot(st.speed,st.vh)/23):0;
-   const violence=1/(1+(falls/62)**2),sink=under?.29:1;
+   const fallGain=(d:number)=>Math.min(1,Math.max(0,(240-d)/96))/(1+(d/62)**2);
+   const violence=fallGain(falls),sink=under?.29:1;
    let steam=0,plume=0;
    for(const v of vents){
      const range=distance(v.s,v.z,v.h);
@@ -383,7 +390,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    rush((flying?.04*flightAir+Math.max(0,-st.vh)*.005:0)+(.18*violence+.31*steam)*outside,source,now);
    // The hiss follows the falling sheet. The low impact belongs to
    // the plunge pool, heard much more faintly up at the lip.
-   const impactPower=1/(1+(Math.min(footDistance,lowFall)/64)**2);
+   const impactPower=fallGain(Math.min(footDistance,lowFall));
    const rumblePan=steam>impactPower?plume:footDistance<lowFall?impactPan:fallsPan;
    thunder((.17*impactPower+.21*steam)*outside*(.9+.1*sin((clock-Math.min(footDistance,lowFall)/340)*1.61)),rumblePan*.47,now);
    // Sample two swash points on the actual bank. A rising crest
@@ -400,21 +407,24 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
          const bed=probe(u,v,st.h);
          if(Math.abs(bed.ground-st.h)>4||Math.abs(bed.bank??99)>3)continue;
          const crest=waveAt(u,v,clock).h;
-         if(crest<.006||waveAt(u,v,clock-.19).h>=crest)continue;
+         if(crest<.014||waveAt(u,v,clock-.19).h>=crest)continue;
          const level=(.024+crest*2.4)/(1+.055*d*d),pan=orient(u,v,yaw,st);
          tick(524,level,.49,.58,0,pan);tick(1880,level*.66,.71,.63,.086,pan);
          tick(934,level*.41,.69,.59,.42,pan);
-         nextLap=now+.78;break;
+         nextLap=now+2.8+Math.random()*2.4;break;
        }
      }
    }
-   const rising=(.12+.092*Math.cos(clock*2.41))/(1+(spring/12)**2);
-   river((.061/(1+d/21)+.104*violence+rising)*outside,spring<38?orient(14480,-76,yaw,st):falls<90?fallsPan:pan,now);
+   const rising=Math.min(1,Math.max(0,(72-spring)/26))*(.12+.092*Math.cos(clock*2.41))/(1+(spring/12)**2);
+   river((.104*violence+rising)*outside,rising>0?orient(14480,-76,yaw,st):fallsPan,now);
    cloth(st.mode==='glide'?(.029+.045*air)*(.45+.55*flightAir)*(1-.59*(st.trim??0)):0,0,now);
    tone.frequency.setTargetAtTime(under?540:inRoom?6270+8430*env.aperture:cave?5790+chamber*5360:15900,now,.09);
    immersion.gain.setTargetAtTime(sink,now,.1);
-   if((st.mode==='ground'||swim||st.mode==='climb')&&st.speed>.65&&now>lastStep){
-     const step=swim?.48:Math.min(.67,(1.23+Math.min(5,st.speed)*.335)/(2*st.speed));lastStep=now+step;side*=-1;
+   const foot=contact;contact=0;
+   const stroke=(swim||st.mode==='climb')&&st.speed>.65&&now>lastStep;
+   if((st.mode==='ground'&&foot)||stroke){
+     if(foot)side=foot;
+     else{side*=-1;lastStep=now+(swim?.48:.42);}
      const gain=Math.min(1.12,.46+st.speed*.135), shoe=side*.13;
      // Heel, sole, toe. Contact sounds belong to the surface underfoot.
      const [body,attack,scuff,level]={wood:[336,.189,1024,.052],wool:[247,.113,689,.02],stone:[489,.233,2136,.101],
@@ -439,17 +449,15 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
        for(let i=0;i<3;i++)tick(1200+Math.random()*2000,level*gain*(i===0?.7:.38),.088,1.6,.044+i*.019,shoe);
      }
    }
-   aloft=st.mode==='glide'?aloft+elapsed:0;
-   if(begin<0&&aloft>4.5&&now-lastCrossing>132&&now>beat+4){
-     play(area,'crossing');lastCrossing=now;
-   }else if(begin<0&&now>nextPhrase){
-     const order=phrase++%3;
-     const waterside=day<.35||area===5||area===7||d<19&&area!==0;
-     play(area,order===(waterside?0:2)?'water':(order===(waterside?2:1))!==(area===2||area===3||area===6));
+   if(begin<0&&!muted&&music>0&&volume>0){
+     const water=day<.35||area===5||area===7||d<19&&area!==0;
+     const choice=programmeClock.listen(elapsed,st.speed>.42||Math.abs(st.vh)>.5,st.mode==='glide',
+       water,area===2||area===3||area===6);
+     if(choice){begin=area;theme=choice;bar=0;beat=now+.18;}
    }
-   while(begin>=0&&beat<now+.66){
-     beat=barAt(Math.max(beat,now+.02),bar++,begin,answering);
-     if(bar>=8){begin=-1;nextPhrase=beat+29+Math.random()*47;}
+   while(begin>=0&&!muted&&beat<now+.66){
+     beat=barAt(Math.max(beat,now+.02),bar++,begin,theme);
+     if(bar===bars){begin=-1;programmeClock.finish(beat-now);}
    }
    if(day<.15&&!night){night=true;note(57,now+.04,3,.069,'bell');}
    if(day>.35&&night){night=false;cue('dawn');}

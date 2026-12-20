@@ -5,6 +5,7 @@ import {mulberry} from '../ring/noise.ts';
 import {broadPlan,firPlan,between,sum,turn,type Point} from './branching.ts';
 
 export const WALK=0,BANK=1,RIDGE=2;
+export const foliageLayers=5; // four cut-outs and a solid blade with a rib
 type Geo = { pos: number[]; nrm: number[]; col: number[]; uvc: number[]; idx: number[]; fixed?: boolean };
 const newGeo = (): Geo => ({ pos: [], nrm: [], col: [], uvc: [], idx: [] });
 /** uvc: UV, foliage layer + 1 (0 = wood) and whether rooted below the moving crown. */
@@ -69,9 +70,41 @@ function rootFlare(g:Geo,seed:number,rad:number,scale:number) {
   g.fixed=false;
 }
 
-/** One foliage card: a quad of the given size, its normals taken from the crown (soft mass). */
+// Leaves on exposed shoots need their own outline when seen from below.
+// A lifted midrib, dipped edges and turned tip, in the twig frame. All
+// blades share one opaque vein layer; never turn a blade to face the eye.
+function flush(g:Geo,from:Point,tip:Point,a:number,size:number,colour:number[]){
+  for(let j=0;j<5;j++){
+    const start=between(from,tip,.26+j*.184),angle=a+(j%2?-1:1)*(1.31-j*.19);
+    const l=size*(.78+.2*Math.sin(j*2+a)),slope=.24+.31*Math.sin(a*4+j);
+    const at=(u:number,v:number,y:number)=>sum(sum(start,turn(angle,l*u,l*(y+slope*u))),turn(angle+Math.PI/2,l*v,0));
+    const point=(u:number,v:number,y:number)=>{
+      const tilt=turn(angle+Math.PI/2,v*1.8,1);
+      const n=norm(sum(tilt,turn(angle,-slope+u*.41,0)));
+      return pushV(g,at(u,v,y),n,colour.map(c=>c*(.74+.46*u+v*.3)),[u,.5+v*1.7,foliageLayers]);
+    };
+    const stem=point(0,0,0),left=point(.41,-.26,0),rib=point(.48,0,.104);
+    const right=point(.45,.24,-.018),end=point(1,.045,-.1);
+    g.idx.push(stem,rib,left,left,rib,end,stem,right,rib,rib,right,end);
+  }
+}
+
+// Keep broad fans further inside the crown; the low conifer fans fold
+// down either side of the shoot instead of disappearing at grazing angles.
 function card(g: Geo, c: number[], ax: number[], ay: number[], col: number[], layer: number, normalAt: (p: number[]) => number[], aoAt: (p: number[]) => number) {
   const base = g.pos.length / 3;
+  if(layer===1){
+    const drop=Math.hypot(...ay)*.22;
+    for(const u of [0,1])for(const v of [0,.5,1]){
+      const p=c.map((x,i)=>x+ax[i]*(u-.5)+ay[i]*(v-.5));
+      const side=2*v-1;
+      p[1]-=drop*side*side*(.77+u*.46);
+      const n=norm(normalAt(p).map((x,i)=>x+ay[i]*side*.09/drop));
+      pushV(g,p,n,col.map(x=>x*aoAt(p)),[u,v,layer+1]);
+    }
+    for(let k=base;k<base+2;k++)g.idx.push(k,k+3,k+1,k+1,k+3,k+4);
+    return;
+  }
   const bent=layer===2;
   for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
     const P = [c[0] + ax[0] * (u - 0.5) + ay[0] * (v - 0.5), c[1] + ax[1] * (u - 0.5) + ay[1] * (v - 0.5), c[2] + ax[2] * (u - 0.5) + ay[2] * (v - 0.5)];
@@ -150,8 +183,7 @@ export function broadleaf(seed:number,cut:number,alder=false){
         const endAngle=Math.atan2(end[2]-fork[2],end[0]-fork[0]);
         const twig=sum(heart,turn(endAngle+.87,.073,.039));
         limb(g,heart,twig,.005,.0014,4);
-        card(g,twig,turn(endAngle,.115,.043),turn(endAngle+1.57,.083,.108),
-          colour,0,()=>norm(turn(endAngle,1,.5)),()=>.83);
+        flush(g,heart,twig,endAngle+.87,.03,colour.map(x=>x*dye));
       }
       spray(heart,size*.81,dye*.74,true);
       spray(end,size,dye);
@@ -245,6 +277,11 @@ export function bush(seed:number,cut:number,twig=false){
     for(let j=0;j<6;j++){
       const b=a+j*2.4,q=sum(tip,turn(b,.181,.25*fine()-.121));
       const v=.23+fine()*.23;
+      if(!twig&&j%3===0){
+        limb(g,tip,q,.006,.0015,3);
+        flush(g,tip,q,b,v*.31,c);
+        continue;
+      }
       card(g,q,turn(b,v,.15*fine()),turn(b+1.57,v*(fine()-.5),v),c,twig?1:0,nrm,ao);
     }
   }

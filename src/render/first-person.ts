@@ -31,9 +31,9 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
     frame.visible=visible;
     if(!visible)return;
     frame.matrix.copy(camera.matrixWorld).scale(scale);frame.matrixWorldNeedsUpdate=true;
-    if(st.mode==='ground'&&previous==='air')landing=st.stagger>0?1:.42;
+    if(st.mode==='ground'&&(previous==='air'||previous==='mantle'))landing=st.stagger>0?1:.42;
     previous=st.mode;landing=reset?0:landing*Math.exp(-dt*10);
-    const run=clamp(st.speed/5,0,1.32),bob=motion?run:0;
+    const run=clamp(st.speed/5,0,1.32),bob=motion?Math.min(1,st.speed/1.4)*(.54+.49*run):0;
     const side=Math.min(.344,.211*camera.aspect),smooth=reset?1:1-Math.exp(-dt*21);
     for(const {k,arm,hand,grip,bridle,tip,target} of arms){
       const q=phase+(k<0?Math.PI:0),swing=Math.cos(q),lift=Math.sin(q);
@@ -47,7 +47,9 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
         z=.58-st.trim*.056;tilt=2.15-.18*st.trim;roll=-.13-.12*st.trim;
       }else if(st.mode==='mantle'){
         const lift=Math.sin(st.pull*Math.PI);
-        x=side*.85;y=-.28+.19*lift-.23*st.pull;z=.59-.16*st.pull;tilt=1.86+.38*lift;
+        const press=clamp((st.handReach+.27)*4,0,1)*clamp((.85-st.pull)*6,0,1);
+        x=side*(.91-.19*lift);y=-.255+.137*press+.18*clamp(st.handHeight,-1,.45)-.19*st.pull;
+        z=.48+.17*clamp(st.handReach,-.65,1);tilt=1.71+.31*press-.22*lift;
       }else if(st.mode==='climb'){
         y=-.07+.17*swing;z=.5+.04*lift;x=side*.91;tilt=2.22+.24*swing;
       }else if(st.mode==='swim'){
@@ -60,11 +62,13 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
         x=side*.99;y=-.262+.029*k-.036*drift+(motion?.006*Math.sin(now*2.36+k):0);
         tilt=1.93+.14*drift;roll=-.24;
       }else if(st.mode==='air'){
-        const fall=clamp(-st.vh/10,0,1);y=-.268+.082*fall+.035*k;tilt=2.12;x=side*1.04;
+        const fall=clamp(-st.vh/10,0,1),rise=clamp(st.vh/4.8,0,1);
+        y=-.268+.082*fall+.035*k+rise*(.033-.053*k);tilt=2.02+.16*fall-.19*k*rise;
+        x=side*(1+.12*fall);z+=.068*k*rise;
       }else{
-        y+=motion?.004*Math.sin(now*2.36)+(.034*swing+.013*Math.sin(2*q))*bob-.056*landing:0;
-        if(k<0)y+=.215*bob;
-        x-=.03*lift*bob;z+=.05*swing*bob;tilt+=.11*bob*swing;
+        y+=motion?.004*Math.sin(now*2.36)+(.051*swing-.017*Math.cos(2*q))*bob-.056*landing:0;
+        if(k<0)y+=.244*Math.min(1,bob*1.27);
+        x-=(.024*lift+.021*swing)*bob;z+=.076*swing*bob;tilt+=.162*bob*swing;
       }
       if(k>0&&reach>.001){
         x+=((wave?.22:.115)-x)*reach;

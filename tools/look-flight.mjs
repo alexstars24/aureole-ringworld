@@ -87,6 +87,11 @@ try{
    // Tilt alone is staged. Turn the camera with the right stick and move with
    // the left one. Read the actual optical centre, not the requested distance.
    await p.evaluate(pitch=>{__dbg.orbit.pitch=pitch;},pitch);await frames(15);
+   if(!baseline&&pitch>1)assert(await p.evaluate(()=>{
+     const d=__dbg,c=d.RS.camera;
+     const head=d.hero().head.getWorldPosition(c.position.clone()).project(c);
+     return d.hero().group.visible&&Math.abs(head.x)<1&&Math.abs(head.y)<1&&head.z<1;
+   }),'head out of frame when looking up');
    const stats=await p.evaluate(()=>new Promise(resolve=>{
      const d=__dbg,R=24000/(2*Math.PI),a=[],st=d.player().st;
      pad.axes[1]=-.41;pad.axes[2]=.94;

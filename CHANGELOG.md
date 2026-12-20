@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Archive the Presence stage. Steady the travelling camera and starting stairs, give bench vaults a hand plant, fold nearby leaves, and leave real quiet between original Celtic-inspired pieces.
+
 - 2026-12-15 · Codex · Record the vault timing boundary and distinguish existing pull-ups from an unassigned crouch proposal.
 
 - 2026-12-15 · Codex · Document camera failures and review criteria for movement, sound and physical depth. No gameplay changes.

@@ -33,10 +33,10 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
 
   let fromEye=false;
   function reset(distance:number){
-    boom=framing=distance;lag=clearTime=0;visible=false;vertices.clear();
+    boom=framing=distance;lag=clearTime=0;visible=distance>.56;fromEye=false;vertices.clear();
   }
   function frame(dt:number,st:Subject,oldH:number,oldMode:Mode,orbit:Orbit,
-    options:{motion:boolean;firstPerson:boolean},bodyMatrix:ArrayLike<number>,seated=false){
+    options:{motion:boolean;firstPerson:boolean},bodyMatrix:ArrayLike<number>,seated=false,weight=0){
     // Only filter changes in the support under our feet. Integrating a fall
     // here used to store 31 cm of hidden lift and apply it all on touchdown.
     const step=oldMode==='ground'&&st.mode==='ground'?st.h-oldH:0;
@@ -48,11 +48,12 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     const swimming=st.mode==='swim',surfaceSwim=swimming?1-ss(.03,.92,st.submerged):0;
     const floor=swimming?cameraLand:drySurface;
 
+    const tuck=st.mode==='mantle'?weight:0;
     if(options.firstPerson){
       // A stable eye at the body's horizontal centre. Looking straight up or
       // down, banking and running never displace it into a wall or the ground.
       // Keep the eye just above the waterline on the surface, then follow depth.
-      const eye=st.mode==='ride'?.94:seated?.87:swimming?P.swimDepth+(P.eye-P.swimDepth)*surfaceSwim:P.eye+lag;
+      const eye=st.mode==='ride'?.94:seated?.87:swimming?P.swimDepth+(P.eye-P.swimDepth)*surfaceSwim:P.eye+lag+(options.motion?weight:tuck);
       const h=Math.max(st.h+eye,floor(st.s,st.z)+.4);
       visible=false;clearTime=.12;fromEye=true;
       return {eye:{s:st.s,z:st.z,h,yaw:orbit.yaw,pitch:orbit.pitch},visible,transform:null};
@@ -61,7 +62,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     // laid out in the world's own space, in the character's frame (along the ring, toward the axis,
     // across), not in strip coordinates: high up, a metre of s is far shorter than a metre, and near
     // the axis the frame turns within the boom's length, so a boom in the strip drifted off the body.
-    const targetHeight=st.h+(seated?.85:swimming?1.2+.65*surfaceSwim:1.53)+lag;
+    const targetHeight=st.h+(seated?.85:swimming?1.2+.65*surfaceSwim:1.53)+lag+tuck;
     const tH=Math.max(targetHeight,floor(st.s,st.z)+.45);
     const th=st.s/R,ca=Math.cos(orbit.yaw),sa=Math.sin(orbit.yaw);
     const U=[-Math.sin(th),Math.cos(th),0];
@@ -75,8 +76,15 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
       for(let i=0;i<3;i++)pivot[i]=m[12+i]+U[i]*1.45;
     }
     const normalReach=orbit.dist*(st.mode==='ride'?1.29:st.mode==='glide'?(options.motion?1.48:1.23):1);
+    // Keep the head in the lower part of the picture. At the zenith the
+    // eye needs to be below the chin, not level with the shoulders.
+    const upright=!swimming&&!seated&&orbit.pitch>0;
     const above=ss(.06,1.02,orbit.pitch);
-    let reach=normalReach+(1.15-normalReach)*above;
+    const angle=upright?orbit.pitch-.435*Math.tanh(orbit.pitch/.53):0;
+    const roomBelow=Math.min(1.01,Math.max(.04,tH-floor(st.s,st.z)-.48));
+    const ratio=normalReach*Math.sin(angle)/roomBelow;
+    let reach=upright?normalReach/Math.pow(1+ratio**6,1/6)
+      :normalReach+(1.15-normalReach)*above;
     // Frame a stairwell from inside the bay. Otherwise the boom keeps
     // reaching back over the landing and retracting at its trailing edge.
     // Blend on approach, including from the return aisle on upper floors.
@@ -97,7 +105,10 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     // interface once and to look straight up or down under water.
     const lift=swimming?(surfaceSwim*.11+ss(1.4,3.8,st.submerged)*.235)
       *(1-ss(.1,.95,Math.abs(orbit.pitch)))*ss(1.7,4,framing):0;
-    const arm=direction(armPitch(orbit.pitch,framing,drop)-lift),aim=direction(orbit.pitch);
+    // A fast tilt must not put the head outside the frame while the
+    // dolly catches up. Constrain travel, never rotate the player's aim.
+    if(upright&&angle>.001)framing=Math.min(framing,roomBelow/Math.sin(angle));
+    const arm=direction(upright?angle:armPitch(orbit.pitch,framing,drop)-lift),aim=direction(orbit.pitch);
     const at=(d:number)=>{
       const x=pivot[0]-arm[0]*d,y=pivot[1]-arm[1]*d,z=pivot[2]-arm[2]*d;
       return {x,y,s:wrap(Math.atan2(x,-y)*R),h:R-Math.hypot(x,y),z};
@@ -143,8 +154,8 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     // reveal distances keep the head from blinking at the edge of a door.
     // A shoulder can briefly clear the arm on each stride. Require a
     // sustained opening before bringing the head back into the frame.
-    clearTime=boom>.83?clearTime+dt:0;
-    visible=visible?boom>.54:clearTime>=.095;
+    clearTime=boom>.56?clearTime+dt:0;
+    visible=visible?boom>.34:clearTime>=.065;
     const minH=floor(c.s,c.z)+.4;
     c.h=Math.max(c.h,minH);
     const pos=stripToWorld(c.s,c.h,c.z);

@@ -286,7 +286,12 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const t = texture(villTex, uv).depth(ii);
     const base = (lod ? t.level(float(0)) : t).mul(inside);
     const pathZ = texture(roadTex,vec2(s.div(CIRC),.5)).level(float(0)).r;
-    const road = float(1).sub(smoothstep(1.35,2.65,abs(z.sub(pathZ))));
+    // Integrate the four-metre strip across the projected pixel. At
+    // grazing angles a single sample would toggle a whole distant lane.
+    const delta=z.sub(pathZ);
+    const width=lod?float(.65):max(.65,abs(dFdx(delta)).add(abs(dFdy(delta))).mul(.5));
+    const road=smoothstep(width.negate(),width,delta.add(2))
+      .sub(smoothstep(width.negate(),width,delta.sub(2)));
     const fieldUV=vec2(s.sub(crofts.start),z.add(HW)).div(DX*MASK);
     const plots=texture(villTex,fieldUV).depth(int(NV));
     const weight=crops?(lod?plots.level(float(0)):plots).b:float(0);
@@ -873,7 +878,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         const rut=abs(track.sub(.78).add(n2.mul(.046)));
         const wear=float(1).sub(smoothstep(.075,.236,rut));
         const verge=float(1).sub(smoothstep(.09,.54,track));
-        const country=float(1).sub(max(VG.m.g,VG.m.a)).mul(float(1).sub(smoothstep(.085,.4,pixel)));
+        const country=float(1).sub(max(VG.m.g,VG.m.a)).mul(float(1).sub(smoothstep(.085,.4,footprint)));
         const surviving=smoothstep(-.24,.45,n2.add(n3f.mul(.46))).mul(verge).mul(country);
         const darken=wear.mul(n3f.mul(.094).add(.24)).mul(country);
         const dirt = mix(pathColour(s),vec3(.134,.124,.058),surviving.mul(.78))
@@ -1873,7 +1878,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     clipMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     // A stationary view (reading, surveying, pausing) need not traverse/sort/re-upload
     // the same terrain and water every animation frame. A turn or zoom invalidates the view.
-    if (camW.equals(previousEye) && clipMatrix.equals(previousClip)) return cuts.length;
+    if (camW.equals(previousEye) && clipMatrix.equals(previousClip)) return false;
     previousEye.copy(camW); previousClip.copy(clipMatrix);
     eyeFrustum.setFromProjectionMatrix(clipMatrix,camera.coordinateSystem,camera.reversedDepth);
     cuts=cover(camW,eyeFrustum,camera.fov);
@@ -1890,7 +1895,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         raceLevel(inlet),raceLevel(inlet+2),raceLevel(brink),raceFloor);
     }
     landSun.submit();landEye.submit();waterEye.submit();bedEye.submit();
-    return cuts.length;
+    return true;
   };
 
   const rs: RingScene = {
@@ -1906,7 +1911,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, renderer.domElement.height);
       sun.position.set(L[0] * 2 * R, L[1] * 2 * R, L[2] * 2 * R); sun.target.position.set(0, 0, 0);
       sun.intensity = .84 * uSunE.value;
-      rs.tiles = selectTiles();
+      const viewChanged = selectTiles();
+      rs.tiles = cuts.length;
       camera.getWorldDirection(vFwd);
       sunShadows.update(vL.set(L[0], L[1], L[2]), camW, vFwd, camera.fov);
       const beam=sunShadows.column;
@@ -1933,7 +1939,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         if(speed>1)traces.splash(b.s-2.36*Math.cos(b.yaw),b.z-2.36*Math.sin(b.yaw),time,.58);
       }
       vill.roomsNear(camW,dt);works(sCam,time);trees.update(sCam,camW.z,camW,camera.fov);rocks.update(sCam,camW.z);
-      trees.trim(eyeFrustum,beam,sunShadows.midColumn,camW,camera.fov);rocks.trim(eyeFrustum,beam,camW);
+      trees.trim(viewChanged?eyeFrustum:null,beam,refresh?sunShadows.midColumn:null,camW,camera.fov);rocks.trim(eyeFrustum,beam,camW);
       bellcaps.trim(eyeFrustum,beam,sunShadows.midColumn,camW,camera.fov);
       const el=-L[0]*Math.sin(th)+L[1]*Math.cos(th);
       const night=1-sunLit([camW.x,camW.y,camW.z],L)*THREE.MathUtils.smoothstep(el,-.04,.12);

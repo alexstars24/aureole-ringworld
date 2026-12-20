@@ -2,15 +2,22 @@
 
 Work in priority order. These are goals and acceptance checks. [Play](../README.md#play) describes what is available; the [development log](DEVLOG.md) records the tests.
 
+## Stage briefs
+
+[01 · Presence](plans/01-presence.md) — the body, the world and the experience. Keep each agreed brief as a dated snapshot in this repository. Update this page for live priorities, the development log for evidence and the changelog for releases.
+
 ## Now — the playable world
 
 Improve terrain, buildings and the logic of everyday life before adding narrative. Fix unstable movement and light, test the actual game in motion and keep startup and rendering costs visible. Replace structural flaws rather than layering effects on top.
 
 | Priority | Work | Ready for review when |
 |---|---|---|
+| Visual stability | Compare the starting stairs at rest, turning and running; isolate camera, shadows, texture sampling and mesh transitions. | A static surface holds still under moving light. Compare fixed-size frame times and repeat on a far shore. |
+| Frame times | Profile woodland, water, palace and pasture at fixed 1920 × 1248. Separate browser stalls, rendering and simulation. | Each view exceeds 40 fps, not just the median. Recheck during travel and after a long stay. |
 | Third-person framing | Sweep from level to overhead and back in the open, by a doorway and on stairs. Repeat with a moving resident or animal crossing behind the traveller. | [Body and camera](GAME_DESIGN.md#body-and-camera): head remains in frame, no zoom pulses, hiding, ground or wall cuts. Compare the same turn without the passer-by. |
 | First-person movement | Walk, accelerate, brake and land across grass, boards and shallows. Repeat with reduced motion. | Hands, weight, sound and tracks agree with foot contact. No skating, horizon shake or steps against a wall. |
 | Traversal | Try [vaults and pull-ups](GAME_DESIGN.md#traversal-review) during a real approach to a rail, terrace and jetty. | Both views show support and landing. A slightly early press is predictable; no accidental grabs or new binding. Assess crouching separately against usable low routes. |
+| Original score | Listen to all four [Celtic-inspired arrangements](AUDIO.md#score) across a journey. Compare the opening, return and cadence, and whether the synthesized instruments hold up over time. | A journey across region boundaries can carry a piece to a natural ending; no automatic restart or continuous loop. |
 | Quiet and repetition | Isolate the lakeside hiss and descending tap sequence on [listening routes](AUDIO.md#listening-for-a-cause). | Identify both sources before tuning them. Listen through quiet intervals and on return; a still bank has no automatic surf. |
 | Depth at walking distance | Start under a low bough, then inspect a window recess and a rocky bank [from the side](ART.md#material-continuity). | Overlap changes with viewpoint; no broad paper edges, pasted depth or abrupt changes on approach. Compare frame cost. |
 | Water and light | Walk from the spring into the lake. Improve submerged edges, wet rock, root tangles and the breakup of falling water. | Compare [the two stream studies](ART.md#spring-to-crown) with the moving ford in both directions. Keep obstructions, moving reflections, footfalls and the sound of each drop together. Check cost at fixed resolution. |

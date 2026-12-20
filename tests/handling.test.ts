@@ -1,5 +1,6 @@
 import { expect,it } from 'vitest';
 import { createPlayer, P, idleInput as idle } from '../src/game/player.ts';
+import { Neighbours } from '../src/game/neighbours.ts';
 import { createFollow } from '../src/game/follow.ts';
 import { Controls,defaults } from '../src/game/controls.ts';
 import { travelHints } from '../src/ui/hud.ts';
@@ -111,4 +112,28 @@ it('keeps the direction of a wall correction even when it crosses the seam',()=>
   expect(pl.st.vs).toBe(0);
   expect(pl.st.vz).toBeGreaterThan(.9);
   expect(pl.st.s).toBeCloseTo(.01);
+});
+
+it('keeps a walking neighbour solid without operating the camera',()=>{
+  const bodies=new Neighbours(),st=createPlayer(world,10,0).st;
+  const rig=createFollow({terrain:world.ground,water:world.water,rooms:()=>[],nearSpacing:1,
+    eyeGap:(...args)=>bodies.cameraGap(...args)});
+  rig.reset(4.8);
+  for(let i=-60;i<=60;i++){
+    bodies.clear();bodies.add(3,0,0,3,.4);bodies.sealScenery();bodies.add(9,i/30,0,1.9,.34);
+    expect(bodies.cameraGap(3,0,1,.16)).toBeLessThan(0);
+    if(!i)expect(bodies.slide(9.3,0,.35,0,10,0)[0]).toBeCloseTo(9.69);
+    const v=rig.frame(1/60,st,0,'ground',{dist:4.8,pitch:0,yaw:0},{motion:true,firstPerson:false},[]);
+    expect(v.visible).toBe(true);expect(rig.arm()).toBeCloseTo(4.8,5);
+  }
+});
+
+it('allows gentle weight only in the moving eye, never changing aim or the reduced-motion view',()=>{
+  const rig=createFollow({terrain:world.ground,water:world.water,rooms:()=>[],nearSpacing:1,eyeGap:()=>Infinity});
+  const st=createPlayer(world,10,0).st,orbit={dist:4.8,yaw:.53,pitch:.38};
+  for(const motion of [true,false]){
+    const v=rig.frame(1/60,st,0,'ground',orbit,{motion,firstPerson:true},[],false,-.013);
+    expect(v.eye.h).toBeCloseTo(P.eye-(motion?.013:0),6);
+    expect(v.eye.pitch).toBe(orbit.pitch);expect(v.eye.yaw).toBe(orbit.yaw);
+  }
 });

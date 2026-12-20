@@ -79,6 +79,36 @@ try{
      for(let i=0;i<60;i++)pl.update(1/60,{...input,moveY:0,jumpPressed:false});
      if(st.mode==='ground'&&st.z<q.z-q.b-.34)vaulted++;
    }
+   // Walk into a real seat from both sides. No teleport to the lip.
+   const bench=d.RS.masonry.benches[0];
+   for(const side of [-1,1])for(const walk of [true,false]){
+     const s=bench.s,z=bench.z+side*3;
+     pl.resetMotion();Object.assign(st,{s,z,h:d.solidGround(s,z,bench.h-.53),yaw:-side*Math.PI/2,mode:'ground'});
+     const input={moveX:0,moveY:1,camYaw:st.yaw,sprint:false,walk,jump:false,jumpPressed:false,down:false};
+     let pressed=false,peak=0,contact=Infinity;
+     const hero=d.hero(),palm=d.RS.camera.position.clone();
+     for(let i=0;i<180;i++){
+       const start=!pressed&&(st.z-bench.z)*side<(walk?.96:1.49);
+       const oldZ=st.z,oldH=st.h;
+       pl.update(1/60,{...input,jumpPressed:start,jump:start});
+       hero.update(1/60,st,i/60);
+       if(st.mode==='mantle'){
+         const hand=hero.limbs[0].hand;
+         hand.localToWorld(palm.set(0,-.057,0));hero.group.worldToLocal(palm);
+         const distance=Math.hypot(st.h+palm.y-bench.h-.66-.054,st.z-side*palm.z-bench.z+.27*bench.face);
+         contact=Math.min(contact,distance);
+       }
+       if(start&&st.mode!=='mantle')throw Error('missed bench '+JSON.stringify({side,walk,oldZ,oldH,bench}));
+       if(pressed||start){
+         pressed=true;peak=Math.max(peak,st.h);
+         if(Math.hypot(oldZ-st.z,oldH-st.h)>.17)throw Error('bench discontinuity');
+         if(st.mode==='ground')break;
+       }
+     }
+     if(contact>.09)throw Error('missed hand support '+JSON.stringify({side,walk,contact}));
+     if(!pressed||peak<bench.h+.65||st.mode!=='ground'||(st.z-bench.z)*side>-.57)
+       throw Error('bench landing '+JSON.stringify({side,walk,peak,bench,st}));
+   }
    // Start once per itinerary. Walk the entire return through the bends,
    // including the stair landings between storeys; never reset at a turn.
    const walks=[],route=(name,height,points)=>{

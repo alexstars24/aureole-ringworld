@@ -26,7 +26,7 @@ The person owns position, momentum and senses. First person is the default, with
 
 ### Body and camera
 
-Design targets for both views, not a description of completed fixes:
+In play, the same stride drives hands, weight transfer, step sounds and marks. Stair slopes reduce the extra vertical motion. Moving people and animals still block the body but no longer push the camera arm in. Keep checking these targets in both views:
 
 - **First person.** Let actual strides set the alternating transfer of weight, arm swing, sound and marks. Convey starts, braking, slopes and landings mostly through the body; keep distant sights steady. No walking cycle while blocked, airborne or coasting. Reduced motion should preserve contact cues without forcing head sway.
 - **Third person.** Frame the whole traveller at normal walking distance. As the player looks high, let the feet leave first and retain the head and shoulders at the lower edge, with room to see the sky. Preserve the requested view direction. A visible model outside the picture fails this test.
@@ -34,6 +34,8 @@ Design targets for both views, not a description of completed fixes:
 - **Solid boundaries.** Keep the lens out of walls, roofs and ground. Where a full body cannot fit, favour a continuous shoulder view. Restore the chosen distance smoothly once the way is clear, without oscillating at an edge or silently switching views.
 
 ### Traversal review
+
+Use movement and jump together on approach. The traveller checks the rise, the higher back of a bench, headroom and a place to land. A run permits a slightly earlier press. No separate vault command.
 
 Keep one deliberate jump input. Approaching a narrow rail should suggest a quick hand plant and leg clearance; a broad ledge calls for pulling the weight up and planting a foot. Water exits start below the lip. Match contact points to the obstacle in both views. Preserve momentum when a safe running vault allows it. Ordinary jumps, a low beam, a blocked landing and a drop with no foothold must not cause an involuntary grab. Check real approaches at different speeds, angles and press times before proposing any new button.
 

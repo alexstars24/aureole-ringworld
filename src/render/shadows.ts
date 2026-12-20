@@ -164,6 +164,10 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
   const follow = [{ L: mid, ahead: 250, moved: 72, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() },
                   { L: near, ahead: 24, moved: 8, last: new THREE.Vector3(1e9, 0, 0), c: new THREE.Vector3() }];
   const f0 = new THREE.Vector3();
+  // A world-origin grid travels several shadow pixels per frame when
+  // the sun turns about a 3.8 km radius. Rotate around a local texel
+  // instead. Rebase to an existing texel, preserving the sampling phase.
+  const anchors=follow.map(()=>new THREE.Vector3());
 
   return {
     column,midColumn,
@@ -185,11 +189,16 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
         far.s.needsUpdate=true;
         farEye.copy(cam);farAim.copy(fwd);farFov=fov;
       }
-      for (const F of follow) {
+      for (const [index,F] of follow.entries()) {
         const texel = 2 * F.L.half / F.L.size;
         f0.copy(cam).addScaledVector(fwd, F.ahead);
-        const a = Math.round(f0.dot(ex) / texel) * texel, b = Math.round(f0.dot(ey) / texel) * texel, d = f0.dot(ez);
-        F.c.copy(ex).multiplyScalar(a).addScaledVector(ey, b).addScaledVector(ez, d);
+        const anchor=anchors[index];
+        const snap=(axis:THREE.Vector3)=>{
+          const base=anchor.dot(axis);
+          return base+Math.round((f0.dot(axis)-base)/texel)*texel;
+        };
+        F.c.copy(ex).multiplyScalar(snap(ex)).addScaledVector(ey,snap(ey)).addScaledVector(ez,f0.dot(ez));
+        if(anchor.distanceToSquared(F.c)>(F.L.half*.4)**2)anchor.copy(F.c);
         if (F.L===near || changedCut || midSun.distanceToSquared(L)>=midShift*midShift || F.c.distanceTo(F.last) > F.moved) {
           if(F.L===mid)midSun.copy(L);
           F.last.copy(F.c);

@@ -4,7 +4,11 @@ A bend in a river should be audible before it becomes visible. Give the listener
 
 ## Score
 
-Three original eight-bar airs use bowed strings, harp and reed. The harbour gives the shared tune more space; at court the steps come in pairs. In the upland reply a reed answers the harp after its pickup. In *Across the Water* a descending call floats over a held fifth. Keep the rests and regional tempi. Leave stretches of travel to the environment.
+**When to play.** Take the relationship between wandering and silence in Minecraft as the reference, not its melodies or instrumentation. A journey can begin with footsteps alone. Choose the next piece after a variable rest. Let the listener walk out of the valley where it began without a crossfade or restart. After the last note, give the place back to the listener.
+
+**What to write.** Original Celtic-inspired music. A low whistle takes a breath, a fiddle answers the shape of the phrase rather than doubling every note, and a harp carries the pulse beneath them. Use the lift of two groups of three, open fifths, a raised sixth in the Dorian passages and an occasional short cut. Let a long note or a missing downbeat do as much work as an ornament. Keep the same musical family across the ring without imposing the same mood everywhere.
+
+The current score has four 56-bar arrangements. The quay starts with a bowed pickup; the upland phrase climbs from D. In *Across the Water*, a whistle falls a third over the harp. *Long Crossing* waits through the opening bar, then climbs out of the lower register. Each develops an eight-bar air, turns to a contrasting theme and brings the first air back over a lower answering line before slowing to a close. These are synthesized instruments. Judge phrasing and timbre separately.
 
 ## Sound in a place
 
@@ -34,6 +38,8 @@ Trace the reported steady hiss and recurring five taps followed by a pitch drop 
 A call, answer or greeting is a short voiced gesture, not a reading of the written line. A person's register stays recognisable while the vowels and stress change. Hide ambient speech text. Shift the sound across the listener as the view turns, reduce it through a wall and keep it at its real height. The shuttle and well sound only when their moving part actually starts. Boot strokes, parcels, the potter's turn, paper and weights carry less far than voices.
 
 ## Listening check
+
+Render *Across the Water* and *Long Crossing* with `node tools/listen.mjs captures/audio`. Then start a normal game, cross a boundary while music plays, wait through the full rest and compare the next choice. Listen again standing still. A cut, a recurring five-hit noise and a bird call are different events: identify the source before editing the mix.
 
 The body locates the ear; looking around changes direction without moving the listener out of a room. Offer captions independently from hints. Compare music muted, environment alone and the full mix, including menu entry and return. Check stereo placement and intelligibility on laptop speakers. Offline levels catch clipping and excess bass; they cannot judge whether a tune wears out its welcome.
 
