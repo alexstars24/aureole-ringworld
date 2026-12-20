@@ -3,7 +3,7 @@ import {R,CIRC,HW} from '../ring/const.ts';
 import {blown} from './wind.ts';
 import {cameraProjectionMatrix,cameraProjectionMatrixInverse,positionView,transformNormalToView,frontFacing,
   viewportTexture,viewportDepthTexture,getViewPosition,refract} from 'three/tsl';
-import {Break,Fn,If,Loop,rtt,mx_atan2,screenUV,min,abs,cos,dFdx,dFdy,dot,float,length,max,mix,normalize,output,positionWorld,pow,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl';
+import {Break,Fn,If,Loop,rtt,mx_atan2,screenUV,min,abs,cos,dFdx,dFdy,dot,float,length,mix,normalize,output,positionWorld,pow,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl';
 import {swells,chop,catspaw} from '../ring/water.ts';
 
 function phase(p:any,t:any,w:typeof swells[number]){
@@ -67,8 +67,15 @@ function surfaceSlope(field:Spectrum,p:any,t:any,wind:any,fetch:any,width:any){
 }
 
 export function waveField(field:Spectrum,p:any,t:any,wind:any,fetch:any){
-  const width=max(length(dFdx(p)),length(dFdy(p)));
-  return {slope:surfaceSlope(field,p,t,wind,fetch,width),blur:smoothstep(.04,.82,width)};
+  // Filter by projected area, not the long axis alone: a grazing
+  // pixel still resolves waves across the river. Carry the missing
+  // slope variance into the reflected cone instead of a flat mirror.
+  const x=dFdx(vec2(p)),y=dFdy(vec2(p));
+  const area=abs(x.x.mul(y.y).sub(x.y.mul(y.x)));
+  const width=area.add(dot(x,x).add(dot(y,y)).mul(.057)).sqrt();
+  const blur=smoothstep(.04,.82,width);
+  const spread=blur.mul(.074);
+  return {slope:surfaceSlope(field,p,t,wind,fetch,width),blur,spread};
 }
 
 // Subsample the same spectrum analytically. Wet ground has no spare
@@ -200,15 +207,19 @@ export function waterSky(ray:any,up:any,sun:any,energy:any,day:any){
   const p=positionWorld;
   const distance=dot(p.xy,ray.xy).mul(-2).div(dot(ray.xy,ray.xy).max(.001));
   const hit=p.add(ray.mul(distance));
-  const inside=smoothstep(HW+160,HW-160,abs(hit.z)).mul(smoothstep(250,670,distance));
+  const inside=smoothstep(HW+240,HW-240,abs(hit.z)).mul(smoothstep(-210,1320,distance));
   const along=smoothstep(-.03,.32,dot(vec3(hit.xy.negate().div(R),0),sun));
-  const arch=vec3(.128,.152,.164).mul(inside.mul(along));
-  return mix(twilight.add(arch),sky,lit).mul(energy.mul(.2));
+  // Looking along the strip, the low sky is occupied by the rising
+  // valley. Its dark side reflects too. At the rim the sky opens up.
+  const arch=mix(vec3(.011,.024,.038),vec3(.139,.176,.202),along);
+  const airPath=smoothstep(300,5400,distance);
+  const open=mix(twilight,sky,lit);
+  return mix(open,arch,inside.mul(airPath.mul(-.47).add(.69))).mul(energy.mul(.2));
 }
 
-export function waterView(n:any,incident:any){
+export function waterView(n:any,incident:any,spread:any=float(0)){
   const dir=normalize(vec3(incident)),mu=dot(n,dir);
-  const cosv=abs(mu).clamp(.02,1);
+  const cosv=mu.mul(mu).add(spread.mul(spread)).sqrt().clamp(.02,1);
   return {cosv,ray:dir.sub(n.mul(mu.mul(2))),fres:pow(cosv.oneMinus(),5).mul(.9796).add(.0204)};
 }
 

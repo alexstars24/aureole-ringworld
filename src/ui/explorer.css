@@ -90,8 +90,8 @@ kbd { padding-right: .63em; border-right: 1px solid var(--line); margin-right: .
 #page footer { margin-top: 3vh; padding-top: 1vh }
 #page nav { margin-bottom: 2vh; border-bottom: 1px solid var(--line); color: var(--paper) }
 #page nav .active { border-color: var(--brass); color: var(--brass) }
-#page:is([data-sheet=break],[data-sheet=settings],[data-sheet=confirm]) { width: min(100%,27em); margin-left: 0 }
-#panel:has(#page:is([data-sheet=break],[data-sheet=settings])) {
+#page:is([data-sheet=break],[data-sheet=settings],[data-sheet=sound],[data-sheet=confirm]) { width: min(100%,27em); margin-left: 0 }
+#panel:has(#page:is([data-sheet=break],[data-sheet=settings],[data-sheet=sound])) {
   background: linear-gradient(90deg,#08181bfa, #0b2127e8 min(45em,54%),#09171b24 98%);
 }
 #page[data-sheet=break] { max-width: 21em; font-size: clamp(20px,1.72vw,29px) }
@@ -106,8 +106,8 @@ kbd { padding-right: .63em; border-right: 1px solid var(--line); margin-right: .
 .adjust span::after { content: '›' }
 .adjust span::before, .adjust span::after { color: #d8bf8977; font-family: Georgia, serif }
 .adjust:is(.selected,:hover) span::before, .adjust:is(.selected,:hover) span::after { color: var(--brass) }
-#page[data-sheet=settings] footer { justify-content: space-between }
-#page[data-sheet=settings] footer button:last-child { color: var(--paper) }
+#page:is([data-sheet=settings],[data-sheet=sound]) footer { justify-content: space-between }
+#page:is([data-sheet=settings],[data-sheet=sound]) footer button:last-child { color: var(--paper) }
 .bindings { columns: 2; column-gap: 7vw }
 .bindings > * { width: 100%; break-inside: avoid; padding-block: .32em }
 .bindings > button span { overflow-wrap: anywhere; white-space: normal; text-align: right }

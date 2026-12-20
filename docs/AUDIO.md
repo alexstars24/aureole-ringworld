@@ -2,6 +2,12 @@
 
 A bend in a river should be audible before it becomes visible. Give the listener time to locate a wheel or a pair of harbour bells between phrases of music. Let the sound of a place change as the body enters a room, dives, or rises above the canopy.
 
+## Sound controls
+
+In **Settings → Sound**, adjust with left/right, the pad or the chevrons. Master volume scales everything. Music stays independent of the listener's room. Footsteps starts at 50% and includes the player's wading steps, climbs and hard landings. Swimming and entering water belong to Water, along with the river, spray and falls. Ambience covers trees, drifting snow and the hearth. Residents includes local voices, steps and work. Wildlife controls animal calls. Effects covers interaction, bells, equipment, hoofbeats and the boat. Reset sound leaves camera, controls and progress alone.
+
+A channel controls the direct path and its room sends together. A sound already in a room can decay. `tools/listen.mjs` isolates a real walking event with water muted, compares it at full, default and zero, then reverses the isolation with a splash. Compare the same steps by ear before deciding on another default.
+
 ## Score
 
 ### Agreed direction

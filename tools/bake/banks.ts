@@ -149,6 +149,16 @@ export function banks(height:Float32Array,rivers:ReturnType<typeof valley>[]){
             ss(154,60,run)*1.3-lagoon*2.4+hook*3.8-ss(62,19,run+27*f)*7.6;
           marsh=mix(marsh,delta,a);
         }
+        // Low banks break into silty shelves and short drainage cuts.
+        // Cut the actual relief before flooding, not a stain at sea level.
+        const fringe=ss(-1.9,-.35,marsh)*ss(2.4,.29,marsh)*ss(67,153,shore);
+        if(fringe>0){
+          const across=z+.34*s+12*grain;
+          const shoal=fbm(s*.69,across,648,2,696);
+          const vein=fbm(s+.36*z+14*shoal,z*.57,412,2,813);
+          const rill=ss(.155,.018,Math.abs(vein+.18*grain))*ss(-.33,.29,shoal);
+          marsh+=fringe*(.95*shoal+.33*grain-.69*rill);
+        }
         h=mix(h,marsh,tide*ss(0,112,shore+115*n));
       }
       // Carry the pasture up towards the snow bowls. Let the road

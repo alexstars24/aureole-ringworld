@@ -3,6 +3,11 @@ import { homes } from '../src/ring/homes.ts';
 // Eye level and long views of the same country. Coordinates in metres on the
 // unrolled strip; angles in degrees, light in radians after local noon.
 const routes=[
+ ['quay-night',19735,1,58,179,6,-2.85,true],
+ ['quay-day',19735,1,58,179,6,.18,true],
+ ['quay-hoist',19538,-151,59,-142,11,-.41,true],
+ ['reed-shelf',22980,-590,19,180,-18,.65,true],
+ ['reed-spit',22920,-599,5,180,-6,.65,true],
  ['shingle-hook',13517,470,439,-33,-33,-.69,true],
  ['shingle-lee',13640,287,259,10,-5,-.43,true],
  ['kettle-high',8350,-825,251,0,-26,-.54,true],

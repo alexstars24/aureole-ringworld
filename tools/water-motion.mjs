@@ -29,7 +29,7 @@ try{
     const frame=await presented();
     return sharp(frame).extract({left:235,top:320,width:330,height:135}).greyscale().raw().toBuffer();
   };
-  for(const name of ['mill-stream','lake-glint','lake-channel','sky-pool','sky-outlet','sky-riffle','sky-brook','sky-pool-night']){
+  for(const name of ['quay-night','reed-shelf','mill-stream','lake-glint','lake-channel','sky-pool','sky-outlet','sky-riffle','sky-brook','sky-pool-night']){
     const v=VANTAGES.find(v=>v.name===name);
     await p.evaluate('(()=>{'+v.code+'})()');
     const start=await sample(0),repeat=await sample(0),moving=await sample(.38);
@@ -37,6 +37,16 @@ try{
     console.log(name,{still,motion});
     assert(still<.1,name+' changed at fixed simulation time');
     assert(motion>still+.28,name+' has no legible motion');
+    if(name==='quay-night'){
+      // The central reach lies wholly between the two banks. A broad
+      // stripe survives averaging across it; individual ripples do not.
+      const width=32,height=80;
+      const lane=await sharp(await presented()).extract({left:386,top:167,width,height}).greyscale().raw().toBuffer();
+      const rows=Array.from({length:height},(_,i)=>lane.subarray(i*width,(i+1)*width).reduce((a,b)=>a+b,0)/width);
+      const contrast=Math.max(...rows)-Math.min(...rows);
+      console.log('upstream row range',contrast);
+      assert(contrast<20,'striped upstream reflection');
+    }
     if(name==='lake-glint'){
       for(const t of [0,.7,1.2,2.1]){
         const frame=await sample(t),white=frame.filter(v=>v>240).length/frame.length;

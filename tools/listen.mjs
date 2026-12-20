@@ -6,6 +6,7 @@ import { build } from 'vite';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { bars } from '../src/audio/score.ts';
+import { soundDefaults } from '../src/game/controls.ts';
 import { homes } from '../src/ring/homes.ts';
 const out=process.argv[2]||'captures/audio';mkdirSync(out,{recursive:true});
 const v=await build({configFile:false,assetsInclude:['**/*.bin'],logLevel:'error',build:{write:false,lib:{entry:'src/audio/valleys.ts',name:'AudioTest',formats:['iife']}}});
@@ -13,6 +14,26 @@ const b=await chromium.launch({channel:'chrome',headless:true});
 const rate=44100, sceneTime=10;
 try{
   const p=await b.newPage();await p.addScriptTag({content:v[0].output[0].code});
+  // Same recording, same seed. Include the tail: a muted heel or
+  // sole must not reach the listener through a separate room send.
+  const levels=await p.evaluate(async defaults=>{
+    const take=async(footsteps,water,step)=>{
+      let seed=118;
+      Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+      const c=new OfflineAudioContext(2,44100,44100);
+      const game=AudioTest.soundscape(c,()=>({canopy:0,ground:4.1,paved:false}));
+      game.levels({...defaults,footsteps,water});
+      if(step)game.step(1);else game.cue('water');
+      game.update({s:1500,z:-432,h:4.1,speed:3.5,vh:0,groundS:0,groundZ:0,submerged:0,mode:'ground'},0,0,.92,false,.8,0);
+      const samples=(await c.startRendering()).getChannelData(0);
+      return Math.sqrt(samples.reduce((sum,x)=>sum+x*x,0)/samples.length);
+    };
+    return [await take(1,0,true),await take(defaults.footsteps,0,true),await take(0,1,true),
+      await take(0,1,false),await take(1,0,false)];
+  },soundDefaults);
+  console.log('step full/default/mute, water on/off',levels);
+  assert(levels[0]>0&&levels[1]/levels[0]>.45&&levels[1]/levels[0]<.58&&levels[2]===0);
+  assert(levels[3]>0&&levels[4]===0);
   // Stream each completed take separately. One combined base64 message
   // for all full-length movements can exceed a browser transport limit.
   const raw=[];

@@ -6,6 +6,17 @@ import {crosswind} from '../src/ring/wind.ts';
 import {launches,rocking,row} from '../src/ring/boatways.ts';
 import {createPlayer,idleInput,P} from '../src/game/player.ts';
 
+it('joins river grades without false pools and keeps both engineered lips',()=>{
+  const h=(s:number)=>valley(s).level;
+  for(const s of [17200,17500,18800,20120]){
+    const a=h(s)-h(s-1),b=h(s+1)-h(s);
+    expect(a).toBeLessThan(-.01);
+    expect(Math.abs(a-b)).toBeLessThan(.002);
+  }
+  for(let s=14370;s<23120;s++)expect(h(s+1)).toBeLessThanOrEqual(h(s)+1e-10);
+  expect([12994,13014,13500,16350,16366,19200,19500,19700].map(h)).toEqual([152,255,255,200,146,54,54,54]);
+});
+
 it('carries an idle swimmer and a released boat along the same level mill reach',()=>{
   const boat=Object.assign(launches()[0],{s:4500,z:0});
   const swimmer=createPlayer({circ:CIRC,halfWidth:1200,water:()=>16,ground:()=>5,

@@ -1,17 +1,17 @@
-import { actions, layout, mapPad, padLabels, shortKey, type Controls, type Options } from '../game/controls.ts';
+import { actions, layout, mapPad, padLabels, shortKey, type Controls, type Options, type SoundLevels } from '../game/controls.ts';
 
 // A single adjustment path for mouse, cursor keys and the directional pad.
 // Activation cycles, but directional adjustments stop at the ends of a scale.
 export type Direction = -1 | 0 | 1;
 export type MenuButton = (name:string,activate:(direction:Direction)=>void,value?:string,style?:string)=>string;
-export function preferenceRows(o:Options,button:MenuButton,refresh:()=>void){
+export function preferenceRows(o:Options,button:MenuButton,refresh:()=>void,sound=false){
   function row(label:string,value:string,change:(direction:Direction)=>void){
     return button(label,direction=>{change(direction);refresh();},value,'adjust');
   }
   function toggle(key:'firstPerson'|'motion'|'guided'|'captions',label:string,on='On',off='Off'){
     return row(label,o[key]?on:off,()=>{o[key]=!o[key];});
   }
-  function scale(key:'volume'|'music'|'sensitivity',label:string,min=0,max=100,step=10){
+  function scale(key:keyof SoundLevels|'sensitivity',label:string,min=0,max=100,step=10){
     const value=Math.round(100*o[key]);
     return row(label,key==='sensitivity'?o[key].toFixed(1)+'×':value+'%',direction=>{
       const n=(value-min)/step;
@@ -19,10 +19,12 @@ export function preferenceRows(o:Options,button:MenuButton,refresh:()=>void){
       o[key]=(!direction&&next>max?min:Math.min(max,Math.max(min,next)))/100;
     });
   }
+  if(sound)return scale('volume','Master volume')+scale('music','Music')+
+    scale('footsteps','Footsteps')+scale('water','Water')+scale('ambience','Ambience')+
+    scale('wildlife','Wildlife')+scale('residents','Residents')+scale('effects','Effects');
   return toggle('firstPerson','Camera view','First person','Third person')+
     scale('sensitivity','Look speed',40,200,20)+toggle('motion','Camera motion')+
-    toggle('guided','Bearings & hints')+toggle('captions','Sound captions')+
-    scale('volume','Master volume')+scale('music','Music');
+    toggle('guided','Bearings & hints')+toggle('captions','Sound captions');
 }
 
 // Display the actual bindings including swapped keys. The controller sheet is

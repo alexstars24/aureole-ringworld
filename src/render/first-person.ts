@@ -59,9 +59,13 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
         x=side*(.57+.92*beat.sweep-.21*beat.reach);
         tilt=1.64+.28*beat.reach;roll=-.26+.47*beat.sweep;
       }else if(st.mode==='flight'){
+        // Relax the wrists when hovering. Brace into actual motion,
+        // including the coast after the player releases a key.
         const drift=motion?clamp(st.vh/20,-1,1):0;
-        x=side*.99;y=-.262+.029*k-.036*drift+(motion?.006*Math.sin(now*2.36+k):0);
-        tilt=1.93+.14*drift;roll=-.24;
+        const speed=motion?clamp(Math.hypot(st.vs,st.vz)/23,0,1):0;
+        x=side*(.98+.065*speed);z-=.042*speed;
+        y=-.315+.039*k-.046*drift+.037*speed+(motion?.004*Math.sin(now*2.36+k):0);
+        tilt=1.79+.14*drift+.19*speed;roll=-.19-.096*speed;
       }else if(st.mode==='air'){
         const fall=clamp(-st.vh/10,0,1),rise=clamp(st.vh/4.8,0,1);
         y=-.268+.082*fall+.035*k+rise*(.033-.053*k);tilt=2.02+.16*fall-.19*k*rise;

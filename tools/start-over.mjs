@@ -17,6 +17,13 @@ try{
   await p.goto(host.startsWith('https:')?host:pathToFileURL(host).href);
   await ready();
   assert(!await p.isVisible('#new-game'));
+  await p.click('#options');
+  await p.locator('#page button').filter({hasText:/^Sound›/}).click();
+  await p.keyboard.press('ArrowDown');await p.keyboard.press('ArrowDown');
+  await p.keyboard.press('ArrowLeft');
+  const mix=await p.evaluate(()=>JSON.parse(localStorage['ringworld.settings.3']));
+  assert.equal(mix.footsteps,.4);assert.equal(mix.music,.65);
+  await p.keyboard.press('Escape');await p.keyboard.press('Escape');
   await button('Explore');
   await p.waitForFunction(()=>__dbg.book.duration>.25);
   await p.keyboard.press('p');
@@ -31,6 +38,7 @@ try{
     d.save();
   });
   await p.reload();await ready();
+  assert.equal(await p.evaluate(()=>__dbg.controls.opts.footsteps),.4);
   assert(await p.isVisible('#new-game'));
   assert.equal(await p.innerText('#begin'),'Continue');
   if(process.argv[3])await p.screenshot({path:process.argv[3]});

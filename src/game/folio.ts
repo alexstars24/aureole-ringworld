@@ -1,5 +1,5 @@
 import type { RecordBook } from './shelf.ts';
-import { Controls,defaults,mapPad } from './controls.ts';
+import { Controls,defaults,mapPad,soundDefaults } from './controls.ts';
 import { preferenceRows, bindings, type Direction, type MenuButton } from '../ui/preferences.ts';
 import { seats,wrap,gap,type Point,type Pose } from '../ring/country.ts';
 import { CIRC } from '../ring/const.ts';
@@ -9,14 +9,14 @@ import { house,houseApproach } from '../ring/dispatch.ts';
 import { skyStations } from '../ring/sky-islands.ts';
 import { locality } from '../ring/atlas.ts';
 import { $,distance } from '../ui/hud.ts';
-type Sheet='map'|'settings'|'break'|'confirm'|'keys'|'pad';
+type Sheet='sound'|'map'|'settings'|'break'|'confirm'|'keys'|'pad';
 export function folio(book:RecordBook,controls:Controls,game:{
    chart:ReturnType<typeof fieldAtlas>;
    pose:()=>Pose; flying:()=>boolean; sun:()=>number;
-   restart:()=>void; save:()=>void; restore:()=>void; lock:()=>void; signal:(message:string)=>void;
+   restart:()=>void; save:()=>void; savePreferences:()=>void; restore:()=>void; lock:()=>void; signal:(message:string)=>void;
    fly:(point?:Point|View)=>void; leave:()=>void;
  }){
- const {save,restore,lock,signal}=game;
+ const {save,savePreferences,restore,lock,signal}=game;
  const stage=$('page'),o=controls.opts;
  let page:Sheet|null=null,wide=false,selection=0,cursorAction=0;
  const cursor={s:0,z:0,level:0};
@@ -34,6 +34,7 @@ export function folio(book:RecordBook,controls:Controls,game:{
  }
  function close(){
    if(controls.capture){controls.capture=null;open('keys',selection);return;}
+   if(page==='sound'){open('settings',soundIndex);return;}
    if(page==='keys'||page==='pad'){open('settings',bindingsIndex);return;}
    const confirming=page==='confirm';
    page=null;controls.releaseHeld();$('panel').hidden=true;document.body.classList.remove('open');
@@ -67,7 +68,7 @@ export function folio(book:RecordBook,controls:Controls,game:{
    close();signal('Pin set  ·  '+name);
  }
  function pinHere(){pin(locality(cursor).name,cursor);}
- let bindingsIndex=0;
+ let bindingsIndex=0,soundIndex=0;
  // The button order is the navigation order for mouse, keyboard and pad.
  const actions:Array<(direction:Direction)=>void>=[];
  const button:MenuButton=(name,fn,value='',cls='')=>{
@@ -101,11 +102,18 @@ export function folio(book:RecordBook,controls:Controls,game:{
        document.body.classList.remove('playing');
        close();game.restart();
      })}</footer>`;
+   }else if(page==='sound'){
+     const rows=preferenceRows(o,button,()=>{savePreferences();open('sound',selection);},true);
+     html+='<h2>Sound</h2>'+list(rows)+`<footer>${button('Back',close)}${button('Reset sound',()=>{
+       Object.assign(o,soundDefaults);savePreferences();open('sound');
+     })}</footer>`;
    }else if(page==='settings'){
-     const rows=preferenceRows(o,button,()=>{save();open('settings',selection);});
+     const rows=preferenceRows(o,button,()=>{savePreferences();open('settings',selection);});
+     soundIndex=actions.length;
+     const sound=button('Sound',()=>open('sound'),'›');
      bindingsIndex=actions.length;
-     html+=`<h2>Settings</h2>`+list(rows+button('Controls',()=>open(controls.pad?'pad':'keys'),'›'))+
-       `<footer>${exit()}${button('Restore defaults',()=>{Object.assign(o,defaults());save();open('settings');})}</footer>`;
+     html+=`<h2>Settings</h2>`+list(rows+sound+button('Controls',()=>open(controls.pad?'pad':'keys'),'›'))+
+       `<footer>${exit()}${button('Restore defaults',()=>{Object.assign(o,defaults());savePreferences();open('settings');})}</footer>`;
    }else if(page==='keys'||page==='pad'){
      const pad=page==='pad';
      html+=`<h2>Controls</h2><nav>${button('Keyboard',()=>open('keys'),'',pad?'':'active')}${button('Xbox',()=>open('pad'),'',pad?'active':'')}</nav>`;
@@ -190,7 +198,7 @@ export function folio(book:RecordBook,controls:Controls,game:{
    }
  }
  function key(code:string){
-   if(controls.capture){controls.keyboard(code,true);save();open('keys',selection);return;}
+   if(controls.capture){controls.keyboard(code,true);savePreferences();open('keys',selection);return;}
    if(code==='Escape'||code===o.bind.menu||(page==='map'&&code===o.bind.atlas)){if(page)close();return;}
    if(page==='break'&&code===o.bind.atlas){open('map');return;}
    if(page==='break'&&code===o.bind.survey){switchFlight();return;}

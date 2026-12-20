@@ -2,6 +2,16 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Quiet steps, tidal shelves and the quarry · Codex
+
+- **Setup.** Rebake required over a4b0581: `npm run bake`, then `npm run build`. Fresh checkout: `npm ci` first. Atlas illustration refreshed. No journey migration. New mix keys fall back independently; menu adjustments write preferences without serialising the whole journey.
+- **Two separate faults.** At `quay-night`, suppressing screen reflections left the wedge intact. Suppressing the terrain fallback removed it. A rising submerged bed had counted as a bank. Suppressing grade removed separate cross-river bars. Keep grade, but join flowing reaches smoothly, integrate unresolved slopes and reflect the dark side of the strip. The upstream row range in `tools/water-motion.mjs` went from 26.72 to 6.81 grey levels. At `reed-shelf` the distant plant tint had extended underwater to the cheaper bed draw. Blend the complete material before that split. Cut real shallow rills and use the same patch and water level for stalks and distant colour. The seed heads now have volume.
+- **Quay and traveller.** Shorter deck spans follow the arc over one support. Add fenders, paired stays, braces, cradles and work lamps. Narrow stone loads with the hull. These are static hoists. Hovering hands relax, then brace with actual travel.
+- **Audio.** Settings → Sound separates eight levels. For the same board contact, full/default/muted RMS was 0.000538 / 0.000269 / 0; the isolated water cue remained audible with footsteps off and silent with water off. Checked restart persistence, moving animal calls, immersion, the 18 listening scenes and both score renders. No listening verdict on the owner's headphones.
+- **Checks.** Rebuilt the offline game. 227 tests passed. Ten moving-water views repeated at frozen time; no dropped water in 14,178 projected samples, 56 beyond 6 km. The dive, towpath, 27 route checks, flight and distance passes passed. The return to the shelf had no greyscale differences above eight levels. Eight shadow views had no frozen or return changes; three large pixel steps remained with moving sunlight.
+- **Frame time.** Alternating old/new/new/old, fixed 1920 × 1248, 3.5 s warmup, 4 s moving each: new quay-night 41.9–43.3, reed-shelf 40.5–41.2, reed-bank 41.7, waterline 31.5–32.2 fps. Old waterline 34.9–36.0. The waterline regressed in this pair; do not call it a speedup. Adaptive 5 s runs: 60.0, 60.1, 59.8 and 55.4 fps respectively, ending at 1304 × 847. Not the same resolution.
+- **Next.** Profile the upstream bank queries and transmitted light separately at waterline. Compare the same moving routes in both orders at fixed size. Require lower tail latency while preserving the reflected jets, dark water and the quay-night stripe check. Inspect the distant treeline and tilted view along the reed beds; the offscreen reflection remains a terrain approximation.
+
 ## 2026-12-15 · Less work per journey, a plainer air · Codex
 
 - **Setup.** No rebake over 1b357ad. Run `npm run build`; on a fresh checkout run `npm ci` and `npm run bake` first. Same geography and save format. The instrument bank and notices are tracked.

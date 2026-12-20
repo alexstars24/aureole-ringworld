@@ -68,9 +68,9 @@ function stand(){
  if(!footing)return;
  Object.assign(player.st,footing,{yaw:orbit.yaw});footing=null;
 }
-function save(){
+function save(preferencesOnly=false){
  if(manual)return;
- if(playing()){
+ if(!preferencesOnly&&playing()){
    book.clock=phi;
    book.bridgeDown=RS.masonry.targetDown;
    book.wards=RS.residents.remember();
@@ -84,7 +84,7 @@ function save(){
    else delete book.passage;
    if(cameraMode==='body'&&!aboard&&!footing&&!mounted)checkpoint(book,player.st,orbit,water(player.st.s,player.st.z));
  }
- if(!store(book,options)&&!warned){warned=true;toast('Local saves unavailable in this window');}
+ if(!store(preferencesOnly?null:book,options)&&!warned){warned=true;toast('Local saves unavailable in this window');}
 }
 function restore(recover=false){
  stopTalk();
@@ -740,10 +740,10 @@ function frame(now:number){
  const c=controls,edges=c.pollPads(document.hidden?[]:navigator.getGamepads?.()??[]);
  fps+=(1/real-fps)*.05;
  const paused=menus.active||!playing(),volume=playing()?options.volume:0;
- const mixId=`${+paused}:${volume}:${options.music}`;
+ const mixId=playing()?+paused:2;
  if(soundtrack&&mixId!==mixMode){
-   mixMode=mixId;soundtrack.mix(paused,volume,options.music);
-   sound.volume((paused?.16:1)*volume);
+   mixMode=mixId;soundtrack.levels(options);soundtrack.mix(paused,volume,options.music);
+   sound.volume((paused?.16:1)*volume*options.wildlife);
  }
  if(paused){
    stopTalk();mouse.reset();menus.padFrame(edges,dt);c.tap.clear();
@@ -782,7 +782,7 @@ function frame(now:number){
  soundtrack?.update(ear,cam.yaw,regionAt(ear.s).index,daylight(ear.s,ear.h+1.4,ear.z),false,options.volume,options.music,caption,simTime,RS.residents.working);
  jsAcc+=performance.now()-before;
 }
-let mixMode='';
+let mixMode=-1;
 function input(){
  $('begin').onclick=enter;$('new-game').onclick=()=>menus.open('confirm');$('options').onclick=()=>menus.open('settings');
  cv.addEventListener('click',lock);
@@ -815,7 +815,7 @@ function input(){
  },{passive:false});
  addEventListener('blur',()=>{controls.clear();if(playing()&&!manual&&!menus.active){menus.open('break');save();}});
  document.addEventListener('visibilitychange',()=>{sound.visibility(document.hidden);if(document.hidden)save();});
- addEventListener('pagehide',save);
+ addEventListener('pagehide',()=>save());
 }
 async function boot(){
  new FontFace('Anthropic Serif Web Text',`url(${fontUrl})`).load().then(f=>document.fonts.add(f)).catch(()=>{});
@@ -876,7 +876,7 @@ async function boot(){
  menus=folio(book,controls,{
    chart:fieldAtlas(world,book,RS.villages,houses,RS.masonry,RS.canopyAt,RS.boats.dinghies.map(v=>v.route),RS.mounts.animals),
    pose:()=>({s:player.st.s,z:player.st.z,h:player.st.h,yaw:orbit.yaw}),
-   flying:surveying,sun:()=>phi,restart,save,restore:()=>restore(true),lock,signal,fly:startSurvey,leave:leaveSurvey,
+   flying:surveying,sun:()=>phi,restart,save:()=>save(),savePreferences:()=>{mixMode=-1;save(true);},restore:()=>restore(true),lock,signal,fly:startSurvey,leave:leaveSurvey,
  });
  $('sub').textContent='Lighting the valley…';
  placeCamera();RS.update(phi,0);

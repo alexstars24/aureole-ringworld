@@ -11,7 +11,7 @@ try {
   const p=await chrome.newPage(), url=pathToFileURL(path.resolve(process.argv[2] || 'Ringworld.html'));
   url.searchParams.set('manual',''); await p.goto(url.href); await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});
   let total=0,distant=0;
-  for(const name of ['waterline','sluice-eye','sluice-dusk','drowned-well','river-arches','long-lakes','arch-from-harbour-dawn','far-side-overhead-noon']) {
+  for(const name of ['quay-night','reed-shelf','waterline','sluice-eye','sluice-dusk','drowned-well','river-arches','long-lakes','arch-from-harbour-dawn','far-side-overhead-noon']) {
     const view=VANTAGES.find(v=>v.name===name);
     await p.evaluate(`(async()=>{${view.code}; await d.renderShot(1);})()`);
     const r=await p.evaluate(R=>{

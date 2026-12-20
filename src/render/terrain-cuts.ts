@@ -9,7 +9,7 @@ export const GRID=24;
 const ROOT=2*HW, LEVELS=6, BLOCK=30, COLS=CIRC/BLOCK, ROWS=2*HW/BLOCK;
 export const nearSpacing=ROOT/(1<<LEVELS)/GRID;
 export const MAX_TILES=3072;
-export const BED_DEPTH=.82;
+export const BED_DEPTH=.36;
 export type Patch={
   s:number;z:number;size:number;land:T.Sphere;water:T.Sphere|null;
   relief:number;coast:boolean;deep:boolean;sediment:boolean;children?:Patch[];d:number;morph:number;

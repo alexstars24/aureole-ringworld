@@ -29,8 +29,11 @@ export const mapPad={out:4,in:5,mark:2,survey:3} as const;
 export const padLabels=['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','↑','↓','←','→'];
 export const actions=Object.keys(layout) as Action[];
 export const shortKey=(code:string)=>code.replace(/^Key|^Digit/,'').replace(/(Shift|Alt|Control)(Left|Right)/,'$1').replace('Equal','+').replace('Minus','−');
-export type Options={firstPerson:boolean;sensitivity:number;motion:boolean;captions:boolean;volume:number;music:number;guided:boolean;bind:Record<Action,string>};
-export const defaults=():Options=>({firstPerson:true,sensitivity:1,motion:true,captions:false,volume:.8,music:.65,guided:true,
+export const soundDefaults={volume:.8,music:.65,footsteps:.5,water:1,ambience:1,wildlife:1,residents:1,effects:1};
+export type SoundLevels=typeof soundDefaults;
+export const soundKeys=Object.keys(soundDefaults) as (keyof SoundLevels)[];
+export type Options=SoundLevels & {firstPerson:boolean;sensitivity:number;motion:boolean;captions:boolean;guided:boolean;bind:Record<Action,string>};
+export const defaults=():Options=>({firstPerson:true,sensitivity:1,motion:true,captions:false,...soundDefaults,guided:true,
   bind:Object.fromEntries(actions.map(a=>[a,layout[a].key])) as Options['bind'],
 });
 // Circular sticks should deliver the same speed at the rim in every direction.

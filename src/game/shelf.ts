@@ -1,6 +1,6 @@
 import { gap, seats, wrap, type Pose, type Point } from '../ring/country.ts';
 import { P, type Body, type Player, type World } from './player.ts';
-import { actions,defaults,type Options } from './controls.ts';
+import { actions,defaults,soundKeys,type Options } from './controls.ts';
 import { CIRC,HW } from '../ring/const.ts';
 
 // Edition 3 also carries the parked journal. Loading a walking save does not
@@ -157,7 +157,7 @@ export function settings():Options {
   const fallback=defaults();
   try{
     const data=JSON.parse(localStorage.getItem(OPT)??'{}');
-    for(const k of ['music','volume','sensitivity'] as const)if(Number.isFinite(data[k])){
+    for(const k of [...soundKeys,'sensitivity'] as const)if(Number.isFinite(data[k])){
       fallback[k]=k==='sensitivity'?Math.max(.4,Math.min(2,data[k])):Math.max(0,Math.min(1,data[k]));
     }
     for(const k of ['motion','guided','captions','firstPerson'] as const)if(typeof data[k]==='boolean')fallback[k]=data[k];
@@ -175,7 +175,11 @@ export function settings():Options {
   }catch{/* Storage is optional. */}
   return fallback;
 }
-export function store(b:RecordBook,o:Options){
-  if(b===discarded)return true;
-  try{localStorage.setItem(BOOK,JSON.stringify(b));localStorage.setItem(OPT,JSON.stringify(o));return true;}catch{return false;}
+export function store(b:RecordBook|null,o:Options){
+  if(b&&b===discarded)return true;
+  try{
+    if(b)localStorage.setItem(BOOK,JSON.stringify(b));
+    localStorage.setItem(OPT,JSON.stringify(o));
+    return true;
+  }catch{return false;}
 }

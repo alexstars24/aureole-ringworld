@@ -74,8 +74,11 @@ it('keeps prompts brief even when the shore repeatedly changes movement mode',()
 
 it('shows the saved music level and clamps held directional changes at the limits',()=>{
   const o=defaults(),buttons=new Map<string,(dir:Direction)=>void>();
-  const rows=()=>preferenceRows(o,(label,fn,value)=>{buttons.set(label,fn);return label+value;},rows);
+  const rows=()=>preferenceRows(o,(label,fn,value)=>{buttons.set(label,fn);return label+value;},rows,true);
   expect(rows()).toContain('Music65%');
+  expect(rows()).toContain('Footsteps50%');
+  for(let i=0;i<6;i++)buttons.get('Footsteps')!(-1);
+  expect(o).toEqual({...defaults(),footsteps:0});
   buttons.get('Music')!(-1);expect(o.music).toBe(.6);
   for(let i=0;i<15;i++)buttons.get('Music')!(1);
   expect(o.music).toBe(1);

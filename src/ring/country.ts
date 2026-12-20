@@ -34,6 +34,16 @@ const beds = [
  [21130,22,-90,111,-334],[21530,12,112,74,-156],[22120,3,24,161,-290],
  [22690,1,26,175,-290],[23120,0,-108,195,-462],[23600,0,85,303,-418],[24000,0,85,286,-418]
 ];
+// The survey marks are not a staircase of pools. Join ordinary
+// reaches with a common, monotone tangent. Flat lakes, reversals and
+// the two engineered drops keep their original level ends.
+const grade=beds.map(([s,h],i)=>{
+  if(!i||i===beds.length-1)return 0;
+  const a=beds[i-1],b=beds[i+1];
+  const left=(h-a[1])/(s-a[0]),right=(b[1]-h)/(b[0]-s);
+  if(left*right<=0||Math.max(Math.abs(left),Math.abs(right))>.12)return 0;
+  return 2*left*right/(left+right);
+});
 export function valley(s:number) {
   s=wrap(s);
   let i=1; while(beds[i][0]<s) i++;
@@ -48,7 +58,9 @@ export function valley(s:number) {
   // Return to the river bend beyond the last cross street, on both sides.
   const twn=seats[Math.floor(s/3000)];
   const road=twn.z+ss(16,43,Math.abs(s-twn.s))*(read(4)+bend-twn.z);
-  return {level:read(1),centre,width,road};
+  const u=(s-a[0])/(b[0]-a[0]);
+  const level=read(1)+u*(1-u)*((b[0]-s)*grade[i-1]-(s-a[0])*grade[i]);
+  return {level,centre,width,road};
 }
 export const reservoir = {s:13500,z:-332};
 export const upperBend = {s:13500,z:-414};

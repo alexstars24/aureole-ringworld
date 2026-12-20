@@ -437,7 +437,12 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    for(let i=-2;i<=2;i++){
      const u=i*.29,zz=d+u*L;
      if(!cargo)block(x,zz,1.82*W*(1-u*u),.31*size,y+.31*size,y+.42*size,oak,WOOD);
-     else for(const k of [-1,1])block(x+k*W*.38,zz,W*.68,L*.26,y+.06,y+size*(.84+(i%2)*.21),i%2?base:chalk,stone,true);
+     else{
+       // The bow narrows below the gunwale. Size both blocks to the
+       // usable beam at the outer edge of this load, not at midships.
+       const half=W*(1-.96*(Math.abs(u)+.13)**5)*.81;
+       for(const k of [-1,1])block(x+k*half*.48,zz,half*.88,L*.26,y+.12*size,y+size*(.84+(i%2)*.21),i%2?base:chalk,stone,true);
+     }
    }
    for(const k of [-1,1])block(x,d+k*L,.19*size,.19*size,y,y+size*1.4,dye,WOOD);
    if(cargo)return;
@@ -1357,20 +1362,57 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  }
  // A quarry quay with masonry cranes and loaded flat-bottomed barges.
  at(19500,-194);
- block(0,0,62,34,44,55.13,base,stone,true,true);
+ // A single 62 m chord rose above the rails in the middle. Follow
+ // the bent walking surface while keeping one continuous support.
+ for(let i=-5;i<5;i++)block((i+.5)*6.2,0,6.2,34,44,55.13,base,stone);
+ body.add(s,z,62,34,44,55.13,false,true);
+ // Replaceable fenders take a barge's impact above and below water.
+ for(const x of [-29,-23,-15,-9,-3,3,9,15,23,29]){
+   block(x,17.21,.49,.51,51.5,55.55,oak,WOOD,true);
+   for(const y of [54.42,55.23])block(x,17.21,.55,.56,y,y+.13,slate,METAL);
+   block(x,16.18,1.25,2.38,55.13,55.21,trim,stone);
+ }
  for(const k of [-1,1]){
    const u=k*19;
    for(let j=0;j<5;j++)block(k*(7+j*4.24),2.48,.19,27,55.13,55.19,oak,WOOD);
    shaft(u,12,1.65,55,57.13,trim,true);
    block(u,12,1.02,1.1,57,70.32,oak,WOOD,true);
-   block(u,16,1.13,20,65.1,65.82,oak,WOOD);
-   block(u,7,2.2,2.2,62.3,65.14,base,stone);
+   // Paired jib cheeks carry the sheave. The long stay bears on the
+   // mast head, the short one on the counterweight. Work in elevation.
+   const iron=[.068,.067,.057],rope=[.238,.172,.088];
+   B.at(s+u,z,Math.PI);
    for(const side of [-1,1]){
-     const x=u+side*.37;
-     B.quad([[x,70,12],[x,65.64,25],[x,65.4,25],[x,69.73,12]],[[0,0],[14,0],[14,.25],[0,.25]],[side,0,0],oak,WOOD);
-     block(x,25,.062,.058,58.23,65.81,oak,WOOD);
+     const x=side*.39;
+     B.rake(6,65.86,26,65.86,x-.18,x+.18,.73,oak);
+     B.rake(12,70.03,25,65.76,x-.105,x+.105,.24,oak);
+     B.rake(7,65.72,12,70.03,x-.098,x+.098,.26,oak);
+     B.rake(12,60.48,18.8,65.31,x-.16,x+.16,.39,oak);
    }
+   B.at(s,z,Math.PI/2);
+   for(const h of [57.21,58.01,60.36,65.1,69.93])
+     block(u,12,1.24,1.25,h,h+.22,iron,METAL);
+   for(const d of [7.2,11,13,18.9,24.25,25.78])
+     block(u,d,1.22,.22,65.05,65.93,iron,METAL);
+   block(u,7,2.2,2.2,62.3,65.14,base,stone);
+   block(u,25,1.46,.24,65.37,65.6,gold,METAL);
+   block(u,25,.74,.47,58.6,59.14,oak,WOOD);
    block(u,25,1.93,1.65,56.55,58.24,trim,stone,true);
+   for(const side of [-1,1]){
+     block(u,25+side*.29,.065,.065,59.07,65.54,rope,WOOD);
+     block(u+side*.64,7,.141,2.28,62.21,65.92,iron,METAL);
+     // The load rests in a cradle, not on the ends of two ropes.
+     const d=25+side*.53;
+     block(u,d,2.09,.16,56.4,56.57,iron,METAL);
+     for(const sign of [-1,1]){
+       const x=u+sign*.99;
+       block(x,d,.083,.135,56.49,58.32,iron,METAL);
+       B.rake(x,58.32,u,58.89,d-.051,d+.051,.095,rope,WOOD);
+     }
+     block(u,d,.25,.13,58.77,59.03,iron,METAL);
+   }
+   block(u,25,.24,1.35,58.82,59.04,iron,METAL);
+   block(u,13.42,.24,2.0,60.22,60.44,oak,WOOD);
+   pendant(B,u,60.23,14.1,.24,.84);
    boat(u,28,54,1.12,blue,true);
    banner(u,12,70.3,3.1,silk);
    for(let j=0;j<6;j++)block(k*(6+3.3*(j%3)),-7+Math.floor(j/3)*4,3.09,3.45,55.1,56.65+rand(),j%3?trim:chalk,stone,true);
