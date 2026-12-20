@@ -5,7 +5,8 @@ import bank from '../assets/score/airs.bin?inline';
 type Stop='Harp'|'Cello'|'Violin'|'Flute'|'Clarinet';
 type Entry={stop:Stop;key:number;cents:number;a:number;b:number;size:number};
 type Sample=Entry & {buffer:AudioBuffer};
-export type Voice='bow'|'whistle'|'reed'|'harp';
+const stops={cello:'Cello',violin:'Violin',harp:'Harp',reed:'Clarinet',whistle:'Flute'} as const;
+export type Voice=keyof typeof stops;
 
 async function decode(c:BaseAudioContext){
   const data=await (await fetch(bank)).arrayBuffer();
@@ -31,7 +32,7 @@ export function ensemble(c:BaseAudioContext,bus:AudioNode){
     return false;
   });
   function play(m:number,start:number,dur:number,amp:number,voice:Voice,pos:number){
-    const stop:Stop=voice==='bow'?(m<56?'Cello':'Violin'):voice==='harp'?'Harp':voice==='reed'?'Clarinet':'Flute';
+    const stop=stops[voice];
     let take:Sample|undefined;
     for(const s of samples){
       if(s.stop===stop&&(!take||Math.abs(m-s.key)<Math.abs(m-take.key)))take=s;
@@ -50,12 +51,15 @@ export function ensemble(c:BaseAudioContext,bus:AudioNode){
     // Let the pluck decay on its own. A grace cut borrows the speaking
     // part of a note, rather than playing just the breath before it.
     const offset=cut&&!pluck?.085:0;
-    const duration=pluck?Math.min(dur+.25,take.buffer.duration/speed):dur+(cut?.012:voice==='bow'?.18:.085);
-    const attack=Math.min(duration*.23,pluck?.003:cut?.006:voice==='bow'?.075:.027);
-    const gain=amp*({Harp:2.5,Cello:1.6,Violin:1.45,Clarinet:1.35,Flute:1.7}[stop]);
+    const strings=stop==='Violin'||stop==='Cello';
+    const duration=pluck?Math.min(dur+.25,take.buffer.duration/speed):dur+(cut?.012:strings?.16:.064);
+    const attack=Math.min(duration*.24,pluck?.003:cut?.006:stop==='Violin'?.31:strings?.12:.035);
+    const gain=amp*({Harp:2.5,Cello:1.5,Violin:1.06,Clarinet:1.35,Flute:1.7}[stop]);
     env.gain.setValueAtTime(0,start);
-    env.gain.linearRampToValueAtTime(gain,start+attack);
-    env.gain.linearRampToValueAtTime(gain*(pluck?1:.8),start+Math.max(attack,duration-(pluck?.09:duration*.24)));
+    env.gain.linearRampToValueAtTime(gain*(strings?.55:1),start+attack);
+    if(strings)env.gain.linearRampToValueAtTime(gain,start+duration*.52);
+    const decay=pluck?1:strings?.67:dur>.8?.71:.9;
+    env.gain.linearRampToValueAtTime(gain*decay,start+Math.max(attack,duration-(pluck?.09:duration*.2)));
     env.gain.linearRampToValueAtTime(0,start+duration);
     pan.pan.value=pos;
     src.connect(env).connect(pan).connect(bus);

@@ -2,6 +2,12 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · A call and an answering bank · Codex
+
+- **Handoff.** No rebake over e880993. No change to samples, saves, settings, exploration timing or the earlier local solo sketch. Use the setup in the previous entry. Remote main and the public Pages game were checked for e880993.
+- **Arrangement.** One score drives play and offline renders. Remove pitch-based switching between cello and violin, fixed octave doubling and instrument changes within the water phrase. Vary strength over four-bar arches, allow sustained strings to swell and release, and let the wind line breathe. In the water arrangement the violin has 13 entrances in 56 measures. [Audio](AUDIO.md#score) records the two editable phrases. The new answer uses the supplied pitches with provisional rhythm and octave choices.
+- **Checks.** Build and 223 tests passed. The regional section check covered four airs in eight areas. Final offline listening renders: Across the Water 149 s, Long Crossing 165 s including tails, peaks 0.141 and 0.149. The local MP3 review copies use a constant +10 dB for listening only; the game master is unchanged. The melody reduction was imported into MuseScore and checked against the scheduled pitches. These are sampled instruments, not a live ensemble. Next: compare the first statement (0:21) and return (1:42) in the water render with the owner. Adjust phrasing by bar before adding more parts.
+
 ## 2026-12-15 · Wind on the reservoir · Codex
 
 - **Handoff.** No rebake over 9f4f56a or 89b8fa2. Fresh checkout: `npm ci`, `npm run bake`, `npm run build`. No save, binding or dependency changes. The three preceding local changes are included in the same push.

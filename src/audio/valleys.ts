@@ -15,26 +15,7 @@ import { voices as streetVoices } from './voices.ts';
 import type { StreetNoise } from '../ring/conversation.ts';
 import type { Walker } from '../ring/townsfolk.ts';
 import type { Body } from '../game/player.ts';
-const tune=[ [69,2,72,1,74,3],[76,1,77,2,76,1,72,2],[74,2,69,2,67,2],[65,3,64,1,62,2],
- [62,1,65,1,69,1,72,2,74,1],[79,3,77,1,76,2],[72,1,74,2,69,1,67,2],[65,2,64,1,62,3] ];
-// A second air for upland travel. The whistle waits through the harp's
-// pickup; the two trade the rising fourth, then leave the last beat bare.
-const reply=[[0,1,65,1,69,2,72,2],[74,3,72,1,69,2],[67,2,70,1,74,2,72,1],[69,4,0,2],
- [0,1,72,1,74,1,77,2,76,1],[74,2,69,1,67,2,65,1],[64,2,67,1,69,2,64,1],[62,5,0,1]];
-// Across the water. A descending four-note call floats above a held fifth;
-// the answer arrives on the other bank an eighth note before the downbeat.
-const stillWater=[
-  [50,57,65,76,74,0], [46,53,62,72,69,65], [48,55,64,67,69,72], [43,50,62,70,0,0],
-  [46,53,62,77,76,74], [41,48,60,72,69,0], [45,52,62,64,67,64], [50,57,65,62,0,0],
-];
-// A long crossing: the low whistle enters after the turn, leaving two
-// complete bars for the rigging and the sound of the valley below.
-const crossing=[
- [50,57,0,0],[48,55,69,74],[46,53,77,76],[43,50,74,0],
- [41,48,0,0],[43,50,69,72],[45,52,71,69],[50,57,62,0],
-];
-const roots=[53,50,43,46,53,43,45,50];
-const bass=[50,53,43,46,50,48,45,50],f=(m:number)=>440*2**((m-69)/12);
+const f=(m:number)=>440*2**((m-69)/12);
 type Listener=Pick<Body,'s'|'z'|'h'|'mode'|'speed'|'vh'|'submerged'|'groundS'|'groundZ'> & {trim?:number};
 export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  const immersion=c.createGain();
@@ -130,18 +111,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  }
  let theme:Air='quay';
  function barAt(at:number,bar:number,area:number,theme:Air){
-   const section=Math.floor(bar/8),index=bar%8;
-   if(section%2===0)return unfold(note,at,bar,theme,area);
-   const contrast:Air=theme==='quay'?'upland':theme==='upland'?'water':theme==='crossing'?'upland':'quay';
-   // Reprise in a different register with a sustained answer to the theme.
-   const air=section===3?contrast:theme;
-   const next=airAtBar(at,index,area,air);
-   if(section===5){
-     const root=air==='quay'?bass[index]:air==='upland'?roots[index]:air==='water'?stillWater[index][0]:crossing[index][0];
-     note(root-12,at,(next-at)*1.03,.034,'bow',-.35);
-     note(root+19,at+(next-at)*.39,(next-at)*.62,.031,'reed',.45);
-   }
-   return next;
+   return unfold(note,at,bar,theme,area);
  }
  let footing:ReturnType<typeof acoustics>['surface']='grass';
  function hoof(side:number,row:number,speed:number){
@@ -189,73 +159,6 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    if(tag==='dawn'){note(74,c.currentTime,1.9,.034,'bell',.38);note(72,c.currentTime+.51,1.5,.034,'bell',-.34);}
    if(tag==='paper'){tick(2860,.094,.24,.66);tick(1680,.127,.27,.66,.081);}
  }
- function airAtBar(at:number,index:number,area:number,answer:Air){
-    if(answer==='crossing'){
-      const [base,fifth,call,fall]=crossing[index],beat=.47;
-      note(base,at,beat*6.35,.042,'bow',-.28);
-      note(fifth,at+beat*.34,beat*5.8,.026,'bow',.24);
-      note(base+24,at+beat*.5,beat*3.1,.038,'harp',-.47);
-      if(call)note(call,at+beat,beat*(fall?2.7:4.39),.046,'whistle',.16);
-      if(fall)note(fall,at+beat*3.9,beat*2.63,.045,'whistle',.12);
-      if(index===3||index===6)note(fifth+12,at+beat*4.82,beat*2.19,.032,'harp',.52);
-      return at+beat*6;
-    }
-    if(answer==='water'){
-      const [bass,fifth,middle,call,reply,tail]=stillWater[index],beat=area===5?.424:area===7?.477:.456;
-      const low=area===2||area===3||area===4;
-      note(bass,at,beat*6.36,.053,'bow',-.35);
-      note(fifth,at+.085,beat*5.84,.031,'bow',.22);
-      note(middle,at+beat*.4,beat*4.2,.032,'reed',-.12);
-      for(const [i,pitch] of [[0,bass+12],[1.5,fifth+12],[2,middle],[4.5,bass+24]]){
-        if(i>2&&(index===3||index===7))break;
-        note(pitch,at+beat*i,beat*2.36,.047-i*.005,'harp',-.56+i*.15);
-      }
-      note(call,at+beat*.52,beat*(reply?2.48:4.7),.061,low?'bow':'whistle',.22);
-      if(reply)note(reply,at+beat*3,beat*(tail?1.9:2.7),.055,'bow',.07);
-      if(tail)note(tail,at+beat*5.5,beat*1.38,.049,'harp',-.43);
-      if(index>3&&index<7)note(call-12,at+beat*.57,beat*3.18,.035,'bow',-.26);
-      return at+beat*6;
-    }
-    if(answer==='upland'){
-      const beat=[.482,.37,.512,.431,.353,.46,.408,.5][area],base=roots[index],line=reply[index];
-      const echo=(area===2||area===6||index>3);
-      note(base,at+.011,beat*5.3,.056,'bow',-.24);
-      note(base+19,at+beat*.5,beat*4.5,.025,'bow',.33);
-      for(const [i,pitch] of [[0,12],[1,19],[2.5,24],[4.5,19]]){
-        if(index===7&&i>2)break;
-        note(base+pitch,at+beat*i,beat*2.75,.044-i*.004,'harp',-.52+i*.14);
-      }
-      let pos=0;
-      for(let k=0;k<line.length;k+=2){
-        const m=line[k],len=line[k+1];
-        if(m)note(m,at+beat*pos,beat*len*.91,.069,echo?'bow':'whistle',echo?-.18:.19);
-        pos+=len;
-      }
-      if(index===3||index===5)for(const [i,n] of [62,65,69].entries())note(n,at+(3+i)*beat,beat*1.32,.036,'harp',.47);
-      return at+beat*6;
-    }
-    const march=area===4,beatLen=march?.328:area===0?.481:.415;
-    const base=bass[index],line=tune[index];
-    if(march){
-      // The court version steps in pairs; the harbor takes a longer breath.
-      for(const i of [0,3]){
-        note(base+12,at+i*beatLen,beatLen*1.31,.055,'harp',-.38);
-        note(base+19,at+i*beatLen+.042,beatLen*1.5,.034,'reed',-.26);
-      }
-    }else if(area===0||area===7){
-      note(base+24,at+beatLen*3.5,beatLen*2.8,.027,'harp',-.55);
-      if(index%2===1)note(base+19,at+beatLen*4.25,beatLen*2,.028,'bow',.48);
-    }
-    note(base,at,beatLen*6,.061,'bow',-.24);note(base+7,at+beatLen*.24,beatLen*5.6,.032,'bow',.14);
-    for(let i=0;i<6;i++)if(i!==3||march)note(base+[12,19,24,19,12,19][i],at+beatLen*i,beatLen*4,.041/(1+i*.18),'harp',.38);
-    let t=at;
-    for(let k=0;k<line.length;k+=2){
-      const length=line[k+1]*beatLen;note(line[k]+(area===2?-12:0),t,length*.99,.071,march||area===5?'bow':'reed',-.07);
-      if(march||index>4)note(line[k]-12,t+.024,length*.93,.032,'bow',.21);t+=length;
-    }
-    return t;
- }
-
  function mix(paused:boolean,volume:number,music:number){
    if(paused!==inMenu){inMenu=paused;if(!paused&&beat<c.currentTime)beat=c.currentTime+.075;}
    master.gain.setTargetAtTime(volume*(paused?.29:.84),c.currentTime,.07);
