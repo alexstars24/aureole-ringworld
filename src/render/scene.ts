@@ -27,7 +27,7 @@ import {
 import { ambient, lampLight, LAMPS } from './light.ts';
 import { sunGlow, resolveEdges } from './sun-glow.ts';
 
-import { R, HW, CIRC, DX, NX, NZ, WALL_H, WALL_T, stripToWorld, sunDir, sunLit } from '../ring/const.ts';
+import { R, HW, CIRC, DX, NX, NZ, WALL_H, WALL_T, stripToWorld, sunDir, sunLit, availableSky } from '../ring/const.ts';
 
 import { regionAt } from '../ring/regions.ts';
 import { hash as ihash } from '../ring/noise.ts';
@@ -37,9 +37,9 @@ import { terrainCuts, tileBatch, GRID, BED_DEPTH, type Patch } from './terrain-c
 export { nearSpacing } from './terrain-cuts.ts';
 import SurveyWorker from './survey.worker.ts?worker&inline';
 import {survey} from './survey.ts';
-import { createFalls, pressureLine } from './falls.ts';
+import { createFalls, plungeResponse, pressureLine } from './falls.ts';
 import { createSkyIslands } from './sky-islands.ts';
-import { PILOT_ISLANDS, cascadeAt, courtSite, poolCurrent, skyPoolAt } from '../ring/sky-islands.ts';
+import { cascadeAt, courtSite, poolCurrent, skyPoolAt } from '../ring/sky-islands.ts';
 import { kingdom } from './kingdom.ts';
 import { millWorks } from './works.ts';
 import { Masonry } from '../ring/masonry.ts';
@@ -166,7 +166,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
 
   // ---- uniforms shared by every material ----
   const uSun = uniform(new THREE.Vector3(1, 0, 0));
-  const uPhi = uniform(0), uTime = uniform(0), uPx = uniform(0.001), uSunE = uniform(5.0);
+  const uSkyLight=uniform(0), uPhi = uniform(0), uTime = uniform(0), uPx = uniform(0.001), uSunE = uniform(5.0);
   const uCascade=uniform(new THREE.Vector4()); // impact s,z and integrated wind drift
   const uCamPos=uniform(new THREE.Vector3());
   const uCamS = uniform(new THREE.Vector2());   // camera position on the strip (s, z)
@@ -1560,38 +1560,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const resolution=varying(select(race,0,fetch),'vWaveDepth');
     const waves=waveField(spectrum,pN,t,ruffle,resolution);
     const wake=wakeAt(pN,wDist,t).mul(smoothstep(27,16,wDist));
-    // Wave train radiating from the actual foot of the hanging fall.
-    const fall=PILOT_ISLANDS.find(q=>q.cascade)!.cascade!;
-    const axis=vec2(-fall.dirZ,fall.dirS),delta=pN.sub(uCascade.xy);
-    const lane=dot(delta,axis),span=fall.width*.77;
-    const impact=delta.sub(axis.mul(lane.clamp(-span,span))),impactRange=length(impact);
-    const surge=smoothstep(29,3,impactRange);
-    const churn=sin(lane.mul(1.78).add(t.mul(3.64))).mul(.63)
-      .add(sin(lane.mul(.72).sub(t.mul(5.27))).mul(.48));
-    const outward=impact.div(impactRange.max(.8)).mul(sin(impactRange.mul(2.1).sub(t.mul(4.54)).add(churn)))
-      .mul(surge.mul(.081));
-    // The seven jets do not land in a rectangle. Use distance from
-    // each landing segment for the boil and travelling pressure rings.
-    const pool=Fn(()=>{
-      const response=vec3(0).toVar();
-      If(abs(s.sub(brink)).lessThan(46).and(abs(z).lessThan(89)).and(vW.y.lessThan(155)),()=>{
-        const nearest=float(1e4).toVar(), offset=vec2(0).toVar();
-        for(const [centre,width,reach] of races){
-          const dz=z.sub(centre),delta=vec2(s.sub(brink+reach),dz.sub(dz.clamp(-width*.46,width*.46)));
-          const r=dot(delta,delta);
-          If(r.lessThan(nearest),()=>{nearest.assign(r);offset.assign(delta);});
-        }
-        const r=nearest.sqrt();
-        const turbulence=sin(t.mul(3.2).sub(r.mul(1.51)).add(z.mul(.51)));
-        const energy=smoothstep(23,2,r);
-        const pressure=offset.div(r.max(1)).mul(turbulence.mul(.084)).mul(energy);
-        response.assign(vec3(pressure,smoothstep(7.4,1,r.add(turbulence.mul(.67))).mul(.61)));
-      });
-      return response;
-    })();
+    const pool=plungeResponse(pN,vW.y,t,uCascade.xy,waves.slope);
     // Integrate the unresolved slopes at grazing angles. A whole reach
     // must not become one perfect mirror when its small waves disappear.
-    const ripples=outward.add(pool.xy).add(waves.slope).add(wake).sub(surveyed.xy);
+    const ripples=pool.xy.add(waves.slope).add(wake).sub(surveyed.xy);
     const nS=normalize(vec3(ripples.x,1,ripples.y));
     const fr = frame(s);
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
@@ -1614,8 +1586,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // Aerate at impacts and steep drops only. Quiet banks meet the
     // displaced surface directly; no coloured ribbons or animated foam.
     const found=smoothstep(.012,.13,depth);
-    const boil=smoothstep(7.4,1.4,impactRange.add(churn)).mul(.68);
-    const foam=max(boil,pool.z).mul(found);
+    const foam=pool.z.mul(found);
     const waterCross=cross(dFdx(positionView),dFdy(positionView));
     const upDot=abs(dot(normalize(waterCross),transformNormalToView(fr.up)));
     const steepW=smoothstep(.92,.72,upDot).mul(allWet).mul(found);
@@ -1871,7 +1842,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const skyView=modelViewMatrix.mul(vec4(positionGeometry,0));
   const clip=cameraProjectionMatrix.mul(vec4(skyView.xyz,1));
   space.vertexNode=vec4(clip.xy,0,clip.w);
-  space.colorNode=skyFn({dir:positionWorldDirection,phi:uPhi,time:uTime,px:uPx});
+  space.colorNode=skyFn({dir:positionWorldDirection,phi:uPhi,time:uTime,px:uPx,day:uSkyLight});
   const sky=new THREE.Mesh(new THREE.SphereGeometry(1,32,32),space);
   sky.renderOrder=10;sky.name='Celestial sphere';sky.frustumCulled=false;
   scene.add(sky);
@@ -1897,8 +1868,8 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   const composite = Fn(() => {
     const d = dep.sample(screenUV).r;
     const vpos = getViewPosition(screenUV, d, uInvProj);
-    const vdir = normalize(getViewPosition(screenUV, float(0.5), uInvProj));
-    const rd = normalize(uCamWorld.mul(vec4(vdir, 0)).xyz);
+    // The perspective ray is already reconstructed for surface distance.
+    const rd = normalize(uCamWorld.mul(vec4(vpos, 0)).xyz);
     const tmax = select(d.lessThanEqual(0.0), float(1e7), length(vpos));
     const a = atmoFn({ ro: uCamPos, rd, tmax, sun: uSun, sunE: uSunE });
     // Compare facing slopes at two physical scales. Use paired whole
@@ -2067,10 +2038,9 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       bellcaps.trim(viewChanged?eyeFrustum:null,beam,refresh?sunShadows.midColumn:undefined,camW,camera.fov);
       const el=-L[0]*Math.sin(th)+L[1]*Math.cos(th);
       const night=1-sunLit([camW.x,camW.y,camW.z],L)*THREE.MathUtils.smoothstep(el,-.04,.12);
-      const nightAt=(v:{s:number;h:number;z:number})=>{
-        const angle=v.s/R,elevation=-L[0]*Math.sin(angle)+L[1]*Math.cos(angle);
-        return 1-sunLit(stripToWorld(v.s,v.h+1.6,v.z),L)*THREE.MathUtils.smoothstep(elevation,-.04,.12);
-      };
+      // Daily activity follows the broad sky, not a sudden crossing of
+      // the solar disc. Each street keeps its own dusk while we travel.
+      const nightAt=(v:{s:number;h:number;z:number})=>1-availableSky(v.s,v.h+1.6,v.z,L);
       const localNight=villages.map(({site})=>nightAt(site));
       boards.update(sCam,camW.z,dt,localNight);
       residents.update(dt,sCam,night,camW.z,masonry.admitting,time,localNight,nightAt(court));
@@ -2101,8 +2071,10 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       for(const herd of fauna.herds.values())for(const q of herd.beasts)if(close(q.s,q.z))
         contacts.add(q.s,q.z,groundAt(q.s,q.z),q.size*1.22);
       for(const q of wood.near)if(close(q.s,q.z))contacts.add(q.s,q.z,q.h,q.size*.45);
-      updateBed(sCam,camW.z,R-Math.hypot(camW.x,camW.y));
+
       const hc=R-Math.hypot(camW.x,camW.y),gl=sampleField(world.height,sCam,camW.z);
+      updateBed(sCam,camW.z,hc);
+      uSkyLight.value=availableSky(sCam,hc,camW.z,L)*THREE.MathUtils.smoothstep(el,-.14,.46);
       const agl=hc-gl;
       uGrassFade.value=1-THREE.MathUtils.smoothstep(agl,60,160);
       // The distance transform overestimates by at most 8.3%; include

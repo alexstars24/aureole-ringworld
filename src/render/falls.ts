@@ -6,9 +6,10 @@
 import * as THREE from 'three/webgpu';
 import { discharge, springs, vents } from '../ring/formations.ts';
 import { blown } from './wind.ts';
-import { dot, attribute, uniform, select, sin, vec2, vec3, float, varying, smoothstep, mx_noise_float, transformNormalToView, mix, normalize, length, positionWorld, cameraPosition } from 'three/tsl';
+import { Fn, If, abs, fract, positionGeometry, dot, attribute, uniform, select, sin, vec2, vec3, float, varying, smoothstep, mx_noise_float, transformNormalToView, mix, normalize, length, positionWorld, cameraPosition } from 'three/tsl';
 import { NX, NZ, DX, HW, stripToWorld } from '../ring/const.ts';
 import { races, brink, raceLevel } from '../ring/spillway.ts';
+import { PILOT_ISLANDS } from '../ring/sky-islands.ts';
 import { mulberry } from '../ring/noise.ts';
 import type { WorldData } from '../ring/data.ts';
 
@@ -87,7 +88,7 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) 
       lips++;
     }
   }
-  plungeMist(scene, C, races);
+  plungeSpray(scene, C);
   if (!lips) return { lips, mesh: null };
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));   // (s, h, z) on the strip
@@ -135,35 +136,73 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) 
   return { lips, mesh };
 }
 
-// Mist close to the impact, rising and dispersing outwards. Crossed fans
-// share one small, frustum-culled draw, with no full-screen fog pass.
-function plungeMist(scene: THREE.Scene, C: FallLight, races: number[][]) {
-  const random=mulberry(408), xyz:number[]=[], uv:number[]=[], ix:number[]=[];
-  for (const [z,width,reach] of races) for(let j=0;j<5;j++) {
-    const a=random()*Math.PI, ds=Math.cos(a), dz=Math.sin(a);
-    const x=brink+reach+random()*3, d=z+((j+random())/5-.5)*width*1.23;
-    const h=(4+random()*width)*(j<3?1.2:.66), size=4+random()*8;
-    const base=xyz.length/3;
-    for(const y of [0,1])for(const sign of [-1,1]){
-      xyz.push(x+ds*size*sign+y*1.5,145.79+y*h,d+dz*size*sign);
-      uv.push(sign,y,j+z);
-    }
-    ix.push(base,base+1,base+2,base+2,base+1,base+3);
+// One trajectory for both waterfalls. Launch coordinates are in each
+// outlet's local frame. At birth and at splash the drop is submerged.
+export function sprayFlight(initial:number[],velocity:number[],time:any){
+  const geo=new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position',new THREE.TetrahedronGeometry(1).getAttribute('position'));
+  geo.instanceCount=initial.length/4;
+  geo.setAttribute('aLaunch',new THREE.InstancedBufferAttribute(new Float32Array(initial),4));
+  geo.setAttribute('aSpeed',new THREE.InstancedBufferAttribute(new Float32Array(velocity),3));
+  const a:any=attribute('aLaunch','vec4'),v:any=attribute('aSpeed','vec3');
+  const life=v.y.mul(2/9.81),age:any=fract(time.div(life).add(a.z)).mul(life);
+  const d=positionGeometry.mul(a.w).add(v.mul(age)).sub(vec3(0,age.mul(age).mul(4.905),0));
+  return {geo,a,age,d};
+}
+
+// Ballistic spray instead of crossed transparent fans. Use a single
+// bounded draw for all seven mouths and vary throw with outlet speed.
+function plungeSpray(scene:THREE.Scene,C:FallLight){
+  const rand=mulberry(408),initial:number[]=[],velocity:number[]=[];
+  for(const [z,width,reach] of races)for(let i=0;i<width*32;i++){
+    const angle=rand()*Math.PI*2,speed=1+rand()*4;
+    initial.push(brink+reach*(.89+.24*rand()),z+(rand()-.5)*width*1.24,rand(),.024+.113*rand()**2);
+    velocity.push(Math.cos(angle)*speed+.19*reach,1.2+rand()**2*7.7,Math.sin(angle)*speed);
   }
-  const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
-  g.setAttribute('fan',new THREE.Float32BufferAttribute(uv,3));g.setIndex(ix);
-  g.boundingSphere=new THREE.Sphere(new THREE.Vector3(...stripToWorld(16378,153,0)),82);
-  const m=new THREE.MeshBasicNodeMaterial({side:THREE.DoubleSide,transparent:true,depthWrite:false});
-  m.forceSinglePass=true;
-  const p=attribute('position','vec3'), f=varying(attribute('fan','vec3'),'vFan');
-  m.positionNode=C.bend(p.x,p.y,p.z);
-  const swirl=mx_noise_float(vec2(f.x.mul(4).add(f.z).add(C.uTime.mul(.21)), f.y.mul(3).sub(C.uTime.mul(.48))));
-  const edge=length(f.xy).add(swirl.mul(.31));
-  const fade=smoothstep(1,7,length(positionWorld.sub(cameraPosition)));
-  m.colorNode=vec3(.48,.58,.62).mul(sprayLight(C,m.positionNode,p.x));
-  m.opacityNode=smoothstep(.99,.05,edge).mul(smoothstep(1,.56,length(f.xy))).mul(.54).mul(fade);
-  const mesh=new THREE.Mesh(g,m);mesh.renderOrder=2;scene.add(mesh);
+  const {geo,a,d}=sprayFlight(initial,velocity,C.uTime);
+  const m=new THREE.MeshBasicNodeMaterial({transparent:true,depthWrite:false});
+  const s=a.x.add(d.x);
+  m.positionNode=C.bend(s,d.y.add(145.86).sub(a.w),a.y.add(d.z));
+  m.colorNode=vec3(.64,.81,.86).mul(sprayLight(C,m.positionNode,s));
+  m.opacityNode=smoothstep(.5,3,length(positionWorld.sub(cameraPosition))).mul(.54);
+  geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(...stripToWorld(brink+8,148,0)),72);
+  const mesh=new THREE.Mesh(geo,m);mesh.renderOrder=2;scene.add(mesh);
+}
+
+// Surface gradient and aeration at the two plunge pools. A distant
+// lake pays only the bounds tests, not seven probes or travelling rings.
+export function plungeResponse(p:any,h:any,t:any,landing:any,slope:any){
+  const fall=PILOT_ISLANDS.find(q=>q.cascade)!.cascade!;
+  return Fn(()=>{
+    const response=vec3(0).toVar();
+    const apply=(offset:any,lane:any,force:number)=>{
+      const r=length(offset);
+      // The impact spreads through an already moving surface. Use the
+      // same incident slopes to vary the front and the edge of the boil.
+      const lag=t.sub(r.mul(.36));
+      const churn=sin(lane.mul(1.78).add(lag.mul(3.64))).mul(.56)
+        .add(sin(lane.mul(.72).sub(lag.mul(5.27))).mul(.45))
+        .add(dot(slope,vec2(8,13)));
+      const energy=smoothstep(23,2,r);
+      const pressure=sin(r.mul(2.1).sub(t.mul(4.54)).add(churn)).mul(energy.mul(.081));
+      response.assign(vec3(offset.div(r.max(.8)).mul(pressure),smoothstep(7.4,1.4,r.add(churn)).mul(force)));
+    };
+    const delta=p.sub(landing);
+    If(dot(delta,delta).lessThan((fall.width*.77+24)**2).and(h.lessThan(265)),()=>{
+      const axis=vec2(-fall.dirZ,fall.dirS),lane=dot(delta,axis),span=fall.width*.77;
+      apply(delta.sub(axis.mul(lane.clamp(-span,span))),lane,.68);
+    });
+    If(abs(p.x.sub(brink)).lessThan(36).and(abs(p.y).lessThan(82)).and(h.lessThan(155)),()=>{
+      const nearest=float(1e4).toVar(), offset=vec2(0).toVar();
+      for(const [centre,width,reach] of races){
+        const dz=p.y.sub(centre),delta=vec2(p.x.sub(brink+reach),dz.sub(dz.clamp(-width*.46,width*.46)));
+        const r=dot(delta,delta);
+        If(r.lessThan(nearest),()=>{nearest.assign(r);offset.assign(delta);});
+      }
+      apply(offset,p.y,.61);
+    });
+    return response;
+  })();
 }
 
 // The three ponds share a pressure trunk. The rising water, loose vapour

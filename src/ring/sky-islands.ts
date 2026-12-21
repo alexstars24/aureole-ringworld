@@ -35,6 +35,46 @@ export interface IslandCore {
   tint: 'warm' | 'cold';
 }
 
+// Vault dimensions in the core frame. The shaft outside the chamber
+// stays open; the entrance is the one facet with a raised lintel.
+export function vaultSection(core:IslandCore){
+  const [x,z]=core.portalDir,angle=Math.atan2(z,x),radius=core.chamberRadius;
+  return {angle,px:Math.cos(angle),pz:Math.sin(angle),radius,floorY:-6.2,roofY:8.8,
+    wallT:2.4,lintelY:.2,halfW:3.1,frame:.32,depth:1.4,stations:[radius+2,radius+9,radius+16]};
+}
+
+function vaultContacts(body:Masonry,spec:SkyIslandSpec){
+  const core=spec.core!,p=spec.anchorPose,[x,y,z]=core.localPos;
+  const X=p.s+x,Y=p.h+spec.dropOffset+y,Z=p.z+z,r=core.radius;
+  const {angle,px,pz,radius,floorY,roofY,wallT,lintelY,halfW,frame,depth,stations}=vaultSection(core);
+  // Swept envelopes of the rotating hoops. Do not fill the entire
+  // chamber to the height of the spindle.
+  body.add(X,Z,1.4*r,1.4*r,Y-r,Y+r,true);
+  for(const [arm,level] of [[1.58,.24],[1.08,.54]]){
+    const high=r*level+.38;
+    body.add(X,Z,arm*r*2,arm*r*2,Y-high,Y+high,true);
+  }
+  const flat=Math.cos(Math.PI/8),outer=radius+wallT;
+  for(let i=0;i<8;i++){
+    const a=angle+i*Math.PI/4,mid=(radius+wallT/2)*flat;
+    body.beam(X+mid*Math.cos(a),Z+mid*Math.sin(a),wallT*flat,
+      2*outer*Math.sin(Math.PI/8),Y+(i?floorY:lintelY),Y+roofY,a);
+  }
+  // Four crossing chords cover the octagon without sealing the passage.
+  for(let i=0;i<4;i++){
+    const a=angle+i*Math.PI/4;
+    for(const h of [floorY-.4,roofY])body.beam(X,Z,2*outer*flat,2*outer*Math.sin(Math.PI/8),Y+h-.24,Y+h,a);
+  }
+  for(const station of stations){
+    const cx=X+px*(station+depth/2),cz=Z+pz*(station+depth/2);
+    for(const sign of [-1,1]){
+      const d=sign*(halfW+frame/2);
+      body.beam(cx-pz*d,cz+px*d,depth,frame,Y+floorY,Y+lintelY,angle);
+    }
+    body.beam(cx,cz,depth,2*(halfW+frame),Y+lintelY,Y+lintelY+frame,angle);
+  }
+}
+
 export interface IslandPool {
   localS: number;
   localZ: number;
@@ -116,7 +156,7 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
     dropOffset: 0,
     radius: 86,
     // Enclosed inside a wet behind-the-falls rock vault; reachable via a narrow ledge behind the waterfall lip
-    core: { localPos: [-22, -11.5, -15], radius: 3.9, chamberRadius: 10.5, portalDir: [-0.82, -0.57], intact: true, tint: 'cold' },
+    core: { localPos: [-22, -11.5, -15], radius: 3.9, chamberRadius: 10.5, portalDir: [-22, -12], intact: true, tint: 'cold' },
     impactTarget: { s: 13580, z: 140, surfaceKind: 'water', restingH: 255 },
     pool: { localS: -4, localZ: 0, radius: 38, localSurfaceH: 0.65, bedDepth: 3.3 },
     cascade: { run: 74, localH: 0.45, dirS: -0.78, dirZ: -Math.sqrt(1-.78**2), width: 17.5, drop: 260.8 },
@@ -425,9 +465,9 @@ function cascadeShape(spec: SkyIslandSpec): (x: number, z: number) => Section {
     const spire = Math.pow(Math.max(0, 0.55 + fbm(x + s, z + oz, 64, 2, 149)), 2);
     let low = -7.5 - mass * (26.0 + 34.0 * centerCone + 19.0 * crag + 16.0 * spire) - 4.5 * n2;
 
-    const passCut = ss(5.0, 2.6, segDist(x, z, -46, -28, cs, cz));
+    const passCut = ss(6.2, 3.5, segDist(x, z, -44, -27, cs, cz));
     low = low * (1 - passCut) + Math.max(low, -10.0) * passCut;
-    const vaultCut = ss(12.5, 9.0, Math.hypot(x - cs, z - cz));
+    const vaultCut = ss(14.6, 11.5, Math.hypot(x - cs, z - cz));
     low = low * (1 - vaultCut) + Math.max(low, -5.0) * vaultCut;
     return { edge, low: Math.min(low, high - 4.0), high };
   };
@@ -522,11 +562,6 @@ export function buildSkyIslands(masonry?: Masonry): BuiltSkyIsland[] {
       const gallery = makeDualStratum(origin, baseH, 160, 140, 3.2, oculusGalleryShape(spec));
       localStrata.push({ stratum: gallery.local, kind: 'gallery' });
       worldStrata.push(gallery.world);
-      if (masonry && spec.core) {
-        const [cs, ch, cz] = spec.core.localPos;
-        masonry.add(origin.s + cs, origin.z + cz, spec.core.radius * 1.4, spec.core.radius * 1.4,
-          baseH + ch - spec.core.radius, baseH + ch + spec.core.radius, true);
-      }
     } else if (spec.archetype === 'cascade') {
       const main = makeDualStratum(origin, baseH, 196, 160, .91, cascadeShape(spec));
       localStrata.push({ stratum: main.local, kind: 'upper' });
@@ -534,11 +569,6 @@ export function buildSkyIslands(masonry?: Masonry): BuiltSkyIsland[] {
       const vault = makeDualStratum(origin, baseH, 130, 100, 2.8, cascadeVaultShape(spec));
       localStrata.push({ stratum: vault.local, kind: 'gallery' });
       worldStrata.push(vault.world);
-      if (masonry && spec.core) {
-        const [cs, ch, cz] = spec.core.localPos;
-        masonry.add(origin.s + cs, origin.z + cz, spec.core.radius * 1.4, spec.core.radius * 1.4,
-          baseH + ch - spec.core.radius, baseH + ch + spec.core.radius, true);
-      }
     } else {
       const span = Math.ceil(spec.radius * 2.8);
       const step = spec.radius > 28 ? 3.2 : 2.6;
@@ -548,6 +578,7 @@ export function buildSkyIslands(masonry?: Masonry): BuiltSkyIsland[] {
     }
 
     if (masonry) {
+      if(spec.core)vaultContacts(masonry,spec);
       for (const s of worldStrata) masonry.strata.push(s);
     }
     built.push({ spec, localStrata, worldStrata });

@@ -204,6 +204,20 @@ Boatmen say the white birds have followed a single morning since the first harbo
 
 On the green, work is set by the light on that street. A mallet is laid down at the end of a pass. A visitor waits for the next pause. At home a lamp on the shelf gives enough light to find a cup without keeping the room lit from the hearth. A green board bearing a pale lozenge offers the use of the fire. Two pale leaves on ochre mean the household keeps books open to its neighbours. An open door alone makes neither promise.
 
+## Setting review
+
+The two collaborators plan to discuss the setting first and then use AI to help write and edit the full setting in their own voice. The existing AI-written draft is working material. Some foundations may survive; no unexplored paragraph becomes canon by default. Names should be easy to recall and say, with room for history rather than obscurity.
+
+Write about the world independent of the traveller. Let centuries of choices leave physical, social and artistic traces. Connect the engineered habitat and its limits to settlement, architecture, authority, livelihoods, belief and art. Distinguish what happened from the stories people tell about it, including conflicting traditions. Explore ideas freely, even when the current engine cannot represent them. Decide separately what to build. The joint rewrite has not started. Leave the long history and final names to the collaborators.
+
+Discussion only. Start with the [open questions](#questions-for-the-authors). Work in this order so later choices have a foundation:
+
+1. **Builders and purpose.** Compare reasons to build a living ring. For each, name one feature it explains, one difficulty and one trace a walker could recognise. Stop for the collaborators to choose or reject the premise.
+2. **Habitat.** Check rotation, light, power, water and climate together. Separate what the sky must do from what residents say it means.
+3. **Settlement.** Test the expedition’s purpose, contact with home, population, food and surviving industry. Account for what people could build or repair over generations.
+4. **History and daily life.** Trace a contested decision from its costs to a present custom, building or dispute. Check that the country still makes sense without the traveller.
+5. **Personal history.** Revisit [Maren and Elin](STORY.md#open-questions) only after the setting supports them. Story implementation remains paused.
+
 ## Questions for the authors
 
 These are proposals to test against the country described above. They do not settle its history.

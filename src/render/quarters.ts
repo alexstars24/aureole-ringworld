@@ -97,9 +97,9 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         box(x,0,2.31,d,base-.37,base,oak,JOINERY);
         body.add(s+x,z,2.31,d,base-.37,base,false,true);
         for(let j=-3;j<=3;j++)box(k*(a-.57),j*(b-.39)/3,.56,.58,bottom-4,e+.04,oak,WOOD,true);
-        box(k*(a-.57),0,.29,d,e-1.25,e-.17,wall,code);
+        box(k*(a-.57),0,.29,d,e-1.25,e-.17,wall,code,true);
       }
-      for(let j=-3;j<=3;j++)box(0,j*(b-.39)/3,w,.39,e-.18,e+.13,oak,WOOD);
+      for(let j=-3;j<=3;j++)box(0,j*(b-.39)/3,w,.39,e-.18,e+.13,oak,WOOD,true);
       gable(0,0,w,d,e,rise,roof,true);
       // Keep the berth open. Timber knees, caulking reels, piled planks,
       // partly lowered striped suncloths and an open king-post roof.
@@ -108,7 +108,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         const face=side*(b-.39),beam=e+.12;
         for(let j=-3;j<=3;j++){
           const x=j*1.51;
-          box(x,face,.171,.26,beam,e+rise*(1-Math.abs(x)/(a+1.05)),oak,WOOD);
+          box(x,face,.171,.26,beam,e+rise*(1-Math.abs(x)/(a+1.05)),oak,WOOD,true);
         }
         for(const k of signs){
           for(let j=0;j<6;j++)box(k*(a-.73-.37*j),face,.46,.42,e-2.11+j*.329,e-1.62+j*.329,oak,WOOD);

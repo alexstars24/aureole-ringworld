@@ -34,7 +34,7 @@ export function moveBoards(w:Shutter,night:boolean,dt:number){
   w.slide+=Math.sign(gap)*Math.min(Math.abs(gap),Math.max(0,dt)*1.17);
 }
 type Stair={across:boolean;grade:number;low:number;nose:number;thickness?:number};
-export interface Block {stair?:Stair;bore?:number;lights?:Shutter[];indoor?:boolean;x:number;z:number;a:number;b:number;bottom:number;top:number;round:boolean;deck:boolean;rise:number}
+export interface Block {axes?:{c:number;s:number};stair?:Stair;bore?:number;lights?:Shutter[];indoor?:boolean;x:number;z:number;a:number;b:number;bottom:number;top:number;round:boolean;deck:boolean;rise:number}
 // One continuous walking line through the centres of the treads. Collision
 // probes can still clear the high nosings and the low soffit independently.
 function stairLine(q:Block,s:number,z:number){
@@ -46,11 +46,16 @@ function stairHeight(q:Block,s:number,z:number){
   // Ease the first half riser out of the landing without a step at its edge.
   return Math.max(f.low,Math.min(q.top,y+Math.min(f.nose,(y-f.low)*.5)));
 }
+// Walking can take a stair, not snap from beneath a thin roof to its top.
+function stepUp(q:Block){
+  return q.stair?.thickness && !q.stair.nose ? Math.min(.29,q.stair.thickness) : q.deck?.76:.29;
+}
 function underside(q:Block,s:number,z:number){
   const f=q.stair;
   return f?.thickness?stairHeight(q,s,z)-f.thickness-f.nose:q.bottom;
 }
 function inside(q:Block,x:number,z:number){
+  if(q.axes){const {c,s}=q.axes;[x,z]=[x*c+z*s,z*c-x*s];}
   if(Math.abs(x)>q.a||Math.abs(z)>q.b)return false;
   if(!q.round)return true;
   const d=x*x+z*z;
@@ -108,6 +113,13 @@ export class Masonry {
     }
     return box;
   }
+  // Only angled members pay for a basis transform. Index the projected
+  // bounds once, then use the member's local section for all four queries.
+  beam(x:number,z:number,length:number,width:number,bottom:number,top:number,angle:number){
+    const c=Math.cos(angle),s=Math.sin(angle);
+    const q=this.add(x,z,Math.abs(length*c)+Math.abs(width*s),Math.abs(length*s)+Math.abs(width*c),bottom,top);
+    q.axes={c,s};q.a=length/2;q.b=width/2;
+  }
   stairs(across:boolean,centre:number,start:number,end:number,width:number,low:number,high:number,count:number,bottom:number,thickness?:number){
     const mid=(start+end)/2,run=Math.abs(end-start),nose=count?(high-low)/(2*count):0;
     const q=this.add(across?mid:centre,across?centre:mid,across?run:width,across?width:run,bottom,high,false,true);
@@ -141,7 +153,7 @@ export class Masonry {
       const x=s-q.x,d=z-q.z;
       if(!inside(q,x,d))continue;
       const top=q.stair?stairHeight(q,s,z):q.top-q.rise*Math.abs(x)/q.a;
-      if(h>=top-(q.deck?.76:.29))y=Math.max(y,top);
+      if(h>=top-stepUp(q))y=Math.max(y,top);
     }
     return y;
   }
@@ -183,7 +195,9 @@ export class Masonry {
     }
     const list=this.local(s,z);if(!list)return gap;
     for(const q of list){
-      const x=Math.abs(s-q.x),d=Math.abs(z-q.z);
+      let x=s-q.x,d=z-q.z;
+      if(q.axes){const a=q.axes;[x,d]=[x*a.c+d*a.s,d*a.c-x*a.s];}
+      x=Math.abs(x);d=Math.abs(d);
       if(x>q.a+2||d>q.b+2||h<q.bottom-1||h>q.top+1)continue;
       // Only the field glass (a single ray) passes through the actual
       // gap between boards and mullions. The orbit and body stay inside.
@@ -224,7 +238,16 @@ export class Masonry {
     for(const q of list){
       if(h+height<q.bottom||h>=q.top)continue;
       const top=q.stair?stairHeight(q,s,z):q.top-q.rise*Math.min(1,Math.abs(s-q.x)/q.a);
-      if(h+height<underside(q,s,z)||h>=top-(q.deck?.76:.29))continue;
+      if(h+height<underside(q,s,z)||h>=top-stepUp(q))continue;
+      if(q.axes){
+        const a=q.axes,x=s-q.x,d=z-q.z;
+        const point=clearBox(x*a.c+d*a.s,d*a.c-x*a.s,r,-q.a,q.a,-q.b,q.b);
+        if(point){
+          s=q.x+point[0]*a.c-point[1]*a.s;
+          z=q.z+point[0]*a.s+point[1]*a.c;
+        }
+        continue;
+      }
       const x=s-q.x,d=z-q.z,ax=q.a+r-Math.abs(x),az=q.b+r-Math.abs(d);
       if(ax<=0||az<=0)continue;
       if(q.round){

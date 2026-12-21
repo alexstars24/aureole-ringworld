@@ -157,8 +157,10 @@ export class Builder {
     face([[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]],rect(D,H),[-1,0,0]);
     // A 39 m chord can hide even a thick carpet at its centre. Tessellate
     // the support at the same datum as the walking surface and its inlays.
-    if(floor){
-      const nx=Math.ceil(W/5),nz=Math.ceil(D/5);
+    // Only the circumferential component curves; an axial wall is straight.
+    const alongX=Math.abs(this.sf)*W,alongZ=Math.abs(this.cf)*D;
+    if(floor||alongX+alongZ>8){
+      const nx=Math.max(1,Math.ceil((floor?W:alongX)/5)),nz=Math.max(1,Math.ceil((floor?D:alongZ)/5));
       for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
         const l=i*W/nx,r=(i+1)*W/nx,t=j*D/nz,b=(j+1)*D/nz;
         face([[x0+l,y1,z1-t],[x0+r,y1,z1-t],[x0+r,y1,z1-b],[x0+l,y1,z1-b]],

@@ -32,6 +32,11 @@ try{
    const R=__dbg.RS,sim=R.residents,workers=sim.people.filter(w=>w.house);
    sim.visitor=null;
    const tasks=new Map(workers.map(w=>[w,new Set()])),motion=Array(8).fill(0),stops={},towns=new Set();
+   // Separate the upper court from its administrative village. A
+   // household is not evidence that the street was occupied on a visit.
+   const census=R.villages.map(({site})=>({name:site.name,homes:0,day:0,asleep:0,returning:0}));
+   const locals=workers.filter(w=>w.post!=='steward'&&w.post!=='scribe');
+   for(const w of locals)census[w.v.index].homes++;
    let carried=0,deliveredHome=0,furthest=0;
    const buyers=workers.filter(w=>w.post==='buyer'),returning=new Set();
    let jump=0,worst=null,clipped=0,away=0,slept=0,conflicts=0;
@@ -54,6 +59,12 @@ try{
    for(let i=0;i<6800;i++){
      const dark=3300<=i&&i<5250;
      sim.update(.1,9000,+dark,988,false,i*.1);
+     if(i===3200||i===5249||i===6799)for(const w of locals){
+       const town=census[w.v.index];
+       if(i===5249){if(w.sleep>.98)town.asleep++;continue;}
+       if(w.task==='travel'&&w.pace>.1&&w.t>w.homeLife.porch.cum.at(-1))
+         town[i===3200?'day':'returning']++;
+     }
      for(const w of buyers){
        if(w.cargo&&w.task==='browse'&&w.handed&&!returning.has(w)){
          const reach=Math.min(...w.counters.map(q=>Math.hypot(w.s-q.s,w.z-q.z)));
@@ -87,12 +98,13 @@ try{
    const court=workers.filter(w=>w.post==='steward'||w.post==='scribe').map(w=>({
      name:w.name,post:w.post,worked:tasks.get(w).has('tally'),rested:tasks.get(w).has('rest')
    }));
-   return {carried,deliveredHome,furthest,court,workers:workers.length,people:sim.people.length,addresses:new Set(workers.map(w=>w.house)).size,
+   return {census,carried,deliveredHome,furthest,court,workers:workers.length,people:sim.people.length,addresses:new Set(workers.map(w=>w.house)).size,
       visits:workers.reduce((n,w)=>n+w.homeLife.porch.station.take,0),
       deliveries:sim.counters.reduce((n,q)=>n+q.station.put,0),collected:sim.counters.reduce((n,q)=>n+q.station.take,0),motion,stops,clipped,conflicts,jump,worst,towns:[...towns],away,slept,
       tasks:[...new Set([...tasks.values()].flatMap(s=>[...s]))],still:workers.filter(w=>w.task==='rest').length};
  });
  console.log(loom,report,errors);
+ assert(report.census.length===8&&report.census.every(q=>q.homes&&q.asleep&&q.day&&q.returning));
  assert(report.carried>0&&report.deliveredHome>0&&report.furthest<1.2);
  assert(report.court.length===4&&report.court.every(w=>w.worked&&w.rested));
  assert.equal(report.people,report.workers);assert.equal(report.addresses,report.people);

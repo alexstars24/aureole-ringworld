@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PILOT_ISLANDS, buildSkyIslands, court, courtSite, courtClearing, islandView, skyPoolAt, poolCurrent, poolSection, fallPath, cascadeAt } from '../src/ring/sky-islands.ts';
+import { vaultSection, PILOT_ISLANDS, buildSkyIslands, court, courtSite, courtClearing, islandView, skyPoolAt, poolCurrent, poolSection, fallPath, cascadeAt } from '../src/ring/sky-islands.ts';
 import { locality } from '../src/ring/atlas.ts';
 import { islandGroves } from '../src/ring/groves.ts';
 import { Masonry } from '../src/ring/masonry.ts';
@@ -59,6 +59,31 @@ describe('pilot sky islands', () => {
     expect(chamberCeil - chamberFloor).toBeGreaterThanOrEqual(8);
     // Core itself is solid inside the vault
     expect(masonry.support(s + cs, z + cz, h + ch + 6)).toBeCloseTo(h + ch + oculus.spec.core!.radius, 1);
+  });
+
+  it('shares both vaults with the camera and body without closing the entrance',()=>{
+    const m=new Masonry();
+    buildSkyIslands(m);
+    for(const {core,anchorPose:p} of PILOT_ISLANDS){
+      if(!core)continue;
+      const [s,h,z]=core.localPos,X=p.s+s,Z=p.z+z,Y=p.h+h;
+      const {radius,angle,lintelY,stations,halfW,frame}=vaultSection(core);
+      const at=(d:number,a=angle,side=0):[number,number]=>[
+        X+Math.cos(a)*d-Math.sin(a)*side,Z+Math.sin(a)*d+Math.cos(a)*side];
+      const wall=(radius+1)*Math.cos(Math.PI/8),feet=Y-4;
+      for(let i=1;i<8;i++){
+        const point=at(wall,angle+i*Math.PI/4);
+        expect(m.eyeGap(...point,feet,.02)).toBeLessThan(0);
+        expect(m.push(...point,feet,.32,1.8)).not.toEqual(point);
+      }
+      expect(m.eyeGap(...at(wall),feet,.02)).toBeGreaterThan(0);
+      expect(m.soffit(...at(wall),feet)).toBeCloseTo(Y+lintelY);
+      expect(m.eyeGap(...at(core.radius*1.44),Y,.02)).toBeLessThan(0);
+      for(const d of stations){
+        expect(m.eyeGap(...at(d+.5,angle,halfW+frame/2),feet,.02)).toBeLessThan(0);
+        expect(m.push(...at(d+.5),feet,.32,1.8)).toEqual(at(d+.5));
+      }
+    }
   });
 
   it('grounds every tower and grades two clear paths around the wind shaft', () => {

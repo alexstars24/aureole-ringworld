@@ -11,8 +11,13 @@ export function ambient(day:any, up:any, sunE:any, elevation?:any){
   const open=up.clamp(0,1);
   const high=elevation===undefined?float(1):smoothstep(-.09,.62,elevation);
   const daylight=day.mul(high.mul(.38).add(.62));
-  const sky=mix(vec3(.017,.026,.045),vec3(.071,.106,.163),daylight);
-  const ground=mix(vec3(.012,.011,.013),vec3(.049,.036,.024),daylight);
+  // At the terminator a low, warm beam still reaches exposed faces;
+  // the valley floor sends less light back under a roof. On the dark
+  // side the illuminated opposite shore is high, not on the horizon.
+  const arch=elevation===undefined?float(1):smoothstep(.03,-.58,elevation);
+  const indirect=mix(vec3(.011,.016,.031),vec3(.022,.035,.054),arch);
+  const sky=mix(indirect,mix(vec3(.114,.097,.108),vec3(.077,.122,.187),high),daylight);
+  const ground=mix(vec3(.009,.009,.011),vec3(.062,.044,.028),daylight.mul(high.mul(.75).add(.25)));
   return mix(ground,sky,open.mul(.89).add(.11)).mul(sunE);
 }
 

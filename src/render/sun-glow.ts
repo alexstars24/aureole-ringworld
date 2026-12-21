@@ -42,9 +42,11 @@ export function resolveEdges(colour:any){
     const x=abs(dot(dx,luma)),y=abs(dot(dy,luma));
     const edge=abs(dot(l.sub(r),luma)).add(abs(dot(u.sub(d),luma)));
     const curvature=x.add(y);
-    const amount=smoothstep(.012,.092,curvature).mul(curvature.div(curvature.add(edge).add(.01)));
+    // A smooth ramp already cancels in the Laplacian. Avoid gating
+    // the filter on small changes in local contrast as a line moves.
+    const amount=curvature.div(curvature.add(edge.mul(.72)).add(.016));
     const corner=x.min(y).div(max(x,y).add(.01));
-    const filtered=c.add(dx.add(dy).mul(amount).mul(corner.mul(.11).add(.16)));
+    const filtered=c.add(dx.add(dy).mul(amount).mul(corner.mul(.045).add(.20)));
     return vec4(filtered,1);
   })();
 }

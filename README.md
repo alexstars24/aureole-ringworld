@@ -8,10 +8,10 @@ Explore the inside of a continuous 24 km × 2.4 km ring. The road overhead is th
 
 | Question | Start here |
 |---|---|
-| What is the game? | [Game design](docs/GAME_DESIGN.md) · [World — working draft](docs/WORLD.md) |
+| How should the game play? | [Game design](docs/GAME_DESIGN.md) · [Development roadmap](docs/ROADMAP.md) |
+| What is the setting? | [World — working draft and review](docs/WORLD.md) · [Story — on hold](docs/STORY.md) |
 | How is the country lived in? | [Landscapes](docs/LANDSCAPES.md) · [Sky islands](docs/SKY_ISLANDS_DESIGN.md#playable-layout) · [Settlements](docs/SETTLEMENTS.md) · [Life](docs/LIFE.md) |
 | What should it look and sound like? | [Art and reference studies](docs/ART.md) · [Audio](docs/AUDIO.md) · [Concepts](docs/concepts/) |
-| What's next? | [Roadmap](docs/ROADMAP.md) · [Story — on hold](docs/STORY.md) |
 | What changed and why? | [Changelog](CHANGELOG.md) · [Development log and evidence](docs/DEVLOG.md) |
 | Where do I work? | [Technical design and tests](docs/TECHNICAL_DESIGN.md) · [Credits](ASSETS.md) · [Collaboration](AGENTS.md) |
 
@@ -62,7 +62,7 @@ Open the game above and select **Explore**. On return, **Continue** resumes your
 
 **The village and the crown.** From the bridge street, take the return walk to the belfry or use **F → M → House of the Eight**, then **F** to land. Walk in and look down at either book. Use **E / X** to read the petition on blue or the ruling on red. At the palace the partner desks stand just inside the great arch. The records change with world time. A single bell at the bridge means a reply has arrived.
 
-**The sky castle.** From the White Nail, aim at the grass just west of the shaft on High Downs Oculus. Open the wing early and hold **Shift / RT**. Keep your gaze level on the crossing. Release about 125 m out, dip if high and brake with **Alt / LT** over the meadow. Follow either path around the open shaft, through a gate and into the Court of the Keys. To preview it directly, press **F → M → High Downs Oculus**. The other island shortcut, **Needlewater Cascade**, takes you above the hanging lake.
+**The sky castle.** From the White Nail, aim at the grass just west of the shaft on High Downs Oculus. Open the wing early and hold **W / left stick forward** with a level gaze. Ease off as you approach, bank with A / D and slow with **S / left stick back** over the meadow. Follow either path around the open shaft, through a gate and into the Court of the Keys. To preview it directly, press **F → M → High Downs Oculus**. The other island shortcut, **Needlewater Cascade**, takes you above the hanging lake.
 
 **The high circuit.** At the west meadow, look for the wide stairs furthest from the shaft. Climb to either domed lodge. Go on past the hanging lamps, turn along the east gallery behind the towers, then descend to the opposite covered walk and return to the meadow. Or follow the red or blue paving to the open end of a launch deck. Run, jump at the last brass crossbar and open the wing.
 

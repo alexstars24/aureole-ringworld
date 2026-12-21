@@ -67,6 +67,12 @@ it('retains a street clock from before the four lodgings and keeps their work of
   }
   expect(working.size).toBe(4);
   expect(asleep.size).toBe(4);
+  const night=now.remember();
+  expect(now.restore(night)).toBe(true);
+  now.step(.1,0,0,0,false,410,undefined,1);
+  for(const w of staff)expect([w.s,w.z]).toEqual(w.homeLife.pillow);
+  for(let i=0;i<150;i++)now.step(.1,0,1,0,false,411+i*.1,undefined,0);
+  expect(staff.every(w=>w.sleep===0)).toBe(true);
   expect(conversation(staff[0],false).topics[0][0]).toBe('Which copy counts?');
   expect(conversation(staff[2],false).topics[0][0]).toBe('Why set a place so late?');
 });

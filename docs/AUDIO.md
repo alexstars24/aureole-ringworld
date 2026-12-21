@@ -10,6 +10,8 @@ A channel controls the direct path and its room sends together. A sound already 
 
 ## Score
 
+**Production paused.** Keep the current playback for comparison. The notation is editable, but the current performance sounds too rigid. The collaborator’s examples are not yet available for review. Compare phrasing, dynamics and continuity on a real journey before choosing a recording or a specialist music model. No new tool, assets or redistribution rights are assumed.
+
 ### Agreed direction
 
 Write an original instrumental score with a Celtic identity and the range of a full orchestra. No singing, wordless voices or choir. This applies to the score, not to residents or wildlife. Use Minecraft as a reference for when music arrives and leaves room for silence. Take from the Middle-earth scores the idea that a familiar theme can carry different meanings through orchestration. Do not quote existing music or assign a looping track to each biome.

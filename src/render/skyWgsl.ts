@@ -76,7 +76,7 @@ fn pvn(q: vec2f, wx: i32) -> f32 {
   return mix(mix(h01(hash2(vec2i(x0, c.y), 5u)), h01(hash2(vec2i(x1, c.y), 5u)), u.x),
              mix(h01(hash2(vec2i(x0, c.y + 1), 5u)), h01(hash2(vec2i(x1, c.y + 1), 5u)), u.x), u.y);
 }
-fn skyRadiance(dir: vec3f, phi: f32, time: f32, px: f32) -> vec3f {
+fn skyRadiance(dir: vec3f, phi: f32, time: f32, px: f32, day: f32) -> vec3f {
   let cp=cos(phi); let sp=sin(phi);
   let d=vec3f(cp*dir.x+sp*dir.y,-sp*dir.x+cp*dir.y,dir.z);
   let source=vec3f(${f(Math.cos(SUN_TILT))},0.0,${f(Math.sin(SUN_TILT))});
@@ -85,6 +85,11 @@ fn skyRadiance(dir: vec3f, phi: f32, time: f32, px: f32) -> vec3f {
   let disk=1.0-sstep(0.019-px,0.019+px,r);
   let halo=exp(-r*7.0)*.55+exp(-r*25.0)*1.1+10.0*disk;
   let corona=pow(max(0.0,cos(a*6.0+time*.007)),40.0)*exp(-27.0*r)*.34;
+  // Bright adaptation lowers the contrast of faint sources first.
+  // The solar aperture is not part of the star field.
+  let aperture=vec3f(1.0,.737,.425)*(halo+corona)+vec3f(.22,.39,.66)*exp(-r*3.8);
+  let visibility=(1.-day)*(1.-day);
+  if (visibility < .0002) { return aperture; }
   // The faint stars and the rift belong to the same inclined sheet.
   let lat=dot(dir,vec3f(.469,-.625,.625));
   let band=exp(-lat*lat/.028);
@@ -93,9 +98,9 @@ fn skyRadiance(dir: vec3f, phi: f32, time: f32, px: f32) -> vec3f {
   let rift=abs(lat+.094*(clouds-.5));
   let dust=mix(.31,1.,sstep(.003,.048,rift));
   let glow=band*dust*clouds*clouds;
-  return stars(dir,px,band*dust)+vec3f(.0018,.0037,.010)
-     +mix(vec3f(.038,.067,.116),vec3f(.126,.103,.091),clouds)*glow
-     +vec3f(1.0,.737,.425)*(halo+corona)+vec3f(.22,.39,.66)*exp(-r*3.8);
+  let field=stars(dir,px,band*dust)+vec3f(.0018,.0037,.010)
+     +mix(vec3f(.038,.067,.116),vec3f(.126,.103,.091),clouds)*glow;
+  return aperture + visibility*field;
 }
 `;
 
@@ -122,6 +127,9 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32) -> vec4f {
   let mu = dot(rd, sun);
   let phR = 3.0 / (16.0 * PI) * (1.0 + mu * mu);
   let g = 0.78; let phM = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
+  // A lit column of air returns more light than a column in rim
+  // shadow. Integrate the blue diffuse lobe with the same extinction.
+  let diffuse=sR*sunE*vec3f(.042,.056,.073);
   let ext = sR + vec3f(sM * 1.1);
   var S = vec3f(0.0); var T = vec3f(1.0);
   // The same ray can cross a sunlit bank and the shadow of the rim.
@@ -180,7 +188,7 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32) -> vec4f {
     let solar = max(0.,mu)*max(0.,mu);
     let mist = mix(vec3f(.163,.298,.502),warm*.77,solar*.76)*fog*(.052+lit*.948);
     let dust = warm * (fog+.000011) * (.05+forward*(.32+low*.87)) * lit;
-    let scat = (sR*phR + sM*phM*warm) * sunE * lit + sR*sunE*.011 + mist + dust;
+    let scat = (sR*phR + sM*phM*warm) * sunE * lit + mix(sR*sunE*.011,diffuse,lit) + mist + dust;
     let extinction = ext + vec3f(fog);
     let Ts = exp(-extinction * dt);
     S += T * scat * (1.0 - Ts) / extinction;

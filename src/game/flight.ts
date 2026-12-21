@@ -66,8 +66,14 @@ export function advanceFlight(st:Body,dt:number,input:Input,surface:Surface,worl
     let h=Math.max(desired,surface(s,z));
     if(h<1085){
       // Stop at the underside of a deck before resolving the sides.
-      if(h>st.h&&masonry.eyeGap(st.s,st.z,h+1.83,.024)<0){
-        h=st.h;drift.h=Math.min(0,drift.h);
+      if(h>st.h){
+        // A single boosted substep can clear both faces of a canvas.
+        // Sweep from the previous feet, reserving the eye probe for lips.
+        const stop=(world.soffit?.(st.s,st.z,st.h)??Infinity)-1.87;
+        if(h>stop||masonry.eyeGap(st.s,st.z,h+1.83,.024)<0){
+          h=h>stop?Math.max(st.h,stop):st.h;
+          drift.h=Math.min(0,drift.h);
+        }
       }
       h=Math.max(h,world.ground(s,z,Math.max(st.h,h)));
       for(const q of rooms(s,z))if(nearRoom(q,s,z)){

@@ -27,7 +27,8 @@ function mode(x:number,z:number,amplitude:number,phase:number){
   return {s,z,k,rate:Math.sqrt(9.81*k),amplitude,phase};
 }
 export const swells=[
-  mode(.31,.083,.014,.7),mode(.46,-.23,.009,1.9),mode(.64,.42,.006,4.2),
+  mode(.31,.083,.010,.7),mode(.46,-.23,.006,1.9),mode(.64,.42,.004,4.2),
+  mode(.185,-.29,.005,3.7),mode(.83,.054,.004,5.31),
 ];
 // Two independent wavelength bands. Sample log frequency strata, not
 // mirrored pairs. Integer wave counts close each band on both axes and

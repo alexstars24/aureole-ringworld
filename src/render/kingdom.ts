@@ -78,10 +78,15 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  function awning(x:number,d:number,y:number,w:number,side:number,dye:number[]){
    const ox=x+side*2.25;
    for(const k of [-1,1]){
-     block(ox,d+k*w*.48,.105,.105,y-.2,y+2.54,oak,WOOD);
+     block(ox,d+k*w*.48,.105,.105,y-.2,y+2.54,oak,WOOD,true);
      block(ox,d+k*w*.48,.155,.155,y+2.52,y+2.67,gold,METAL);
    }
-   block(ox,d,.078,w, y+2.348,y+2.422,oak,WOOD);
+   block(ox,d,.078,w, y+2.348,y+2.422,oak,WOOD,true);
+   // Follow the actual sag from one fixed rail to the next. Both halves
+   // are thin, so the stall remains accessible from the street.
+   const mid=s+(x+ox)/2;
+   body.stairs(true,z+d,s+ox,mid,w,y+2.42,y+2.726,0,y+2.36,.06);
+   body.stairs(true,z+d,mid,s+x,w,y+2.726,y+3.23,0,y+2.66,.06);
    B.cloth.push({s:s+x,z:z+d,y:y+3.23,w,h:.81,dye,side});
    const table=x+side*(market.back-market.counter);
    block(table,d,.88,w*.86,y,y+.93,oak,WOOD,true);
@@ -516,6 +521,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      const a=x-k*2.36,b=x+k*2.36,d=-.22+k*1.36;
      const roof=[[a,e+.82,-.22],[a,e,d],[b,e,d],[b,e+.82,-.22]];
      const uv=[[0,1.59],[0,0],[4.72,0],[4.72,1.59]];
+     body.stairs(false,s+x,z+d,z-.22,4.72,e,e+.82,0,e-.092,.092);
      B.quad(roof,uv,[0,.856,.516*k],slate,ROOF+24);
      B.quad(roof.map(([u,h,z])=>[u,h-.092,z]).reverse(),uv,[0,-.856,-.516*k],oak,WOOD);
      block(x,d,4.85,.12,e-.15,e+.025,oak,WOOD);
@@ -526,7 +532,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    }
    block(x,-.22,4.96,.16,e+.72,e+.9,slate,ROOF+24);
    block(x,-.36,4.24,.32,e-.21,e+.02,oak,WOOD);
-   block(x,-.39,3.58,.104,y+1.29,y+2.31,blue,WOOD);
+   block(x,-.39,3.58,.104,y+1.29,y+2.31,blue,WOOD,true);
    for(const h of [1.29,2.31])block(x,-.35,3.55,.145,y+h-.04,y+h+.04,oak,WOOD);
    // Shallow strips in the vertical plane. Heights are relative to the board.
    function stroke(a:number,b:number,c:number,d:number,w=.048,col=trim,depth=0){
@@ -785,6 +791,32 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      }
    }
  }
+ // Emit only the exposed riser, never two opposing full-height walls
+ // on the same plane. Keep the stone survey continuous across the run.
+ function tread(across:boolean,centre:number,start:number,end:number,width:number,
+   bottom:number,previous:number,top:number,c:number[],last:boolean){
+   const side=Math.sign(end-start),a=width/2,run=Math.abs(end-start);
+   const point=(u:number,y:number,v:number)=>across?[v,y,centre+u]:[centre+u,y,v];
+   const normal=(u:number,v:number)=>across?[v,0,u]:[u,0,v];
+   const u0=side*(across?-a:a),u1=-u0;
+   const p=(u:number,v:number)=>point(u,top,v);
+   const seam=side*start;
+   B.quad([p(u0,start),p(u1,start),p(u1,end),p(u0,end)],
+     [[0,seam],[width,seam],[width,seam+run],[0,seam+run]],[0,1,0],c,stone);
+   function riser(d:number,low:number,n:number){
+     if(low>=top)return;
+     const l=n===-side?u0:u1;
+     B.quad([point(l,low,d),point(-l,low,d),p(-l,d),p(l,d)],
+       [[0,low],[width,low],[width,top],[0,top]],normal(0,n),c,stone);
+   }
+   riser(start,previous,-side);
+   if(last)riser(end,bottom,side);
+   for(const u of [-a,a]){
+     const l=u===u0?end:start,r=u===u0?start:end;
+     B.quad([point(u,bottom,l),point(u,bottom,r),p(u,r),p(u,l)],
+       [[l,bottom],[r,bottom],[r,top],[l,top]],normal(Math.sign(u),0),c,stone);
+   }
+ }
  // Open water landing. The first terrace is reached by two winding stairs.
  block(-155,0,17,51,137,153.12,grey,stone,true,true);
  for(const k of [-1,1]){
@@ -793,7 +825,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    for(let i=0;i<58;i++){
      const y=153.18+17.13*(i+1)/58;
      const d=k*(2.42+i*.68);
-     block(-153.15,d,4.95,.68,148,y,chalk);
+     tread(false,-153.15,d-k*.34,d+k*.34,4.95,148,i?y-17.13/58:148,y,chalk,i===57);
      // Stepped coping and square newels above the landing. Keep the centre
      // of the run clear; the two flights share the water-landing approach.
      block(-155.38,d,.54,.7,y-.32,y+.76,base,stone,true);
@@ -829,7 +861,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    body.stairs(across,(across?z:s)+x,origin+d,origin+end,width,lo,hi,count,lo-.48);
    for(let i=0;i<count;i++){
      const p=d+(i+.5)*run,h=lo+(hi-lo)*(i+1)/count,l=Math.abs(run);
-     block(across?p:x,across?x:p,across?l:width,across?width:l,lo-.48,h,i%5?chalk:trim);
+     tread(across,x,d+i*run,d+(i+1)*run,width,lo-.48,i?lo+(hi-lo)*i/count:lo-.48,h,i%5?chalk:trim,i===count-1);
      if(!across){
        block(x-width/2+.09,p,.18,l,h-.6,h+.96,base,stone,true);
        block(x-width/2+.09,p,.27,l,h+.96,h+1.05,trim);
@@ -1013,7 +1045,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    body.stairs(true,z+4,s+k*11.44,s+k*(11.44+run),4.6,4.1,11.62,40,-4);
    for(let i=0;i<40;i++){
      const x=k*(11.44+(i+.5)*run/40),y=4.1+(i+1)*7.52/40;
-     block(x,4,run/40,4.6,-4,y,i%5?chalk:trim);
+     tread(true,4,x-k*run/80,x+k*run/80,4.6,-4,i?y-7.52/40:-4,y,i%5?chalk:trim,i===39);
      for(const q of [-1,1]){
        block(x,4+q*2.14,run/40+.01,.43,y-.1,y+.69,base,stone,true);
        if(i%8===0)block(x,4+q*2.14,.46,.57,y+.63,y+1.17,trim);
@@ -1035,7 +1067,9 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      if(n>1)body.stairs(false,s+u,z+425-lo,z+425-hi,5.17,h,t,n,h-1.4);
      for(let i=0;i<n;i++){
        const d=425-lo-(i+.5)*(hi-lo)/n,y=h+(t-h)*(i+1)/n;
-       block(u,d,5.17,(hi-lo)/n,Math.min(y-1.4,floor(s+u,z+d)-1),y,i%7?chalk:trim,stone,n===1,true);
+       const foot=Math.min(y-1.4,floor(s+u,z+d)-1);
+       if(n===1)block(u,d,5.17,hi-lo,foot,y,trim,stone,true,true);
+       else tread(false,u,425-lo-i*(hi-lo)/n,425-lo-(i+1)*(hi-lo)/n,5.17,foot,i?y-(t-h)/n:foot,y,i%7?chalk:trim,i===n-1);
        if(j===1||j===4)for(const side of [-1,1]){
          block(u+side*2.55,d,.57,(hi-lo)/n+.008,y-.18,y+.57,base,stone,true);
          if(i%7===0)block(u+side*2.55,d,.71,.71,y+.49,y+1.12,trim);

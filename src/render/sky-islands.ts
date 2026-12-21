@@ -3,9 +3,10 @@
 // rotating anti-gravity core, hanging lake, misty waterfall in
 // island-local coordinates driven by a live pose uniform so a future collapse drops it intact.
 import * as THREE from 'three/webgpu';
+import { sprayFlight } from './falls.ts';
 import { stripToWorld } from '../ring/const.ts';
 import {
-  fract, frontFacing, select, texture, int, attribute, uniform, vec2, vec3, float, sin, cos, abs, dot, mix,
+  frontFacing, select, texture, int, attribute, uniform, vec2, vec3, float, sin, cos, abs, dot, mix,
   smoothstep, step, normalize, length, positionGeometry, normalGeometry,
   varying, transformNormalToView, mx_noise_float, positionWorld, cameraPosition,
 } from 'three/tsl';
@@ -14,7 +15,7 @@ import { L } from './ground.ts';
 import { NEAR_CASTER } from './shadows.ts';
 import { ambient } from './light.ts';
 import { blown, heading } from './wind.ts';
-import { buildSkyIslands, springReach, poolSection, fallPath, court, type BuiltSkyIsland, type SkyIslandSpec } from '../ring/sky-islands.ts';
+import { vaultSection, buildSkyIslands, springReach, poolSection, fallPath, court, type BuiltSkyIsland, type SkyIslandSpec } from '../ring/sky-islands.ts';
 import { mulberry, ss } from '../ring/noise.ts';
 import type { Corner, Stratum } from '../ring/strata.ts';
 import type { Masonry } from '../ring/masonry.ts';
@@ -198,9 +199,7 @@ function buildCoreAndVaultGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
   const core = spec.core!;
   const [cx, cy, cz] = core.localPos;
   const r = core.radius;
-  const vr = core.chamberRadius;
-  const [px, pz] = core.portalDir;
-  const portalAng = Math.atan2(pz, px);
+  const {radius:vr,px,pz,angle:portalAng,floorY,roofY,wallT,lintelY,halfW,frame,depth,stations}=vaultSection(core);
   const pos: number[] = [], nrm: number[] = [], spin: number[] = [], aux: number[] = [], idx: number[] = [];
 
   const pushQuad = (pts: number[][], rate: number, phase: number, glow: number) => {
@@ -262,7 +261,7 @@ function buildCoreAndVaultGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
 
   // ---- B. Enclosed Octagonal Vault Shell + Narrow Passage Portal Frame ----
   // Floor sits ~6.2 m below core centre; vaulted roof ~8.8 m above core centre.
-  const floorY = -6.2, roofY = 8.8, wallT = 2.4;
+
   const vPt = (rad: number, y: number, k: number) => {
     const a = portalAng + ((k - 0.5) / N) * Math.PI * 2;
     return [Math.cos(a) * rad, y, Math.sin(a) * rad];
@@ -271,27 +270,29 @@ function buildCoreAndVaultGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
     const k1 = (k + 1) % N;
     // Segment k === 0 faces portalAng -> leave an open doorway (height 6.2 m) with an overhead lintel
     if (k === 0) {
-      const lintelY = floorY + 6.4;
+
       pushQuad([vPt(vr, lintelY, k1), vPt(vr, lintelY, k), vPt(vr, roofY, k), vPt(vr, roofY, k1)], 0, 0, 0);
       pushQuad([vPt(vr + wallT, lintelY, k), vPt(vr + wallT, lintelY, k1), vPt(vr + wallT, roofY, k1), vPt(vr + wallT, roofY, k)], 0, 0, 0);
       pushQuad([vPt(vr, lintelY, k), vPt(vr + wallT, lintelY, k), vPt(vr + wallT, lintelY, k1), vPt(vr, lintelY, k1)], 0, 0, 0.35);
       // Narrow tunnel frame extending along portalDir (20 m long passage ribs + subtle guide strips)
-      const tx = -pz, tz = px;
-      const halfW = 3.1;
-      for (const dist of [vr + 2, vr + 9, vr + 16]) {
-        for (const side of [-1, 1]) {
-          const bx = px * dist + tx * side * halfW, bz = pz * dist + tz * side * halfW;
-          const bx2 = px * (dist + 1.4) + tx * side * halfW, bz2 = pz * (dist + 1.4) + tz * side * halfW;
-          // Dark ceramic portal pillar + faint luminous vertical guide seam inside the passage
-          pushQuad([[bx, floorY, bz], [bx2, floorY, bz2], [bx2, lintelY, bz2], [bx, lintelY, bz]], 0, 0, 0);
-          pushQuad([[bx, floorY + 0.6, bz], [bx2, floorY + 0.6, bz2], [bx2, floorY + 1.0, bz2], [bx, floorY + 1.0, bz]], 0, 0, 0.85);
+      // Solid jambs and lintels, with the guide band replacing its
+      // strip of ceramic rather than competing for the same depth.
+      function rib(start:number,l:number,r:number,b:number,t:number,glow=0){
+        const point=(d:number,w:number,y:number)=>[px*d-pz*w,y,pz*d+px*w];
+        const end=start+depth;
+        const a=point(start,l,b),c=point(start,r,b),e=point(end,r,b),g=point(end,l,b);
+        const A=point(start,l,t),C=point(start,r,t),E=point(end,r,t),G=point(end,l,t);
+        for(const face of [[a,c,C,A],[c,e,E,C],[e,g,G,E],[g,a,A,G]])pushQuad(face,0,0,glow);
+        if(b===floorY||b===lintelY)pushQuad([a,g,e,c],0,0,0);
+        if(t>lintelY)pushQuad([A,C,E,G],0,0,0);
+      }
+      for(const d of stations){
+        for(const l of [-halfW-frame,halfW]){
+          rib(d,l,l+frame,floorY,floorY+.6);
+          rib(d,l,l+frame,floorY+.6,floorY+1,.85);
+          rib(d,l,l+frame,floorY+1,lintelY);
         }
-        // Overhead passage arch beam
-        const ax0 = px * dist - tx * halfW, az0 = pz * dist - tz * halfW;
-        const ax1 = px * dist + tx * halfW, az1 = pz * dist + tz * halfW;
-        const ax0b = px * (dist + 1.4) - tx * halfW, az0b = pz * (dist + 1.4) - tz * halfW;
-        const ax1b = px * (dist + 1.4) + tx * halfW, az1b = pz * (dist + 1.4) + tz * halfW;
-        pushQuad([[ax0, lintelY, az0], [ax1, lintelY, az1], [ax1b, lintelY, az1b], [ax0b, lintelY, az0b]], 0, 0, 0);
+        rib(d,-halfW-frame,halfW+frame,lintelY,lintelY+frame);
       }
     } else {
       // Solid interior & exterior vault wall + faint horizontal interior seam line
@@ -452,9 +453,6 @@ function buildCascadeGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
 // sprite. Each drop has one launch point, velocity and flight duration.
 function impactSpray(spec:SkyIslandSpec,C:SkyIslandCtx){
   const f=spec.cascade!,rand=mulberry(761);
-  const geo=new THREE.InstancedBufferGeometry();
-  const seed=new THREE.TetrahedronGeometry(1);
-  geo.setAttribute('position',seed.getAttribute('position'));
   const initial:number[]=[],velocity:number[]=[];
   for(let i=0;i<1300;i++){
     const a=rand()*6.283,run=.84+rand()*4.4;
@@ -462,12 +460,7 @@ function impactSpray(spec:SkyIslandSpec,C:SkyIslandCtx){
     initial.push((rand()-.5)*f.width*1.54,(rand()-.5)*4.7,rand(),.016+.069*rand()**2);
     velocity.push(Math.cos(a)*run,rise,Math.sin(a)*run);
   }
-  geo.instanceCount=initial.length/4;
-  geo.setAttribute('aLaunch',new THREE.InstancedBufferAttribute(new Float32Array(initial),4));
-  geo.setAttribute('aSpeed',new THREE.InstancedBufferAttribute(new Float32Array(velocity),3));
-  const a:any=attribute('aLaunch','vec4'),v:any=attribute('aSpeed','vec3');
-  const life=v.y.mul(2/9.81),age=fract(C.uTime.div(life).add(a.z)).mul(life);
-  const d=positionGeometry.mul(a.w).add(v.mul(age));
+  const {geo,a,age,d}=sprayFlight(initial,velocity,C.uTime);
   const p=spec.anchorPose;
   // Reconstruct the wind at launch. Spray already airborne must not
   // slide sideways when the impact centre moves.
@@ -481,7 +474,7 @@ function impactSpray(spec:SkyIslandSpec,C:SkyIslandCtx){
   const run=a.y.add(f.run+fallPath(spec).throwDistance);
   const x=s.add(spec.pool!.localS).add(ds).add(run.mul(f.dirS)).sub(a.x.mul(f.dirZ)).add(d.x);
   const y=z.add(spec.pool!.localZ).add(dz).add(run.mul(f.dirZ)).add(a.x.mul(f.dirS)).add(d.z);
-  const h=d.y.sub(age.mul(age).mul(4.905)).add((spec.impactTarget!.restingH+spec.dropOffset)-.024);
+  const h=d.y.add((spec.impactTarget!.restingH+spec.dropOffset)-.024);
   const mat=new THREE.MeshBasicNodeMaterial({transparent:true,depthWrite:false});
   mat.positionNode=C.bend(x,h,y);
   const sun=C.shadowFn({P:mat.positionNode,L:C.uSun}).mul(smoothstep(-.08,.2,dot(C.frame(x).up,C.uSun)));

@@ -16,6 +16,18 @@ it('leaves the eye of a dome open to the same extent for the body, floor, ceilin
   expect(m.eyeGap(104,30,10.5,.2)).toBeLessThan(0);
 });
 
+it('leaves the empty corners of an angled wall open across spatial cells',()=>{
+  const m=new Masonry();
+  m.beam(63,31,16,.4,2,7,Math.PI/4);
+  expect(m.support(68,36,8)).toBe(7);
+  expect(m.soffit(68,36,1)).toBe(2);
+  const [x,z]=m.push(68,36.1,3,.3,1.8);
+  expect((z-x+32)/Math.SQRT2).toBeCloseTo(.5);
+  expect(m.eyeGap(68,26,3,.1)).toBeGreaterThan(0);
+  expect(m.push(68,26,3,.3,1.8)).toEqual([68,26]);
+  expect(m.support(68,26,8)).toBe(-Infinity);
+});
+
 it('smooths support without exposing the front or underside of any tread',()=>{
   const m=new Masonry();
   m.stairs(false,100,30,25,2,10,13,15,9.75,.25);

@@ -1,6 +1,7 @@
 import {expect,it} from 'vitest';
 import {createPlayer,idleInput as input} from '../src/game/player.ts';
 import {advanceFlight,moveSurvey,type Pilot as View} from '../src/game/flight.ts';
+import {Masonry} from '../src/ring/masonry.ts';
 import {Controls,defaults} from '../src/game/controls.ts';
 
 const world={ground:()=>0,water:()=>-100,circ:24000,halfWidth:1200};
@@ -108,4 +109,16 @@ it('stops the flying body at a thin wall and under a low deck even during booste
   for(let i=0;i<5;i++)advanceFlight(st,.04,{...input,sprint:true,moveY:1,jump:true},world.ground,solid,()=>[],ceiling);
   expect(st.s).toBeCloseTo(52.65);expect(st.h).toBeGreaterThan(2.4);
   expect(st.h+1.83).toBeLessThanOrEqual(5);expect(st.vh).toBe(0);
+});
+
+it('cannot boost through a sloping canvas thinner than one flight substep',()=>{
+  const m=new Masonry(),st=createPlayer(world,50,0).st;
+  m.stairs(true,0,49,51,4,3,3.4,0,2.94,.06);
+  const scene={...world,soffit:m.soffit.bind(m),ground:m.support.bind(m)};
+  Object.assign(st,{mode:'flight',h:1.18,vh:130});
+  advanceFlight(st,.08,{...input,sprint:true,jump:true},world.ground,scene,()=>[],m);
+  expect(st.h+1.87).toBeCloseTo(3.14);
+  expect(st.vh).toBe(0);
+  expect(m.support(50,0,3)).toBe(-Infinity);
+  expect(m.support(50,0,3.22)).toBeCloseTo(3.2);
 });

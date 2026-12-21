@@ -60,7 +60,14 @@ function surfaceSlope(field:Spectrum,p:any,t:any,wind:any,fetch:any,width:any){
   const {q,ds,dz,long}=carried(p,t);
   const sample=(period:number)=>field.sample(q.div(period))
     .level(width.mul(GRID/period).max(1).log2());
-  const small=sample(chop.period).xy.add(sample(catspaw.period).zw);
+  // A second, oblique wave train breaks the dominant 12.8 m
+  // return. The 3:4:5 basis closes on this ring (1875 periods); rotate
+  // the slope back into strip coordinates and preserve total variance.
+  const a=vec2(.8,.6),b=vec2(-.6,.8);
+  const cross=field.sample(vec2(dot(q,a),dot(q,b)).div(catspaw.period).add(vec2(.31,.73)))
+    .level(width.mul(GRID/catspaw.period).max(1).log2()).zw;
+  const fine=sample(catspaw.period).zw.mul(.8).add(a.mul(cross.x).add(b.mul(cross.y)).mul(.6));
+  const small=sample(chop.period).xy.add(fine);
   const gradient=vec2(dot(small,ds),dot(small,dz));
   return long.mul(wind.mul(.46).add(.54)).mul(fetch)
     .add(gradient.mul(wind.mul(.98).add(.38)));

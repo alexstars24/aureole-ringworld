@@ -11,6 +11,12 @@ The player chooses a destination, decides how to reach it and follows whatever c
 - **At hand**, let the player try something. A lamp goes dark, a loom answers a stroke, the mill leaves lower into a path across the water. Use one contextual action with a clear reach and an unobstructed target.
 - **On return**, a familiar street should be recognisable in different light. Workers finish an errand while the player is away. A changed lamp stays changed. A different approach reveals a door hidden on the first visit.
 
+## Rest and waking (proposal)
+
+Rest should change when the traveller can explore, not impose a sleep meter. Use the ordinary nearby action at a free guest bed. Keep private and occupied beds unavailable. Let the traveller lie down, get up early, or stay until **local** morning. Leave a safe place to stand on the same floor. Do not take time from a cancelled action.
+
+The sky currently completes a cycle in 24 minutes of active play. Morning differs around the ring. Time spent asleep must advance work, animals, lights and mechanisms consistently with time spent away. A reload must not repeat the night, strand the traveller in furniture or reset the village. This is a design test, not a shipped action.
+
 ## Movement and presence
 
 The person owns position, momentum and senses. First person is the default, with hands in view. Third person follows the same traveller. Looking straight up must leave the eye clear of the ground. Accept brief taps and maintain held travel directions through mode changes.

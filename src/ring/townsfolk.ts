@@ -262,7 +262,16 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
       talk.step(dt,v);
       for(const w of people){
         const onIsland=w.post==='scribe'||w.post==='steward';
-        const dark=(onIsland?courtNight:localNight?.[w.v.index]??night)>.51+.134*w.seed;
+        const dark=(onIsland?courtNight:localNight?.[w.v.index]??night)>.34+.42*w.seed;
+        // A sleeper has already reached the pillow. Advance breathing
+        // and keep the wake delay, but do no path, avoidance or room work.
+        if(dark&&w.sleep===1&&w.task==='rest'&&!w.wave&&!w.saying&&talk.active?.person!==w){
+          w.phase+=2.2*dt;
+          w.pause=2+w.seed*8;
+          w.moving=w.pace=0;
+          [w.s,w.z]=w.homeLife.pillow;
+          continue;
+        }
         const {run,crossing}=w.homeLife;
         if(crossing&&open&&w.trip===run&&!w.crossed&&w.dir>0){
           const t=w.t;startShift(w,true);w.t=t;

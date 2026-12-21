@@ -2,7 +2,7 @@
 // V follows the fibres. Only a cut end exposes the rings. Widths below
 // are screen footprints in metres, never a fixed radius around the eye.
 import type * as T from 'three/webgpu';
-import { Fn, attribute, vec2, vec3, abs, sin, float, int, step, dot, fract, select, mix, normalize, cross,
+import { Fn, varying, attribute, vec2, vec3, abs, sin, float, int, step, dot, fract, select, mix, normalize,
   smoothstep, dFdx, dFdy, max, min, hash, clamp, round, floor, texture, positionWorld, cameraPosition, length } from 'three/tsl';
 import { R } from '../ring/const.ts';
 import { vault } from '../ring/formations.ts';
@@ -50,9 +50,11 @@ function carpentry(u:any,v:any,foot:any,key:any,logs:any,planks:any,end:any){
 }
 
 export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,contacts:ReturnType<typeof softContacts>){
-  const meta=attribute('bmeta','vec2'),meta2=attribute('bmeta2','vec2'),paint=attribute('bcol','vec4');
+  const meta=attribute('bmeta','vec2'),meta2=varying(attribute('bmeta2','vec2'),'vFaceKey').setInterpolation('flat'),paint=attribute('bcol','vec4');
   const bcol=paint.rgb.mul(2);
   const u=meta.x,vv=meta.y,code=round(paint.w.mul(65535)),kind=code.mod(8),pat=code.div(8).floor();
+  // A face identifier is constant, but interpolating it across a thin
+  // triangle can straddle an integer hash boundary (especially indoors).
   const len=meta2.x,seed=meta2.y;
   const dist=length(positionWorld.sub(cameraPosition));
   const faceUV=vec2(u,vv),foot=dFdx(faceUV).abs().add(dFdy(faceUV).abs());
@@ -103,7 +105,9 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   // Select per face on natural rock. Use actual height along the ring for
   // strata and weather, so a course survives across separate pieces.
   const axial=vec3(vertical.y,vertical.x.negate(),0);
-  const face=cross(dFdx(positionWorld),dFdy(positionWorld));
+  // Choose the projection from the authored normal. Millimetre-scale
+  // derivatives of kilometre coordinates switched axes on a slow pan.
+  const face=attribute('normal','vec3');
   const pitch=abs(dot(face,axial)),rise=abs(dot(face,vertical));
   const level=float(R).sub(length(positionWorld.xy));
   const east=positionWorld.x.mul(Math.cos(vault.s/R)).add(positionWorld.y.mul(Math.sin(vault.s/R)));
