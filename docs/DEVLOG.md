@@ -2,6 +2,12 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Setting review for both authors · Codex
+
+- **Scope.** Documentation only. No setup or rebake for this change. The [previous game handoff](#2026-12-15--quiet-steps-tidal-shelves-and-the-quarry--codex) still applies. The setting draft and working names remain in place. Neither the builders’ purpose nor the cause of the delay has been chosen.
+- **Checks.** Verified 13 local links in the changed lines, the strip area and the conditional rotation period. All 227 existing tests passed; these do not validate the proposed setting.
+- **Next discussion.** Compare [why the ring was built](WORLD.md#why-build-a-living-harbour) by what each explanation predicts at the same site. Let both authors review that choice before proceeding. The physics and resource estimates remain open; no game or narrative work follows automatically.
+
 ## 2026-12-15 · Quiet steps, tidal shelves and the quarry · Codex
 
 - **Setup.** Rebake required over a4b0581: `npm run bake`, then `npm run build`. Fresh checkout: `npm ci` first. Atlas illustration refreshed. No journey migration. New mix keys fall back independently; menu adjustments write preferences without serialising the whole journey.

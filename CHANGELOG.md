@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Record open questions about the living harbour, settlement and Maren’s return, with a review order for both authors. Documentation only.
+
 - 2026-12-15 · Codex · Smooth upstream reflections and shallow banks, cut tidal rills, rebuild reed heads and quarry hoists, relax hovering hands and add separate sound levels with quieter footsteps. Run `npm run bake` before rebuilding.
 
 - 2026-12-15 · Codex · Pack buildings and cull unseen plants, fit dome inlays, fix flying gravel and return shadows, align both views with footsteps and restore the water theme with an Irish whistle answer.

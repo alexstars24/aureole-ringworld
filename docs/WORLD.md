@@ -1,5 +1,7 @@
 # World
 
+**Working draft.** The geography describes the current game. Its history and engineering are open to revision. See [Questions for the authors](#questions-for-the-authors) for the alternatives under discussion.
+
 [The water agreement](#the-water-agreement) · [Eight settlements](#the-circuit) · [Living things](#living-things) · [Glossary](#shared-glossary-for-chinese-discussion)
 
 In Bellhaven there are two answers to the question, “Where was your house before it was here?” One is an address on the next terrace. The other is a stretch of pale water in the sky. When the water is in sunlight, the older families can point out the bend in the shore where their street went under.
@@ -201,6 +203,34 @@ Little silver fish gather over the deep, cooler seams in the freshwater beds. A 
 Boatmen say the white birds have followed a single morning since the first harbour opened. There are several colonies. Each lifts as the light reaches its own ledge, while a second flock is still settling on the other side of the world. It is possible to see the morning pass from one to the next in the sky.
 
 On the green, work is set by the light on that street. A mallet is laid down at the end of a pass. A visitor waits for the next pause. At home a lamp on the shelf gives enough light to find a cup without keeping the room lit from the hearth. A green board bearing a pale lozenge offers the use of the fire. Two pale leaves on ochre mean the household keeps books open to its neighbours. An open door alone makes neither promise.
+
+## Questions for the authors
+
+These are proposals to test against the country described above. They do not settle its history.
+
+### Why build a living harbour?
+
+A ship can take on water without a forest. What did the builders need a whole landscape for? Compare a supply port, a refuge that preserved living communities and a nursery that raised soil, seed and breeding stock for other settlements. A nursery might also supply ships. What would each leave behind at a quay, under a pasture or in the floating beds? Were the builders related to the settlers? Which species preceded the expedition, and which arrived with it?
+
+The proposed setting pairs a star with a quiet black hole, **The Eye（天眼）**. The name could survive in local belief even if the astronomy changes. Three physical questions remain:
+
+- **Daylight.** For a 24 km circumference and one Earth gravity at the ground, the radius is about 3.82 km and a rotation takes about 124 seconds. A 35° tilt alone does not give the valleys a long day. Explain what a resident sees during one turn, including the stars, before choosing how light reaches the ground and the high court.
+- **Climate.** Where do heat, moisture and power go across a strip only 2.4 km wide? Trace one route from ice to pasture or from salt to marsh. What keeps the boundary in place, who maintains it and what happens when a pump stops?
+- **Memory.** “The Eye remembers” is a possible belief. A recognisable image of a street centuries ago would need a way to collect and resolve the light, or a surviving record. A reflection alone does not explain it.
+
+### Who never came?
+
+One possible founding story: surveyors and builders followed a beacon along a failing route. They laid out Linden for families due on later ships. The ships never came. By the time the last person who remembered the departure died, the people waiting had made a home of their own.
+
+Compare this with a route survey stranded at the last working harbour or a ship forced to land. What was the expedition equipped to do? Could it leave, send a message or mount a rescue? Distinguish a ship that never sailed from one that was told to turn back. What could either shore actually know? A street wider than the town ever needed might be evidence of the plan. It would tell us nothing about the fate of the passengers.
+
+### What could the valleys sustain?
+
+- **People and work.** The strip has 57.6 km² of surface before subtracting water and unsuitable ground. Account for the founding population, food, fuel, repairs and spare labour before choosing the size of the villages or the court. How much stone could people lift to the island? Which foundations might already have been there?
+- **Knowledge and tools.** Separate what a school can teach, what a workshop can repair and what it can make from local materials. A miller might understand a generator yet have no source of insulated wire. What would the next generation keep, adapt or lose?
+- **Power.** The dam explains why people entrusted someone with the keys. Why did they let her children keep them? Who opposed the transfer, who paid for the move and what power could a village still withhold? Give the present generation a dispute of its own.
+
+Keep events, surviving records and local beliefs distinct. At Linden the signed deed counts owners; the bread list counts mouths. Both can be honest and leave descendants with different answers to “Who gave up the town?” Keep that kind of disagreement alive even if the founding story changes.
 
 ## Shared glossary for Chinese discussion
 
