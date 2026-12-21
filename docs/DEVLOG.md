@@ -2,6 +2,13 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-21 · Aiming grapple hook and pendulum swing · maaaxishere111
+
+- **Traversal.** Added a 150 m mechanical grapple hook fired from the field-glass sight (`Q` + `R`) at 240 m/s against solid terrain, sky islands, shards, masonry, and roofs (excluding open water). On latch, the rope locks at the impact distance for 3D pendulum swinging with tangential `WASD` pumping rather than pulling the player immediately.
+- **Controls.** Holding `R` reels in (`15 m/s`, min `2.5 m`), holding `X` pays out rope (`12 m/s`, max `150 m`), `C` cleanly releases with momentum, and `V` (wing) or other mode transitions (swim, climb, mantle, flight, ride) automatically detach. `Space` stays tethered so jumping does not break the line.
+- **Visuals & HUD.** Added `src/render/grapple.ts` (dynamic 6-sided braided rope tube with catenary slack + 3-fluke brass grappling hook in curved ring space) and brass reticle feedback (`#sight.ready`) with live range readout while aiming.
+- **Verification.** Added `tests/grapple.test.ts`, ran full unit tests (`npx vitest run --maxWorkers=4`) and `npm run build` cleanly. No browser playtest capture in this pass; no terrain rebake needed.
+
 ## 2026-12-15 · Occupied rooms and moving surfaces · Codex
 
 - **Setup.** No rebake over 21112d4. Fresh checkout: bake first, then build. Leave the score and setting alone. The release checks below use the offline file, not the editor.

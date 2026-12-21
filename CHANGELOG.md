@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-21 · maaaxishere111 · Add a 150 m aiming grapple hook (`Q` + `R`) with 3D pendulum swinging, reel-in (`R`), rope pay-out (`X`), release (`C`), wing-open detach (`V`), brass reticle feedback, and a 3D braided rope and hook renderer.
+
 - 2026-12-15 · Codex · Stabilise turns and distant shadows, separate direct sun from sky and room light, rebuild stair joints and sloping shelter contacts, and give residents and guests usable beds.
 
 - 2026-12-15 · Codex · Separate playable milestones from setting review, repair stair and vault surfaces, share waterfall spray and adjust twilight, waves and household rest.

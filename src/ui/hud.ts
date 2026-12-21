@@ -64,23 +64,30 @@ export function createHud(input:Controls){
     if(html===lastPrompt)return;
     $('prompt').innerHTML=lastPrompt=html;
   }
-  function update(time:number,st:Body,action:string|undefined,aim:boolean){
+  function update(time:number,st:Body,action:string|undefined,aim:boolean,grappleDist:number|null=null){
     // The way out is always available, but it should not sit across
     // the view for the entire crossing, ride or rest.
     const seated=action==='Dismount'||action==='Leave skiff'||action==='Stand up';
     const hint=hints(time,!input.opts.guided||aim?null:seated?'seat':action?null:
       st.mode==='swim'||st.mode==='climb'?st.mode:
       st.mode==='ground'&&Math.hypot(st.groundS,st.groundZ)>.9?'slope':null);
-    if(aim)prompt('');
+    if(aim){
+      if(grappleDist!==null)prompt(`${key('grab')}Grapple (${Math.round(grappleDist)} m)`);
+      else prompt('');
+    }
+    else if(st.grapple?.phase==='attached'&&input.opts.guided){
+      prompt(`${key('grab')}Reel　${key('slack')}Pay out　${key('down')}Release　${key('wing')}Glide`);
+    }
     else if(action&&(!seated||hint==='seat')&&(input.opts.guided||action==='Lower bridge'||action==='Raise bridge'||action==='Cancel lift'))prompt(key('use')+action);
     else if(hint==='swim')prompt(key('down')+'Dive　'+key('jump')+'Rise');
     else if(hint==='climb')prompt(key('down')+'Let go');
     else if(hint==='slope')prompt(key('grab')+'Grip slope');
     else prompt('');
   }
-  function meters(st:Body,aim:boolean){
+  function meters(st:Body,aim:boolean,grappleReady=false){
     sight.hidden=!aim;
-    if(aim)prompt('');
+    sight.classList.toggle('ready',aim&&grappleReady);
+    if(aim&&!grappleReady)prompt('');
     stamina.hidden=st.stamina>99.4;
     if(!stamina.hidden)stamina.style.transform=`scaleX(${st.stamina/100})`;
     if(!input.opts.captions&&$('subtitle').textContent)$('subtitle').textContent='';

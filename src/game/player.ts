@@ -33,14 +33,40 @@ export interface Input {
   jumpPressed: boolean;   // this frame
   down: boolean;          // dive or let go
   downPressed?: boolean;  // a fresh descent can follow key-up between simulation frames
-  wing?: boolean; grab?: boolean; pitch?: number;
+  wing?: boolean; grab?: boolean; slack?: boolean; pitch?: number;
 }
+
+export interface GrappleState {
+  phase: 'flying' | 'attached' | 'retracting';
+  /** Anchor point in strip coordinates */
+  as: number; az: number; ah: number;
+  /** Current hook tip position in strip coordinates */
+  ts: number; tz: number; th: number;
+  /** Current rope length (m) */
+  length: number;
+  /** Maximum rope length (m) */
+  maxLength: number;
+  /** Whether the cast hit a solid anchor */
+  willAttach: boolean;
+}
+
+export const GRAPPLE = {
+  maxLength: 150,
+  minLength: 2.5,
+  launchSpeed: 240,
+  retractSpeed: 260,
+  reelSpeed: 15,
+  slackSpeed: 12,
+  swingAccel: 11.5,
+  maxSwingSpeed: 38,
+  handHeight: 1.35,
+} as const;
 
 export const idleInput:Readonly<Input>={
   moveX:0, moveY:0, camYaw:0, sprint:false, walk:false, jump:false, jumpPressed:false, down:false,
 };
 
-type TravelEvent = 'jump' | 'open-wing' | 'enter-water' | 'hard-landing';
+type TravelEvent = 'jump' | 'open-wing' | 'enter-water' | 'hard-landing' | 'grapple-latch';
 
 export const P = {
   // A short push off, followed by an even stride. Release brakes faster than acceleration.
@@ -79,9 +105,11 @@ export function createPlayer(w: World, s0: number, z0: number) {
     submerged: 0,         // metres below the ordinary surface-swim position
     bank:0, pull:0, tuck:0, handHeight:0, handReach:0, trim:0,
     dash: 0,              // seconds left of the sprint's opening burst
+    grapple: null as GrappleState | null,
     events: [] as TravelEvent[],
   };
   const wrap = (s: number) => ((s % w.circ) + w.circ) % w.circ;
+  const ringDelta = (ds: number) => ds - Math.round(ds / w.circ) * w.circ;
   const slopeAt = (s: number, z: number, h?: number) => {
     // A height probe beyond the edge of a walkway sees the valley below,
     // not a grade that should slide the traveller off a perfectly flat deck.
@@ -112,6 +140,9 @@ export function createPlayer(w: World, s0: number, z0: number) {
     if(st.mode===m)return;
     // The impulse survives take-off, not the ground-only burst timer.
     if(m!=='ground')st.dash=0;
+    if(st.grapple&&(m==='swim'||m==='climb'||m==='mantle'||m==='flight'||m==='ride'||m==='glide')){
+      if(m!=='glide'||st.grapple.phase==='attached')st.grapple=null;
+    }
     st.mode=m;
   };
   function ballisticStep(dt:number){
@@ -130,8 +161,22 @@ export function createPlayer(w: World, s0: number, z0: number) {
 
   let sprintWas = false,jumpBuffer=0,coyote=0,gripDelay=0,deploy=0,reachTime=0;
   let ledge:Ledge|null=null;
+  function launchGrapple(target: { s: number; z: number; h: number }, willAttach: boolean) {
+    const ph = st.h + GRAPPLE.handHeight;
+    st.grapple = {
+      phase: 'flying',
+      as: wrap(target.s), az: target.z, ah: target.h,
+      ts: st.s, tz: st.z, th: ph,
+      length: GRAPPLE.maxLength,
+      maxLength: GRAPPLE.maxLength,
+      willAttach,
+    };
+  }
+  function releaseGrapple() {
+    st.grapple = null;
+  }
   function resetMotion(){
-    ledge=null;st.pull=st.tuck=0;
+    ledge=null;st.pull=st.tuck=0;st.grapple=null;
     jumpBuffer=coyote=gripDelay=deploy=reachTime=0;sprintWas=descentHeldOnArrival=false;
     Object.assign(st,{speed:0,vs:0,vz:0,vh:0,mode:'ground',submerged:0,bank:0,trim:0,stagger:0,dash:0,
       climbPhase:0,groundS:0,groundZ:0,climbSlope:0,landed:1});st.events.length=0;
@@ -201,6 +246,55 @@ export function createPlayer(w: World, s0: number, z0: number) {
     const incomingH = st.h,fromS=st.s,fromZ=st.z;
     gripDelay=Math.max(0,gripDelay-dt);
     if(st.mode!=='climb')reachTime=0;
+
+    // Advance grapple flight / retraction and handle explicit detach actions
+    if(st.grapple){
+      const g=st.grapple;
+      const handH=st.h+GRAPPLE.handHeight;
+      if(g.phase==='flying'){
+        const ds=ringDelta(g.as-g.ts),dz=g.az-g.tz,dh=g.ah-g.th;
+        const rem=Math.hypot(ds,dz,dh),step=GRAPPLE.launchSpeed*dt;
+        if(rem<=step+.05){
+          g.ts=g.as;g.tz=g.az;g.th=g.ah;
+          const span=Math.hypot(ringDelta(st.s-g.as),st.z-g.az,handH-g.ah);
+          if(g.willAttach&&span<=g.maxLength+4){
+            g.phase='attached';
+            g.length=Math.max(GRAPPLE.minLength,Math.min(g.maxLength,span));
+            if(st.mode==='glide')st.mode='air';
+            st.events.push('grapple-latch');
+          }else{
+            g.phase='retracting';
+          }
+        }else{
+          g.ts=wrap(g.ts+ds/rem*step);g.tz+=dz/rem*step;g.th+=dh/rem*step;
+        }
+      }else if(g.phase==='retracting'){
+        const ds=ringDelta(st.s-g.ts),dz=st.z-g.tz,dh=handH-g.th;
+        const rem=Math.hypot(ds,dz,dh),step=GRAPPLE.retractSpeed*dt;
+        if(rem<=Math.max(2.5,step)){
+          st.grapple=null;
+        }else{
+          g.ts=wrap(g.ts+ds/rem*step);g.tz+=dz/rem*step;g.th+=dh/rem*step;
+        }
+      }else if(g.phase==='attached'){
+        if(inp.wing){
+          st.grapple=null;
+        }else if(inp.downPressed){
+          st.grapple=null;
+        }else{
+          if(inp.grab)g.length=Math.max(GRAPPLE.minLength,g.length-GRAPPLE.reelSpeed*dt);
+          if(inp.slack)g.length=Math.min(g.maxLength,g.length+GRAPPLE.slackSpeed*dt);
+          if(st.mode==='ground'&&inp.grab){
+            const span=Math.hypot(ringDelta(st.s-g.as),st.z-g.az,handH-g.ah);
+            if(g.ah>handH+.5&&span>=g.length-.15){
+              setMode('air');
+              st.vh=Math.max(st.vh,2.5);
+            }
+          }
+        }
+      }
+    }
+
     // A wing is available from the start but never supplies take-off energy.
     // The second tap must not also be a coyote jump or a buffered landing jump.
     const wing=inp.wing&&(st.mode==='air'||st.mode==='glide');
@@ -271,9 +365,9 @@ export function createPlayer(w: World, s0: number, z0: number) {
         let target = (inp.walk ? P.walk : inp.sprint && !st.exhausted ? P.sprint : P.run) * mag;
         if (inp.sprint && mag > 0.1 && target > P.run) { if (!spend(P.cost.sprint * dt)) target = P.run * mag; }
         if (st.dash > 0) target = Math.max(target, P.dash * mag);
-        // walking into a wall of rock: climb it
+        // walking into a wall of rock: climb it (skip while reeling an attached grapple)
         const into = ws * slope.gs + wz * slope.gz;
-        if (!inp.jumpPressed && inp.grab && !inp.down && gripDelay<=0 && mag > 0.3 && slope.m > P.climbSlope && into > 0.6 && !st.exhausted) { setMode('climb'); st.vs = st.vz = 0; break; }
+        if (!st.grapple && !inp.jumpPressed && inp.grab && !inp.down && gripDelay<=0 && mag > 0.3 && slope.m > P.climbSlope && into > 0.6 && !st.exhausted) { setMode('climb'); st.vs = st.vz = 0; break; }
         // steep ground you are not climbing slides you down
         let ts = ws * target, tz = wz * target;
         // A planted boot holds. During a stride, shin-deep water
@@ -309,10 +403,96 @@ export function createPlayer(w: World, s0: number, z0: number) {
         // walked off an edge?
         if (st.h - g2 > 0.6 && st.h > g2) { setMode('air'); st.vh = 0; break; }
         st.h = g2;
+        if (st.grapple?.phase === 'attached') {
+          const g = st.grapple;
+          const ds = ringDelta(st.s - g.as), dz = st.z - g.az, dh = (st.h + GRAPPLE.handHeight) - g.ah;
+          const dist = Math.hypot(ds, dz, dh);
+          if (dist > g.length && dist > 1e-4) {
+            const corr = dist - g.length;
+            st.s = wrap(st.s - (ds / dist) * corr);
+            st.z -= (dz / dist) * corr;
+            st.h = w.ground(st.s, st.z, st.h);
+            const vr = (st.vs * ds + st.vz * dz) / dist;
+            if (vr > 0) { st.vs -= vr * (ds / dist); st.vz -= vr * (dz / dist); }
+          }
+        }
         recover(dt, P.regen);
         break;
       }
       case 'air': {
+        if (st.grapple?.phase === 'attached') {
+          const g = st.grapple;
+          const handH = st.h + GRAPPLE.handHeight;
+          const ds0 = ringDelta(st.s - g.as), dz0 = st.z - g.az, dh0 = handH - g.ah;
+          const dist0 = Math.hypot(ds0, dz0, dh0) || 1;
+          const nx0 = ds0 / dist0, ny0 = dz0 / dist0, nz0 = dh0 / dist0;
+
+          // Gravity + tangential WASD swing pumping
+          st.vh = Math.max(-42, st.vh - P.gravity * dt);
+          if (mag > 0.05) {
+            let ts = ws * mag, tz = wz * mag, th = 0;
+            if (dist0 >= g.length - 0.5) {
+              const dot = ts * nx0 + tz * ny0;
+              ts -= dot * nx0; tz -= dot * ny0; th -= dot * nz0;
+            }
+            st.vs += ts * GRAPPLE.swingAccel * dt;
+            st.vz += tz * GRAPPLE.swingAccel * dt;
+            st.vh += th * GRAPPLE.swingAccel * dt;
+          }
+          // Active reel-in pull toward the anchor when holding R
+          if (inp.grab && dist0 >= g.length - 0.5) {
+            const inward = -(st.vs * nx0 + st.vz * ny0 + st.vh * nz0);
+            const want = Math.max(0, GRAPPLE.reelSpeed * 0.85 - inward);
+            const pull = want * (1 - Math.exp(-dt * 10));
+            st.vs -= nx0 * pull; st.vz -= ny0 * pull; st.vh -= nz0 * pull;
+          }
+          const drag = Math.exp(-dt * 0.06);
+          st.vs *= drag; st.vz *= drag; st.vh *= drag;
+          const spd3 = Math.hypot(st.vs, st.vz, st.vh);
+          if (spd3 > GRAPPLE.maxSwingSpeed) {
+            const k = GRAPPLE.maxSwingSpeed / spd3;
+            st.vs *= k; st.vz *= k; st.vh *= k;
+          }
+
+          st.s = wrap(st.s + st.vs * dt);
+          st.z += st.vz * dt;
+          st.h += st.vh * dt;
+
+          // Enforce taut pendulum sphere constraint
+          const ds = ringDelta(st.s - g.as), dz = st.z - g.az, dh = (st.h + GRAPPLE.handHeight) - g.ah;
+          const dist = Math.hypot(ds, dz, dh);
+          if (dist > g.length && dist > 1e-4) {
+            const nx = ds / dist, ny = dz / dist, nz = dh / dist;
+            const corr = dist - g.length;
+            st.s = wrap(st.s - nx * corr);
+            st.z -= ny * corr;
+            st.h -= nz * corr;
+            const vr = st.vs * nx + st.vz * ny + st.vh * nz;
+            if (vr > 0) {
+              st.vs -= vr * nx;
+              st.vz -= vr * ny;
+              st.vh -= vr * nz;
+            }
+          }
+
+          const hSpd = Math.hypot(st.vs, st.vz);
+          if (hSpd > 0.4) turnToward(Math.atan2(st.vz, st.vs), 7, dt);
+
+          // Ground and water contact while swinging
+          const gFloor = w.ground(st.s, st.z, Math.max(incomingH, st.h)), surf = w.water(st.s, st.z);
+          if (surf - gFloor > P.swimDepth + 0.2 && st.h < surf - P.swimDepth) {
+            st.grapple = null;
+            enterWater(surf, inp.down);
+            break;
+          }
+          if (st.h <= gFloor) {
+            if (st.vh < -P.hardLanding) { st.stagger = .21; st.events.push('hard-landing'); }
+            st.h = gFloor; st.vh = 0; st.landed = 0; deploy = 0; setMode('ground');
+            const keep = Math.min(P.landKeep, (P.dash + 2) / (Math.hypot(st.vs, st.vz) || 1));
+            st.vs *= keep; st.vz *= keep;
+          }
+          break;
+        }
         // Limited thrust in the input direction, not an angular servo on
         // the entire velocity. A folded dive has very little steering authority.
         const launch=Math.hypot(st.vs,st.vz),limit=inp.sprint&&!st.exhausted?P.sprint:P.run;
@@ -436,7 +616,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
     st.speed = carry?Math.hypot(st.vs-carry.s,st.vz-carry.z):Math.hypot(st.vs,st.vz);
   }
 
-  return { st, update, resetMotion };
+  return { st, update, resetMotion, launchGrapple, releaseGrapple };
 }
 
 export type Player = ReturnType<typeof createPlayer>;

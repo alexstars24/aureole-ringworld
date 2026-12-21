@@ -20,8 +20,9 @@ import { createScene, nearSpacing, type RingScene } from './render/scene.ts';
 import { bearing } from './audio/spatial.ts';
 import { createSound } from './audio/sound.ts';
 import { soundscape } from './audio/valleys.ts';
-import { createPlayer,P,type Mode,type World,type Player } from './game/player.ts';
+import { createPlayer,GRAPPLE,P,type Mode,type World,type Player } from './game/player.ts';
 import { createMaren } from './render/maren.ts';
+import { createGrappleVisual } from './render/grapple.ts';
 import { settings,resume,store,blank,opening,checkpoint,recordTravel,restorePosition } from './game/shelf.ts';
 import { withinReach, facing, acrossWall } from './game/reach.ts';
 import { Controls } from './game/controls.ts';
@@ -44,7 +45,7 @@ const mouse=new MouseLook();
 let lastTurn=-Infinity;
 const orbit={yaw:opening.yaw,pitch:-.155,dist:4.8};
 let tracking:ReturnType<typeof createFollow>;
-let world:WorldData,RS:RingScene,rooms:ReturnType<typeof roomIndex>,player:Player,hero:ReturnType<typeof createMaren>;
+let world:WorldData,RS:RingScene,rooms:ReturnType<typeof roomIndex>,player:Player,hero:ReturnType<typeof createMaren>,grappleVis:ReturnType<typeof createGrappleVisual>;
 
 let menus:ReturnType<typeof folio>,soundtrack:ReturnType<typeof soundscape>|null=null;
 const sound=createSound();
@@ -320,6 +321,7 @@ function stepPlayer(dt:number){
    if(e==='open-wing')soundtrack?.cue('wing');
    if(e==='enter-water')soundtrack?.cue('water');
    if(e==='hard-landing'){caption('A heavy landing');soundtrack?.cue('land');}
+   if(e==='grapple-latch')soundtrack?.cue('strike');
  }
   if(st.mode==='air'&&st.h>oldH&&RS.masonry.eyeGap(st.s,st.z,st.h+1.83,.024)<0){
     st.h=oldH;st.vh=0;
@@ -398,6 +400,7 @@ function render(dt: number) {
   }
   const reins=!mounted||Math.cos(cam.yaw-mounted.yaw)>.59&&Math.abs(cam.pitch)<1.02;
   hero.eye(lens,!resting&&reins&&cameraMode!=='fixed'&&options.firstPerson&&playing()&&(surveying()||!controls.down('mark'))&&lens.fov>58,dt,player.st,simTime,options.motion);
+  grappleVis.update(player.st);
   RS.mounts.update(simTime,cam,mounted,solidGround,hero.hand);
   updateExposure(dt);
   RS.render();
@@ -525,6 +528,53 @@ function sight(){
    toast('Sighted  ·  '+pin.name);soundtrack?.cue('mark');save();return;
  }
  toast('Aim at the land to mark a place');
+}
+// Trace a solid anchor point within grapple range (excludes open water).
+function traceGrapple(){
+ const origin=RS.camera.position,dir=RS.camera.getWorldDirection(new THREE.Vector3());
+ const maxDist=GRAPPLE.maxLength;
+ let near=0;
+ function at(t:number){
+   const x=origin.x+t*dir.x,y=origin.y+t*dir.y,z=origin.z+t*dir.z,s=wrap(Math.atan2(x,-y)*R),h=R-Math.hypot(x,y);
+   let height=h-RS.groundAt(s,z);
+   if(height>0&&h<800){
+     height=Math.min(height,RS.masonry.eyeGap(s,z,h,0));
+     for(const q of rooms(s,z))if(nearRoom(q,s,z)&&h>=q.floor){
+       const [u,v]=roomLocal(q,s,z);
+       const roof=roomRoof(q,u,v,Infinity);
+       if(!q.room!.stairs&&h<=roof&&h>=q.floor+CEILING-.12)height=0;
+       if(h<q.floor+CEILING&&blocksSight(q,u,v,h-q.floor))height=0;
+     }
+   }
+   return {s,z,h,height};
+ }
+ for(let t=.6;t<=maxDist;t+=Math.min(2.2,.25+t*.015)){
+   const v=at(t);if(Math.abs(v.z)>HW)break;
+   if(v.height>0){near=t;continue;}
+   let far=t;for(let i=0;i<11;i++){const m=(far+near)/2;if(at(m).height>0)near=m;else far=m;}
+   const q=at(far);
+   // Reject submerged beds under deep water
+   if(water(q.s,q.z,q.h)>q.h+.35)return null;
+   return {s:q.s,z:q.z,h:q.h,dist:far};
+ }
+ return null;
+}
+function fireGrapple(){
+ if(surveying()||aboard||mounted||resting)return;
+ if(footing)stand();
+ const hit=traceGrapple();
+ if(hit){
+   player.launchGrapple(hit,true);
+   soundtrack?.cue('draw');
+   return;
+ }
+ // Shoot out to max range and snap back so the length limit feels physical
+ const origin=RS.camera.position,dir=RS.camera.getWorldDirection(new THREE.Vector3());
+ const t=GRAPPLE.maxLength;
+ const x=origin.x+t*dir.x,y=origin.y+t*dir.y,z=Math.max(-HW+2,Math.min(HW-2,origin.z+t*dir.z));
+ player.launchGrapple({s:wrap(Math.atan2(x,-y)*R),z,h:R-Math.hypot(x,y)},false);
+ soundtrack?.cue('draw');
+ toast(`Out of grapple range (${GRAPPLE.maxLength} m max)`);
 }
 function crossingOccupied(){
  const onDeck=(q:Point)=>Math.abs(q.s-crossing.s)<crossing.width/2+.45&&Math.abs(q.z)<crossing.leaf+1.35;
@@ -726,10 +776,12 @@ function interact(){
 function updateLocation(dt:number){
  const st=player.st,aim=controls.down('mark');
  const travelling=cameraMode==='body';
+ const canGrapple=travelling&&aim&&!aboard&&!mounted&&!resting&&!RS.residents.talk.active;
+ const grappleHit=canGrapple?traceGrapple():null;
  if(travelling){
    const talk=RS.residents.talk;
    if(talk.active&&(aim||!facing(st,orbit,talk.active.person,RS,rooms)))stopTalk();
-   display.meters(st,aim);display.conversation(talk.active);
+   display.meters(st,aim,grappleHit!==null);display.conversation(talk.active);
  }
  const here=st;
  display.direction(here,cam.yaw,aim?null:book.pin);
@@ -741,7 +793,7 @@ function updateLocation(dt:number){
  $('perf').textContent=`${Math.round(fps)} fps`;
  if(!travelling)return;
  if(!aboard&&!footing&&recordTravel(book,st,orbit,water(st.s,st.z),town))toast('Reached the mark');
- display.update(simTime,st,action()?.label,aim);
+ display.update(simTime,st,action()?.label,aim,grappleHit?.dist??null);
 }
 
 function travel(dt:number){
@@ -754,6 +806,7 @@ function travel(dt:number){
    else if(controls.take('grab')&&talk.active.topics.length>1)talk.ask(1);
    if(!talk.active)hudAcc=1;
  }else if(controls.take('sight'))sight();
+ else if(controls.take('grapple'))fireGrapple();
  else if(controls.take('use'))interact();
  if(aboard){
    const jump=controls.take('jump');
@@ -926,7 +979,9 @@ async function boot(){
    }
  }
  player=createPlayer(physics,opening.s,opening.z);
- hero=createMaren(RS.scene,RS.uSunE,RS.surfaces.cloth);restore();hero.update(.02,player.st,0);
+ hero=createMaren(RS.scene,RS.uSunE,RS.surfaces.cloth);
+ grappleVis=createGrappleVisual(RS.scene);
+ restore();hero.update(.02,player.st,0);
  menus=folio(book,controls,{
    chart:fieldAtlas(world,book,RS.villages,houses,RS.masonry,RS.canopyAt,RS.boats.dinghies.map(v=>v.route),RS.mounts.animals),
    pose:()=>({s:player.st.s,z:player.st.z,h:player.st.h,yaw:orbit.yaw}),

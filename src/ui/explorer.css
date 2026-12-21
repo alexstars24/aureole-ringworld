@@ -72,7 +72,8 @@ kbd { padding-right: .63em; border-right: 1px solid var(--line); margin-right: .
 #toast { top: 23vh; font: italic 1.2em var(--display); max-width: 85% }
 #subtitle { color: var(--paper); font-style: italic }
 #sight { top: 50%; transform: translate(-50%,-50%); width: 7px; height: 7px;
-  border: 1px solid #fff7d9ab; border-radius: 50%; box-shadow: 0 0 2px #1019129c }
+  border: 1px solid #fff7d9ab; border-radius: 50%; box-shadow: 0 0 2px #1019129c; transition: width .12s, height .12s, border-color .12s }
+#sight.ready { width: 12px; height: 12px; border-width: 1.5px; border-color: var(--brass); box-shadow: 0 0 7px #e6c381aa }
 #hud:has(#sight:not([hidden])) #place { visibility: hidden }
 #stamina { width: 100px; position: absolute; left: 3.5vw; bottom: 2.5vh; height: 3px; background: #cfad78; transform-origin: left }
 #perf { position: absolute; top: 12px; right: 18px; color: #eee; font: 13px monospace; display: none }

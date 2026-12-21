@@ -9,8 +9,9 @@ export const layout = {
   right: { key:'KeyD', pad:-1, label:'Right' },
   jump: { key:'Space', pad:0, label:'Jump / vault / rise' },
   wing: { key:'KeyV', pad:3, label:'Glide / fold in air' },
-  grab: { key:'KeyR', pad:4, label:'Grip a steep slope' },
-  down: { key:'KeyC', pad:1, label:'Dive / descend / brake' },
+  grab: { key:'KeyR', pad:4, label:'Grip slope / grapple & reel' },
+  slack: { key:'KeyX', pad:-1, label:'Pay out grapple rope' },
+  down: { key:'KeyC', pad:1, label:'Dive / descend / release' },
   sprint: { key:'ShiftLeft', pad:7, label:'Sprint / fast stroke' },
   walk: { key:'AltLeft', pad:6, label:'Walk / slow' },
   use: { key:'KeyE', pad:2, label:'Interact / speak' },
@@ -49,7 +50,7 @@ type Pad={buttons:readonly Pick<GamepadButton,'pressed'|'value'>[];axes:readonly
 const pressed=(b:Pad['buttons'][number])=>b.pressed||b.value>.4;
 
 export class Controls {
-  held=new Set<string>();tap=new Set<Action|'sight'>();pad=false;buttons:boolean[]=[];axes=[0,0,0,0];
+  held=new Set<string>();tap=new Set<Action|'sight'|'grapple'>();pad=false;buttons:boolean[]=[];axes=[0,0,0,0];
   private activePad=-1;
   private blocked=new Set<number>();
   private parked:number[]=[];
@@ -63,7 +64,9 @@ export class Controls {
       else this.jumpAt=now;
     }
     // Capture the chord at the edge, even if the glass is lowered before the frame.
-    this.tap.add(a==='use'&&this.down('mark')?'sight':a);
+    if(a==='use'&&this.down('mark'))this.tap.add('sight');
+    else if(a==='grab'&&this.down('mark'))this.tap.add('grapple');
+    else this.tap.add(a);
   }
   capture:Action|null=null;
   opts:Options;
@@ -142,11 +145,11 @@ export class Controls {
   }
   down(a:Action){return this.held.has(this.opts.bind[a])||!!this.buttons[layout[a].pad];}
   name(a:Action){return this.pad?padLabels[layout[a].pad]??'Left stick':shortKey(this.opts.bind[a]);}
-  take(a:Action|'sight'){return this.tap.delete(a);}
+  take(a:Action|'sight'|'grapple'){return this.tap.delete(a);}
   active(a:Action){return this.take(a)||this.down(a);}
   travel(look:{yaw:number;pitch:number}):Input{
     return {...this.movement(),camYaw:look.yaw,pitch:look.pitch,
-      sprint:this.down('sprint'),walk:this.down('walk'),grab:this.down('grab'),
+      sprint:this.down('sprint'),walk:this.down('walk'),grab:this.down('grab'),slack:this.down('slack'),
       jump:this.down('jump'),jumpPressed:this.take('jump'),
       down:this.down('down'),downPressed:this.take('down'),wing:this.take('wing')};
   }
