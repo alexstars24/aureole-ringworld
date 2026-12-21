@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Stabilise turns and distant shadows, separate direct sun from sky and room light, rebuild stair joints and sloping shelter contacts, and give residents and guests usable beds.
+
 - 2026-12-15 · Codex · Separate playable milestones from setting review, repair stair and vault surfaces, share waterfall spray and adjust twilight, waves and household rest.
 
 - 2026-12-15 · Codex · Record open questions about the living harbour, settlement and Maren’s return, with a review order for both authors. Documentation only.

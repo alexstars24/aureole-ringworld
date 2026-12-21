@@ -2,9 +2,9 @@ import { currentAt } from './ring/water.ts';
 // Thin desktop entry: the simulation, atlas, input, score and land keep
 // separate state. Survey flight is independent of developer render overrides.
 import * as THREE from 'three/webgpu';
-import { CIRC, R, HW, sunLit, availableSky, DAY_LENGTH, stripToWorld, sunDir, skyFor } from './ring/const.ts';
+import { CIRC, R, HW, sunLit, availableSky, DAY_LENGTH, untilMorning, stripToWorld, sunDir, skyFor } from './ring/const.ts';
 import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
-import { CEILING, blocksSight, insideRoom, roomAt, nearRoom, roomLocal, roomFloor, roomRoof, roomIndex, pushRoom } from './ring/rooms.ts';
+import { CEILING, blocksSight, insideRoom, roomAt, nearRoom, roomLocal, roomFloor, roomSoffit, roomRoof, roomIndex, pushRoom } from './ring/rooms.ts';
 import { localToStrip, villageMaskAt } from './ring/villages.ts';
 import { Neighbours } from './game/neighbours.ts';
 import { gap,wrap,offset,type Point } from './ring/country.ts';
@@ -64,9 +64,17 @@ let aboard:Voyage|null=null,mounted:Mount|null=null;
 // A roadside rest borrows the same seated body as a passage. Keep the
 // approach as the standing place; never save the bench as a walking floor.
 let footing:(Point&{h:number})|null=null;
+// Keep the approach as the checkpoint, not a pose inside the bed.
+let resting=false,sleepLeft=0;
+function restView(){
+ const st=player.st;
+ orbit.yaw=options.firstPerson?st.yaw:Math.atan2(st.z-footing!.z,st.s-footing!.s);
+ orbit.pitch=options.firstPerson?.62:-.61;
+}
 function stand(){
  if(!footing)return;
  Object.assign(player.st,footing,{yaw:orbit.yaw});footing=null;
+ if(resting){resting=false;sleepLeft=0;orbit.pitch=-.12;hudAcc=1;}
 }
 function save(preferencesOnly=false){
  if(manual)return;
@@ -89,7 +97,7 @@ function save(preferencesOnly=false){
 function restore(recover=false){
  stopTalk();
  if(mounted)mounted.turn=mounted.speed=0;
- aboard=null;footing=null;mounted=null;
+ aboard=null;footing=null;mounted=null;resting=false;sleepLeft=0;
  orbit.pitch=options.firstPerson?-.055:-.155;
  restorePosition(book,player,physics,orbit,recover);
  tracking.reset(orbit.dist);
@@ -109,8 +117,11 @@ function enter(){
  if(fresh&&options.firstPerson)orbit.pitch=.13;
  // The active-world clock resumes the rowers and feeding runs together.
  simTime=book.duration;
- RS.residents.restore(book.wards);
  restoreBoards(RS.windows,book.shutters);
+ // Seed the new street before its first frame, not one frame later
+ // with the title view's herd and shutters. Load exact routes last.
+ RS.advance(0,phi,simTime,player.st.s,player.st.z);
+ RS.residents.restore(book.wards);
  RS.boats.fleet.forEach((v,i)=>v.pilot.at(simTime,book.delays?.[i]??0));
  const ticket=book.passage,boat=ticket&&RS.boats.all[ticket.index];
  const last=book.saddle,m=last&&RS.mounts.animals[last.index];
@@ -184,7 +195,7 @@ function trackNeighbours(){
     if(Math.abs(w.s-p.s)>21||Math.abs(w.z-p.z)>21)continue;
     if(w.sleep>.5){
       const f=w.house.heading;
-      for(const u of [-.56,0,.56])nearby.add(w.s+u*Math.cos(f),w.z+u*Math.sin(f),w.height+.55,.46,.32);
+      for(const u of [-.56,0,.56])nearby.add(w.s+u*Math.cos(f),w.z+u*Math.sin(f),w.house.floor+w.homeLife.surface,.39,.32);
     }else nearby.add(w.s,w.z,w.height,1.82*w.scale,.31*w.scale);
   }
   for(const b of RS.wood.near)nearby.add(b.s,b.z,b.h,.55*b.size,.263*b.size);
@@ -215,7 +226,14 @@ function trackNeighbours(){
   }
 }
 const physics:World={ground:solidGround,platform,water,circ:CIRC,halfWidth:HW,
-  soffit:(s,z,h)=>RS.masonry.soffit(s,z,h),
+  soffit(s,z,h){
+    let low=RS.masonry.soffit(s,z,h);
+    for(const q of rooms(s,z))if(nearRoom(q,s,z)){
+      const [x,t]=roomLocal(q,s,z);
+      low=Math.min(low,roomSoffit(q,x,t,h));
+    }
+    return low;
+  },
   current:(s,z,h,d)=>skyPoolAt(s,z,h)!==undefined?poolCurrent(s,z):currentAt(s,z,simTime,d),
   collide(s,z,r,h,fromS,fromZ){
     [s,z]=nearby.slide(s,z,r,h,fromS,fromZ);
@@ -278,6 +296,7 @@ function steer(dt:number){
 function stepPlayer(dt:number){
  const st=player.st,ctl=controls;
  steer(dt);
+ if(resting&&!options.firstPerson)orbit.pitch=Math.min(-.24,orbit.pitch);
  const oldH=st.h,oldMode=st.mode;
  const input=ctl.travel(orbit);
  // Keep flying straight while looking through the glass. The pilot can
@@ -329,7 +348,7 @@ function followBody(dt:number,oldH:number,oldMode:Mode,walked=0){
     const stair=RS.masonry.stairAt(st.s,st.z,st.h);
     if(stair){st.groundS=stair.across?stair.grade:0;st.groundZ=stair.across?0:stair.grade;}
   }
-  hero.update(dt,st,simTime,daylight(st.s,st.h+1.4,st.z),seated,stroke,walked);
+  hero.update(dt,st,simTime,daylight(st.s,st.h+1.4,st.z),seated,stroke,walked,resting);
   const landing=oldMode==='air'||oldMode==='glide'||oldMode==='mantle';
   const stride=oldMode==='ground'&&previous!==hero.step()&&walked>.22*dt;
   if(st.mode==='ground'&&!seated&&(stride||landing)){
@@ -348,7 +367,7 @@ function followBody(dt:number,oldH:number,oldMode:Mode,walked=0){
   }
   RS.residents.visitor=mounted??st;RS.fauna.visitor=mounted??st;
   const glass=!surveying()&&controls.down('mark');
-  const view=tracking.frame(dt,st,oldH,oldMode,orbit,glass?{...options,firstPerson:true}:options,hero.group.matrix.elements,seated,seated||(glass&&st.mode!=='mantle')?0:hero.weight());
+  const view=tracking.frame(dt,st,oldH,oldMode,orbit,glass?{...options,firstPerson:true}:options,hero.group.matrix.elements,seated,seated||(glass&&st.mode!=='mantle')?0:hero.weight(),resting);
   Object.assign(cam,view.eye);
   hero.group.visible=view.visible;
   follow=view.transform;
@@ -378,7 +397,7 @@ function render(dt: number) {
     if(craft)hero.takeOars(craft.oars);
   }
   const reins=!mounted||Math.cos(cam.yaw-mounted.yaw)>.59&&Math.abs(cam.pitch)<1.02;
-  hero.eye(lens,reins&&cameraMode!=='fixed'&&options.firstPerson&&playing()&&(surveying()||!controls.down('mark'))&&lens.fov>58,dt,player.st,simTime,options.motion);
+  hero.eye(lens,!resting&&reins&&cameraMode!=='fixed'&&options.firstPerson&&playing()&&(surveying()||!controls.down('mark'))&&lens.fov>58,dt,player.st,simTime,options.motion);
   RS.mounts.update(simTime,cam,mounted,solidGround,hero.hand);
   updateExposure(dt);
   RS.render();
@@ -610,6 +629,10 @@ function stopTalk(){
 function action(){
  if(surveying()||controls.down('mark')||RS.residents.talk.active)return null;
  if(mounted)return {label:'Dismount' as const};
+ if(resting){
+   if(sleepLeft)return {label:'Wake up' as const};
+   if(untilMorning(player.st.s,phi))return {label:'Sleep until morning' as const};
+ }
  if(footing)return {label:'Stand up' as const};
  if(aboard)return {label:'Leave skiff' as const};
  if(atCrossing())return {label:RS.masonry.waiting?'Cancel lift' as const:RS.masonry.bridge?'Raise bridge' as const:'Lower bridge' as const};
@@ -631,6 +654,17 @@ function interact(){
    orbit.pitch=options.firstPerson?-.112:-.216;
    trackNeighbours();soundtrack?.cue('tack');hudAcc=1;
    return;
+ }
+ if(target.label==='Sleep until morning'){
+   sleepLeft=untilMorning(player.st.s,phi);hudAcc=1;return;
+ }
+ if(target.label==='Wake up'){stand();return;}
+ if(target.label==='Lie down'){
+   const {s,z,h}=player.st;
+   save();footing={s,z,h};player.resetMotion();
+   Object.assign(player.st,target.bed);resting=true;
+   restView();
+   hudAcc=1;return;
  }
  if(target.label==='Sit down'){
    const {s,z,h}=player.st;
@@ -733,6 +767,27 @@ function travel(dt:number){
    else save();
  }
 }
+function advanceClock(dt:number){
+ simTime+=dt;book.duration+=dt;
+ phi=(phi+dt*2*Math.PI/DAY_LENGTH)%(Math.PI*2);
+ if(RS.masonry.advance(dt,RS.masonry.waiting&&crossingOccupied())){
+   if(!sleepLeft)soundtrack?.cue('mill');
+   if(!RS.masonry.targetDown)save();
+ }
+}
+// The normal clock has already advanced to this frame, including the
+// passenger seat. Budget only extra ticks after processing wake input.
+function passNight(){
+ const deadline=performance.now()+5;
+ sleepLeft=untilMorning(player.st.s,phi);
+ for(let i=0;i<36&&sleepLeft>1e-7&&performance.now()<deadline;i++){
+   const dt=Math.min(.1,sleepLeft);
+   advanceClock(dt);
+   RS.advance(dt,phi,simTime,player.st.s,player.st.z);
+   sleepLeft-=dt;
+ }
+ if(sleepLeft<=1e-7){stand();followBody(0,player.st.h,'ground');save();}
+}
 function frame(now:number){
  requestAnimationFrame(frame);frameCount++;
  const real=Math.max(.001,(now-last)/1000||.016),dt=Math.min(.1,real);last=now;
@@ -756,23 +811,22 @@ function frame(now:number){
    return;
  }
  // A view change and a flight transition can arrive on the same frame.
- if(c.take('perspective')){options.firstPerson=!options.firstPerson;mouse.reset();save();}
+ if(c.take('perspective')){options.firstPerson=!options.firstPerson;if(resting)restView();mouse.reset();save();}
  if(c.take('menu')){menus.open('break');return;}
  if(c.take('atlas')){menus.open('map');return;}
  if(c.take('survey')){if(surveying())leaveSurvey();else startSurvey();}
- simTime+=dt;book.duration+=dt;phi+=dt*2*Math.PI/DAY_LENGTH;
- if(phi>2*Math.PI)phi-=Math.PI*2;
- if(RS.masonry.advance(dt,RS.masonry.waiting&&crossingOccupied())){
-   soundtrack?.cue('mill');
-   if(!RS.masonry.targetDown)save();
- }
+ advanceClock(dt);
  adaptResolution(real);
  trackNeighbours();
  if(surveying())fly(dt);
  else if(cameraMode==='body')travel(dt);
  c.tap.clear();
+ RS.advance(dt,phi,simTime,player.st.s,player.st.z);
+ const skipping=sleepLeft>0;
+ if(skipping)passNight();
  render(dt);
- updateLocation(dt);animalVoices(dt);
+ updateLocation(dt);if(skipping)return;
+ animalVoices(dt);
  const ear=player.st;
  for(const {w,kind} of RS.residents.talk.onsets){
    if(Math.abs(w.height-ear.h)>18)continue;
@@ -879,7 +933,7 @@ async function boot(){
    flying:surveying,sun:()=>phi,restart,save:()=>save(),savePreferences:()=>{mixMode=-1;save(true);},restore:()=>restore(true),lock,signal,fly:startSurvey,leave:leaveSurvey,
  });
  $('sub').textContent='Lighting the valley…';
- placeCamera();RS.update(phi,0);
+ placeCamera();RS.advance(0,phi,0,cam.s,cam.z);RS.update(phi,0);
  await RS.renderer.compileAsync(RS.scene,RS.camera);
  if(book.duration>0||book.rest){$('begin').textContent='Continue';$('new-game').hidden=false;}
  $('entries').hidden=false;$('sub').hidden=true;input();

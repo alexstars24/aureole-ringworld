@@ -1,6 +1,7 @@
 // The last cut of a tree keeps its crown and trunk, on the actual root.
 // Project the upright profile into its plan view as the eye rises. The
 // opposite bank and the overhead forest both take two triangles a tree.
+import { stripView } from './surfaces.ts';
 import * as T from 'three/webgpu';
 import {Fn,attribute,cameraPosition,cameraProjectionMatrix,select,cross,dot,float,mix,normalize,positionGeometry as p,
   smoothstep,texture,transformNormalToView,varying,vec2,vec3,vec4} from 'three/tsl';
@@ -60,6 +61,7 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   const flat=cross(up,side).mul(select(dot(up,ray).lessThan(0),-1,1));
   const lateral=side.mul(p.x).add(flat.mul(p.y));
   const material=new T.MeshLambertNodeMaterial({side:T.DoubleSide});
+  material.setupPositionView=stripView;
   material.positionNode=pos;
   // A view-facing sheet can intersect its own sun-facing sheet. Receive
   // light at the sunward surface of the same crown, never behind the

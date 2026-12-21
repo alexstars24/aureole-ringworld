@@ -2,14 +2,14 @@
 // the caller supplies the terrain triangles, dwellings and masonry clearance.
 import { HW, R, stripToWorld } from '../ring/const.ts';
 import { wrap } from '../ring/country.ts';
-import { CEILING, hitBox, nearRoom, roomLocal, roomRoof, type roomIndex } from '../ring/rooms.ts';
+import { CEILING, hitBox, rakeHeight, nearRoom, roomLocal, roomRoof, type roomIndex } from '../ring/rooms.ts';
 import { armPitch, clearArm, followArm, triangleHeight } from './camera.ts';
 import { P, type Body, type Mode } from './player.ts';
 
 type Surface=(s:number,z:number)=>number;
 type Site={terrain:Surface;water:Surface;nearSpacing:number;rooms:ReturnType<typeof roomIndex>;
   eyeGap:(s:number,z:number,h:number,radius:number)=>number};
-type Subject=Pick<Body,'s'|'z'|'h'|'mode'|'submerged'>;
+type Subject=Pick<Body,'s'|'z'|'h'|'mode'|'submerged'|'yaw'>;
 type Orbit={dist:number;yaw:number;pitch:number};
 const ss=(a:number,b:number,x:number)=>{
   const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);
@@ -36,7 +36,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     boom=framing=distance;lag=clearTime=0;visible=distance>.56;fromEye=false;vertices.clear();
   }
   function frame(dt:number,st:Subject,oldH:number,oldMode:Mode,orbit:Orbit,
-    options:{motion:boolean;firstPerson:boolean},bodyMatrix:ArrayLike<number>,seated=false,weight=0){
+    options:{motion:boolean;firstPerson:boolean},bodyMatrix:ArrayLike<number>,seated=false,weight=0,resting=false){
     // Only filter changes in the support under our feet. Integrating a fall
     // here used to store 31 cm of hidden lift and apply it all on touchdown.
     const step=oldMode==='ground'&&st.mode==='ground'?st.h-oldH:0;
@@ -53,16 +53,17 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
       // A stable eye at the body's horizontal centre. Looking straight up or
       // down, banking and running never displace it into a wall or the ground.
       // Keep the eye just above the waterline on the surface, then follow depth.
-      const eye=st.mode==='ride'?.94:seated?.87:swimming?P.swimDepth+(P.eye-P.swimDepth)*surfaceSwim:P.eye+lag+(options.motion?weight:tuck);
+      const eye=resting?.34:st.mode==='ride'?.94:seated?.87:swimming?P.swimDepth+(P.eye-P.swimDepth)*surfaceSwim:P.eye+lag+(options.motion?weight:tuck);
       const h=Math.max(st.h+eye,floor(st.s,st.z)+.4);
       visible=false;clearTime=.12;fromEye=true;
-      return {eye:{s:st.s,z:st.z,h,yaw:orbit.yaw,pitch:orbit.pitch},visible,transform:null};
+      const pillow=resting?.68:0;
+      return {eye:{s:st.s-pillow*Math.cos(st.yaw),z:st.z-pillow*Math.sin(st.yaw),h,yaw:orbit.yaw,pitch:orbit.pitch},visible,transform:null};
     }
     // The camera orbits a point at the shoulders, pulled in when the ground is in the way. The boom is
     // laid out in the world's own space, in the character's frame (along the ring, toward the axis,
     // across), not in strip coordinates: high up, a metre of s is far shorter than a metre, and near
     // the axis the frame turns within the boom's length, so a boom in the strip drifted off the body.
-    const targetHeight=st.h+(seated?.85:swimming?1.2+.65*surfaceSwim:1.53)+lag+tuck;
+    const targetHeight=st.h+(resting?.38:seated?.85:swimming?1.2+.65*surfaceSwim:1.53)+lag+tuck;
     const tH=Math.max(targetHeight,floor(st.s,st.z)+.45);
     const th=st.s/R,ca=Math.cos(orbit.yaw),sa=Math.sin(orbit.yaw);
     const U=[-Math.sin(th),Math.cos(th),0];
@@ -140,8 +141,9 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
         const side=q.round?Math.hypot(x,k)-q.w*.5:Math.max(Math.abs(x)-q.w*.5,Math.abs(k)-q.d*.5);
         gap=Math.min(gap,q.room!.stairs?Infinity:Math.max(side,CEILING-.1-y,y-CEILING-.1)-.17,
           Math.max(side,-.35-y,y)-.17);
-        for(const boxes of [q.room!.walls,q.room!.furniture,q.room!.trim])for(const [l,r,b,t,back,front] of boxes){
-          gap=Math.min(gap,Math.max(l-x,x-r,b-y,y-t,back-k,k-front)-.17);
+        for(const boxes of [q.room!.walls,q.room!.furniture,q.room!.trim])for(const box of boxes){
+          const [l,r,b,t,back,front]=box,localY=y-rakeHeight(box,x,k);
+          gap=Math.min(gap,Math.max(l-x,x-r,b-localY,localY-t,back-k,k-front)-.17);
         }
       }
       return gap;

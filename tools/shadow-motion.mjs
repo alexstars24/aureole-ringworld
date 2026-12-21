@@ -6,6 +6,11 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import sharp from 'sharp';
 import {pathToFileURL} from 'node:url';
+// HOLD=12 samples a longer interval (including shadow-map handoffs).
+// LIVE=1 additionally advances the people, water, cloth and vegetation;
+// those differences include real motion, so inspect the saved heatmaps.
+const hold=Number(process.env.HOLD||0),live=!!process.env.LIVE;
+const frames=hold?Math.ceil(hold*8):14;
 const out=process.argv[3]||"captures/shadows";
 mkdirSync(out,{recursive:true});
 const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-webgpu']});
@@ -33,13 +38,15 @@ try {
      d.setView(s,z,2,yaw,pitch);d.setHeight(h);d.setSky(d.skyFor(s,angle));
      await d.renderShot(3,10);
    },[s,z,h,yaw,pitch,angle]);
-   for(let i=0;i<16;i++){
-    await p.evaluate(async([s,z,h,yaw,pitch,angle,i])=>{
+   for(let i=0;i<frames+2;i++){
+    await p.evaluate(async([s,z,h,yaw,pitch,angle,i,dt,live])=>{
       const d=window.__dbg;
-      d.setView(s,z,2,yaw,pitch); d.setHeight(h); d.setSky(d.skyFor(s,angle+Math.max(i-1,0)*2*Math.PI/(1440*30)));
-      await d.renderShot(i?1:5,10);
+      const elapsed=Math.max(i-1,0)*dt,phi=d.skyFor(s,angle+elapsed*2*Math.PI/1440);
+      d.setView(s,z,2,yaw,pitch); d.setHeight(h); d.setSky(phi);
+      if(live&&i!==1)d.RS.advance(i?dt:0,phi,10+elapsed,s,z);
+      await d.renderShot(i?1:5,10+(live?elapsed:0));
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
-    },[s,z,h,yaw,pitch,angle,i]);
+    },[s,z,h,yaw,pitch,angle,i,hold?hold/frames:1/30,live]);
     const shot=await p.screenshot();
     if(!i)await sharp(shot).toFile(`${out}/${s}.png`);
     shots.push(await sharp(shot).greyscale().raw().toBuffer());
@@ -60,16 +67,16 @@ try {
    }
    // Move the eye past a snap boundary with the sun locked. On return
    // compare the same view, not different pictures of the paving.
-   await p.evaluate(async([s,z,h,yaw,pitch])=>{
+   await p.evaluate(async([s,z,h,yaw,pitch,end])=>{
      const d=window.__dbg;
      for(const dx of [2.5,5,2.5,0]){
        d.setView(s+dx,z,2,yaw+dx*3,pitch);d.setHeight(h);
-       await d.renderShot(2,10);
+       await d.renderShot(2,end);
        await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
      }
-   },[s,z,h,yaw,pitch]);
+   },[s,z,h,yaw,pitch,live?10+(hold||14/30):10]);
    // Do not read back the preceding pose from the browser compositor.
-   await p.evaluate(()=>window.__dbg.renderShot(2,10));
+   await p.evaluate(end=>window.__dbg.renderShot(2,end),live?10+(hold||14/30):10);
    await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
    const back=await sharp(await p.screenshot({path:`${out}/${s}-return.png`})).greyscale().raw().toBuffer();
    let returned=0;

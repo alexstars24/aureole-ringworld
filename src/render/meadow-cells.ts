@@ -145,7 +145,7 @@ export function tuftGeometry(blades:number,segments:number,breadth:number){
         const r=.042+u*(.063+.048*u);
         for(const side of [-1,1]){
           pos.push(Math.cos(a)*r-Math.sin(heading)*w*side,u,Math.sin(a)*r+Math.cos(heading)*w*side);
-          fold.push(Math.min(1,u),side*.61,part);
+          fold.push(Math.min(1,u),side*.61,part,w*2);
         }
         if(u){
           const k=pos.length/3;
@@ -160,7 +160,7 @@ export function tuftGeometry(blades:number,segments:number,breadth:number){
       const x=Math.cos(a)*r,z=Math.sin(a)*r,t=a+twist*(.32+u);
       const width=w*side*(1-.67*u);
       pos.push(x-Math.sin(t)*width,tall*u*(1-.34*age*u*u),z+Math.cos(t)*width);
-      fold.push(u,side,age);
+      fold.push(u,side,age,w*(1-.67*u));
     }
     for(let j=0;j<segments;j++){
       at(j/segments,-.5);at(j/segments,.5);
@@ -172,7 +172,7 @@ export function tuftGeometry(blades:number,segments:number,breadth:number){
   }
   const g=new InstancedBufferGeometry();
   g.setAttribute('position',new Float32BufferAttribute(pos,3));
-  g.setAttribute('blade',new Float32BufferAttribute(fold,3));
+  g.setAttribute('blade',new Float32BufferAttribute(fold,4));
   g.setIndex(idx);
   return g;
 }

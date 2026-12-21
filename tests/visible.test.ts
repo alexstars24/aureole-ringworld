@@ -104,7 +104,7 @@ it('refines the eye in the glass without refining either sunlight column',()=>{
 });
 
 it('keeps distant depth grids fixed on a turn and invalidates both endpoints on a cut',()=>{
-  const sh=createSunShadows(new T.Scene(),new T.DirectionalLight(),new T.PerspectiveCamera(),null);
+  const sh=createSunShadows(new T.Scene(),new T.DirectionalLight(),new T.PerspectiveCamera(),null,null);
   const {far,farPartner,mid,midPartner}=sh.layers;
   const eye=new T.Vector3(0,-R,0),front=new T.Vector3(1,0,0);
   function aim(fov=62){
@@ -156,7 +156,7 @@ it('bounds a mark on both sides of the seam and retires it after eighty seconds'
 });
 
 it('staggered distant grids reuse one endpoint at a time, including across the seam',()=>{
-  const sh=createSunShadows(new T.Scene(),new T.DirectionalLight(),new T.PerspectiveCamera(),null);
+  const sh=createSunShadows(new T.Scene(),new T.DirectionalLight(),new T.PerspectiveCamera(),null,null);
   const {mid,midPartner,far,farPartner}=sh.layers;
   const aim=(cell:number)=>{
     const a=cell*2*Math.PI/8192;
@@ -178,7 +178,7 @@ it('staggered distant grids reuse one endpoint at a time, including across the s
 });
 
 it('keeps a common depth endpoint through solar crossings and view turns',()=>{
-  const s=createSunShadows(new T.Scene(),new T.DirectionalLight(),new T.PerspectiveCamera(),null);
+  const s=createSunShadows(new T.Scene(),new T.DirectionalLight(),new T.PerspectiveCamera(),null,null);
   const {near,partner}=s.layers;
   const eye=new T.Vector3(0,-R,0);
   function aim(t:number,yaw=0){

@@ -1,5 +1,5 @@
 import { shade } from './street-fronts.ts';
-import { CEILING, streetLight, craftAt, household, stairPlan, isPublicRoom, isStore, runnerHalfWidth } from '../ring/rooms.ts';
+import { berth, CEILING, streetLight, craftAt, household, stairPlan, isPublicRoom, isStore, runnerHalfWidth } from '../ring/rooms.ts';
 import type { House } from '../ring/villages.ts';
 import type { Masonry } from '../ring/masonry.ts';
 import { hanging,threads,RUNNER } from './weavings.ts';
@@ -82,7 +82,9 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
             [normal,0,0],outside?wall:lime,outside?code:WALL+48);
         }
       };
-      let edge=-b;
+      // The front and rear boxes already own the last 16 cm.
+      // A second skin at the same depth flickers on a grazing view.
+      let edge=-b+.16;
       for(const t of fit.windows){
         panel(edge,t-.56,0,CEILING);panel(t-.56,t+.56,0,1.03);panel(t-.56,t+.56,2.39,CEILING);
         edge=t+.56;
@@ -99,7 +101,7 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
         block(x,2.014,t,.1,.052,1.14,ash);
         B.at(s,z,heading);
       }
-      panel(edge,b,0,CEILING);
+      panel(edge,b-.16,0,CEILING);
       block(k*(a-.174),.72,0,.047,.074,d-.32,ash);
     }
   }
@@ -128,11 +130,7 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
         const k=-Math.sign(x);
         const low=Math.max(-b+.17,t-2.45),high=Math.min(b-.17,t+2.45);
         block(x,3.04,(low+high)/2,.47,.231,high-low,oak);
-        for(const side of [-1,1]){
-          const z0=t+side*.124;
-          B.quad([[x,2.43+f,z0],[x+k*1.21,3.18+f,z0],[x+k*.85,3.18+f,z0],[x,2.67+f,z0]],
-            [[0,0],[0,1.4],[.17,1.4],[.17,0]],[0,0,side],ash,WOOD);
-        }
+        B.rake(x,2.67+f,x+k*1.14,3.18+f,t-.124,t+.124,.196,ash,WOOD);
         if(publicRoom){
           const row=Math.round((t+b-2.65)/4.9);
           const emblem=trade==='council'?(2*row+(x>0?1:0))%8:area;
@@ -154,6 +152,7 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
   if(!q.round&&a>door+1.08&&trade!=='bridge'&&trade!=='council'){
     const x=doorX+door+.56;
     block(x,.04,front+.062,.95,2.53,.1,dye);
+    plan.trim.push([x-.475,x+.475,.04,2.57,front,front+.157]);
     for(const y of [.37,1.96])block(x,y,front+.133,.92,.076,.048,iron);
   }
   if(doorX===0)shade(B,q,area===3?regional:dye);
@@ -205,6 +204,7 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
     }
     if(light){
       const {x,w,low,high,bar}=light;
+      plan.trim.push([x-w/2-.1225,x+w/2+.1225,low-.125,low-.003,front-.296,front+.262]);
       for(const j of [-1,1]){
         block(x+j*w*.5,low-.012,front-.057,.078,high-low+.016,.29,oak);
         block(x+j*(w*.5+.026),high-.16,front+.065,.135,.17,.17,ash);
@@ -303,13 +303,8 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
   for(const [i,[l,r,,h,u,v]] of plan.furniture.entries()){
     const x=(l+r)*.5,t=(u+v)*.5,width=r-l,len=v-u;
     if(i===0&&!storage&&!publicRoom){
-      block(x,0,t,width,.33,len);block(x,.33,t,width,.19,len,cream,LINEN);
-      block(x,.52,t+len*.11,width+.012,.05,len*.77,dye,LINEN);
-      block(x,.52,u+.22,width*.81,.111,.32,cream,LINEN);
-      for(const k of [.17,.26])block(x,.571,v-k,width,.007,.035,cream,LINEN);
-      block(x,0,u+.038,width,.775,.075,ash);
-      for(const k of [-1,1])block(x+k*(width/2-.034),.31,u+.041,.073,.564,.089,oak);
-      block(x,.121,v-.037,width,.357,.07,ash);
+      if(plan.stairs)chest(B,l,r,f,f+h,u,v);
+      else B.bays.set(q,dye);
     }else if(i===2){
       for(const j of [l+.047,r-.047])block(j,0,t,.092,h,len);
       for(const y of [.12,.76,h-.08])block(x,y,t,width,.08,len,ash);
@@ -377,4 +372,48 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
     }
   }
   B.room=undefined;B.at(s,z,heading);
+}
+
+// No dummy mattresses on shop floors. Keep the same obstacle and aisle
+// when a bay holds the tools of the trade rather than a household.
+function chest(B:Builder,l:number,r:number,y:number,h:number,u:number,v:number){
+  B.box(l+.018,r-.018,y,h-.088,u+.018,v-.018,oak,JOINERY);
+  B.box(l,r,h-.088,h,u,v,ash,JOINERY,true);
+  for(const z of [u+.18,v-.18])B.box(l+.009,r-.009,y+.06,h-.088,z,z+.052,iron,METAL);
+  const x=Math.abs(l)<Math.abs(r)?l:r;
+  B.box(x-.023,x+.023,h-.186,h-.024,(u+v)/2-.047,(u+v)/2+.047,iron,METAL);
+}
+
+export function fitBeds(B:Builder,homes:Set<House>){
+  for(const [q,dye] of B.bays){
+    const [l,r,b,t,u,v]=berth(q),f=q.floor+b,h=q.floor+t;
+    B.at(q.s,q.z,q.heading,nearKey(q.s,q.z));
+    if(!b)B.room=q;
+    if(!homes.has(q))chest(B,l,r,f,h,u,v);
+    else{
+      B.box(l,r,f,h-.24,u,v,oak,JOINERY);
+      B.box(l+.009,r-.009,h-.24,h-.052,u+.071,v,cream,LINEN);
+      B.box(l,r,f+.08,h+.17,u,u+.068,ash,JOINERY);
+      B.box(l+.068,r-.068,h-.052,h+.039,u+.098,u+.496,cream,LINEN,true);
+      // The cover turns over the mattress. Weave stripes into the same
+      // surface rather than stacking nearly coplanar strips on top.
+      const rows=[u+.51,v-.29,v-.264,v-.198,v-.154,v-.015];
+      const points=[[l-.009,h-.17],[l-.009,h-.028],[l+.041,h],[r-.041,h],[r+.009,h-.028],[r+.009,h-.17]];
+      let edge=0;
+      for(let i=1;i<points.length;i++){
+        const [a,y]=points[i-1],[x,Y]=points[i],len=Math.hypot(x-a,Y-y);
+        const n=[(y-Y)/len,(x-a)/len,0];
+        for(let j=1;j<rows.length;j++){
+          const z=rows[j-1],end=rows[j];
+          B.quad([[a,y,z],[a,y,end],[x,Y,end],[x,Y,z]],[[edge,z],[edge,end],[edge+len,end],[edge+len,z]],n,j%2?dye:cream,LINEN);
+        }
+        edge+=len;
+      }
+      for(const z of [rows[0],rows.at(-1)!])
+        B.quad([[l+.041,h,z],[r-.041,h,z],[r,h-.052,z],[l,h-.052,z]],
+          [[l,0],[r,0],[r,.052],[l,.052]],[0,0,z===rows[0]?-1:1],dye,LINEN);
+    }
+    B.room=undefined;
+  }
+  B.bays.clear();
 }

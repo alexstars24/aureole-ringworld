@@ -5,6 +5,7 @@ import { itinerary, type Point, type Trip, type streetPlanner } from './errands.
 import { localToStrip, type House, type Village } from './villages.ts';
 import { market, marketPath } from './workday.ts';
 import { lodgings } from './court-life.ts';
+import { berth } from './rooms.ts';
 import { quarters } from './quarters.ts';
 
 export type Post = 'host'|'road'|'span'|'porter'|'miller'|'buyer'|'smith'|'scribe'|'steward';
@@ -26,16 +27,16 @@ function dwelling(house:House,plan:Planner){
   path.push(at(fit.doorX,fit.front-.54),at(fit.doorX,fit.front+fit.steps.length*.31+.73));
   const porch=itinerary(path,'porch',q.heading,plan.station('house:'+q.s+':'+q.z));
   const answer=itinerary(path,'answer',q.heading);
-  const [left,right,,,rear,end]=room.furniture[0],t=(rear+end)*.5;
-  const pillow=at(shop?-q.w*.5+.89:(left+right)*.5,shop?0:t);
+  const [left,right,,surface,rear,end]=berth(q),t=(rear+end)*.5;
+  const pillow=at((left+right)*.5,t);
   const rest=path.slice(0,2);
   if(shop){
     const x=shop.edge+.94,a=shop.run*.5+.85;
-    rest.push(at(0,a),at(x,a),at(x,-a),at(0,-a),at(0,0),at(-q.w*.5+1.84,0));
+    rest.push(at(0,a),at(x,a),at(x,-a),at(0,-a),at(0,0),at(right+.45,t));
   }else rest.push(at(0,t),at(left>0?left-.34:right+.34,t));
   const bed=itinerary(rest,'rest',q.heading);
   const trips:Trip[]=[];
-  return {house,porch,answer,bed,pillow,trips,index:0,span:shop?2.16:end-rear};
+  return {house,porch,answer,bed,pillow,trips,index:0,span:end-rear,surface};
 }
 
 export type Household=ReturnType<typeof dwelling> & {

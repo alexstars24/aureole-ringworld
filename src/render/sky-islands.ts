@@ -2,6 +2,7 @@
 // Each island unit keeps its terrain, local upland pines, enclosed core vault + portal,
 // rotating anti-gravity core, hanging lake, misty waterfall in
 // island-local coordinates driven by a live pose uniform so a future collapse drops it intact.
+import { stripView } from './surfaces.ts';
 import * as THREE from 'three/webgpu';
 import { sprayFlight } from './falls.ts';
 import { stripToWorld } from '../ring/const.ts';
@@ -476,6 +477,7 @@ function impactSpray(spec:SkyIslandSpec,C:SkyIslandCtx){
   const y=z.add(spec.pool!.localZ).add(dz).add(run.mul(f.dirZ)).add(a.x.mul(f.dirS)).add(d.z);
   const h=d.y.add((spec.impactTarget!.restingH+spec.dropOffset)-.024);
   const mat=new THREE.MeshBasicNodeMaterial({transparent:true,depthWrite:false});
+  mat.setupPositionView=stripView;
   mat.positionNode=C.bend(x,h,y);
   const sun=C.shadowFn({P:mat.positionNode,L:C.uSun}).mul(smoothstep(-.08,.2,dot(C.frame(x).up,C.uSun)));
   const lit:any=varying(sun);
@@ -529,6 +531,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const aInfo: any = attribute('aInfo', 'vec2');
       const sp = applyIslandPose(p);
       const worldP = C.bend(sp.s, sp.h, sp.z);
+      mat.setupPositionView=stripView;
       mat.positionNode = worldP;
       (mat as any).receivedShadowPositionNode = varying(worldP, 'vWorldSky');
 
@@ -660,6 +663,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         const t=C.uTime.sub(flex.mul(1.5));
         const sway=heading(sp.s,sp.z,t).mul(blown(sp.s,sp.z,t)).mul(flex);
         const worldP = C.bend(sp.s.add(sway.x), sp.h, sp.z.add(sway.y));
+        mat.setupPositionView=stripView;
         mat.positionNode = worldP;
         (mat as any).receivedShadowPositionNode = varying(worldP, 'vWorldTreeSky');
 
@@ -705,6 +709,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const lp = vec3(rx.add(cx), p.y.add(cy).add(bob), rz.add(cz));
       const sp = applyIslandPose(lp);
       const worldP = C.bend(sp.s, sp.h, sp.z);
+      mat.setupPositionView=stripView;
       mat.positionNode = worldP;
       (mat as any).receivedShadowPositionNode = varying(worldP, 'vWorldCore');
 
@@ -758,6 +763,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const crest=sin(a).mul(.012).add(sin(b).mul(.007)).add(sin(c).mul(rapid).mul(.033));
       const dy=lift(vec2(sp.s,sp.z),C.uTime,energy).mul(reach).add(crest.mul(live));
       const worldP=C.bend(sp.s,sp.h.add(dy),sp.z);
+      mat.setupPositionView=stripView;
       mat.positionNode=worldP;
       (mat as any).receivedShadowPositionNode=varying(worldP,'vWorldPool');
       const q:any=varying(vec2(sp.s,sp.z),'vPoolStrip');
@@ -828,6 +834,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const lp=vec3(p.x.add(C.uCascade.z.mul(u).mul(u)).add(run.mul(f.dirS)).sub(cross.mul(f.dirZ)),
         p.y,p.z.add(C.uCascade.w.mul(u).mul(u)).add(run.mul(f.dirZ)).add(cross.mul(f.dirS)));
       const sp=applyIslandPose(lp);
+      mat.setupPositionView=stripView;
       mat.positionNode=C.bend(sp.s,sp.h,sp.z);
       const flight:any=varying(u,'vFlight'),edge:any=varying(parcel.z,'vJetEdge');
       const rough:any=varying(gust.add(breakup.mul(.46)),'vJetRough');

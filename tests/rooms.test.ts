@@ -1,7 +1,7 @@
 import { createPlayer, idleInput as idle } from '../src/game/player.ts';
 import { expect, it } from 'vitest';
 import type { House } from '../src/ring/villages.ts';
-import { makeRoom, roomFloor, roomRoof, hitBox, pushRoom, roomLocal, CEILING, DOOR, clearBox } from '../src/ring/rooms.ts';
+import { rakeBox, makeRoom, roomFloor, roomRoof, roomSoffit, hitBox, pushRoom, roomLocal, CEILING, DOOR, clearBox } from '../src/ring/rooms.ts';
 const q = {s:23999,z:0,w:6,d:6,floor:55,heading:0,room:makeRoom(6,6,'Test',0.5)} as House;
 it('leaves the aisle walkable and keeps the lintel, back wall and worktable solid',()=>{
   expect(roomLocal(q,1,0)).toEqual([0,2]); expect(roomFloor(q,0,3.3)).toBeCloseTo(54.9);
@@ -40,4 +40,29 @@ it('catches a falling foot on a bench when a long frame overshoots its top',()=>
   Object.assign(fall.st,{mode:'air',h:q.floor+height+.1,vh:-8});
   fall.update(.05,idle); expect(fall.st.mode).toBe('ground');
   expect(fall.st.h).toBeCloseTo(q.floor+height); expect(fall.st.z).toBeCloseTo(z); expect(fall.st.s).toBeCloseTo(x+offset);
+});
+
+it('supports a landing on a porch without blocking the route beneath it',()=>{
+  const house={...q,room:makeRoom(6,6,'Porch')};
+  house.room.trim.push([-2,2,2.61,3.05,3,4.6],[-1,1,2.84,3.71,3,4.6],[1.4,1.6,0,2.7,4.2,4.4]);
+  expect(roomSoffit(house,0,4,q.floor)).toBeCloseTo(q.floor+2.61);
+  expect(roomFloor(house,0,4,q.floor+4)).toBeCloseTo(q.floor+3.71);
+  expect(roomFloor(house,0,4,q.floor)).toBeLessThan(q.floor);
+  expect(pushRoom(house,0,4,.35,0,1.87)).toEqual([0,4]);
+  expect(pushRoom(house,1.3,4.3,.35,0,1.87)).not.toEqual([1.3,4.3]);
+  expect(pushRoom(house,0,4.5,.35,1,1.87)).not.toEqual([0,4.5]);
+});
+
+it('uses one inclined section for landing, rising, side contact and a following eye',()=>{
+  const house={...q,room:makeRoom(6,6,'Porch')};
+  const roof=rakeBox([-2,2,3.9,4,3,5],2,-1);
+  house.room.trim.push(roof);
+  for(const z of [3.25,4,4.75]){
+    const h=4-(z-3)/2;
+    expect(roomFloor(house,0,z,q.floor+5)).toBeCloseTo(q.floor+h);
+    expect(roomSoffit(house,0,z,q.floor)).toBeCloseTo(q.floor+h-.1);
+    expect(hitBox(roof,[0,5,z],[0,0,z],0)).toBeCloseTo((5-h)/5);
+  }
+  expect(pushRoom(house,0,3.4,.15,1.4,1.8)).toEqual([0,3.4]);
+  expect(pushRoom(house,0,4.8,.15,1.4,1.8)).not.toEqual([0,4.8]);
 });

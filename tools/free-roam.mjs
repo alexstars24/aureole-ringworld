@@ -155,7 +155,7 @@ try{
      // their midday walk home.
      const buyers=villages.map(v=>({s:v.site.s,buyer:residents.people.find(w=>w.v===v&&w.post==='buyer'),stops:new Set(),hits:0}));
      for(let frame=0;frame<600;frame++){
-       residents.update(.1,1500,0,-580,false,frame*.1);
+       residents.step(.1,1500,0,-580,false,frame*.1);
        for(const q of buyers){
          const {s,buyer,stops}=q;
          const x=buyer.s,t=buyer.z,h=groundAt(x,t);

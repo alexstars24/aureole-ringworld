@@ -50,7 +50,10 @@ function carpentry(u:any,v:any,foot:any,key:any,logs:any,planks:any,end:any){
 }
 
 export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,contacts:ReturnType<typeof softContacts>){
-  const meta=attribute('bmeta','vec2'),meta2=varying(attribute('bmeta2','vec2'),'vFaceKey').setInterpolation('flat'),paint=attribute('bcol','vec4');
+  // Use a continuous pixel-centre footprint for stone grain. The centroid
+  // jumps as a different sample is covered on a slow pan across a stair.
+  const meta=varying(attribute('bmeta','vec2'),'vFaceMetres');
+  const meta2=varying(attribute('bmeta2','vec2'),'vFaceKey').setInterpolation('flat'),paint=varying(attribute('bcol','vec4'),'vFacePaint').setInterpolation('flat');
   const bcol=paint.rgb.mul(2);
   const u=meta.x,vv=meta.y,code=round(paint.w.mul(65535)),kind=code.mod(8),pat=code.div(8).floor();
   // A face identifier is constant, but interpolating it across a thin

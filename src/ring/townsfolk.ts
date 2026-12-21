@@ -3,7 +3,7 @@ import { streetPlanner, type Destination, type Counter, type Trip } from './erra
 import { courtHouseholds, households, type Household, type Post } from './households.ts';
 import { workday,browsingAngle } from './workday.ts';
 import { localToStrip,type House,type Village } from './villages.ts';
-import { craftAt,roomFloor,roomLocal,pushRoom,type Craft } from './rooms.ts';
+import { craftAt,roomFloor,roomLocal,roomIndex,pushRoom,type Craft } from './rooms.ts';
 import { crossing as span,type Masonry } from './masonry.ts';
 import { StreetTalk, givenName } from './conversation.ts';
 import { mulberry } from './noise.ts';
@@ -158,6 +158,7 @@ function create(v:Village,home:Household,i:number,counters:Counter[]):Walker{
 
 export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>number,masonry:Masonry,
   waterAt:(s:number,z:number)=>number){
+  const streetRooms=roomIndex(villages.flatMap(v=>v.houses));
   const street=(s:number,z:number,r:number,h=groundAt(s,z))=>{
     if(h<waterAt(s,z)||masonry.support(s,z,h)>=h+.31)return false;
     const [x,y]=masonry.push(s,z,h,r,1.8);
@@ -199,6 +200,7 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
     guest.pause=host.b/host.speed+6.4;
   }
   function footHeight(w:Walker){
+    if(w.sleep===1)return w.house.floor+(w.house.room!.stairs?.rise??0);
     const q=w.house,a=q.room!.stairs,[x,z]=roomLocal(q,w.s,w.z);
     if(w.post==='scribe'||w.post==='steward')return Math.max(q.ground,roomFloor(q,x,z,q.floor));
     if(w.post==='span')return Math.max(272.15,roomFloor(q,x,z,q.floor));
@@ -250,7 +252,9 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
         h.index=index;w.occupied=!!busy;if(busy)trip.station!.occupied=true;
         w.task=!pause?'travel':!t&&trip!==h.run&&trip!==h.crossing?trade(w):trip.stop;
         Object.assign(w,{t,dir,pause,rounds,cargo,handed:!!handed,crossed:trip===h.crossing,sleep,phase,f,ds,dz,pace,wave:0,saying:0,inflection:0,draw:w.task==='water'&&pause>2.5});
-        const [s,z]=position(w);w.s=s+ds;w.z=z+dz;w.height=footHeight(w);
+        const [s,z]=position(w);
+        const e=sleep*sleep*(3-2*sleep),[x,y]=h.pillow;
+        w.s=(s+ds)*(1-e)+x*e;w.z=(z+dz)*(1-e)+y*e;w.height=footHeight(w);
       }
       counters.forEach((q,i)=>{q.station.stock=save.stock[i];});
       return true;
@@ -386,17 +390,18 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
           }
           if(!inside||close){
             [w.s,w.z]=masonry.push(w.s,w.z,footHeight(w),.245,1.74);
-            // Retain the corrected offset, not the point behind the counter.
-            if(!close){w.ds=w.s-s;w.dz=w.z-z;}
           }
           const [x,t]=roomLocal(q,w.s,w.z),[u,j]=pushRoom(q,x,t,.23,level,1.74);
           if(x!==u||t!==j)[w.s,w.z]=localToStrip(q.s,q.z,q.heading,u,j);
-          if(!inside&&(close||side))for(const other of w.v.houses){
+          if(!inside)for(const other of streetRooms(w.s,w.z)){
             if(other===q||Math.abs(w.s-other.s)>9||Math.abs(w.z-other.z)>9)continue;
             const [a,b]=roomLocal(other,w.s,w.z);
             const [ox,oz]=pushRoom(other,a,b,.24,0,1.74);
             if(ox!==a||oz!==b)[w.s,w.z]=localToStrip(other.s,other.z,other.heading,ox,oz);
           }
+          // Carry the actual correction across frames, including a porch
+          // post met while yielding, not the point behind the obstruction.
+          if(!inside&&!close){w.ds=w.s-s;w.dz=w.z-z;}
         }
         if(w.sleep){
           const [x,y]=w.homeLife.pillow,e=w.sleep*w.sleep*(3-2*w.sleep);

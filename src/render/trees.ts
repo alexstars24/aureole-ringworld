@@ -4,7 +4,7 @@ import { brushSurvey, brushRadius as RB } from '../ring/understory.ts';
 import * as THREE from 'three/webgpu';
 import {WALK,BANK,RIDGE,broadleaf,conifer,bush,foliageLayers} from './tree-model.ts';
 import {alderSeed,oakSeed,spruceSeed,projections} from './branching.ts';
-import {RIND} from './surfaces.ts';
+import {stripView,RIND} from './surfaces.ts';
 import { attribute, uniformArray, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, length, positionGeometry, normalGeometry, cross, Fn, If, int, dFdx, dFdy, vec2, dot, texture, select, positionWorld, cameraPosition } from 'three/tsl';
 import { visibleInstances } from './visible.ts';
 import { ambient } from './light.ts';
@@ -182,6 +182,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
       scale = ti.w.mul(float(1).sub(smoothstep(end-38, end, dist)));
     }
     const dS = ca.mul(lx).sub(sa.mul(lz)).add(sway.x).mul(scale), dZ = sa.mul(lx).add(ca.mul(lz)).add(sway.y).mul(scale), dH = ly.mul(scale);
+    m.setupPositionView=stripView;
     m.positionNode = C.bend(ti.x.add(dS), ti.z.add(dH), ti.y.add(dZ));
     (m as any).receivedShadowPositionNode = varying(C.bend(ti.x.add(dS), ti.z.add(dH), ti.y.add(dZ)), 'vWorldTr');
     const fr = C.frame(ti.x);

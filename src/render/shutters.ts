@@ -34,11 +34,11 @@ export function shutters(scene:T.Scene,windows:Shutter[],surface:T.DataArrayText
   mesh.layers.set(NEAR_CASTER);mesh.receiveShadow=mesh.castShadow=true;
   mesh.frustumCulled=false;scene.add(mesh);
   const m=new T.Matrix4();
-  return {windows,update(s:number,z:number,dt:number,dark:number[]){
+  return {windows,step(dt:number,dark:number[]){
+    for(const w of windows)moveBoards(w,dark[Math.floor(w.s/3000)]>w.threshold,dt);
+  },update(s:number,z:number){
     mesh.count=0;
     for(const w of windows){
-      const night=dark[Math.floor(w.s/3000)]>w.threshold;
-      moveBoards(w,night,dt);
       if(Math.abs(s-w.s)>167||Math.abs(z-w.z)>167)continue;
       for(const k of [-1,1]){
         const x=w.s+k*(.972+boardTravel(w));

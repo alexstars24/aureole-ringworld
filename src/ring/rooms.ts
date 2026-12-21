@@ -3,10 +3,20 @@
 import type { House,Style } from './villages.ts';
 import { CIRC } from './const.ts';
 export const DOOR = 1.12, LINTEL = 2.65, CEILING = 3.35;
-export type Box = [number, number, number, number, number, number]; // x0,x1,y0,y1,z0,z1
+// x0,x1,y0,y1,z0,z1. A raked board has parallel upper and lower
+// faces. Heights are measured at the low-coordinate end of its span.
+export type Box = [number,number,number,number,number,number] & {slope?:{axis:0|2;grade:number}};
+export function rakeBox(box:Box,axis:0|2,rise:number){
+  box.slope={axis,grade:rise/(box[axis*2+1]-box[axis*2])};
+  return box;
+}
+export function rakeHeight(box:Box,x:number,z:number){
+  const s=box.slope;
+  return s?s.grade*(s.axis===0?x-box[0]:z-box[4]):0;
+}
 export interface Room {
-  // Projecting trim above and beside the opening can catch a following
-  // camera even when the person fits underneath it.
+  // Both the body and a following camera meet projecting trim. Keep
+  // the walking space below a canopy separate from the surface above.
   trim:Box[];
   lights?:import('./masonry.ts').Shutter[];
   fit?:{trade:string;door:number;doorX:number;front:number;steps:Box[];windows:number[];runner:number;style?:Style;stove?:Box};
@@ -121,6 +131,15 @@ export function household(q:House,trade:string,approach:number,style?:Style,door
   return plan;
 }
 
+// The first upper landing replaces the downstairs sleeping bay, never
+// duplicates it. Keep the same footprint for a closed linen chest.
+export function berth(q:House):Box {
+  const {stairs,furniture}=q.room!;
+  if(!stairs)return furniture[0];
+  const left=-q.w*.5+.39;
+  return [left,left+1,stairs.rise,stairs.rise+.62,-1.08,1.08];
+}
+
 // Oil on the centre shelf or the right edge of the writing desk. The
 // switch, glass and light share a local position even in the largest hall.
 export function roomLamp(q:House){
@@ -224,6 +243,16 @@ export function roomLocal(q: House,s: number,z: number) {
 export function nearRoom(q: House,s: number,z: number,pad = 8 + Math.max(0,Math.max(q.d,q.w)/2-5)) { return Math.abs(delta(s-q.s)) < pad && Math.abs(z-q.z) < pad; }
 export function roomFloor(q: House,x: number,z: number,foot = -Infinity) {
   const fit=q.room!.fit;
+  if(foot>=q.floor+2.4){
+    let support=-Infinity;
+    for(const box of q.room!.trim){
+      const [l,r,base,top,a,b]=box;
+      if(base<2.4||z<a||z>b||x<l||x>r)continue;
+      const height=q.floor+top+rakeHeight(box,x,z);
+      if(foot>=height-1e-5)support=Math.max(support,height);
+    }
+    if(support>-Infinity)return support;
+  }
   if (insideRoom(q,x,z)) {
     // An elevated bridge shop must never pull a swimmer up from the river.
     if(fit&&!fit.style&&foot<q.floor-2.2)return -Infinity;
@@ -251,7 +280,7 @@ export function roofHeight(q:House,style:Style,x:number,z:number){
   const o=[1,2,4].includes(style.roofPat)?.7:.45;
   const dx=width-Math.abs(x),dz=depth-Math.abs(z);
   if(dx< -o||dz< -o)return -Infinity;
-  if(style.roofKind==='flat')return wall+.15;
+  if(style.roofKind==='flat')return Math.min(dx,dz)>=-.1?wall+.15:-Infinity;
   // Interpolate the side triangle even on the narrower hipped cottages.
   const run=style.roofKind==='hip'?Math.min(dz,(dx+o)*(depth+o)/(Math.min(width,depth)+o)-o):style.streetGable?dx:dz;
   return wall+run*Math.tan(style.pitch*(q.loft?1.1:1));
@@ -281,8 +310,10 @@ export function clearBox(x:number,z:number,r:number,x0:number,x1:number,z0:numbe
   return Math.abs(a-x)<Math.abs(b-z)?[a,z]:[x,b];
 }
 export function pushRoom(q: House,x: number,z: number,r: number,y: number,bodyHeight: number) {
-  const solve = (boxes: Box[]) => { for (const [x0,x1,y0,y1,z0,z1] of boxes) {
-    if(y>=y1-1e-5||y+bodyHeight<=y0)continue;
+  const solve = (boxes: Box[]) => { for (const box of boxes) {
+    const [x0,x1,y0,y1,z0,z1]=box;
+    const lift=rakeHeight(box,Math.max(x0,Math.min(x1,x)),Math.max(z0,Math.min(z1,z)));
+    if(y>=y1+lift-1e-5||y+bodyHeight<=y0+lift)continue;
     const point=clearBox(x,z,r,x0,x1,z0,z1);
     if(point)[x,z]=point;
   } };
@@ -299,13 +330,29 @@ export function pushRoom(q: House,x: number,z: number,r: number,y: number,bodyHe
       x*=next/dist;z*=next/dist;
     }
   }
-  solve(q.room!.walls); solve(q.room!.furniture);return [x,z];
+  solve(q.room!.walls); solve(q.room!.furniture);solve(q.room!.trim);return [x,z];
+}
+// Trim is in the room frame, not the axis-aligned masonry grid.
+// Use its lower face for rising contact as well as its top for landing.
+export function roomSoffit(q:House,x:number,z:number,foot:number){
+  let low=Infinity;
+  for(const box of q.room!.trim){
+    const [l,r,y,,a,b]=box;
+    if(x<l||x>r||z<a||z>b)continue;
+    const underside=q.floor+y+rakeHeight(box,x,z);
+    if(foot<underside)low=Math.min(low,underside);
+  }
+  return low;
 }
 // First point at which a shoulder-to-camera segment enters the expanded box, not just its endpoint.
 export function hitBox(box: Box, start: number[], end: number[], pad: number) {
   let lo = 0, hi = 1;
   for (let k = 0; k < 3; k++) {
-    const d = end[k]-start[k], a = box[k*2]-pad-start[k], b = box[k*2+1]+pad-start[k];
+    // Shear both ray endpoints into the board's level frame.
+    const inclined=k===1&&box.slope;
+    const first=start[k]-(inclined?rakeHeight(box,start[0],start[2]):0);
+    const last=end[k]-(inclined?rakeHeight(box,end[0],end[2]):0);
+    const d=last-first,a=box[k*2]-pad-first,b=box[k*2+1]+pad-first;
     if (Math.abs(d)<1e-8) { if (a>0 || b<0) return 1; continue; }
     lo = Math.max(lo, Math.min(a/d,b/d)); hi = Math.min(hi, Math.max(a/d,b/d)); if (lo>hi) return 1;
   }

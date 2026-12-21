@@ -67,7 +67,8 @@ export function interior(B:Builder,house:House,area:number,dye:number[]) {
   if(home){
     // Box bed and folded coverlet, rather than a second archive in a house.
     const [bed,,table,seat]=room.furniture;
-    for(const [l,u,,h,b,f] of [bed,table,seat]){
+    for(const item of [bed,table,seat]){
+      const [l,u,,top,b,f]=item,h=item===bed?.28:top;
       part((l+u)/2,h-.088,(b+f)/2,u-l,.088,f-b,ash);
       for(const a of [l+.083,u-.083])for(const d of [b+.11,f-.11])part(a,0,d,.091,h-.081,.104);
       part((l+u)/2,.15,(b+f)/2,.09,.064,f-b-.12);
@@ -75,7 +76,7 @@ export function interior(B:Builder,house:House,area:number,dye:number[]) {
     const bx=(bed[0]+bed[1])/2,dir=-Math.sign(bx),tx=(table[0]+table[1])/2,tz=(table[4]+table[5])/2;
     part(bx,.26,2.02,1.57,.21,2.7,oak);
     part(bx,.47,2.02,1.58,.172,2.7,bone,LINEN);
-    part(bx,.64,3.06,1.26,.16,.44,bone,LINEN);
+    part(bx,.642,2.96,1.26,.16,.59,bone,LINEN);
     part(bx,.63,1.64,1.61,.101,1.97,dye,LINEN);
     for(const d of [.72,.79,.97,2.36,2.51])part(bx,.731,d,1.615,.012,.041,bone,LINEN);
     part(bx,.12,3.38,1.62,.99,.105);part(bx,.99,3.38,1.66,.14,.14,ash);

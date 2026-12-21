@@ -5,7 +5,7 @@
 //  - near: moving silhouettes. At all ranges interpolate visibility, not depths,
 //    so an arch crossing a texel boundary moves without a one-frame step.
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, uniformArray, vec2, vec3, mix, normalize, texture, float, dot, shadow, uniform, vec4, min, max, length, smoothstep, shadowPositionWorld, cameraPosition } from 'three/tsl';
+import { Fn, If, Loop, uniformArray, vec2, vec3, mix, normalize, texture, float, dot, shadow, uniform, vec4, min, max, exp, length, smoothstep, shadowPositionWorld, cameraPosition } from 'three/tsl';
 import { R,HW,WALL_H,WALL_T,stripToWorld } from '../ring/const.ts';
 
 // Soft loss of skylight immediately under feet and hanging bellies,
@@ -62,11 +62,23 @@ export const SUN_LAND=2, SUN_NEAR=4, SUN_MID=5;
 
 // A fixed tent in light space keeps the shadow still under a moving
 // eye. Pair adjacent taps using the hardware's linear depth comparison.
-// Each of the two angles uses four bilinear taps. Keep the same
-// total sampling budget as the former nine-tap single distant map.
-function tent(size:number) {
+// Near detail uses a 3x3 tent. A distant texel can cover a whole
+// pillar. Integrate a wider 5x5 tent there, not a binary shadow from
+// a sliver of the roof. Adjacent depth comparisons share a tap.
+function tent(size:number,wide:boolean) {
   return ({depthTexture,shadowCoord:p}:any)=>{
     const f=p.xy.mul(size).sub(.5).fract();
+    if(wide){
+      const w=[f.mul(-2).add(3),vec2(5),f.mul(2).add(1)];
+      const centres=[f.oneMinus().add(1).div(w[0]).sub(2),f.add(2).div(5),f.div(w[2]).add(2)];
+      const uv=centres.map(q=>p.xy.add(q.sub(f).div(size)));
+      let sum:any=float(0);
+      for(let j=0;j<3;j++)for(let i=0;i<3;i++){
+        const hit=texture(depthTexture,vec2(uv[i].x,uv[j].y)).compare(p.z);
+        sum=sum.add(hit.mul(w[i].x).mul(w[j].y));
+      }
+      return sum.mul(1/81);
+    }
     const l=f.mul(-2).add(3),r=f.mul(2).add(1);
     const a=p.xy.sub(f.add(f.oneMinus().div(l)).div(size));
     const b=p.xy.add(f.oneMinus().add(f.div(r)).div(size));
@@ -83,7 +95,7 @@ type Layer = { l: Caster; s: THREE.LightShadow; half: number; size: number; key:
 
 class RingShadowNode extends THREE.ShadowBaseNode {
   private out: any = null;
-  constructor(light: THREE.DirectionalLight, private layers: Layer[],private direction:any, private phase:any, private middle:any, private distant:any) { super(light); }
+  constructor(light: THREE.DirectionalLight, private layers: Layer[],private direction:any, private disc:any, private phase:any, private middle:any, private distant:any) { super(light); }
   updateBefore() { return undefined; /* the maps are scheduled by createSunShadows().update */ }
   setup() {
     // Built once and shared by every material: each shadow() node owns its own map, and the
@@ -111,17 +123,23 @@ class RingShadowNode extends THREE.ShadowBaseNode {
       // At the high court the same ray has much less dust below the glass.
       const P:any=shadowPositionWorld,L=this.direction;
       const elevation=dot(normalize(P.xy.negate()),L.xy);
-      const low=smoothstep(.53,.015,elevation);
-      const haze=smoothstep(R-720,R-120,length(P.xy)).mul(.47).add(.53);
-      const travel=smoothstep(0,2400,float(HW+WALL_T).sub(P.z).div(L.z));
-      const amber=low.mul(haze).mul(travel.mul(.5).add(.5));
-      const spectrum=mix(vec3(1,.982,.956),vec3(.99,.531,.24),amber);
-      return spectrum.mul(light).mul(trussLight(L));
+      // Optical depth along the ray to the glass. Sample the moist
+      // layer at the receiver and midway to the aperture; the high
+      // court sees much less of it. Do not recolour the diffuse sky.
+      const path=float(HW+WALL_T).sub(P.z).div(L.z).max(0);
+      const density=(r:any)=>smoothstep(R-490,R-39,r);
+      const low=density(length(P.xy)),halfway=density(length(P.xy.add(L.xy.mul(path.mul(.5)))));
+      const air=path.mul(low.add(halfway.mul(2)).mul(1/3));
+      const slant=smoothstep(.48,-.06,elevation);
+      const extinction=vec3(.000009,.000021,.000052).mul(path)
+        .add(mix(vec3(.000061,.000064,.000068),vec3(.000092,.000296,.00058),slant).mul(air));
+      const transmission=exp(extinction.negate());
+      return transmission.mul(this.disc({P,L})).mul(trussLight(L,P)).mul(light);
     })();
   }
 }
 
-export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight, camera: THREE.Camera, direction:any) {
+export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight, camera: THREE.Camera, direction:any, disc:any) {
   const make = (size: number, half: number, bias: number, normalBias: number): Layer => {
     const l = new Caster(); l.castShadow = true;
     const s = sun.shadow.clone();
@@ -131,7 +149,7 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
     c.up.set(0, 0, 1);              // the sun is never along z (its tilt is fixed), so lookAt is stable
     c.updateProjectionMatrix();     // a shadow camera keeps its default 10 m box without this
     s.bias = bias; s.normalBias = normalBias; s.autoUpdate = false;
-    (s as any).filterNode=tent(size);
+    (s as any).filterNode=tent(size,half>100);
     (l as any).shadow = s;
     scene.add(l); scene.add(l.target);
     return { l, s, half, size, key:-1 };
@@ -152,7 +170,7 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
   const column=new THREE.Frustum(),midColumn=new THREE.Frustum();
   camera.layers.enable(NEAR_CASTER); camera.layers.enable(MID_CASTER);
   sun.castShadow = true;
-  (sun.shadow as any).shadowNode = new RingShadowNode(sun,Object.values(layers),direction,close.phase,local.phase,ring.phase);
+  (sun.shadow as any).shadowNode = new RingShadowNode(sun,Object.values(layers),direction,disc,close.phase,local.phase,ring.phase);
 
   const ex=new THREE.Vector3(),ey=new THREE.Vector3(),up=new THREE.Vector3(0,0,1);
   const centre=new THREE.Vector3(),basis=new THREE.Vector3();

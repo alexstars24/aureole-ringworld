@@ -6,7 +6,7 @@ import {broadPlan,firPlan,between,sum,turn,type Point} from './branching.ts';
 
 export const WALK=0,BANK=1,RIDGE=2;
 export const foliageLayers=5; // four cut-outs and a solid blade with a rib
-type Geo = { pos: number[]; nrm: number[]; col: number[]; uvc: number[]; idx: number[]; fixed?: boolean };
+type Geo = { pos: number[]; nrm: number[]; col: number[]; uvc: number[]; idx: number[]; curl?: boolean; fixed?: boolean };
 const newGeo = (): Geo => ({ pos: [], nrm: [], col: [], uvc: [], idx: [] });
 /** uvc: UV, foliage layer + 1 (0 = wood) and whether rooted below the moving crown. */
 const pushV = (g: Geo, p: number[], n: number[], c: number[], uvc = [0, 0, 0]) => { g.pos.push(...p); g.nrm.push(...n); g.col.push(...c); g.uvc.push(...uvc,g.fixed?1:0); return g.pos.length / 3 - 1; };
@@ -105,7 +105,9 @@ function card(g: Geo, c: number[], ax: number[], ay: number[], col: number[], la
     for(let k=base;k<base+2;k++)g.idx.push(k,k+3,k+1,k+1,k+3,k+4);
     return;
   }
-  const bent=layer===2;
+  // Curl terminal sprays about their supporting twig. A shoot seen
+  // from the path should not vanish into a single edge on a side step.
+  const bent=layer===2||layer===0&&g.curl;
   for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
     const P = [c[0] + ax[0] * (u - 0.5) + ay[0] * (v - 0.5), c[1] + ax[1] * (u - 0.5) + ay[1] * (v - 0.5), c[2] + ax[2] * (u - 0.5) + ay[2] * (v - 0.5)];
     pushV(g, P, normalAt(P), col.map(x => x * aoAt(P)), [u, v, layer + 1]);
@@ -113,7 +115,7 @@ function card(g: Geo, c: number[], ax: number[], ay: number[], col: number[], la
   if(bent){
     // An outside spray bulges toward the light. Seen edge-on, a flat
     // cross would draw straight bright swords through a rounded tree.
-    const up=normalAt(c),depth=.097*Math.hypot(...ax);
+    const up=normalAt(c),depth=(layer===0?.19:.097)*Math.hypot(...ax);
     const heart=c.map((x,i)=>x+up[i]*depth);
     const m=pushV(g,heart,normalAt(heart),col.map(x=>x*aoAt(heart)),[.5,.5,layer+1]);
     for(let j=0;j<4;j++)g.idx.push(base+j,base+(j+1)%4,m);
@@ -134,6 +136,7 @@ function build(g: Geo) {
 // returning traveller sees the same gap between neighbouring forks.
 export function broadleaf(seed:number,cut:number,alder=false){
   const g=newGeo(),{head,arms,leader}=broadPlan(seed),r=mulberry(seed*103);
+  g.curl=cut===WALK;
   bole(g,seed,head,.037,.026,cut);
   limb(g,head,leader,.022,.004,cut===WALK?7:4);
   if(cut===WALK&&!alder)rootFlare(g,seed,.04,1);
@@ -167,9 +170,16 @@ export function broadleaf(seed:number,cut:number,alder=false){
       const a=angle+i*2.4,tilt=fine()*1.88-.94;
       const tip=sum(p,turn(a,radius*.86*Math.cos(tilt),radius*.705*Math.sin(tilt)));
       const h=radius*(.91+fine()*.58),b=a+fine()*1.22,lean=fine()*1.13-.84;
-      if(cut===WALK&&!core&&i%2===0)limb(g,p,tip,.0036,.0011,3);
+      const tint=leaf.map(v=>v*(.96+.25*fine()));
+      if(cut===WALK&&!core&&i%2===0){
+        limb(g,p,tip,.0036,.0011,3);
+        if(i===2||i===6){
+          flush(g,p,tip,b,.026,tint);
+          continue;
+        }
+      }
       card(g,tip,turn(b+.9,h,.17*h),turn(b-.64,h*Math.sin(lean),h*Math.cos(lean)),
-        leaf.map(v=>v*(.96+.25*fine())),0,outward,ao);
+        tint,0,outward,ao);
     }
   }
   for(const {from,shoulder,fork,pair} of arms){

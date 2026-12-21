@@ -1,15 +1,13 @@
 // One set of per-person colours and articulated poses for both street
 // and household work. Travel, reservations and sleep belong to townsfolk.
-import {townsfolk} from '../ring/townsfolk.ts';
+import type {townsfolk} from '../ring/townsfolk.ts';
 import { blockResident } from './block-residents.ts';
 import * as THREE from 'three/webgpu';
 import { attribute, positionWorld, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, positionGeometry, normalGeometry, select, smoothstep, dot, hash, abs, max, step } from 'three/tsl';
 import { threads } from './surfaces.ts';
 import { ambient, lampLight } from './light.ts';
 import { offset } from '../ring/country.ts';
-import type {Village} from '../ring/villages.ts';
 import {craftAt} from '../ring/rooms.ts';
-import type {Masonry} from '../ring/masonry.ts';
 
 type Ctx = { cloth: THREE.DataTexture; bend: any; frame: any; shadowFn: any; uSun: any; uSunE: any; layer: number };
 
@@ -17,7 +15,11 @@ function material(C: Ctx) {
   const m = new THREE.MeshLambertNodeMaterial();
   const pi = attribute('pi', 'vec4'), pj = attribute('pj', 'vec4');   // pi: s, z, h, heading | pj: phase, moving, seed, scale
   const pose=attribute('pose','vec4'); // head turn, rest, carried object, inclination
-  const p = positionGeometry, n = normalGeometry, limb = attribute('limb', 'float'), slot = attribute('slot', 'float');
+  const n = normalGeometry, limb = attribute('limb', 'float'), slot = attribute('slot', 'float');
+  // Close lids in the face frame, before rotating the head onto the pillow.
+  const blink=smoothstep(.989,.999,sin(pj.x.mul(.61).add(pj.z.mul(31))));
+  const lid=select(slot.equal(13),max(blink,pose.y).mul(.89),float(0));
+  const p=vec3(positionGeometry.x,mix(positionGeometry.y,1.52,lid),positionGeometry.z);
   const isLeg = limb.greaterThan(0.5).and(limb.lessThan(2.5)), isArm = limb.greaterThan(2.5);
   const greeting=pj.y.greaterThan(1.5),carry=pose.z.greaterThan(.5),scale=pj.w;
   // A seated-height bench stroke uses both arms; a smith strikes with one.
@@ -61,16 +63,14 @@ function material(C: Ctx) {
   const nod=select(p.y.greaterThan(1.48),sin(pj.x.mul(.64)).mul(.008).add(wave.mul(.025)),float(0));
   const face=p.y.greaterThan(1.405);
   const breadth=select(face,hash(pj.z.mul(9)).mul(.16).add(.91),hash(pj.z.mul(47)).mul(.25).add(.91));
-  const blink=smoothstep(.989,.999,sin(pj.x.mul(.61).add(pj.z.mul(31))));
-  const lid=select(slot.equal(13),max(blink,pose.y).mul(float(1.52).sub(p.y)),float(0));
   const hidden=slot.equal(14).and(pose.z.notEqual(1)).or(slot.equal(15).and(pose.z.notEqual(2)))
     .or(slot.equal(16).and(work.not().or(bench)));
   const size=select(hidden,float(0),scale);
   const x=p.x.mul(breadth).add(weight.mul(smoothstep(.18,.92,p.y)));
-  const z=z1.add(fabric).add(nod);
+  const z=z1.add(fabric).add(nod.mul(pose.y.oneMinus()));
   const X=x.mul(cos(turn)).sub(z.mul(sin(turn))).mul(size);
   const Z=z.mul(cos(turn)).add(x.mul(sin(turn))).mul(size);
-  const Y=y1.add(bob).add(lid.mul(cos(lean))).mul(size).add(pose.y.mul(float(.806).sub(size.mul(.88))));
+  const Y=y1.add(bob).sub(pose.y.mul(.723)).mul(size);
   const sf = sin(pi.w), cf = cos(pi.w);
   const sS = pi.x.add(X.mul(sf)).add(Z.mul(cf)), zS = pi.y.sub(X.mul(cf)).add(Z.mul(sf)), hS = pi.z.add(Y);
   m.positionNode = C.bend(sS, hS, zS);
@@ -111,8 +111,8 @@ function material(C: Ctx) {
   return m;
 }
 
-export function createResidents(scene: THREE.Scene, villages: Village[], groundAt: (s: number, z: number) => number, C: Ctx, masonry:Masonry, waterAt: (s:number,z:number)=>number) {
-  const walkers=townsfolk(villages,groundAt,masonry,waterAt),{people}=walkers;
+export function createResidents(scene: THREE.Scene, walkers:ReturnType<typeof townsfolk>, C: Ctx) {
+  const {people}=walkers;
   const mat = material(C);
   const meshes=[0,1,2,3,4,5,6,7,8,9].map(role=>{
     const robe=role===6?1:role>3?0:role%2,geo=blockResident(robe,role,role===2||role===3),N=role===9?64:people.length;
@@ -132,8 +132,7 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
   });
 
   return Object.assign(walkers,{
-    update(dt:number,camS:number,night:number,camZ=0,open=false,time=0,localNight?:number[],courtNight=night){
-      walkers.step(dt,camS,night,camZ,open,time,localNight,courtNight);
+    present(camS:number,camZ:number){
       const n=meshes.map(()=>0);
       for(const w of people){
         let moving=w.moving;
@@ -149,10 +148,13 @@ export function createResidents(scene: THREE.Scene, villages: Village[], groundA
           w.post==='host'?[6,1,8,7,7,1,8,0][w.v.index]:w.robe?(w.seed<.48?6:1):w.scale<.85?0:w.seed<.33?7:w.seed<.58?8:0;
         const role=distance>53?(profile===6||profile===1?3:2):profile;
         const {data}=meshes[role],o=n[role]++*12;
-        data[o]=w.s;data[o+1]=w.z;data[o+2]=w.height=walkers.footHeight(w);data[o+3]=w.f;
+        data[o]=w.s;data[o+1]=w.z;w.height=walkers.footHeight(w);
+        const q=w.house;
+        data[o+2]=w.height+w.sleep*(q.floor+w.homeLife.surface-w.height);
+        data[o+3]=w.sleep===1?q.heading:w.f;
         data[o+4]=w.phase;data[o+5]=moving;data[o+6]=w.seed;
         data[o+7]=w.scale-w.sleep*Math.max(0,w.scale-(w.homeLife.span-.1)/1.82);
-        data[o+8]=w.look;data[o+9]=w.sleep;data[o+10]=w.cargo;
+        data[o+8]=w.look*(1-w.sleep);data[o+9]=w.sleep;data[o+10]=w.cargo;
         data[o+11]=w.wave&&w.cargo?.16*Math.sin(w.wave*3.41)**2:
           moving<-2.5?.084+Math.sin(w.phase*1.73)*.04:
           w.saying?.066*speech:

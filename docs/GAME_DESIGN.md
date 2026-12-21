@@ -11,11 +11,13 @@ The player chooses a destination, decides how to reach it and follows whatever c
 - **At hand**, let the player try something. A lamp goes dark, a loom answers a stroke, the mill leaves lower into a path across the water. Use one contextual action with a clear reach and an unobstructed target.
 - **On return**, a familiar street should be recognisable in different light. Workers finish an errand while the player is away. A changed lamp stays changed. A different approach reveals a door hidden on the first visit.
 
-## Rest and waking (proposal)
+<a id="rest-and-waking-proposal"></a>
 
-Rest should change when the traveller can explore, not impose a sleep meter. Use the ordinary nearby action at a free guest bed. Keep private and occupied beds unavailable. Let the traveller lie down, get up early, or stay until **local** morning. Leave a safe place to stand on the same floor. Do not take time from a cancelled action.
+## Rest and waking
 
-The sky currently completes a cycle in 24 minutes of active play. Morning differs around the ring. Time spent asleep must advance work, animals, lights and mechanisms consistently with time spent away. A reload must not repeat the night, strand the traveller in furniture or reset the village. This is a design test, not a shipped action.
+A night is a choice, not a meter. A diamond on a green board marks the guest house. Lie down at the broad bed, stand up by moving, or choose **Sleep until morning** when it is late. Wake early without losing the part of the night already spent. Return to the aisle on the same floor. Save the approach, not a body inside furniture.
+
+Each private bed belongs to a household, even when empty. Where the workshop is downstairs, look for the sleeper on the first landing. A different town may still be at work. The sky completes a cycle in 24 minutes of ordinary active play; a stay advances the world to morning **here**, not at the map origin.
 
 ## Movement and presence
 

@@ -17,6 +17,7 @@ type Target =
   | {label:'Read petition'|'Read ruling';register:Register}
   | {label:'Board skiff'|'Take oars';route:Voyage}
   | {label:'Ride Woolback'|'Scratch muzzle';mount:RingScene['mounts']['animals'][number]}
+  | {label:'Lie down';bed:{s:number;z:number;h:number;yaw:number}}
   | {label:'Sit down';seat:{s:number;z:number;h:number;yaw:number}}
   | {label:'Light lamp'|'Snuff lamp';key:string}
   | {label:'Pass shuttle';loom:NonNullable<ReturnType<RingScene['looms']['get']>>}
@@ -100,6 +101,15 @@ export function withinReach(st:Body,look:{pitch:number;yaw:number},scene:RingSce
   for(const q of local){
     const [u,v]=roomLocal(q,s,z);
     if(!insideRoom(q,u,v)||Math.abs(st.h-q.floor)>1.1)continue;
+    // The broad bed in each host house is for guests. Never infer a
+    // vacancy from whether a private tenant is visible or away at work.
+    if(q.room!.domestic&&Math.abs(st.h-q.floor)<.08){
+      const [l,r,,top,back,front]=q.room!.furniture[0];
+      const x=(l+r)/2,t=(back+front)/2;
+      const [bs,bz]=localToStrip(q.s,q.z,q.heading,x,t);
+      const [a,b]=localToStrip(q.s,q.z,q.heading,x-Math.sign(x)*.56,Math.max(back+.23,Math.min(front-.23,v)));
+      consider({label:'Lie down',bed:{s:bs+.14*Math.cos(q.heading),z:bz+.14*Math.sin(q.heading),h:q.floor+top,yaw:q.heading+Math.PI}},a,b,q.floor+top,2.21);
+    }
     const loom=scene.looms.get(q);
     if(loom&&!loom.busy)consider({label:'Pass shuttle',loom},loom.s,loom.z,loom.y,2.08);
     const {x,y,z:t}=roomLamp(q),key=lampKey(q);

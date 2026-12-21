@@ -5,7 +5,7 @@ import { Builder, JOINERY, WOOD, STONE, WALL, LINEN, METAL, LANTERN, GLAZE, near
 import type { Masonry } from '../ring/masonry.ts';
 import type { House } from '../ring/villages.ts';
 import { hash, mulberry } from '../ring/noise.ts';
-import { craftAt } from '../ring/rooms.ts';
+import { craftAt, rakeBox } from '../ring/rooms.ts';
 
 const oak=[.163,.086,.043],cream=[.62,.524,.37],lime=[.56,.492,.375],slate=[.238,.22,.186];
 const stone=WALL+8;
@@ -72,39 +72,58 @@ export function shade(B:Builder,q:House,colour:number[]){
   if(!stall&&trade!=='cottage'||q.round||a<1.96)return;
   const timber=wool||area===2||area===3;
   if(!timber&&lot>(area===0||stall?.81:.34))return;
-  B.at(q.s,q.z,q.heading,-1000-48*Math.floor(q.s/75)-Math.floor((q.z+1200)/75));
+  const key=-1000-48*Math.floor(q.s/75)-Math.floor((q.z+1200)/75);
+  B.at(q.s,q.z,q.heading,key);
   const reach=stall?1.66:timber?1.15:1.02+lot*.42;
   const width=timber?a-.07:Math.min(a-.09,door+.64+lot*2.48);
   const h=y+2.76,F=t+reach;
-  q.room!.trim.push([-width,width,2.56,3.21,t,F+.075]);
+  const depth=reach+.075,sag=timber?0:.114;
+  const height=(u:number)=>2.778+.417*(1-u)-sag*Math.sin(u*Math.PI);
+  const spans=timber?1:3;
+  for(let j=0;j<spans;j++){
+    const u=j/spans,v=(j+1)/spans;
+    q.room!.trim.push(rakeBox([-width,width,height(u)-(timber?.068:.016),height(u),t+depth*u,t+depth*v],2,height(v)-height(u)));
+  }
+  q.room!.trim.push([-width,width,2.671,2.785,F-.08,F+.031]);
+  if(!timber)q.room!.trim.push([-width,width,2.623,2.778,t+depth-.015,t+depth]);
   const arm=width-.17;
   // A pair of triangular knees, face board and an unbroken fascia.
+  B.at(q.s,q.z,q.heading+Math.PI/2,key);
+  for(const k of sides){
+    const x=k*arm;
+    q.room!.trim.push(rakeBox([x-.042,x+.042,2.201,2.311,t+.09,F-.13],2,.404));
+    B.rake(t+.09,h-.449,F-.13,h-.045,-x-.042,-x+.042,.11,oak,WOOD);
+  }
+  B.at(q.s,q.z,q.heading,key);
   for(const k of sides){
     const x=k*arm;
     B.box(x-.062,x+.062,h-.11,h+.021,t,F+.03,oak,JOINERY,true);
     B.box(x-.063,x+.063,h-.559,h+.081,t,t+.134,oak,JOINERY,true);
-    for(const j of sides){
-      const X=x+j*.042;
-      B.quad([[X,h-.56,t+.09],[X,h-.116,F-.13],[X,h-.087,F-.32],[X,h-.44,t+.09]],
-        [[0,0],[0,reach],[.12,reach],[.12,0]],[j,0,0],oak,WOOD);
-    }
+    q.room!.trim.push([x-.063,x+.063,2.201,2.841,t,t+.134]);
+    q.room!.trim.push([x-.062,x+.062,2.65,2.781,t,F+.03]);
   }
   B.box(-width,width,h-.089,h+.025,F-.08,F+.031,oak,JOINERY,true);
   const bays=timber?Math.ceil(width*6):2*Math.floor(width*2.6)+1;
   for(let i=0;i<bays;i++){
     const l=width*(2*i/bays-1),r=width*(2*(i+1)/bays-1);
     const tint=timber?oak.map(x=>x*(1.3+.27*Math.sin(i*7))):i%2?cream:colour;
-    const H=h+.018+(timber?.014*Math.sin(i*7):0),depth=reach+.075;
-    const sag=timber?0:.114;
-    const point=(x:number,f:number)=>[x,H+.417*(1-f)-sag*Math.sin(f*Math.PI),t+depth*f];
-    for(let j=0;j<(timber?1:3);j++){
-      const start=timber?0:j/3,end=timber?1:(j+1)/3;
-      B.quad([point(l,start),point(l,end),point(r,end),point(r,start)],
-        [[l,start*depth],[l,end*depth],[r,end*depth],[r,start*depth]],[0,.94,.34],tint,timber?WOOD:LINEN);
+    const H=h+.018;
+    // A timber bay is a sawn plank, including its underside and cut
+    // ends. Rotate the rafter frame once for the whole row.
+    if(timber){
+      if(!i)B.at(q.s,q.z,q.heading+Math.PI/2,key);
+      B.rake(t,y+height(0),t+depth,y+height(1),-r+.002,-l-.002,.068,tint,WOOD);
+      continue;
     }
-    const hem=timber?.075:.155+Math.sin(i*2.76)*.028;
+    const point=(x:number,f:number)=>[x,y+height(f),t+depth*f];
+    for(let j=0;j<spans;j++){
+      const start=j/spans,end=(j+1)/spans;
+      B.quad([point(l,start),point(l,end),point(r,end),point(r,start)],
+        [[l,start*depth],[l,end*depth],[r,end*depth],[r,start*depth]],[0,.94,.34],tint,LINEN);
+    }
+    const hem=.155+Math.sin(i*2.76)*.028;
     B.quad([point(l,1),point(r,1),[r,H-hem,t+depth],[l,H-hem,t+depth]],
-      [[0,l],[0,r],[hem,r],[hem,l]],[0,0,1],tint,timber?WOOD:LINEN);
+      [[0,l],[0,r],[hem,r],[hem,l]],[0,0,1],tint,LINEN);
   }
   B.at(q.s,q.z,q.heading);
   if(!wool||width<door+1)return;
@@ -131,11 +150,14 @@ export function arcade(B:Builder,body:Masonry,q:House){
   const solid=(x:number,t:number,width:number,length:number,lo:number,hi:number)=>
     body.add(s+x*Math.sin(heading),z+t*Math.sin(heading),width,length,lo,hi);
   B.box(-A-.38,A+.38,cap,top,b,outer+.39,slate,STONE,true);
-  solid(0,b+depth*.5,w,depth+.77,cap,top);
+  solid(0,b+(depth+.39)*.5,w,depth+.39,cap,top);
   for(let i=0;i<=3;i++){
     const x=-A+i*span;
     B.cyl(x,outer,pier,foot,spring,10,lime,stone);
-    solid(x,outer,.56,.56,foot,spring);
+    solid(x,outer,2*pier,2*pier,foot,spring);
+    solid(x,outer,.64,.64,foot,y+.413);
+    solid(x,b+.08,.38,.16,y-.31,spring);
+    solid(x,b+depth/2,.31,depth,spring-.095,cap);
     for(const [lo,hi,size] of [[foot,y+.31,.32],[y+.31,y+.413,.29],[spring-.18,spring-.095,.267],[spring-.095,spring+.05,.34]]){
       B.box(x-size,x+size,lo,hi,outer-size,outer+size,slate,stone,true);
     }
@@ -148,11 +170,16 @@ export function arcade(B:Builder,body:Masonry,q:House){
   }
   for(let i=0;i<3;i++){
     const middle=-A+(i+.5)*span,steps=13;
+    // The arch soffit extends all the way to the back wall. Preserve
+    // the opening under the crown, not a solid lintel across the aisle.
     for(let j=0;j<steps;j++){
       const p=(k:number,f:number,high=false)=>{
         const a=Math.PI*k/steps;
         return [middle-.5*span*Math.cos(a),high?cap:spring+1.18*Math.sin(a),outer+f];
       };
+      const left=p(j,0),right=p(j+1,0);
+      solid((left[0]+right[0])*.5,b+(depth+.216)*.5,right[0]-left[0],depth+.216,
+        (left[1]+right[1])*.5,cap);
       const col=j%3===0?[.485,.418,.307]:lime;
       const uv=[[0,0],[.46,0],[.46,1],[0,1]];
       for(const k of sides){

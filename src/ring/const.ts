@@ -31,6 +31,14 @@ export function sunDir(phi: number): [number, number, number] {
 /** Sky angle that puts the light `delta` radians past local noon at ring position s. */
 export const skyFor = (s: number, delta: number) => s / R + Math.PI / 2 + delta;
 
+// Measure morning at the bed, not the map origin. Do not offer a
+// whole extra day when the local morning has already arrived.
+export function untilMorning(s:number,phi:number){
+  const turn=2*Math.PI;
+  const delta=((skyFor(s,-.86)-phi)%turn+turn)%turn;
+  return delta>Math.PI+.04||delta<.001?0:DAY_LENGTH*delta/turn;
+}
+
 function easedFraction(x: number) {
   const u = Math.min(1, Math.max(0, x));
   return u * u * (3 - 2 * u);

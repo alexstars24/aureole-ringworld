@@ -146,6 +146,7 @@ export function farSurface(material:T.MeshPhysicalNodeMaterial){
   // material reads obsolete iridescence fields and couples both passes
   // to unrelated defaults.
   const far=waterSurface();
+  far.setupPositionView=material.setupPositionView;
   far.positionNode=material.positionNode;
   far.receivedShadowPositionNode=material.receivedShadowPositionNode;
   far.normalNode=material.normalNode;
@@ -270,13 +271,15 @@ export function reflectBanks(field:Spectrum,pixel:any,col:any,dep:any,project:an
       // Resolve the optical slope from the same dispersion modes as the
       // lit surface. Long waves die out with the displaced grid.
       const wind=blown(s,p.z,time);
-      // The reflected field has twice the pixel pitch. Average the
-      // long and short axes in log space so a shallow view does not
-      // erase all cross-slope variation along a reflected tree line.
-      const width=distance.mul(pixel).mul(2).div(abs(dot(up,rd)).max(.035).sqrt());
+      // The half-rate ray spans two screen pixels. Use the same
+      // area + long-axis footprint as waveField, including the severe
+      // foreshortening close to the horizon.
+      const stretch=abs(dot(up,rd)).max(.012).reciprocal();
+      const width=distance.mul(pixel).mul(2).mul(stretch.add(stretch.mul(stretch).add(1).mul(.057)).sqrt());
       const slope=surfaceSlope(field,q,time,wind,smoothstep(105,45,distance),width);
       const normal=normalize(vec3(up.x.add(up.y.mul(slope.x)),up.y.sub(up.x.mul(slope.x)),float(slope.y)));
-      const {ray,fres}=waterView(normal,rd);
+      const scatter=smoothstep(.04,.82,width);
+      const {ray,fres}=waterView(normal,rd,scatter.mul(.074));
       const rise=dot(ray,up);
       If(fres.greaterThan(.024).and(rise.greaterThan(.001)),()=>{
         const a=vec3(screenUV,depth);

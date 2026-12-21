@@ -51,6 +51,7 @@ export class Builder {
     return out;
   }
   room?:House;
+  bays=new Map<House,number[]>();
   plans=new Map<House,number>();
 
   private sf=0; private cf=1;

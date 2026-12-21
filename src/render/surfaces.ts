@@ -3,9 +3,7 @@
 import {movingLight} from './light.ts';
 import * as T from 'three/webgpu';
 import { patternSheet } from './weavings.ts';
-import { positionGeometry, texture, vec2, vec3, sin, float, mix, int, attribute, select, dFdx, dFdy, normalViewGeometry, positionView, cross, dot, max, normalize } from 'three/tsl';
-export const WEAVE_LAYER=6, KARST_LAYER=7, EARTH_LAYER=8, FISSURE_LAYER=9;
-export const HEARTWOOD=10, SLATE=11, REED=12, WEATHER=13, FABRICS=14, ROSE_LAYER=15, RIND=16, CAP=17, GILLS=18, SOD=19;
+import { cameraViewMatrix, cameraPosition, positionWorld, vec4, positionGeometry, texture, vec2, vec3, sin, float, mix, int, attribute, select, dFdx, dFdy, normalViewGeometry, positionView, cross, dot, max, normalize } from 'three/tsl';
 import crownSource from '../assets/surfaces/branching.png?inline';
 import rockColour from '../assets/ground/rock_face_c.jpg?inline';
 import rockNormal from '../assets/ground/rock_face_n.jpg?inline';
@@ -13,6 +11,15 @@ import cliffColour from '../assets/ground/cliff_side_c.jpg?inline';
 import cliffNormal from '../assets/ground/cliff_side_n.jpg?inline';
 import soilColour from '../assets/ground/grass_ground_c.jpg?inline';
 import soilNormal from '../assets/ground/grass_ground_n.jpg?inline';
+
+// For batches whose position node already emits bent world coordinates.
+// Subtract the eye before rotation: cancelling two kilometre-scale terms
+// after a turn used to move a nearby tread by a fraction of a pixel.
+export function stripView(){
+  return cameraViewMatrix.mul(vec4(positionWorld.sub(cameraPosition),0)).xyz;
+}
+export const WEAVE_LAYER=6, KARST_LAYER=7, EARTH_LAYER=8, FISSURE_LAYER=9;
+export const HEARTWOOD=10, SLATE=11, REED=12, WEATHER=13, FABRICS=14, ROSE_LAYER=15, RIND=16, CAP=17, GILLS=18, SOD=19;
 const urls=import.meta.glob('../assets/surfaces/*.jpg',{query:'?inline',import:'default',eager:true}) as Record<string,string>;
 async function decode(id:string,size:number,url=urls[`../assets/surfaces/${id}.jpg`]){
   const image=await createImageBitmap(await (await fetch(url)).blob(),{colorSpaceConversion:'none'});

@@ -54,7 +54,7 @@ it('brakes to the same spot at different frame rates and corners without a speed
 it('damps stair edges without adding an upward lens kick to a drop',()=>{
   const rig=createFollow({terrain:world.ground,water:world.water,rooms:()=>[],eyeGap:()=>Infinity,nearSpacing:1});
   const eye=(oldH:number,h:number,air:boolean,wasAir:boolean)=>rig.frame(1/60,
-    {s:10,z:0,h,mode:air?'air':'ground',submerged:0},oldH,wasAir?'air':'ground',
+    {s:10,z:0,h,yaw:0,mode:air?'air':'ground',submerged:0},oldH,wasAir?'air':'ground',
     {dist:4.8,pitch:.1,yaw:.1},defaults(),[]).eye.h;
   rig.reset(4.8);
   for(let i=12;i>1;i--)eye(i/3,(i-1)/3,true,true);

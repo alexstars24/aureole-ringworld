@@ -12,15 +12,16 @@ import { well } from './wells.ts';
 import { turfRoof } from './turf.ts';
 import { eaves, pendant, sillGarden } from './street-fronts.ts';
 import { windlass } from './workshop.ts';
+import { stripView } from './surfaces.ts';
 import { houseSkin } from './house-skin.ts';
 import { interior } from './interiors.ts';
 import { ambient } from './light.ts';
 import { R, CIRC,stripToWorld } from '../ring/const.ts';
 import { court, courtSite } from '../ring/sky-islands.ts';
-import { crossing } from '../ring/masonry.ts';
+import { crossing, type Masonry } from '../ring/masonry.ts';
 import { REGION_LEN } from '../ring/regions.ts';
 import { furnish } from './household.ts';
-import { CEILING, DOOR, LINTEL, craftAt, roomLamp, lampKey } from '../ring/rooms.ts';
+import { CEILING, DOOR, LINTEL, rakeBox, craftAt, roomLamp, lampKey } from '../ring/rooms.ts';
 import type { softContacts } from './shadows.ts';
 import type { Chime } from '../ring/masonry.ts';
 import { localToStrip, type Village, type House } from '../ring/villages.ts';
@@ -193,14 +194,13 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     B.room=h;
     publicShell(B,h,wallC,st.wallPat,base);
     B.box(-x,x,fl-0.35,fl,-z,z-.022,[.29,.212,.146],JOINERY);
-    B.box(-DOOR,DOOR,fl+LINTEL,top,z-0.17,z,wood,JOINERY);
-    B.quad([[-DOOR,fl+LINTEL,z-.17],[DOOR,fl+LINTEL,z-.17],[DOOR,fl+LINTEL,z],[-DOOR,fl+LINTEL,z]],
-      [[0,0],[2*DOOR,0],[2*DOOR,.17],[0,.17]],[0,-1,0],wood,JOINERY);
+    B.box(-DOOR,DOOR,fl+LINTEL,top,z-0.17,z,wood,JOINERY,true);
     for (const side of [-1,1]) { const a = side*DOOR; B.box(a-0.07,a+0.07,fl,fl+LINTEL,z-0.18,z+0.09,wood,WOOD); }
     // Seen along the street: a green or ochre cloth with an undyed foot.
     B.box(DOOR+0.24,DOOR+0.32,fl+2.3,fl+2.39,z,z+0.9,wood,WOOD);
     B.box(DOOR+0.25,DOOR+0.3,fl+1.77,fl+2.31,z+0.22,z+0.83,welcome,WOOD);
     B.box(DOOR+0.245,DOOR+0.305,fl+1.72,fl+1.8,z+0.22,z+0.83,linen,WOOD);
+    h.room.trim.push([DOOR+.24,DOOR+.32,2.3,2.39,z,z+.9],[DOOR+.245,DOOR+.305,1.72,2.31,z+.22,z+.83]);
     // Open folio on the writing desk, clasp and a second register on the chest.
     if(!h.room.domestic)for(const [x,y,zz] of [[4.36,.815,-2.98]]){
       B.box(x-.36,x+.36,fl+y,fl+y+.054,zz-.23,zz+.23,[.18,.04,.022],WOOD);
@@ -285,14 +285,22 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     // shutter hardware, finials and local colours placed around the same door.
     const gable=(y:number,r:number,depth:number,c:number[])=>{
       const u=zz+depth;
-      B.tri([[-r,y,u],[r,y,u],[0,y+r*.6,u]],[[0,0],[2*r,0],[r,r*.6]],[0,0,1],c,JOINERY);
+      B.tri([[-r+.184,y,u-.015],[r-.184,y,u-.015],[0,y+r*.6-.11,u-.015]],[[0,0],[2*r,0],[r,r*.6]],[0,0,1],c,JOINERY);
       for(const k of [-1,1]){
-        B.quad([[0,y+r*.6,zz-.7],[0,y+r*.6,u],[k*r,y,u],[k*r,y,zz-.7]],[[0,0],[depth,0],[depth,r],[0,r]],[k*.515,.857,0],roofC,roofCode);
-        B.quad([[0,y+r*.6,u+.04],[k*r,y,u+.04],[k*r,y-.125,u+.04],[0,y+r*.6-.125,u+.04]],[[0,0],[0,r],[.125,r],[.125,0]],[0,0,1],lime,WOOD);
+        const ridge=y+r*.6;
+        B.rake(0,ridge,k*r,y,zz-.07,u,.112,roofC,roofCode);
+        B.rake(0,ridge+.008,k*r,y+.008,u,u+.045,.133,lime,WOOD);
+        // Only the carved front closes the gable. The roof behind
+        // it is hollow, with the same pitch as the visible planks.
+        const start=(k>0?ridge:y)-fl;
+        h.room!.trim.push(rakeBox([Math.min(0,k*r),Math.max(0,k*r),start-.125,start,zz,u+.045],0,-k*r*.6));
+        for(let i=0;i<8;i++){
+          const a=r*i/8,b=r*(i+1)/8;
+          h.room!.trim.push([k>0?a:-b,k>0?b:-a,y-fl,ridge-fl-.3*(a+b),u-.035,u]);
+        }
       }
     };
     gable(fl+2.94,2.19,1.46,paint);
-    h.room.trim.push([-2.19,2.19,2.815,3.16,zz,zz+1.46]);
     for(const k of [-1,1]){
       const u=k*1.68;
       h.room.trim.push([u-.16,u+.16,0,3.13,zz+1.05,zz+1.36]);
@@ -349,15 +357,17 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     B.box(-DOOR-.018,DOOR+.018,fl-.14,fl+.009,d/2-.13,d/2+.046,wood,JOINERY,true);
   }
   if (st.roofKind === 'flat') {
-    // flat roof with a low parapet, a cloth awning over the door
-    B.box(-w / 2 - 0.1, w / 2 + 0.1, top, top + 0.15, -d / 2 - 0.1, d / 2 + 0.1, roofC, roofCode);
-    B.box(-w / 2, w / 2, top, top + 0.6, d / 2 - 0.15, d / 2, wallC, wallCode(WALL));
-    B.box(-w / 2, w / 2, top, top + 0.6, -d / 2, -d / 2 + 0.15, wallC, wallCode(WALL));
-    B.box(-w / 2, -w / 2 + 0.15, top, top + 0.6, -d / 2, d / 2, wallC, wallCode(WALL));
-    B.box(w / 2 - 0.15, w / 2, top, top + 0.6, -d / 2, d / 2, wallC, wallCode(WALL));
-    const aw = [[0.55, 0.18, 0.12], [0.62, 0.48, 0.2], [0.22, 0.32, 0.42], [0.5, 0.45, 0.35]][Math.floor(rnd() * 4)];
-    const awning = fl + (h.room ? LINTEL+.38 : 2.3);
-    B.quad([[-1.2, awning, d / 2], [1.2, awning, d / 2], [1.2, awning-.3, d / 2 + 1.3], [-1.2, awning-.3, d / 2 + 1.3]], [[0, 0], [2.4, 0], [2.4, 1.3], [0, 1.3]], [0, 0.97, 0.23], aw, LINEN);
+    // The entrance already has its own built gable or shop shade.
+    // Butt the parapets together, rather than doubling every corner.
+    B.box(-xx-.1,xx+.1,top,top+.15,-zz-.1,zz+.1,roofC,roofCode);
+    const parapet=(l:number,r:number,a:number,b:number)=>{
+      B.box(l,r,top+.15,top+.6,a,b,wallC,wallCode(WALL));
+      h.room!.trim.push([l,r,CEILING+.15,CEILING+.6,a,b]);
+    };
+    parapet(-xx,xx,zz-.15,zz);
+    parapet(-xx,xx,-zz,-zz+.15);
+    parapet(-xx,-xx+.15,-zz+.15,zz-.15);
+    parapet(xx-.15,xx,-zz+.15,zz-.15);
     return;
   }
   // Turn the roof frame for narrow street gables, not the interior
@@ -435,6 +445,10 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     B.box(cx-.35,cx+.35,top-.15,ridge+.7,cz-.35,cz+.35,stone,WALL+16);
     B.box(cx-.456,cx+.456,ridge+.427,ridge+.558,cz-.456,cz+.456,stone,STONE,true);
     B.box(cx-.425,cx+.425,ridge+.69,ridge+.798,cz-.425,cz+.425,lintel,STONE,true);
+    if(h.room){
+      h.room.trim.push([cx-.35,cx+.35,CEILING-.15,ridge+.798-fl,cz-.35,cz+.35]);
+      if(fire)h.room.trim.push([cx-.278,cx+.278,ridge+.798-fl,ridge+1.23-fl,cz-.278,cz+.278]);
+    }
     if(fire){
       const clay=paint.map((p,i)=>p*.39+[.21,.081,.029][i]);
       B.cyl(cx,cz,.239,ridge+.796,ridge+1.173,9,clay,GLAZE);
@@ -449,7 +463,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
 }
 
 /** extra: more buildings in the same mesh and material (the places between the towns) */
-export async function createVillages(scene: THREE.Scene, villages: Village[], C: { contacts:ReturnType<typeof softContacts>; stone: THREE.DataArrayTexture; shadowFn: any; uSun: any; uSunE: any; uTime:any; layer: number }, groundAt: (s: number, z: number) => number, extra?: (B: Builder) => void) {
+export async function createVillages(scene: THREE.Scene, villages: Village[], C: { masonry:Masonry; contacts:ReturnType<typeof softContacts>; stone: THREE.DataArrayTexture; shadowFn: any; uSun: any; uSunE: any; uTime:any; layer: number }, groundAt: (s: number, z: number) => number, extra?: (B: Builder) => void) {
   const B = new Builder(),wells:ReturnType<typeof well>[]=[];
   const looms=new Map<House,ReturnType<typeof shuttle>>();
   const lightsOf: Light[][] = [],flues:number[]=[];
@@ -496,6 +510,7 @@ export async function createVillages(scene: THREE.Scene, villages: Village[], C:
   const { lampAtP } = lampMaps(villages, lightsOf, groundAt, B.lights);
 
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
+  m.setupPositionView=stripView;
   const {code,kind,seed,kWin,vv,alb,bcol,pane,glass,lead,calcite,growth,view,rose,enamel,ripple}=houseSkin(m,C.stone,C.contacts);
   // ---- light: ambient as everywhere, and at night warm windows and lanterns ----
   const P = positionWorld, up = normalize(vec3(P.x.negate(), P.y.negate(), 0));
@@ -515,7 +530,8 @@ export async function createVillages(scene: THREE.Scene, villages: Village[], C:
   const sky=mix(vec3(.186,.135,.092),vec3(.225,.399,.644),high).mul(day.mul(.91).add(.09));
   const gloss=select(code.equal(METAL),.62,select(code.equal(ROOF+40),.39,pane.mul(.42)));
   const returnLight=sky.mul(gloss).mul(grazing.mul(.65).add(.35)).mul(mix(alb,vec3(1),mix(.09,.5,pane)));
-  const amb = alb.mul(ambient(day,nUp,C.uSunE,elev)).add(returnLight);
+  const shelter=courtShelter(C.masonry,P);
+  const amb = alb.mul(ambient(day,nUp,C.uSunE,elev,dot(normal,C.uSun))).mul(shelter).add(returnLight);
   const backlit=select(glass,.201,lit).mul(2.27).mul(lead.mul(-.93).add(1)).mul(ripple);
   const flame=float(1).sub(smoothstep(.051,.268,vv.sub(.177).abs())).mul(2.47).add(.81);
   const glow=select(rose,enamel.mul(vec3(1.41,1.19,.831)),
@@ -529,16 +545,19 @@ export async function createVillages(scene: THREE.Scene, villages: Village[], C:
   // A little floor plan per type of room. Occlusion comes from the same
   // footprints used for walking, not from a decal in front of the camera.
   const shade=floorShade(villages.flatMap(v=>v.houses.filter(h=>h.room&&!h.room.fit&&(v.index===0||h.room.domestic))),[...B.plans.keys()]);
-  // A single texel per room instead of hundreds of lights or a material
-  // per desk. The xyz coordinates use the same normalised plan as indoor.
+  // The first row holds the lamp and switch. Rows two and three describe
+  // the entrance and window bays in metres, in the same frame as the walls.
   const keys=new Map<string,number>();
-  const oils=new Float32Array(B.plans.size*4);
+  const stride=B.plans.size*4,oils=new Float32Array(3*stride);
   for(const [q,i] of B.plans){
     const {x,y,z}=roomLamp(q);
     oils.set([10*x/q.w,y,8*z/q.d,1],4*i);
+    const fit=q.room!.fit;
+    oils.set([q.w,q.d,Math.sin(q.heading),Math.cos(q.heading)],stride+4*i);
+    oils.set([fit?.doorX??0,fit?.front??q.d/2,fit?.door??DOOR,fit?.windows.length??1],2*stride+4*i);
     keys.set(lampKey(q),4*i+3);
   }
-  const oilMap=new THREE.DataTexture(oils,B.plans.size,1,THREE.RGBAFormat,THREE.FloatType);
+  const oilMap=new THREE.DataTexture(oils,B.plans.size,3,THREE.RGBAFormat,THREE.FloatType);
   oilMap.needsUpdate=true;
   const lampsByRoom={
     count:keys.size,
@@ -559,17 +578,39 @@ export async function createVillages(scene: THREE.Scene, villages: Village[], C:
   const reveal=abs(q.x).sub(4.81).abs().min(abs(q.z).sub(3.8).abs());
   const coving=smoothstep(.0,.63,reveal).mul(.24).add(.76).mul(smoothstep(0,.46,q.y).mul(.17).add(.83));
   const hearth=q.sub(vec3(-3.51,.63,-2.64));
-  const oil=texture(oilMap,vec2(tile.add(.5).div(B.plans.size),.5)).level(float(0));
+  const planRow=(row:number)=>texture(oilMap,vec2(tile.add(.5).div(B.plans.size),(row+.5)/3)).level(float(0));
+  const oil=planRow(0),room=planRow(1),door=planRow(2);
   const wick=q.sub(oil.xyz);
   const stove=q.sub(vec3(-2.75,.54,-3.33));
   const fire=select(local.w.lessThan(-.38),float(.83).div(dot(stove,stove).mul(1.4).add(.64)),float(0));
   const lamplight=oil.w.mul(1.12).div(dot(wick,wick).mul(1.32).add(.46));
   const lamp=select(home,float(1.14).div(dot(hearth,hearth).mul(1.82).add(.74)),
     float(.24).div(length(vec3(abs(q.x).sub(3.34),q.y.sub(2.56),q.z.add(.11))).add(.31)));
-  const window=vec3(abs(q.x).sub(4.87),q.y.sub(1.77),q.z.add(.28));
-  const skylight=vec3(.42,.62,.88).mul(float(.89).div(dot(window,window).add(1.46))).mul(day);
-  const illumination=warm.mul(select(lot,fire,lamp).add(lamplight).mul(night.mul(.36).add(.69))).add(skylight);
-  const sheltered=amb.mul(.72).add(alb.mul(pool.min(.27))).add(alb.mul(illumination)).mul(contact).mul(coving);
+  // Project the solid angle of the door and nearest opposing bays.
+  // The aperture and the receiving face must see one another. A beam
+  // from the sun still uses the real opening in the shadow caster.
+  const receiver=q.mul(vec3(room.x.mul(.1),1,room.y.mul(.125)));
+  const along=dot(normal.xy,vec2(up.y,up.x.negate()));
+  const localNormal=vec3(along.mul(room.z).sub(normal.z.mul(room.w)),dot(normal,up),
+    along.mul(room.w).add(normal.z.mul(room.z)));
+  const aperture=(centre:any,area:any,axis:'x'|'z',sign:number)=>{
+    const v=centre.sub(receiver),r2=dot(v,v).add(.04);
+    const seen=dot(localNormal,v).max(0).mul(v[axis].mul(sign).max(0)).div(r2);
+    return area.mul(seen).div(r2.mul(Math.PI).add(area));
+  };
+  const entry=aperture(vec3(door.x,LINTEL/2,door.y),door.z.mul(2*LINTEL),'z',1);
+  const bays=door.w.max(1),pitch=room.y.div(bays);
+  const bay=floor(receiver.z.div(pitch).add(bays.mul(.5))).clamp(0,bays.sub(1));
+  const centre=select(lot,bay.add(.5).sub(bays.mul(.5)).mul(pitch),float(-.28));
+  const side=(k:number)=>aperture(vec3(room.x.mul(k*.5),select(lot,1.71,1.775),centre),
+    select(lot,1.12*1.36,1.92*1.45),'x',k);
+  const windows=side(1).add(side(-1)).mul(step(.5,door.w));
+  const skylight=ambient(day,float(1),C.uSunE,elev).mul(windows.add(entry).mul(1.84).min(.95));
+  // Light retained by the limewash after an indirect bounce. Restrict
+  // street lantern spill to the openings rather than the whole interior.
+  const illumination=warm.mul(select(lot,fire,lamp).add(lamplight).mul(night.mul(.36).add(.69)))
+    .add(skylight).add(pool.min(.27).mul(entry.add(windows).mul(3).min(1)));
+  const sheltered=amb.mul(.26).add(alb.mul(illumination)).mul(contact).mul(coving);
   // The masonry batch also contains interiors. Only their fragments
   // need the floor plan, hearth, window and individual lamp lookup.
   const lamps=Fn(()=>{
@@ -716,6 +757,53 @@ function lampMaps(villages: Village[], lightsOf: Light[][], groundAt: (s: number
     return warm.mul(t.r.add(t.g.mul(wallness.mul(-.85).add(1)))).mul(inside).mul(fade).mul(rise).mul(face);
   };
   return {lampAtP};
+}
+
+// A quarter-metre survey of the main court deck, in world space.
+// Estimate lost diffuse sky at the feet of piers and parapets. The
+// floor below a bridge and the high gallery above are different receivers.
+function courtShelter(body:Masonry,P:any){
+  const site=courtSite(),s=site.s+court.hallX,z=site.z,h=site.h;
+  const size=1024,pitch=.25,half=size*pitch/2;
+  const pixels=new Uint8Array(size*size);
+  const blocks=new Set<import('../ring/masonry.ts').Block>();
+  for(const list of body.grid.values())for(const b of list){
+    if(b.top<h+.25||b.bottom>h+.72||b.stair||b.rise||b.axes||
+       Math.abs(b.x-s)>half+b.a||Math.abs(b.z-z)>half+b.b)continue;
+    blocks.add(b);
+  }
+  for(const b of blocks){
+    const reach=Math.min(4,b.top-h);
+    const cx=b.x-s+half,cz=b.z-z+half;
+    const first=(v:number)=>Math.max(0,Math.floor((v-reach)/pitch));
+    const last=(v:number)=>Math.min(size,Math.ceil((v+reach)/pitch));
+    const right=last(cx+b.a),end=last(cz+b.b);
+    for(let j=first(cz-b.b);j<end;j++)for(let i=first(cx-b.a);i<right;i++){
+      const x=Math.abs((i+.5)*pitch-cx),y=Math.abs((j+.5)*pitch-cz);
+      const r=b.round?Math.hypot(x,y):0;
+      const d=b.round?Math.max(0,r-b.a,(b.bore??0)-r):Math.hypot(Math.max(0,x-b.a),Math.max(0,y-b.b));
+      if(d>=reach)continue;
+      const solid=Math.min(1,Math.min(b.a,b.b)*3);
+      const shade=(1-d/reach)**2*solid/(1+d*2+Math.max(0,b.bottom-h));
+      const at=j*size+i;
+      pixels[at]=Math.max(pixels[at],Math.round(255*shade));
+    }
+  }
+  const field=new THREE.DataTexture(pixels,size,size,THREE.RedFormat);
+  field.minFilter=field.magFilter=THREE.LinearFilter;field.needsUpdate=true;
+  const centre=stripToWorld(s,h,z);
+  const offset=P.sub(vec3(...centre));
+  const height=abs(float(R-h).sub(length(P.xy)));
+  return Fn(()=>{
+    const visibility=float(1).toVar();
+    If(height.lessThan(1.6).and(dot(offset,offset).lessThan(2*half*half)),()=>{
+      const uv=vec2(dot(offset.xy,vec2(Math.cos(s/R),Math.sin(s/R))).mul(R/(R-h)),offset.z).div(2*half).add(.5);
+      const weight=smoothstep(.5,.47,max(abs(uv.x.sub(.5)),abs(uv.y.sub(.5))));
+      const shade=texture(field,uv).level(float(0)).r.mul(weight).mul(smoothstep(1.6,.07,height));
+      visibility.subAssign(shade.mul(.62));
+    });
+    return visibility;
+  })();
 }
 
 function floorShade(rooms:House[],lots:House[]){

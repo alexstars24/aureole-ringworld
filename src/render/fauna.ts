@@ -297,18 +297,7 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
     },
     herds: active, pastures,
     visitor:null as null|{s:number;z:number;h:number;speed?:number},
-    update(seconds: number, camS: number, camZ: number) {
-      const frame=Math.max(0,Math.min(seconds,.1));
-      shoals.update(camS,camZ,C.uTime.value,this.visitor);
-      for(const w of wings)w.geo.instanceCount=0;
-      for(const [i,b] of birds.entries()){
-        const [x,z]=this.birdAt(i,C.uTime.value);
-        const w=wings[+(Math.hypot(offset(x-camS),z-camZ)>189)];
-        const o=w.geo.instanceCount++*4;
-        w.bi.set([b[0],b[1],b[2],b[3]],o);w.bj.set([b[4],b[5],b[6],b[7]||0],o);
-      }
-      for(const w of wings)for(const name of ['di','dj'])w.geo.attributes[name].needsUpdate=true;
-      wN=0;for(const tier of tiers)tier.count=0;
+    graze(frame:number,camS:number,camZ:number,sun:number[],time:number){
       for(const [k,hd] of pastures.entries()){
         const gd=grounds[k],distance=Math.hypot(offset(hd.s-camS),hd.z-camZ);
         const near=distance<(active.has(k)?560:500);
@@ -329,10 +318,10 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
         // Adults range out across the lighted pasture. At dusk the herd
         // closes around its home ground. Young stay near an adult, even
         // when the whole group has scattered in response to a visitor.
-        const L=C.uSun.value,theta=gd.s/R,rand=hd.random;
-        const night=L.y*Math.cos(theta)-L.x*Math.sin(theta)<.04;
+        const theta=gd.s/R,rand=hd.random;
+        const night=sun[1]*Math.cos(theta)-sun[0]*Math.sin(theta)<.04;
         const lead=hd.beasts.find(b=>b.size>.8);
-        const sweep=gd.seed%43+C.uTime.value*.024,range=night?0:9;
+        const sweep=gd.seed%43+time*.024,range=night?0:9;
         for(const b of hd.beasts){
           b.t -= dt;
           const visitor=near?this.visitor:null;
@@ -341,7 +330,7 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
             Math.hypot(offset(b.s-visitor.s),b.z-visitor.z)<((visitor.speed??4)>2.8?7:1.04*b.size);
           if(b.calm>0){
             b.t=.72;b.walk=0;
-            b.hd+=Math.sin(C.uTime.value*2.18)*.088*dt;
+            b.hd+=Math.sin(time*2.18)*.088*dt;
           }
           // Regroup between short bouts of grazing. A nearby walker makes them
           // raise their heads, turn away, then bound towards a clear patch.
@@ -375,8 +364,24 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
             if (free&&okAt(ns, nz)) { b.s = ns; b.z = nz; } else { b.walk = 0; b.t = .45; }
             b.phase += v * dt * 5.5 / b.size;
           } else if(b.walk){b.walk=0;b.t=night?9+11*rand():1.5+2*rand();}
-          b.graze += ((b.walk||flush ? 0 : b.calm>0?.19+.18*Math.sin(C.uTime.value*2.9): .76+.24*Math.sin(C.uTime.value*2.1+b.phase)) - b.graze) * Math.min(1, dt * 1.5);
-          if (!near||wN >= MAXW) continue;
+          b.graze += ((b.walk||flush ? 0 : b.calm>0?.19+.18*Math.sin(time*2.9): .76+.24*Math.sin(time*2.1+b.phase)) - b.graze) * Math.min(1, dt * 1.5);
+        }
+      }
+    },
+    update(camS: number, camZ: number) {
+      shoals.update(camS,camZ,C.uTime.value,this.visitor);
+      for(const w of wings)w.geo.instanceCount=0;
+      for(const [i,b] of birds.entries()){
+        const [x,z]=this.birdAt(i,C.uTime.value);
+        const w=wings[+(Math.hypot(offset(x-camS),z-camZ)>189)];
+        const o=w.geo.instanceCount++*4;
+        w.bi.set([b[0],b[1],b[2],b[3]],o);w.bj.set([b[4],b[5],b[6],b[7]||0],o);
+      }
+      for(const w of wings)for(const name of ['di','dj'])w.geo.attributes[name].needsUpdate=true;
+      wN=0;for(const tier of tiers)tier.count=0;
+      for(const hd of active.values()){
+        for(const b of hd.beasts){
+          if (wN >= MAXW) continue;
           const dx = Math.abs(b.s-camS), dzCam = b.z-camZ;
           const tier = tiers[+(Math.min(dx,CIRC-dx)**2+dzCam**2 > 100**2)], {wi,wj}=tier, o=tier.count++*4;
           wi[o] = ((b.s % CIRC) + CIRC) % CIRC; wi[o + 1] = b.z; wi[o + 2] = groundAt(b.s, b.z) - 0.05; wi[o + 3] = b.hd;

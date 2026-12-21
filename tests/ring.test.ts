@@ -2,10 +2,23 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { CIRC, R, NX, NZ, SUN_TILT, stripToWorld, sunDir, sunLit, availableSky, skyFor } from '../src/ring/const';
+import { CIRC, R, NX, NZ, SUN_TILT, stripToWorld, sunDir, sunLit, availableSky, skyFor, untilMorning, DAY_LENGTH } from '../src/ring/const';
 import { regionAt, regionBlend, REGIONS } from '../src/ring/regions';
 
 describe('ring geometry', () => {
+  it('wakes at the local morning across the seam, without skipping a day',()=>{
+    for(const s of [0,1500,12000,CIRC-.01]){
+      const night=skyFor(s,Math.PI)%(2*Math.PI);
+      const wait=untilMorning(s,night);
+      expect(wait).toBeGreaterThan(0);
+      expect(wait).toBeLessThan(DAY_LENGTH/2);
+      const morning=night+wait*2*Math.PI/DAY_LENGTH;
+      expect(untilMorning(s,morning)).toBe(0);
+      expect(untilMorning(s,morning+.01)).toBe(0);
+      expect(untilMorning(s,skyFor(s,0))).toBe(0);
+      expect(availableSky(s,10,-1150,sunDir(morning))).toBeGreaterThan(.9);
+    }
+  });
   it('bends the strip onto a cylinder of radius R about the Z axis', () => {
     for (const s of [0, 1234, 12000, 23999]) {
       const [x, y, z] = stripToWorld(s, 0, 321);

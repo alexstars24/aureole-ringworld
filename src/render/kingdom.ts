@@ -36,7 +36,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  function at(x:number,y:number){s=x;z=y;B.at(x,y,Math.PI/2);}
  function block(x:number,d:number,w:number,l:number,b:number,t:number,color=chalk,material=stone,solid=false,deck=false){
    if(t<=b)return;
-   B.box(x-w/2,x+w/2,b,t,d-l/2,d+l/2,color,material,!solid && t-b<.75);
+   B.box(x-w/2,x+w/2,b,t,d-l/2,d+l/2,color,material,deck||!solid&&t-b<.75);
    if(solid) body.add(s+x,z+d,w,l,b,t,false,deck);
  }
  function shaft(x:number,d:number,r:number,b:number,t:number,color=chalk,solid=false,n=12){
@@ -859,29 +859,37 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    const count=Math.ceil((hi-lo)/.255),run=(end-d)/count;
    const origin=across?s:z;
    body.stairs(across,(across?z:s)+x,origin+d,origin+end,width,lo,hi,count,lo-.48);
+   // The underside of a flight is visible from the return below.
+   // Close it at the same height that stops the rising camera.
+   const soffit=(u:number,v:number)=>across?[v,lo-.48,x+u]:[x+u,lo-.48,v];
+   const half=width*.5*(across?-1:1)*Math.sign(run);
+   B.quad([soffit(-half,d),soffit(half,d),soffit(half,end),soffit(-half,end)],
+     [[0,0],[width,0],[width,Math.abs(end-d)],[0,Math.abs(end-d)]],[0,-1,0],base,stone);
    for(let i=0;i<count;i++){
      const p=d+(i+.5)*run,h=lo+(hi-lo)*(i+1)/count,l=Math.abs(run);
      tread(across,x,d+i*run,d+(i+1)*run,width,lo-.48,i?lo+(hi-lo)*i/count:lo-.48,h,i%5?chalk:trim,i===count-1);
      if(!across){
-       block(x-width/2+.09,p,.18,l,h-.6,h+.96,base,stone,true);
-       block(x-width/2+.09,p,.27,l,h+.96,h+1.05,trim);
-     }else for(const side of [-1,1])block(p,x+side*(width/2-.09),l,.18,h-.36,h+.94,base,stone,true);
+       block(x-width/2+.09,p,.18,l-.003,h,h+.96,base,stone,true);
+       block(x-width/2+.09,p,.27,l-.003,h+.96,h+1.05,trim,stone,true);
+     }else for(const side of [-1,1])block(p,x+side*(width/2-.09),l-.003,.18,h,h+.94,base,stone,true);
    }
  }
  function walk(x:number,d:number,w:number,l:number,h:number){
    block(x,d,w,l,h-.94,h,trim,stone,true,true);
-   block(x,d,w-.19,l-.19,h-1.44,h-.94,base);
+   block(x,d,w-.19,l-.19,h-1.44,h-.94,base,stone,true,true);
  }
  function rail(x:number,d:number,w:number,l:number,h:number){
-   block(x,d,w,l,h-.14,h+.97,base,stone,true);
-   block(x,d,w+.095,l+.095,h+.97,h+1.08,trim);
+   // The parapet bears on the deck. Sinking it into the fascia
+   // put two differently coloured faces on the same plane for 38 m.
+   block(x,d,w,l,h,h+.97,base,stone,true);
+   block(x,d,w+.095,l+.095,h+.97,h+1.08,trim,stone,true);
  }
  // Carry the stair loads into the previous terrace, leaving the landings
  // and the open lower passage clear beneath the upper return.
  for(const d of [-35,-25,-15,-5,5,15,25,35]){
    block(d>0?-136:-133.65,d,d>0?8.2:3.58,2.14,169.88,193.4,grey,stone,true);
-   block(-116.8,d,4.7,2.07,194,217.5,grey,stone);
-   block(-99.8,d,4.92,2.11,218,227.16,grey,stone);
+   block(-116.8,d,4.7,2.07,194,217.5,grey,stone,true);
+   block(-99.8,d,4.92,2.11,218,227.16,grey,stone,true);
  }
  for(const x of [-130,-122])block(x,0,2.64,3.3,194.12,217.45,base,stone,true);
  block(-140,0,2.84,3.4,169.95,193.42,base,stone,true);
@@ -889,14 +897,16 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  // The water stair finishes on the outer terrace at either end of the quay.
  walk(-143.55,-40.75,11,6.6,170.31);
  flight(-140,-37.5,-1.7,170.31,194.31,3.1);
- walk(-136,0,11.2,3.6,194.31);
- walk(-133.22,0,5.1,78.6,194.31);
+ // Stop the cross landings at the side of the long walk, rather
+ // than drawing two floors over the same square metres.
+ walk(-138.685,0,5.83,3.4,194.31);
+ walk(-133.22,-1.44,5.1,75.72,194.31);
  rail(-135.64,-20.4,.26,37.5,194.31);rail(-135.64,19,.26,34.6,194.31);
  rail(-133.22,-39,5,.28,194.31);
  for(const k of [-1,1])lantern(-135.64,k*22,195.39);
  walk(-134.6,38,8.5,3.16,194.31);rail(-134.6,39.49,8.5,.25,194.31);
  flight(-137.25,36.48,1.72,194.31,218.31,2.93);
- walk(-126,0,25.6,3.6,218.31);
+ walk(-128.675,0,20.25,3.44,218.31);
  rail(-138.61,-.02,.3,3.8,218.31);
  for(const k of [-1,1]){
    rail(-126.5,k*1.68,16,.22,218.31);
@@ -906,18 +916,18 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  }
  flight(0,-114,-102.28,218.31,227.87,3.1,true);
  // Outer passage goes to the ends; return by the rising inner stair.
- walk(-101.34,0,1.98,80.25,227.87);
+ walk(-101.34,0,1.98,75,227.87);
  for(const k of [-1,1]){
    rail(-102.22,k*20.8,.18,38.4,227.87);
    walk(-98,k*39,8.64,3,227.87);rail(-98,k*40.35,8.6,.22,227.87);
    for(let j=3;j>0;j--){
      const h=245.87-j*6;
      flight(-99.5,k*(j*13-1.45),k*((j-1)*13+1.45),h,h+6,1.86);
-     if(j>1||k>0)walk(-96.96,k*(j-1)*13,6.94,3,h+6);
+     if(j>1||k>0)walk(-96.96,k*(j-1)*13,6.94,2.9,h+6);
    }
  }
  // The chamber faces the south return, not a sheer drop above the water.
- walk(-61,-33.4,5.32,21.55,272.21);
+ walk(-61,-32.43,5.32,18.07,272.21);
  walk(-35.5,-43.58,55.75,4.23,272.21);
  rail(-63.46,-34,.34,22.87,272.21);rail(-58.54,-32,.34,18.72,272.21);
  rail(-35.52,-45.45,55.7,.32,272.21);rail(-46,-41.6,25.4,.28,272.21);

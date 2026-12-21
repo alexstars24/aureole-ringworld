@@ -34,8 +34,18 @@ try{
     const v=streets.concat(VANTAGES).find(site=>site.name===name);
     assert(v,name);
     await page.evaluate('(()=>{'+v.code+'})()');
-    const trial=await page.evaluate(async ()=>{
+    const trial=await page.evaluate(async shutters=>{
       const d=window.__dbg,p=d.player(),c=d.cam,{s,z,h,yaw,pitch}=c;
+      // A staged time change must not inherit closed shutters from
+      // the opposite side of the ring. Compare the same opening state.
+      for(const w of d.RS.windows){
+        w.night=undefined;
+      }
+      d.RS.advance?.(0,__dbgWorld.getPhi(),10,s,z);
+      if(shutters){
+        await d.renderShot(1,10);
+        for(const w of d.RS.windows)w.slide=+(shutters==='open');
+      }
       d.setFree(false);d.controls.opts.firstPerson=true;
       Object.assign(d.orbit,{yaw,pitch,dist:4.8});
       p.resetMotion();
@@ -51,7 +61,7 @@ try{
         }
       }
       return {points,walk:Math.hypot(p.st.s-s,p.st.z-z)};
-    });
+    },process.env.SHUTTERS);
     assert(Number.isFinite(trial.walk)&&trial.walk>.1,name+' did not move');
     const shots=[];
     const capture=async (pose,dx,tag)=>{
@@ -67,14 +77,16 @@ try{
     await capture(trial.points[2],0,'turn');
     const pose=trial.points.at(-1);
     for(const dx of [-.009,0,.009])shots.push(await capture(pose,dx,dx===0?'stop':''));
-    const again=await capture(pose,0,'');
+    const again=await capture(pose,0,'return');
     const [a,b,c]=shots,diff=Buffer.alloc(b.length);
     let jump=0,back=0;
     for(let i=0;i<b.length;i++){
       // A monotone edge is not a flash. Flag excursions outside both neighbours.
       const excursion=Math.max(0,b[i]-Math.max(a[i],c[i]),Math.min(a[i],c[i])-b[i]);
       if(excursion>=12)jump++;
-      if(Math.abs(b[i]-again[i])>=8)back++;
+      if(Math.abs(b[i]-again[i])>=8){
+        if(back++<6)console.log(name,'return pixel',i%960,Math.floor(i/960),b[i],again[i]);
+      }
       diff[i]=Math.min(255,excursion*6);
     }
     await sharp(diff,{raw:{width:960,height:600,channels:1}}).png().toFile(out+'/'+name+'-rev.png');

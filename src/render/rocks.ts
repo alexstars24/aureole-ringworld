@@ -1,3 +1,4 @@
+import { stripView } from './surfaces.ts';
 import { wrap, offset } from '../ring/country.ts';
 import type { ShoreField } from '../ring/shore.ts';
 import { vault } from '../ring/formations.ts';
@@ -47,6 +48,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     const reach=ri.w.mul(78).add(71).min(220);
     const scale = ri.w.mul(float(1).sub(smoothstep(reach.sub(42),reach,d))); // reserve the 40 m population refresh band
     const dS = ca.mul(lx).sub(sa.mul(lz)).mul(scale), dZ = sa.mul(lx).add(ca.mul(lz)).mul(scale), dH = ly.mul(scale);
+    m.setupPositionView=stripView;
     m.positionNode = C.bend(ri.x.add(dS), ri.z.add(dH), ri.y.add(dZ));
     (m as any).receivedShadowPositionNode = varying(C.bend(ri.x.add(dS), ri.z.add(dH), ri.y.add(dZ)), 'vWorldRk');
     const fr = C.frame(ri.x);

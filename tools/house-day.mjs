@@ -58,7 +58,7 @@ try{
    const prev=workers.map(w=>[w.s,w.z]);
    for(let i=0;i<6800;i++){
      const dark=3300<=i&&i<5250;
-     sim.update(.1,9000,+dark,988,false,i*.1);
+     sim.step(.1,9000,+dark,988,false,i*.1);
      if(i===3200||i===5249||i===6799)for(const w of locals){
        const town=census[w.v.index];
        if(i===5249){if(w.sleep>.98)town.asleep++;continue;}
@@ -93,7 +93,7 @@ try{
        if(i===5249&&w.task==='rest'&&w.sleep>.98&&Math.hypot(w.s-w.homeLife.pillow[0],w.z-w.homeLife.pillow[1])<.01)slept++;
      }
    }
-   sim.update(.02,1500,0,-580);
+   sim.step(.02,1500,0,-580);
    for(const [w,set] of tasks)if((set.has('water')||set.has('market')||set.has('tally'))&&set.has('rest')&&sim.people.includes(w))away++;
    const court=workers.filter(w=>w.post==='steward'||w.post==='scribe').map(w=>({
      name:w.name,post:w.post,worked:tasks.get(w).has('tally'),rested:tasks.get(w).has('rest')

@@ -7,7 +7,7 @@ import { Fn, attribute, vec2, vec3, float, sin, cos, varying, uniform, normalize
 import { ambient } from './light.ts';
 import { visibleInstances } from './visible.ts';
 import { bellBands, bellCuts } from './bellcap.ts';
-import { CAP, GILLS, WEATHER, RIND, FISSURE_LAYER, reliefNormal } from './surfaces.ts';
+import {stripView, CAP, GILLS, WEATHER, RIND, FISSURE_LAYER, reliefNormal } from './surfaces.ts';
 import { CIRC, HW, DX, NX, NZ } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { regionAt } from '../ring/regions.ts';
@@ -74,6 +74,7 @@ export function createBellcaps(scene: THREE.Scene, world: WorldData, forest: (s:
   const lx=p.x.mul(width).add(p.y.mul(p.y).mul(lean)),lz=p.z.mul(width);
   const ds=ca.mul(lx).sub(sa.mul(lz)).mul(bi.w),dz=sa.mul(lx).add(ca.mul(lz)).mul(bi.w);
   const pos=C.bend(bi.x.add(ds),bi.z.add(p.y.mul(bi.w)),bi.y.add(dz));
+  m.setupPositionView=stripView;
   m.positionNode=pos;
   (m as any).receivedShadowPositionNode=varying(pos,'vWorldBc');
   const fr=C.frame(bi.x);

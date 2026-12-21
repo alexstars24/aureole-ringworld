@@ -5,7 +5,7 @@ import { Builder, nearKey, LINEN, GLASS, WALL, WOOD, ROOF, STONE, METAL, JOINERY
 import { turfRoof } from './turf.ts';
 import { arcade } from './street-fronts.ts';
 import { shop } from './household.ts';
-import { CEILING } from '../ring/rooms.ts';
+import { CEILING, berth } from '../ring/rooms.ts';
 import { type Masonry } from '../ring/masonry.ts';
 import { assize, quarters, type Plot } from '../ring/quarters.ts';
 import { mulberry } from '../ring/noise.ts';
@@ -62,24 +62,29 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
     const story=frame?4.1:3.48,e=base+story*storeys, rise=w*(trade==='byre'?.18:shed?.36:frame?.61:court?.35+.13*r():.25+.12*r());
     function box(x:number,t:number,w:number,d:number,y:number,end:number,c:Tint,mat=sandstone,solid=false){
       if(y>=end)return;
-      B.box(x-w/2,x+w/2,y,end,t-d/2,t+d/2,c,mat,!solid);
+      B.box(x-w/2,x+w/2,y,end,t-d/2,t+d/2,c,mat,!solid||y>base+.01);
       if(solid)body.add(s+x,z+t,w,d,y,end);
     }
     // A closed ridge with raked flashings and a deep eave. Sloped planes
     // have metre UVs even where a shallow turf roof meets the verge.
     function gable(x:number,t:number,width:number,depth:number,y:number,h:number,c:Tint,open=false){
       const half=width*.5, deep=depth*.5, run=half+(rural?1.05:.52), length=deep+.61;
-      body.add(s+x,z+t,run*2,length*2,y-.19,y+h,false,true,h);
+      // A dock shed is open between its rafters. Use two inclined
+      // slabs, not a triangular solid filling the whole loft.
+      if(open){
+        for(const k of signs)body.stairs(true,z+t,s+x+k*run,s+x,2*length,y,y+h,0,y-.14,.14);
+      }else body.add(s+x,z+t,run*2,length*2,y-.19,y+h,false,true,h);
       const sl=Math.hypot(run,h),mat=roofCode;
       for(const k of signs){
         const edge=x+run*k;
         const q=[[edge,y,t-length],[edge,y,t+length],[x,y+h,t+length],[x,y+h,t-length]];
         const uv=[[0,0],[2*length,0],[2*length,sl],[0,sl]];
         if(k>0){q.reverse();uv.reverse();}
-        B.quad(q,uv,[k*h/sl,run/sl,0],c,mat);
-        box(edge,t,.16,2*length,y-.29,y+.05,oak,WOOD);
+        if(open)B.rake(x,y+h,edge,y,t-length,t+length,.14,c,mat);
+        else B.quad(q,uv,[k*h/sl,run/sl,0],c,mat);
+        box(edge,t,.16,2*length,y-.29,y+.05,oak,WOOD,true);
         if(!open)B.tri([[x-half*k,y,t+k*deep],[x+half*k,y,t+k*deep],[x,y+h,t+k*deep]],[[0,0],[width,0],[half,h]],[0,0,k],wall,code);
-        if(cover!==lichen)for(const side of signs){
+        if(!open&&cover!==lichen)for(const side of signs){
           const f=t+side*length;
           B.quad([[edge,y-.27,f],[edge,y+.04,f],[x,y+h+.04,f],[x,y+h-.27,f]],[[0,0],[.31,0],[.31,sl],[0,sl]],[0,0,side],oak,WOOD);
         }
@@ -123,7 +128,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
     }
     const entry=rural||kiln||floor(s,z+b+1.3)>=floor(s,z-b-1.3)?1:-1;
     // Project the footing beyond the cut edge of the boards, never through it.
-    box(0,0,w+.084,d+.084,bottom,base-.21,marl,STONE);
+    box(0,0,w+.084,d+.084,bottom,base-.21,marl,STONE,true);
     // The toe steps up the actual slope. The wet lower courses widen
     // only where exposed; the street steps have their own foundation.
     const toe=tint(marl,.51+seed*.14);
@@ -153,7 +158,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
       // The back wall has real openings, not window colours on a solid box.
       const y0=base+CEILING;
       for(const k of signs)box(k*(a-.09),0,.18,d,y0,e,wall,code,true);
-      box(0,entry*(b-.09),w,.18,y0,e,wall,code,true);
+      box(0,entry*(b-.09),w-.36,.18,y0,e,wall,code,true);
       const back=-entry*(b-.09);
       const rear=body.add(s,z+back,w,.18,y0,e);
       rear.lights=[];q.room!.lights=rear.lights;
@@ -161,13 +166,13 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         const y=base+j*story;
         const window={s,z:z+back+entry*.195,h:y+1.695,threshold:.33+.45*((seed*39+.41*(j-1))%1),open:true,slide:1};
         rear.lights.push(window);body.windows.push(window);
-        box(0,back,w,.18,j===1?y0:y,y+.9,wall,code);
-        box(0,back,w,.18,y+2.44,y+story,wall,code);
-        for(const k of signs)box(k*(a+1.9)*.5,back,a-1.9,.18,y+.9,y+2.44,wall,code);
+        box(0,back,w-.36,.18,j===1?y0:y,y+.9,wall,code);
+        box(0,back,w-.36,.18,y+2.44,y+story,wall,code);
+        for(const k of signs)box(k*(a+1.72)*.5,back,a-2.08,.18,y+.9,y+2.44,wall,code);
         // A stone drip outside, an oak header bearing on two jambs.
         // Leave the full 3.81 m travel of each leaf clear inside.
         const outside=back-entry*.18;
-        box(0,outside,4.29,.37,y+.81,y+.976,marl,STONE);
+        box(0,outside,4.29,.37,y+.81,y+.976,marl,STONE,true);
         box(0,back-entry*.046,4.47,.255,y+2.44,y+2.68,oak,WOOD);
         for(const k of signs)box(1.97*k,outside,.184,.166,y+.976,y+2.441,oak,WOOD);
         trim(true);
@@ -191,16 +196,18 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         B.box(x-(r-l)/2,x+(r-l)/2,y,top,v-(u-t)/2,v+(u-t)/2,c,mat,true);
         if(solid)body.add(s+x,z+v,r-l,u-t,y,top);
       }
-      piece(-a,a,-b,b,e-.15,e,oak);
+      piece(-a+.18,a-.18,-b+.18,b-.18,e-.15,e,oak);
       for(let j=1;j<storeys;j++){
         const y=base+story*j;
-        piece(-a,edge,-b,b,y-.16,y,oak);
-        piece(edge,a,-b,-half,y-.16,y,oak);
-        piece(edge,a,half,b,y-.16,y,oak);
-        body.stairs(false,s+entry*(a+edge-.15)*.5,z+entry*half,z-entry*half,a-.15-edge,y-story,y,n,y-story-.25,.25);
+        piece(-a+.18,edge,-b+.18,b-.18,y-.16,y,oak);
+        piece(edge,a-.18,-b+.18,-half,y-.16,y,oak);
+        piece(edge,a-.18,half,b-.18,y-.16,y,oak);
+        body.stairs(false,s+entry*(a+edge-.18)*.5,z+entry*half,z-entry*half,a-.18-edge,y-story,y,n,y-story-.25,.25);
         for(let i=0;i<n;i++){
           const t=half-step*i,top=y-(n-i-1)*story/n;
-          piece(edge,a-.15,t-step,t,top-.25,top,i%3?oak:[.192,.107,.051],WOOD,false);
+          // Open joints between sawn treads: no shared vertical face
+          // with the next riser, joist or landing.
+          piece(edge+.002,a-.185,t-step+.0015,t-.0015,top-.25,top,i%3?oak:[.192,.107,.051],WOOD,false);
           if(i%3===0)piece(edge+.012,edge+.107,t-.1,t,top,top+.94,oak,WOOD,false);
         }
         // Rotate the builder to cut the two sloping oak rails in elevation.
@@ -220,13 +227,16 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         const count=Math.max(1,Math.floor((d-3)/4.8));
         for(let i=0;i<count;i++){
           const t=(i-Math.floor(count/2))*4.48;
-          const kind=j===1&&i===Math.floor(count/2)?0:Math.floor((seed*171+i*3.37+j*.71)%3);
-          const top=y+[.38,.64,.77][kind];
+          if(j===1&&i===Math.floor(count/2)){
+            const [l,r,low,high,back,front]=berth(q);
+            body.add(s+entry*(l+r)/2,z,r-l,front-back,base+low,base+high);
+            B.bays.set(q,linen);
+            continue;
+          }
+          const kind=1+Math.floor((seed*171+i*3.37+j*.71)%2);
+          const top=y+(kind===1?.64:.77);
           piece(u,u+1,t-1.11,t+1.11,y,top,oak);
-          if(!kind){
-            piece(u,u+1,t-1.08,t+1.08,top,top+.18,lime,LINEN,false);
-            piece(u-.02,u+1.02,t-.61,t+1.09,top+.18,top+.237,linen,LINEN,false);
-          }else if(kind===1){
+          if(kind===1){
             for(const k of signs)piece(u-.01,u+1.01,t+k*.82-.05,t+k*.82+.05,y,top+.017,coal,STONE,false);
             piece(u+.92,u+1.05,t-.076,t+.076,top-.21,top-.02,reed,STONE,false);
           }else for(let k=0;k<4;k++)piece(u+.14,u+.87,t-.75,t+.32,top+.081*k,top+.08+.081*k,k%2?linen:lime,LINEN,false);
@@ -277,16 +287,16 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         };
         if(j?k===entry:k!==entry)facade(w,0,f,false);
         if(j)facade(d,(a+.053)*k,0,true);
-        box(0,front,w+.23,.43,y+story-.32,y+story-.06,timber?oak:marl,timber?WOOD:sandstone);
-        if(j>0)box(k*a,0,.29,d+.2,y-.22,y+.02,timber?oak:marl,timber?WOOD:sandstone);
+        box(0,front,w+.23,.43,y+story-.32,y+story-.06,timber?oak:marl,timber?WOOD:sandstone,true);
+        if(j>0)box(k*a,0,.29,d+.2,y-.22,y+.02,timber?oak:marl,timber?WOOD:sandstone,true);
       }
       const post=timber?oak:lime;
-      for(const side of signs)box(k*(a-.1),side*(b-.1),.48,.47,base,e,post,timber?WOOD:sandstone);
+      for(const side of signs)box(k*(a-.1),side*(b-.1),.48,.47,base,e,post,timber?WOOD:sandstone,true);
       if(frame||court){
         for(let j=-2;j<=2;j++){
           const t=j*d*.19;
           box(k*(a+.19),t,.65,.59,base-.55,e-.16,frame?oak:marl,frame?WOOD:sandstone,true);
-          box(k*(a+.23),t,.8,.74,e-1.18,e-.74,post,frame?WOOD:sandstone);
+          box(k*(a+.23),t,.8,.74,e-1.18,e-.74,post,frame?WOOD:sandstone,true);
         }
       }
       trim(true);
@@ -301,8 +311,8 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         B.at(s,z,Math.PI/2,nearKey(s,z));
         for(let i=0;i<count;i++){
           const u=(i-(count-1)/2)*2.4;
-          box(u,front+k*.163,1.12,.29,y+.747,y+.873,lintel,material);
-          box(u,front+k*.121,1.06,.194,y+2.27,y+2.43,lintel,material);
+          box(u,front+k*.163,1.12,.29,y+.747,y+.873,lintel,material,true);
+          box(u,front+k*.121,1.06,.194,y+2.27,y+2.43,lintel,material,true);
           if(j>2||keep<.18)continue;
           for(const v of signs){
             const x=u+v*.629;
@@ -318,7 +328,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         trim(true);
       }
       // Hooded lintel and the loft door for the hoist above it.
-      if(k===entry)box(0,front+k*.22,2.7,.81,base+2.76,base+2.96,post,timber?WOOD:sandstone);
+      if(k===entry)box(0,front+k*.22,2.7,.81,base+2.76,base+2.96,post,timber?WOOD:sandstone,true);
       // Keep the main loft light and the diagonal truss in the silhouette.
       trim(false);
       box(0,front+k*.083,1.44,.19,e+.09,e+rise*.63,coal,GLASS);
@@ -326,7 +336,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
       box(0,front+k*.19,1.82,.43,e+.03,e+.21,post,timber?WOOD:sandstone);
       trim(true);
       if(timber||kiln){
-        box(0,front+k*.87,.22,2.23,e+rise*.62,e+rise*.62+.25,oak,WOOD);
+        box(0,front+k*.87,.22,2.23,e+rise*.62,e+rise*.62+.25,oak,WOOD,true);
         box(0,front+k*1.82,.064,.063,e-.81,e+rise*.62,coal,WOOD);
       }
       // Porches on the workhouse side. Gable bands sit proud of the
@@ -335,9 +345,9 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         const P=trade==='stone'?lime:oak, pat=trade==='stone'?sandstone:WOOD;
         const wide=w*(kiln?.39:.32),Z=front+k*.115;
         for(const sign of signs){
-          box(sign*wide,Z,.22,.22,base+.4,e+.024,P,pat);
-          box(sign*wide,Z,.41,.39,base+.48,base+.93,marl,STONE);
-          box(sign*wide,Z,.44,.36,e-.52,e-.22,P,pat);
+          box(sign*wide,Z,.22,.22,base+.4,e+.024,P,pat,true);
+          box(sign*wide,Z,.41,.39,base+.48,base+.93,marl,STONE,true);
+          box(sign*wide,Z,.44,.36,e-.52,e-.22,P,pat,true);
         }
         for(let j=0;j<3;j++)box(0,Z+k*.05,w+.39,.32,e-.54+j*.21,e-.47+j*.21,P,pat);
       }
@@ -347,7 +357,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
           const x=j*a*.24;
           box(x,front+k*.3,.24,.24,e-.16,e+rise*(1-Math.abs(x)/(a+1)),oak,WOOD);
         }
-        box(0,front+k*.38,w+1.8,.37,e-.51,e-.12,oak,WOOD);
+        box(0,front+k*.38,w+1.8,.37,e-.51,e-.12,oak,WOOD,true);
         const rail=front+k*.405;
         for(const sign of signs){
           B.rake(sign*(a-.13),e+.15,sign*1.28,e+rise*.812,rail-.144,rail+.144,.36,oak);
@@ -370,21 +380,22 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         if(frame){
           for(let j=0;j<4;j++)for(let i=0;i<5-j;i++){
             const u=x+(i-(4-j)*.5)*.481;
-            box(u,t,.44,1.18,base+.37*j,base+.37*j+.34,oak,WOOD);
+            box(u,t,.44,1.18,base+.37*j,base+.37*j+.34,oak,WOOD,true);
             box(u,t+.591,.371,.047,base+.37*j+.03,base+.37*j+.297,reed,WOOD);
           }
         }else if(kiln){
           for(const dx of [-.69,.57]){
             const y=base+1.3+r()*.44;
+            body.add(s+x+dx,z+t,1.2,1.2,base-.42,y+.053,true);
             B.cyl(x+dx,t,.57,base-.42,y,14,oak,WOOD);
             for(const h of [base+.12,y-.37,y-.09])B.cyl(x+dx,t,.6,h,h+.09,14,coal,METAL);
             box(x+dx,t,.88,.89,y-.03,y+.053,reed,WOOD);
           }
         }else if(trade==='byre'){
-          for(let j=-2;j<=2;j++)box(x+j*.77,t,.11,.15,base-.68,base+.94,oak,WOOD);
-          for(const h of [.17,.49,.8])box(x,t,3.5,.16,base+h,base+h+.085,reed,WOOD);
+          for(let j=-2;j<=2;j++)box(x+j*.77,t,.11,.15,base-.68,base+.94,oak,WOOD,true);
+          for(const h of [.17,.49,.8])box(x,t,3.5,.16,base+h,base+h+.085,reed,WOOD,true);
         }else{
-          for(let i=0;i<3;i++)box(x,t,3.66-i*.68,1.1,base-.38+i*.51,base+.11+i*.51,i%2?marl:lime,STONE);
+          for(let i=0;i<3;i++)box(x,t,3.66-i*.68,1.1,base-.38+i*.51,base+.11+i*.51,i%2?marl:lime,STONE,true);
         }
       }
       trim(false);
@@ -392,17 +403,17 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
     if(kiln||frame){
       // Roof vents for grain and for seasoning the bridge ribs.
       const cap=e+rise;
-      box(0,0,w*.33,d*.64,cap-rise*.37,cap+1.02,coal,WOOD);
+      box(0,0,w*.33,d*.64,cap-rise*.37,cap+1.02,coal,WOOD,true);
       for(let j=0;j<3;j++)box(0,0,w*.35,d*.66,cap+j*.35,cap+j*.35+.14,oak,WOOD);
       gable(0,0,w*.36,d*.67,cap+1.04,2.16,roof);
     }else if(!frame){
       const x=a*.53,t=b*(r()-.5),y=e+rise*.79;
-      box(x,t,.84,1.18,e,y,brick,WALL+16);box(x,t,1.14,1.44,y-.44,y-.17,marl);
-      box(x,t,.76,1.07,y,y+.4,coal,WOOD);
+      box(x,t,.84,1.18,e,y,brick,WALL+16,true);box(x,t,1.14,1.44,y-.44,y-.17,marl,sandstone,true);
+      box(x,t,.76,1.07,y,y+.4,coal,WOOD,true);
       if(trade==='byre'){
         // Ridge ventilators with louvres above the winter pens.
         for(const z1 of [-b*.51,b*.51]){
-          box(0,z1,2.2,2,e+rise-.47,e+rise+1.07,oak,WOOD);
+          box(0,z1,2.2,2,e+rise-.47,e+rise+1.07,oak,WOOD,true);
           for(const h of [.45,.73,.97])box(0,z1,2.3,2.1,e+rise+h,e+rise+h+.085,coal,WOOD);
           gable(0,z1,2.35,2.13,e+rise+1.07,.99,lichen);
         }
@@ -411,7 +422,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         // Projecting timber galleries on the upper, lake-facing floor.
         const h=e-story;
         box(0,b+.57,w*.78,1.43,h-.28,h+.05,oak,JOINERY,true);
-        box(0,b+1.08,w*.8,.25,h-.47,h-.28,dye,WOOD);
+        box(0,b+1.08,w*.8,.25,h-.47,h-.28,dye,WOOD,true);
         // Carry the outer beam on paired knees, not a floating deck.
         B.at(s,z,Math.PI);
         for(let j=-2;j<=2;j++){
@@ -420,8 +431,8 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         }
         B.at(s,z,Math.PI/2);
         trim(true);
-        box(0,b+1.18,w*.81,.2,h+.93,h+1.07,dye,WOOD);
-        for(let j=-4;j<=4;j++)box(j*w*.096,b+1.18,.134,.16,h,h+1.04,oak,WOOD);
+        box(0,b+1.18,w*.81,.2,h+.93,h+1.07,dye,WOOD,true);
+        for(let j=-4;j<=4;j++)box(j*w*.096,b+1.18,.134,.16,h,h+1.04,oak,WOOD,true);
         trim(false);
       }
     }
