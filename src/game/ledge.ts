@@ -15,7 +15,9 @@ export function findLedge(w:World,from:Start,swim:boolean,forward:number,across:
     if(Math.abs(z)>w.halfWidth-2)return false;
     if(w.soffit&&w.soffit(s,z,h)<h+1.87)return false;
     if(!w.collide)return true;
-    const [x,y]=w.collide(s,z,.35,h,from.s,from.z);
+    // This is a clearance test at a single station of the arc. A
+    // horizontal sweep at landing height would hit the seat just cleared.
+    const [x,y]=w.collide(s,z,.35,h,s,z);
     return Math.abs(x-s)+Math.abs(y-z)<.001;
   };
   // Never pull up through a deck from directly underneath it.

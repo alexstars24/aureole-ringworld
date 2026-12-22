@@ -10,17 +10,8 @@ import { FRONT, WOOD, JOINERY, STONE, ROOF, CLOTH, CALCITE, GLASS, ROSE, LANTERN
   ENDGRAIN, METAL, GLAZE, LINEN, PAPER } from './masonry-kit.ts';
 import { WEAVE, RUNNER } from './weavings.ts';
 import { WEAVE_LAYER, KARST_LAYER, EARTH_LAYER, FISSURE_LAYER, HEARTWOOD, SLATE, REED,
-  WEATHER, FABRICS, ROSE_LAYER, SOD, reliefNormal } from './surfaces.ts';
+  WEATHER, FABRICS, ROSE_LAYER, SOD, seam, reliefNormal } from './surfaces.ts';
 import type { softContacts } from './shadows.ts';
-
-// Integrate the physical line over a pixel before it wraps. When several
-// joints share a pixel, keep their mean rather than a flashing black rule.
-function seam(p:any,period:number,width:number,span:any){
-  const d=abs(fract(p.div(period).add(.5)).sub(.5)).mul(period);
-  const w=span.max(.00025);
-  const amount=float(width).add(w).mul(.5).sub(d).div(w).clamp(0,1).min(float(width).div(w));
-  return mix(amount,width/period,smoothstep(.29*period,.91*period,w));
-}
 
 function carpentry(u:any,v:any,foot:any,key:any,logs:any,planks:any,end:any){
   const cut=select(logs,vec2(v,u),vec2(u,v));
@@ -132,7 +123,7 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const uv=select(paintedGlass,metres,metres.div(select(timber,vec2(1.36,4.4),vec2(scale0))));
   // Derive both the mip and tangent from continuous coordinates. Moving
   // a board to a different part of the scan never blurs its neighbour.
-  const du=dFdx(uv),dv=dFdy(uv);
+  const du=dFdx(uv).mul(1.18),dv=dFdy(uv).mul(1.18);
   const shift=select(timber,wood.shift,select(paintedGlass,vec2(0),vec2(key.mul(.73),key.mul(.46))));
   const photo=texture(map,uv.add(shift)).depth(int(select(rose,ROSE_LAYER,select(woven,WEAVE_LAYER,scan)))).grad(du,dv);
   // Where the lime has let go the second layer is actual underlying
@@ -216,15 +207,23 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   alb=alb.mul(select(rock,beds.mul(.89),select(soil,rain.mul(.47).add(.94),select(calcite,growth,1))));
   // Painted borders and weave sit on the cloth, never in the timber.
   const edge=min(u,float(1.30).sub(u)),border=min(edge,min(vv,len.sub(vv)));
-  const stripe=border.greaterThan(.046).and(border.lessThan(.066)).or(border.greaterThan(.096).and(border.lessThan(.14)));
+  // Keep the width of the woven bands as the banner recedes. Once a
+  // lozenge is smaller than a pixel its dyed area is 2 * .31 squared.
+  const band=extent(border.sub(.056).abs(),.01,span.max(.00025))
+    .add(extent(border.sub(.118).abs(),.022,span.max(.00025))).min(1);
   const lozenge=abs(fract(u.div(.20)).sub(.5)).add(abs(fract(vv.div(.27)).sub(.5)));
-  const hem=min(vv,len.sub(vv)).sub(.24).abs().lessThan(.08).and(lozenge.lessThan(.31));
-  const cloth=select(stripe.or(hem),vec3(.63,.47,.28),bcol).mul(sin(vv.mul(132)).mul(.03).mul(thread).add(.91));
+  const weave=span.mul(3.2).max(.003);
+  const ink=mix(smoothstep(weave.add(.31),float(.31).sub(weave),lozenge),.1922,smoothstep(.038,.19,span));
+  const hem=extent(min(vv,len.sub(vv)).sub(.24).abs(),.08,span.max(.00025)).mul(ink);
+  const cloth=mix(bcol,vec3(.63,.47,.28),max(band,hem)).mul(sin(vv.mul(132)).mul(.03).mul(thread).add(.91));
   const yarn=photo.r.mul(vec3(.82,.67,.42)).add(photo.g.mul(vec3(.62,.295,.061))).add(photo.b.mul(bcol).mul(1.35));
   const wool=mix(bcol.mul(.77),vec3(.53,.343,.149),photo.a.sub(.095).max(0));
   alb=select(woven,select(runner,wool,yarn),select(code.equal(CLOTH),cloth,alb));
   alb=select(linen.or(paper),bcol.mul(photo.b.sub(.5).mul(select(linen,1.28,.51)).add(.89)),alb);
-  const oxide=mix(vec3(.631,.775,.743),vec3(1.13,1.004,.811),wash.g);
+  // Weather gathers below the lip of metalwork. Preserve the softer
+  // mineral stain after the fine grain of the surface has receded.
+  const alloy=wash.g.mul(.68).add(drip.mul(.21)).add(slope.mul(.11)).clamp(0,1);
+  const oxide=mix(vec3(.42,.676,.634),vec3(1.03,.95,.786),alloy);
   alb=select(metal,bcol.mul(oxide).mul(wash.r.mul(.43).add(.84)),alb);
   alb=select(glaze,bcol.mul(photo.b.sub(.5).mul(.23).add(.97)).mul(striped),alb);
   const relief=photo.rg.sub(.5).mul(1.91).mul(gain).add(pores.rg.sub(.5).mul(tooth));

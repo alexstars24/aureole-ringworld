@@ -1,10 +1,11 @@
 // Keep the sky and camera fixed. Compare the foreground water, not the
 // moving trees, the banks or the sun. Optional output: frames for review.
 import assert from 'node:assert/strict';
-import {mkdirSync} from 'node:fs';
+import {mkdirSync,writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {chromium} from 'playwright-core';
 import sharp from 'sharp';
+import {captureFrame} from './capture-frame.mjs';
 import {VANTAGES} from './vantages.mjs';
 
 const out=process.argv[3];
@@ -18,15 +19,9 @@ try{
   await p.goto(pathToFileURL(process.argv[2]||'Ringworld.html').href+'?manual');
   await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});
   await p.addStyleTag({content:'#title,#keys,#hud,#markers,#help,#codex,.ui{display:none!important}'});
-  // Queue completion is not presentation. Wait for the compositor
-  // after a jump; manual mode does not advance the simulation here.
-  const presented=async()=>{
-    await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
-    return p.screenshot();
-  };
+  let frame;
   const sample=async time=>{
-    await p.evaluate(t=>__dbg.renderShot(3,t),time);
-    const frame=await presented();
+    frame=await captureFrame(p,3,time);
     return sharp(frame).extract({left:235,top:320,width:330,height:135}).greyscale().raw().toBuffer();
   };
   for(const name of ['quay-night','reed-shelf','mill-stream','lake-glint','lake-channel','sky-pool','sky-outlet','sky-riffle','sky-brook','sky-pool-night']){
@@ -41,7 +36,7 @@ try{
       // The central reach lies wholly between the two banks. A broad
       // stripe survives averaging across it; individual ripples do not.
       const width=32,height=80;
-      const lane=await sharp(await presented()).extract({left:386,top:167,width,height}).greyscale().raw().toBuffer();
+      const lane=await sharp(frame).extract({left:386,top:167,width,height}).greyscale().raw().toBuffer();
       const rows=Array.from({length:height},(_,i)=>lane.subarray(i*width,(i+1)*width).reduce((a,b)=>a+b,0)/width);
       const contrast=Math.max(...rows)-Math.min(...rows);
       console.log('upstream row range',contrast);
@@ -76,8 +71,8 @@ try{
     if(out&&['sky-outlet','sky-riffle','sky-brook','lake-glint','mill-stream'].includes(name)){
       mkdirSync(out+'/'+name,{recursive:true});
       for(let i=0;i<60;i++){
-        await p.evaluate(t=>__dbg.renderShot(2,t),i/20);
-        await p.screenshot({path:out+'/'+name+'/'+String(i).padStart(3,'0')+'.png'});
+        const image=await captureFrame(p,2,i/20);
+        writeFileSync(out+'/'+name+'/'+String(i).padStart(3,'0')+'.png',image);
       }
     }
   }
@@ -86,12 +81,7 @@ try{
   const dam=VANTAGES.find(v=>v.name==='waterline');
   await p.evaluate('(()=>{'+dam.code+'})()');
   const reflected=async visible=>{
-    await p.evaluate(async show=>{
-      const falls=__dbgRS.scene.children.find(o=>o.geometry?.attributes.jetPhase);
-      falls.visible=show;
-      await __dbg.renderShot(3,1.2);
-    },visible);
-    return sharp(await presented()).extract({left:145,top:387,width:490,height:80}).greyscale().raw().toBuffer();
+    return sharp(await captureFrame(p,3,1.2,{jets:visible})).extract({left:145,top:387,width:490,height:80}).greyscale().raw().toBuffer();
   };
   const on=await reflected(true),off=await reflected(false),again=await reflected(true);
   console.log('reflected jets',{changed:delta(on,off),restored:delta(on,again)});

@@ -240,7 +240,7 @@ export function roomLocal(q: House,s: number,z: number) {
   const ds = delta(s-q.s), dz = z-q.z, sf = Math.sin(q.heading), cf = Math.cos(q.heading);
   return [ds*sf-dz*cf,ds*cf+dz*sf];
 }
-export function nearRoom(q: House,s: number,z: number,pad = 8 + Math.max(0,Math.max(q.d,q.w)/2-5)) { return Math.abs(delta(s-q.s)) < pad && Math.abs(z-q.z) < pad; }
+export function nearRoom(q: House,s: number,z: number,pad = Math.max(8,Math.hypot(q.d,q.w)*.5+2)) { return Math.abs(delta(s-q.s)) < pad && Math.abs(z-q.z) < pad; }
 export function roomFloor(q: House,x: number,z: number,foot = -Infinity) {
   const fit=q.room!.fit;
   if(foot>=q.floor+2.4){
@@ -310,13 +310,19 @@ export function clearBox(x:number,z:number,r:number,x0:number,x1:number,z0:numbe
   return Math.abs(a-x)<Math.abs(b-z)?[a,z]:[x,b];
 }
 export function pushRoom(q: House,x: number,z: number,r: number,y: number,bodyHeight: number) {
-  const solve = (boxes: Box[]) => { for (const box of boxes) {
+  const solve = (boxes: Box[],step=0) => { for (const box of boxes) {
     const [x0,x1,y0,y1,z0,z1]=box;
     const lift=rakeHeight(box,Math.max(x0,Math.min(x1,x)),Math.max(z0,Math.min(z1,z)));
-    if(y>=y1+lift-1e-5||y+bodyHeight<=y0+lift)continue;
+    if(y>=y1+lift-step-1e-5||y+bodyHeight<=y0+lift)continue;
+    // Test the cheek at the foot, not the riser two steps ahead.
+    if(step&&z>z1)continue;
     const point=clearBox(x,z,r,x0,x1,z0,z1);
     if(point)[x,z]=point;
   } };
+  // Resolve fittings first. A bench squeezed against an exterior wall
+  // must never be the last constraint that places a shoulder in the wall.
+  solve(q.room!.furniture);solve(q.room!.trim);
+  if(y<0&&q.room!.fit)solve(q.room!.fit.steps,.25);
   if(q.round&&y<CEILING&&y+bodyHeight>0){
     const radius=q.w/2,dist=Math.hypot(x,z),{door,front}=q.room!.fit!;
     // Along the opening the closest part of the arc is its endpoint,
@@ -330,7 +336,18 @@ export function pushRoom(q: House,x: number,z: number,r: number,y: number,bodyHe
       x*=next/dist;z*=next/dist;
     }
   }
-  solve(q.room!.walls); solve(q.room!.furniture);solve(q.room!.trim);return [x,z];
+  solve(q.room!.walls);
+  // A closed gable is still a wall above the eaves. Use the pitch and
+  // orientation of the roof; do not cap a stairwell or a flat terrace.
+  const style=q.room!.fit?.style;
+  if(y>=CEILING&&!q.round&&!q.room!.stairs&&q.room!.pitch&&!q.room!.hip&&style?.roofKind!=='flat'){
+    const run=style?.streetGable?q.w/2-Math.abs(x):q.d/2-Math.abs(z);
+    if(y<CEILING+run*Math.tan(q.room!.pitch)){
+      const point=clearBox(x,z,r,-q.w/2,q.w/2,-q.d/2,q.d/2);
+      if(point)[x,z]=point;
+    }
+  }
+  return [x,z];
 }
 // Trim is in the room frame, not the axis-aligned masonry grid.
 // Use its lower face for rising contact as well as its top for landing.
@@ -357,4 +374,35 @@ export function hitBox(box: Box, start: number[], end: number[], pad: number) {
     lo = Math.max(lo, Math.min(a/d,b/d)); hi = Math.min(hi, Math.max(a/d,b/d)); if (lo>hi) return 1;
   }
   return lo;
+}
+
+// Use the same strip sweep for a glider and a walking shoulder. Never
+// subdivide a normal walking step; only repeat contacts when projected.
+export function sweepWalls(push:(s:number,z:number,r:number,h:number)=>[number,number],
+  s:number,z:number,r:number,h:number,fromS:number,fromZ:number):[number,number] {
+  if(s===fromS&&z===fromZ)return push(s,z,r,h);
+  const ds=delta(s-fromS),dz=z-fromZ;
+  const length2=ds*ds+dz*dz,step=.85*Math.max(r,.01);
+  const count=length2<=step*step?1:Math.ceil(Math.sqrt(length2)/step);
+  const maxTravel2=length2/(count*count)+1e-5;
+  let x=fromS,y=fromZ;
+  for(let i=0;i<count;i++){
+    const target=count===1?s:x+ds/count,side=count===1?z:y+dz/count;
+    const [u,v]=push(target,side,r,h);
+    if(Math.abs(delta(u-target))+Math.abs(v-side)>1e-6){
+      // A second feature (e.g. a chair or post) can project the body out
+      // through the far side of a thin partition. Reject such a jump.
+      const dx=delta(u-x),dy=v-y;
+      if(dx*dx+dy*dy>maxTravel2){
+        // The player may already be inside a newly closed object. Keep
+        // an escape available instead of locking the body there.
+        const [oldS,oldZ]=push(x,y,r,h);
+        if(Math.abs(delta(oldS-x))+Math.abs(oldZ-y)<.001)return [x,y];
+      }
+      const [a,b]=push(u,v,r,h);
+      if(Math.abs(delta(a-u))+Math.abs(b-v)>.001)return [x,y];
+    }
+    x=u<0?u+CIRC:u>=CIRC?u-CIRC:u;y=v;
+  }
+  return [x,y];
 }

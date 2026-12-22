@@ -193,12 +193,13 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     const z = d/2, x = w/2, linen = [0.58,0.54,0.39];
     B.room=h;
     publicShell(B,h,wallC,st.wallPat,base);
-    B.box(-x,x,fl-0.35,fl,-z,z-.022,[.29,.212,.146],JOINERY);
+    // The slab and rafter tails must end inside the wall, never at its face.
+    B.box(-x+.028,x-.028,fl-0.35,fl,-z+.028,z-.022,[.29,.212,.146],JOINERY);
     B.box(-DOOR,DOOR,fl+LINTEL,top,z-0.17,z,wood,JOINERY,true);
     for (const side of [-1,1]) { const a = side*DOOR; B.box(a-0.07,a+0.07,fl,fl+LINTEL,z-0.18,z+0.09,wood,WOOD); }
     // Seen along the street: a green or ochre cloth with an undyed foot.
-    B.box(DOOR+0.24,DOOR+0.32,fl+2.3,fl+2.39,z,z+0.9,wood,WOOD);
-    B.box(DOOR+0.25,DOOR+0.3,fl+1.77,fl+2.31,z+0.22,z+0.83,welcome,WOOD);
+    B.box(DOOR+0.24,DOOR+0.32,fl+2.3,fl+2.39,z-.025,z+0.9,wood,WOOD);
+    B.box(DOOR+0.25,DOOR+0.3,fl+1.80,fl+2.31,z+0.22,z+0.83,welcome,WOOD);
     B.box(DOOR+0.245,DOOR+0.305,fl+1.72,fl+1.8,z+0.22,z+0.83,linen,WOOD);
     h.room.trim.push([DOOR+.24,DOOR+.32,2.3,2.39,z,z+.9],[DOOR+.245,DOOR+.305,1.72,2.31,z+.22,z+.83]);
     // Open folio on the writing desk, clasp and a second register on the chest.
@@ -261,9 +262,9 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     for (const u of [.875,1.025]) B.box(u,u+.018,fl+.96,fl+1.20,shelf+.066,shelf+.084,brass,METAL);
     B.quad([[-x,top,-z],[x,top,-z],[x,top,z],[-x,top,z]],[[0,0],[w,0],[w,d],[0,d]],[0,-1,0],wood,WOOD);
     for (const u of [-w/4,w/4]) {
-      B.box(u-.07,u+.07,top-.12,top,-z,z,wood,WOOD);
+      B.box(u-.07,u+.07,top-.12,top-.012,-z+.026,z-.026,wood,WOOD);
       // The standard box omits its bottom; an exposed joist needs its soffit.
-      B.quad([[u-.07,top-.12,-z],[u+.07,top-.12,-z],[u+.07,top-.12,z],[u-.07,top-.12,z]],
+      B.quad([[u-.07,top-.12,-z+.026],[u+.07,top-.12,-z+.026],[u+.07,top-.12,z-.026],[u-.07,top-.12,z-.026]],
         [[0,0],[.14,0],[.14,d],[0,d]],[0,-1,0],wood,JOINERY);
     }
     B.room=undefined;
@@ -315,7 +316,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
       for(const j of [-1,1]){
         const u=x+j*1.08;
         B.box(u-.289,u+.289,fl+.968,fl+2.41,zz+.009,zz+.115,paint,JOINERY);
-        for(const y of [1.15,2.11])B.box(u-.289,u+.289,fl+y,fl+y+.079,zz+.115,zz+.148,oak,WOOD);
+        for(const y of [1.15,2.11])B.box(u-.289,u+.289,fl+y,fl+y+.079,zz+.103,zz+.148,oak,WOOD);
       }
       B.box(x-.89,x+.89,fl+.812,fl+.962,zz-.03,zz+.3,lime,STONE);
       B.box(x-.84,x+.84,fl+2.39,fl+2.57,zz,zz+.25,lintel,STONE);
@@ -325,14 +326,14 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     // From across the green, identify an open door by shape as well as dye.
     // One lozenge for a hearth, two leaves of a book for a public hall.
     B.box(-.421,.421,fl+3.046,fl+3.739,zz+1.451,zz+1.5,lime,WOOD);
-    B.box(-.361,.361,fl+3.096,fl+3.68,zz+1.5,zz+1.53,welcome,WOOD);
+    B.box(-.361,.361,fl+3.096,fl+3.68,zz+1.486,zz+1.53,welcome,WOOD);
     if (h.room.domestic) {
       const z = zz+1.536;
       B.quad([[0,fl+3.158,z],[.23,fl+3.393,z],[0,fl+3.628,z],[-.23,fl+3.393,z]],
         [[0,0],[.34,0],[.34,.34],[0,.34]],[0,0,1],lime,WOOD);
     } else for (const sign of [-1,1]) {
       const u = sign*.146;
-      B.box(u-.117,u+.117,fl+3.213,fl+3.563,zz+1.53,zz+1.57,lime,WOOD);
+      B.box(u-.117,u+.117,fl+3.213,fl+3.563,zz+1.515,zz+1.57,lime,WOOD);
     }
     // Fine fittings are culled as a group; a distant house keeps its roof,
     // doorway, glazing, lamp, and shadow regardless of the listener.
@@ -384,7 +385,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     B.box(-ex-.044,ex+.044,eaveY-.128,eaveY+.029,sign*(D/2+o)-.073,sign*(D/2+o)+.073,oak,JOINERY);
     if(!simple||h.loft)for(let j=0;j<7;j++){
       const u=(j/6-.5)*(W-.4);
-      B.box(u-.065,u+.065,eaveY-.18,eaveY+.02,Math.min(sign*D/2,sign*(D/2+o)),Math.max(sign*D/2,sign*(D/2+o)),wood,JOINERY);
+      B.box(u-.065,u+.065,eaveY-.18,eaveY+.02,Math.min(sign*(D/2-.043),sign*(D/2+o-.031)),Math.max(sign*(D/2-.043),sign*(D/2+o-.031)),wood,JOINERY);
     }
   }
   eaves(B,h,st.streetGable?f+Math.PI/2:f,W,D,eaveY,o,st.roofPat,roofC);
@@ -430,7 +431,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     if(peak>1.26){
       const base=top+peak*.45;
       B.box(-.296,.296,base,base+.376,front+.127,front+.16,[.048,.038,.027],WOOD);
-      for(let i=0;i<4;i++)B.box(-.316,.316,base+.087*i,base+.087*i+.054,front+.16,front+.224,paint,JOINERY);
+      for(let i=0;i<4;i++)B.box(-.316,.316,base+.087*i,base+.087*i+.054,front+.147,front+.224,paint,JOINERY);
       B.box(-.37,.37,base-.064,base,front+.123,front+.229,wood,JOINERY);
     }
     B.at(h.s,h.z,f);

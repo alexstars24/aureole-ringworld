@@ -1,7 +1,7 @@
 import { createPlayer, idleInput as idle } from '../src/game/player.ts';
 import { expect, it } from 'vitest';
 import type { House } from '../src/ring/villages.ts';
-import { rakeBox, makeRoom, roomFloor, roomRoof, roomSoffit, hitBox, pushRoom, roomLocal, CEILING, DOOR, clearBox } from '../src/ring/rooms.ts';
+import { rakeBox, makeRoom, roomFloor, roomRoof, roomSoffit, hitBox, pushRoom, roomLocal, CEILING, DOOR, clearBox, sweepWalls } from '../src/ring/rooms.ts';
 const q = {s:23999,z:0,w:6,d:6,floor:55,heading:0,room:makeRoom(6,6,'Test',0.5)} as House;
 it('leaves the aisle walkable and keeps the lintel, back wall and worktable solid',()=>{
   expect(roomLocal(q,1,0)).toEqual([0,2]); expect(roomFloor(q,0,3.3)).toBeCloseTo(54.9);
@@ -65,4 +65,20 @@ it('uses one inclined section for landing, rising, side contact and a following 
   }
   expect(pushRoom(house,0,3.4,.15,1.4,1.8)).toEqual([0,3.4]);
   expect(pushRoom(house,0,4.8,.15,1.4,1.8)).not.toEqual([0,4.8]);
+});
+
+it('stops a single long frame from crossing a thin wall from either side, without losing the tangent',()=>{
+  const push=(x:number,z:number,r:number):[number,number]=>clearBox(x,z,r,10,10.06,-4,4)??[x,z];
+  for(const side of [-1,1]){
+    const [x,z]=sweepWalls(push,10-2*side,1,.35,0,10+2*side,-1);
+    expect(x).toBeCloseTo(side>0?10.41:9.65);
+    expect(z).toBeCloseTo(1);
+  }
+  expect(sweepWalls(push,12,5,.35,0,8,5)[0]).toBeCloseTo(12);
+  expect(sweepWalls(push,12,5,0,0,8,5)[0]).toBeCloseTo(12);
+});
+
+it('rejects a projection through the far side of a compound contact',()=>{
+  const push=(x:number,z:number):[number,number]=>[x>=10?11:x,z];
+  expect(sweepWalls(push,10.1,0,.35,0,9.9,0)).toEqual([9.9,0]);
 });

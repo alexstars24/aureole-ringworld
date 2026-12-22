@@ -4,7 +4,7 @@ import type {townsfolk} from '../ring/townsfolk.ts';
 import { blockResident } from './block-residents.ts';
 import * as THREE from 'three/webgpu';
 import { attribute, positionWorld, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, positionGeometry, normalGeometry, select, smoothstep, dot, hash, abs, max, step } from 'three/tsl';
-import { threads } from './surfaces.ts';
+import { stripView, threads } from './surfaces.ts';
 import { ambient, lampLight } from './light.ts';
 import { offset } from '../ring/country.ts';
 import {craftAt} from '../ring/rooms.ts';
@@ -13,6 +13,7 @@ type Ctx = { cloth: THREE.DataTexture; bend: any; frame: any; shadowFn: any; uSu
 
 function material(C: Ctx) {
   const m = new THREE.MeshLambertNodeMaterial();
+  m.setupPositionView=stripView;
   const pi = attribute('pi', 'vec4'), pj = attribute('pj', 'vec4');   // pi: s, z, h, heading | pj: phase, moving, seed, scale
   const pose=attribute('pose','vec4'); // head turn, rest, carried object, inclination
   const n = normalGeometry, limb = attribute('limb', 'float'), slot = attribute('slot', 'float');
@@ -80,8 +81,12 @@ function material(C: Ctx) {
   const fr = C.frame(pi.x);
   const nW = normalize(fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, 1).mul(nS.z)));
   m.normalNode = transformNormalToView(nW);
+  // A palette index and a person's dye seed belong to the whole
+  // panel. Perspective interpolation must not decide an equality test.
+  const dyeSeed=varying(pj.z,'vResidentSeed').setInterpolation('flat');
+  const pigmentSlot=varying(slot,'vResidentSlot').setInterpolation('flat');
   // plant-dyed cloth, skin and hair varied per person
-  const h1 = hash(pj.z.mul(97.0)), h2 = hash(pj.z.mul(57.0).add(3.0)), h3 = hash(pj.z.mul(31.0).add(7.0)), h4 = hash(pj.z.mul(13.0).add(11.0)), h5 = hash(pj.z.mul(71.0).add(5.0));
+  const h1 = hash(dyeSeed.mul(97.0)), h2 = hash(dyeSeed.mul(57.0).add(3.0)), h3 = hash(dyeSeed.mul(31.0).add(7.0)), h4 = hash(dyeSeed.mul(13.0).add(11.0)), h5 = hash(dyeSeed.mul(71.0).add(5.0));
   const dyes = [vec3(0.40, 0.10, 0.07), vec3(0.09, 0.13, 0.28), vec3(0.44, 0.32, 0.10), vec3(0.50, 0.46, 0.38), vec3(0.16, 0.23, 0.10), vec3(0.30, 0.19, 0.13), vec3(0.36, 0.30, 0.24), vec3(0.22, 0.10, 0.16)];
   let garment: any = dyes[0];
   for (let i = 1; i < dyes.length; i++) garment = select(h1.greaterThan(i / dyes.length), dyes[i], garment);
@@ -90,20 +95,20 @@ function material(C: Ctx) {
   const hair = mix(mix(vec3(0.045, 0.03, 0.022), vec3(0.34, 0.21, 0.10), h4), vec3(0.52, 0.5, 0.47), step(0.86, h4));
   const trim = mix(vec3(0.12, 0.08, 0.05), garment.mul(0.55), step(0.5, h5));
   let col: any = garment;
-  col = select(slot.equal(1), trousers, col); col = select(slot.equal(2), skin, col); col = select(slot.equal(3), hair, col);
-  col = select(slot.equal(4), vec3(0.075, 0.055, 0.04), col); col = select(slot.equal(5), trim, col); col = select(slot.equal(6), vec3(0.03, 0.025, 0.02), col);
-  col = select(slot.equal(7), vec3(.75,.49,.14),col);col = select(slot.equal(8), vec3(.22,.047,.035),col);
-  col=select(slot.equal(9),vec3(.74,.63,.47),col);
-  col=select(slot.equal(11),mix(garment,vec3(.058,.174,.159),.69),col);
+  col = select(pigmentSlot.equal(1), trousers, col); col = select(pigmentSlot.equal(2), skin, col); col = select(pigmentSlot.equal(3), hair, col);
+  col = select(pigmentSlot.equal(4), vec3(0.075, 0.055, 0.04), col); col = select(pigmentSlot.equal(5), trim, col); col = select(pigmentSlot.equal(6), vec3(0.03, 0.025, 0.02), col);
+  col = select(pigmentSlot.equal(7), vec3(.75,.49,.14),col);col = select(pigmentSlot.equal(8), vec3(.22,.047,.035),col);
+  col=select(pigmentSlot.equal(9),vec3(.74,.63,.47),col);
+  col=select(pigmentSlot.equal(11),mix(garment,vec3(.058,.174,.159),.69),col);
   // cloth a little darker toward the body's middle and low down, like folds and shade
-  const fold = float(0.82).add(abs(p.x).mul(0.9).min(0.18)).mul(select(slot.lessThan(0.5), float(0.9).add(p.y.mul(0.08)), float(1)));
-  col=select(slot.equal(2),col.mul(vec3(1.14,.964,.89)),col);
+  const fold = float(0.82).add(abs(p.x).mul(0.9).min(0.18)).mul(select(pigmentSlot.lessThan(0.5), float(0.9).add(p.y.mul(0.08)), float(1)));
+  col=select(pigmentSlot.equal(2),col.mul(vec3(1.14,.964,.89)),col);
   const socket=float(1).sub(smoothstep(.002,.027,abs(p.y.sub(1.606)))).mul(smoothstep(.049,.09,p.z)).mul(smoothstep(.004,.03,abs(p.x)));
-  col=select(slot.equal(2),col.mul(vec3(.85,.68,.65).sub(1).mul(socket).add(1)),col);
-  col=select(slot.equal(10),vec3(.49,.17,.114),col);
-  const wool=select(slot.lessThan(2).or(slot.equal(5)).or(slot.equal(11)),1,0),leather=select(slot.equal(4),1,0);
-  col=col.mul(fold).mul(threads(C.cloth,wool,leather,select(slot.equal(11),1,0)));
-  col=select(slot.greaterThan(11.5),attribute('pigment','vec3'),col);
+  col=select(pigmentSlot.equal(2),col.mul(vec3(.85,.68,.65).sub(1).mul(socket).add(1)),col);
+  col=select(pigmentSlot.equal(10),vec3(.49,.17,.114),col);
+  const wool=select(pigmentSlot.lessThan(2).or(pigmentSlot.equal(5)).or(pigmentSlot.equal(11)),1,0),leather=select(pigmentSlot.equal(4),1,0);
+  col=col.mul(fold).mul(threads(C.cloth,wool,leather,select(pigmentSlot.equal(11),1,0)));
+  col=select(pigmentSlot.greaterThan(11.5),attribute('pigment','vec3'),col);
   m.colorNode=col;
   const day: any = varying(C.shadowFn({ P: C.bend(pi.x, pi.z.add(1.5), pi.y), L: C.uSun }), 'vDayPp');
   const up = dot(nW, fr.up).mul(0.5).add(0.5);

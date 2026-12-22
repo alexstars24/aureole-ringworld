@@ -22,7 +22,7 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
   const reset=()=>B.at(s,originZ,Math.PI/2);
   function slab(x:number,z:number,w:number,d:number,b:number,t:number,c=lime,solid=false,material=stone){
     B.box(x-w/2,x+w/2,b,t,z-d/2,z+d/2,c,material,true);
-    if(solid)body.add(s+x,originZ+z,w,d,b,t,false,true);
+    if(solid||t-b>=1.5&&Math.min(w,d)>=.08)body.add(s+x,originZ+z,w,d,b,t,false,solid);
   }
   function column(x:number,z:number,r:number,b:number,t:number){
     const tall=t-b>23;
@@ -33,11 +33,15 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
       for(const [y,h,k,c] of [[b+.84,1.57,1.12,pier],[b+2.41,.18,1.16,brass],
         [b+2.59,.3,1.08,cream],[b+14.7,.22,1.09,brass],[t-3,1.42,1.1,cream],
         [t-1.58,.5,1.15,blue],[t-1.08,.29,1.23,brass]] as const)
-        B.cyl(x,z,r*k,y,y+h,16,c,c===brass?METAL:stone);
+        {
+          B.cyl(x,z,r*k,y,y+h,16,c,c===brass?METAL:stone);
+          body.add(s+x,originZ+z,2*r*k,2*r*k,y,y+h,true);
+        }
     }
     body.add(s+x,originZ+z,2*r,2*r,b,t,true);
-    body.add(s+x,originZ+z,2.68*r,2.68*r,b,b+.84);
-    for(const [y,h,k,c] of [[b,.63,1.34,pier],[b+.63,.21,1.25,cream],[t-1.01,.16,1.13,brass],[t-.8,.8,1.31,cream]] as const){
+    body.add(s+x,originZ+z,2.54*r,2.54*r,b,b+.84);
+    body.add(s+x,originZ+z,2.62*r,2.62*r,t-.8,t);
+    for(const [y,h,k,c] of [[b,.63,1.27,pier],[b+.63,.21,1.25,cream],[t-1.01,.16,1.13,brass],[t-.8,.8,1.31,cream]] as const){
       slab(x,z,2*r*k,2*r*k,y,y+h,c,false,c===brass?METAL:stone);
     }
   }
@@ -229,9 +233,9 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
         const u=j/12,v=(j+1)/12;
         const y=(t:number)=>high-1.32-18*(1-Math.sqrt(1-(1-t)**2));
         const a=k*(root+(tip-root)*u),b=k*(root+(tip-root)*v);
-        B.rake(a,y(u),b,y(v),-1.05,1.05,1.9,pier,stone);
+        B.rake(a,y(u)-.37,b,y(v)-.37,-1.05,1.05,1.53,pier,stone);
         B.rake(a,y(u),b,y(v),-1.18,1.18,.37,cream,stone);
-        body.stairs(false,s+x,originZ+a,originZ+b,2.1,y(u),y(v),0,y(u)-1.9,1.9);
+        body.stairs(false,s+x,originZ+a,originZ+b,2.36,y(u),y(v),0,y(u)-1.9,1.9);
         if(j<9){
           B.box(a-.22,a+.22,y(u)-.2,high-1.2,-.52,.52,lime,stone,true);
           body.add(s+x,originZ+a,1.04,.44,y(u)-.2,high-1.2);
@@ -312,14 +316,14 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
         B.at(s+m,originZ+z,0);
         for(const [lo,rise,top] of [[landing+6.92,11,high-2],[high+15,14,roofY]])
           vault(B,0,0,span-4.45,3.88,lo,rise,top,14,
-            (u,w,h)=>body.add(s+m+u,originZ+z,w,3.88,h,top));
+            (u,w,h,r,skirt)=>body.arch(s+m+u,originZ+z,true,w,4.214,h,r,top,skirt));
         reset();
         rail(m,z,span-3.4,.77);
         seat(m,z-side*2.08,high,side>0?-1:1);
         slab(m,z,span,4.53,roofY-1.36,roofY-.43,blue);
       }
       vault(B,x,d,22.6,3.75,high+14,14,roofY,16,
-        (v,w,h)=>body.add(s+x,originZ+v,3.75,w,h,roofY));
+        (v,w,h,r,skirt)=>body.arch(s+x,originZ+v,false,w,4.084,h,r,roofY,skirt));
       slab(x,d,4.44,30,roofY-1.29,roofY-.46,blue);
       for(const side of [-1,1]){
         const z=d+side*12.88;
@@ -366,7 +370,7 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
     for(const x of [132,163]){
       const w=x===132?32:30;
       slab(x,d,w,31.6,roofY,roofY+1.87,cream,true);
-      slab(x,d,w,32.2,roofY+1.87,roofY+2.25,brass,false,METAL);
+      slab(x,d,w,32.46,roofY+1.87,roofY+2.25,brass,false,METAL);
       slab(x,d,w,31.3,roofY+2.25,roofY+3.16,roof,true,copper);
       dome(x,d,12.6,roofY+3.16,x===132?12:18,18);
       slab(x,d,.088,.088,high+8,roofY,brass,false,METAL);
@@ -570,6 +574,7 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
     column(px,pz,.73,floor+36,floor+52);
     const tip=floor+(i%2?59:63);
     B.cyl(px,pz,.52,floor+55.8,tip,8,cream,stone);
+    body.add(s+px,originZ+pz,1.04,1.04,floor+55.8,tip,true);
     body.add(s+px,originZ+pz,1.1,1.1,floor+55.8,tip+.95,true);
     B.cyl(px,pz,.7,tip-.3,tip+.35,8,brass,METAL);
     B.cyl(px,pz,.24,tip+.35,tip+.95,8,brass,METAL);
@@ -746,7 +751,12 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
   }
   for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++)
     slab(133+j*1.5,k*1.76,.193,.192,h+7.89,h+7.98,brass,false,METAL);
-  slab(133,0,7.97,9.28,h+8.39,h+8.47,brass,false,METAL);
+  // Fold the metal over the timber edges rather than running a
+  // bright, subpixel eight-centimetre strip straight through the beam.
+  for(const sign of [-1,1]){
+    slab(133+sign*3.922,0,.105,9.26,h+8.31,h+8.52,brass,false,METAL);
+    slab(133,sign*4.58,7.74,.106,h+8.31,h+8.52,brass,false,METAL);
+  }
   slab(133,0,7.33,8.65,h+8.56,h+9.18,roof,true,copper);
   for(const k of [-1,1]){
     slab(133,.97*k,2.21,.18,h+.36,h+.58,chestnut,false,WOOD);

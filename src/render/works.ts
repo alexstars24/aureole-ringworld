@@ -44,8 +44,25 @@ export function millWorks(scene:T.Scene,masonry:Masonry,surface:T.DataArrayTextu
    const count=Math.round(run/.334),pitch=run/count,mid=origin+dir*run/2;
    part(group,width-.05,.16,run,0,-.223,mid,heart);
    for(let i=0;i<count;i++){
-     const d=origin+dir*pitch*(i+.5);
-     part(group,width,.158,pitch-.013,0,-.079,d,[0x976842,0xa7754b,0x946343,0x986842,0xb17c53][(i*7+Math.floor(i/7))%5]);
+     // Caulked board joints: at grazing angles a deep open slit
+     // showed the dark core along a whole row of subpixel samples.
+     const plank=new T.BoxGeometry(width,.158,pitch);
+     // Adjacent planks share a cut. Keep only the two exposed end
+     // faces of the run, with identical rounded coordinates at joins.
+     const p=plank.attributes.position;
+     for(let j=0;j<p.count;j++){
+       const along=dir*p.getZ(j)>0?i+1:i;
+       p.setZ(j,origin+dir*(along*pitch));
+       p.setY(j,p.getY(j)-.079);
+     }
+     const index=plank.index!.array;
+     const keep=Array.from(index.slice(0,24));
+     for(const end of [24,30]){
+       const normal=plank.attributes.normal.getZ(index[end]);
+       if(i===(normal*dir>0?count-1:0))keep.push(...index.slice(end,end+6));
+     }
+     plank.setIndex(keep);
+     cut(group,plank,[0x996c47,0xa3744d,0x976944,0x9f6e47,0xa87650][(i*7+Math.floor(i/7))%5],'x');
    }
    for(const k of [-1,1]){
      const x=k*rail;

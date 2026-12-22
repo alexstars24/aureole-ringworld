@@ -121,7 +121,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     for(const q of nearby)if(nearRoom(q,st.s,st.z,framing+Math.max(q.w,q.d))){
       const [x,z]=roomLocal(q,st.s,st.z),[ex,ez]=roomLocal(q,tip.s,tip.z);
       const a=[x,tH-q.floor,z],b=[ex,tip.h-q.floor,ez];let t=1;
-      for(const boxes of [q.room!.walls,q.room!.furniture,q.room!.trim])for(const box of boxes)t=Math.min(t,hitBox(box,a,b,.17));
+      for(const boxes of [q.room!.walls,q.room!.furniture,q.room!.trim,q.room!.fit?.steps??[]])for(const box of boxes)t=Math.min(t,hitBox(box,a,b,.17));
       if(!q.round)t=Math.min(t,q.room!.stairs?1:hitBox([-q.w/2,q.w/2,CEILING-.1,CEILING+.1,-q.d/2,q.d/2],a,b,.17),
         hitBox([-q.w/2,q.w/2,-.35,0,-q.d/2,q.d/2],a,b,.17));
       if(t<1)limit=Math.min(limit,Math.max(0,framing*t-.03));
@@ -141,7 +141,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
         const side=q.round?Math.hypot(x,k)-q.w*.5:Math.max(Math.abs(x)-q.w*.5,Math.abs(k)-q.d*.5);
         gap=Math.min(gap,q.room!.stairs?Infinity:Math.max(side,CEILING-.1-y,y-CEILING-.1)-.17,
           Math.max(side,-.35-y,y)-.17);
-        for(const boxes of [q.room!.walls,q.room!.furniture,q.room!.trim])for(const box of boxes){
+        for(const boxes of [q.room!.walls,q.room!.furniture,q.room!.trim,q.room!.fit?.steps??[]])for(const box of boxes){
           const [l,r,b,t,back,front]=box,localY=y-rakeHeight(box,x,k);
           gap=Math.min(gap,Math.max(l-x,x-r,b-localY,localY-t,back-k,k-front)-.17);
         }

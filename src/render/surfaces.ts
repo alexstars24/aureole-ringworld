@@ -3,7 +3,7 @@
 import {movingLight} from './light.ts';
 import * as T from 'three/webgpu';
 import { patternSheet } from './weavings.ts';
-import { cameraViewMatrix, cameraPosition, positionWorld, vec4, positionGeometry, texture, vec2, vec3, sin, float, mix, int, attribute, select, dFdx, dFdy, normalViewGeometry, positionView, cross, dot, max, normalize } from 'three/tsl';
+import { cameraViewMatrix, cameraPosition, positionWorld, abs, fract, smoothstep, vec4, positionGeometry, texture, vec2, vec3, sin, float, mix, int, attribute, select, dFdx, dFdy, normalViewGeometry, positionView, cross, dot, max, normalize } from 'three/tsl';
 import crownSource from '../assets/surfaces/branching.png?inline';
 import rockColour from '../assets/ground/rock_face_c.jpg?inline';
 import rockNormal from '../assets/ground/rock_face_n.jpg?inline';
@@ -12,11 +12,32 @@ import cliffNormal from '../assets/ground/cliff_side_n.jpg?inline';
 import soilColour from '../assets/ground/grass_ground_c.jpg?inline';
 import soilNormal from '../assets/ground/grass_ground_n.jpg?inline';
 
+// Integrate the physical line over a pixel before it wraps. When several
+// joints share a pixel, keep their mean rather than a flashing black rule.
+export function seam(p:any,period:number,width:number,span:any){
+  const d=abs(fract(p.div(period).add(.5)).sub(.5)).mul(period);
+  const w=span.max(.00025);
+  const amount=float(width).add(w).mul(.5).sub(d).div(w).clamp(0,1).min(float(width).div(w));
+  return mix(amount,width/period,smoothstep(.29*period,.91*period,w));
+}
+
 // For batches whose position node already emits bent world coordinates.
 // Subtract the eye before rotation: cancelling two kilometre-scale terms
 // after a turn used to move a nearby tread by a fraction of a pixel.
 export function stripView(){
   return cameraViewMatrix.mul(vec4(positionWorld.sub(cameraPosition),0)).xyz;
+}
+// Shade the covered samples of a leaf, not the entire pixel. Single-sample
+// light maps still need an explicit silhouette; they have no coverage mask.
+export function leafCoverage(m:T.NodeMaterial,ink:any,threshold:any){
+  m.alphaToCoverage=true;
+  m.maskShadowNode=ink.greaterThan(threshold);
+  const width=threshold.min(.27);
+  const coverage=ink.sub(threshold).div(width.mul(2)).add(.5).clamp(0,1);
+  // Cut only the fully empty parts of the spray before shading. Retain
+  // hardware sample coverage at every partial edge.
+  m.maskNode=coverage.greaterThan(0);
+  m.opacityNode=coverage;
 }
 export const WEAVE_LAYER=6, KARST_LAYER=7, EARTH_LAYER=8, FISSURE_LAYER=9;
 export const HEARTWOOD=10, SLATE=11, REED=12, WEATHER=13, FABRICS=14, ROSE_LAYER=15, RIND=16, CAP=17, GILLS=18, SOD=19;

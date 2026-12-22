@@ -11,7 +11,7 @@ const great=[
 const small=[[0,0],[0,.167],[.83,.167],[1,.108],[1,0]];
 
 export function vault(B:Builder,x:number,d:number,span:number,depth:number,spring:number,rise:number,top:number,n:number,
-  support:(centre:number,width:number,bottom:number)=>void){
+  support:(centre:number,width:number,bottom:number,halfRise:number,skirt:number)=>void){
   const radius=span/2, grand=span>32,section=grand?great:small;
   const band=Math.min(top-spring-rise,Math.max(.28,rise*.074));
   const l=x-depth/2,r=x+depth/2;
@@ -42,7 +42,8 @@ export function vault(B:Builder,x:number,d:number,span:number,depth:number,sprin
     }
     B.quad([[l,b,z0],[r,b,z0],[r,t,z1],[l,t,z1]],[[0,run],[depth,run],[depth,run+dist],[0,run+dist]],
       [0,-(z1-z0)/dist,(t-b)/dist],reveal,ashlar);
-    support((z0+z1)/2,z1-z0,(b+t)/2);
+    const skirt=-band*Math.cos(i<n/2?A:C);
+    support((z0+z1)/2,z1-z0,(b+t)/2,(t-b)/2,skirt);
     run+=dist;
   }
 }

@@ -3,7 +3,7 @@
 import type { Stratum } from './strata.ts';
 import type { House } from './villages.ts';
 import { mill, wrap } from './country.ts';
-import { clearBox } from './rooms.ts';
+import { clearBox,delta } from './rooms.ts';
 import { CIRC } from './const.ts';
 export interface Chime {s:number;z:number;h:number;r:number;length:number}
 export interface Shutter {
@@ -34,11 +34,11 @@ export function moveBoards(w:Shutter,night:boolean,dt:number){
   w.slide+=Math.sign(gap)*Math.min(Math.abs(gap),Math.max(0,dt)*1.17);
 }
 type Stair={across:boolean;grade:number;low:number;nose:number;thickness?:number};
-export interface Block {axes?:{c:number;s:number};stair?:Stair;bore?:number;lights?:Shutter[];indoor?:boolean;x:number;z:number;a:number;b:number;bottom:number;top:number;round:boolean;deck:boolean;rise:number}
+export interface Block {haunch?:{across:boolean;grade:number;span:number;shift:number};axes?:{c:number;s:number};stair?:Stair;bore?:number;lights?:Shutter[];indoor?:boolean;x:number;z:number;a:number;b:number;bottom:number;top:number;round:boolean;deck:boolean;rise:number}
 // One continuous walking line through the centres of the treads. Collision
 // probes can still clear the high nosings and the low soffit independently.
 function stairLine(q:Block,s:number,z:number){
-  const f=q.stair!,distance=f.across?s-q.x:z-q.z;
+  const f=q.stair!,distance=f.across?delta(s-q.x):z-q.z;
   return (f.low+q.top)*.5+distance*f.grade;
 }
 function stairHeight(q:Block,s:number,z:number){
@@ -50,8 +50,15 @@ function stairHeight(q:Block,s:number,z:number){
 function stepUp(q:Block){
   return q.stair?.thickness && !q.stair.nose ? Math.min(.29,q.stair.thickness) : q.deck?.76:.29;
 }
-function underside(q:Block,s:number,z:number){
+function underside(q:Block,s:number,z:number,r=0){
   const f=q.stair;
+  if(q.haunch){
+    const {across,grade,span,shift}=q.haunch;
+    const run=shift+(across?delta(s-q.x):z-q.z)-Math.sign(grade)*r;
+    // Project the reveal outside the springer without extrapolating
+    // the steepest tangent down into the water passage.
+    return q.bottom+Math.abs(grade)*span+grade*Math.max(-span,Math.min(span,run));
+  }
   return f?.thickness?stairHeight(q,s,z)-f.thickness-f.nose:q.bottom;
 }
 function inside(q:Block,x:number,z:number){
@@ -113,6 +120,14 @@ export class Masonry {
     }
     return box;
   }
+  // Clip the underside against the actual two ends of a voussoir.
+  // An average height leaves an opening through each steep springer.
+  arch(x:number,z:number,across:boolean,width:number,depth:number,mid:number,rise:number,top:number,skirt=0){
+    const shift=skirt*.5,run=width+Math.abs(skirt);
+    const q=this.add(x+(across?shift:0),z+(across?0:shift),across?run:depth,across?depth:run,mid-Math.abs(rise),top);
+    q.haunch={across,grade:2*rise/width,span:width*.5,shift};
+    return q;
+  }
   // Only angled members pay for a basis transform. Index the projected
   // bounds once, then use the member's local section for all four queries.
   beam(x:number,z:number,length:number,width:number,bottom:number,top:number,angle:number){
@@ -129,7 +144,7 @@ export class Masonry {
   }
   stairAt(s:number,z:number,h:number){
     const list=this.local(s,z);
-    if(list)for(const q of list)if(q.stair&&inside(q,s-q.x,z-q.z)&&Math.abs(stairHeight(q,s,z)-h)<.01)return q.stair;
+    if(list)for(const q of list)if(q.stair&&inside(q,delta(s-q.x),z-q.z)&&Math.abs(stairHeight(q,s,z)-h)<.01)return q.stair;
   }
   // A long deck appears in many search cells. Draw it only once on a plan.
   decks(){
@@ -150,7 +165,7 @@ export class Masonry {
     }
     const list=this.local(s,z);if(!list)return y;
     for(const q of list){
-      const x=s-q.x,d=z-q.z;
+      const x=delta(s-q.x),d=z-q.z;
       if(!inside(q,x,d))continue;
       const top=q.stair?stairHeight(q,s,z):q.top-q.rise*Math.abs(x)/q.a;
       if(h>=top-stepUp(q))y=Math.max(y,top);
@@ -172,7 +187,7 @@ export class Masonry {
     }
     const list=this.local(s,z);
     if(list)for(const q of list){
-      const x=s-q.x,y=z-q.z;
+      const x=delta(s-q.x),y=z-q.z;
       if(!inside(q,x,y))continue;
       const ceiling=underside(q,s,z);
       if(h<ceiling)low=Math.min(low,ceiling);
@@ -195,7 +210,7 @@ export class Masonry {
     }
     const list=this.local(s,z);if(!list)return gap;
     for(const q of list){
-      let x=s-q.x,d=z-q.z;
+      let x=delta(s-q.x),d=z-q.z;
       if(q.axes){const a=q.axes;[x,d]=[x*a.c+d*a.s,d*a.c-x*a.s];}
       x=Math.abs(x);d=Math.abs(d);
       if(x>q.a+2||d>q.b+2||h<q.bottom-1||h>q.top+1)continue;
@@ -208,7 +223,7 @@ export class Masonry {
       // first tread.
       const top=stair?Math.min(q.top,Math.max(stair.low,stairLine(q,s,z)+margin)+2*stair.nose):q.top-q.rise*Math.min(1,Math.max(0,x-r)/q.a);
       const side=q.round?Math.max(Math.hypot(x,d)-q.a,q.bore?q.bore-Math.hypot(x,d):-Infinity):Math.max(x-q.a,d-q.b);
-      gap=Math.min(gap,Math.max(side-r,(h-top-r)*3,(underside(q,s,z)-margin-h-r)*3));
+      gap=Math.min(gap,Math.max(side-r,(h-top-r)*3,(underside(q,s,z,r)-margin-h-r)*3));
     }
     return gap;
   }
@@ -237,10 +252,10 @@ export class Masonry {
     const list=this.local(s,z);if(!list)return [s,z];
     for(const q of list){
       if(h+height<q.bottom||h>=q.top)continue;
-      const top=q.stair?stairHeight(q,s,z):q.top-q.rise*Math.min(1,Math.abs(s-q.x)/q.a);
-      if(h+height<underside(q,s,z)||h>=top-stepUp(q))continue;
+      const top=q.stair?stairHeight(q,s,z):q.top-q.rise*Math.min(1,Math.abs(delta(s-q.x))/q.a);
+      if(h+height<underside(q,s,z,r)||h>=top-stepUp(q))continue;
       if(q.axes){
-        const a=q.axes,x=s-q.x,d=z-q.z;
+        const a=q.axes,x=delta(s-q.x),d=z-q.z;
         const point=clearBox(x*a.c+d*a.s,d*a.c-x*a.s,r,-q.a,q.a,-q.b,q.b);
         if(point){
           s=q.x+point[0]*a.c-point[1]*a.s;
@@ -248,7 +263,7 @@ export class Masonry {
         }
         continue;
       }
-      const x=s-q.x,d=z-q.z,ax=q.a+r-Math.abs(x),az=q.b+r-Math.abs(d);
+      const x=delta(s-q.x),d=z-q.z,ax=q.a+r-Math.abs(x),az=q.b+r-Math.abs(d);
       if(ax<=0||az<=0)continue;
       if(q.round){
         const l=Math.hypot(x,d);
@@ -256,8 +271,8 @@ export class Masonry {
         if(target!==l){s=q.x+(l?x/l:1)*target;z=q.z+(l?d/l:0)*target;}
       }
       else {
-        const point=clearBox(s,z,r,q.x-q.a,q.x+q.a,q.z-q.b,q.z+q.b);
-        if(point)[s,z]=point;
+        const point=clearBox(x,d,r,-q.a,q.a,-q.b,q.b);
+        if(point){s=q.x+point[0];z=q.z+point[1];}
       }
     }
     return [s,z];

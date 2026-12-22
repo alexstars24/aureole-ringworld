@@ -1,5 +1,5 @@
 import { pondweed } from './pondweed.ts';
-import { farSurface, REFRACTION_RANGE, waterSurface, column, bedFocus, reflectBanks, waterSky, waterView, waveField, waveSpectrum, lift, waterHighlights } from './water-light.ts';
+import { refractionContext, farSurface, REFRACTION_RANGE, waterSurface, column, bedFocus, reflectBanks, waterSky, waterView, waveField, waveSpectrum, lift, waterHighlights } from './water-light.ts';
 import { snowFlutes, cliffLayers, duneGrain, glacierGrain, ringNoise, ringUV, soilSamples, swaths, meadow, windGrass } from './land-grain.ts';
 import { desertBed, groundCover } from './ground-cover.ts';
 import { vaultLight } from './vault-light.ts';
@@ -20,7 +20,7 @@ import { waterMeadow } from '../ring/rain-shadow.ts';
 import * as THREE from 'three/webgpu';
 import {
   Fn, Loop, uint, frontFacing, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
-  normalize, dot, length, abs, select, min, exp, transformNormalToView, wgslFn, wgsl, pass, screenUV, getViewPosition,
+  normalize, dot, length, abs, select, min, exp, transformNormalToView, wgslFn, wgsl, pass, screenUV, screenSize, textureSize, getViewPosition,
   cameraPosition, cameraProjectionMatrix, modelViewMatrix, positionView, positionWorldDirection, reflectVector, normalWorld as normalWorldGeo,
   mx_noise_float, smoothstep, fract, pow, int, instanceIndex, instancedArray, renderOutput, rtt, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray, mx_atan2, cross,
 } from 'three/tsl';
@@ -43,7 +43,7 @@ import { cascadeAt, courtSite, poolCurrent, skyPoolAt } from '../ring/sky-island
 import { kingdom } from './kingdom.ts';
 import { millWorks } from './works.ts';
 import { Masonry } from '../ring/masonry.ts';
-import { loadSurfaces, stripView } from './surfaces.ts';
+import { loadSurfaces, seam, stripView } from './surfaces.ts';
 import { loadGround, L } from './ground.ts';
 import { forestSampler, FX, FZ } from '../ring/forest.ts';
 import { createTrees } from './trees.ts';
@@ -1254,6 +1254,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const clear=(s:number,z:number,w:number,l:number)=>step(1,max(abs(gS.sub(s)).div(w),abs(gZ.sub(z)).div(l)));
     dens=dens.mul(clear(1690,-1170,7.6,30)).mul(clear(11418,-467,10,20)).mul(clear(13500,-372,8,61));
     dens=dens.mul(clear(1500,-517,4.35,36)).mul(clear(1447.2,-510,2.86,46)).mul(clear(1552.8,-510,2.86,46));
+    // At a mineral outcrop, plants follow pockets of soil rather
+    // than forming a field of tiny needles in the exposed stone.
+    const mineral=smoothstep(.13,.68,wood.g).mul(limestoneTufts.oneMinus());
+    const pocket=smoothstep(-.21,.43,nG.add(nG2.mul(.31)));
+    dens=select(inField,dens,dens.mul(mix(1,pocket.mul(pocket),mineral)));
     const bed=vec2(hG,dens).toVar();
     for(const {q,offset} of shelves){
       const p=vec2(gS.sub(q.origin.s),gZ.sub(q.origin.z)).div(q.step);
@@ -1298,8 +1303,13 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       const gS=gs.x,gZ=gs.y;
       const { hG, gxG, gzG, dens, wheat, greens, wetG, rgG, nG2, soil, water, hay } = meadowAt(gS, gZ);
       if(tracks)tracks.element(instanceIndex).assign(lastStep(gs,grassCentre,soil.and(dens.greaterThan(.02)),soles,traces.prints.length,uTime));
-      const height = dens.mul(hk).mul(select(wheat, float(0.85).add(r3.mul(0.25)), select(greens, float(0.25).add(r3.mul(0.1)), float(0.3).add(r3.mul(0.3)).add(wetG.mul(0.35)).mul(float(0.75).add(nG2.mul(0.45))))));
-      const width = dens.mul(float(0.9).add(r1.mul(0.5)));
+      // Thin sparse stands by address, not by shrinking a full field
+      // below a pixel. Do not correlate survival with the blade angle.
+      const seed=fract(r1.add(r3));
+      const cover=select(soil.and(wheat.or(greens).not()),
+        smoothstep(seed.mul(.59).add(.083),seed.mul(.59).add(.29),dens).mul(dens.mul(.56).add(.44)),dens);
+      const height = cover.mul(hk).mul(select(wheat, float(0.85).add(r3.mul(0.25)), select(greens, float(0.25).add(r3.mul(0.1)), float(0.3).add(r3.mul(0.3)).add(wetG.mul(0.35)).mul(float(0.75).add(nG2.mul(0.45))))));
+      const width = cover.mul(float(0.9).add(r1.mul(0.5)));
       const lie=lieOf(texture(packTex,stripUV(gS,gZ)).level(float(0)));
       const {colour:lea,growth,cured}=meadow(lie,rgG.r,rgG.g,wetG,water,hG,gzG,length(vec2(gxG,gzG)),hay);
       const leaf=lea.mul(vec3(.99,1.01,.957)).mul(r3.mul(.32).add(.86).add(nG2.mul(.09)));
@@ -1364,20 +1374,25 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const nUp=normalize(fr2(frG,vec3(ca.mul(tilt).sub(gxG.mul(.52)),1,sa.mul(tilt).sub(gzG.mul(.52)))));
     m.normalNode = transformNormalToView(varying(nUp, 'vNG' + N));
     const baseCol = B4.xyz;
-    const rim=blade.y.mul(.46).add(.96).add(gust.sub(.5).mul(.19).mul(blade.x));
+    const rim=blade.y.mul(.32).add(.96).add(gust.sub(.5).mul(.19).mul(blade.x));
     const ear=smoothstep(1.21,1.46,blade.z).mul(smoothstep(.43,.94,maturity));
     const straw=smoothstep(.76,.99,blade.z.add(maturity.sub(.5).mul(.23))).mul(blade.x);
     // Let the surveyed leaf supply the pigment all the way down to
     // the root. The old green sheath recoloured even a fully dry culm.
-    const sheath=vec3(.38,.325,.27);
+    const sheath=vec3(.54,.492,.41);
     const tip=vec3(1.29,1.31,1.16);
     const fresh=baseCol.mul(mix(sheath,tip,blade.x));
     const awn=baseCol.mul(vec3(1.46,1.36,1.17));
     const core=mix(fresh,awn,straw.mul(.64)).mul(rim);
-    const mean=baseCol.mul(blade.x.mul(.43).add(.72));
+    const mean=baseCol.mul(blade.x.mul(.32).add(.85));
     const colG=mix(mean,core.mul(ear.mul(.68).add(1)),resolved);
+    // A thin leaf passes skylight. Use the local sun angle rather than
+    // a permanent noon tint even when looking into the evening light.
+    const lightUp=dot(frG.up,uSun);
+    const scatter=ambient(A4.w,float(.86),uSunE,lightUp,dot(nUp,uSun));
     m.colorNode = varying(colG, 'vColG' + N);
-    m.emissiveNode = varying(colG.mul(ambient(A4.w, float(0.85), uSunE).add(lampLight(positionWorld, A4.w))), 'vAmbG' + N);
+    const fill=scatter.add(lampLight(positionWorld,A4.w));
+    m.emissiveNode = varying(colG.mul(fill), 'vAmbG' + N);
     const mesh = new THREE.Mesh(geo, m);
     mesh.name="Grass "+N;
     mesh.frustumCulled = false; mesh.receiveShadow = true;
@@ -1738,7 +1753,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
         for (const [z, h] of [[z0, h0], [z1, h1]]) {
           const r = R - h; pos.push(r * sn, -r * c, z);
           nrm.push(-sn * nu, c * nu, nz);
-          uvs.push(s, Math.abs(h1 - h0) > 1 ? h : z);
+          uvs.push(s, Math.abs(h1 - h0) > 1 ? h : z, h);
         }
       }
       for (let j = 0; j < SEG; j++) { const a = base + j * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -1746,15 +1761,16 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-    g.setAttribute('wuv', new THREE.Float32BufferAttribute(uvs, 2));
+    g.setAttribute('wuv', new THREE.Float32BufferAttribute(uvs, 3));
     g.setIndex(idx);
     return g;
   };
-  const w = attribute('wuv', 'vec2');
+  const w = attribute('wuv', 'vec3');
   const camDist = length(positionWorld.sub(cameraPosition));
   // each pattern fades out before it gets finer than a few pixels, or it shimmers into moire
   const fade = (period: number) => smoothstep(float(period * 60), float(period * 12), camDist);
-  const line = (x: any, period: number, width: number) => smoothstep(float(width), float(width * 0.6), abs(fract(x.div(period)).sub(0.5)).mul(period).sub(period / 2).abs());
+  const rimPixel=(x:any)=>abs(dFdx(x)).add(abs(dFdy(x)));
+  const line=(x:any,period:number,width:number)=>seam(x,period,width*1.6,rimPixel(x));
   {
     // the panes: 1 km of glass from the ground to the cap, mullions every 240 m, transoms every 120 m
     const g = sweep([[HW, -60, HW, WALL_H - 40, 0, -1], [-HW, -60, -HW, WALL_H - 40, 0, 1]]);
@@ -1825,9 +1841,15 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       .add(vec3(.32,.26,.17).mul(lip)).mul(tone).mul(float(1).sub(panel));
     m.roughnessNode = float(0.55); m.metalnessNode = float(0.5);
     const nW = normalize(normalWorldGeo), th = w.x.div(R), up = vec3(sin(th).negate(), cos(th), 0);
+    // The soffit uses transverse metres for V, not height. Bound
+    // each lamp to the inner corner instead of lighting a 60 m bar.
+    const inset=abs(positionWorld.z).sub(HW);
+    const run=w.z.sub(WALL_H-CAP);
+    const edge=(x:any)=>smoothstep(float(4).add(rimPixel(x)),float(2).sub(rimPixel(x)),abs(x));
+    const lamps=line(w.x,40,1.5).mul(fade(40)).mul(edge(inset)).mul(edge(run));
     m.emissiveNode = m.colorNode.mul(vec3(0.3, 0.33, 0.4).mul(uSunE).mul(dot(nW, up).mul(0.5).add(0.5).mul(0.04).add(0.01)))
       // a line of lamps along the inner edge of the cap
-      .add(vec3(1.0, 0.62, 0.32).mul(line(w.x, 40, 1.5).mul(fade(40))).mul(smoothstep(float(WALL_H - CAP + 6), float(WALL_H - CAP + 2), w.y)).mul(3));
+      .add(vec3(1.0, 0.62, 0.32).mul(lamps).mul(3));
     const cap = new THREE.Mesh(g, m);
     const hull=new THREE.Mesh(sweep(foot),m);
     hull.castShadow=true;hull.receiveShadow=true;hull.frustumCulled=false;
@@ -1889,6 +1911,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // Resolve actual triangle coverage before reflections and tone mapping.
   // A colour-only edge test cannot recover a missing tread or grass blade.
   const sp = pass(scene, camera, {samples:4});
+  sp.contextNode=refractionContext;
   const col = sp.getTextureNode('output'), dep = sp.getTextureNode('depth');
   // the scene camera's matrices, explicitly: inside a post pass the built-in camera nodes
   // refer to the pass's own full-screen camera
@@ -1899,10 +1922,15 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
   // Trace only the reflected field at half pitch. Its rough surface
   // filters fine detail. Reapply full-resolution coverage at every edge.
   const reflection=rtt(Fn(()=>{
-    const z=dep.sample(screenUV).r;
-    const v=getViewPosition(screenUV,z,uInvProj);
+    // A half-rate centre lies on a four-way depth boundary. Reconstruct
+    // from the actual texel centre instead of pairing the depth of one
+    // pixel with its neighbour's ray at grazing incidence.
+    const size=vec2(textureSize(dep) as any);
+    const uv=screenUV.mul(size).add(.001).floor().add(.5).div(size);
+    const z=dep.sample(uv).r;
+    const v=getViewPosition(uv,z,uInvProj);
     const dir=normalize(uCamWorld.mul(vec4(v,0)).xyz);
-    return reflectBanks(spectrum,uPx,col,dep,project,uCamPos,dir,length(v),z,uTime,uUnder);
+    return reflectBanks(spectrum,uPx,uv,col,dep,project,uCamPos,dir,length(v),z,uTime,uUnder);
   })(),null,null,{depthBuffer:false,resolutionScale:.5});
   const composite = Fn(() => {
     const d = dep.sample(screenUV).r;
@@ -1916,7 +1944,21 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     // or lamps beside the eye. Retain colour in the pale sand and snow.
     const upEye=normalize(vec3(uCamPos.xy.negate(),0));
     const darkEye=float(1).sub(smoothstep(-.12,.24,dot(upEye,uSun)));
-    const image=col.rgb.add(reflection.rgb.sub(col.rgb.mul(reflection.a)).mul(col.a.oneMinus().clamp(0,1)));
+    // Each traced ray represents a cone of subpixel wave slopes. Integrate
+    // the reflected radiance and hit probability together over that cone,
+    // not the foreground, the refracted bed or the full-resolution shore.
+    const image=col.rgb.toVar();
+    If(col.a.lessThan(1),()=>{
+      const grazing=dot(rd,upEye).abs();
+      const radius=mix(vec2(.54),vec2(1.16,.94),smoothstep(.32,.035,grazing)).div(screenSize);
+      const sum=vec4(0).toVar();
+      // A rotated footprint avoids reinforcing the horizontal and
+      // vertical sampling grid in distant glints.
+      for(const k of [-1,1])for(const axis of [vec2(1,.5),vec2(-.5,1)]){
+        sum.addAssign(reflection.sample(screenUV.add(radius.mul(axis).mul(k))).level(float(0)));
+      }
+      image.addAssign(sum.rgb.sub(col.rgb.mul(sum.a)).mul(col.a.oneMinus().mul(.25)));
+    });
     const surface=image.mul(a.w);
     const farSide=smoothstep(2450,6240,tmax).mul(step(.0000001,d));
     const radiance=dot(surface,vec3(.21,.72,.07));

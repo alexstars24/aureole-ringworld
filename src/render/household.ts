@@ -63,13 +63,10 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
       }
     }
   }else{
-    // A sawn board is not the full depth of the bank. Seat the sole
-    // plate on a stone plinth below the sill, clear of the door steps.
-    if(cottage&&!q.stilts&&q.ground-.35<f-.098){
-      B.box(-a-.039,a+.039,q.ground-.35,f-.098,-b-.039,b+.039,stone,WALL+8);
-    }
-    B.box(-a,a,cottage&&!q.stilts?f-.098:f-.21,f,-b,b,ash,JOINERY,true);
-    if(!plan.stairs)block(0,CEILING-.07,0,w,.07,d,oak);
+    // Recess the timber deck behind the masonry plinth. The ceiling
+    // is carried between the four inner faces, not through the facade.
+    B.box(-a+.028,a-.028,cottage&&!q.stilts?f-.098:f-.21,f,-b+.028,b-.028,ash,JOINERY,true);
+    if(!plan.stairs)block(0,CEILING-.07,0,w-.31,.07,d-.31,oak);
     // Continuous metre UVs on both skins. A deeper sill and a wood reveal
     // close the edges, leaving clear lights between the bars, not blue paint.
     const lime=wall.map((c,i)=>c*.46+[.35,.29,.23][i]);
@@ -148,6 +145,19 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
   block(doorX,-.101,front-.036,door*2+.19,.113,.255,ash);
   for(const [l,r,y,top,u,v] of plan.trim)
     B.box(l,r,f+y-(y===0?.018:0),f+top,u,v,y===0?oak:ash,JOINERY,true);
+  // Register the stone after emitting the timber trim: the same boxes
+  // define the collision, but must never be rendered as a second wood skin.
+  if(!q.round&&cottage&&!q.stilts&&q.ground-.35<f-.098){
+    const base=q.ground-.35-f;
+    const foundation=(l:number,r:number,u:number,v:number)=>{
+      plan.trim.push([l,r,base,-.098,u,v]);
+      B.box(l,r,q.ground-.35,f-.098,u,v,stone,WALL+8);
+    };
+    // Seat the treads in the reveal between two masonry shoulders.
+    foundation(-a-.039,a+.039,-b-.039,b-.37);
+    foundation(-a-.039,doorX-door,b-.37,b+.039);
+    foundation(doorX+door,a+.039,b-.37,b+.039);
+  }
   // A raised lintel, strapped plank door swung against the front wall.
   if(!q.round&&a>door+1.08&&trade!=='bridge'&&trade!=='council'){
     const x=doorX+door+.56;
@@ -192,7 +202,7 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
       }else if(area===2||area===3){
         for(const j of [-1,1])for(let i=0;i<5;i++){
           const X=j*(a-.26-.145*i);
-          if(Math.abs(X)>door+.16)block(X,2.13+.155*i,front+.189,.188,.316,.212,oak);
+          if(Math.abs(X)>door+.16)block(X,2.13+.155*i,front+.189,.145,.316,.212,oak);
         }
       }
       if(cut!==0&&area!==4&&area!==6){
@@ -306,8 +316,9 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
       if(plan.stairs)chest(B,l,r,f,f+h,u,v);
       else B.bays.set(q,dye);
     }else if(i===2){
-      for(const j of [l+.047,r-.047])block(j,0,t,.092,h,len);
-      for(const y of [.12,.76,h-.08])block(x,y,t,width,.08,len,ash);
+      for(const j of [l+.046,r-.046])block(j,0,t,.092,h-.08,len);
+      for(const y of [.12,.76])block(x,y,t,width-.184,.08,len-.034,ash);
+      block(x,h-.08,t,width,.08,len,ash);
       for(const k of [-1,1]){
         const X=x+width*k*.24;
         if(publicRoom||seed>.64&&k>0){
@@ -391,9 +402,10 @@ export function fitBeds(B:Builder,homes:Set<House>){
     if(!b)B.room=q;
     if(!homes.has(q))chest(B,l,r,f,h,u,v);
     else{
-      B.box(l,r,f,h-.24,u,v,oak,JOINERY);
+      // Join the base to the headboard, not through its end grain.
+      B.box(l,r,f,h-.24,u+.068,v,oak,JOINERY);
       B.box(l+.009,r-.009,h-.24,h-.052,u+.071,v,cream,LINEN);
-      B.box(l,r,f+.08,h+.17,u,u+.068,ash,JOINERY);
+      B.box(l,r,f,h+.17,u,u+.068,ash,JOINERY);
       B.box(l+.068,r-.068,h-.052,h+.039,u+.098,u+.496,cream,LINEN,true);
       // The cover turns over the mattress. Weave stripes into the same
       // surface rather than stacking nearly coplanar strips on top.

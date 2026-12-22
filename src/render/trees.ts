@@ -4,7 +4,7 @@ import { brushSurvey, brushRadius as RB } from '../ring/understory.ts';
 import * as THREE from 'three/webgpu';
 import {WALK,BANK,RIDGE,broadleaf,conifer,bush,foliageLayers} from './tree-model.ts';
 import {alderSeed,oakSeed,spruceSeed,projections} from './branching.ts';
-import {stripView,RIND} from './surfaces.ts';
+import {leafCoverage, stripView,RIND} from './surfaces.ts';
 import { attribute, uniformArray, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, length, positionGeometry, normalGeometry, cross, Fn, If, int, dFdx, dFdy, vec2, dot, texture, select, positionWorld, cameraPosition } from 'three/tsl';
 import { visibleInstances } from './visible.ts';
 import { ambient } from './light.ts';
@@ -198,7 +198,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     // samples reconstructing a twig which is now narrower than a pixel.
     const ft=texture(fol,uvc.xy).depth(uvc.z.sub(1).max(0).round().toInt());
     const dCam=length(positionWorld.sub(cameraPosition));
-    (m as any).maskNode=isLeaf.not().or(ft.a.greaterThan(mix(.494,.215,smoothstep(27,130,dCam))));
+    leafCoverage(m,select(isLeaf,ft.a,1),mix(.494,.215,smoothstep(27,130,dCam)));
 
     // Filter the fine leaf and the whole spray independently. A single
     // channel set then carries the slopes and value of leaf OR bark.

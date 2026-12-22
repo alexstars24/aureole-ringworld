@@ -1,4 +1,4 @@
-import { Fn, abs, max, dot, float, rtt, screenSize, screenUV, smoothstep, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, dot, float, rtt, screenSize, screenUV, smoothstep, vec2, vec3, vec4 } from 'three/tsl';
 import * as T from 'three/webgpu';
 
 // A bright core and a soft skirt. Extract before reducing the image:
@@ -40,13 +40,14 @@ export function resolveEdges(colour:any){
     const luma=vec3(.299,.587,.114);
     const dx=l.add(r).mul(.5).sub(c),dy=u.add(d).mul(.5).sub(c);
     const x=abs(dot(dx,luma)),y=abs(dot(dy,luma));
-    const edge=abs(dot(l.sub(r),luma)).add(abs(dot(u.sub(d),luma)));
-    const curvature=x.add(y);
-    // A smooth ramp already cancels in the Laplacian. Avoid gating
-    // the filter on small changes in local contrast as a line moves.
-    const amount=curvature.div(curvature.add(edge.mul(.72)).add(.016));
-    const corner=x.min(y).div(max(x,y).add(.01));
-    const filtered=c.add(dx.add(dy).mul(amount).mul(corner.mul(.045).add(.20)));
+    // Integrate the two axes independently. A thin line covering
+    // two pixels must not change weight abruptly as it moves onto
+    // one. Use the whole three-sample contrast, not a peak detector.
+    const weight=(bend:any,endpoints:any)=>{
+      const contrast=bend.add(abs(dot(endpoints,luma)).mul(.5));
+      return contrast.mul(.32).div(contrast.add(.059));
+    };
+    const filtered=c.add(dx.mul(weight(x,l.sub(r)))).add(dy.mul(weight(y,u.sub(d))));
     return vec4(filtered,1);
   })();
 }

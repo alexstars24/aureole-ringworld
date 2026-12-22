@@ -183,7 +183,7 @@ it('keeps a common depth endpoint through solar crossings and view turns',()=>{
   const eye=new T.Vector3(0,-R,0);
   function aim(t:number,yaw=0){
     near.s.needsUpdate=partner.s.needsUpdate=false;
-    const a=t*2*Math.PI/4096;
+    const a=t*2*Math.PI/2048;
     s.update(new T.Vector3(Math.cos(a),Math.sin(a),.7).normalize(),eye,new T.Vector3(Math.sin(yaw),0,Math.cos(yaw)),64);
     return [near.s.needsUpdate,partner.s.needsUpdate];
   }

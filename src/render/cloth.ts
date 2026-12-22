@@ -4,7 +4,7 @@ import * as T from 'three/webgpu';
 import {attribute,texture,positionGeometry,vec3,sin,cos,select,int,float,positionWorld,varying} from 'three/tsl';
 import {stripToWorld,R} from '../ring/const.ts';
 import {regionAt} from '../ring/regions.ts';
-import {WEAVE_LAYER} from './surfaces.ts';
+import {stripView, WEAVE_LAYER} from './surfaces.ts';
 import {blown,heading} from './wind.ts';
 import {weaveUV} from './weavings.ts';
 
@@ -15,6 +15,7 @@ export function hangCloth(scene:T.Scene,sheets:Sheet[],C:{stone:T.DataArrayTextu
   const pulse=sin(t.mul(2.14).add(pins.w)).mul(.21).add(sin(t.mul(3.42).add(pins.w.mul(1.62))).mul(.11));
   const bend=air.add(pulse).mul(pins.z),th=pins.x.div(R);
   const m=new T.MeshStandardNodeMaterial({side:T.DoubleSide,roughness:.95,flatShading:true});
+  m.setupPositionView=stripView;
   const lift=bend.mul(air).mul(.18);
   m.positionNode=positionGeometry.add(vec3(cos(th).mul(bend).sub(sin(th).mul(lift)),
     sin(th).mul(bend).add(cos(th).mul(lift)),bend.mul(heading(pins.x,pins.y,t).y).add(pins.z.mul(pulse))));
@@ -29,11 +30,16 @@ export function hangCloth(scene:T.Scene,sheets:Sheet[],C:{stone:T.DataArrayTextu
   // Use the same eight motifs on the public standard and the weaver's wall.
   for(let area=0;area<8;area++){
     const pos:number[]=[],dyes:number[]=[],pin:number[]=[],loom:number[]=[],idx:number[]=[];
+    let originS=0,originZ=0,originY=0;
     function point(s:number,z:number,y:number,free:number,phase:number,dye:number[],uv?:number[]){
       pos.push(...stripToWorld(s,y,z));dyes.push(...dye);
       pin.push(s,z,free,phase+s*.16+.07*z);
       if(uv)loom.push(uv[0],uv[1],1);
-      else loom.push(s*1.32+z*.13,y+z,0);
+      else {
+        // Use a shared local repeat for the whole sheet. Kilometre
+        // coordinates lost the width of a thread on close approaches.
+        loom.push((s-originS)*1.32+(z-originZ)*.13,y-originY+z-originZ,0);
+      }
     }
     function patch(u:number,v:number,make:(i:number,j:number)=>void){
       for(let j=0;j<=v;j++)for(let i=0;i<=u;i++){
@@ -43,6 +49,7 @@ export function hangCloth(scene:T.Scene,sheets:Sheet[],C:{stone:T.DataArrayTextu
     }
     for(const {s,z,y,w,h,dye,side} of sheets){
       if(regionAt(s).index!==area)continue;
+      originS=s;originZ=z;originY=y;
       if(side===undefined){
         patch(10,8,(u,v)=>{
           const d=w*(u-.5),fold=Math.sin(u*15+.78*v);

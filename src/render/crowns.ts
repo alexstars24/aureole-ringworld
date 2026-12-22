@@ -1,7 +1,7 @@
 // The last cut of a tree keeps its crown and trunk, on the actual root.
 // Project the upright profile into its plan view as the eye rises. The
 // opposite bank and the overhead forest both take two triangles a tree.
-import { stripView } from './surfaces.ts';
+import { leafCoverage, stripView } from './surfaces.ts';
 import * as T from 'three/webgpu';
 import {Fn,attribute,cameraPosition,cameraProjectionMatrix,select,cross,dot,float,mix,normalize,positionGeometry as p,
   smoothstep,texture,transformNormalToView,varying,vec2,vec3,vec4} from 'three/tsl';
@@ -89,7 +89,7 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   const plan=varying(vec2(dot(lateral,u),dot(lateral,v)).mul(.5).add(.5),'crownPlan');
   const topInk=texture(fol,plan).depth(id.add(foliageLayers+2*PLANTED).toInt());
   const ink=mix(sideInk,topInk,pitch);
-  (material as any).maskNode=ink.a.greaterThan(.322);
+  leafCoverage(material,ink.a,float(.322));
   // Both pigment and normals are premultiplied by coverage. A filtered
   // tip should not go black when half a pixel sees the sky.
   const mean=ink.rgb.div(ink.a.max(.31));

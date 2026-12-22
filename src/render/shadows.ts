@@ -107,11 +107,14 @@ class RingShadowNode extends THREE.ShadowBaseNode {
       this.setupShadowPosition(builder);
       // Blend about the continuous eye, never the quantised map centres.
       // Choose detail by receiver distance; retain the full caster column.
-      const radial=length((shadowPositionWorld as any).sub(cameraPosition));
+      const P:any=shadowPositionWorld,L=this.direction;
+      // A ray blocked by the cylinder cannot reach any shadow caster.
+      const disc=this.disc({P,L});
+      const radial=length(P.sub(cameraPosition));
       const near=smoothstep(51,38,radial),mid=smoothstep(678,505,radial);
       const light=float(0).toVar();
       const sample=(i:number,weight:any,t:any)=>{
-        If(weight.greaterThan(0),()=>{
+        If(weight.greaterThan(0).and(disc.greaterThan(0)),()=>{
           light.addAssign(weight.mul(mix(maps[i] as any,maps[i+1] as any,t)));
         });
       };
@@ -121,7 +124,6 @@ class RingShadowNode extends THREE.ShadowBaseNode {
       // Direct light must be local to the receiver, not tinted by the
       // eye's hour. A shallow ray crosses more of the damp valley layer.
       // At the high court the same ray has much less dust below the glass.
-      const P:any=shadowPositionWorld,L=this.direction;
       const elevation=dot(normalize(P.xy.negate()),L.xy);
       // Optical depth along the ray to the glass. Sample the moist
       // layer at the receiver and midway to the aperture; the high
@@ -134,7 +136,7 @@ class RingShadowNode extends THREE.ShadowBaseNode {
       const extinction=vec3(.000009,.000021,.000052).mul(path)
         .add(mix(vec3(.000061,.000064,.000068),vec3(.000092,.000296,.00058),slant).mul(air));
       const transmission=exp(extinction.negate());
-      return transmission.mul(this.disc({P,L})).mul(trussLight(L,P)).mul(light);
+      return transmission.mul(disc).mul(trussLight(L,P)).mul(light);
     })();
   }
 }
@@ -162,7 +164,9 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
     for(const m of maps)m.s.camera.layers.mask=mask;
     return {maps,phase:uniform(0),cells,offset,pivot:new THREE.Vector3()};
   }
-  const close=band(1536,56,-.000004,.11,1|(1<<MID_CASTER)|(1<<NEAR_CASTER)|(1<<SUN_NEAR),4096);
+  // Over a 24 m throw the endpoint moves about one 73 mm texel.
+  // Interpolate through it instead of resampling the same thin joint twice.
+  const close=band(1536,56,-.000004,.11,1|(1<<MID_CASTER)|(1<<NEAR_CASTER)|(1<<SUN_NEAR),2048);
   const local=band(2304,765,-.00003,.5,1|(1<<MID_CASTER)|(1<<SUN_MID),8192);
   const ring=band(2816,R+300,-.0002,2,1|(1<<SUN_LAND),8192,.5);
   const [near,partner]=close.maps,[mid,midPartner]=local.maps,[far,farPartner]=ring.maps;
@@ -201,8 +205,13 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
       for(let i=0;i<2;i++){
         const m=b.maps[i],key=(cell+((cell^i)&1))&(b.cells-1);
         const target=m.l.target.position;
-        if(key===m.key && (b===close?i!==turn:!cut&&!(b===local&&relocated)) &&
-           (b===ring||target.distanceToSquared(cam)<=margin**2))continue;
+        if(key===m.key && (b===close||!cut&&!(b===local&&relocated)) &&
+           (b===ring||target.distanceToSquared(cam)<=margin**2)){
+          // Redraw moving casters into the same texels. Re-aiming an
+          // unchanged endpoint introduced a new phase on a small turn.
+          if(b===close&&i===turn)m.s.needsUpdate=true;
+          continue;
+        }
         m.key=key;
         const a=(key-b.offset)*2*Math.PI/b.cells;
         basis.set(radius*Math.cos(a),radius*Math.sin(a),L.z);
@@ -234,7 +243,7 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
         planes[2*i+1].set(axis,-half-d).negate();
       }
     }
-    bound(column.planes,near.half+16);
+    bound(column.planes,near.half+4+Math.ceil(2*R*2*Math.PI/close.cells));
     bound(midColumn.planes,mid.half+80);
   }
   return {column,midColumn,update,layers,phase:close.phase,midPhase:local.phase,farPhase:ring.phase};

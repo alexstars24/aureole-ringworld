@@ -158,12 +158,12 @@ export function arcade(B:Builder,body:Masonry,q:House){
     solid(x,outer,.64,.64,foot,y+.413);
     solid(x,b+.08,.38,.16,y-.31,spring);
     solid(x,b+depth/2,.31,depth,spring-.095,cap);
-    for(const [lo,hi,size] of [[foot,y+.31,.32],[y+.31,y+.413,.29],[spring-.18,spring-.095,.267],[spring-.095,spring+.05,.34]]){
+    for(const [lo,hi,size] of [[foot,y+.31,.32],[y+.31,y+.413,.29],[spring-.18,spring-.095,.267],[spring-.095,spring+.061,.34]]){
       B.box(x-size,x+size,lo,hi,outer-size,outer+size,slate,stone,true);
     }
     // The vault lands on a transverse rib and a pilaster at the back.
     B.box(x-.154,x+.154,spring+.035,cap,b,outer,slate,stone,true);
-    B.box(x-.226,x+.226,spring-.095,spring+.07,b,outer,lime,STONE,true);
+    B.box(x-.226,x+.226,spring-.081,spring+.07,b,outer,lime,STONE,true);
     B.box(x-.19,x+.19,y-.31,spring,b,b+.16,lime,stone,true);
     B.box(x-.32,x+.32,spring-.204,spring+.02,b,b+.357,slate,stone,true);
     B.box(x-.247,x+.247,top,top+.28,outer-.22,outer+.24,lime,stone,true);

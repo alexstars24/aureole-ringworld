@@ -2,7 +2,7 @@ import * as T from 'three/webgpu';
 import {R,CIRC,HW} from '../ring/const.ts';
 import {blown} from './wind.ts';
 import {cameraProjectionMatrix,cameraProjectionMatrixInverse,positionView,transformNormalToView,frontFacing,
-  viewportTexture,viewportDepthTexture,getViewPosition,refract} from 'three/tsl';
+  viewportTexture,context,refract} from 'three/tsl';
 import {Break,Fn,If,Loop,rtt,mx_atan2,screenUV,min,abs,cos,dFdx,dFdy,dot,float,length,mix,normalize,output,positionWorld,pow,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl';
 import {swells,chop,catspaw} from '../ring/water.ts';
 
@@ -120,13 +120,24 @@ export function bedFocus(p:any,t:any,depth:any,sun:any,frame:any,range:any){
   })();
 }
 
+export const REFRACTION_RANGE=68;
 const bedColour=new T.FramebufferTexture(1,1);
 bedColour.magFilter=bedColour.minFilter=T.LinearFilter;
-const bedDepth=new T.DepthTexture(1,1,T.FloatType);
 const opaque:any=viewportTexture(screenUV,null,bedColour);
-// The runtime accepts an explicit depth texture; the declarations omit
-// that argument. Reversed depth requires float rather than default uint.
-const distanceBuffer:any=(viewportDepthTexture as any)(screenUV,null,bedDepth);
+
+// One resolved colour snapshot carries the depth of the very same surface.
+// A second viewport copy would interrupt the multisampled pass again and
+// copy four depth samples per pixel. Linear eye depth also interpolates
+// across the colour filter instead of choosing one side of a stair or reed.
+// Keep the extra depth in the low fraction of opaque alpha (a half
+// float step below 32 m is 31 mm). Water clears it to 0. Leave transparent
+// blending, coverage masks and shadow draws alone.
+export const refractionContext=context({
+  getOutput(colour:any,{material:m}:any){
+    if(m.transparent||m.alphaToCoverage||m.isShadowPassMaterial||!m.depthWrite)return colour;
+    return vec4(colour.rgb,positionView.z.negate().clamp(0,REFRACTION_RANGE+16).mul(1/32).add(1));
+  }
+});
 
 function reflectedLight(){
   // Compress the solar reflection before adding the transmitted light.
@@ -138,9 +149,8 @@ function reflectedLight(){
   return output.rgb.mul(mapped.div(y.max(.00001)));
 }
 
-// The viewport nodes copy full-size colour and depth even when their
-// shader branch never executes. Omit those bindings outside their reach.
-export const REFRACTION_RANGE=68;
+// A viewport binding copies the whole target even if a shader branch
+// never executes. Omit it entirely outside transmission range.
 export function farSurface(material:T.MeshPhysicalNodeMaterial){
   // Share only the actual water nodes. Cloning a generic physical
   // material reads obsolete iridescence fields and couples both passes
@@ -174,14 +184,16 @@ export function waterHighlights(n:any,up:any,depth:any){
         const clip=cameraProjectionMatrix.mul(vec4(positionView.add(ray.mul(d.div(down))),1));
         return clip.xy.mul(vec2(.5,-.5)).div(clip.w.max(.01)).add(.5);
       };
-      const probe=(uv:any)=>{
-        const z=distanceBuffer.sample(uv).level(0).r;
-        const point=getViewPosition(uv,z.max(.0000001),cameraProjectionMatrixInverse);
+      const probe=(uv:any,sample:any)=>{
+        const ndc=uv.mul(vec2(2,-2)).add(vec2(-1,1));
+        const axis=cameraProjectionMatrixInverse.mul(vec4(ndc,1,1)).xyz;
+        const point=axis.mul(sample.a.sub(1).mul(32).div(axis.z.negate()));
         return dot(positionView.sub(point),vertical);
       };
-      const step=probe(project(depth)).clamp(0,8);
-      const uv=project(mix(depth,step,.74));
-      const actual=probe(uv),border=min(uv,uv.oneMinus());
+      const first=project(depth);
+      const step=probe(first,opaque.sample(first).level(0)).clamp(0,8);
+      const uv=project(mix(depth,step,.74)),bed=opaque.sample(uv).level(0).toVar();
+      const actual=probe(uv,bed),border=min(uv,uv.oneMinus());
       const weight=smoothstep(0,.056,min(border.x,border.y)).mul(smoothstep(.015,.18,actual))
         .mul(smoothstep(.73,.12,abs(actual.sub(step)).div(depth.add(.38))))
         .mul(smoothstep(REFRACTION_RANGE,35,range)).mul(smoothstep(8,4,depth)).mul(smoothstep(.025,.1,depth));
@@ -189,7 +201,7 @@ export function waterHighlights(n:any,up:any,depth:any){
       // the transmitted fraction, without attenuating the reflection.
       const incoming=weight.mul(output.a.oneMinus());
       const alpha=output.a.add(incoming);
-      const colour=surface.mul(output.a).add(opaque.sample(uv).level(0).rgb.mul(incoming));
+      const colour=surface.mul(output.a).add(bed.rgb.mul(incoming));
       result.assign(vec4(colour.div(alpha.max(.00001)),alpha));
     });
     return result;
@@ -260,7 +272,7 @@ export function waterSurface(){
 // The reflected segment is straight in screen space, including reversed
 // depth. Refine the first crossing; reject silhouettes and other water.
 // A miss retains the light from the surveyed shore and open sky.
-export function reflectBanks(field:Spectrum,pixel:any,col:any,dep:any,project:any,eye:any,rd:any,distance:any,depth:any,time:any,under:any){
+export function reflectBanks(field:Spectrum,pixel:any,uv:any,col:any,dep:any,project:any,eye:any,rd:any,distance:any,depth:any,time:any,under:any){
   return Fn(()=>{
     const result=vec4(0).toVar();
     If(col.a.lessThan(.5).and(under.lessThan(.01)).and(distance.lessThan(660)).and(depth.greaterThan(0)),()=>{
@@ -282,12 +294,14 @@ export function reflectBanks(field:Spectrum,pixel:any,col:any,dep:any,project:an
       const {ray,fres}=waterView(normal,rd,scatter.mul(.074));
       const rise=dot(ray,up);
       If(fres.greaterThan(.024).and(rise.greaterThan(.001)),()=>{
-        const a=vec3(screenUV,depth);
+        const a=vec3(uv,depth);
         const start=project.mul(vec4(p,1)),dir=project.mul(vec4(ray,0));
         const clip=start.add(dir.mul(min(510,start.w.mul(.93).div(dir.w.negate().max(.001)))));
         const b=clip.xyz.div(clip.w).mul(vec3(.5,-.5,1)).add(vec3(.5,.5,0));
         const lo=float(0).toVar(),hi=float(2).toVar(),hit=vec4(0).toVar();
+        const span=length(b.xy.sub(a.xy));
         Loop(9,({i})=>{
+          If(hi.lessThanEqual(1).and(hi.sub(lo).mul(span).lessThan(.00043)),()=>{Break();});
           // Dense first steps catch the foot of the bank; uniform
           // strides can jump straight from water to sky over a low spit.
           const u=float(i).add(1).div(6).min(1).pow(2);

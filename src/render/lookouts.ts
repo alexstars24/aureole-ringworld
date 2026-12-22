@@ -27,7 +27,9 @@ export function lanternRoom(B:Builder,body:Masonry,s:number,z:number,r:number,y:
       const p=[ring(a,k,h),ring(b,k,h),[0,h,0]];if(n<0)p.reverse();
       B.tri(p,p.map(v=>[v[0],v[2]]),[0,n,0],stone,STONE);
     };
-    fan(y-.14,1,walk);fan(y-.63,-1,walk);fan(top+.18,1,r);
+    // The cistern already stands on a solid terrace at y-.14.
+    if(!court){fan(y-.14,1,walk);fan(y-.63,-1,walk);}
+    fan(top+.18,1,r);
     if(!court&&i%2===0){
       const [u,,v]=ring(a,r+.28,y);
       B.cyl(u,v,.36,y-1.33,y-.62,6,stone,STONE);

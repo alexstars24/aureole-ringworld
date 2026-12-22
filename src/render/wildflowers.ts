@@ -1,6 +1,6 @@
 // A single survey is shared by the closest stems and the lower-cost
 // flowers across a meadow. No camera-facing cross through the seed head.
-import { stripView } from './surfaces.ts';
+import { leafCoverage, stripView } from './surfaces.ts';
 import * as T from 'three/webgpu';
 import { Fn, If, attribute, cameraPosition, cos, cross, dot, float, instanceIndex, instancedArray, length, max, mix, normalize,
   positionGeometry as p, select, sin, smoothstep, texture, transformNormalToView, uint, varying, vec2, vec3, vec4 } from 'three/tsl';
@@ -145,7 +145,7 @@ export function wildflowers(site:Garden){
     const ink=texture(sheet,uv);
     const isBloom=varying(part.x).sub(1).abs().lessThan(.5);
     const threshold=varying(mix(.39,.115,smoothstep(1.4,13,d)));
-    m.maskNode=isBloom.not().or(ink.a.greaterThan(threshold));
+    leafCoverage(m,select(isBloom,ink.a,1),threshold);
     const sepal=select(seed,smoothstep(.76,1,p.y),0);
     const green=mix(vec3(.057,.104,.021),vec3(.121,.07,.059),sepal).mul(part.y).mul(p.y.mul(.65).add(.55));
     const colour=ink.rgb.mul(varying(r.x.mul(.27).add(.83))).mul(mix(1,.56,varying(bulge).mul(varying(cup))));

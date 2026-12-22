@@ -5,6 +5,7 @@ import {mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import sharp from 'sharp';
+import {captureFrame} from './capture-frame.mjs';
 import {pathToFileURL} from 'node:url';
 // HOLD=12 samples a longer interval (including shadow-map handoffs).
 // LIVE=1 additionally advances the people, water, cloth and vegetation;
@@ -39,15 +40,14 @@ try {
      await d.renderShot(3,10);
    },[s,z,h,yaw,pitch,angle]);
    for(let i=0;i<frames+2;i++){
-    await p.evaluate(async([s,z,h,yaw,pitch,angle,i,dt,live])=>{
+    const time=await p.evaluate(([s,z,h,yaw,pitch,angle,i,dt,live])=>{
       const d=window.__dbg;
       const elapsed=Math.max(i-1,0)*dt,phi=d.skyFor(s,angle+elapsed*2*Math.PI/1440);
       d.setView(s,z,2,yaw,pitch); d.setHeight(h); d.setSky(phi);
       if(live&&i!==1)d.RS.advance(i?dt:0,phi,10+elapsed,s,z);
-      await d.renderShot(i?1:5,10+(live?elapsed:0));
-      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+      return 10+(live?elapsed:0);
     },[s,z,h,yaw,pitch,angle,i,hold?hold/frames:1/30,live]);
-    const shot=await p.screenshot();
+    const shot=await captureFrame(p,i?1:5,time);
     if(!i)await sharp(shot).toFile(`${out}/${s}.png`);
     shots.push(await sharp(shot).greyscale().raw().toBuffer());
    }
@@ -75,10 +75,9 @@ try {
        await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
      }
    },[s,z,h,yaw,pitch,live?10+(hold||14/30):10]);
-   // Do not read back the preceding pose from the browser compositor.
-   await p.evaluate(end=>window.__dbg.renderShot(2,end),live?10+(hold||14/30):10);
-   await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
-   const back=await sharp(await p.screenshot({path:`${out}/${s}-return.png`})).greyscale().raw().toBuffer();
+   const image=await captureFrame(p,2,live?10+(hold||14/30):10);
+   await sharp(image).toFile(`${out}/${s}-return.png`);
+   const back=await sharp(image).greyscale().raw().toBuffer();
    let returned=0;
    for(let j=0;j<last.length;j++)if(Math.abs(last[j]-back[j])>=8)returned++;
    assert(returned<first.length*.01,'Did not return to the same projected view');

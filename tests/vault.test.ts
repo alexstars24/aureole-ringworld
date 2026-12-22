@@ -1,6 +1,7 @@
 import {expect,it} from 'vitest';
 import {Builder} from '../src/render/masonry-kit.ts';
 import {vault} from '../src/render/vault.ts';
+import {sweepWalls} from '../src/ring/rooms.ts';
 import {Masonry} from '../src/ring/masonry.ts';
 
 it('leaves the eye of a dome open to the same extent for the body, floor, ceiling and lens',()=>{
@@ -76,4 +77,32 @@ it('returns the projecting arch to both banks of the stone face without reversed
   expect(lip).toBeGreaterThan(0);
   expect(left).toBeGreaterThan(wall/2);
   expect(left).toBe(right);
+});
+
+it('sees the same wall, roof and floor from both sides of the ring seam',()=>{
+  const m=new Masonry();
+  m.add(0,0,.2,8,1,4);
+  const push=(x:number,z:number,r:number,h:number)=>m.push(x,z,h,r,1.8);
+  expect(sweepWalls(push,2,0,.35,1,23998,0)[0]).toBeCloseTo(23999.55);
+  expect(sweepWalls(push,23998,0,.35,1,2,0)[0]).toBeCloseTo(.45);
+  expect(sweepWalls(push,2,0,.35,5,23998,0)[0]).toBeCloseTo(2);
+  for(const x of [.05,23999.95]){
+    expect(m.support(x,0,5)).toBe(4);
+    expect(m.soffit(x,0,0)).toBe(1);
+    expect(m.eyeGap(x,0,2,.1)).toBeLessThan(0);
+  }
+});
+
+it('projects the lower edge of an inclined arch onto the shoulder, including its short reveal',()=>{
+  for(const across of [false,true])for(const side of [-1,1]){
+    const m=new Masonry();
+    m.arch(50,0,across,2,1,4,2*side,7,-side*.3);
+    const point=(t:number):[number,number]=>across?[50+side*t,0]:[50,side*t];
+    expect(m.soffit(...point(-.5),0)).toBeCloseTo(3);
+    expect(m.soffit(...point(.5),0)).toBeCloseTo(5);
+    expect(m.push(...point(-.5),1,.2,1.8)).not.toEqual(point(-.5));
+    expect(m.push(...point(.5),1,.2,1.8)).toEqual(point(.5));
+    expect(m.push(...point(-1.2),0,.3,1.8)).toEqual(point(-1.2));
+    expect(m.eyeGap(...point(-1.2),1.65,.3)).toBeGreaterThan(0);
+  }
 });
