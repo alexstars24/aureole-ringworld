@@ -41,8 +41,9 @@ export function bindings(c:Controls,pad:boolean,button:MenuButton,refresh:()=>vo
         c.capture===action?'Press a key…':shortKey(c.opts.bind[action]));
     }
   }
-  const jump=pad?padLabels[layout.jump.pad]:shortKey(c.opts.bind.jump);
+  const binding=(a:keyof typeof layout)=>pad?padLabels[layout[a].pad]:shortKey(c.opts.bind[a]);
   const key=(a:keyof typeof mapPad)=>pad?padLabels[mapPad[a]]:shortKey(c.opts.bind[a]);
-  return `<div class="bindings">${rows}</div><aside>Double-tap ${jump} to glide from a height.<br>`+
+  return `<div class="bindings">${rows}</div><aside>Press ${binding('jump')} in the air to glide or fold.<br>`+
+    `${binding('grab')} hooks straight ahead. Walk away to feed rope on foot.<br>`+
     `Map: ${key('out')} / ${key('in')} zoom · ${key('mark')} pin · ${key('survey')} fly here</aside>`;
 }

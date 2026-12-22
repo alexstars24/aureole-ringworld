@@ -88,7 +88,7 @@ try{
     const start=await p.evaluate(()=>{const {h,vs,vz}=__dbg.player().st;return {h,speed:Math.hypot(vs,vz)};});
     assert(start.h>513&&start.speed>1.8,JSON.stringify(start));
     if(wing){
-      await key.press('Space');await key.press('Space');
+      await key.press('Space');
       await wait(()=>__dbg.player().st.mode==='glide');
     }else{
       await wait(()=>__dbg.player().st.mode==='swim',18000);

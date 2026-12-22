@@ -10,14 +10,11 @@ const flatWorld: World = {
 };
 
 describe('grapple hook and pendulum swing', () => {
-  it('captures Q+R chord as grapple launch while preserving standalone R grab and X slack', () => {
-    const ctl = new Controls(defaults());
-    ctl.keyboard('KeyQ', true);
-    ctl.keyboard('KeyR', true);
-    expect(ctl.take('grapple')).toBe(true);
-    expect(ctl.down('grab')).toBe(true);
-    ctl.keyboard('KeyX', true);
-    expect(ctl.down('slack')).toBe(true);
+  it('toggles once per standalone R press, never on hold',()=>{
+    const c=new Controls(defaults());
+    c.keyboard('KeyR',true);expect(c.take('grab')).toBe(true);
+    c.keyboard('KeyR',true);expect(c.take('grab')).toBe(false);
+    c.keyboard('KeyR',false);c.keyboard('KeyR',true);expect(c.take('grab')).toBe(true);
   });
 
   it('launches fast, latches within max length, and retracts cleanly on a miss', () => {
@@ -39,7 +36,7 @@ describe('grapple hook and pendulum swing', () => {
     expect(p.st.grapple).toBeNull();
   });
 
-  it('swings like a pendulum without pulling immediately, and reels/pays out with R and X', () => {
+  it('swings like a pendulum without pulling immediately, and reels/pays out with X and C', () => {
     const p = createPlayer(flatWorld, 1000, 0);
     p.st.h = 80;
     p.st.mode = 'air';
@@ -62,7 +59,7 @@ describe('grapple hook and pendulum swing', () => {
 
     // Holding R reels in and shortens the rope
     const beforeReel = p.st.grapple!.length;
-    for (let i = 0; i < 30; i++) p.update(1 / 60, { ...idleInput, grab: true });
+    for (let i = 0; i < 30; i++) p.update(1 / 60, { ...idleInput, reel: true });
     expect(p.st.grapple!.length).toBeLessThan(beforeReel - 5);
 
     // Holding X pays out and lengthens the rope
@@ -71,7 +68,7 @@ describe('grapple hook and pendulum swing', () => {
     expect(p.st.grapple!.length).toBeGreaterThan(beforeSlack + 4);
   });
 
-  it('keeps grapple attached on Space while cancelling cleanly on V (open wing) and C (release)', () => {
+  it('pays out on C while suspended, releases only on opening the wing or dropping the rope', () => {
     expect(GRAPPLE.maxLength).toBe(150);
     const setupSwinger = () => {
       const p = createPlayer(flatWorld, 1000, 0);
@@ -84,24 +81,61 @@ describe('grapple hook and pendulum swing', () => {
       return p;
     };
 
-    // Space does NOT detach the grapple
-    const pJump = setupSwinger();
-    pJump.update(1 / 60, { ...idleInput, jumpPressed: true, jump: true });
-    expect(pJump.st.grapple?.phase).toBe('attached');
+    const p=setupSwinger(),len=p.st.grapple!.length;
+    p.update(1/60,{...idleInput,downPressed:true,down:true,slack:true});
+    expect(p.st.grapple!.length).toBeGreaterThan(len);
+    p.update(1/60,{...idleInput,jumpPressed:true});
+    expect(p.st.grapple).toBeNull();expect(p.st.mode).toBe('glide');
+    const drop=setupSwinger(),vh=drop.st.vh;
+    drop.releaseGrapple();
+    expect(drop.st.grapple).toBeNull();expect(drop.st.vh).toBe(vh);
+  });
 
-    // V detaches and opens the wing into glide
-    const pWing = setupSwinger();
-    pWing.update(1 / 60, { ...idleInput, wing: true });
-    expect(pWing.st.grapple).toBeNull();
-    expect(pWing.st.mode).toBe('glide');
-
-    // C detaches cleanly without jump impulse
-    const pDrop = setupSwinger();
-    const vhBefore = pDrop.st.vh;
-    pDrop.update(1 / 60, { ...idleInput, downPressed: true, down: true });
-    expect(pDrop.st.grapple).toBeNull();
-    expect(pDrop.st.mode).toBe('air');
-    expect(pDrop.st.vh).toBeLessThanOrEqual(vhBefore);
+  function tether(world=flatWorld,s=1000){
+    const p=createPlayer(world,s,0);
+    p.launchGrapple({s:s-10,z:0,h:p.st.h+GRAPPLE.handHeight},true);
+    for(let i=0;i<8;i++)p.update(1/60,idleInput);
+    expect(p.st.grapple?.phase).toBe('attached');
+    return p;
+  }
+  it('feeds the actual ground stride, respects obstacles, max line and manual reel',()=>{
+    const p=tether({...flatWorld,collide:(s,z)=>[Math.min(s,1002),z]});
+    const step=(moveY:number,reel=false)=>p.update(1/60,{...idleInput,moveY,reel});
+    for(let i=0;i<90;i++)step(1);
+    expect(p.st.grapple!.length).toBeCloseTo(12,5);
+    for(let i=0;i<20;i++)step(-1);
+    expect(p.st.grapple!.length).toBeCloseTo(12,5);
+    for(let i=0;i<25;i++)step(1,true);
+    expect(p.st.grapple!.length).toBeLessThan(10);
+    const q=tether();
+    q.st.grapple!.maxLength=13;
+    for(let i=0;i<90;i++)q.update(1/60,{...idleInput,moveY:1});
+    expect(q.st.grapple!.length).toBe(13);expect(q.st.s).toBeCloseTo(1003,5);
+  });
+  it('does not feed while idle or approaching, including across the ring seam',()=>{
+    const p=tether(flatWorld,3);
+    for(let i=0;i<30;i++)p.update(1/60,{...idleInput,moveY:1});
+    const len=p.st.grapple!.length;
+    expect(len).toBeGreaterThan(11);
+    for(let i=0;i<30;i++)p.update(1/60,idleInput);
+    expect(p.st.grapple!.length).toBe(len);
+    for(let i=0;i<30;i++)p.update(1/60,{...idleInput,moveY:-1});
+    expect(p.st.grapple!.length).toBe(len);
+  });
+  it('stops automatic feed on leaving a cliff and holds until an explicit glide',()=>{
+    const p=tether({...flatWorld,ground:s=>s<1002?20:0});
+    for(let i=0;i<60&&p.st.mode==='ground';i++)p.update(1/60,{...idleInput,moveY:1});
+    const len=p.st.grapple!.length;
+    expect(len).toBeGreaterThan(11);expect(p.st.mode).toBe('air');
+    for(let i=0;i<30;i++)p.update(1/60,{...idleInput,moveY:1});
+    expect(p.st.grapple!.length).toBe(len);
+    p.update(1/60,{...idleInput,jumpPressed:true});
+    expect(p.st.mode).toBe('glide');expect(p.st.grapple).toBeNull();
+  });
+  it('keeps the rope on a grounded jump and an opening too low to glide',()=>{
+    const p=tether();
+    for(let i=0;i<28;i++)p.update(1/60,{...idleInput,jumpPressed:i===0||i===6});
+    expect(p.st.mode).toBe('air');expect(p.st.grapple?.phase).toBe('attached');
   });
 
   it('drapes the PBD rope chain cleanly outside solid walls and cliff edges without clipping', () => {
@@ -184,7 +218,7 @@ describe('grapple hook and pendulum swing', () => {
     expect(p.st.grapple?.phase).toBe('attached');
 
     // Hold R aggressively while directly under the solid ceiling at h = 12
-    for (let i = 0; i < 90; i++) p.update(1 / 60, { ...idleInput, grab: true });
+    for (let i = 0; i < 90; i++) p.update(1 / 60, { ...idleInput, reel: true });
     expect(p.st.h).toBeLessThanOrEqual(roofH - 1.8);
   });
 
@@ -201,7 +235,7 @@ describe('grapple hook and pendulum swing', () => {
     expect(p.st.grapple?.phase).toBe('attached');
 
     // Reel in slightly so tether pulls player past s = 1010 cliff edge -> must enter 'air' at ~560 m, NEVER snap to 155 m!
-    for (let i = 0; i < 10; i++) p.update(1 / 60, { ...idleInput, grab: true });
+    for (let i = 0; i < 10; i++) p.update(1 / 60, { ...idleInput, reel: true });
     expect(p.st.h).toBeGreaterThan(555);
     expect(p.st.mode).toBe('air');
   });

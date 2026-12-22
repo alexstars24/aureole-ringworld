@@ -7,11 +7,10 @@ export const layout = {
   south: { key:'KeyS', pad:-1, label:'Back' },
   left: { key:'KeyA', pad:-1, label:'Left' },
   right: { key:'KeyD', pad:-1, label:'Right' },
-  jump: { key:'Space', pad:0, label:'Jump / vault / rise' },
-  wing: { key:'KeyV', pad:3, label:'Glide / fold in air' },
-  grab: { key:'KeyR', pad:4, label:'Grip slope / grapple & reel' },
-  slack: { key:'KeyX', pad:-1, label:'Pay out grapple rope' },
-  down: { key:'KeyC', pad:1, label:'Dive / descend / release' },
+  jump: { key:'Space', pad:0, label:'Jump / climb / glide / rise' },
+  grab: { key:'KeyR', pad:4, label:'Grapple / release' },
+  reel: { key:'KeyX', pad:3, label:'Reel in' },
+  down: { key:'KeyC', pad:1, label:'Pay out / descend / dive' },
   sprint: { key:'ShiftLeft', pad:7, label:'Sprint / fast stroke' },
   walk: { key:'AltLeft', pad:6, label:'Walk / slow' },
   use: { key:'KeyE', pad:2, label:'Interact / speak' },
@@ -50,28 +49,20 @@ type Pad={buttons:readonly Pick<GamepadButton,'pressed'|'value'>[];axes:readonly
 const pressed=(b:Pad['buttons'][number])=>b.pressed||b.value>.4;
 
 export class Controls {
-  held=new Set<string>();tap=new Set<Action|'sight'|'grapple'>();pad=false;buttons:boolean[]=[];axes=[0,0,0,0];
+  held=new Set<string>();tap=new Set<Action>();pad=false;buttons:boolean[]=[];axes=[0,0,0,0];
   private activePad=-1;
   private blocked=new Set<number>();
   private parked:number[]=[];
 
-  private jumpAt=-Infinity;
   private press(a:Action){
-    // Time physical edges, not rendered frames: two quick taps can land in one frame.
-    if(a==='jump'){
-      const now=performance.now();
-      if(now-this.jumpAt<=360){this.tap.add('wing');this.jumpAt=-Infinity;}
-      else this.jumpAt=now;
-    }
-    // Capture the chord at the edge, even if the glass is lowered before the frame.
-    if(a==='use'&&this.down('mark'))this.tap.add('sight');
-    else if(a==='grab'&&this.down('mark'))this.tap.add('grapple');
-    else this.tap.add(a);
+    // The glass is observation only, even if lowered before the next frame.
+    if((a==='grab'||a==='use')&&this.down('mark'))return;
+    this.tap.add(a);
   }
   capture:Action|null=null;
   opts:Options;
   constructor(o:Options){this.opts=o;}
-  clear(){this.jumpAt=-Infinity;this.held.clear();this.tap.clear();this.axes.fill(0);}
+  clear(){this.held.clear();this.tap.clear();this.axes.fill(0);}
   releaseHeld(){
     // Only quarantine the inputs crossing the mode boundary. A resting thumb
     // on RT must never lock out looking around, the menu, or another action.
@@ -86,7 +77,6 @@ export class Controls {
       const i=layout[action].pad;
       if(this.buttons[i]){this.blocked.add(i);this.buttons[i]=false;this.tap.delete(action);}
     }
-    this.jumpAt=-Infinity;
   }
   keyboard(code:string,pressed:boolean,surveying=false){
     if(!pressed){this.held.delete(code);return;}
@@ -102,8 +92,7 @@ export class Controls {
     // Filter before the exit edge, not at frame end: a new jump or wing
     // press may already have followed the toggle by the time we step.
     if(surveying&&code===this.opts.bind.survey){
-      this.jumpAt=-Infinity;
-      for(const a of ['jump','down','wing'] as const){
+      for(const a of ['jump','down'] as const){
         this.held.delete(this.opts.bind[a]);this.tap.delete(a);
       }
     }
@@ -119,7 +108,6 @@ export class Controls {
     if(next>=0||!previous?.connected){
       if(this.activePad!==next){
         this.buttons=[];this.blocked.clear();this.parked=[];
-        if(this.pad)this.jumpAt=-Infinity;
       }
       this.activePad=next;
     }
@@ -145,13 +133,16 @@ export class Controls {
   }
   down(a:Action){return this.held.has(this.opts.bind[a])||!!this.buttons[layout[a].pad];}
   name(a:Action){return this.pad?padLabels[layout[a].pad]??'Left stick':shortKey(this.opts.bind[a]);}
-  take(a:Action|'sight'|'grapple'){return this.tap.delete(a);}
+  take(a:Action){return this.tap.delete(a);}
   active(a:Action){return this.take(a)||this.down(a);}
-  travel(look:{yaw:number;pitch:number}):Input{
+  travel(look:{yaw:number;pitch:number},attached=false):Input{
+    const reel=attached&&this.active('reel');
+    const downPressed=this.take('down'),down=this.down('down');
+    const slack=attached&&(down||downPressed);
     return {...this.movement(),camYaw:look.yaw,pitch:look.pitch,
-      sprint:this.down('sprint'),walk:this.down('walk'),grab:this.down('grab'),slack:this.down('slack'),
+      sprint:this.down('sprint'),walk:this.down('walk'),reel:reel&&!slack,slack:slack&&!reel,
       jump:this.down('jump'),jumpPressed:this.take('jump'),
-      down:this.down('down'),downPressed:this.take('down'),wing:this.take('wing')};
+      down,downPressed};
   }
   movement(){
     // A deliberate nudge can begin and end between two display frames.

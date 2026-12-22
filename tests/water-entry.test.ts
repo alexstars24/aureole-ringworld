@@ -31,7 +31,7 @@ it('dives on a fresh descent, holds depth, respects the bed and resurfaces witho
   Object.assign(p.st,{h:1,mode:'air'}); tick(150,{down:true}); expect(p.st.submerged).toBe(0);
   tick(1); tick(100,{down:true}); tick(90); const hold=p.st.h; tick(30);
   expect(p.st.h).toBeCloseTo(hold,3); expect(hold).toBeLessThan(-3);
-  tick(1,{wing:true}); tick(2,{jumpPressed:true}); expect(p.st.mode).toBe('swim');
+  tick(2,{jumpPressed:true}); expect(p.st.mode).toBe('swim');
   tick(500,{down:true}); expect(p.st.h).toBeCloseTo(-8+P.bedClearance);
   tick(500,{jump:true}); expect(p.st.submerged).toBe(0); expect(p.st.mode).toBe('swim');
   tick(1,{jumpPressed:true}); expect(p.st.mode).toBe('air');

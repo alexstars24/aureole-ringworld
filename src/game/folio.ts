@@ -118,7 +118,11 @@ export function folio(book:RecordBook,controls:Controls,game:{
      const pad=page==='pad';
      html+=`<h2>Controls</h2><nav>${button('Keyboard',()=>open('keys'),'',pad?'':'active')}${button('Xbox',()=>open('pad'),'',pad?'active':'')}</nav>`;
      html+=bindings(controls,pad,button,()=>open('keys',selection));
-     html+=`<footer>${button('Back',close)}</footer>`;
+     const back=button('Back',close);
+     const reset=pad?'':button('Reset keys',()=>{
+       controls.capture=null;o.bind=defaults().bind;savePreferences();open('keys',2);
+     });
+     html+=`<footer>${back}${reset}</footer>`;
      if(first)which=pad?1:2;
    }else if(page==='map'){
      const eye=game.pose();

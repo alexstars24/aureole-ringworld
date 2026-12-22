@@ -233,7 +233,7 @@ describe('pilot sky islands', () => {
       const [x,y]=point(f.run);
       expect(Math.hypot(x-st.s,y-st.z)).toBeLessThan(.32);
       if(rate===30){
-        player.update(1/rate,{...idleInput,wing:true,jumpPressed:true});
+        player.update(1/rate,{...idleInput,jumpPressed:true});
         expect(st.mode).toBe('glide');
       }else{
         for(let i=0;i<12*rate&&st.mode==='air';i++)player.update(1/rate,idleInput);
@@ -278,7 +278,7 @@ describe('pilot sky islands', () => {
     };
 
     const dive = wing(), fold = wing();
-    fold.update(1 / 60, { ...idleInput, wing: true });
+    fold.update(1 / 60, { ...idleInput, jumpPressed: true });
     for (let i = 0; i < 60; i++) {
       dive.update(1 / 60, { ...idleInput, moveY: 1, pitch: -1.36 });
       fold.update(1 / 60, idleInput);
@@ -286,7 +286,7 @@ describe('pilot sky islands', () => {
     expect(dive.st.h).toBeLessThan(h - 4);
     expect(fold.st.mode).toBe('air');
     expect(fold.st.vh).toBeLessThan(0);
-    fold.update(1 / 60, { ...idleInput, wing: true });
+    fold.update(1 / 60, { ...idleInput, jumpPressed: true });
     expect(fold.st.mode).toBe('glide');
 
     // A hands-off glide over the oculus shaft spends altitude naturally rather than rising

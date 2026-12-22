@@ -24,17 +24,23 @@ Open the game above and select **Explore**. On return, **Continue** resumes your
 | Move / look | WASD / mouse | Left / right stick |
 | Sprint / walk | Shift / Alt | RT / LT |
 | Jump / vault / rise | Space | A |
-| Open or fold the wing above a drop | Double-tap Space or press V | Double-tap A or press Y |
-| Dive underwater / release grip | C | B |
-| Grip steep terrain | R | LB |
+| Open or fold the wing over a drop | Press Space in the air | Press A in the air |
+| Climb a steep slope | Move uphill and press Space | Push uphill and press A |
+| Dive / descend / let go of a slope | C | B |
 | Look closer | Hold Q | Hold RB |
+| Fire grapple / cancel / release | R | LB |
+| On rope: reel in / pay out | Hold X / C | Hold Y / B |
 | Interact / board or leave a boat | E | X |
 | Map / pause | M / Tab | View / Menu |
 | Bearings and hints / hide display in flight | G | Left stick click |
 | Switch view / third-person zoom | P / wheel or + and − | D-pad left / up and down |
 | Enter or leave free flight here | F | D-pad right |
 
-**Settings.** Select **Controls** to see the live keyboard bindings or Xbox layout. Select a keyboard action, then press a key to reassign it. Conflicting keys swap. Use the left and right arrows or D-pad to adjust values. **Bearings & hints** hides place names, the pin indicator and brief swimming and climbing reminders without turning off sound captions or the mill control.
+**Grapple.** Look at a solid surface and press **R / LB**. Walk away and the line feeds automatically up to its limit. Walk back and the slack stays until you reel it in. At a drop the line holds; pay out to descend. Jumping from the ground keeps the rope. Opening the wing when clear of the ground releases it.
+
+**Mouse or trackpad.** Click to capture the pointer and look around. Every action has a keyboard control; no secondary click is needed.
+
+**Settings.** Select **Controls** to see the live keyboard bindings or Xbox layout. Select a keyboard action, then press a key to reassign it. Conflicting keys swap. **Reset keys** restores just the keyboard layout; your camera and audio preferences stay intact. Use the left and right arrows or D-pad to adjust values. **Bearings & hints** hides place names, the pin indicator and brief swimming and climbing reminders without turning off sound captions or the mill control.
 
 **On foot.** Head towards a low wall or rail and jump to climb onto or vault it if there is a clear landing. At the waterline, face a low jetty and press forward and jump to pull up. Underwater, release the rise and dive controls to hold depth. Inside the settlements, walk straight through the open doorways. Through 480 doorways you can enter cottages, raised homes, shops, stores, watch rooms, a mill, galleries and a council chamber. At Crownbridge, climb from the water landing to the west galleries or take the south return off the bridge street to the council chamber. In 153 street buildings the timber stairs lead to working lofts and sleeping places. Face an upstairs window to work its shutters. Your choice survives a reload until the household changes them at dusk or dawn. The 15 watch chambers and two cistern rooms still require flight to their balconies. Not every shaft, tower or ruin has an interior.
 
@@ -46,7 +52,7 @@ Open the game above and select **Explore**. On return, **Continue** resumes your
 
 **On the water.** In Bellhaven face the water and follow the left wooden jetty to the four low boarding steps. Look towards the empty green boat and press E / X to **Take oars**. Use W / S to row or back water, A / D to steer, or use the left stick. Look around independently. Rest the oars to drift. The channel runs faster than the sheltered water by the bank. The close map shows the five rowing boats where they are, including the ones on Thread Lake, Cinder Sound, Sawwater and the Reed Shares. Swim to a passing rower at the surface and face the hull to **Board skiff** as a passenger. E / X steps off towards a nearby landing if possible. Jump to go over the side you're looking towards. A saved passage resumes on board. The large moored sailboats and freight barges are not steerable.
 
-**At Needlewater Cascade.** Use **Fly here** on the map. Find the cleft in the high bank opposite the waterfall. You can wade down four short runs into the lake. The pale gravel bar shelves into a deep channel. Stop swimming there and the current will carry you over the edge. Double-tap jump once airborne to glide or let yourself fall into the reservoir.
+**At Needlewater Cascade.** Use **Fly here** on the map. Find the cleft in the high bank opposite the waterfall. You can wade down four short runs into the lake. The pale gravel bar shelves into a deep channel. Stop swimming there and the current will carry you over the edge. Press jump once airborne to glide or let yourself fall into the reservoir.
 
 **At the mill.** At Barleyford, use **E / X** by a brass wheel on either approach to lower or raise the two leaves together. Wait on the fixed landing. If the crossing is occupied, use the wheel again to **Cancel lift**. Small skiffs pass underneath even with the bridge down.
 
@@ -54,11 +60,11 @@ Open the game above and select **Explore**. On return, **Continue** resumes your
 
 **Above and below.** Look for the three holes in the limestone at **The Sounding Vaults**. From the dry entrance follow the high fork over the lower walk, tap a blue-green crystal with E / X, or take one of three crosscuts down to the stream. Both levels have a way back. On the far bank take the long timber way up to **The Hanging Nursery**. Walk rather than sprint across **The Blue Stair**. Below the high country, follow the break in **The Keels**, wait for the three spouts at **The Breathers** and look for the dry crossing through **The White Orchard**.
 
-**From a height.** Step out and double-tap jump. Hold W for distance, S to slow down and descend, A or D to turn. On a controller use the left stick. Let go to coast. Looking steeply down while moving forward trades height for speed. Folding keeps your momentum.
+**From a height.** Step off and press jump once. Press again to fold. Hold W for distance, S to slow down and descend, A or D to turn. On a controller use the left stick. Let go to coast. Looking steeply down while moving forward trades height for speed. Folding keeps your momentum.
 
-**Field glass.** Hold **Q / RB** to look. Lower it to continue. To keep a place on the map, press **E / X** while looking. The glass gives no distance or landing estimate. It does not steer the wing.
+**Field glass.** Hold **Q / RB** to observe. Release to return to normal view. Looking never fires the hook, uses an object, sets a pin or steers the wing.
 
-**Reading the map.** Drag or use WASD / the left stick. Zoom with the wheel, + and − or RB and LB. At street scale a pale notch shows the entrance. The lines on the hills are 12 metres apart in elevation. The map is a plan view: where streets overlap it does not separate levels. Press Q / X to pin the cursor or F / Y to fly there. **Show pin** brings a distant mark back into view. The bearing follows the camera during flight; passing overhead does not clear the mark. Land, climb or swim within five metres to reach it. For glass sightings, match the height too.
+**Reading the map.** Drag or use WASD / the left stick. Zoom with the wheel, + and − or RB and LB. At street scale a pale notch shows the entrance. The lines on the hills are 12 metres apart in elevation. The map is a plan view: where streets overlap it does not separate levels. Press Q / X to pin the cursor or F / Y to fly there. **Show pin** brings a distant mark back into view. The bearing follows the camera during flight; passing overhead does not clear the mark. Land, climb or swim within five metres to reach it.
 
 **In town.** Face a passer-by to greet them. Approach the open side of a bench, look down and press E / X to sit. You can use the field glass while seated. Start walking or interact again to stand. At the well, draw water and watch the crank and bucket. Inside, the little caged oil lamp stands on the back shelf or writing desk. Its light can be snuffed and relit; the house remembers even after a reload. Use E / X for all of these while standing on the ground. Turning off hints hides the local prompts.
 

@@ -174,11 +174,11 @@ it('gives every village lot fittings and a continuous clear threshold in the loc
     }
   }
 });
-it('catches an early double tap just before clearing a ledge, but never adds altitude',()=>{
+it('catches an early airborne press just before clearing a ledge, but never adds altitude',()=>{
   const p=createPlayer({ground:s=>s<1?20:0,water:()=>-4,circ:24000,halfWidth:1200},0,0);
   for(let j=0;j<80;j++){
     const y=p.st.h;
-    p.update(1/60,{...idleInput,moveY:1,jumpPressed:j===0||j===8,wing:j===8});
+    p.update(1/60,{...idleInput,moveY:1,jumpPressed:j===0||j===8});
     if(p.st.mode==='glide')expect(p.st.h).toBeLessThan(y);
   }
   expect(p.st.mode).toBe('glide');

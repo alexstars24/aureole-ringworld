@@ -163,9 +163,10 @@ export function settings():Options {
     for(const k of ['motion','guided','captions','firstPerson'] as const)if(typeof data[k]==='boolean')fallback[k]=data[k];
     const bind={...fallback.bind};
     for(const k of actions)if(data.bind?.[k]!==undefined)bind[k]=data.bind[k];
-    // A legacy binding can already own F or P. Only move a new action,
+    // A legacy binding can already own F, P or X. Only move a new action,
     // never the user's existing key. Reserve the other new default as well.
-    for(const addition of ['perspective','survey'] as const){
+    if(data.bind?.reel===undefined&&data.bind?.slack!==undefined)bind.reel=data.bind.slack;
+    for(const addition of ['perspective','survey','reel'] as const){
       if(data.bind?.[addition]!==undefined)continue;
       if(actions.some(k=>k!==addition&&bind[k]===bind[addition])){
         bind[addition]=Object.values(fallback.bind).find(code=>!actions.some(k=>bind[k]===code))!;

@@ -7,7 +7,7 @@ import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
 import { CEILING, blocksSight, insideRoom, roomAt, nearRoom, roomLocal, roomFloor, roomSoffit, roomRoof, roomIndex, pushRoom, sweepWalls } from './ring/rooms.ts';
 import { localToStrip, villageMaskAt } from './ring/villages.ts';
 import { Neighbours } from './game/neighbours.ts';
-import { gap,wrap,offset,type Point } from './ring/country.ts';
+import { wrap,offset,type Point } from './ring/country.ts';
 import { channelAt } from './ring/spillway.ts';
 import { dispatchAt } from './ring/dispatch.ts';
 import { islandView, poolCurrent, skyPoolAt } from './ring/sky-islands.ts';
@@ -318,7 +318,7 @@ function stepPlayer(dt:number){
  steer(dt);
  if(resting&&!options.firstPerson)orbit.pitch=Math.min(-.24,orbit.pitch);
  const oldH=st.h,oldMode=st.mode;
- const input=ctl.travel(orbit);
+ const input=ctl.travel(orbit,st.grapple?.phase==='attached');
  // Keep flying straight while looking through the glass. The pilot can
  // still bank with the stick.
  if(st.mode==='glide'&&ctl.down('mark')){
@@ -514,43 +514,6 @@ function fly(dt:number){
  advanceFlight(st,dt,controls.travel(orbit),tracking.drySurface,physics,rooms,RS.masonry);
  followBody(dt,oldH,'flight');
 }
-// Trace against the actual curved land. A far shore remains a ground coordinate
-// as the player travels; it is not a direction attached to the camera.
-function traceSight(){
- const origin=RS.camera.position,dir=RS.camera.getWorldDirection(new THREE.Vector3());
- let near=0;
- function at(t:number){
-   const x=origin.x+t*dir.x,y=origin.y+t*dir.y,z=origin.z+t*dir.z,s=wrap(Math.atan2(x,-y)*R),h=R-Math.hypot(x,y);
-   let height=h-Math.max(RS.groundAt(s,z),water(s,z,h));
-   if(height>0&&h<800){
-     // Stop at the actual roof or pier being viewed, not the slope behind it.
-     height=Math.min(height,RS.masonry.eyeGap(s,z,h,0));
-     for(const q of rooms(s,z))if(nearRoom(q,s,z)&&h>=q.floor){
-       const [u,v]=roomLocal(q,s,z);
-       const roof=roomRoof(q,u,v,Infinity);
-       if(!q.room!.stairs&&h<=roof&&h>=q.floor+CEILING-.12)height=0;
-       if(h<q.floor+CEILING&&blocksSight(q,u,v,h-q.floor))height=0;
-     }
-   }
-   return {s,z,h,height};
- }
- for(let t=.25;t<R*2+900;t+=Math.min(5,.12+t*.012)){
-   const v=at(t);if(Math.abs(v.z)>HW)break;
-   if(v.height>0){near=t;continue;}
-   let far=t;for(let i=0;i<13;i++){const m=(far+near)/2;if(at(m).height>0)near=m;else far=m;}
-   const q=at(far);
-   return {s:q.s,z:q.z,h:q.h,name:locality(q).name};
- }
- return null;
-}
-function sight(){
- const pin=traceSight();
- if(pin){
-   book.pin=pin;book.sightings=[pin,...book.sightings.filter(p=>gap(p,pin)>20||p.h!==undefined&&Math.abs(p.h-pin.h)>20)].slice(0,20);
-   toast('Sighted  ·  '+pin.name);soundtrack?.cue('mark');save();return;
- }
- toast('Aim at the land to mark a place');
-}
 // Trace a solid anchor point within grapple range (excludes open water).
 function traceGrapple(){
  const origin=RS.camera.position,dir=RS.camera.getWorldDirection(new THREE.Vector3());
@@ -577,12 +540,12 @@ function traceGrapple(){
    const q=at(far);
    // Reject submerged beds under deep water
    if(water(q.s,q.z,q.h)>q.h+.35)return null;
-   return {s:q.s,z:q.z,h:q.h,dist:far};
+   return {s:q.s,z:q.z,h:q.h};
  }
  return null;
 }
 function fireGrapple(){
- if(surveying()||aboard||mounted||resting)return;
+ if(surveying()||aboard||mounted||resting||player.st.grapple)return;
  if(footing)stand();
  const hit=traceGrapple();
  if(hit){
@@ -596,7 +559,7 @@ function fireGrapple(){
  const x=origin.x+t*dir.x,y=origin.y+t*dir.y,z=Math.max(-HW+2,Math.min(HW-2,origin.z+t*dir.z));
  player.launchGrapple({s:wrap(Math.atan2(x,-y)*R),z,h:R-Math.hypot(x,y)},false);
  soundtrack?.cue('draw');
- toast(`Out of grapple range (${GRAPPLE.maxLength} m max)`);
+ toast('No anchor in reach');
 }
 function crossingOccupied(){
  const onDeck=(q:Point)=>Math.abs(q.s-crossing.s)<crossing.width/2+.45&&Math.abs(q.z)<crossing.leaf+1.35;
@@ -803,12 +766,10 @@ function interact(){
 function updateLocation(dt:number){
  const st=player.st,aim=controls.down('mark');
  const travelling=cameraMode==='body';
- const canGrapple=travelling&&aim&&!aboard&&!mounted&&!resting&&!RS.residents.talk.active;
- const grappleHit=canGrapple?traceGrapple():null;
  if(travelling){
    const talk=RS.residents.talk;
    if(talk.active&&(aim||!facing(st,orbit,talk.active.person,RS,rooms)))stopTalk();
-   display.meters(st,aim,grappleHit!==null);display.conversation(talk.active);
+   display.meters(st,aim);display.conversation(talk.active);
  }
  const here=st;
  display.direction(here,cam.yaw,aim?null:book.pin);
@@ -820,7 +781,7 @@ function updateLocation(dt:number){
  $('perf').textContent=`${Math.round(fps)} fps`;
  if(!travelling)return;
  if(!aboard&&!footing&&recordTravel(book,st,orbit,water(st.s,st.z),town))toast('Reached the mark');
- display.update(simTime,st,action()?.label,aim,grappleHit?.dist??null);
+ display.update(simTime,st,action()?.label,aim);
 }
 
 function travel(dt:number){
@@ -832,9 +793,10 @@ function travel(dt:number){
    else if(controls.take('use'))talk.ask(0);
    else if(controls.take('grab')&&talk.active.topics.length>1)talk.ask(1);
    if(!talk.active)hudAcc=1;
- }else if(controls.take('sight'))sight();
- else if(controls.take('grapple'))fireGrapple();
- else if(controls.take('use'))interact();
+ }else if(controls.take('grab')){
+   if(player.st.grapple)player.releaseGrapple();
+   else fireGrapple();
+ }else if(controls.take('use'))interact();
  if(aboard){
    const jump=controls.take('jump');
    if(jump||controls.take('down'))stepOff(jump);
@@ -1021,7 +983,7 @@ async function boot(){
  $('entries').hidden=false;$('sub').hidden=true;input();
   // debug hooks for tools/shots.mjs and tools/perf.mjs
   (window as any).__dbg = {
-    ready: true, sitting:()=>!!footing, mounted:()=>mounted, hoofGround:(p:Mount)=>hoofGround(bridlePath,p), aboard:()=>!!aboard, book, controls, menus, save, sight, traceSight, solidGround, collideHouses, sweepWalls, stepPlayer, restore, action, interact, tLoad, world, RS, cam, surveying, placePilot, arm:tracking.arm, cameraLand:tracking.cameraLand, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
+    ready: true, sitting:()=>!!footing, mounted:()=>mounted, hoofGround:(p:Mount)=>hoofGround(bridlePath,p), aboard:()=>!!aboard, book, controls, menus, save, traceGrapple, solidGround, collideHouses, sweepWalls, stepPlayer, restore, action, interact, tLoad, world, RS, cam, surveying, placePilot, arm:tracking.arm, cameraLand:tracking.cameraLand, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
     /** s along the ring, z across, height above ground, yaw/pitch in degrees */
     setView(s: number, z: number, agl: number, yawDeg: number, pitchDeg: number) { cameraMode='fixed'; cam.s = wrap(s); cam.z = z; cam.h = ground(cam.s, z) + agl; cam.yaw = yawDeg * Math.PI / 180; cam.pitch = pitchDeg * Math.PI / 180; },
     setSky(p: number) { phi = p; override = null; }, skyFor, ground,

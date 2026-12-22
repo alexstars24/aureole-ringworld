@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Use R alone to hook or release, X/C to reel or pay out, and Space to jump, climb or toggle the wing. Walking away feeds rope up to the edge. Keep Q for observation and pins on the atlas. Update controller equivalents, saved bindings and Reset keys.
+
 - 2026-12-15 · Codex · Let travellers wake a resident, borrow any bed, rest until local evening or morning and return to the aisle. Keep owners off occupied beds and clear their way back.
 
 - 2026-12-22 · maaaxishere111 · Add physical PBD rope collision with thin-wall crest lift, hollow-dome CCD anti-tunneling, wooden floor contact, smooth Catmull-Rom braided hemp rendering, and cliff-edge/mantle/ceiling tether safety.

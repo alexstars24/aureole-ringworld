@@ -44,7 +44,7 @@ button.selected::before { content: ''; position: absolute; top: 50%; left: -1.03
 #hud { font-size: clamp(17px,1.36vw,23px); text-shadow: 0 1px 4px #000,0 2px 12px #0009 }
 #place { position: absolute; left: 3.5vw; bottom: 5vh; opacity: 0; font: normal clamp(20px,1.8vw,32px) var(--display) }
 #notices, #toast, #place, #bearing { filter: drop-shadow(0 1px 4px #07141988) }
-#notices, #toast, #bearing, #sight { position: absolute; left: 50%; transform: translateX(-50%); text-align: center }
+#notices, #toast, #bearing { position: absolute; left: 50%; transform: translateX(-50%); text-align: center }
 #notices { bottom: 13vh; display: grid; justify-items: center; width: 93vw; gap: 8px }
 #exchange {
   position: absolute; inset: auto 0 0; padding: 2.3em 3vw max(1.2em,5vh);
@@ -71,10 +71,6 @@ kbd, .bindings span { font: inherit; font-variant-numeric: tabular-nums; color: 
 kbd { padding-right: .63em; border-right: 1px solid var(--line); margin-right: .63em }
 #toast { top: 23vh; font: italic 1.2em var(--display); max-width: 85% }
 #subtitle { color: var(--paper); font-style: italic }
-#sight { top: 50%; transform: translate(-50%,-50%); width: 7px; height: 7px;
-  border: 1px solid #fff7d9ab; border-radius: 50%; box-shadow: 0 0 2px #1019129c; transition: width .12s, height .12s, border-color .12s }
-#sight.ready { width: 12px; height: 12px; border-width: 1.5px; border-color: var(--brass); box-shadow: 0 0 7px #e6c381aa }
-#hud:has(#sight:not([hidden])) #place { visibility: hidden }
 #stamina { width: 100px; position: absolute; left: 3.5vw; bottom: 2.5vh; height: 3px; background: #cfad78; transform-origin: left }
 #perf { position: absolute; top: 12px; right: 18px; color: #eee; font: 13px monospace; display: none }
 

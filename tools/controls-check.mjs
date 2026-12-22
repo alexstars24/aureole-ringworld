@@ -26,7 +26,7 @@ try{
   assert.equal(await p.locator('link[rel=stylesheet],script[src]').count(),0);
   await p.click('#options');await shot('settings');
   if(mode!=='baseline'){
-    assert(await fits());assert.equal(await p.locator('#page button').count(),10);
+    assert(await fits());assert.equal(await button(/^Controls/).count(),1);
     await press('ArrowDown');await press('ArrowLeft');assert.equal(await p.evaluate(()=>__dbg.controls.opts.sensitivity),.8);
     await press('ArrowRight');assert.equal(await p.evaluate(()=>__dbg.controls.opts.sensitivity),1);
     await button(/^Controls/).click();await shot('keyboard');
@@ -43,6 +43,9 @@ try{
     await p.setViewportSize({width:1280,height:800});await p.reload();await wait();
     assert.equal(await p.evaluate(()=>__dbg.controls.opts.bind.survey),'KeyP');
     await p.click('#options');await button(/^Restore defaults/).click();
+    // Isolate stair lag from the intentional weight shift on landing.
+    await button(/^Camera motion/).click();
+    assert.equal(await p.evaluate(()=>__dbg.controls.opts.motion),false);
   }
   await press('Escape');await p.click('#begin');await frames(12);await press('Tab');
   await p.waitForFunction(()=>__dbg.menus.page==='break');await shot('pause');await press('Tab');await frames(8);

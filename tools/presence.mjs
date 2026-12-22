@@ -104,7 +104,7 @@ try{
       const ds=s-66-q.s,dz=z-q.z,dist=Math.hypot(ds,dz);
       const approach=dist<43;
       pl.update(1/60,{moveX:0,moveY:approach?-1:1,camYaw:Math.atan2(dz,ds),
-        jump:i>=12&&i<20,jumpPressed:i===12,wing:i===25,
+        jump:i>=12&&i<20,jumpPressed:i===12||i===25,
         pitch:0});
       if(q.mode==='glide'){glided=true;peak=Math.max(peak,q.h);}
       if(glided&&q.mode==='ground')return {peak,ds:q.s-s,dz:q.z-z,height:q.h-h};
@@ -185,7 +185,7 @@ try{
       Object.assign(q,{s:site.s+court.rearX,z:site.z+sign*(court.launchEnd-9),
         h:site.h+court.galleryRise,yaw,stamina:100});
       for(let i=0;i<220;i++)pl.update(1/60,{camYaw:yaw,moveY:1,moveX:0,sprint:true,
-        jumpPressed:i===69,jump:i>=69&&i<76,wing:i===84,down:false,walk:false});
+        jumpPressed:i===69||i===84,jump:i>=69&&i<76,down:false,walk:false});
       return {mode:q.mode,beyond:sign*(q.z-site.z)-court.launchEnd,height:q.h};
     },{site,court,sign});
     console.log('Gallery takeoff',sign,flight);
@@ -206,10 +206,7 @@ try{
   assert(await p.evaluate(()=>!__dbg.book.pin&&!__dbg.book.sightings.length));
   await p.keyboard.down('q');await frames(19);await p.keyboard.press('e');
   await p.keyboard.up('q');await frames(4);
-  assert(await p.evaluate(()=>{
-    const pin=__dbg.book.pin;
-    return pin&&pin.h>0&&pin.h<300&&pin.z>700;
-  }));
+  assert(await p.evaluate(()=>!__dbg.book.pin&&!__dbg.book.sightings.length));
   // Glass a site to the side and below while flying. The pilot, not
   // the optics, should decide whether to bank or dive.
   await p.keyboard.down('q');
@@ -326,7 +323,7 @@ try{
   await wait('Close shutters');await p.keyboard.press('e');await wait('Open shutters');await frames(56);
   await photo('closed');
   const through=()=>p.evaluate(()=>{
-    const d=__dbg,p=d.traceSight(),st=d.player().st;
+    const d=__dbg,p=d.traceGrapple(),st=d.player().st;
     return p?Math.hypot(p.s-st.s,p.z-st.z):Infinity;
   });
   await p.evaluate(()=>{__dbg.player().st.s+=.42;__dbg.orbit.pitch=-.17;});

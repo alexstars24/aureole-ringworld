@@ -214,7 +214,7 @@ try{
    await sharp({create:{width:900,height:Math.ceil(pictures.length/2)*275,channels:3,background:'#201f1d'}}).composite(tiles).jpeg().toFile(`${out}/sheet.jpg`);
    // Stage the end of a survey above the water just off the west pier.
    // The east pier now has boarding steps here; presence.mjs walks off them. Leave
-   // flight, surface, pull up, reload and mark the hill using real controls.
+   // flight, surface, pull up, reload and observe the hill using real controls.
    await p.evaluate(()=>{
      const d=__dbg;d.setSky(d.skyFor(1513,-.65));
      d.placePilot({s:1486.65,z:-376.53,h:6.2,yaw:-Math.PI/2,pitch:.05});
@@ -229,13 +229,13 @@ try{
    const here=await p.evaluate(()=>({...__dbg.player().st}));assert(Math.hypot(here.s-point.s,here.z-point.z,here.h-point.h)<.05);
    await p.keyboard.down('q');await frames(27);assert(await p.evaluate(()=>__dbg.RS.camera.fov<25&&!__dbg.hero().hands.frame.visible));
    await photo('glass');await p.keyboard.press('e');await p.keyboard.up('q');await frames(28);
-   assert(await p.evaluate(()=>__dbg.RS.camera.fov>61&&!!__dbg.book.pin&&__dbg.hero().hands.frame.visible));
+   assert(await p.evaluate(()=>__dbg.RS.camera.fov>61&&!__dbg.book.pin&&__dbg.hero().hands.frame.visible));
    await p.keyboard.press('Tab');await p.getByRole('button',{name:'Start over…'}).click();
    await p.evaluate(()=>window.previousGrid=__dbg.world.height);
    await p.getByRole('button',{name:'Start new game'}).click();
    assert(await p.evaluate(()=>window.previousGrid===__dbg.world.height&&!__dbg.book.pin&&
      !__dbg.menus.active&&__dbg.book.duration<2&&__dbg.player().st.s===1500));
-   console.log('Water exit, pier pull-up, immediate save, field glass, pin and restart passed.');
+   console.log('Water exit, pier pull-up, immediate save, observation without a pin and restart passed.');
  }
  assert.deepEqual(issues,[]);assert.equal(scan.bad.length,0);
 }finally{await b.close();}

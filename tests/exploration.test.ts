@@ -7,35 +7,33 @@ import { createPlayer,idleInput } from '../src/game/player.ts';
 const start={...idleInput,moveY:1,camYaw:-Math.PI/2};
 it('requires a drop, steers with the eye and cannot climb even when re-opened',()=>{
  const pl=createPlayer({ground:()=>0,water:()=>-100,circ:24000,halfWidth:1200},1500,0);
- pl.update(1/60,{...start,wing:true});expect(pl.st.mode).toBe('ground');
- for(let i=0;i<55;i++)pl.update(1/60,{...start,jumpPressed:i===0||i===12,wing:i===12});
+ for(let i=0;i<55;i++)pl.update(1/60,{...start,jumpPressed:i===0||i===12});
  expect(pl.st.mode).toBe('ground');
  Object.assign(pl.st,{mode:'air',h:72,vh:4});
  for(let i=0;i<120;i++){
    const h=pl.st.h;
-   pl.update(1/60,{...start,moveY:0,camYaw:i*.01,wing:[0,25,26].includes(i),pitch:1,jump:true,sprint:true});
+   pl.update(1/60,{...start,moveY:0,camYaw:i*.01,jumpPressed:[0,25,26].includes(i),pitch:1,jump:true,sprint:true});
    expect(pl.st.h).toBeLessThan(h);
  }
  expect(pl.st.mode).toBe('glide');expect(pl.st.yaw).toBeCloseTo(1.19);
  const speed=pl.st.speed;for(let i=0;i<14;i++)pl.update(1/60,{...start,camYaw:1.19,pitch:-1.5});expect(pl.st.speed).toBeGreaterThan(speed);
 });
-it('recognises distinct fast presses of the bound jump or A, not repeats, slow presses or menu input',()=>{
- const c=new Controls(defaults());let now=10;
- const clock=vi.spyOn(performance,'now').mockImplementation(()=>now);
- try{
-   c.keyboard('Space',true);c.keyboard('Space',true);expect(c.take('wing')).toBe(false);
-   c.keyboard('Space',false);now+=500;c.keyboard('Space',true);expect(c.take('wing')).toBe(false);
-   c.keyboard('Space',false);now+=180;c.keyboard('Space',true);expect(c.take('wing')).toBe(true);
-   const pad=(pressed:boolean)=>c.poll({buttons:[{pressed,value:+pressed}],axes:[]});
-   c.clear();pad(true);pad(false);now+=160;pad(true);expect(c.take('wing')).toBe(true);
-   pad(false);pad(true);c.releaseHeld();pad(false);pad(true);expect(c.take('wing')).toBe(false);
- }finally{clock.mockRestore();}
+it('requires a new press to toggle the wing, regardless of time since takeoff',()=>{
+ const c=new Controls(defaults()),look={yaw:0,pitch:0};
+ const pl=createPlayer({ground:()=>0,water:()=>-1,circ:24000,halfWidth:1200},40,0);
+ Object.assign(pl.st,{mode:'air',h:90});
+ const frame=()=>pl.update(1/60,c.travel(look));
+ c.keyboard('Space',true);frame();expect(pl.st.mode).toBe('glide');
+ for(let i=0;i<60;i++){c.keyboard('Space',true);frame();}
+ expect(pl.st.mode).toBe('glide');
+ c.keyboard('Space',false);c.keyboard('Space',true);frame();
+ expect(pl.st.mode).toBe('air');
 });
 it('keeps keyboard edges once, swaps conflicting bindings and releases a disconnected pad',()=>{
  const c=new Controls(defaults());c.keyboard('KeyE',true);c.keyboard('KeyE',false);expect(c.take('use')).toBe(true);expect(c.take('use')).toBe(false);
- c.capture='wing';c.keyboard('KeyE',true);expect(c.name('use')).toBe('V');expect(c.name('wing')).toBe('E');
+ c.capture='reel';c.keyboard('KeyE',true);expect(c.name('use')).toBe('X');expect(c.name('reel')).toBe('E');
  const pad={buttons:[{pressed:true,value:1}],axes:[.08,-.62,0,0]};
- c.poll(pad);expect(c.name('wing')).toBe('Y');expect(c.take('jump')).toBe(true);expect(c.movement().moveX).toBe(0);expect(c.movement().moveY).toBeCloseTo(.5555,2);
+ c.poll(pad);expect(c.name('reel')).toBe('Y');expect(c.take('jump')).toBe(true);expect(c.movement().moveX).toBe(0);expect(c.movement().moveY).toBeCloseTo(.5555,2);
  c.poll(pad);expect(c.take('jump')).toBe(false);c.poll(null);expect(c.down('jump')).toBe(false);expect(c.movement().moveY).toBe(0);
 });
 it('keeps a still traveller planted within a step of a high narrow walkway edge',()=>{
@@ -44,7 +42,8 @@ it('keeps a still traveller planted within a step of a high narrow walkway edge'
  for(let i=0;i<100;i++)pl.update(1/60,{...start,moveY:0});
  expect(pl.st.mode).toBe('ground');expect(pl.st.s).toBeCloseTo(19.9);expect(pl.st.h).toBe(115);
  for(let i=0;i<8;i++)pl.update(1/60,{...start,camYaw:0});
- expect(pl.st.mode).toBe('air');pl.update(1/60,{...start,jumpPressed:true});expect(pl.st.vh).toBeGreaterThan(0);
+ expect(pl.st.mode).toBe('air');pl.update(1/60,{...start,jumpPressed:true});
+ expect(pl.st.mode).toBe('glide');expect(pl.st.vh).toBeLessThan(0);
 });
 it('stops in a quarter metre and reverses promptly at normal running pace',()=>{
  const pl=createPlayer({ground:()=>10,water:()=>0,circ:24000,halfWidth:1200},15,0);
@@ -57,10 +56,10 @@ it('stops in a quarter metre and reverses promptly at normal running pace',()=>{
 });
 it('blocks climbing through a wall and releases while still pressing forward',()=>{
  const pl=createPlayer({ground:s=>s*2,water:()=>-100,circ:24000,halfWidth:1200,collide:(s,z)=>[Math.min(10.5,s),z]},10,0);
- for(let i=0;i<90;i++)pl.update(1/60,{...start,camYaw:0,grab:true});
+ for(let i=0;i<90;i++)pl.update(1/60,{...start,camYaw:0,jumpPressed:i===0});
  expect(pl.st.s).toBeCloseTo(10.5);expect(pl.st.h).toBeCloseTo(21);expect(pl.st.mode).toBe('climb');
  pl.update(1/60,{...start,camYaw:0,downPressed:true});expect(pl.st.mode).toBe('air');
- for(let i=0;i<15;i++){pl.update(1/60,{...start,camYaw:0,grab:true});expect(pl.st.mode).not.toBe('climb');}
+ for(let i=0;i<15;i++){pl.update(1/60,{...start,camYaw:0,jumpPressed:i===0});expect(pl.st.mode).not.toBe('climb');}
 });
 
 it('preserves circular stick travel and fine look diagonals without idle drift',()=>{
@@ -75,7 +74,7 @@ it('keeps the wheel and mallet in phase across silence and paused time',()=>{
 });
 it('recovers readable progress and usable controls from partial local data',()=>{
  const book={...blank(),ink:['mill',null],paths:[[0,0],false],pin:{s:4},rest:null,towns:[2,-4,10],sightings:[null]};
- vi.stubGlobal('localStorage',{getItem:(key:string)=>JSON.stringify(key.includes('settings')?{sensitivity:'fast',bind:{wing:'KeyE'},music:-2,volume:4,guided:false}:book)});
+ vi.stubGlobal('localStorage',{getItem:(key:string)=>JSON.stringify(key.includes('settings')?{sensitivity:'fast',bind:{reel:'KeyE'},music:-2,volume:4,guided:false}:book)});
  try{expect(settings()).toEqual({...defaults(),music:0,volume:1,guided:false});expect(resume()).toEqual({...blank(),ink:['mill'],towns:[2],paths:[[0,0]]});}finally{vi.unstubAllGlobals();}
 });
 
@@ -88,12 +87,12 @@ it('limits unsupported acceleration and carries dive momentum through folding',(
  // Check the energy bound on every step, then the eventual dive speed.
  const energy=()=>13*pl.st.h+.5*(pl.st.vh**2+pl.st.speed**2);
  for(let i=0;i<135;i++){
-   const before=energy();pl.update(1/60,{...start,wing:i===0,pitch:-1.36});
+   const before=energy();pl.update(1/60,{...start,jumpPressed:i===0,pitch:-1.36});
    expect(energy()).toBeLessThanOrEqual(before+.00001);
    if(i===44)expect(pl.st.speed).toBeGreaterThan(14);
  }
  const v=pl.st.speed;expect(v).toBeGreaterThan(28);
- pl.update(1/60,{...start,wing:true});expect(pl.st.mode).toBe('air');
+ pl.update(1/60,{...start,jumpPressed:true});expect(pl.st.mode).toBe('air');
  expect(pl.st.speed).toBeGreaterThan(.98*v);expect(pl.st.speed).toBeLessThan(v);
 });
 it('lets a swimmer brake to inspect submerged objects without rising',()=>{
@@ -245,14 +244,12 @@ it('trades manoeuvrability for range without adding thrust or altitude',()=>{
   expect(trim.yaw).toBeLessThan(free.yaw*.7);
 });
 
-it('keeps a deliberate sight separate from use even between frames',()=>{
+it('never queues a hidden action while observing, including quick releases',()=>{
  const c=new Controls(defaults());
- for(const k of ['KeyQ','KeyE'])c.keyboard(k,true);
- for(const k of ['KeyE','KeyQ'])c.keyboard(k,false);
- expect(c.take('sight')).toBe(true);
- expect(c.take('use')).toBe(false);
- c.keyboard('KeyQ',true);c.keyboard('KeyQ',false);
- expect(c.take('sight')).toBe(false);
+ for(const k of ['KeyQ','KeyE','KeyR'])c.keyboard(k,true);
+ for(const k of ['KeyE','KeyR','KeyQ'])c.keyboard(k,false);
+ expect(c.take('use')).toBe(false);expect(c.take('grab')).toBe(false);
+ c.keyboard('KeyE',true);expect(c.take('use')).toBe(true);
 });
 
 it('uses one glide axis; modifiers and looking down while coasting do not move it',()=>{
@@ -269,9 +266,8 @@ it('uses one glide axis; modifiers and looking down while coasting do not move i
  for(let i=1;i<speeds.length;i++)expect(speeds[i]).toBeGreaterThan(speeds[i-1]);
 });
 
-it('recognises a simultaneous field glass and interact on the pad',()=>{
+it('blocks a simultaneous field glass and interact on the pad',()=>{
  const c=new Controls(defaults());
  c.poll({buttons:Array.from({length:8},(_,i)=>({pressed:i===2||i===5,value:i===2||i===5?1:0})),axes:[]});
- expect(c.take('sight')).toBe(true);
  expect(c.take('use')).toBe(false);
 });

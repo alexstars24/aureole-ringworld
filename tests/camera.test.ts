@@ -65,11 +65,11 @@ it('surveys across the seam and limits altitude and lateral travel, without muta
 });
 
 it('keeps legacy F and P bindings and gives the new actions distinct free keys',()=>{
-  vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify({bind:{wing:'KeyF',jump:'KeyP',use:'KeyZ'}})});
+  vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify({bind:{grab:'KeyF',jump:'KeyP',use:'KeyZ'}})});
   try{
     const {bind,firstPerson}=settings();
     expect(firstPerson).toBe(true);
-    expect(bind).toMatchObject({wing:'KeyF',jump:'KeyP',use:'KeyZ'});
+    expect(bind).toMatchObject({grab:'KeyF',jump:'KeyP',use:'KeyZ'});
     expect(new Set(Object.values(bind)).size).toEqual(Object.keys(defaults().bind).length);
   }finally{vi.unstubAllGlobals();}
 });
@@ -87,4 +87,22 @@ it('does not pass a held stick or climb button through to the traveller on exit'
   c.poll(held);c.releaseHeld();c.poll(held);expect(c.down('jump')).toBe(false);
   expect(c.movement().moveX).toBe(0);expect(c.take('jump')).toBe(false);
   c.poll(null);c.poll(held);expect(c.take('jump')).toBe(true);
+});
+
+it('preserves a custom X from before rope payout was added',()=>{
+  const {reel,...before}=defaults().bind;
+  const saved={...before,use:reel};
+  vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify({bind:saved})});
+  try{expect(settings().bind).toEqual({...saved,reel:'KeyE'});}
+  finally{vi.unstubAllGlobals();}
+});
+
+it('migrates the old rope slot without retaining a separate wing key',()=>{
+  vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify({bind:{slack:'KeyJ',wing:'KeyX',use:'KeyV'}})});
+  try{
+    const bind=settings().bind;
+    expect(bind).toMatchObject({reel:'KeyJ',use:'KeyV',down:'KeyC'});
+    expect(bind).not.toHaveProperty('wing');
+    expect(bind).not.toHaveProperty('slack');
+  }finally{vi.unstubAllGlobals();}
 });

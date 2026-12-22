@@ -30,7 +30,7 @@ it('keeps the launch vector through a look-back and a lateral air input',()=>{
  for(let n=0;n<6;n++)pl.update(1/60,{...input,camYaw:Math.PI/2,moveY:1});
  expect(pl.st.vs).toBeGreaterThan(27);expect(pl.st.vz).toBeLessThan(.3);
  const before=pl.st.speed;
- pl.update(1/60,{...input,wing:true,camYaw:Math.PI});
+ pl.update(1/60,{...input,jumpPressed:true,camYaw:Math.PI});
  expect(pl.st.vs).toBeGreaterThan(before*.97);expect(Math.abs(pl.st.vz)).toBeLessThan(1);
 });
 it('does not freeze input on a heavy landing and clears leftover dash speed on release',()=>{
@@ -65,10 +65,10 @@ it('brakes a boosted ascent on counter-input while still coasting on release',()
 it('retains fresh movement and a quick tap ordered after the flight exit key in one frame',()=>{
   const c=new Controls(defaults());
   c.keyboard('KeyW',true,true);c.keyboard('Space',true,true);c.keyboard('KeyF',true,true);
-  c.keyboard('KeyF',false);c.keyboard('KeyD',true,true);c.keyboard('KeyV',true,true);c.keyboard('KeyV',false);
+  c.keyboard('KeyF',false);c.keyboard('KeyD',true,true);c.keyboard('Space',false);c.keyboard('Space',true);c.keyboard('Space',false);
   expect(c.take('survey')).toBe(true);c.endFlight();
-  expect(c.movement()).toEqual({moveX:1,moveY:1});expect(c.take('jump')).toBe(false);
-  expect(c.take('wing')).toBe(true);expect(c.take('wing')).toBe(false);
+  expect(c.movement()).toEqual({moveX:1,moveY:1});
+  expect(c.take('jump')).toBe(true);expect(c.take('jump')).toBe(false);
 });
 
 it('continues held remapped movement and stick input without transferring thrust',()=>{

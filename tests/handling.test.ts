@@ -88,7 +88,7 @@ it('shows the saved music level and clamps held directional changes at the limit
 it('consumes a wing edge once across substeps, keeps its cue and never edits the caller input',()=>{
   const pl=createPlayer(world,7,0);
   Object.assign(pl.st,{mode:'air',h:75,vs:26,speed:26,vh:-2});
-  const press=Object.freeze({...idle,wing:true,jumpPressed:true});
+  const press=Object.freeze({...idle,jumpPressed:true});
   pl.update(.1,press);
   expect(pl.st.mode).toBe('glide');
   expect(pl.st.events.filter(e=>e==='open-wing')).toHaveLength(1);
@@ -101,7 +101,7 @@ it('applies the same glide and turn over one long frame as six short frames',()=
   const run=(frames:number)=>{
     const pl=createPlayer(world,10,0);
     Object.assign(pl.st,{mode:'air',h:70,vs:4.7,speed:4.7});
-    for(let i=0;i<frames;i++)pl.update(.1/frames,{...idle,camYaw:.8,wing:i===0});
+    for(let i=0;i<frames;i++)pl.update(.1/frames,{...idle,camYaw:.8,jumpPressed:i===0});
     return pl.st;
   };
   const slow=run(1),fast=run(6);
@@ -139,4 +139,22 @@ it('allows gentle weight only in the moving eye, never changing aim or the reduc
     expect(v.eye.h).toBeCloseTo(P.eye-(motion?.013:0),6);
     expect(v.eye.pitch).toBe(orbit.pitch);expect(v.eye.yaw).toBe(orbit.yaw);
   }
+});
+
+it('maps the same rope actions on keys and pad without stealing walking or diving',()=>{
+  const c=new Controls(defaults()),look={yaw:0,pitch:0};
+  c.keyboard('KeyW',true);c.keyboard('KeyX',true);
+  expect(c.travel(look,true)).toMatchObject({moveY:1,reel:true,slack:false});
+  expect(c.travel(look,false).reel).toBe(false);
+  c.keyboard('KeyC',true);
+  expect(c.travel(look,true)).toMatchObject({reel:false,slack:false});
+  c.keyboard('KeyX',false);
+  expect(c.travel(look,true)).toMatchObject({moveY:1,reel:false,slack:true});
+  expect(c.travel(look,false)).toMatchObject({slack:false,down:true});
+  c.clear();
+  const pad=(code:number)=>c.poll({axes:[],buttons:Array.from({length:6},(_,i)=>({pressed:i===code,value:+(i===code)}))});
+  pad(4);expect(c.take('grab')).toBe(true);
+  pad(3);expect(c.travel(look,true).reel).toBe(true);
+  pad(1);expect(c.travel(look,true).slack).toBe(true);
+  c.poll(null);expect(c.travel(look,true).slack).toBe(false);
 });

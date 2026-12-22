@@ -1,5 +1,5 @@
 // A standard-mapping controller, injected at the browser boundary. No writes to
-// game internals, no teleport. Leave free flight and catch the fall with a double tap.
+// game internals, no teleport. Leave free flight and catch the fall with one press.
 import {chromium} from 'playwright-core';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
@@ -19,8 +19,10 @@ await p.addInitScript(()=>{
 const wait=(fn,timeout=9000)=>p.waitForFunction(fn,null,{timeout});
 const act=(n,hold=135)=>p.evaluate(async([n,hold])=>{
  const k=pad.buttons[n],eye={...__dbg.player().st};k.pressed=true;k.value=1;
- await new Promise(r=>setTimeout(r,hold));k.pressed=false;k.value=0;
- await new Promise(r=>setTimeout(r,115));return eye;
+ // Give the polling loop an actual down and up sample even during scene startup.
+ const sampled=ms=>Promise.all([new Promise(r=>setTimeout(r,ms)),new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))]);
+ await sampled(hold);k.pressed=false;k.value=0;
+ await sampled(115);return eye;
 },[n,hold]);
 const photo=name=>p.screenshot({path:`${out}/${name}.png`});
 try{
@@ -45,7 +47,8 @@ try{
  await act(13);await act(13);await act(0);await wait(()=>__dbg.menus.page==='settings');
  await act(13);await act(14);assert.equal(await p.evaluate(()=>__dbg.controls.opts.sensitivity),.8);
  await act(15);assert.equal(await p.evaluate(()=>__dbg.controls.opts.sensitivity),1);
- for(let i=0;i<6;i++)await act(13,70);
+ for(let i=0;i<10&&!/^Controls/.test(await p.locator('#page .selected').textContent());i++)await act(13,70);
+ assert.match(await p.locator('#page .selected').textContent(),/^Controls/);
  await act(0);await wait(()=>__dbg.menus.page==='pad');
  await act(1);await wait(()=>__dbg.menus.page==='settings');
  await act(1);await wait(()=>!__dbg.menus.active);
@@ -54,11 +57,11 @@ try{
  await wait(()=>__dbg.cam.h>116);await p.evaluate(()=>{pad.axes.fill(0);pad.buttons[0].pressed=pad.buttons[7].pressed=false;});
  await photo('flight');const eye=await act(15,60);await wait(()=>!__dbg.surveying());
  const here=await p.evaluate(()=>({...__dbg.player().st}));assert(Math.hypot(here.s-eye.s,here.z-eye.z)<.05);assert.equal(here.mode,'air');
- await act(0,55);await act(0,55);await wait(()=>__dbg.player().st.mode==='glide');await photo('glide');
+ await act(0,55);await wait(()=>__dbg.player().st.mode==='glide');await photo('glide');
  await act(9);const mid=await p.evaluate(()=>({...__dbg.player().st}));assert(mid.h<here.h);
  await p.reload();await wait(()=>window.__dbg?.ready,90000);await act(0,50);
  const resumed=await p.evaluate(()=>({...__dbg.player().st}));assert.equal(resumed.mode,'glide');assert(Math.hypot(mid.s-resumed.s,mid.z-resumed.z)<18);
- await act(3);await wait(()=>__dbg.player().st.mode==='air');
+ await act(0);await wait(()=>__dbg.player().st.mode==='air');
  assert.deepEqual(errors,[]);console.log('Standard controller checks passed with an idle first slot and spare disconnect.');
 } catch(e){await photo('failure');console.error(await p.evaluate(()=>[window.__dbg?.player().st,window.__dbg?.menus.page]),errors.slice(0,2));throw e;}
 finally{await b.close();}

@@ -35,7 +35,7 @@ export interface Input {
   jumpPressed: boolean;   // this frame
   down: boolean;          // dive or let go
   downPressed?: boolean;  // a fresh descent can follow key-up between simulation frames
-  wing?: boolean; grab?: boolean; slack?: boolean; pitch?: number;
+  reel?: boolean; slack?: boolean; pitch?: number;
 }
 
 export interface RopePoint {
@@ -464,8 +464,8 @@ export function createPlayer(w: World, s0: number, z0: number) {
       const step=Math.min(remaining,1/60,Math.max(1/180,.28/Math.max(1,st.speed)));
       advance(step,held);
       remaining-=step;
-      if(remaining>1e-8 && (held.jumpPressed||held.wing||held.downPressed)){
-        held={...input,jumpPressed:false,wing:false,downPressed:false};
+      if(remaining>1e-8 && (held.jumpPressed||held.downPressed)){
+        held={...input,jumpPressed:false,downPressed:false};
       }
     }
     // Solve the PBD rope chain ONCE per frame (not per 1/180 s substep) for zero FPS drop
@@ -477,10 +477,11 @@ export function createPlayer(w: World, s0: number, z0: number) {
     // A descending step can cross a tabletop or a bridge deck in one frame. Query
     // support from the incoming side rather than from already inside the object.
     const incomingH = st.h,fromS=st.s,fromZ=st.z;
+    let feed:ReturnType<typeof effectivePivot>|undefined;
     gripDelay=Math.max(0,gripDelay-dt);
     if(st.mode!=='climb')reachTime=0;
 
-    // Advance grapple flight / retraction and handle explicit detach actions
+    // Resolve the hook before interpreting the same frame’s movement.
     if(st.grapple){
       const g=st.grapple;
       const handH=st.h+GRAPPLE.handHeight;
@@ -511,24 +512,16 @@ export function createPlayer(w: World, s0: number, z0: number) {
           g.ts=wrap(g.ts+ds/rem*step);g.tz+=dz/rem*step;g.th+=dh/rem*step;
         }
       }else if(g.phase==='attached'){
-        if(inp.wing){
-          st.grapple=null;
-        }else if(inp.downPressed){
-          st.grapple=null;
-        }else{
+        if(inp.slack)g.length=Math.min(g.maxLength,g.length+GRAPPLE.slackSpeed*dt);
+        if(inp.reel&&!(w.soffit&&st.h>=w.soffit(st.s,st.z,st.h)-1.95)){
           const pv=effectivePivot(g);
-          const minAllowed=Math.max(GRAPPLE.minLength,pv.locked+GRAPPLE.minLength);
-          if(inp.grab){
-            // Never reel shorter than the wrapped path around an obstacle, nor crush into a solid ceiling
-            const ceilingBlocked=w.soffit&&st.h>=w.soffit(st.s,st.z,st.h)-1.95;
-            if(!ceilingBlocked)g.length=Math.max(minAllowed,g.length-GRAPPLE.reelSpeed*dt);
-          }
-          if(inp.slack)g.length=Math.min(g.maxLength,g.length+GRAPPLE.slackSpeed*dt);
-          if(st.mode==='ground'&&inp.grab){
+          // A new bend may lock more line than expected. Reeling must never add line.
+          const minAllowed=pv.locked+GRAPPLE.minLength;
+          if(g.length>minAllowed)g.length=Math.max(minAllowed,g.length-GRAPPLE.reelSpeed*dt);
+          if(st.mode==='ground'&&pv.h>handH+.3){
             const freeLen=Math.max(GRAPPLE.minLength,g.length-pv.locked);
             const span=Math.hypot(ringDelta(st.s-pv.s),st.z-pv.z,handH-pv.h);
-            const ceilingBlocked=w.soffit&&st.h>=w.soffit(st.s,st.z,st.h)-1.95;
-            if(!ceilingBlocked&&pv.h>handH+.3&&span>=freeLen-.25){
+            if(span>=freeLen-.25){
               setMode('air');
               st.vh=Math.max(st.vh,2.5);
             }
@@ -537,21 +530,22 @@ export function createPlayer(w: World, s0: number, z0: number) {
       }
     }
 
-    // A wing is available from the start but never supplies take-off energy.
-    // The second tap must not also be a coyote jump or a buffered landing jump.
-    const wing=inp.wing&&(st.mode==='air'||st.mode==='glide');
+    // A fresh jump press changes the wing only in air. Keep short-step
+    // coyote jumps and buffered landings; never detach on a failed opening.
+    const canOpen=st.mode==='air'&&(inp.jumpPressed||deploy>0)&&
+      st.h-Math.max(w.ground(st.s,st.z,st.h),w.water(st.s,st.z))>1.15;
+    const wing=inp.jumpPressed&&(st.mode==='glide'||canOpen||st.mode==='air'&&st.vh>0);
     jumpBuffer=wing?0:inp.jumpPressed?.126:Math.max(0,jumpBuffer-dt);
     coyote=st.mode==='ground'?.114:Math.max(0,coyote-dt);
     if(st.mode!=='glide'){st.bank*=Math.exp(-dt*8);st.trim=0;}
     deploy=Math.max(0,deploy-dt);
     if(wing&&st.mode==='glide'){
       coyote=deploy=0;setMode('air');
-    }else if(wing||inp.wing&&inp.jumpPressed&&st.mode==='ground'){
-      // A quick second tap at a lip can precede the actual drop. Keep the
-      // request for a fraction of a second, never a vertical impulse.
+    }else if(wing){
+      // Allow a rising jumper to clear the lip before the wing opens.
       coyote=0;deploy=.32;
     }
-    if(deploy&&st.mode==='air'&&st.h-Math.max(w.ground(st.s,st.z,st.h),w.water(st.s,st.z))>1.15){
+    if(deploy&&canOpen){
       st.yaw=Math.hypot(st.vs,st.vz)>.65?Math.atan2(st.vz,st.vs):inp.camYaw;
       st.vh=Math.min(-.65,st.vh);
       setMode('glide');st.events.push('open-wing');jumpBuffer=coyote=deploy=0;
@@ -607,9 +601,9 @@ export function createPlayer(w: World, s0: number, z0: number) {
         let target = (inp.walk ? P.walk : inp.sprint && !st.exhausted ? P.sprint : P.run) * mag;
         if (inp.sprint && mag > 0.1 && target > P.run) { if (!spend(P.cost.sprint * dt)) target = P.run * mag; }
         if (st.dash > 0) target = Math.max(target, P.dash * mag);
-        // walking into a wall of rock: climb it (skip while reeling an attached grapple)
+        // A low vault has already taken priority over a steep climb.
         const into = ws * slope.gs + wz * slope.gz;
-        if (!st.grapple && !inp.jumpPressed && inp.grab && !inp.down && gripDelay<=0 && mag > 0.3 && slope.m > P.climbSlope && into > 0.6 && !st.exhausted) { setMode('climb'); st.vs = st.vz = 0; break; }
+        if (!st.grapple && inp.jumpPressed && !inp.down && gripDelay<=0 && mag > 0.3 && slope.m > P.climbSlope && into > 0.6 && !st.exhausted) { jumpBuffer=coyote=0;setMode('climb'); st.vs = st.vz = 0; break; }
         // steep ground you are not climbing slides you down
         let ts = ws * target, tz = wz * target;
         // A planted boot holds. During a stride, shin-deep water
@@ -642,16 +636,20 @@ export function createPlayer(w: World, s0: number, z0: number) {
           jumpBuffer=coyote=0;st.vh=P.jumpV;setMode('air');st.events.push('jump');
           ballisticStep(dt);break;
         }
-        // walked off an edge?
-        if (st.h - g2 > 0.6 && st.h > g2) { setMode('air'); st.vh = 0; break; }
-        st.h = g2;
+        const leaving=st.h-g2>.6;
+        if(leaving){setMode('air');st.vh=0;}else st.h=g2;
         if (st.grapple?.phase === 'attached') {
           const g = st.grapple;
           const handH = st.h + GRAPPLE.handHeight;
           const pv = effectivePivot(g);
-          const freeLen = Math.max(GRAPPLE.minLength, g.length - pv.locked);
           const ds = ringDelta(st.s - pv.s), dz = st.z - pv.z, dh = handH - pv.h;
           const dist = Math.hypot(ds, dz, dh);
+          // Only an outward stride may borrow the remaining line. The hard
+          // stop still applies, including the part wrapped around a corner.
+          if(!inp.reel&&!inp.slack&&mag>.015&&ds*travel.s+dz*travel.z>0)feed=pv;
+          // Complete the last supported stride before the pendulum takes over.
+          if(leaving)break;
+          const freeLen = Math.max(GRAPPLE.minLength, (feed?g.maxLength:g.length) - pv.locked);
           if (dist > freeLen && dist > 1e-4) {
             const corr = Math.min(dist - freeLen, 4);
             st.s = wrap(st.s - (ds / dist) * corr);
@@ -695,7 +693,7 @@ export function createPlayer(w: World, s0: number, z0: number) {
             st.vh += th * GRAPPLE.swingAccel * dt;
           }
           // Active reel-in pull toward the effective pivot when holding R
-          if (inp.grab && d0 >= freeLen - 0.5) {
+          if (inp.reel && d0 >= freeLen - 0.5) {
             const inward = -(st.vs * nx0 + st.vz * ny0 + st.vh * nz0);
             const want = Math.max(0, GRAPPLE.reelSpeed * 0.85 - inward);
             const pull = want * (1 - Math.exp(-dt * 10));
@@ -878,6 +876,16 @@ export function createPlayer(w: World, s0: number, z0: number) {
         if(st.mode==='glide'&&into< -3&&Math.hypot(st.vs,st.vz)<2){setMode('air');st.bank=0;}
         st.s = wrap(ns); st.z = nz;
         if(st.mode==='climb'||st.mode==='ground')st.h=w.ground(st.s,st.z,st.h);
+      }
+    }
+    // Measure the accepted step after wall contact, not the requested speed.
+    if(feed&&st.grapple){
+      const g=st.grapple,ds=ringDelta(st.s-feed.s),dz=st.z-feed.z;
+      if(ds*ringDelta(st.s-fromS)+dz*(st.z-fromZ)>0){
+        const span=Math.hypot(ds,dz,st.h+GRAPPLE.handHeight-feed.h);
+        // Leave a body radius to clear the lip instead of snapping back onto it.
+        const lip=st.mode==='air'?.35:0;
+        g.length=Math.min(g.maxLength,Math.max(g.length,feed.locked+span+lip));
       }
     }
     // Strokes and splashes measure effort relative to the water.

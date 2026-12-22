@@ -2,6 +2,13 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · One press per travel action · Codex
+
+- **Play.** R / LB shoots, cancels or releases. X / Y reels; C / B feeds. Walk away to feed only what the step needs. Space / A jumps, vaults or starts a steep climb, and toggles the wing in open air. E / Xbox X interacts. Q / RB only magnifies. Place pins in the atlas. No second mouse button, separate wing binding or chord.
+- **Implementation.** Remove the double-tap clock, glass targeting and repeated anchor scans. Measure actual travel after wall contact and stop automatic payout at the lip. The first cliff regression pulled the traveller back onto the deck; the last supported step now leaves clearance for the body. A failed low opening keeps the line. Settings retain swaps, migrate the rope slot and offer Reset keys without changing sound or camera settings. No rebake required over 0ccf4a7.
+- **Verification.** Build and 254 tests passed, including seam travel, wall contact, maximum length and a cliff-to-wing transition. Chrome on the disk build exercised observation, a real shot, walking, manual line control, release, wing toggle, both views, remapping and reset. Controls and simulated standard-pad trips passed, including map, flight, saves and a mid-glide reload. The landing check now isolates stair lag from intentional camera motion; the pad driver waits for sampled edges during loading.
+- **Follow-up.** Repeat the keyboard route on Pages. Check the feel of a sideways approach to a parapet with a physical controller or trackpad; browser automation does not test those devices.
+
 ## 2026-12-15 · Shared beds and local rest · Codex
 
 - **Play.** Use E / Xbox X to wake a sleeper, again to lie down once the berth is clear, and again to sleep to local evening or morning. Wake early with interact, movement or jump. Only passing time accelerates the shared clock; the player can lie awake. A standing visitor no longer blocks the last turn back to the bed just because a doorway clearance was used in an open aisle.

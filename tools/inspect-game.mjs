@@ -36,7 +36,7 @@ try{
    await page.evaluate(()=>window.addEventListener('keydown',e=>{
      if(e.code==='KeyF')window.exitAltitude=__dbg.cam.h;
    },{capture:true,once:true}));
-   await press('f');await page.keyboard.press('Space');await page.keyboard.press('Space');await frames(4);
+   await press('f');await page.keyboard.press('Space');await frames(4);
    assert.equal(await page.evaluate(()=>__dbg.player().st.mode),'glide');
    const [h,exit]=await page.evaluate(()=>[__dbg.player().st.h,window.exitAltitude]);assert(h<exit&&h>exit-14);
    await frames(28);assert(await page.evaluate(()=>__dbg.player().st.h)<h);await snap('glide');
