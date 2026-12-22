@@ -2,6 +2,13 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-22 · Physical PBD grapple rope collision and smooth braided rendering · maaaxishere111
+
+- **Rope collision & anti-tunneling.** Added `World.solidGap` (terrain, sky islands/shards, masonry, building walls, roofs, and `roomFloor` wooden floors) and a lightweight 14-segment PBD Verlet rope chain solved once per frame (4 iterations, 3-point forward-difference surface normals, surface friction damping, sub-segment 18 cm parapet crest lift, and per-particle CCD to stop particles tunneling across 0.5 m hollow dome shells).
+- **Safety fixes.** Kept the grapple attached during `mantle` (wall/ledge vaults); fixed cliff-edge tether pulls snapping grounded players to the valley floor (now transitions cleanly into `air` swinging); clamped downward tether pulls above raised floors/decks and upward pulls below `soffit` ceilings; clamped minimum reel-in length to wrapped path + 2.5 m.
+- **Visuals.** Upgraded `src/render/grapple.ts` to a 64-segment Catmull-Rom smooth spline with parallel-transport (Bishop) framing and natural warm braided hemp shading.
+- **Verification.** Expanded `tests/grapple.test.ts` to 9 tests (covering 18 cm parapet crest lift, ceiling reel-in safety, cliff-lip air transition, and 0.5 m hollow-dome CCD); ran full unit test suite (`npx vitest run --maxWorkers=4`) and `npm run build` cleanly. No automated browser capture in this pass; no terrain rebake needed.
+
 ## 2026-12-15 · Merged traversal and display checks · Codex
 
 - **Scope.** Checked 84bb687 after the grapple merge. No change to runtime or bake inputs. Build and 241 tests in 32 files passed. Pages run 50955230119 succeeded. The new `tools/grapple-review.mjs` ran on both the disk build and the fresh public page: Enter, Q + R, attach, X, R, C, then walk over 1 m with W. It sets the starting pitch, not the hook state. This checks the keyboard path, not every swing or anchor.

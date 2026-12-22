@@ -235,6 +235,21 @@ const physics:World={ground:solidGround,platform,water,circ:CIRC,halfWidth:HW,
     }
     return low;
   },
+  solidGap(s,z,h){
+    let g=h-RS.groundAt(s,z);
+    if(g>0&&h<800){
+      g=Math.min(g,RS.masonry.eyeGap(s,z,h,0));
+      for(const q of rooms(s,z))if(nearRoom(q,s,z)&&h>=q.floor-.85){
+        const [u,v]=roomLocal(q,s,z);
+        const fl=roomFloor(q,u,v,h+.6);
+        if(fl>-Infinity&&h>=fl-.85)g=Math.min(g,h-fl);
+        const roof=roomRoof(q,u,v,Infinity);
+        if(!q.room!.stairs&&h<=roof&&h>=q.floor+CEILING-.12)g=Math.min(g,-.25);
+        if(h>=q.floor&&h<q.floor+CEILING&&blocksSight(q,u,v,h-q.floor))g=Math.min(g,-.25);
+      }
+    }
+    return g;
+  },
   current:(s,z,h,d)=>skyPoolAt(s,z,h)!==undefined?poolCurrent(s,z):currentAt(s,z,simTime,d),
   collide(s,z,r,h,fromS,fromZ){
     [s,z]=nearby.slide(s,z,r,h,fromS,fromZ);
@@ -980,7 +995,7 @@ async function boot(){
  }
  player=createPlayer(physics,opening.s,opening.z);
  hero=createMaren(RS.scene,RS.uSunE,RS.surfaces.cloth);
- grappleVis=createGrappleVisual(RS.scene);
+ grappleVis=createGrappleVisual(RS.scene,physics.solidGap);
  restore();hero.update(.02,player.st,0);
  menus=folio(book,controls,{
    chart:fieldAtlas(world,book,RS.villages,houses,RS.masonry,RS.canopyAt,RS.boats.dinghies.map(v=>v.route),RS.mounts.animals),

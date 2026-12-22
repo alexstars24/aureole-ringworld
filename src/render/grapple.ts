@@ -1,22 +1,40 @@
 // Live 3D rope and brass grappling hook rendered in curved ringworld space.
+// Smoothly subdivides the PBD physical rope chain with Catmull-Rom interpolation
+// and parallel-transport frames so the braided hemp cord stays silky smooth.
 import * as THREE from 'three/webgpu';
-import { stripToWorld } from '../ring/const.ts';
+import { CIRC, stripToWorld } from '../ring/const.ts';
 import { GRAPPLE, type Body } from '../game/player.ts';
 
-const SEGS = 24;
+const VIS_SEGS = 64;
 const SIDES = 6;
 
-export function createGrappleVisual(scene: THREE.Scene) {
+const wrapS = (s: number) => ((s % CIRC) + CIRC) % CIRC;
+const ringDelta = (ds: number) => ds - Math.round(ds / CIRC) * CIRC;
+
+function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number) {
+  const t2 = t * t, t3 = t2 * t;
+  return 0.5 * (
+    2 * p1 +
+    (-p0 + p2) * t +
+    (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+    (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+  );
+}
+
+export function createGrappleVisual(
+  scene: THREE.Scene,
+  _solidGap?: (s: number, z: number, h: number) => number,
+) {
   const group = new THREE.Group();
   group.name = 'GrappleVisual';
   group.visible = false;
 
-  // Dynamic 6-sided braided cord tube (SEGS+1 rings x SIDES vertices)
-  const vertCount = (SEGS + 1) * SIDES;
+  // Dynamic 6-sided braided hemp cord tube (VIS_SEGS+1 rings x SIDES vertices)
+  const vertCount = (VIS_SEGS + 1) * SIDES;
   const posArr = new Float32Array(vertCount * 3);
   const nrmArr = new Float32Array(vertCount * 3);
   const idx: number[] = [];
-  for (let i = 0; i < SEGS; i++) {
+  for (let i = 0; i < VIS_SEGS; i++) {
     for (let j = 0; j < SIDES; j++) {
       const a = i * SIDES + j;
       const b = i * SIDES + ((j + 1) % SIDES);
@@ -32,10 +50,12 @@ export function createGrappleVisual(scene: THREE.Scene) {
   ropeGeo.setAttribute('normal', nrmAttr);
   ropeGeo.setIndex(idx);
 
+  // Warm natural braided hemp rope (readable in both bright sunlight and stone shadow)
   const ropeMat = new THREE.MeshStandardNodeMaterial({
-    color: 0x3b2f21,
-    roughness: 0.78,
-    metalness: 0.12,
+    color: 0x8f734e,
+    roughness: 0.82,
+    metalness: 0.06,
+    emissive: 0x221a10,
   });
   const ropeMesh = new THREE.Mesh(ropeGeo, ropeMat);
   ropeMesh.frustumCulled = false;
@@ -67,14 +87,14 @@ export function createGrappleVisual(scene: THREE.Scene) {
 
   scene.add(group);
 
-  const p0 = new THREE.Vector3();
-  const p1 = new THREE.Vector3();
-  const dir = new THREE.Vector3();
-  const up = new THREE.Vector3();
+  const ringPts: THREE.Vector3[] = Array.from({ length: VIS_SEGS + 1 }, () => new THREE.Vector3());
+  const ctrlWorld: THREE.Vector3[] = [];
+  const tangent = new THREE.Vector3();
+  const prevTangent = new THREE.Vector3();
   const right = new THREE.Vector3();
   const perp = new THREE.Vector3();
-  const pt = new THREE.Vector3();
-  const prevPt = new THREE.Vector3();
+  const rotAxis = new THREE.Vector3();
+  const rotQuat = new THREE.Quaternion();
 
   function update(st: Body) {
     const g = st.grapple;
@@ -84,45 +104,84 @@ export function createGrappleVisual(scene: THREE.Scene) {
     }
     group.visible = true;
 
-    // Slight right-hand offset from player centre so the rope reads cleanly in 1st & 3rd person
     const offS = -Math.sin(st.yaw) * 0.24 + Math.cos(st.yaw) * 0.16;
     const offZ = Math.cos(st.yaw) * 0.24 + Math.sin(st.yaw) * 0.16;
-    const startW = stripToWorld(st.s + offS, st.h + GRAPPLE.handHeight, st.z + offZ);
-    const tipW = stripToWorld(g.ts, g.th, g.tz);
-    p0.set(startW[0], startW[1], startW[2]);
-    p1.set(tipW[0], tipW[1], tipW[2]);
+    const handS = wrapS(st.s + offS), handZ = st.z + offZ, handH = st.h + GRAPPLE.handHeight;
 
-    dir.subVectors(p1, p0);
-    const span = dir.length();
-    if (span < 0.05) {
+    // Build ordered world-space control points from player hand -> anchor
+    ctrlWorld.length = 0;
+    if (g.phase === 'attached' && g.chain.length >= 2) {
+      const N = g.chain.length - 1;
+      for (let i = N; i >= 0; i--) {
+        const p = g.chain[i];
+        const wpt = i === N
+          ? stripToWorld(handS, handH, handZ)
+          : stripToWorld(p.s, p.h, p.z);
+        ctrlWorld.push(new THREE.Vector3(wpt[0], wpt[1], wpt[2]));
+      }
+    } else {
+      // In-flight or retracting: straight fast cord from hand to hook tip
+      const ds = ringDelta(g.ts - handS), dz = g.tz - handZ, dh = g.th - handH;
+      const steps = 8;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const wpt = stripToWorld(wrapS(handS + ds * u), handH + dh * u, handZ + dz * u);
+        ctrlWorld.push(new THREE.Vector3(wpt[0], wpt[1], wpt[2]));
+      }
+    }
+
+    const M = ctrlWorld.length - 1;
+    let totalLen = 0;
+    for (let i = 0; i < M; i++) totalLen += ctrlWorld[i].distanceTo(ctrlWorld[i + 1]);
+    if (totalLen < 0.05) {
       group.visible = false;
       return;
     }
-    dir.divideScalar(span);
 
-    // Local ring-up vector at midpoint for realistic catenary sag when slack
-    const midX = (p0.x + p1.x) * 0.5, midY = (p0.y + p1.y) * 0.5;
-    const midLen = Math.hypot(midX, midY) || 1;
-    up.set(-midX / midLen, -midY / midLen, 0);
+    // Smooth Catmull-Rom subdivision across the physical PBD chain (zero angular kinks)
+    for (let i = 0; i <= VIS_SEGS; i++) {
+      const f = (i / VIS_SEGS) * M;
+      const seg = Math.min(M - 1, Math.floor(f));
+      const t = f - seg;
+      const p0 = ctrlWorld[Math.max(0, seg - 1)];
+      const p1 = ctrlWorld[seg];
+      const p2 = ctrlWorld[Math.min(M, seg + 1)];
+      const p3 = ctrlWorld[Math.min(M, seg + 2)];
+      ringPts[i].set(
+        catmullRom(p0.x, p1.x, p2.x, p3.x, t),
+        catmullRom(p0.y, p1.y, p2.y, p3.y, t),
+        catmullRom(p0.z, p1.z, p2.z, p3.z, t),
+      );
+    }
 
-    // Build orthonormal cross-section frame around rope tangent
-    right.crossVectors(dir, up);
-    if (right.lengthSq() < 1e-4) right.set(0, 0, 1).cross(dir);
-    right.normalize();
-    perp.crossVectors(right, dir).normalize();
+    // Parallel-transport (Bishop) frame avoids twisting/pinching when rope curves over ledges
+    const radius = 0.025 + Math.min(0.025, totalLen * 0.0002);
+    for (let i = 0; i <= VIS_SEGS; i++) {
+      const pt = ringPts[i];
+      if (i === 0) tangent.subVectors(ringPts[1], ringPts[0]);
+      else if (i === VIS_SEGS) tangent.subVectors(ringPts[VIS_SEGS], ringPts[VIS_SEGS - 1]);
+      else tangent.subVectors(ringPts[i + 1], ringPts[i - 1]);
+      if (tangent.lengthSq() < 1e-8) tangent.set(1, 0, 0);
+      else tangent.normalize();
 
-    const slack = g.phase === 'attached' ? Math.max(0, g.length - span) : 0;
-    const sag = g.phase === 'flying'
-      ? Math.min(0.45, span * 0.008)
-      : Math.min(3.5, slack * 0.35 + (slack > 0.2 ? 0.25 : 0));
-    // Gently thicken rope over long spans so it stays readable at 100 m
-    const radius = 0.026 + Math.min(0.03, span * 0.00028);
-
-    for (let i = 0; i <= SEGS; i++) {
-      const u = i / SEGS;
-      const drop = 4 * u * (1 - u) * sag;
-      pt.lerpVectors(p0, p1, u).addScaledVector(up, -drop);
-      if (i > 0) prevPt.subVectors(pt, prevPt);
+      if (i === 0) {
+        right.set(0, 1, 0).cross(tangent);
+        if (right.lengthSq() < 1e-4) right.set(0, 0, 1).cross(tangent);
+        right.normalize();
+      } else {
+        rotAxis.crossVectors(prevTangent, tangent);
+        const sinA = rotAxis.length();
+        if (sinA > 1e-5) {
+          rotAxis.divideScalar(sinA);
+          const angle = Math.atan2(sinA, Math.max(-1, Math.min(1, prevTangent.dot(tangent))));
+          rotQuat.setFromAxisAngle(rotAxis, angle);
+          right.applyQuaternion(rotQuat);
+        }
+        // Re-orthogonalise right against tangent
+        right.addScaledVector(tangent, -right.dot(tangent)).normalize();
+      }
+      perp.crossVectors(tangent, right).normalize();
+      prevTangent.copy(tangent);
 
       for (let j = 0; j < SIDES; j++) {
         const a = (j / SIDES) * Math.PI * 2;
@@ -138,13 +197,18 @@ export function createGrappleVisual(scene: THREE.Scene) {
         nrmArr[idx3 + 1] = ny;
         nrmArr[idx3 + 2] = nz;
       }
-      prevPt.copy(pt);
     }
     posAttr.needsUpdate = true;
     nrmAttr.needsUpdate = true;
 
-    hookGroup.position.copy(p1);
-    hookGroup.lookAt(p1.x + dir.x, p1.y + dir.y, p1.z + dir.z);
+    const tipPt = ringPts[VIS_SEGS];
+    const prevTip = ringPts[VIS_SEGS - 1];
+    hookGroup.position.copy(tipPt);
+    hookGroup.lookAt(
+      tipPt.x + (tipPt.x - prevTip.x),
+      tipPt.y + (tipPt.y - prevTip.y),
+      tipPt.z + (tipPt.z - prevTip.z),
+    );
   }
 
   return { group, update };
