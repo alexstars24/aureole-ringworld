@@ -2,6 +2,13 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Merged traversal and display checks · Codex
+
+- **Scope.** Checked 84bb687 after the grapple merge. No change to runtime or bake inputs. Build and 241 tests in 32 files passed. Pages run 50955230119 succeeded. The new `tools/grapple-review.mjs` ran on both the disk build and the fresh public page: Enter, Q + R, attach, X, R, C, then walk over 1 m with W. It sets the starting pitch, not the hook state. This checks the keyboard path, not every swing or anchor.
+- **Contact and water.** Both normal and FAST=1 wall sweeps passed: 480 rooms, 178,564 clear approaches per pass, zero breaches, 47,528 obstructed starts excluded. The 100,073 qualifying upright face samples had no gaps. Water motion passed at ten sites; switching the jets off and back changed reflected light by 12.90 levels and restored it exactly.
+- **Moving views.** All three MAX_CLUSTER=15 sweeps passed on the merged file at 800 × 500. No ≥8-level return differences across 465 ring views and both sides of 480 doors. Largest connected reversals: 14 / 14 / 12 pixels. The matched 465-view comparison against caecd1c went from 45,652 to 16,404 reversing pixels and 23 to zero views with groups of 16 or more. These are tiny frozen turns, not a count of all visible defects in continuous play.
+- **Performance remains open.** Two moving runs, 1920 × 1248 fixed, 2.5–2.6 s warm-up then 3 s per site. Low Power Mode was on. Both missed 40 fps at quay-night, ice-banks, wood-road, hill-pasture, waterline and sky-riffle; court-lane and palace-stair passed. Worst repeat: waterline 26.1 fps, p95 55 ms. Same-session paired check (caecd1c → merged): pasture 32.5 → 31.3, waterline 30.0 → 31.3 fps. Do not attribute the whole gap to the merge or compare with earlier runs under unknown power settings. Next: profile pasture and waterline in both build orders under matched power, isolate vegetation and reflection costs and rerun the fixed-size gates before changing image quality.
+
 ## 2026-12-21 · Wall sweep, competing-face removal and view checks · Codex & Antigravity
 
 - **Setup.** No rebake over `d5aeae8` (grapple hook). Fresh checkout: `npm ci`, `npm run bake`, then `npm run build`. Merged Codex's uncommitted batch cleanly with `d5aeae8` (`CHANGELOG.md` and `src/app.ts` overlapped with no logic conflict).
