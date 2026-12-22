@@ -44,7 +44,7 @@ Read the shared instructions in `~/Desktop/AI/` first on the owner's Mac. Work d
 
 **Inhabited upper levels.** Keep the island archive separate from the changing public registers. Walk both ways from the gate to each garden in `tools/presence.mjs`. Test staff routes against the full building at the level of their feet, including the piers, not the valley below. Check work, sleep and reload in `tools/house-day.mjs`.
 
-**Occupied rooms.** A bed is either someone's actual berth or a guest place, not a filler prop. Do not add people to hide an empty street. Check the local hour, route, floor, sleeper and camera in that order. Run `node tools/overnight.mjs captures/beds Ringworld.html` for visible bodies, guest use, interruption and reload. Use the same clock ticks with or without a frame. A route count alone never establishes visibility.
+**Occupied rooms.** Every actual bed is usable, including cots, lofts and occupied berths. Match the household registry used to furnish the room; never treat a chest as a mattress. Wake the owner before yielding the place, keep it free while the traveller rests and release it on exit or reload. Test both local evening and morning. Do not add people to hide an empty street. Check the local hour, route, floor, sleeper and camera in that order. Run `node tools/overnight.mjs captures/beds Ringworld.html` for visible bodies, guest use, interruption and reload. Use the same clock ticks with or without a frame. A route count alone never establishes visibility.
 
 **Street conversation.** Keep ambient exchanges in the world. No overhead words or markers. The traveller addresses one person at a time and can leave under ordinary movement. Test the other person's return to work as well as the start of the exchange.
 

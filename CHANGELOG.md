@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Let travellers wake a resident, borrow any bed, rest until local evening or morning and return to the aisle. Keep owners off occupied beds and clear their way back.
+
 - 2026-12-22 · maaaxishere111 · Add physical PBD rope collision with thin-wall crest lift, hollow-dome CCD anti-tunneling, wooden floor contact, smooth Catmull-Rom braided hemp rendering, and cliff-edge/mantle/ceiling tether safety.
 
 - 2026-12-15 · Codex · Verify the merged wall and view sweeps, add a browser check for grapple release and resumed walking, and record low-power performance misses.

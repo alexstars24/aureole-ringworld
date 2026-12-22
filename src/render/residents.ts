@@ -156,11 +156,18 @@ export function createResidents(scene: THREE.Scene, walkers:ReturnType<typeof to
         data[o]=w.s;data[o+1]=w.z;w.height=walkers.footHeight(w);
         const q=w.house;
         data[o+2]=w.height+w.sleep*(q.floor+w.homeLife.surface-w.height);
-        data[o+3]=w.sleep===1?q.heading:w.f;
+        // Turn toward the aisle only as the body clears the pillow.
+        data[o+3]=w.f;
+        if(w.sleep){
+          const angle=q.heading-w.f;
+          data[o+3]+=Math.atan2(Math.sin(angle),Math.cos(angle))*Math.min(1,w.sleep*2);
+        }
         data[o+4]=w.phase;data[o+5]=moving;data[o+6]=w.seed;
         data[o+7]=w.scale-w.sleep*Math.max(0,w.scale-(w.homeLife.span-.1)/1.82);
         data[o+8]=w.look*(1-w.sleep);data[o+9]=w.sleep;data[o+10]=w.cargo;
-        data[o+11]=w.wave&&w.cargo?.16*Math.sin(w.wave*3.41)**2:
+        // Fold at the hips before lowering the legs, using the existing
+        // torso inclination channel rather than a second animation clock.
+        data[o+11]=w.sleep?2.9*w.sleep*(1-w.sleep):w.wave&&w.cargo?.16*Math.sin(w.wave*3.41)**2:
           moving<-2.5?.084+Math.sin(w.phase*1.73)*.04:
           w.saying?.066*speech:
           w.task==='visit'||w.task==='answer'?.036*(1+Math.sin(w.phase)):0;

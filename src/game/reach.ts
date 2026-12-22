@@ -1,7 +1,7 @@
 // Resolve one physical action from the traveller's eye. Recompute on use,
 // not from the last HUD update. A third-person camera cannot reach around a
 // wall and the doorway still works when the arm retracts.
-import { lampKey,roomLamp,roomLocal,insideRoom,hitBox,nearRoom,type roomIndex,CEILING } from '../ring/rooms.ts';
+import { berth,type Box,lampKey,roomLamp,roomLocal,insideRoom,hitBox,nearRoom,type roomIndex,CEILING } from '../ring/rooms.ts';
 import { localToStrip,type House } from '../ring/villages.ts';
 import type { Walker } from '../ring/townsfolk.ts';
 import type { RingScene } from '../render/scene.ts';
@@ -17,7 +17,8 @@ type Target =
   | {label:'Read petition'|'Read ruling';register:Register}
   | {label:'Board skiff'|'Take oars';route:Voyage}
   | {label:'Ride Woolback'|'Scratch muzzle';mount:RingScene['mounts']['animals'][number]}
-  | {label:'Lie down';bed:{s:number;z:number;h:number;yaw:number}}
+  | {label:'Wake resident';resident:Walker}
+  | {label:'Lie down';owner?:Walker;bed:{s:number;z:number;h:number;yaw:number}}
   | {label:'Sit down';seat:{s:number;z:number;h:number;yaw:number}}
   | {label:'Light lamp'|'Snuff lamp';key:string}
   | {label:'Pass shuttle';loom:NonNullable<ReturnType<RingScene['looms']['get']>>}
@@ -100,16 +101,30 @@ export function withinReach(st:Body,look:{pitch:number;yaw:number},scene:RingSce
   }
   for(const q of local){
     const [u,v]=roomLocal(q,s,z);
-    if(!insideRoom(q,u,v)||Math.abs(st.h-q.floor)>1.1)continue;
-    // The broad bed in each host house is for guests. Never infer a
-    // vacancy from whether a private tenant is visible or away at work.
-    if(q.room!.domestic&&Math.abs(st.h-q.floor)<.08){
-      const [l,r,,top,back,front]=q.room!.furniture[0];
+    if(!insideRoom(q,u,v))continue;
+    const room=q.room!,owner=scene.residents.tenants.get(q);
+    // Only the bays furnished with bedding are usable. Other identical
+    // footprints are linen chests, including the space below a loft.
+    function offerBed([l,r,base,top,back,front]:Box,tenant?:Walker){
+      if(Math.abs(st.h-q.floor-base)>.16)return;
       const x=(l+r)/2,t=(back+front)/2;
-      const [bs,bz]=localToStrip(q.s,q.z,q.heading,x,t);
-      const [a,b]=localToStrip(q.s,q.z,q.heading,x-Math.sign(x)*.56,Math.max(back+.23,Math.min(front-.23,v)));
-      consider({label:'Lie down',bed:{s:bs+.14*Math.cos(q.heading),z:bz+.14*Math.sin(q.heading),h:q.floor+top,yaw:q.heading+Math.PI}},a,b,q.floor+top,2.21);
+      const [a,b]=localToStrip(q.s,q.z,q.heading,
+        Math.max(l+.15,Math.min(r-.15,u)),Math.max(back+.18,Math.min(front-.18,v)));
+      if(tenant?.sleep){
+        if(!tenant.bedWait)consider({label:'Wake resident',resident:tenant},a,b,q.floor+top+.18,2.32);
+        return;
+      }
+      // The guest house has the pillow at the front; private headboards
+      // face the other way. Keep the short cot centred under the body.
+      const [bs,bz]=localToStrip(q.s,q.z,q.heading,x,t+(tenant?0:Math.min(.14,Math.max(0,(front-back-1.85)/2))));
+      consider({label:'Lie down',owner:tenant,bed:{s:bs,z:bz,h:q.floor+top,yaw:q.heading+(tenant?0:Math.PI)}},a,b,q.floor+top+.04,2.32);
     }
+    if(owner)offerBed(berth(q),owner);
+    else if(room.domestic){
+      offerBed(room.furniture[0]);
+      if(room.furniture[4])offerBed(room.furniture[4]);
+    }
+    if(Math.abs(st.h-q.floor)>1.1)continue;
     const loom=scene.looms.get(q);
     if(loom&&!loom.busy)consider({label:'Pass shuttle',loom},loom.s,loom.z,loom.y,2.08);
     const {x,y,z:t}=roomLamp(q),key=lampKey(q);

@@ -2,10 +2,22 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { CIRC, R, NX, NZ, SUN_TILT, stripToWorld, sunDir, sunLit, availableSky, skyFor, untilMorning, DAY_LENGTH } from '../src/ring/const';
+import { CIRC, R, NX, NZ, SUN_TILT, stripToWorld, sunDir, sunLit, availableSky, skyFor, nextRest, untilMorning, DAY_LENGTH } from '../src/ring/const';
 import { regionAt, regionBlend, REGIONS } from '../src/ring/regions';
 
 describe('ring geometry', () => {
+  it('rests to local dusk by day, then to local morning without repeating a boundary',()=>{
+    for(const s of [0,1500,12000,CIRC-.01]){
+      let phi=skyFor(s,0);
+      for(const phase of ['evening','morning','evening']){
+        const rest=nextRest(s,phi);
+        expect(rest.label).toBe('Sleep until '+phase);
+        expect(rest.seconds).toBeGreaterThan(250);
+        expect(rest.seconds).toBeLessThan(DAY_LENGTH);
+        phi=(phi+rest.seconds*2*Math.PI/DAY_LENGTH)%(2*Math.PI);
+      }
+    }
+  });
   it('wakes at the local morning across the seam, without skipping a day',()=>{
     for(const s of [0,1500,12000,CIRC-.01]){
       const night=skyFor(s,Math.PI)%(2*Math.PI);

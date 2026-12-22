@@ -395,7 +395,7 @@ function chest(B:Builder,l:number,r:number,y:number,h:number,u:number,v:number){
   B.box(x-.023,x+.023,h-.186,h-.024,(u+v)/2-.047,(u+v)/2+.047,iron,METAL);
 }
 
-export function fitBeds(B:Builder,homes:Set<House>){
+export function fitBeds(B:Builder,homes:ReadonlyMap<House,unknown>){
   for(const [q,dye] of B.bays){
     const [l,r,b,t,u,v]=berth(q),f=q.floor+b,h=q.floor+t;
     B.at(q.s,q.z,q.heading,nearKey(q.s,q.z));

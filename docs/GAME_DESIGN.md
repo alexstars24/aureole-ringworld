@@ -15,9 +15,11 @@ The player chooses a destination, decides how to reach it and follows whatever c
 
 ## Rest and waking
 
-A night is a choice, not a meter. A diamond on a green board marks the guest house. Lie down at the broad bed, stand up by moving, or choose **Sleep until morning** when it is late. Wake early without losing the part of the night already spent. Return to the aisle on the same floor. Save the approach, not a body inside furniture.
+Lying down and passing time are separate choices. Every actual bed works, from the small cot in the guest house to a first landing above a workshop. A green sign with a pale diamond marks a guest house, not a restriction on where the traveller may rest. A chest of the same dimensions is still a chest.
 
-Each private bed belongs to a household, even when empty. Where the workshop is downstairs, look for the sleeper on the first landing. A different town may still be at work. The sky completes a cycle in 24 minutes of ordinary active play; a stay advances the world to morning **here**, not at the map origin.
+Use **Wake resident** to rouse a sleeper. The owner sits up and leaves the berth before **Lie down** becomes available. Give the traveller a moment to take it. If it stays empty the owner can return; while it is taken, the owner can wait at home. Daylight still starts the ordinary workday.
+
+From the bed, choose **Sleep until evening** by day or **Sleep until morning** at night. A sky cycle takes 24 minutes of active play. The destination is local to the bed, but everyone shares the elapsed time. Wake early without losing time already spent. On standing or loading, return to the approach on the same floor, never to the mattress. A visitor's claim ends there.
 
 ## Movement and presence
 

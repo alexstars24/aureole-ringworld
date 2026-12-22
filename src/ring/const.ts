@@ -31,12 +31,20 @@ export function sunDir(phi: number): [number, number, number] {
 /** Sky angle that puts the light `delta` radians past local noon at ring position s. */
 export const skyFor = (s: number, delta: number) => s / R + Math.PI / 2 + delta;
 
-// Measure morning at the bed, not the map origin. Do not offer a
-// whole extra day when the local morning has already arrived.
+// Choose once at the bed. Wrap the local angle, not the global clock;
+// a tick landing on the boundary belongs to the new part of the day.
+export function nextRest(s:number,phi:number){
+  const turn=2*Math.PI,daySpan=1.48+.86;
+  let elapsed=((phi-skyFor(s,-.86))%turn+turn)%turn;
+  if(turn-elapsed<1e-9)elapsed=0;
+  if(Math.abs(elapsed-daySpan)<1e-9)elapsed=daySpan;
+  const day=elapsed<daySpan;
+  return {label:day?'Sleep until evening' as const:'Sleep until morning' as const,
+    seconds:DAY_LENGTH*((day?daySpan:turn)-elapsed)/turn};
+}
 export function untilMorning(s:number,phi:number){
-  const turn=2*Math.PI;
-  const delta=((skyFor(s,-.86)-phi)%turn+turn)%turn;
-  return delta>Math.PI+.04||delta<.001?0:DAY_LENGTH*delta/turn;
+  const rest=nextRest(s,phi);
+  return rest.label==='Sleep until morning'?rest.seconds:0;
 }
 
 function easedFraction(x: number) {

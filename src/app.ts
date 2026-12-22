@@ -2,7 +2,7 @@ import { currentAt } from './ring/water.ts';
 // Thin desktop entry: the simulation, atlas, input, score and land keep
 // separate state. Survey flight is independent of developer render overrides.
 import * as THREE from 'three/webgpu';
-import { CIRC, R, HW, sunLit, availableSky, DAY_LENGTH, untilMorning, stripToWorld, sunDir, skyFor } from './ring/const.ts';
+import { CIRC, R, HW, sunLit, availableSky, DAY_LENGTH, nextRest, stripToWorld, sunDir, skyFor } from './ring/const.ts';
 import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
 import { CEILING, blocksSight, insideRoom, roomAt, nearRoom, roomLocal, roomFloor, roomSoffit, roomRoof, roomIndex, pushRoom, sweepWalls } from './ring/rooms.ts';
 import { localToStrip, villageMaskAt } from './ring/villages.ts';
@@ -67,6 +67,7 @@ let aboard:Voyage|null=null,mounted:Mount|null=null;
 let footing:(Point&{h:number})|null=null;
 // Keep the approach as the checkpoint, not a pose inside the bed.
 let resting=false,sleepLeft=0;
+const approach={yaw:0,pitch:0};
 function restView(){
  const st=player.st;
  orbit.yaw=options.firstPerson?st.yaw:Math.atan2(st.z-footing!.z,st.s-footing!.s);
@@ -75,7 +76,10 @@ function restView(){
 function stand(){
  if(!footing)return;
  Object.assign(player.st,footing,{yaw:orbit.yaw});footing=null;
- if(resting){resting=false;sleepLeft=0;orbit.pitch=-.12;hudAcc=1;}
+ if(resting){
+   RS.residents.guestOf=null;resting=false;sleepLeft=0;hudAcc=1;
+   Object.assign(orbit,approach);player.st.yaw=approach.yaw;
+ }
 }
 function save(preferencesOnly=false){
  if(manual)return;
@@ -98,7 +102,7 @@ function save(preferencesOnly=false){
 function restore(recover=false){
  stopTalk();
  if(mounted)mounted.turn=mounted.speed=0;
- aboard=null;footing=null;mounted=null;resting=false;sleepLeft=0;
+ aboard=null;footing=null;mounted=null;resting=false;sleepLeft=0;RS.residents.guestOf=null;
  orbit.pitch=options.firstPerson?-.055:-.155;
  restorePosition(book,player,physics,orbit,recover);
  tracking.reset(orbit.dist);
@@ -322,7 +326,10 @@ function stepPlayer(dt:number){
    input.pitch=0;
  }
  if(footing){
-   if(input.jumpPressed||input.downPressed||Math.hypot(input.moveX,input.moveY)>.08)stand();
+   if(input.jumpPressed||input.downPressed||Math.hypot(input.moveX,input.moveY)>.08){
+     if(resting)input.jump=input.jumpPressed=false;
+     stand();
+   }
    else{followBody(dt,oldH,oldMode);return;}
  }
  const heading=st.yaw,fromS=st.s,fromZ=st.z;
@@ -696,7 +703,7 @@ function action(){
  if(mounted)return {label:'Dismount' as const};
  if(resting){
    if(sleepLeft)return {label:'Wake up' as const};
-   if(untilMorning(player.st.s,phi))return {label:'Sleep until morning' as const};
+   return nextRest(player.st.s,phi);
  }
  if(footing)return {label:'Stand up' as const};
  if(aboard)return {label:'Leave skiff' as const};
@@ -720,14 +727,19 @@ function interact(){
    trackNeighbours();soundtrack?.cue('tack');hudAcc=1;
    return;
  }
- if(target.label==='Sleep until morning'){
-   sleepLeft=untilMorning(player.st.s,phi);hudAcc=1;return;
+ if(target.label==='Wake resident'){
+   RS.residents.wake(target.resident);hudAcc=1;return;
+ }
+ if('seconds' in target){
+   sleepLeft=target.seconds;hudAcc=1;return;
  }
  if(target.label==='Wake up'){stand();return;}
  if(target.label==='Lie down'){
    const {s,z,h}=player.st;
    save();footing={s,z,h};player.resetMotion();
-   Object.assign(player.st,target.bed);resting=true;
+   approach.yaw=orbit.yaw;approach.pitch=orbit.pitch;
+   RS.residents.guestOf=target.owner??null;
+   Object.assign(player.st,target.bed);resting=true;hudAcc=1;
    restView();
    hudAcc=1;return;
  }
@@ -845,9 +857,9 @@ function advanceClock(dt:number){
 }
 // The normal clock has already advanced to this frame, including the
 // passenger seat. Budget only extra ticks after processing wake input.
-function passNight(){
+function passRest(normalTick:number){
  const deadline=performance.now()+5;
- sleepLeft=untilMorning(player.st.s,phi);
+ sleepLeft-=normalTick;
  for(let i=0;i<36&&sleepLeft>1e-7&&performance.now()<deadline;i++){
    const dt=Math.min(.1,sleepLeft);
    advanceClock(dt);
@@ -891,7 +903,7 @@ function frame(now:number){
  c.tap.clear();
  RS.advance(dt,phi,simTime,player.st.s,player.st.z);
  const skipping=sleepLeft>0;
- if(skipping)passNight();
+ if(skipping)passRest(dt);
  render(dt);
  updateLocation(dt);if(skipping)return;
  animalVoices(dt);

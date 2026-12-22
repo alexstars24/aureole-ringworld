@@ -17,7 +17,7 @@ export interface Walker{
   task:Task; rounds:number; pause:number; pace:number; speed:number; moving:number;
   occupied:boolean; crossed:boolean; draw:boolean; cargo:number; handed:boolean;
   s:number; z:number; height:number; f:number; look:number; ds:number; dz:number;
-  phase:number; wave:number; sleep:number; seed:number; robe:number; scale:number;
+  phase:number; wave:number; sleep:number; bedWait:number; seed:number; robe:number; scale:number;
   counters:Counter[];
 }
 
@@ -88,7 +88,7 @@ function arrive(w:Walker,dark:boolean,open:boolean){
     w.pause=w.task==='browse'?3.8+rhythm*3:w.task==='forge'?52+rhythm*59:6+rhythm*12;
     return;
   }
-  if(!outward){atHome(w,dark,rhythm);return;}
+  if(!outward){atHome(w,dark&&!w.bedWait,rhythm);return;}
   w.task=w.trip.stop;w.draw=w.task==='water';
   if(w.task==='tally'&&(w.post==='scribe'||w.post==='steward')){
     w.cargo=0;
@@ -134,7 +134,7 @@ function create(v:Village,home:Household,i:number,counters:Counter[]):Walker{
     task:'travel',rounds:0,pause:0,pace:0,speed:.97+.48*r(),moving:0,
     occupied:false,crossed:false,draw:false,cargo:0,handed:false,
     s:house.s,z:house.z,height:house.floor,f:house.heading,look:0,ds:0,dz:0,
-    phase:r()*6.28,wave:0,sleep:0,seed,robe,scale:post==='smith'?1:.944+seed*.112,counters};
+    phase:r()*6.28,wave:0,sleep:0,bedWait:0,seed,robe,scale:post==='smith'?1:.944+seed*.112,counters};
   w.b=porch.cum.at(-1)!;
   home.index=home.run?0:i%6;
   if(home.run){
@@ -218,6 +218,14 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
 
   return {
     people,talk,counters,footHeight,count:people.length,working:false,
+    tenants:new Map(people.map(w=>[w.house,w])),
+    guestOf:null as Walker|null,
+    wake(w:Walker){
+      if(!w.sleep||w.bedWait)return;
+      // Let the ordinary wake animation and return route clear the mattress.
+      w.bedWait=12;
+      w.pause=1;
+    },
     remember():TownClock{
       return {layout,stock:counters.map(c=>c.station.stock),people:people.map((w,i)=>[
         routes[i].indexOf(w.trip),w.t,w.dir,w.pause,w.rounds,w.homeLife.index,w.cargo,+w.occupied,+w.handed,
@@ -244,14 +252,14 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
           booked.add(trip.station);
         }
       }
-      talk.end();people.forEach(release);
+      talk.end();this.guestOf=null;people.forEach(release);
       for(const [i,w] of people.entries()){
         const [id,t,dir,pause,rounds,index,cargo,busy,handed,sleep,phase,f,ds,dz,pace]=save.people[i],trip=routes[i][id];
         const h=w.homeLife;
         w.trip=trip;w.path=trip.path;w.cum=trip.cum;w.b=trip.cum.at(-1)!;
         h.index=index;w.occupied=!!busy;if(busy)trip.station!.occupied=true;
         w.task=!pause?'travel':!t&&trip!==h.run&&trip!==h.crossing?trade(w):trip.stop;
-        Object.assign(w,{t,dir,pause,rounds,cargo,handed:!!handed,crossed:trip===h.crossing,sleep,phase,f,ds,dz,pace,wave:0,saying:0,inflection:0,draw:w.task==='water'&&pause>2.5});
+        Object.assign(w,{t,dir,pause,rounds,cargo,handed:!!handed,crossed:trip===h.crossing,sleep,phase,f,ds,dz,pace,bedWait:0,wave:0,saying:0,inflection:0,draw:w.task==='water'&&pause>2.5});
         const [s,z]=position(w);
         const e=sleep*sleep*(3-2*sleep),[x,y]=h.pillow;
         w.s=(s+ds)*(1-e)+x*e;w.z=(z+dz)*(1-e)+y*e;w.height=footHeight(w);
@@ -267,9 +275,13 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
       for(const w of people){
         const onIsland=w.post==='scribe'||w.post==='steward';
         const dark=(onIsland?courtNight:localNight?.[w.v.index]??night)>.34+.42*w.seed;
+        // A short courtesy interval becomes a reservation while a visitor
+        // lies here. Only the owner changes course, even far from the camera.
+        if(w===this.guestOf)w.bedWait=2;
+        else if(w.bedWait)w.bedWait=Math.max(0,w.bedWait-dt);
         // A sleeper has already reached the pillow. Advance breathing
         // and keep the wake delay, but do no path, avoidance or room work.
-        if(dark&&w.sleep===1&&w.task==='rest'&&!w.wave&&!w.saying&&talk.active?.person!==w){
+        if(dark&&!w.bedWait&&w.sleep===1&&w.task==='rest'&&!w.wave&&!w.saying&&talk.active?.person!==w){
           w.phase+=2.2*dt;
           w.pause=2+w.seed*8;
           w.moving=w.pace=0;
@@ -287,7 +299,8 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
         if(held)w.wave=Math.max(0,w.wave-dt);
         else{
           w.pause=Math.max(0,w.pause-dt);
-          if(w.task==='rest'&&dark)w.pause=2+w.seed*8;
+          if(w.task==='rest'&&dark&&!w.bedWait)w.pause=2+w.seed*8;
+          if(w.bedWait&&dark&&w.t===0&&w.task!=='travel'&&w.trip!==run&&w.trip!==crossing)w.pause=1;
           if(onIsland&&dark&&w.task==='tally')w.pause=Math.min(w.pause,1.1);
           if(w.task==='forge'&&dark)w.pause=Math.min(w.pause,.35);
           if(w.task==='visit')talk.exchange(w,residents.get(w.trip.station!),dt);
@@ -307,7 +320,9 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
             w.dir=-1;
           }
         }
-        w.sleep=Math.max(0,Math.min(1,w.sleep+dt*(w.task==='rest'&&w.pause>1?.72:-1.1)));
+        const wasSleeping=w.sleep;
+        w.sleep=Math.max(0,Math.min(1,w.sleep+dt*(w.task==='rest'&&w.pause>1&&!w.bedWait?.72:-1.1)));
+        if(w.bedWait&&wasSleeping>.5&&w.sleep<=.5)talk.sound(w,'aside');
         if(w.pause<=0&&!held&&w.task!=='travel'){
           if(!w.t&&w.trip!==run&&w.trip!==crossing)leaveHome(w,dark);
           else if(w.task==='browse'&&w.dir>0&&w.cargo)start(w,w.homeLife.shift!,-1);
@@ -321,7 +336,11 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
         const inside=w.trip!==run&&w.trip!==crossing&&(w.t<w.homeLife.porch.cum.at(-1)!||w.trip.stop==='rest');
         let side=0,wait=false;
         if(stepAside){
-          const gap=inside?Math.min(w.house.room!.fit!.door-.25,.61):1.04;
+          // The last turn is along the open side of the bed, not through
+          // a doorway. The door limit (.61) can never clear the .62 wait
+          // radius when the visitor stands directly on the return path.
+          const bedside=w.trip.stop==='rest'&&w.t>=w.cum.at(-2)!;
+          const gap=bedside?.78:inside?Math.min(w.house.room!.fit!.door-.25,.61):1.04;
           side=Math.abs(across)<.31&&Math.hypot(w.ds,w.dz)>.09?Math.sign(w.ds*sz-w.dz*cx)*gap:across>0?-gap:gap;
           wait=ahead>0&&ahead<1.03&&Math.abs(across-w.ds*sz+w.dz*cx)<.62;
         }else if(!inside&&w.task==='travel'){

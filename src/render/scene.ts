@@ -270,7 +270,7 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       }
     }
     walkers=townsfolk(villages,groundAt,masonry,(s,z)=>sampleField(world.water,s,z));
-    fitBeds(B,new Set(walkers.people.map(w=>w.house)));
+    fitBeds(B,walkers.tenants);
   });
 
   const {shore,shoreData,reg,RW,RH,forest,coverData,gradData,packData}=await grids;

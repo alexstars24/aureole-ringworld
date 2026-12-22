@@ -2,6 +2,13 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Shared beds and local rest · Codex
+
+- **Play.** Use E / Xbox X to wake a sleeper, again to lie down once the berth is clear, and again to sleep to local evening or morning. Wake early with interact, movement or jump. Only passing time accelerates the shared clock; the player can lie awake. A standing visitor no longer blocks the last turn back to the bed just because a doorway clearance was used in an open aisle.
+- **Ownership.** Furnishing and targeting use the same household map. The owner gets up along the existing route, allows a short interval for the guest and waits at home if necessary. The claim ends on standing or reload. No save format changes. No rebake over 54fca2a; fresh checkout: npm ci, npm run bake, npm run build.
+- **Checks.** Build and 247 tests passed. Chrome overnight found reachable targets for 220 home berths, eight guest beds and the narrow cot. Tested real wake and rest keys in a loft, an interrupted skip, return with the visitor still beside the bed, reload during a stay, guest-room morning, cot evening and 12 rendered sleeper samples. House-day restored all 220 routes exactly.
+- **Next check.** The reach sweep is not a full night in every room. Try waking a round-house resident from the foot of the bed and waiting without taking it. Check that the owner clears the visitor, returns without clipping the stove and resumes work at dawn.
+
 ## 2026-12-22 · Physical PBD grapple rope collision and smooth braided rendering · maaaxishere111
 
 - **Rope collision & anti-tunneling.** Added `World.solidGap` (terrain, sky islands/shards, masonry, building walls, roofs, and `roomFloor` wooden floors) and a lightweight 14-segment PBD Verlet rope chain solved once per frame (4 iterations, 3-point forward-difference surface normals, surface friction damping, sub-segment 18 cm parapet crest lift, and per-particle CCD to stop particles tunneling across 0.5 m hollow dome shells).
