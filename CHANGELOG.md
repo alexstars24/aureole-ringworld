@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Randomise fresh landfalls while preserving Continue. Correct steep camera angles, camera release and close shadow anchoring. Sweep scenery during travel, add mushroom crown and gill contact, tighten roofs, ceilings and resident sidesteps, and check grazing paths. Fit both island vaults with supported entrances, inset walls, rotor casings and matching floors. Put defect checks first in the game roadmap; defer the score.
+
 - 2026-12-15 · Codex · Use R alone to hook or release, X/C to reel or pay out, and Space to jump, climb or toggle the wing. Walking away feeds rope up to the edge. Keep Q for observation and pins on the atlas. Update controller equivalents, saved bindings and Reset keys.
 
 - 2026-12-15 · Codex · Let travellers wake a resident, borrow any bed, rest until local evening or morning and return to the aisle. Keep owners off occupied beds and clear their way back.

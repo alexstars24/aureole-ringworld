@@ -31,6 +31,7 @@ const stage=async(i,a,b,pitch=-.115)=>{
   },{i,a,b,pitch});await frames(8);
 };
 try{
+  await p.addInitScript(()=>{window.__quayStart=true;});
   await p.goto(pathToFileURL(process.argv[3]||'Ringworld.html').href);
   await load();
   const stalls=await p.evaluate(()=>__dbg.RS.mounts.animals.map(m=>!!__dbg.hoofGround(m)));

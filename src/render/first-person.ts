@@ -26,7 +26,7 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
   });
 
   return {frame,hand:(side:number)=>arms.find(a=>a.k===-side)?.hand,update(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,
-      phase:number,now:number,motion:boolean,reach=0,wave=false,drive=0,gait=0,fast=0){
+      phase:number,now:number,motion:boolean,reach=0,wave=false,drive=0,gait=0,fast=0,look=0){
     const reset=!frame.visible;
     frame.visible=visible;
     if(!visible)return;
@@ -80,6 +80,8 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
         y+=((wave?-.048:-.112)-y)*reach;
         z+=.125*reach;tilt+=.34*reach;roll-=(wave?.35*Math.sin(now*20):.17)*reach;
       }
+      // Relaxed arms stay below the shoulders when the eye turns skyward.
+      if(!raised&&st.mode!=='climb'&&st.mode!=='mantle')y-=.65*Math.sin(Math.max(0,look));
       tip.lerp(target.set(k*x,y,-z),smooth);
       arm.rotation.set(T.MathUtils.lerp(arm.rotation.x,tilt,smooth),k*.31,roll*k,'YXZ');
       arm.position.copy(tip).sub(target.set(0,-.31,0).applyQuaternion(arm.quaternion));

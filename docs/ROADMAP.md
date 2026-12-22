@@ -1,47 +1,63 @@
 # Roadmap
 
-**Goal:** a walk from the landing through a village to the high court should feel continuous, solid and inhabited. This is the live delivery order for the playable game. The checks below are targets, not claims about the current build.
+**What to build next.** A traveller should be able to start anywhere safe, notice something in the distance, reach it and find a place that works up close. A story is not required. This is the delivery order for the game itself, not a list of shipped features.
 
-[Experience and controls](GAME_DESIGN.md) · [System owners and tests](TECHNICAL_DESIGN.md) · [What works today](../README.md#play) · [Evidence and outstanding defects](DEVLOG.md)
+[Play today](../README.md#play) · [Design and controls](GAME_DESIGN.md) · [Art studies](ART.md) · [Technical design](TECHNICAL_DESIGN.md) · [Test evidence and handoff](DEVLOG.md)
 
 ## Now — the playable world
 
-**Milestone 1 · A stable walk.** Fix visible failures before adding content. Work in this order; measure cost throughout.
+### 1. Fix what breaks a journey
 
-| Focus | Review in play | Exit check |
+**This is the active milestone.** Fix a defect at the source before dressing the scene. A failure elsewhere in the same family belongs here too. Do not move on because one showcase view passes.
+
+| Priority | What should happen | How to check |
 |---|---|---|
-| Flicker and shadows | Start on the quay. Walk both ways on palace and village steps. Pan slowly, stop and return. Repeat at a threshold, on the forest road, ice and reeds, and across the valley. | With clock and eye fixed the same scene repeats. Separate moving sunlight from moving viewpoint. No flashing faces, crawling seams, jumps between shadow ranges or disappearing distant paths on the route. Inspect the sequence, not just counts. |
-| Solid routes | Walk and fly at walls, sheds, awnings, landings, both island chambers and the rotating cores. Approach from above, below and the side. | Body and camera stop at the visible surface. Doors, stairs, the open shaft and the route under a canopy still work. No invisible corner, forced climb or snap through thin roofs. |
-| Material depth | Step sideways under an awning, past a bed and along a branch at eye height. Repeat across the street. | Thickness, supports, folds and silhouette hold up from both sides. A thin surface does not become a row of flashing lines or a single flat edge. |
-| Light and water | Compare the court and valley at the same hour, then noon, rim crossing and night. Follow a stream to the falls, row across the pool and dive. | The upper shore can stay lit after the lower street darkens. Faces retain depth in shade. Water carries light, makes a broken reflection and lands where the pool responds. No tiled fronts, flat spray cards or whiteout. |
+| 1 · Solids | A wall stops a shoulder, an animal, a rider and a moving tool. A mushroom has a stem, a space beneath the gills and a crown you can land on. Cloth and foliage may yield; masonry cannot. | Approach both sides, corners, undersides and tops. Walk, jump, vault, fly fast, dismount, save and reload. Inspect gates, shutters, stairs, roofs, boats, caves, floating rocks and machinery as well as houses. Compare the visible surface with collision at the same instant. Check that real openings remain usable. |
+| 2 · Stable picture | Stopping should stop the view. No flashing surfaces, moving seams, shadow jumps or sudden changes in silhouette. | Repeat a fixed eye and sun, then move only the sun, only the eye, then both. Turn slowly, reverse and hold. Check the street, thresholds, paths, palace stairs, shaft, forest floor, reeds, ice, dunes and skyline at three distances. Inspect the differing frames. |
+| 3 · Camera and body | Look from the eyes in first person. In third person look up past the head, not from the boots. Looking down must not lift the lens into another floor. A passer-by cannot operate the camera. | Sweep both poles at normal and maximum zoom. Test close walls, water, a seated traveller, a moving neighbour, stairs, first/third person, reduced motion and held movement through flight changes. |
+| 4 · Start and recovery | Each fresh journey chooses safe ground across the ring. Continue restores the traveller, not a new roll. | Check the first visit, cancelling, starting over twice, resuming on foot, in transit and in the air, and returning to safe ground. No rebuilding the world or resetting preferences. |
+| 5 · Unfinished surfaces | The underside of a place should stand up to the same inspection as its front. | Follow the shaft under the palace to the machinery. Check load paths, joints and feet of supports. Repeat behind shops, beneath bridges, at waterfall impacts, under roofs and inside caves. Remove abandoned geometry and duplicate faces before adding ornament. |
 
-**Performance is a release check for every milestone.** Compare both builds on the same moving routes in both orders after equal warm-up. Include palace, forest, pasture, crowded street and falls. At fixed 1920 × 1248 clear 40 fps in **each** view, then aim for 60. Report slow frames, first entry, long stays and adaptive play separately. Do not hide a regression behind a lower resolution or a missing landmark.
+**Repeatable journey:** keep a controlled 15–30 minute route alongside random starts. Walk from a furnished house through a village, cross a working bridge, follow a stream into the woods, go below ground, emerge to the first clear view of the court, then approach by wing and walk inside. Stop and look back at every change of surface. Repeat in different light and from the reverse direction.
 
-## Next — an inhabited journey
+**Performance and architecture apply to every stage.** Compare the same moving routes on the same device, in both orders after equal warm-up. At fixed 1920 × 1248 the first target is **40 fps in each scene**, then 60. Record slow frames, first entry, long stays and adaptive play separately. Include dense woodland, crowded streets, palace, pasture and falls. Never trade away a landmark or reduce test resolution to pass. Share the source of shape, time and movement across rendering, physical contact and sound. Profile before adding caches. Load the immediate route first; fill in distant detail without a visible switch or a second simulation.
 
-**Milestone 2 · Leave at dusk, return in the morning.** Follow one household from the lane to work and back. Test by walking, leaving the area and reloading.
+## Next — make places convincing
 
-- **People and animals.** Check all eight villages at local morning, midday and night. Separate residents assigned, outside, visible from an approach and reachable. A quiet lane should have an explanation: work nearby, shelter or sleep. Test work handoffs and a conversation, not just population counts. Follow wildlife between cover, food and water.
-- **Interaction.** Check [rest and waking](GAME_DESIGN.md#rest-and-waking) in each village, including an interrupted night. Compare a traveller asleep and away at the same hour. Then follow a parcel from a rack to a household bench and let the next shift use it. Test a full shelf, a blocked approach, leaving and reloading. Let the result show in the room rather than a task list.
-- **Body and sound.** Compare [both views and traversal](GAME_DESIGN.md#body-and-camera) at a rail, stairs and jetty. Preserve held input, hand and foot contact, a stable horizon and third-person framing with a passer-by. Test reduced motion and controller. Trace hiss and repeated taps to [actual sources](AUDIO.md#listening-for-a-cause). A still shore can be quiet.
+### 2. Light, depth and materials
 
-## Later — distinct places and routes
+Establish a day, dusk and night reference from identical viewpoints. Separate direct sun, sky fill, reflected light and local lamps. A high shore can stay lit after the lower street darkens. Test a shaded face, an interior lit through a door, a sunlit wall and a reflection together before changing exposure. Preserve the curved horizon and distant contrast without a grey veil. Judge quiet and spectacular scenes separately.
 
-**Milestone 3 · Recognise a place from both shores.** Retain two broad forms of open country, plains and hills, each larger than any other single landscape. Measure without double counting. Walk the transitions between green and gold pasture, forest, ice and sand. Check foliage, rock, wall recesses and timber from the side and across distance. A breeze should move water, cloth and leaves coherently.
+Build structural depth before surface wear. From across the valley keep volume, material grain and the large light pattern; across a street keep joints and recesses; at arm’s length add edge wear, wet lines and tool marks. Compare moving views, not concept art alone.
 
-Trace a route from the working quay through an occupied building to the upper gardens. Resolve foundations, drainage, balconies and tower access before adding ornament. Compare [the inlet and crown studies](ART.md#spring-to-crown) with play. Repeat on foot, by mount, boat and wing; check hand positions, steering and safe dismount. Keep the ordinary glide controls and unmarked field glass.
+### 3. Land, water and ecology
 
-### Candidates, not commitments
+Keep plains and rolling hills each more extensive than any other single landscape. Let drainage, exposure, soil and erosion shape irregular boundaries. Distinguish green meadow from dry savanna by growth, tree form and ground cover. Test dunes, ice, wooded hills, wetlands and caves from both shores and on foot. Forests need gaps, regeneration, fallen wood and a feeding layer, not repeated trees.
 
-- **A route left behind.** Try a hand winch on the lower shards. The first ascent needs reachable successive holds. On the return the traveller could rig a removable downhill cargo line between two points already visited. It carries a traveller or a load; it never supports an island.
-- **A second shoreline.** A mill release might uncover worn paving, mooring sockets and a way beneath a spillway. Let a wet line on a pier, grounded boats and the retreat of feeding birds announce the change. Test the reverse journey as water returns before opening the path.
+Trace water from spring through pool, mill and falls to the lake bed. Let current, small wind waves, broken reflections, shoreline response and floating bodies agree. No repeated scrolling fronts, bright sheets or flat spray. Use air movement to explain cloth, leaves and ripples, not a continuous noise track.
 
-- **Underground and seasonal routes.** Extend branches or change water levels and plant cover only when collision, navigation and persistence can follow the change. Test crouching only against a useful low passage.
+### 4. Buildings, settlements and the crown
+
+Give each settlement a reason for its location, street pattern and materials. Vary homes by household, occupation and repairs. Test foundations, drainage, entrances, upper floors, furniture use and actual access before ornament. Keep the public link at Crownbridge distinct from the royal skyline. Judge the palace from the valley, the glide approach, the arrival court and the passage underneath. A grand silhouette needs recognisable human scale at the door.
+
+## Later — a world worth revisiting
+
+### 5. People, movement and physical sound
+
+Follow a household through work, conversation, sleep, absence and reload across all eight villages. Explain a quiet street by where people went. Track wildlife between food, water and shelter. Make posture, grip, planted feet, shadows, footsteps and displaced material agree. Review walking, vaulting, swimming, rowing, riding and gliding in both views. Compare character proportions in play before choosing a new art style. Tie local sound to a moving source and listener; allow silence.
+
+### 6. Discovery, interaction and interface
+
+Let a player learn by observation, use an object and return to see a consequence. Start with a parcel carried from a rack to a working bench, or a mill release uncovering worn mooring stones and a passage. Test interruption, blocked space and persistence. Keep conversation personal, the view free of overhead labels, controls simple and the field glass optical. Make the atlas, prompts and settings agree on one action. Test the keyboard, a single-click trackpad and a controller.
+
+**Ideas to test, not approved features:** a single committed grapple pull rather than mid-air rope management; a hand lantern revealing mineral seams; a seasonal underground branch; a return cargo line between previously reached ledges. Prototype one useful journey before adding a binding or an inventory system. A line never holds an island aloft.
 
 ## Deferred
 
-**Music production.** Keep the [score brief](AUDIO.md#score) and existing playback. Reopen after the playable priorities settle and the collaborators can compare actual performances. This does not block work on physical sound sources.
+### 7. Music
+
+Keep current playback and the [score brief](AUDIO.md#score). Return to composition last. Compare complete performances with the collaborators: sparse exploration cues separated by real quiet, a simple recurring melody, Celtic colour within an orchestral palette, no vocals. This does not defer physical sound fixes.
 
 ## Maintaining this plan
 
-Keep one active milestone. Put a reproducible defect and its evidence in the [handoff](DEVLOG.md), not a second task list here. Move a milestone on only after reviewing its route. Keep agreed stage briefs as snapshots: [01 · Presence](plans/01-presence.md).
+Keep one active milestone. Record reproducible defects, measurements and outstanding checks in the [handoff](DEVLOG.md) and released changes in the [changelog](../CHANGELOG.md). Keep [earlier stage briefs](plans/01-presence.md) as snapshots. Story and setting live in their own documents.

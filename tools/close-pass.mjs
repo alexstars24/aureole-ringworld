@@ -12,6 +12,8 @@ const p=await browser.newPage({viewport:{width:1060,height:648}}),issues=[];
 p.on('console',m=>{if(m.type()==='error')issues.push(m.text().slice(0,150))});
 p.on('pageerror',e=>issues.push(e.message));
 try{
+ // Keep the bridge worker on the same daylight shift for the neighbour pass.
+ await p.addInitScript(()=>{window.__quayStart=true;});
  await p.goto(pathToFileURL(file).href);
  await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});
  await p.click('#begin');

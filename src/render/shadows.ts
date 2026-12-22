@@ -198,14 +198,13 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
       // Anchor the middle pair to the nearest fixed district instead of
       // the last camera cut: arriving by either route gives the same phase.
       if(b===local)b.pivot.copy(cam).multiplyScalar(1/margin).round().multiplyScalar(margin);
-      if(b===close&&b.pivot.distanceToSquared(cam)>(4*margin)**2){
-        const old=b.maps[turn].l.target.position;
-        b.pivot.copy(old.distanceToSquared(cam)<(2*margin)**2?old:cam);
-      }
+      // Keep one local origin through a continuous walk. Replacing it with
+      // whichever endpoint drew last changed the other map's texel phase.
+      if(b===close&&(relocated||b.pivot.lengthSq()===0))b.pivot.copy(cam);
       for(let i=0;i<2;i++){
         const m=b.maps[i],key=(cell+((cell^i)&1))&(b.cells-1);
         const target=m.l.target.position;
-        if(key===m.key && (b===close||!cut&&!(b===local&&relocated)) &&
+        if(key===m.key && (b===close?!relocated:!cut&&!(b===local&&relocated)) &&
            (b===ring||target.distanceToSquared(cam)<=margin**2)){
           // Redraw moving casters into the same texels. Re-aiming an
           // unchanged endpoint introduced a new phase on a small turn.

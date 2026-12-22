@@ -11,6 +11,7 @@ try{
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(/GPUValidationError|Error while parsing/.test(m.text()))errors.push(m.text());});
+  await p.addInitScript(()=>{window.__quayStart=true;});
   const response=await p.goto(url.startsWith('https:')?url:pathToFileURL(url).href);
   assert(response.ok());
   await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});

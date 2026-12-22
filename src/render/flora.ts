@@ -6,6 +6,7 @@ import { Fn, attribute, vec2, vec3, float, sin, cos, varying, uniform, normalize
   length, dFdx, dFdy } from 'three/tsl';
 import { ambient } from './light.ts';
 import { visibleInstances } from './visible.ts';
+import { BellHull } from '../ring/bell-hull.ts';
 import { bellBands, bellCuts } from './bellcap.ts';
 import {stripView, CAP, GILLS, WEATHER, RIND, FISSURE_LAYER, reliefNormal } from './surfaces.ts';
 import { CIRC, HW, DX, NX, NZ } from '../ring/const.ts';
@@ -55,6 +56,19 @@ export function createBellcaps(scene: THREE.Scene, world: WorldData, forest: (s:
     // heading, cap width, colour, lean
     all2.set([rr * 6.283, 0.85 + 0.45 * ((rr * 7.3) % 1), tint, (rr * 13.7) % 1], i * 4);
   });
+  // Reuse a stable cut, independent of the current lens or shadow LOD.
+  const hulls=new Map<number,BellHull>();
+  function hull(i:number){
+    const cached=hulls.get(i);
+    if(cached)return cached;
+    const g=cuts[1],j=4*i;
+    const shell=new BellHull(all[j],all[j+1],all[j+2],all[j+3],all2[j],all2[j+1],(all2[j+3]-.5)*.22,
+      g.attributes.position.array,g.index!.array,g.attributes.panel.array);
+    // Bound retained triangle grids during long flights through the wood.
+    if(hulls.size>=48)hulls.delete(hulls.keys().next().value!);
+    hulls.set(i,shell);
+    return shell;
+  }
   geo.setAttribute('bi',new THREE.InstancedBufferAttribute(all,4));
   geo.setAttribute('bj',new THREE.InstancedBufferAttribute(all2,4));
   geo.instanceCount=n;
@@ -153,5 +167,5 @@ export function createBellcaps(scene: THREE.Scene, world: WorldData, forest: (s:
     zoom.value=Math.min(3.6,Math.max(1,.56/Math.tan(fov*Math.PI/360)));
     visible.trim(eye,column,cam,mid,zoom.value);
   }
-  return { count:n,list,trim,tap(s:number,z:number){tapped.value.set(s,z,C.uTime.value);} };
+  return { count:n,list,hull,trim,tap(s:number,z:number){tapped.value.set(s,z,C.uTime.value);} };
 }

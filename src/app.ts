@@ -6,6 +6,7 @@ import { CIRC, R, HW, sunLit, availableSky, DAY_LENGTH, nextRest, stripToWorld, 
 import { loadWorld, sampleField, type WorldData } from './ring/data.ts';
 import { CEILING, blocksSight, insideRoom, roomAt, nearRoom, roomLocal, roomFloor, roomSoffit, roomRoof, roomIndex, pushRoom, sweepWalls } from './ring/rooms.ts';
 import { localToStrip, villageMaskAt } from './ring/villages.ts';
+import { landfall } from './game/landfall.ts';
 import { Neighbours } from './game/neighbours.ts';
 import { wrap,offset,type Point } from './ring/country.ts';
 import { channelAt } from './ring/spillway.ts';
@@ -109,17 +110,44 @@ function restore(recover=false){
  controls.clear();mouse.reset();
 }
 function lock(){if(!controls.pad&&playing()&&!menus.active&&document.pointerLockElement!==cv){try{cv.requestPointerLock()?.catch(()=>{});}catch{/* dragging is also supported */}}}
-function enter(){
+function newLanding(last?:Point){
+ return landfall({
+   terrain:RS.groundAt,
+   dryAndClear(s,z,h){
+     if(water(s,z,h)>h-.16||platform(s,z,h+.5,true)>h-.2||physics.soffit!(s,z,h)<h+3)return false;
+     const [x,y]=collideHouses(s,z,.84,h);
+     return Math.hypot(offset(x-s),y-z)<.001;
+   },
+   clearScenery(s,z,h){
+     if(RS.bellcaps.some(([x,y,k])=>Math.hypot(offset(x-s),y-z)<.8*k+2))return false;
+     if(RS.residents.people.some(w=>Math.hypot(offset(w.s-s),w.z-z)<3)||
+       RS.mounts.animals.some(m=>Math.hypot(offset(m.s-s),m.z-z)<4))return false;
+     for(const herd of RS.fauna.pastures)if(herd.beasts.some(b=>Math.hypot(offset(b.s-s),b.z-z)<3))return false;
+     RS.prepareScenery(s,z,h);
+     for(const list of [RS.trunks,RS.boulders])for(const v of list)
+       if(Math.hypot(offset(v.s-s),v.z-z)<v.r+2)return false;
+     return true;
+   },
+ },last);
+}
+function enter(lastPlace?:Point){
  if(menus.active||playing())return;
- const fresh=book.duration===0&&!book.rest;
+ const fresh=book.duration===0&&!book.rest&&!book.wingSave&&!book.passage&&!book.saddle;
+ nearby.clear();
+ const quay=fresh&&(window as any).__quayStart===true;
+ if(fresh)book.rest=quay?{...opening}:newLanding(lastPlace);
  sound.start();if(!soundtrack)soundtrack=soundscape(sound.context(),(s,z,h)=>({
    interior:roomAt(rooms(s,z),s,z,h),
    soffit:RS.masonry.soffit(s,z,h),ground:RS.groundAt(s,z),bank:RS.bankAt(s,z),canopy:RS.canopyAt(s,z),
    paved:(villageMaskAt(RS.villages,s,z)?.[0]??0)>101||Math.abs(h-RS.masonry.support(s,z,h))<.04,
  }));
  document.body.classList.add('playing');cameraMode='body';override=null;
- phi=fresh?skyFor(opening.s,-.78):book.clock;restore();
- if(fresh&&options.firstPerson)orbit.pitch=.13;
+ phi=fresh?skyFor(book.rest!.s,-.78):book.clock;
+ const start=book.wingSave??book.rest??opening;
+ RS.prepareScenery(start.s,start.z,start.h);
+ trackNeighbours(start);
+ restore();
+ if(quay&&options.firstPerson)orbit.pitch=.13;
  // The active-world clock resumes the rowers and feeding runs together.
  simTime=book.duration;
  restoreBoards(RS.windows,book.shutters);
@@ -127,6 +155,7 @@ function enter(){
  // with the title view's herd and shutters. Load exact routes last.
  RS.advance(0,phi,simTime,player.st.s,player.st.z);
  RS.residents.restore(book.wards);
+ trackNeighbours();
  RS.boats.fleet.forEach((v,i)=>v.pilot.at(simTime,book.delays?.[i]??0));
  const ticket=book.passage,boat=ticket&&RS.boats.all[ticket.index];
  const last=book.saddle,m=last&&RS.mounts.animals[last.index];
@@ -141,7 +170,7 @@ function enter(){
    orbit.yaw=ticket.yaw;orbit.pitch=ticket.pitch;
    rowBoat(0);
  }else stepPlayer(.001);
- render(.016);lock();
+ render(.016);lock();if(fresh)save();
 }
 // Keep a flock from turning a modest per-animal call rate into a chorus.
 let voiceT=0,flockRest=0,herdRest=0;
@@ -184,20 +213,30 @@ function animalVoices(dt: number) {
 function water(s:number,z:number,h=player?.st.h??0){return skyPoolAt(s,z,h)??channelAt(s,z,h)??sampleField(world.water,s,z);}
 function ground(s:number,z:number){return Math.max(RS.groundAt(s,z),water(s,z));}
 const nearby=new Neighbours();
-function trackNeighbours(){
+function trackNeighbours(p:Point&{h:number;mode?:string}=player.st){
   nearby.clear();
-  const p=player.st;
-  for(const [s,z,size] of RS.bellcaps)if(Math.abs(offset(s-p.s))<22&&Math.abs(z-p.z)<22){
-    nearby.add(s,z,RS.groundAt(s,z)-.35,size*.65,size*.088);
+  const reach=p.mode==='flight'?86:24;
+  for(let i=0;i<RS.bellcaps.length;i++){
+    const [s,z,size,,seed]=RS.bellcaps[i];
+    if(Math.abs(offset(s-p.s))>reach+size||Math.abs(z-p.z)>reach+size||
+      Math.abs(p.h-RS.groundAt(s,z))>reach+size)continue;
+    const shell=RS.bellHull(i);
+    nearby.addCap(shell);
+    // Tapered stem sections follow the same lean as the crown.
+    const a=seed*6.283,lean=(seed*13.7%1-.5)*.22*size;
+    for(const [bottom,top,r] of [[-.09,.115,.123],[.115,.36,.083],[.36,.47,.114],[.47,.68,.099]]){
+      const d=lean*((bottom+top)*.5)**2;
+      nearby.add(s+d*Math.cos(a),z+d*Math.sin(a),shell.base+bottom*size,(top-bottom)*size,r*size);
+    }
   }
-  for(const t of RS.boulders)if(Math.abs(offset(t.s-p.s))<23&&Math.abs(t.z-p.z)<23)
+  for(const t of RS.boulders)if(Math.abs(offset(t.s-p.s))<reach&&Math.abs(t.z-p.z)<reach)
     nearby.add(t.s,t.z,t.h,t.top,t.r);
   for(const t of RS.trunks){
-    if(Math.abs(offset(t.s-p.s))<21&&Math.abs(t.z-p.z)<21)nearby.add(t.s,t.z,t.h,t.top,t.r);
+    if(Math.abs(offset(t.s-p.s))<reach&&Math.abs(t.z-p.z)<reach)nearby.add(t.s,t.z,t.h,t.top,t.r);
   }
   nearby.sealScenery();
   for(const w of RS.residents.people){
-    if(Math.abs(w.s-p.s)>21||Math.abs(w.z-p.z)>21)continue;
+    if(Math.abs(offset(w.s-p.s))>21||Math.abs(w.z-p.z)>21)continue;
     if(w.sleep>.5){
       const f=w.house.heading;
       for(const u of [-.56,0,.56])nearby.add(w.s+u*Math.cos(f),w.z+u*Math.sin(f),w.house.floor+w.homeLife.surface,.39,.32);
@@ -230,9 +269,10 @@ function trackNeighbours(){
     nearby.add(b.s+1.36*x,b.z+1.36*y,floor,1.19*k,.34*k);
   }
 }
+const slideBodies=nearby.slide.bind(nearby);
 const physics:World={ground:solidGround,platform,water,circ:CIRC,halfWidth:HW,
   soffit(s,z,h){
-    let low=RS.masonry.soffit(s,z,h);
+    let low=Math.min(RS.masonry.soffit(s,z,h),nearby.soffit(s,z,h));
     for(const q of rooms(s,z))if(nearRoom(q,s,z)){
       const [x,t]=roomLocal(q,s,z);
       low=Math.min(low,roomSoffit(q,x,t,h));
@@ -242,7 +282,7 @@ const physics:World={ground:solidGround,platform,water,circ:CIRC,halfWidth:HW,
   solidGap(s,z,h){
     let g=h-RS.groundAt(s,z);
     if(g>0&&h<800){
-      g=Math.min(g,RS.masonry.eyeGap(s,z,h,0));
+      g=Math.min(g,RS.masonry.eyeGap(s,z,h,0),nearby.cameraGap(s,z,h,0));
       for(const q of rooms(s,z))if(nearRoom(q,s,z)&&h>=q.floor-.85){
         const [u,v]=roomLocal(q,s,z);
         const fl=roomFloor(q,u,v,h+.6);
@@ -256,8 +296,7 @@ const physics:World={ground:solidGround,platform,water,circ:CIRC,halfWidth:HW,
   },
   current:(s,z,h,d)=>skyPoolAt(s,z,h)!==undefined?poolCurrent(s,z):currentAt(s,z,simTime,d),
   collide(s,z,r,h,fromS,fromZ){
-    [s,z]=nearby.slide(s,z,r,h,fromS,fromZ);
-    return sweepWalls(collideHouses,s,z,r,h,fromS,fromZ);
+    return sweepWalls(collideHouses,s,z,r,h,fromS,fromZ,slideBodies);
   }};
 
 type CameraTransform={pos:number[];tgt:number[];up:number[]};
@@ -271,7 +310,10 @@ function placeCamera() {
   const t = new THREE.Vector3(Math.cos(th), Math.sin(th), 0), up = new THREE.Vector3(-Math.sin(th), Math.cos(th), 0), zz = new THREE.Vector3(0, 0, 1);
   const f = t.clone().multiplyScalar(Math.cos(cam.pitch) * Math.cos(cam.yaw)).addScaledVector(zz, Math.cos(cam.pitch) * Math.sin(cam.yaw)).addScaledVector(up, Math.sin(cam.pitch));
   const c = RS.camera;
-  c.position.set(p[0], p[1], p[2]); c.up.copy(up);
+  c.position.set(p[0], p[1], p[2]);
+  // Use the pitch tangent, not an up vector parallel to the sightline at the poles.
+  c.up.copy(up).multiplyScalar(Math.cos(cam.pitch))
+    .addScaledVector(t,-Math.sin(cam.pitch)*Math.cos(cam.yaw)).addScaledVector(zz,-Math.sin(cam.pitch)*Math.sin(cam.yaw));
   c.lookAt(p[0] + f.x, p[1] + f.y, p[2] + f.z);
   c.updateMatrixWorld();
 }
@@ -287,7 +329,7 @@ function platform(s:number,z:number,h?:number,includeRoof=false){
   return support;
 }
 function solidGround(s:number,z:number,h?:number){
-  return Math.max(RS.groundAt(s,z),platform(s,z,h,true));
+  return Math.max(RS.groundAt(s,z),platform(s,z,h,true),h===undefined?-Infinity:nearby.support(s,z,h));
 }
 function collideHouses(s:number,z:number,r:number,h:number,bodyHeight=1.8):[number,number]{
   for(const boat of RS.boats.all)if(Math.abs(offset(s-boat.s))<3.4)[s,z]=clearHull(s,z,h,r,bodyHeight,boat);
@@ -372,7 +414,7 @@ function followBody(dt:number,oldH:number,oldMode:Mode,walked=0){
     const stair=RS.masonry.stairAt(st.s,st.z,st.h);
     if(stair){st.groundS=stair.across?stair.grade:0;st.groundZ=stair.across?0:stair.grade;}
   }
-  hero.update(dt,st,simTime,daylight(st.s,st.h+1.4,st.z),seated,stroke,walked,resting);
+  hero.update(dt,st,simTime,daylight(st.s,st.h+1.4,st.z),seated,stroke,walked,resting,orbit.pitch);
   const landing=oldMode==='air'||oldMode==='glide'||oldMode==='mantle';
   const stride=oldMode==='ground'&&previous!==hero.step()&&walked>.22*dt;
   if(st.mode==='ground'&&!seated&&(stride||landing)){
@@ -421,7 +463,7 @@ function render(dt: number) {
     if(craft)hero.takeOars(craft.oars);
   }
   const reins=!mounted||Math.cos(cam.yaw-mounted.yaw)>.59&&Math.abs(cam.pitch)<1.02;
-  hero.eye(lens,!resting&&reins&&cameraMode!=='fixed'&&options.firstPerson&&playing()&&(surveying()||!controls.down('mark'))&&lens.fov>58,dt,player.st,simTime,options.motion);
+  hero.eye(lens,!resting&&reins&&cameraMode!=='fixed'&&options.firstPerson&&playing()&&(surveying()||!controls.down('mark'))&&lens.fov>58,dt,player.st,simTime,options.motion,cam.pitch);
   grappleVis.update(player.st);
   RS.mounts.update(simTime,cam,mounted,solidGround,hero.hand);
   updateExposure(dt);
@@ -521,19 +563,10 @@ function traceGrapple(){
  let near=0;
  function at(t:number){
    const x=origin.x+t*dir.x,y=origin.y+t*dir.y,z=origin.z+t*dir.z,s=wrap(Math.atan2(x,-y)*R),h=R-Math.hypot(x,y);
-   let height=h-RS.groundAt(s,z);
-   if(height>0&&h<800){
-     height=Math.min(height,RS.masonry.eyeGap(s,z,h,0));
-     for(const q of rooms(s,z))if(nearRoom(q,s,z)&&h>=q.floor){
-       const [u,v]=roomLocal(q,s,z);
-       const roof=roomRoof(q,u,v,Infinity);
-       if(!q.room!.stairs&&h<=roof&&h>=q.floor+CEILING-.12)height=0;
-       if(h<q.floor+CEILING&&blocksSight(q,u,v,h-q.floor))height=0;
-     }
-   }
+   const height=physics.solidGap!(s,z,h);
    return {s,z,h,height};
  }
- for(let t=.6;t<=maxDist;t+=Math.min(2.2,.25+t*.015)){
+ for(let t=.6;t<=maxDist;t+=.12){
    const v=at(t);if(Math.abs(v.z)>HW)break;
    if(v.height>0){near=t;continue;}
    let far=t;for(let i=0;i<11;i++){const m=(far+near)/2;if(at(m).height>0)near=m;else far=m;}
@@ -577,7 +610,7 @@ function atCrossing(){
 const bridlePath:Path={ground:solidGround,water,blocked(s,z,h,r,height,a,b){
  const [x,y]=collideHouses(s,z,r,h,height);
  if(Math.abs(x-s)+Math.abs(y-z)>.001)return true;
- const [u,v]=nearby.slide(s,z,r,h,a,b);
+ const [u,v]=nearby.slide(s,z,r,h,a,b,height);
  return Math.abs(u-s)+Math.abs(v-z)>.001;
 }};
 function rideOverland(dt:number){
@@ -880,7 +913,7 @@ function frame(now:number){
 }
 let mixMode=-1;
 function input(){
- $('begin').onclick=enter;$('new-game').onclick=()=>menus.open('confirm');$('options').onclick=()=>menus.open('settings');
+ $('begin').onclick=()=>enter();$('new-game').onclick=()=>menus.open('confirm');$('options').onclick=()=>menus.open('settings');
  cv.addEventListener('click',lock);
  let lockTime=-Infinity;
  document.addEventListener('pointerlockchange',()=>{
@@ -924,6 +957,7 @@ async function boot(){
  const home=RS.mounts.animals.map(m=>({...m})),moored=RS.boats.dinghies.map(b=>({...b.route}));
  const dawn=RS.residents.remember();
  function restart(){
+   const lastPlace=book.rest??player.st;
    for(const key of book.unlit??[])RS.lamps.set(key,true);
    for(const loom of RS.looms.values())loom.reset();
    for(const well of RS.wells)well.step(3);
@@ -937,7 +971,7 @@ async function boot(){
    Object.assign(book,blank());
    display.reset();saveAcc=hudAcc=simTime=0;orbit.dist=4.8;
    player=createPlayer(physics,opening.s,opening.z);
-   enter();updateExposure(0,true);save();
+   enter(lastPlace);updateExposure(0,true);
  }
  // Restore only known craft on a still navigable surface. Ignore stale
  // positions after a bake that has moved the shore or put up a pier.

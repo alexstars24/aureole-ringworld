@@ -26,6 +26,7 @@ const act=(n,hold=135)=>p.evaluate(async([n,hold])=>{
 },[n,hold]);
 const photo=name=>p.screenshot({path:`${out}/${name}.png`});
 try{
+ await p.addInitScript(()=>{window.__quayStart=true;});
  await p.goto(pathToFileURL(process.argv[3]||'Ringworld.html').href);await wait(()=>window.__dbg?.ready,90000);
  await act(0);await wait(()=>document.body.classList.contains('playing'));assert.equal(await p.evaluate(()=>__dbg.menus.page),null);
  await p.evaluate(()=>{pad.axes[1]=-.85;});await wait(()=>__dbg.player().st.z< -479);

@@ -4,6 +4,8 @@
 
 ## Free exploration
 
+The first **Explore** and each confirmed **New game** start at a random dry location in local daylight. Reject steep approaches, water, low ceilings and nearby solid obstacles. Keep the previous stop at a distance when starting over. The quay is an emergency fallback and a repeatable test fixture, not a mandatory beginning. Cancelling, resuming and recovering do not draw a new position.
+
 The player chooses a destination, decides how to reach it and follows whatever catches their attention on the way. This is the only core activity. Open directly into the country. No required itinerary, unlocks, timed courses, species list or narrative gate.
 
 - **From a distance**, a large shape should make sense: the dam holds back a lake, an elevated street joins two banks. The field glass magnifies actual ground overhead. Observation never changes the map. Pin a place in the atlas.

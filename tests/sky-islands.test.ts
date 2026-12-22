@@ -70,6 +70,7 @@ describe('pilot sky islands', () => {
       const {radius,angle,lintelY,stations,halfW,frame}=vaultSection(core);
       const at=(d:number,a=angle,side=0):[number,number]=>[
         X+Math.cos(a)*d-Math.sin(a)*side,Z+Math.sin(a)*d+Math.cos(a)*side];
+      expect(m.support(...at(radius*.72),Y+core.floorY+.1)).toBeCloseTo(Y+core.floorY);
       const wall=(radius+1)*Math.cos(Math.PI/8),feet=Y-4;
       for(let i=1;i<8;i++){
         const point=at(wall,angle+i*Math.PI/4);

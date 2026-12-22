@@ -24,6 +24,8 @@ export interface IslandPose {
 export interface IslandCore {
   /** [ds, dh, dz] relative to anchorPose (enclosed inside the island's interior chamber) */
   localPos: [number, number, number];
+  /** Finished deck, relative to the spindle centre. */
+  floorY:number;
   /** Rotating core radius inside the enclosed vault */
   radius: number;
   /** Interior vault radius surrounding the core */
@@ -37,9 +39,12 @@ export interface IslandCore {
 
 // Vault dimensions in the core frame. The shaft outside the chamber
 // stays open; the entrance is the one facet with a raised lintel.
+// The portico continues into the rock. Door sills and the individual
+// piers share the footings below with the visible frame.
+export const foundationDepth=4;
 export function vaultSection(core:IslandCore){
   const [x,z]=core.portalDir,angle=Math.atan2(z,x),radius=core.chamberRadius;
-  return {angle,px:Math.cos(angle),pz:Math.sin(angle),radius,floorY:-6.2,roofY:8.8,
+  return {angle,px:Math.cos(angle),pz:Math.sin(angle),radius,floorY:core.floorY,roofY:8.8,
     wallT:2.4,lintelY:.2,halfW:3.1,frame:.32,depth:1.4,stations:[radius+2,radius+9,radius+16]};
 }
 
@@ -58,18 +63,19 @@ function vaultContacts(body:Masonry,spec:SkyIslandSpec){
   for(let i=0;i<8;i++){
     const a=angle+i*Math.PI/4,mid=(radius+wallT/2)*flat;
     body.beam(X+mid*Math.cos(a),Z+mid*Math.sin(a),wallT*flat,
-      2*outer*Math.sin(Math.PI/8),Y+(i?floorY:lintelY),Y+roofY,a);
+      2*outer*Math.sin(Math.PI/8),Y+(i?floorY-foundationDepth:lintelY),Y+roofY,a);
   }
   // Four crossing chords cover the octagon without sealing the passage.
   for(let i=0;i<4;i++){
     const a=angle+i*Math.PI/4;
-    for(const h of [floorY-.4,roofY])body.beam(X,Z,2*outer*flat,2*outer*Math.sin(Math.PI/8),Y+h-.24,Y+h,a);
+    body.beam(X,Z,2*radius*flat,2*radius*Math.sin(Math.PI/8),Y+floorY-.24,Y+floorY,a);
+    body.beam(X,Z,2*outer*flat,2*outer*Math.sin(Math.PI/8),Y+roofY,Y+roofY+.24,a);
   }
   for(const station of stations){
     const cx=X+px*(station+depth/2),cz=Z+pz*(station+depth/2);
     for(const sign of [-1,1]){
       const d=sign*(halfW+frame/2);
-      body.beam(cx-pz*d,cz+px*d,depth,frame,Y+floorY,Y+lintelY,angle);
+      body.beam(cx-pz*d,cz+px*d,depth,frame,Y+floorY-foundationDepth,Y+lintelY,angle);
     }
     body.beam(cx,cz,depth,2*(halfW+frame),Y+lintelY,Y+lintelY+frame,angle);
   }
@@ -144,7 +150,7 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
     dropOffset: 0,
     radius: 164,
     // Hidden deep inside the thick NE mountain body; reachable from the oculus hanging gallery via an 18 m cliff passage
-    core: { localPos: [56, -15.5, 22], radius: 4.8, chamberRadius: 13.5, portalDir: [-0.93, -0.37], intact: true, tint: 'warm' },
+    core: { floorY:-5.92, localPos: [56, -15.5, 22], radius: 4.8, chamberRadius: 13.5, portalDir: [-0.93, -0.37], intact: true, tint: 'warm' },
     impactTarget: { s: 10950, z: 420, surfaceKind: 'valley', restingH: 155 },
   },
   {
@@ -156,7 +162,7 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
     dropOffset: 0,
     radius: 86,
     // Enclosed inside a wet behind-the-falls rock vault; reachable via a narrow ledge behind the waterfall lip
-    core: { localPos: [-22, -11.5, -15], radius: 3.9, chamberRadius: 10.5, portalDir: [-22, -12], intact: true, tint: 'cold' },
+    core: { floorY:-4.98, localPos: [-22, -11.5, -15], radius: 3.9, chamberRadius: 10.5, portalDir: [-22, -12], intact: true, tint: 'cold' },
     impactTarget: { s: 13580, z: 140, surfaceKind: 'water', restingH: 255 },
     pool: { localS: -4, localZ: 0, radius: 38, localSurfaceH: 0.65, bedDepth: 3.3 },
     cascade: { run: 74, localH: 0.45, dirS: -0.78, dirZ: -Math.sqrt(1-.78**2), width: 17.5, drop: 260.8 },

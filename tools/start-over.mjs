@@ -4,7 +4,8 @@ import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 const host=process.argv[2]??'Ringworld.html';
-const chrome=await chromium.launch({channel:'chrome',args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist']});
+const proxy=host.startsWith('https:')&&process.env.HTTPS_PROXY?{server:process.env.HTTPS_PROXY}:undefined;
+const chrome=await chromium.launch({proxy,channel:'chrome',args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist']});
 try{
   const p=await chrome.newPage({viewport:{width:1024,height:640}}),errors=[];
   p.on('pageerror',e=>errors.push(e.message));
@@ -26,6 +27,12 @@ try{
   await p.keyboard.press('Escape');await p.keyboard.press('Escape');
   await button('Explore');
   await p.waitForFunction(()=>__dbg.book.duration>.25);
+  const location=()=>p.evaluate(()=>{
+    const d=__dbg,{s,z,h,mode}=d.player().st;
+    return {s,z,h,mode,ground:d.RS.groundAt(s,z)};
+  });
+  let previous=await location();
+  assert.equal(previous.mode,'ground');
   await p.keyboard.press('p');
   await p.waitForFunction(()=>JSON.parse(localStorage['ringworld.settings.3']||'{}').firstPerson===false);
   await p.evaluate(()=>{
@@ -46,6 +53,8 @@ try{
   await button('Cancel');
   assert(await p.evaluate(()=>__dbg.book.pin.name==='old'&&__dbg.RS.masonry.bridge));
   await button('Continue');
+  const resumed=await location();
+  assert(Math.hypot(resumed.s-previous.s,resumed.z-previous.z)<.01);
   assert(await p.evaluate(()=>{
     const w=__dbg.RS.windows[0];
     return w.night!==undefined&&w.open===w.night&&__dbg.book.shutters.length>0;
@@ -62,10 +71,14 @@ try{
       const saved=JSON.parse(localStorage['ringworld.two-shores.3']);
       return {ms:performance.now()-window.start,same:d.RS===window.original&&d.world.height===window.grid,
         reset:!saved.shutters?.length&&!d.book.pin&&!saved.pin&&!d.RS.masonry.bridge&&d.RS.boats.dinghies[0].route.s===1513.35
-          &&d.player().st.s===1500&&!d.aboard()&&!d.mounted()&&!d.sitting(),
+          &&d.player().st.mode==='ground'&&!d.aboard()&&!d.mounted()&&!d.sitting(),
         settings:JSON.parse(localStorage['ringworld.settings.3']).firstPerson===false};
     });
-    console.log('Restart',result);
+    const here=await location();
+    assert(Math.abs(here.h-here.ground)<.05);
+    assert(Math.hypot(here.s-previous.s,here.z-previous.z)>599);
+    previous=here;
+    console.log('Restart',result,here);
     assert(result.same&&result.reset&&result.settings);
   };
   await check();
@@ -75,6 +88,8 @@ try{
   await button('Start new game');await check();
   await p.reload();await ready();
   await button('Continue');
+  const finalResume=await location();
+  assert(Math.hypot(finalResume.s-previous.s,finalResume.z-previous.z)<.01);
   assert(await p.evaluate(()=>!__dbg.book.pin&&!__dbg.RS.masonry.bridge));
   assert.deepEqual(errors,[]);
 }finally{await chrome.close();}

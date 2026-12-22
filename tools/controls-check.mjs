@@ -22,6 +22,7 @@ const fits=()=>p.evaluate(()=>{
   return !!rect&&rect.top>=-1&&rect.bottom<=innerHeight+1&&panel.scrollWidth<=innerWidth+1;
 });
 try{
+  await p.addInitScript(()=>{window.__quayStart=true;});
   await p.goto(pathToFileURL(file).href);await wait();await frames(10);
   assert.equal(await p.locator('link[rel=stylesheet],script[src]').count(),0);
   await p.click('#options');await shot('settings');

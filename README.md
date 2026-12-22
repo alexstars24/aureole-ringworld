@@ -17,7 +17,7 @@ Explore the inside of a continuous 24 km × 2.4 km ring. The road overhead is th
 
 ## Play
 
-Open the game above and select **Explore**. On return, **Continue** resumes your journey. Choose **New game** to start at the quay without reloading the world. **Cancel** keeps the existing save; **Start new game** replaces it but retains your settings. Progress and settings are stored in the browser, not in a GitHub account. The offline **Ringworld.html** keeps a separate save at its original file location. First person is the default; change it in **Settings → Camera view** or while playing.
+Select **Explore** to begin at a random dry spot on the ring. **Continue** resumes your saved journey. Choose **New game** to start somewhere else without rebuilding the world. **Cancel** keeps the existing save; **Start new game** replaces it but retains your settings. Progress and settings are stored in the browser, not in a GitHub account. The offline **Ringworld.html** keeps a separate save at its original file location. First person is the default; change it in **Settings → Camera view** or while playing.
 
 | Action | Keyboard / mouse | Xbox |
 |---|---|---|
@@ -48,7 +48,7 @@ Open the game above and select **Explore**. On return, **Continue** resumes your
 
 **On the street.** Face someone and press E / X to greet them. Press it again for **Talk**. Ask about work or the district with E / X and R / LB. C / B says farewell. You can also turn away or walk off. The street keeps moving. There are no speech labels over heads.
 
-**Overland.** Walk up from the starting quay. Look to the left before the first flight of stone steps. Approach the woven pad of a saddled Woolback and press E / X to ride. Approaching its nose instead offers a scratch. Steer with A / D and move with W / S or use the left stick. Shift / RT runs, Alt / LT walks, C / B brakes. Look around without steering. E / X dismounts to a clear side. The animal waits there, including after a reload. Look for the six pale stitches on the close map. Wild herds do not carry riders.
+**Overland.** In Bellhaven, walk up from the quay. Look to the left before the first flight of stone steps. Approach the woven pad of a saddled Woolback and press E / X to ride. Approaching its nose instead offers a scratch. Steer with A / D and move with W / S or use the left stick. Shift / RT runs, Alt / LT walks, C / B brakes. Look around without steering. E / X dismounts to a clear side. The animal waits there, including after a reload. Look for the six pale stitches on the close map. Wild herds do not carry riders.
 
 **On the water.** In Bellhaven face the water and follow the left wooden jetty to the four low boarding steps. Look towards the empty green boat and press E / X to **Take oars**. Use W / S to row or back water, A / D to steer, or use the left stick. Look around independently. Rest the oars to drift. The channel runs faster than the sheltered water by the bank. The close map shows the five rowing boats where they are, including the ones on Thread Lake, Cinder Sound, Sawwater and the Reed Shares. Swim to a passing rower at the surface and face the hull to **Board skiff** as a passenger. E / X steps off towards a nearby landing if possible. Jump to go over the side you're looking towards. A saved passage resumes on board. The large moored sailboats and freight barges are not steerable.
 

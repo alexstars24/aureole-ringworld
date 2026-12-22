@@ -6,7 +6,7 @@ import { CIRC,HW } from '../ring/const.ts';
 // Edition 3 also carries the parked journal. Loading a walking save does not
 // require the narrative, and writing one preserves its existing entries.
 export type Pin = Point & {name:string;h?:number};
-type Checkpoint = Pose & {pitch?:number};
+export type Checkpoint = Pose & {pitch?:number};
 export type RecordBook = {
   edition:number; clock:number; duration:number;
   unlit?:string[];

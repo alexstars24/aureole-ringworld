@@ -16,7 +16,7 @@ import { L } from './ground.ts';
 import { NEAR_CASTER } from './shadows.ts';
 import { ambient } from './light.ts';
 import { blown, heading } from './wind.ts';
-import { vaultSection, buildSkyIslands, springReach, poolSection, fallPath, court, type BuiltSkyIsland, type SkyIslandSpec } from '../ring/sky-islands.ts';
+import { foundationDepth, vaultSection, buildSkyIslands, springReach, poolSection, fallPath, court, type BuiltSkyIsland, type SkyIslandSpec } from '../ring/sky-islands.ts';
 import { mulberry, ss } from '../ring/noise.ts';
 import type { Corner, Stratum } from '../ring/strata.ts';
 import type { Masonry } from '../ring/masonry.ts';
@@ -203,40 +203,46 @@ function buildCoreAndVaultGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
   const {radius:vr,px,pz,angle:portalAng,floorY,roofY,wallT,lintelY,halfW,frame,depth,stations}=vaultSection(core);
   const pos: number[] = [], nrm: number[] = [], spin: number[] = [], aux: number[] = [], idx: number[] = [];
 
-  const pushQuad = (pts: number[][], rate: number, phase: number, glow: number) => {
+  const pushQuad = (pts: number[][], rate: number, phase: number, glow: number, bronze=0) => {
     const n = norm3(cross3(sub3(pts[1], pts[0]), sub3(pts[2], pts[0])));
     const base = pos.length / 3;
     for (const p of pts) {
       pos.push(p[0], p[1], p[2]);
       nrm.push(n[0], n[1], n[2]);
       spin.push(rate, phase);
-      aux.push(glow, 0);
+      aux.push(glow, bronze);
     }
     idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   };
 
-  const addOctRing = (radIn: number, radOut: number, yLo: number, yHi: number, rate: number, phase: number, glow: number) => {
-    const N = 8;
-    const pt = (rad: number, y: number, k: number) => {
-      const a = (k / N) * Math.PI * 2 + Math.PI / 8;
-      return [Math.cos(a) * rad, y, Math.sin(a) * rad];
-    };
-    for (let k = 0; k < N; k++) {
-      const k1 = (k + 1) % N;
-      pushQuad([pt(radOut, yLo, k), pt(radOut, yLo, k1), pt(radOut, yHi, k1), pt(radOut, yHi, k)], rate, phase, glow);
-      pushQuad([pt(radIn, yLo, k1), pt(radIn, yLo, k), pt(radIn, yHi, k), pt(radIn, yHi, k1)], rate, phase, glow);
-      pushQuad([pt(radIn, yHi, k), pt(radOut, yHi, k), pt(radOut, yHi, k1), pt(radIn, yHi, k1)], rate, phase, 0);
-      pushQuad([pt(radOut, yLo, k), pt(radIn, yLo, k), pt(radIn, yLo, k1), pt(radOut, yLo, k1)], rate, phase, 0);
+  // A single closed profile per rotor. The inlay replaces the casing;
+  // no coplanar backing faces behind the light or the brass shoulders.
+  function rotor(inner:number,outer:number,y:number,half:number,rate:number,phase:number){
+    const bevel=Math.min(.13,half*.24);
+    const section=[
+      [inner,-half+bevel,0,1],[inner+bevel,-half,0,0],[outer-.24,-half,0,1],
+      [outer-.12,-half+bevel,0,0],[outer-.12,-half*.26,0,1],
+      [outer,-half*.15,.48,0],[outer,half*.15,0,1],[outer-.12,half*.26,0,0],
+      [outer-.12,half-bevel,0,1],[outer-.24,half,0,0],[inner+bevel,half,0,1],
+      [inner,half-bevel,.09,0],
+    ];
+    for(let k=0;k<8;k++){
+      const pt=(i:number,u:number)=>{
+        const [rad,h]=section[i],a=(k+.5)*Math.PI/4,b=a+Math.PI/4;
+        return [rad*((1-u)*Math.cos(a)+u*Math.cos(b)),y+h,rad*((1-u)*Math.sin(a)+u*Math.sin(b))];
+      };
+      for(let i=0;i<section.length;i++){
+        const j=(i+1)%section.length;
+        const [, ,light,metal]=section[i];
+        for(const [l,h] of [[0,.045],[.045,.455],[.455,.545],[.545,.955],[.955,1]]){
+          const joint=h-l<.1;
+          pushQuad([pt(i,l),pt(j,l),pt(j,h),pt(i,h)],rate,phase,joint?0:light,joint?1:metal);
+        }
+      }
     }
-  };
-
-  // ---- A. Rotating Ancient Anti-Gravity Core inside the chamber ----
-  addOctRing(r * 1.16, r * 1.54, -r * 0.24, r * 0.24, 0.24, 0.3, 0.0);
-  addOctRing(r * 1.54, r * 1.58, -r * 0.05, r * 0.05, 0.24, 0.3, 1.0);
-  addOctRing(r * 0.78, r * 1.05, -r * 0.54, -r * 0.30, -0.38, 1.7, 0.0);
-  addOctRing(r * 1.05, r * 1.08, -r * 0.44, -r * 0.38, -0.38, 1.7, 0.9);
-  addOctRing(r * 0.78, r * 1.05, r * 0.30, r * 0.54, -0.38, 3.1, 0.0);
-  addOctRing(r * 1.05, r * 1.08, r * 0.38, r * 0.44, -0.38, 3.1, 0.9);
+  }
+  rotor(r*1.16,r*1.58,0,r*.24,.24,.3);
+  for(const side of [-1,1])rotor(r*.78,r*1.08,r*.42*side,r*.12,-.38,side>0?3.1:1.7);
 
   // Inner glowing bipyramid core
   const N = 8;
@@ -252,7 +258,7 @@ function buildCoreAndVaultGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
         pos.push(p[0], p[1], p[2]);
         nrm.push(n[0], n[1], n[2]);
         spin.push(0.16, 0.9);
-        aux.push(2.1, 1.0);
+        aux.push(.86, .18);
       }
       idx.push(base, base + 1, base + 2);
     };
@@ -261,7 +267,7 @@ function buildCoreAndVaultGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
   }
 
   // ---- B. Enclosed Octagonal Vault Shell + Narrow Passage Portal Frame ----
-  // Floor sits ~6.2 m below core centre; vaulted roof ~8.8 m above core centre.
+  // The fitted floor and its collision surface share one elevation.
 
   const vPt = (rad: number, y: number, k: number) => {
     const a = portalAng + ((k - 0.5) / N) * Math.PI * 2;
@@ -275,6 +281,10 @@ function buildCoreAndVaultGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
       pushQuad([vPt(vr, lintelY, k1), vPt(vr, lintelY, k), vPt(vr, roofY, k), vPt(vr, roofY, k1)], 0, 0, 0);
       pushQuad([vPt(vr + wallT, lintelY, k), vPt(vr + wallT, lintelY, k1), vPt(vr + wallT, roofY, k1), vPt(vr + wallT, roofY, k)], 0, 0, 0);
       pushQuad([vPt(vr, lintelY, k), vPt(vr + wallT, lintelY, k), vPt(vr + wallT, lintelY, k1), vPt(vr, lintelY, k1)], 0, 0, 0.35);
+      // Close the formerly open wall ends beside the door.
+      for(const j of [k,k1])pushQuad([vPt(vr,floorY-foundationDepth,j),vPt(vr+wallT,floorY-foundationDepth,j),
+        vPt(vr+wallT,lintelY,j),vPt(vr,lintelY,j)],0,0,0);
+      pushQuad([vPt(vr,floorY,k),vPt(vr,floorY,k1),vPt(vr,floorY-.24,k1),vPt(vr,floorY-.24,k)],0,0,0,1);
       // Narrow tunnel frame extending along portalDir (20 m long passage ribs + subtle guide strips)
       // Solid jambs and lintels, with the guide band replacing its
       // strip of ceramic rather than competing for the same depth.
@@ -284,26 +294,38 @@ function buildCoreAndVaultGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
         const a=point(start,l,b),c=point(start,r,b),e=point(end,r,b),g=point(end,l,b);
         const A=point(start,l,t),C=point(start,r,t),E=point(end,r,t),G=point(end,l,t);
         for(const face of [[a,c,C,A],[c,e,E,C],[e,g,G,E],[g,a,A,G]])pushQuad(face,0,0,glow);
-        if(b===floorY||b===lintelY)pushQuad([a,g,e,c],0,0,0);
+        if(b===floorY-foundationDepth||b===lintelY)pushQuad([a,g,e,c],0,0,0);
         if(t>lintelY)pushQuad([A,C,E,G],0,0,0);
       }
       for(const d of stations){
         for(const l of [-halfW-frame,halfW]){
-          rib(d,l,l+frame,floorY,floorY+.6);
+          rib(d,l,l+frame,floorY-foundationDepth,floorY+.6);
           rib(d,l,l+frame,floorY+.6,floorY+1,.85);
           rib(d,l,l+frame,floorY+1,lintelY);
         }
         rib(d,-halfW-frame,halfW+frame,lintelY,lintelY+frame);
       }
     } else {
-      // Solid interior & exterior vault wall + faint horizontal interior seam line
-      pushQuad([vPt(vr, floorY, k1), vPt(vr, floorY, k), vPt(vr, roofY, k), vPt(vr, roofY, k1)], 0, 0, 0);
-      pushQuad([vPt(vr + wallT, floorY, k), vPt(vr + wallT, floorY, k1), vPt(vr + wallT, roofY, k1), vPt(vr + wallT, roofY, k)], 0, 0, 0);
-      pushQuad([vPt(vr - 0.08, -0.3, k1), vPt(vr - 0.08, -0.3, k), vPt(vr - 0.08, 0.3, k), vPt(vr - 0.08, 0.3, k1)], 0, 0, 0.55);
+      // Recess the panels into the wall; keep the toe on the collision line.
+      const profile=[[floorY-foundationDepth,0,0],[floorY+.41,0,1],[floorY+.57,.12,0],[-.62,.12,1],
+        [-.41,0,0],[-.15,0,1],[-.08,.06,0],[.08,.06,1],[.15,0,0],[.45,0,1],
+        [.66,.13,0],[roofY-.95,.13,1],[roofY-.64,0,0],[roofY,0,0]];
+      for(let i=0;i+1<profile.length;i++){
+        const [h,d,metal]=profile[i],[top,end]=profile[i+1];
+        pushQuad([vPt(vr+d,h,k1),vPt(vr+d,h,k),vPt(vr+end,top,k),vPt(vr+end,top,k1)],0,0,i===6?.28:0,metal);
+      }
+      pushQuad([vPt(vr + wallT, floorY-foundationDepth, k), vPt(vr + wallT, floorY-foundationDepth, k1), vPt(vr + wallT, roofY, k1), vPt(vr + wallT, roofY, k)], 0, 0, 0);
     }
-    // Sealed vault roof and sealed floor wedge
+    // Concentric, flush wear plates. Splitting the face also keeps the
+    // ring curvature of the deck close to the physical plane.
+    const bands=[0,.22,.255,.49,.51,.72,.73,.89,.915,1];
+    for(let j=0;j<bands.length-1;j++){
+      const a=vr*bands[j],b=vr*bands[j+1];
+      pushQuad([vPt(b,floorY,k1),vPt(b,floorY,k),vPt(a,floorY,k),vPt(a,floorY,k1)],0,0,j===5?.11:0,j%2);
+    }
+    // Sealed vault roof
     pushQuad([[0, roofY, 0], vPt(vr + wallT, roofY, k1), vPt(vr + wallT, roofY, k), [0, roofY, 0]], 0, 0, 0);
-    pushQuad([[0, floorY - 0.4, 0], vPt(vr + wallT, floorY - 0.4, k), vPt(vr + wallT, floorY - 0.4, k1), [0, floorY - 0.4, 0]], 0, 0, 0);
+
   }
 
   const geo = new THREE.BufferGeometry();
@@ -563,8 +585,11 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       };
       const nx: any = varying(n.x, 'vNxSky');
       const height = ly.add(nMacro.mul(2.5)).add(lx.mul(.13));
-      const bed = mix(grain(L.strata,vec2(lx,height).div(46)),grain(L.strata,vec2(lz,height).div(39)),
+      const sideBed=mix(grain(L.strata,vec2(lx,height).div(46)),grain(L.strata,vec2(lz,height).div(39)),
         smoothstep(.26,.88,abs(nx)));
+      // The lower gallery used to stretch the cliff chart across a
+      // horizontal ceiling. Use the exposed bedding plane on both caps.
+      const bed=mix(sideBed,grain(L.rock,vec2(lx,lz).div(14)),smoothstep(.36,.86,abs(vNy)));
       const chips = grain(L.rock,vec2(lx.add(ly.mul(.68)),lz.sub(ly.mul(.54))).div(6.3));
       // Bedding continues through adjacent faces; oxidised seams are
       // exposed below the pale cap. Use the same skew in the foot ledges.
@@ -720,10 +745,12 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       mat.normalNode = transformNormalToView(nW);
 
       const glow: any = varying(aAux.x, 'vCoreGlow');
-      const alb = vec3(0.075, 0.082, 0.095);
+      const metal:any=varying(aAux.y,'vCoreMetal');
+      const worn=mx_noise_float(p.mul(3.8)).mul(.13).add(mx_noise_float(p.mul(.53)).mul(.2)).add(.92);
+      const alb=mix(vec3(.104,.146,.164),vec3(.316,.161,.058),metal).mul(worn);
       mat.colorNode = alb;
-      mat.roughnessNode = float(0.36);
-      mat.metalnessNode = float(0.45);
+      mat.roughnessNode = mix(float(.66),float(.34),metal);
+      mat.metalnessNode = mix(float(.18),float(.62),metal);
 
       const pulse = sin(C.uTime.mul(1.8).add(spec.anchorPose.s * 0.01)).mul(0.18).add(0.92);
       const coreTint = spec.core.tint === 'cold'
@@ -731,8 +758,18 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         : vec3(1.0, 0.78, 0.42);
       const day: any = varying(C.shadowFn({ P: worldP, L: C.uSun }), 'vDayCore');
       const up = dot(nW, fr.up).mul(0.5).add(0.5);
-      mat.emissiveNode = alb.mul(ambient(day, up, C.uSunE, dot(fr.up,C.uSun)).mul(0.55))
-        .add(coreTint.mul(glow.mul(1.18).mul(pulse)));
+      // Local diffuse return from the spindle, including the floor
+      // below the rotors. The portal falls off along the same axis.
+      const radial=vec3(rx,p.y.add(bob),rz);
+      const radius=length(radial).max(.05);
+      const incident=abs(dot(normalize(vec3(nx,n.y,nz)),radial.div(radius)));
+      const foot= smoothstep(spec.core.floorY,spec.core.floorY+1.2,p.y);
+      const wall=smoothstep(spec.core.chamberRadius*.68,spec.core.chamberRadius,length(p.xz));
+      const corner=foot.oneMinus().mul(wall).mul(.68).oneMinus();
+      const fill=incident.mul(.86).add(.14).mul(float(1.8).div(radius.mul(radius).mul(.022).add(1))).mul(corner);
+      mat.emissiveNode = alb.mul(ambient(day, up, C.uSunE, dot(fr.up,C.uSun)).mul(.55)
+        .add(coreTint.mul(fill).mul(pulse)).add(vec3(.17,.22,.28)))
+        .add(coreTint.mul(glow).mul(pulse));
 
       const mesh = new THREE.Mesh(geo, mat);
       // Core vertices rotate around their local origin before translation.

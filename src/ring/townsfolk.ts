@@ -3,7 +3,7 @@ import { streetPlanner, type Destination, type Counter, type Trip } from './erra
 import { courtHouseholds, households, type Household, type Post } from './households.ts';
 import { workday,browsingAngle } from './workday.ts';
 import { localToStrip,type House,type Village } from './villages.ts';
-import { craftAt,roomFloor,roomLocal,roomIndex,pushRoom,type Craft } from './rooms.ts';
+import { craftAt,roomFloor,roomLocal,roomIndex,pushRoom,nearRoom,sweepWalls,type Craft } from './rooms.ts';
 import { crossing as span,type Masonry } from './masonry.ts';
 import { StreetTalk, givenName } from './conversation.ts';
 import { mulberry } from './noise.ts';
@@ -399,6 +399,7 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
           if((w.task==='measure'||w.task==='bind'||w.task==='turn')&&
             Math.floor(before*rate/6.283)!==Math.floor(w.phase*rate/6.283))talk.sound(w,w.task);
         }
+        const fromS=w.s,fromZ=w.z;
         w.s=s+w.ds;w.z=z+w.dz;
         if(inside||close||Math.abs(w.ds)+Math.abs(w.dz)>.01){
           const upstairs=q.room!.stairs&&w.trip.stop==='rest'&&w.t>=w.cum[4];
@@ -413,10 +414,23 @@ export function townsfolk(villages:Village[],groundAt:(s:number,z:number)=>numbe
           const [x,t]=roomLocal(q,w.s,w.z),[u,j]=pushRoom(q,x,t,.23,level,1.74);
           if(x!==u||t!==j)[w.s,w.z]=localToStrip(q.s,q.z,q.heading,u,j);
           if(!inside)for(const other of streetRooms(w.s,w.z)){
-            if(other===q||Math.abs(w.s-other.s)>9||Math.abs(w.z-other.z)>9)continue;
+            if(other===q||!nearRoom(other,w.s,w.z))continue;
             const [a,b]=roomLocal(other,w.s,w.z);
-            const [ox,oz]=pushRoom(other,a,b,.24,0,1.74);
+            const [ox,oz]=pushRoom(other,a,b,.24,footHeight(w)-other.floor,1.74);
             if(ox!==a||oz!==b)[w.s,w.z]=localToStrip(other.s,other.z,other.heading,ox,oz);
+          }
+          // A sidestep around the visitor can cross a whole partition.
+          // Sweep that displacement, not a time skip or a move into bed.
+          const travel=Math.hypot(w.s-fromS,w.z-fromZ);
+          if(close&&!w.sleep&&travel>.19&&travel<2.5){
+            [w.s,w.z]=sweepWalls((u,v,r,h)=>{
+              [u,v]=masonry.push(u,v,h,r,1.74);
+              for(const home of streetRooms(u,v))if(nearRoom(home,u,v)){
+                const [x,z]=roomLocal(home,u,v),[a,b]=pushRoom(home,x,z,r,h-home.floor,1.74);
+                if(a!==x||b!==z)[u,v]=localToStrip(home.s,home.z,home.heading,a,b);
+              }
+              return [u,v];
+            },w.s,w.z,.23,footHeight(w),fromS,fromZ);
           }
           // Carry the actual correction across frames, including a porch
           // post met while yielding, not the point behind the obstruction.

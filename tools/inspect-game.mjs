@@ -18,6 +18,7 @@ const shots=[];
 async function snap(tag){await frames(5);const file=path.join(out,tag+'.png');await page.screenshot({path:file});shots.push([tag,file]);console.log(tag,await page.evaluate(()=>[document.getElementById('prompt').innerText,__dbg.player().st.mode,Math.round(__dbg.player().st.z),document.getElementById('perf').innerText].join(' ')));}
 const press=async(k)=>{await page.keyboard.press(k);await frames(3);};
 try{
+ await page.addInitScript(()=>{window.__quayStart=true;});
  await page.goto(pathToFileURL(path.resolve(process.argv[4]||'Ringworld.html')).href);
  await page.waitForFunction(()=>window.__dbg?.ready||document.querySelector('#sub')?.textContent.startsWith('Unable'),null,{timeout:70000});
  if(!await page.evaluate(()=>!!window.__dbg?.ready))throw Error(await page.locator('#sub').innerText());

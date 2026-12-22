@@ -158,3 +158,21 @@ it('maps the same rope actions on keys and pad without stealing walking or divin
   pad(1);expect(c.travel(look,true).slack).toBe(true);
   c.poll(null);expect(c.travel(look,true).slack).toBe(false);
 });
+
+it('holds a continuous eye frame at both poles, even on an instant full-zoom turn',()=>{
+  const rig=createFollow({terrain:world.ground,water:world.water,rooms:()=>[],nearSpacing:1,eyeGap:()=>Infinity});
+  const st=createPlayer(world,10,0).st;
+  for(const dist of [1.7,4.8,13.5])for(const pitch of [-Math.PI/2,Math.PI/2]){
+    rig.reset(dist);
+    const view=rig.frame(1/60,st,0,'ground',{dist,yaw:1.28,pitch},{motion:false,firstPerson:false},[]);
+    const {up,tgt,pos}=view.transform!;
+    expect(tgt.reduce((d,x,i)=>d+(x-pos[i])*up[i],0)).toBeCloseTo(0,6);
+    expect(view.eye.pitch).toBe(pitch);
+    expect(view.visible).toBe(true);
+    if(pitch<0)expect(view.eye.h).toBeLessThan(P.eye+1);
+    else expect(view.eye.h).toBeGreaterThan(.6);
+    const eye=rig.frame(1/60,st,0,'ground',{dist,yaw:0,pitch},{motion:true,firstPerson:true},[]);
+    expect(eye.eye.h).toBeCloseTo(P.eye);
+    expect(eye.visible).toBe(false);
+  }
+});

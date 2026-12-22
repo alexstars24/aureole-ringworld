@@ -27,6 +27,7 @@ const read=async id=>{
  await press('Enter');await frames(2);
 };
 try{
+ await p.addInitScript(()=>{window.__quayStart=true;});
  await p.goto(pathToFileURL(process.argv[3]||'Ringworld.html').href);await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:70000});
  await p.click('#begin');await press('Enter');await read('roll');
  await p.keyboard.down('w');await wait(()=>__dbg.player().st.z<-492);await p.keyboard.up('w');await read('wing');

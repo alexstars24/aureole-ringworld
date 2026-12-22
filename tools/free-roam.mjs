@@ -14,6 +14,7 @@ const frames=n=>p.evaluate(n=>new Promise(done=>{function tick(){if(--n<=0)done(
 const pictures=[];
 async function photo(name){await frames(12);const path=`${out}/${name}.png`;await p.screenshot({path});pictures.push(path);}
 try{
+ await p.addInitScript(()=>{window.__quayStart=true;});
  await p.goto(pathToFileURL(process.argv[3]||'Ringworld.html').href);
  await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});await p.click('#begin');await frames(6);
  assert(await p.evaluate(()=>__dbg.hero().hands.frame.visible&&!__dbg.hero().group.visible));

@@ -55,6 +55,7 @@ const checkView=async first=>{
  if(first){assert.equal(v.centre,0);assert(Math.abs(v.eye-1.59)<.03);}
 };
 try{
+ await p.addInitScript(()=>{window.__quayStart=true;});
  await p.goto(pathToFileURL(file).href);await until(()=>window.__dbg?.ready,90000);
  if(!baseline){
    await p.click('#options');const view=p.locator('button').filter({hasText:/^Camera view/});
@@ -226,6 +227,24 @@ try{
      return summary;
    });
    console.table(results);assert(results.every(a=>a.min>.399&&a.wall===0));
+   // Approach the same off-centre patch of a live mushroom from both sides.
+   // Only stage the above/below starting position. Fly on the real keys.
+   await press('f');await until(()=>__dbg.surveying());
+   for(const above of [true,false]){
+     const limit=await p.evaluate(above=>{
+       const d=__dbg,R=d.RS,i=R.bellcaps.findIndex(b=>b[2]>18);
+       const [s,z,k]=R.bellcaps[i],x=s+.29*k,q=R.bellHull(i).at(x,z);
+       if(q.high-q.low<1)throw Error('no bell canopy at test point');
+       d.placePilot({s:x,z,h:(above?q.high+4:q.low-4)+1.59,pitch:above?-1.25:1.25,yaw:Math.PI});
+       return above?q.high:q.low-1.87;
+     },above);
+     await frames(5);
+     const key=above?'c':'Space';await p.keyboard.down(key);
+     await p.waitForFunction(h=>Math.abs(__dbg.player().st.h-h)<.04,limit,{timeout:5000});
+     await frames(12);await p.keyboard.up(key);
+     assert(Math.abs(await p.evaluate(()=>__dbg.player().st.h)-limit)<.04,'flight passed through the bell');
+   }
+   console.log('Bellcap crown and underside passed.');
  }
  assert.deepEqual(errors,[]);
 } catch(e){console.error(errors);await shot('failure');throw e;}finally{await browser.close();}

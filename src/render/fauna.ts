@@ -361,7 +361,13 @@ export function createFauna(scene: THREE.Scene, world: WorldData, forest: (s: nu
             const free=!visitor||Math.abs(visitor.h-groundAt(ns,nz))>3||
               Math.hypot(offset(visitor.s-ns),visitor.z-nz)>1.53*b.size||
               Math.hypot(offset(visitor.s-ns),visitor.z-nz)>Math.hypot(offset(visitor.s-b.s),visitor.z-b.z);
-            if (free&&okAt(ns, nz)) { b.s = ns; b.z = nz; } else { b.walk = 0; b.t = .45; }
+            // A distant herd takes longer ticks. Check the path, not just
+            // the far end of a bound, so a fence cannot disappear with LOD.
+            const steps=Math.max(1,Math.ceil(v*dt/.48));
+            let clear=free;
+            for(let i=1;clear&&i<=steps;i++)
+              clear=okAt(b.s+(ns-b.s)*i/steps,b.z+(nz-b.z)*i/steps);
+            if(clear){b.s=ns;b.z=nz;}else{b.walk=0;b.t=.45;}
             b.phase += v * dt * 5.5 / b.size;
           } else if(b.walk){b.walk=0;b.t=night?9+11*rand():1.5+2*rand();}
           b.graze += ((b.walk||flush ? 0 : b.calm>0?.19+.18*Math.sin(time*2.9): .76+.24*Math.sin(time*2.1+b.phase)) - b.graze) * Math.min(1, dt * 1.5);

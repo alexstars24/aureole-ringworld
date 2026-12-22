@@ -16,7 +16,7 @@ const ss=(a:number,b:number,x:number)=>{
 };
 
 export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
-  let boom=0,framing=0,lag=0,visible=false,clearTime=0;
+  let boom=0,framing=0,lag=0,visible=false,clearTime=0,release=0;
   const row=Math.ceil(2*HW/nearSpacing)+4;
   // Cache the few terrain vertices shared by many consecutive arm samples.
   const vertices=new Map<number,number>();
@@ -33,7 +33,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
 
   let fromEye=false;
   function reset(distance:number){
-    boom=framing=distance;lag=clearTime=0;visible=distance>.56;fromEye=false;vertices.clear();
+    boom=framing=distance;lag=clearTime=release=0;visible=distance>.56;fromEye=false;vertices.clear();
   }
   function frame(dt:number,st:Subject,oldH:number,oldMode:Mode,orbit:Orbit,
     options:{motion:boolean;firstPerson:boolean},bodyMatrix:ArrayLike<number>,seated=false,weight=0,resting=false){
@@ -77,15 +77,23 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
       for(let i=0;i<3;i++)pivot[i]=m[12+i]+U[i]*1.45;
     }
     const normalReach=orbit.dist*(st.mode==='ride'?1.29:st.mode==='glide'?(options.motion?1.48:1.23):1);
-    // Keep the head in the lower part of the picture. At the zenith the
-    // eye needs to be below the chin, not level with the shoulders.
+    // A neck turn is not a crane shot. Approach the shoulder when looking
+    // overhead; look down from eye level, not from above the storey.
     const upright=!swimming&&!seated&&orbit.pitch>0;
     const above=ss(.06,1.02,orbit.pitch);
-    const angle=upright?orbit.pitch-.435*Math.tanh(orbit.pitch/.53):0;
-    const roomBelow=Math.min(1.01,Math.max(.04,tH-floor(st.s,st.z)-.48));
+    const angle=upright?orbit.pitch-.37*Math.tanh(orbit.pitch/.53):0;
+    // Let the body leave through the top of the picture as the gaze
+    // reaches the boots. Never zoom through the back of the head.
+    const lookingDown=!swimming&&!resting&&orbit.pitch<0;
+    const downAngle=lookingDown?.78*Math.tanh(orbit.pitch/.78):0;
+    const roomBelow=Math.min(1.01-.17*above,Math.max(.04,tH-floor(st.s,st.z)-.48));
     const ratio=normalReach*Math.sin(angle)/roomBelow;
     let reach=upright?normalReach/Math.pow(1+ratio**6,1/6)
       :normalReach+(1.15-normalReach)*above;
+    // Bound vertical travel even at the widest zoom and on a fast tilt.
+    const headroom=1.92-1.22*ss(.25,1.34,-orbit.pitch);
+    const maxDown=lookingDown?headroom/-Math.sin(downAngle):Infinity;
+    reach=Math.min(reach,maxDown);
     // Frame a stairwell from inside the bay. Otherwise the boom keeps
     // reaching back over the landing and retracting at its trailing edge.
     // Blend on approach, including from the return aisle on upper floors.
@@ -97,7 +105,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
       const distance=Math.max(flight.edge-x,x-q.w/2,Math.abs(z)-flight.run/2,-y,y-flight.rise*(flight.levels-1));
       reach=Math.min(reach,2.25+(normalReach-2.25)*ss(1,4,distance));
     }
-    if(fromEye){framing=boom=reach;fromEye=false;}
+    if(fromEye){framing=boom=reach;release=0;fromEye=false;}
     framing+=(reach-framing)*(1-Math.exp(-dt*7.8));
     // Keep the arm above the player's feet. The lens can still aim at the zenith.
     const drop=(.74-.58*surfaceSwim)*(1-.81*above);
@@ -109,7 +117,8 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     // A fast tilt must not put the head outside the frame while the
     // dolly catches up. Constrain travel, never rotate the player's aim.
     if(upright&&angle>.001)framing=Math.min(framing,roomBelow/Math.sin(angle));
-    const arm=direction(upright?angle:armPitch(orbit.pitch,framing,drop)-lift),aim=direction(orbit.pitch);
+    framing=Math.min(framing,maxDown);
+    const arm=direction(upright?angle:lookingDown?downAngle:armPitch(orbit.pitch,framing,drop)-lift),aim=direction(orbit.pitch);
     const at=(d:number)=>{
       const x=pivot[0]-arm[0]*d,y=pivot[1]-arm[1]*d,z=pivot[2]-arm[2]*d;
       return {x,y,s:wrap(Math.atan2(x,-y)*R),h:R-Math.hypot(x,y),z};
@@ -150,7 +159,12 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     };
     // The contact may change abruptly as a ray crosses a jamb, but the
     // avoidance cone must keep the same slope on both sides of that edge.
-    boom=followArm(boom,Math.min(limit,clearArm(framing,clearance)),dt);
+    const safe=Math.min(limit,clearArm(framing,clearance));
+    // A thin edge can leave and re-enter the ray on successive steps.
+    // Retreat immediately; require sustained clearance before extending.
+    if(safe<boom-.025&&safe<framing-.05)release=.055;
+    else release=Math.max(0,release-dt);
+    boom=followArm(boom,release?Math.min(boom,safe):safe,dt);
     const c=at(boom);
     // A tight corner may force the eye into first person. Separate hide and
     // reveal distances keep the head from blinking at the edge of a door.
@@ -161,7 +175,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     const minH=floor(c.s,c.z)+.4;
     c.h=Math.max(c.h,minH);
     const pos=stripToWorld(c.s,c.h,c.z);
-    const transform={pos,tgt:pos.map((v,i)=>v+aim[i]),up:U};
+    const transform={pos,tgt:pos.map((v,i)=>v+aim[i]),up:direction(orbit.pitch+Math.PI/2)};
     return {eye:{s:c.s,z:c.z,h:c.h,yaw:orbit.yaw,pitch:orbit.pitch},visible,transform};
   }
   return {frame,reset,arm:()=>boom,cameraLand,drySurface,clearSamples:()=>vertices.clear()};

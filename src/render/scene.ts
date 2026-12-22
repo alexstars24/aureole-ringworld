@@ -76,6 +76,8 @@ export interface RingScene {
   advance(dt:number,phi:number,time:number,s:number,z:number):void;
   residents: ReturnType<typeof createResidents>;
   /** bellcap fungi: [s, z, height, tint, rnd] */
+  prepareScenery(s:number,z:number,h:number):void;
+  bellHull:ReturnType<typeof createBellcaps>['hull'];
   bellcaps: number[][];
   tapCap(s:number,z:number):void;
   bankAt(s:number,z:number):number;
@@ -1884,7 +1886,12 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
     { cloth:surfaces.cloth, bend, frame, shadowFn, uSun, uSunE, layer: NEAR_CASTER });
   const boats=createBoats(scene,(s,z)=>sampleField(world.water,s,z),surfaces.stone,
     (s,z,h)=>Math.max(groundAt(s,z),masonry.support(s,z,h+1)));
-  const fauna = createFauna(scene, world, fSampler, groundAt, (ts, tz) => villageAllows(villages, ts, tz, 'rock', 0.99) && !reserved(ts,tz) && openRock(ts,tz)<.33, { bend, frame, shadowFn, uSun, uSunE, uTime, uPx, layer: NEAR_CASTER });
+  const fauna = createFauna(scene, world, fSampler, groundAt, (ts, tz) => {
+    if(!villageAllows(villages,ts,tz,'rock',.99)||reserved(ts,tz)||openRock(ts,tz)>=.33||nearBellcap(ts,tz))return false;
+    if(!masonry.local(ts,tz))return true;
+    const [s,z]=masonry.push(ts,tz,groundAt(ts,tz),.75,1.75);
+    return Math.abs(offset(s-ts))+Math.abs(z-tz)<.001;
+  }, { bend, frame, shadowFn, uSun, uSunE, uTime, uPx, layer: NEAR_CASTER });
   let lastT = -1;
 
 
@@ -2067,7 +2074,11 @@ export async function createScene(canvas: HTMLCanvasElement, world: WorldData): 
       for(const boat of boats.fleet)boat.pilot.at(time);
     },
     renderer, scene, camera, pipeline, get patches(){return cuts;}, get tiles(){return cuts.length;}, trees: () => trees.count(), shadows: sunShadows,
-    surfaces, chime:vill.chime, looms:vill.looms,wells:vill.wells, lamps:vill.lampsByRoom, residents, canopyAt:fSampler, bellcaps: bellcaps.list, tapCap:bellcaps.tap, bankAt:(s,z)=>sampleField(shore.dist,s,z), boats, fauna, uSunE, villages, places: world.places, masonry,
+    surfaces, chime:vill.chime, looms:vill.looms,wells:vill.wells, lamps:vill.lampsByRoom, residents, canopyAt:fSampler, bellcaps: bellcaps.list, bellHull:bellcaps.hull, tapCap:bellcaps.tap, bankAt:(s,z)=>sampleField(shore.dist,s,z), boats, fauna, uSunE, villages, places: world.places, masonry,
+    prepareScenery(s,z,h){
+      trees.update(s,z,new THREE.Vector3(...stripToWorld(s,h+1.6,z)),62);
+      rocks.update(s,z);
+    },
     groundAt,traces,mounts:packStock(scene,surfaces.cloth,uSunE,shadowFn,uSun),wood,windows:boards.windows,boulders:rocks.blocks,trunks:trees.trunks,
     update(phi, time) {
       const spray=cascadeAt(time);

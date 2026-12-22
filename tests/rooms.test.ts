@@ -82,3 +82,12 @@ it('rejects a projection through the far side of a compound contact',()=>{
   const push=(x:number,z:number):[number,number]=>[x>=10?11:x,z];
   expect(sweepWalls(push,10.1,0,.35,0,9.9,0)).toEqual([9.9,0]);
 });
+
+it('blocks a rising body below a shop, inside it and under the lintel, without sealing the door',()=>{
+  expect(roomSoffit(q,0,0,48)).toBeCloseTo(q.floor-.35);
+  expect(roomSoffit(q,0,0,q.floor)).toBeCloseTo(q.floor+CEILING-.1);
+  expect(roomSoffit(q,0,2.98,q.floor)).toBeCloseTo(q.floor+2.65);
+  expect(pushRoom(q,0,2.98,.35,0,1.8)).toEqual([0,2.98]);
+  const y=CEILING+.6;
+  expect(pushRoom(q,3.0001,0,.35,y,1.8)[0]).toBeCloseTo(3.35);
+});

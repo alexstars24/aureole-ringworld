@@ -59,7 +59,7 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
  let progress=1,wave=false,reachHand=0;
  function gesture(greeting:boolean){progress=0;wave=greeting;}
  return {takeOars,hand:(side:number)=>hands.frame.visible?hands.hand(side):group.visible?limbs.find(v=>v.k===side)?.hand:undefined,
-   weight:()=>weight,step:()=>Math.floor(phase/PI),group,wing,head,limbs,root,rig,hands,gesture,eye(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,now:number,motion:boolean){
+   weight:()=>weight,step:()=>Math.floor(phase/PI),group,wing,head,limbs,root,rig,hands,gesture,eye(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,now:number,motion:boolean,look=0){
    // The same moving hands and knees are visible at a seated eye.
    // Only the head would intersect the near plane. In the field glass
    // the traveller stays hidden, as on foot.
@@ -67,8 +67,8 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    head.visible=bag.visible=scarf.visible=!present;
    for(const c of collar)c.visible=!present;
    if(present)group.visible=true;
-   hands.update(camera,visible&&!present,dt,st,phase,now,motion,reachHand,wave,drive,gait,fast);
- },update(dt:number,st:Body,time:number,day=1,seated=false,oars?:number,distance=st.speed*dt,resting=false){
+   hands.update(camera,visible&&!present,dt,st,phase,now,motion,reachHand,wave,drive,gait,fast,look);
+ },update(dt:number,st:Body,time:number,day=1,seated=false,oars?:number,distance=st.speed*dt,resting=false,gaze=0){
    if(rowing!==undefined&&oars===undefined)for(const {arm,elbow} of limbs){
      arm.scale.setScalar(1);arm.rotation.set(-.68,0,0);elbow.rotation.set(-.42,0,0);
    }
@@ -134,6 +134,7 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    const look=ground?(1-gait)*Math.sin(time*.87)*Math.max(0,Math.cos(time*.63)):0;
    head.rotation.set(-lean*.73*(1-wet)-wet*Math.min(lean*.9,.99-.65*deep)-spine.rotation.x*.54+.023*breath-(climb?.18:0),
      .037*sin(time*1.36)-spine.rotation.y*.61-.21*turn+.128*look,-bank*.32-.072*turn-.033*look);
+   if(!wet&&!climb&&st.mode!=='glide')head.rotation.x-=.64*Math.sin(gaze);
    if(resting){head.rotation.set(.06,.16,0);spine.rotation.set(0,0,0);}
    const breeze=.047*sin(time*3.9)+.036*sin(time*6.1+.3);
    tail.rotation.set(.12+(.1*sin(phase-.54)+.17*fast)*gait+opened*.64+wet*.56+wind*.35,0,.085*sin(time*2.6)+gait*.17*sin(phase-.36)-turn*.28);

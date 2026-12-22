@@ -340,10 +340,21 @@ export function pushRoom(q: House,x: number,z: number,r: number,y: number,bodyHe
   // A closed gable is still a wall above the eaves. Use the pitch and
   // orientation of the roof; do not cap a stairwell or a flat terrace.
   const style=q.room!.fit?.style;
-  if(y>=CEILING&&!q.round&&!q.room!.stairs&&q.room!.pitch&&!q.room!.hip&&style?.roofKind!=='flat'){
-    const run=style?.streetGable?q.w/2-Math.abs(x):q.d/2-Math.abs(z);
-    if(y<CEILING+run*Math.tan(q.room!.pitch)){
-      const point=clearBox(x,z,r,-q.w/2,q.w/2,-q.d/2,q.d/2);
+  if(y>=CEILING&&!q.room!.stairs&&q.room!.pitch&&style?.roofKind!=='flat'&&
+    Math.abs(q.floor+y-roomRoof(q,x,z,Infinity))>.01){
+    const w=q.w/2,d=q.d/2,t=Math.tan(q.room!.pitch);
+    // Take the section at foot height. A point on the gable can be a
+    // fraction outside the footprint after conversion from world space.
+    const inset=(y-CEILING)/t;
+    if(q.round){
+      const dist=Math.hypot(x,z),edge=(w+.6)*(1-(y-CEILING)/((w+.6)*t+.25));
+      if(edge>0&&dist<edge+r){
+        x=dist?x*(edge+r)/dist:edge+r;z=dist?z*(edge+r)/dist:0;
+      }
+    }else{
+      const a=w-(q.room!.hip||style?.streetGable?inset:0);
+      const b=d-(q.room!.hip||!style?.streetGable?inset:0);
+      const point=a>0&&b>0&&clearBox(x,z,r,-a,a,-b,b);
       if(point)[x,z]=point;
     }
   }
@@ -352,8 +363,13 @@ export function pushRoom(q: House,x: number,z: number,r: number,y: number,bodyHe
 // Trim is in the room frame, not the axis-aligned masonry grid.
 // Use its lower face for rising contact as well as its top for landing.
 export function roomSoffit(q:House,x:number,z:number,foot:number){
+  const plan=q.room!;
   let low=Infinity;
-  for(const box of q.room!.trim){
+  if(insideRoom(q,x,z)){
+    if(foot<q.floor-.35)low=q.floor-.35;
+    else if(!plan.stairs&&foot<q.floor+CEILING-.1)low=q.floor+CEILING-.1;
+  }
+  for(const boxes of [plan.trim,plan.walls,plan.furniture])for(const box of boxes){
     const [l,r,y,,a,b]=box;
     if(x<l||x>r||z<a||z>b)continue;
     const underside=q.floor+y+rakeHeight(box,x,z);
@@ -379,8 +395,13 @@ export function hitBox(box: Box, start: number[], end: number[], pad: number) {
 // Use the same strip sweep for a glider and a walking shoulder. Never
 // subdivide a normal walking step; only repeat contacts when projected.
 export function sweepWalls(push:(s:number,z:number,r:number,h:number)=>[number,number],
-  s:number,z:number,r:number,h:number,fromS:number,fromZ:number):[number,number] {
-  if(s===fromS&&z===fromZ)return push(s,z,r,h);
+  s:number,z:number,r:number,h:number,fromS:number,fromZ:number,
+  slide?:(s:number,z:number,r:number,h:number,fromS:number,fromZ:number)=>[number,number]):[number,number] {
+  const resolve=(u:number,v:number,a:number,b:number)=>{
+    if(slide)[u,v]=slide(u,v,r,h,a,b);
+    return push(u,v,r,h);
+  };
+  if(s===fromS&&z===fromZ)return resolve(s,z,fromS,fromZ);
   const ds=delta(s-fromS),dz=z-fromZ;
   const length2=ds*ds+dz*dz,step=.85*Math.max(r,.01);
   const count=length2<=step*step?1:Math.ceil(Math.sqrt(length2)/step);
@@ -388,7 +409,7 @@ export function sweepWalls(push:(s:number,z:number,r:number,h:number)=>[number,n
   let x=fromS,y=fromZ;
   for(let i=0;i<count;i++){
     const target=count===1?s:x+ds/count,side=count===1?z:y+dz/count;
-    const [u,v]=push(target,side,r,h);
+    const [u,v]=resolve(target,side,x,y);
     if(Math.abs(delta(u-target))+Math.abs(v-side)>1e-6){
       // A second feature (e.g. a chair or post) can project the body out
       // through the far side of a thin partition. Reject such a jump.
@@ -396,10 +417,10 @@ export function sweepWalls(push:(s:number,z:number,r:number,h:number)=>[number,n
       if(dx*dx+dy*dy>maxTravel2){
         // The player may already be inside a newly closed object. Keep
         // an escape available instead of locking the body there.
-        const [oldS,oldZ]=push(x,y,r,h);
+        const [oldS,oldZ]=resolve(x,y,x,y);
         if(Math.abs(delta(oldS-x))+Math.abs(oldZ-y)<.001)return [x,y];
       }
-      const [a,b]=push(u,v,r,h);
+      const [a,b]=resolve(u,v,x,y);
       if(Math.abs(delta(a-u))+Math.abs(b-v)>.001)return [x,y];
     }
     x=u<0?u+CIRC:u>=CIRC?u-CIRC:u;y=v;
