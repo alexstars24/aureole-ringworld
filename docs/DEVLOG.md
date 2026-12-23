@@ -2,6 +2,10 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Underground exploration plan · Codex
+
+No rebake or runtime changes. Checked the existing galleries and joins in `src/ring/formations.ts` against the [roadmap](ROADMAP.md#underground-terrain--planned). After the current defect pass, survey inlet and outlet heights around The Sounding Vaults before choosing a route. The proposed crossing, other cave types and their performance checks are not implemented.
+
 ## 2026-12-15 · Safe landfalls, contact and steep views · Codex
 
 - **Start here.** No rebake required over 8e32cd1. Use the [roadmap](ROADMAP.md#now--the-playable-world) for priorities. Defects precede new content. Only a fresh Explore or confirmed New game rolls a daylight landing. Reuse the loaded world, check dry ground, slope, clearance and nearby scenery, then store the stop. Continue restores the existing record. Keep fixed-quay fixtures separate from real starts.

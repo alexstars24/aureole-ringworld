@@ -8,6 +8,8 @@ Read the shared instructions in `~/Desktop/AI/` first on the owner's Mac. Work d
 
 **Fresh journeys.** While exploration has no story gate, select new dry footing over the whole ring. Only the first Explore or a confirmed New game rolls it. Never reroll Continue, a recovery, a map jump or a cancelled reset. Use `tools/start-over.mjs` for genuine random starts. Only route fixtures that require the original quay should set `window.__quayStart` before load.
 
+**Underground terrain.** After playable defects, use the [underground roadmap](docs/ROADMAP.md#underground-terrain--planned) to guide a connected, multi-level watershed. Verify a return journey before extending the system. The expansion is planned, not playable.
+
 ## Creative brief
 
 **Ringworld is a single-player exploration adventure on a smaller version of the engineered, habitable ring imagined in Larry Niven's novel *Ringworld*.** Give the human world the historical depth of a place occupied for many generations. The owner wants unpretentious daily life, sweeping wilderness, ground villages of different sizes and a single great castle above them. Describe those qualities directly. Develop original places and avoid naming other fantasy works in the pitch.

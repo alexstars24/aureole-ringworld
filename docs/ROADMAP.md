@@ -36,6 +36,15 @@ Keep plains and rolling hills each more extensive than any other single landscap
 
 Trace water from spring through pool, mill and falls to the lake bed. Let current, small wind waves, broken reflections, shoreline response and floating bodies agree. No repeated scrolling fronts, bright sheets or flat spray. Use air movement to explain cloth, leaves and ripples, not a continuous noise track.
 
+#### Underground terrain — planned
+
+Build a landscape beneath the surface, not a longer corridor. Start with one drainage basin around The Sounding Vaults. The current two walks and three crosscuts are a starting point, not the whole underground world.
+
+- **Follow the missing river.** A stream disappears into a sinkhole. From a dry entrance, hear it through a crack, cross above it on a remnant of the old riverbed, then descend through a side ravine to find it again. Follow the water out at a spring in another valley. The inlet, drops, pools and outlet must agree in elevation.
+- **Let routes overlap and reconnect.** Stack abandoned channels, shafts, ledges, collapse chambers and a living stream at different depths. A shaft can reveal a place long before it offers a way down. Give the traveller a dry detour around a flooded passage, a loop back to familiar ground and a second way to the surface. Keep side discoveries off the main crossing.
+- **Make each system recognisable.** Try a root-filled limestone sink, a fractured ice conduit and a cooled lava tube with a broken roof in suitable regions. Vary the shape and behaviour, not just the rock colour. Let daylight die away around bends; use water sounds, high-water marks, changes in stone and roots to help people find their way back.
+- **Prove the first crossing before expanding.** Walk it in both directions without flight, map pins or a forced underwater dive. Save and return on two floors at the same map position. Check overhead rock, footing, darkness, sound through walls and distant openings from both sides. Measure frame time underground and on the surface above it; keep unseen branches out of the surface rendering budget.
+
 ### 4. Buildings, settlements and the crown
 
 Give each settlement a reason for its location, street pattern and materials. Vary homes by household, occupation and repairs. Test foundations, drainage, entrances, upper floors, furniture use and actual access before ornament. Keep the public link at Crownbridge distinct from the royal skyline. Judge the palace from the valley, the glide approach, the arrival court and the passage underneath. A grand silhouette needs recognisable human scale at the door.
