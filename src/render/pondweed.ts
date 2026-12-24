@@ -3,13 +3,13 @@
 import * as T from 'three/webgpu';
 import {attribute,cos,sin,vec3,vec2,normalGeometry,positionGeometry,transformNormalToView,
   mix,normalize,smoothstep,cameraPosition,length,varying,float} from 'three/tsl';
-import {triangleHeight} from '../game/camera.ts';
 import {nearSpacing} from './terrain-cuts.ts';
 import {bedload,bedStones,type StoneContext} from './bed-stones.ts';
 import {CIRC,HW,NX,NZ,DX} from '../ring/const.ts';
 import {wrap} from '../ring/country.ts';
 import {hash,fbm,mulberry,ss} from '../ring/noise.ts';
-import {sampleField,type WorldData} from '../ring/field.ts';
+import {shingleAt} from '../ring/sediment.ts';
+import {sampleField,triangleSampler,type WorldData} from '../ring/field.ts';
 import {currentAt} from '../ring/water.ts';
 import {ambient} from './light.ts';
 import type {Masonry} from '../ring/masonry.ts';
@@ -28,7 +28,7 @@ export function wetCell(world:Pick<WorldData,'height'|'water'>,x:number,y:number
   return false;
 }
 export function roots(world:Pick<WorldData,'height'|'water'>,x:number,y:number,emit:
- (s:number,h:number,z:number,size:number,angle:number,lean:number,side:number,dye:number)=>void){
+ (s:number,h:number,z:number,size:number,angle:number,lean:number,side:number,dye:number)=>void,surface:Uint8Array){
   const i=((x%NX)+NX)%NX;
   const random=mulberry(hash(i,y,394));
   const s=(i+random())*pitch,z=(y+random())*pitch;
@@ -39,7 +39,8 @@ export function roots(world:Pick<WorldData,'height'|'water'>,x:number,y:number,e
   // Daughter shoots occupy gaps around the parent below low water.
   // Larger beds flourish in the light on the quiet shelf, not in rapids.
   const shelf=ss(.36,1.6,depth)*ss(8,3,depth);
-  const cover=ss(-.39,.23,fbm(s,z,1260,2,811))*ss(10,4,depth);
+  const coarse=shingleAt(surface,s,z);
+  const cover=ss(-.39,.23,fbm(s,z,1260,2,811))*ss(10,4,depth)*(1-.89*coarse);
   if(random()>cover)return;
   const flow=currentAt(s,z,0,depth);
   const stress=ss(.22,1,Math.hypot(flow.s,flow.z));
@@ -54,17 +55,10 @@ export function roots(world:Pick<WorldData,'height'|'water'>,x:number,y:number,e
   }
 }
 
-export function pondweed(scene:T.Scene,world:WorldData,masonry:Masonry,groundAt:(s:number,z:number)=>number,C:StoneContext&{uTime:any}){
+export function pondweed(scene:T.Scene,world:WorldData,masonry:Masonry,groundAt:(s:number,z:number)=>number,surface:Uint8Array,C:StoneContext&{uTime:any}){
   // Stones and weeds sit on the drawn triangles, not on a separate
   // bilinear water grid. Cache vertices only for this cell update.
-  const vertices=new Map<number,number>();
-  const vertex=(s:number,z:number)=>{
-    const key=(s/nearSpacing)*(2*HW/nearSpacing+2)+(z+HW)/nearSpacing;
-    const known=vertices.get(key);
-    if(known!==undefined)return known;
-    const h=groundAt(s,z);vertices.set(key,h);return h;
-  };
-  const seat=(s:number,z:number)=>triangleHeight(s,z,nearSpacing,vertex);
+  const {at:seat,clear}=triangleSampler(nearSpacing,groundAt);
   const stones=bedStones(scene,masonry,seat,C);
   const g=new T.InstancedBufferGeometry(),pos:number[]=[],idx:number[]=[],tint:number[]=[];
   const random=mulberry(9781);
@@ -122,7 +116,7 @@ export function pondweed(scene:T.Scene,world:WorldData,masonry:Masonry,groundAt:
     mesh.visible=bank<46&&h-sampleField(world.height,s,z)<47;
     stones.mesh.visible=mesh.visible;
     if(!mesh.visible||x===lastX&&y===lastY)return;
-    lastX=x;lastY=y;vertices.clear();
+    lastX=x;lastY=y;clear();
     let count=0;
     const put=(u:number,a:number,v:number,k:number,b:number,ds:number,dz:number,dye:number)=>{
       // Keep the foliage off submerged flagstones and clear of the
@@ -135,8 +129,8 @@ export function pondweed(scene:T.Scene,world:WorldData,masonry:Masonry,groundAt:
     stones.begin();
     for(let j=-radius;j<=radius;j++)for(let i=-radius;i<=radius;i++){
       if(!wetCell(world,x+i,y+j))continue;
-      roots(world,x+i,y+j,put);
-      if(Math.abs(i)<=5&&Math.abs(j)<=5)bedload(world,x+i,y+j,stones.put);
+      roots(world,x+i,y+j,put,surface);
+      if(Math.abs(i)<=5&&Math.abs(j)<=5)bedload(world,x+i,y+j,stones.put,surface);
     }
     stones.finish();
     g.instanceCount=count;

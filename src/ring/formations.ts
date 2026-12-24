@@ -1,8 +1,16 @@
 // Survey marks shared by the bed, the extra walkable surfaces and their
 // inhabitants. Coordinates are metres along and across the unrolled strip.
-import { ss } from './noise.ts';
+import { ss, fbm } from './noise.ts';
 
 export const vault={s:3010,z:-793};
+// A continuous dipping bed shared by the sculpted valley and its
+// load-bearing ceiling. Only the openings expose the broken rock.
+export function vaultRidge(x:number,z:number){
+  const s=vault.s+x,fold=fbm(s,z,166,3,73),grain=fbm(s,z,667,2,37);
+  const axis=z+19*fold-9*Math.sin(x/49);
+  const backbone=ss(148,29,Math.abs(axis+.09*x))*ss(241,99,Math.abs(x-.24*z));
+  return 20+backbone*17+6.2*fold+1.72*grain+.017*x-.021*z;
+}
 export const garden={s:5760,z:792};
 export const tarns={s:10156,z:-894};
 export const ice={s:11022,z:-934};

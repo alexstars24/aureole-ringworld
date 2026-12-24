@@ -225,10 +225,11 @@ it('joins the west kettles under water but leaves the winding divide dry',()=>{
 });
 
 it('regrows the same submerged patches after a circuit without floating roots or exposed tips',()=>{
+  const silt=new Uint8Array(world.height.length*2);
   const patch=(x:number)=>{
     const leaves:number[][]=[];
     for(let i=x-17;i<=x+17;i++)for(let j=-17;j<=17;j++)
-      roots(world,i,j,(...row)=>leaves.push(row));
+      roots(world,i,j,(...row)=>leaves.push(row),silt);
     return leaves;
   };
   const leaves=patch(4500/4);

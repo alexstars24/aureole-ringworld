@@ -110,6 +110,12 @@ function pastureGrowth(lie:{ridge:any;hollow:any},water:any,wet:any){
     .add(smoothstep(98,8,water).mul(.46)).add(wet.mul(.36)));
 }
 
+// One field for the exposed soil between clumps and the living stands.
+// Grass compute and the ground shader evaluate the same physical address.
+export function tussock(tuft:any,lie:{ridge:any;hollow:any}){
+  return smoothstep(-.36,.32,tuft.add(lie.hollow.mul(.16)).sub(lie.ridge.mul(.14)));
+}
+
 export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,water:any,h:any,gz:any,slope:any,straw:any){
   const edge=smoothstep(136,9,water);
   const exposed=gz.mul(-2.5).clamp(-1,1).mul(smoothstep(.025,.28,slope));

@@ -1,9 +1,10 @@
+import {triangleSampler} from '../ring/field.ts';
 // Both views are solved from one body pose. No renderer, input or DOM state:
 // the caller supplies the terrain triangles, dwellings and masonry clearance.
 import { HW, R, stripToWorld } from '../ring/const.ts';
 import { wrap } from '../ring/country.ts';
 import { CEILING, hitBox, rakeHeight, nearRoom, roomLocal, roomRoof, type roomIndex } from '../ring/rooms.ts';
-import { armPitch, clearArm, followArm, triangleHeight } from './camera.ts';
+import { armPitch, clearArm, followArm } from './camera.ts';
 import { P, type Body, type Mode } from './player.ts';
 
 type Surface=(s:number,z:number)=>number;
@@ -17,23 +18,15 @@ const ss=(a:number,b:number,x:number)=>{
 
 export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
   let boom=0,framing=0,lag=0,visible=false,clearTime=0,release=0;
-  const row=Math.ceil(2*HW/nearSpacing)+4;
-  // Cache the few terrain vertices shared by many consecutive arm samples.
-  const vertices=new Map<number,number>();
-  function vertex(s:number,z:number){
-    const key=(s/nearSpacing)*row+(z+HW)/nearSpacing;
-    let y=vertices.get(key);
-    if(y===undefined){y=terrain(s,z);vertices.set(key,y);}
-    return y;
-  }
+  const triangles=triangleSampler(nearSpacing,terrain);
   function cameraLand(s:number,z:number){
-    return Math.max(terrain(s,z),triangleHeight(s,z,nearSpacing,vertex));
+    return Math.max(terrain(s,z),triangles.at(s,z));
   }
   function drySurface(s:number,z:number){return Math.max(cameraLand(s,z),water(s,z));}
 
   let fromEye=false;
   function reset(distance:number){
-    boom=framing=distance;lag=clearTime=release=0;visible=distance>.56;fromEye=false;vertices.clear();
+    boom=framing=distance;lag=clearTime=release=0;visible=distance>.56;fromEye=false;triangles.clear();
   }
   function frame(dt:number,st:Subject,oldH:number,oldMode:Mode,orbit:Orbit,
     options:{motion:boolean;firstPerson:boolean},bodyMatrix:ArrayLike<number>,seated=false,weight=0,resting=false){
@@ -44,7 +37,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     // it as a jump at frame start makes the eye surge on longer frames.
     const k=dt*18,decay=Math.exp(-k);
     lag=st.mode==='ground'?Math.max(-.31,Math.min(.31,lag*decay-step*(k?(1-decay)/k:1))):0;
-    vertices.clear();
+    triangles.clear();
     const swimming=st.mode==='swim',surfaceSwim=swimming?1-ss(.03,.92,st.submerged):0;
     const floor=swimming?cameraLand:drySurface;
 
@@ -178,5 +171,5 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     const transform={pos,tgt:pos.map((v,i)=>v+aim[i]),up:direction(orbit.pitch+Math.PI/2)};
     return {eye:{s:c.s,z:c.z,h:c.h,yaw:orbit.yaw,pitch:orbit.pitch},visible,transform};
   }
-  return {frame,reset,arm:()=>boom,cameraLand,drySurface,clearSamples:()=>vertices.clear()};
+  return {frame,reset,arm:()=>boom,cameraLand,drySurface,clearSamples:()=>triangles.clear()};
 }

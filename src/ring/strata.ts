@@ -1,7 +1,7 @@
 // A heightfield alone cannot carry a person over someone else's head.
 // Interpolate a second, finite bed on triangles. A positive margin is
 // solid. Emitting and probing the same cut triangles keeps skylights open.
-import { garden, vault, throat, passage, gallery, balcony, balconyRise, dryBed } from './formations.ts';
+import { garden, vault, vaultRidge, throat, passage, gallery, balcony, balconyRise, dryBed } from './formations.ts';
 import { fbm, ss } from './noise.ts';
 import type { Point } from './country.ts';
 
@@ -88,18 +88,20 @@ export function caveCap(){
     const rib=(t:number,w:number)=>Math.max(0,1-Math.abs(z-t+1.69*chips+.38*tooth)/w);
     const buttress=end*(x<0?Math.max(12*rib(-25,9),9*rib(-5,7),16*rib(6,14),9*rib(26,8)):
       Math.max(8*rib(-39,12),14*rib(-10,13),10*rib(9,6)));
-    const side=69-Math.abs(z+5*Math.sin(x/36))-.00038*x*x;
+    const side=78-Math.abs(z+3*Math.sin(x/36))-.00038*x*x+5*seam;
     const lip=Math.min(rim,side)-.025*Math.max(0,24-Math.abs(rim-side))**2;
     const edge=Math.min(lip+buttress,throat(x,z))+1.61*seam+1.31*chips+.74*tooth;
-    const {dry,wet,loft,chamber}=passage(x,z);
+    const {dry,wet,loft,chamber,distance}=passage(x,z);
     // The roof is a spur, not an extrusion with four equal walls.
     // Let it run back into the valley sides. Near the ends only one
     // oblique bed daylights above the mouth of each gully.
-    const flank=ss(44,72,Math.abs(z));
-    const high=37.6+1.91*Math.sin(x/45)+4.9*seam+1.31*chips-ss(18,-4,edge)*3.4
-      -Math.max(flank*(7+2*chips),end*(10.36+2.54*Math.cos(z/11)-.92*chips))
-      +end*(.67*tooth+1.26*Math.sin(z*.241-.024*x)+.49*Math.sin(z*1.03))+
-      Math.min(1.13,.16*buttress)-.46*Math.max(0,-rim);
+    const outlet=ss(32,6,distance);
+    const broken=ss(13,-2,edge);
+    // Carry the upper slope past the steep inner wall. Disappear into
+    // the shoulder only after the lower ground is back at ridge height.
+    const burial=ss(19,36,distance);
+    const high=vaultRidge(x,z)+.38*chips+1.32*seam+1.47-3.7*burial
+      -broken*(3.1+1.23*chips)*Math.max(outlet,end)-end*outlet*(4.5-1.47*tooth);
     const floor=dryBed(x,z),level=balconyRise(x);
     // Bedding divisions cut a scalloped lip into a slanted roof. A given
     // metre of headroom comes from one branch, not their sum at a junction.

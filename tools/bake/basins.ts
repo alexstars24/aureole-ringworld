@@ -1,7 +1,7 @@
 // The north limestone gallery has an upper surface as well: see strata.ts.
 // All low routes, melt fissures, pond depths and the causeways are in the
 // ordinary terrain field. A skiff, foot and camera see the same shoreline.
-import { vault, garden, ice, snowPass, keels, springs, orchard, vents, dryBed, balconyRise,
+import { vault, vaultRidge, garden, ice, snowPass, keels, springs, orchard, vents, dryBed, balconyRise,
   passage, crossings, throat, flowLine, iceLevel, blueIce, bankRow } from '../../src/ring/formations.ts';
 import { ss } from '../../src/ring/noise.ts';
 
@@ -18,8 +18,9 @@ export function sculptBasins(patch:Patch){
     const outside=ss(147,215,Math.abs(x));
     const border=ss(296,207,Math.abs(x+11*n))*ss(155,85,Math.abs(z+17*n));
     const wall=(.21*ss(4.6,10,cut)+.58*ss(7.5,16,cut)+.21*ss(9,22,cut));
-    const shoulder=ss(1.24,.67,Math.hypot((x+6*n)/206,(z+6*g)/114));
-    const mass=blend(19,35,shoulder)+3*n+2.1*g;
+    // Bury the edge of the finite ceiling in intact rock, but never
+    // fill a passage just because it approaches the side of the hill.
+    const mass=vaultRidge(x,z)+1.4*n+.65*g;
     // Ramp the bank up into the bulwarks. Below the meadow, a single
     // sloping valley floor admits gravel almost to the entrance.
     const cutBank=ss(222,171,Math.abs(x))*ss(128,173,Math.abs(x));

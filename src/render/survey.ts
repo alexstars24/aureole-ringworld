@@ -7,6 +7,9 @@ import {cinder,glade,quarry} from '../ring/habitats.ts';
 import {openRock,blueIce,mineral,vault} from '../ring/formations.ts';
 import {sandSea} from '../ring/dunes.ts';
 import {regionAt} from '../ring/regions.ts';
+import {valley} from '../ring/country.ts';
+import {channelSpeed} from '../ring/water.ts';
+import {coarseFraction} from '../ring/sediment.ts';
 import {fbm} from '../ring/noise.ts';
 import type {WorldData} from '../ring/field.ts';
 
@@ -44,14 +47,6 @@ export function survey(world:SurveyInput){
     // kilometres of empty samples around their shared channel's split.
     coverData[4*i+3]=Math.round(255*(s<15500?savanna(s,z):quarry(s,z)));
   }
-  // slope (dh/ds, dh/dz) per texel, as half floats
-  const gradData = new Uint16Array(NX * NZ * 2);
-  for (let y = 0; y < NZ; y++) for (let x = 0; x < NX; x++) {
-    const i = y * NX + x, H = world.height;
-    const gxv = (H[y * NX + (x + 1) % NX] - H[y * NX + (x + NX - 1) % NX]) / (2 * DX);
-    const gzv = (H[Math.min(NZ - 1, y + 1) * NX + x] - H[Math.max(0, y - 1) * NX + x]) / ((Math.min(NZ - 1, y + 1) - Math.max(0, y - 1)) * DX);
-    gradData[i * 2] = toHalfFloat(gxv); gradData[i * 2 + 1] = toHalfFloat(gzv);
-  }
   // drainage, actual tree cover and the lie of the land in one texture: B the height over the mean
   // within 16 m (hollow or knoll), A over the mean within 120 m (valley floor or ridge)
   const boxMean = (src: Float32Array, r: number) => {   // separable box mean, wrapping along the ring
@@ -61,13 +56,26 @@ export function survey(world:SurveyInput){
     return out;
   };
   const meanS = boxMean(world.height, 4), meanL = boxMean(world.height, 30);
+  const grain=new Uint8Array(NX*NZ);
+  const sections=Array.from({length:NX},(_,x)=>valley((x+.5)*DX));
   const packData = new Uint8Array(NX * NZ * 4);
+  // slope (dh/ds, dh/dz) per texel, as half floats
+  const gradData = new Uint16Array(NX * NZ * 2);
   for (let y = 0; y < NZ; y++) for (let x = 0; x < NX; x++) {
-    const i = y * NX + x;
+    const i = y * NX + x, H = world.height;
+    const gxv = (H[y * NX + (x + 1) % NX] - H[y * NX + (x + NX - 1) % NX]) / (2 * DX);
+    const gzv = (H[Math.min(NZ - 1, y + 1) * NX + x] - H[Math.max(0, y - 1) * NX + x]) / ((Math.min(NZ - 1, y + 1) - Math.max(0, y - 1)) * DX);
+    gradData[i * 2] = toHalfFloat(gxv); gradData[i * 2 + 1] = toHalfFloat(gzv);
+    if(shore.dist[i]<22){
+      const {width,centre,level}=sections[x];
+      const q=((y+.5)*DX-HW-centre)/width;
+      const speed=Math.abs(shore.level[i]-level)<.8?channelSpeed(width,q):0;
+      grain[i]=Math.round(255*coarseFraction(Math.sqrt(gxv*gxv+gzv*gzv),speed,H[i]-meanS[i],shore.level[i]-H[i]));
+    }
     packData[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(128 + (world.height[i] - meanS[i]) * 8)));
     packData[i * 4 + 3] = Math.max(0, Math.min(255, Math.round(128 + (world.height[i] - meanL[i]) * 2)));
     packData[i * 4] = world.flow[i];
     // The tree survey fills green before the first upload.
   }
-  return {shore,shoreData,reg,RW,RH,forest,coverData,gradData,packData};
+  return {shore,shoreData,reg,RW,RH,forest,coverData,gradData,packData,grain};
 }

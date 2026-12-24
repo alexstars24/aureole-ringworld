@@ -69,13 +69,8 @@ function limestone(b:Builder,body:Masonry,bed:Stratum,shelf:boolean){
     if(known!==undefined)return known;
     const y=above?'high':'low',d=bed.step*.65,e=above?1:-1;
     const n=unit([(height(p,y,-d,0)-height(p,y,d,0))*e,2*d*e,(height(p,y,0,-d)-height(p,y,0,d))*e]);
-    const grass=above&&!shelf;
-    const fold=Math.sin(.14*p.z+.071*p.x)+.63*Math.sin(.29*p.z-.24*p.x);
-    const hue=1+.036*fold+.049*Math.cos(.034*p.x-.13*p.z);
-    const weather=grass?Math.max(0,Math.min(1,1-p.edge/3.1+fold*.39+(1-n[1])*.8)):0;
-    const col=tone(grass?[.078+weather*.106,.162+weather*.017,.068+weather*.027]:
-      above?[.253,.245,.204]:[.236,.248,.237],hue);
-    const id=b.v(p.x,p[y],p.z,n,col,p.x+p[y]*.28,p.z+p[y]*.36,grass?EARTH:KARST);
+    const col=above?[.253,.245,.204]:[.236,.248,.237];
+    const id=b.v(p.x,p[y],p.z,n,col,p.x+p[y]*.28,p.z+p[y]*.36,KARST);
     map.set(p,id);return id;
   };
   const tiles=new Map<number,number[]>();
@@ -110,7 +105,8 @@ function limestone(b:Builder,body:Masonry,bed:Stratum,shelf:boolean){
   bed.faces((points,cut)=>{
     const patch=Math.floor((points[0].x+225)/62);
     const skinKey=shelf?-18100-patch:211000+patch;
-    skin(points,true,skinKey);
+    // Turf is emitted once by the terrain pass, never by masonry.
+    if(shelf)skin(points,true,skinKey);
     skin(points,false,shelf?skinKey:-18200-patch);
     if(!cut)return;
     const [a,c]=cut,first=section(a),last=section(c);

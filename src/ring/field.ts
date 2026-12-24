@@ -8,7 +8,7 @@ export interface WorldData {
   height: Float32Array;   // NX * NZ, metres above sea level
   water: Float32Array;    // surface extended under banks; always below dry samples
   wet: Uint8Array;        // 1 where there is open water
-  flow: Uint8Array;       // log2(drainage area in cells) * 12
+  flow: Uint8Array;       // root-zone log2 contributing area (cells) * 12
   towns: TownSite[];      // levelled town plots, one per region (header v3)
   places: Place[];        // places between the towns (tools/bake/places.ts)
   embers: Ember[];
@@ -38,6 +38,13 @@ export function parseWorld(raw: Uint8Array, places: { places: Place[]; embers: E
     height[i] = H_MIN + qH[i] * H_SCALE;
     if (qW[i]) { water[i] = H_MIN + qW[i] * H_SCALE; wet[i] = 1; }
   }
+  extendWater(height,water,wet);
+  return { height, water, wet, flow, towns: head.towns ?? [], places: places.places, embers: places.embers };
+}
+
+/** Use the same bank extension at bake and load. Never propagate a
+ * level from a new dry neighbour. Only open water may seed a head. */
+export function extendWater(height:Float32Array,water:Float32Array,wet:Uint8Array){
   // Hold the local water plane through the first dry sample. Interpolating
   // towards a buried copy of the terrain bent lakes down at shallow banks
   // and pulled the river up the dam. A dry sample below the head (e.g. a
@@ -62,7 +69,6 @@ export function parseWorld(raw: Uint8Array, places: { places: Place[]; embers: E
     }
     water[i] = best < 3 ? Math.min(level, height[i] - H_SCALE) : m - 3;
   }
-  return { height, water, wet, flow, towns: head.towns ?? [], places: places.places, embers: places.embers };
 }
 
 /** Bilinear sample of a NX x NZ field at strip position (s, z). */
@@ -72,4 +78,32 @@ export function sampleField(f: Float32Array | Uint8Array, s: number, z: number, 
   const col = ((x0 % NX) + NX) % NX, xa=col*stride, xb=((col+1)%NX)*stride;
   const r0 = y0 * NX * stride + channel, r1 = r0 + NX*stride;
   return (f[r0 + xa] * (1 - fx) + f[r0 + xb] * fx) * (1 - fy) + (f[r1 + xa] * (1 - fx) + f[r1 + xb] * fx) * fy;
+}
+
+type Surface=(s:number,z:number)=>number;
+// Interpolate the two actual near-tile triangles, including the diagonal from
+// (1,0) to (0,1). A continuous relief sample alone can be below a ridge face.
+export function triangleHeight(s:number,z:number,spacing:number,height:Surface){
+  const x0=Math.floor(s/spacing)*spacing,z0=Math.floor((z+HW)/spacing)*spacing-HW;
+  const x=(s-x0)/spacing,y=(z-z0)/spacing;
+  const a=height(x0+spacing,z0),b=height(x0,z0+spacing);
+  return x+y<=1?a*x+b*y+height(x0,z0)*(1-x-y)
+               :a*(1-y)+b*(1-x)+height(x0+spacing,z0+spacing)*(x+y-1);
+}
+
+// Short-lived cache, one per consumer: the camera clears each frame,
+// the submerged scatterer only on a cell change. Never share lifetimes.
+export function triangleSampler(spacing:number,terrain:Surface){
+  const row=Math.ceil(2*HW/spacing)+4;
+  const vertices=new Map<number,number>();
+  function vertex(s:number,z:number){
+    const key=Math.round(s/spacing)*row+Math.round((z+HW)/spacing);
+    let h=vertices.get(key);
+    if(h===undefined){h=terrain(s,z);vertices.set(key,h);}
+    return h;
+  }
+  return {
+    at:(s:number,z:number)=>triangleHeight(s,z,spacing,vertex),
+    clear:()=>vertices.clear()
+  };
 }

@@ -1,8 +1,6 @@
-import { HW } from '../ring/const.ts';
 import { type Pose } from '../ring/country.ts';
 
 export type View = Pose & {pitch:number};
-type Surface = (s:number,z:number)=>number;
 const clamp=(x:number,a:number,b:number)=>Math.min(b,Math.max(a,x));
 
 // Looking up need not swing the eye down by the same angle. Limit only the
@@ -38,16 +36,6 @@ export function clearArm(reach:number,clearance:(distance:number)=>number){
 export function followArm(previous:number,limit:number,dt:number){
   // Never interpolate through a wall. Restore the distance gradually once clear.
   return limit<=previous?limit:previous+(limit-previous)*-Math.expm1(-dt*7.5);
-}
-
-// Interpolate the two actual near-tile triangles, including the diagonal from
-// (1,0) to (0,1). A continuous relief sample alone can be below a ridge face.
-export function triangleHeight(s:number,z:number,spacing:number,height:Surface){
-  const x0=Math.floor(s/spacing)*spacing,z0=Math.floor((z+HW)/spacing)*spacing-HW;
-  const x=(s-x0)/spacing,y=(z-z0)/spacing;
-  const a=height(x0+spacing,z0),b=height(x0,z0+spacing);
-  return x+y<=1?a*x+b*y+height(x0,z0)*(1-x-y)
-               :a*(1-y)+b*(1-x)+height(x0+spacing,z0+spacing)*(x+y-1);
 }
 
 // Accumulate relative motion until the next display frame. Spread a large

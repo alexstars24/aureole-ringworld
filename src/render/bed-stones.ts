@@ -8,6 +8,7 @@ import {NEAR_CASTER} from './shadows.ts';
 import {HW,DX,NX} from '../ring/const.ts';
 import {wrap} from '../ring/country.ts';
 import {hash,mulberry,ss} from '../ring/noise.ts';
+import {shingleAt} from '../ring/sediment.ts';
 import {sampleField,type WorldData} from '../ring/field.ts';
 import type {Masonry} from '../ring/masonry.ts';
 import {ambient} from './light.ts';
@@ -15,7 +16,7 @@ import {ambient} from './light.ts';
 type Floor=Pick<WorldData,'height'|'water'>;
 type Emit=(s:number,h:number,z:number,r:number,a:number,width:number,rise:number,dye:number)=>void;
 const limit=12;
-export function bedload(world:Floor,x:number,y:number,emit:Emit){
+export function bedload(world:Floor,x:number,y:number,emit:Emit,surface:Uint8Array){
   const i=((x%NX)+NX)%NX;
   const random=mulberry(hash(i,y,9723));
   const s=DX*(i+random()),z=DX*(y+random());
@@ -25,17 +26,21 @@ export function bedload(world:Floor,x:number,y:number,emit:Emit){
   if(depth<-.64||depth>12)return;
   const gx=bed(s+.5,z)-bed(s-.5,z),gz=bed(s,z+.5)-bed(s,z-.5);
   const grade=Math.hypot(gx,gz);
-  if(grade>.52||random()>.83*ss(12,4,depth))return;
+  const coarse=shingleAt(surface,s,z);
+  if(grade>.52||random()>(.09+.91*Math.sqrt(coarse))*ss(12,4,depth))return;
   const turn=Math.atan2(gx,-gz),c=Math.cos(turn),d=Math.sin(turn);
-  const scale=(.079+.129*random())*(depth<.2?.83:1),dye=random();
-  const count=3+Math.floor(random()*(limit-2));
-  for(let j=0;j<count;j++){
-    const a=j*2.4+random()*.54,span=Math.sqrt(j)*scale*2.9;
-    const along=span*Math.cos(a),across=span*Math.sin(a)*.59;
+  // A bar follows a contour. Coarser beds hold broad plates, while
+  // small fragments trail off across the slope. The cell budget is fixed.
+  const scale=(.084+.141*coarse)*(.74+.26*random()),dye=random();
+  const count=3+Math.floor((coarse*.61+random()*.39)*(limit-2));
+  const phase=random()*Math.PI*2;
+  for(let j=0;j<Math.min(limit,count);j++){
+    const a=phase+j*2.4+random()*.42,span=Math.sqrt(j)*scale;
+    const along=span*Math.cos(a)*2.62,across=span*Math.sin(a)*1.46;
     const u=wrap(s+c*along-d*across),v=z+d*along+c*across;
-    const h=bed(u,v),r=scale*(.73+.27*random())/(1+j*.21);
-    const rise=r*(.43+.36*random());
-    if(sampleField(world.water,u,v)-h<-.66)continue;
+    const h=bed(u,v),r=scale*(.68+.32*random())/(1+j*.077);
+    const rise=r*(.41+.31*random());
+    if(Math.abs(v)>=HW||sampleField(world.water,u,v)-h<-.66)continue;
     const low=Math.min(bed(u+r,v),bed(u-r,v),bed(u,v+r),bed(u,v-r));
     if(h-low>rise*.75)continue;
     emit(u,(h+low)*.5,v,r,turn+(random()-.5)*1.37,r*(.57+random()*.36),rise,dye*.62+.38*random());

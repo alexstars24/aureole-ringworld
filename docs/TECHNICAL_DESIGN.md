@@ -47,6 +47,18 @@ Read physical edges before deciding mode. An active menu pauses play. Otherwise 
 
 Use the eye direction independently of the camera arm. Solve from the final body pose; reset stair smoothing in a fall. Recheck fixed obstructions after moving contacts. Seal the static portion of the neighbour list before adding residents and animals; only the body queries both. The walking pose owns the foot-contact clock. Do not transfer boom displacement to the feet on leaving flight. The map and local prompts share the same location names.
 
+## Land pipeline
+
+| Stage | Owns | Does not own |
+|---|---|---|
+| Offline relief | `tools/bake/watershed.ts` routes a unit of rainfall per cell down the quantised surface. Longitude wraps; neither rim drains into the other. Erodible slopes are incised before weathering. Banks use signed distance, bend and local grade after grading the road. | No runoff iteration at startup or per frame. The river route and head still come from `country.ts`. These are shaped reaches, not a time-dependent sediment solver. |
+| Stored fields | Recompute contributing area **after** the final cuts. The existing flow byte stores neighbourhood-smoothed log2 contributing area, in half-octave steps scaled by 12. Lakes, closed depressions and flats retain runoff. `src/ring/field.ts` owns wet-head extension and the two triangle probes shared by the camera and underwater roots. | Flow is neither surface velocity nor distance to the river. Camera clearance can take the higher of the triangle and continuous relief; plants must sit on the triangle itself. |
+| Site survey | `survey.ts` runs once. Use `channelSpeed`, slope, depth and 16 m relief to estimate the coarse fraction in `ring/sediment.ts`. The surface grid is **R = coarse fraction, G = built footprint**. Drainage stays in the packed land grid, not both grids. | Do not pick a second grain distribution for gravel, water plants or the far bed. The coarse fraction is not a probability that a point is wet. |
+| Geometry | `render/ground-relief.ts` owns foot relief, slab masks and folded tile vertices. A zero tile span denotes an explicit upper terrain triangle: tile.xy holds strip coordinates and position holds the two grades and height. Its bounds are in world space. `vaultRidge` spans both the baked flank and the finite cave cap. | `overhangs.ts` still makes the underside, interior shelves and cut faces, not a second copy of the turf. Test the skylights and both sides of the lip. |
+| Shading and planting | `wet-ground.ts` owns the bank and submerged material response. `land-grain.ts` shares tussock distribution between roots, exposed loam and blades. The grass pass uses the grade from the triangle it already sampled. | Keep shader composition in the renderer. Do not import camera or scene state to query the physical bed. |
+
+After a geography change run `npm run bake`, `node tools/atlas-map.mjs`, `npm run build` and `npm test`. Check the [paired views](VISUAL_AUDIT.md), including the gallery from above and inside. Compare the same warm moving routes in both orders.
+
 ## Geography and buildings
 
 `src/ring/spillway.ts` locates the seven raised channels, their partitions and the brink above the dry gallery. Use the height of the traveller or listener to choose the layer. The bed survey in `field.ts` describes the lower surface only. Keep the channels in `scene.ts`, the masonry in `kingdom.ts` and the drop in `falls.ts` on that one section.

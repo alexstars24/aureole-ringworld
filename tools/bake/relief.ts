@@ -1,3 +1,4 @@
+import {incise} from './watershed.ts';
 // A geomorphic pass over the continuous strip. All horizontal noise periods
 // divide the circumference. Work from the unmodified valley so that a ridge
 // cannot move its own watershed as the bake walks along a row.
@@ -124,7 +125,7 @@ export function weatherSlopes(h:Float32Array,w:Float32Array,rivers:ReturnType<ty
     const s=(x+.5)*DX,town=seats[Math.floor(s/3000)],v=rivers[x];
     for(let j=1;j<NZ-1;j++){
       const i=j*NX+x,z=(j+.5)*DX-HW;
-      if(w[i]>-100||w[i-NX]>-100||w[i+NX]>-100||w[i-1]>-100||w[i+1]>-100||Math.abs(z-v.road)<23||Math.hypot(s-town.s,z-town.z)<town.r+25||
+      if(w[i]>-100||w[i-NX]>-100||w[i+NX]>-100||w[x?i-1:i+NX-1]>-100||w[x===NX-1?i-NX+1:i+1]>-100||Math.abs(z-v.road)<23||Math.hypot(s-town.s,z-town.z)<town.r+25||
         s>12450&&s<13700&&Math.abs(z)<515||s>15960&&s<16600&&Math.abs(z)<390||
         Math.abs(s-18800)<68&&Math.abs(z+305)<115||
         Math.abs(s-11418)<150&&Math.abs(z+467)<140||
@@ -135,6 +136,7 @@ export function weatherSlopes(h:Float32Array,w:Float32Array,rivers:ReturnType<ty
       weight[i]=(1-sand*.974)*ss(22,48,Math.abs(z-v.road))*ss(town.r+25,town.r+69,Math.hypot(s-town.s,z-town.z));
     }
   }
+  incise(h,w,weight);
   for(let pass=0;pass<12;pass++){
     prev.set(h);
     for(let i=NX;i<h.length-NX;i++){

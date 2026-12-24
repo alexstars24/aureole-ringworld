@@ -4,6 +4,7 @@
 import { forestMap, forestSampler } from '../../src/ring/forest.ts';
 import { parseWorld } from '../../src/ring/field.ts';
 import { cinder, quarry } from '../../src/ring/habitats.ts';
+import { contributingArea, rootDrainage, shapeBanks, quantiseHeight as quant } from './watershed.ts';
 import { banks, backwater } from './banks.ts';
 import { landforms } from './landmarks.ts';
 import fs from 'node:fs';
@@ -17,7 +18,7 @@ import { ss, fbm, ridged } from '../../src/ring/noise.ts';
 // The cut stone floors were laid into the slopes. Outside the vaulted rooms
 // the land blends back into the original ridge. The haulway drops to its road.
 const courts=[ [1690,-1170,371.3], [11418,-467,373.4], [6880,-166,88.4], [18800,-305,170.4] ];
-const N=NX*NZ,H=new Float32Array(N),W=new Float32Array(N).fill(-100),ACC=new Float32Array(N);
+const N=NX*NZ,H=new Float32Array(N),W=new Float32Array(N).fill(-100);
 const idx=(x:number,y:number)=>y*NX+(x+NX)%NX;
 const log=console.log;
 const mix=(x:number,y:number,t:number)=>x+(y-x)*t;
@@ -107,7 +108,6 @@ for(let x=0;x<NX;x++) {
   for(let y=0;y<NZ;y++) {
     const z=(y+.5)*DX-HW,i=idx(x,y);
     H[i]=relief(s,z,v);
-    ACC[i]=Math.max(1,Math.pow(2,Math.max(0,11-Math.abs(z-v.centre)*9/(v.width+75)+fbm(s,z,180,2,75)*3)));
   }
 }
 escarpments(H,rivers);
@@ -234,22 +234,7 @@ for(let i=0;i<NX;i++)for(const dir of [-1,1]){
     W[k]=H[k]<rivers[i].level-.025?rivers[i].level:-100;
   }
 }
-// Submerged gravel bars and scour channels. Keep a navigable low
-// bed, the edge of every bank, engineered aprons and the drowned town.
-// Bake once so diving, collision, roots and the rendered bed agree.
-for(let i=0;i<N;i++){
-  const depth=W[i]-H[i];
-  if(depth<2.2)continue;
-  const s=(i%NX+.5)*DX,z=(Math.floor(i/NX)+.5)*DX-HW;
-  if(Math.abs(s-16360)<100||Math.abs(s-13000)<85||
-     Math.abs(s-13500)<115&&z< -245||Math.abs(s-3010)<510&&z< -540)continue;
-  const q=rivers[i%NX],cross=z-q.centre;
-  const broad=fbm(s,z,273,3,848),fine=fbm(s,z,944,2,771);
-  const ridge=cross+12*broad+3.2*fine;
-  const bars=Math.cos(ridge*.236+Math.sin(2*Math.PI*143*s/CIRC)*1.8);
-  const relief=(ss(.05,.99,bars)*.72-.34+1.91*broad+.55*fine)*ss(2.2,6,depth);
-  H[i]+=Math.min(depth-2.2,relief)*ss(3*DX,12*DX,HW-Math.abs(z));
-}
+shapeBanks(H,W,rivers);
 const pt=(i:number)=>({s:(i%NX+.5)*DX,z:(Math.floor(i/NX)+.5)*DX-HW});
 function peak(a:number,b:number){let j=-1;for(let i=0;i<N;i++)if(i%NX>=a/DX&&i%NX<b/DX&&(j<0||H[i]>H[j])) j=i; return {...pt(j),h:+H[j].toFixed(2)};}
 function course(a:number,b:number) {
@@ -261,7 +246,6 @@ const atlas={summit:peak(0,CIRC),range:{mark:peak(18620,19200)},lake:{mark:{s:13
 fs.writeFileSync('src/assets/atlas.json',JSON.stringify(atlas,null,2)+'\n');
 // heights: quantised to u16, then planar prediction (left + up - upleft) so the residuals are small;
 // stored as low bytes then high bytes, which deflate compresses much better than interleaved
-const quant = (v: number) => Math.max(1, Math.min(65535, Math.round((v - H_MIN) / H_SCALE)));
 const enc16 = (q: Uint16Array) => {
   const lo = new Uint8Array(N), hi = new Uint8Array(N);
   for (let y = 0; y < NZ; y++) for (let x = 0; x < NX; x++) {
@@ -273,7 +257,8 @@ const enc16 = (q: Uint16Array) => {
 };
 const qH = new Uint16Array(N), qW = new Uint16Array(N);
 for (let i = 0; i < N; i++) { qH[i] = quant(H[i]); qW[i] = W[i] > H[i] + 0.02 ? quant(W[i]) : 0; }
-const flow = new Uint8Array(N); for (let i = 0; i < N; i++) flow[i] = Math.min(255, Math.round(Math.log2(ACC[i]) * 12));
+const area=contributingArea(qH,qW,NX,NZ);
+const flow=rootDrainage(area,NX);
 const header = Buffer.from(JSON.stringify({ v: 3, NX, NZ, DX, H_MIN, H_SCALE, coding: 'planar-u16-split', water0: 'dry', sections: ['height', 'water', 'flow'], towns: SITES }));
 const raw = Buffer.concat([Buffer.from(new Uint32Array([header.length]).buffer), header, enc16(qH), enc16(qW), Buffer.from(flow.buffer)]);
 const z = zlib.deflateSync(raw, { level: 9 });

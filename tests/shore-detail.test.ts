@@ -1,3 +1,4 @@
+import {survey} from '../src/render/survey.ts';
 import {expect,it} from 'vitest';
 import {Vector3} from 'three/webgpu';
 import {readFileSync} from 'node:fs';
@@ -45,16 +46,19 @@ it('sorts contacts by 3D reach, fades at capacity and ignores another floor',()=
 
 it('wraps shingle, grades clusters and never culls a wet cell with live roots',()=>{
   const w=parseWorld(inflateSync(readFileSync('src/assets/world.bin')));
+  const {grain}=survey(w);
+  const surface=new Uint8Array(grain.length*2);
+  for(let i=0;i<grain.length;i++)surface[i*2]=grain[i];
   const collect=(x:number,y:number)=>{
     const points:number[][]=[];
-    bedload(w,x,y,(...p)=>points.push(p));
+    bedload(w,x,y,(...p)=>points.push(p),surface);
     return points;
   };
   let stones=0,bank=0,leaves=0;
   for(const [s,z] of [[4560,-24],[10204,105],[13500,0],[19122,-172],[0,0]]){
     for(let x=Math.floor(s/4)-6;x<=Math.floor(s/4)+6;x++)for(let y=Math.floor(z/4)-6;y<=Math.floor(z/4)+6;y++){
       const wet=wetCell(w,x,y);
-      roots(w,x,y,()=>{if(!wet)throw Error('culled root');leaves++;});
+      roots(w,x,y,()=>{if(!wet)throw Error('culled root');leaves++;},surface);
       if(!wet)continue;
       const patch=collect(x,y);
       expect(patch).toEqual(collect(x+NX,y));

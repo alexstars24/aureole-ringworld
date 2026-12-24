@@ -5,13 +5,17 @@ import {valley,wrap} from './country.ts';
 import {mulberry,ss} from './noise.ts';
 import {airAt,crosswind} from './wind.ts';
 
+// Mean along-channel speed (m/s). The bed survey excludes surface gusts.
+export function channelSpeed(width:number,q:number){
+  return 12*Math.max(0,1-q*q)*ss(180,83,width)/width;
+}
+
 export function currentAt(s:number,z:number,t:number,submerged=0){
   s=wrap(s);
   const {centre,width}=valley(s),q=(z-centre)/width;
   // Cross-section flux: a streamline keeps its fractional position q
   // as banks turn or pinch. Slow the boundary layer and spread into lakes.
-  const profile=Math.max(0,1-q*q)*ss(180,83,width);
-  const u=(s<13500?-12:12)*profile/width;
+  const u=(s<13500?-1:1)*channelSpeed(width,q);
   const a=valley(s-6),b=valley(s+6);
   const v=u*(b.centre-a.centre+q*(b.width-a.width))/12;
   // The wind-driven layer persists in disconnected ponds but dies out
