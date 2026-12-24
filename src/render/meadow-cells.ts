@@ -71,7 +71,8 @@ export function relativeTo(p:any,eye:any){
 // A grass root is on a triangle, not on the continuous height function
 // that displaced its three vertices. Sample only the vertices under the
 // growing disc. The patch follows the cell, not the moving eye.
-export const bedWidth=64;
+// Cover the reed fringe too (51 m + jitter + two grid intervals).
+export const bedWidth=72;
 export function meadowBed(centre:any,surface:(p:any)=>any){
   const heights=instancedArray(bedWidth*bedWidth,'float');
   const origin=centre.div(nearSpacing).floor().sub(bedWidth/2);
@@ -134,7 +135,7 @@ export function tuftGeometry(blades:number,segments:number,breadth:number){
   const rng=mulberry(416+blades);
   for(let b=0;b<blades;b++){
     const i=pos.length/3,a=b*2.4+.73*rng(),age=rng();
-    const root=.015+.086*rng(),lean=.036+.193*age;
+    const root=.015+.086*rng(),lean=.048+.285*age;
     const tall=1-.26*age+.24*(rng()-.5),w=breadth*(.6+.57*rng());
     const twist=1.7*(rng()-.5);
     // One bent culm per close tuft. Lower joints have a fine stem;
@@ -142,7 +143,7 @@ export function tuftGeometry(blades:number,segments:number,breadth:number){
     if(segments>1&&b===blades-1){
       const heading=a+.87;
       const joint=(u:number,w:number,part:number)=>{
-        const r=.042+u*(.063+.048*u);
+        const r=.042+u*(.052+.115*u*u);
         for(const side of [-1,1]){
           pos.push(Math.cos(a)*r-Math.sin(heading)*w*side,u,Math.sin(a)*r+Math.cos(heading)*w*side);
           fold.push(Math.min(1,u),side*.61,part,w*2);
@@ -152,7 +153,7 @@ export function tuftGeometry(blades:number,segments:number,breadth:number){
           idx.push(k-4,k-3,k-2,k-3,k-1,k-2);
         }
       };
-      joint(0,.004,1.2);joint(.87,.003,1.2);joint(.98,.009,1.5);joint(1.16,.0015,1.5);
+      joint(0,.004,1.2);joint(.79,.003,1.2);joint(.91,.008,1.5);joint(1.064,.0004,1.5);
       continue;
     }
     function at(u:number,side:number){

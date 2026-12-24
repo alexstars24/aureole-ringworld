@@ -1,7 +1,7 @@
 import {expect,it} from 'vitest';
 import {CIRC} from '../src/ring/const.ts';
 import {valley} from '../src/ring/country.ts';
-import {catspaw,chop,currentAt,swells,waveAt} from '../src/ring/water.ts';
+import {rippleBands,currentAt,swells,waveAt,impactWaves} from '../src/ring/water.ts';
 import {crosswind} from '../src/ring/wind.ts';
 import {launches,rocking,row} from '../src/ring/boatways.ts';
 import {createPlayer,idleInput,P} from '../src/game/player.ts';
@@ -68,8 +68,8 @@ it('does not let the current pin a boat to a straight quay or push it through',(
 });
 
 it('keeps wind slopes continuous at the cut and free of a dominant short repeat',()=>{
-  for(const {period,waves} of [chop,catspaw]){
-    expect(Number.isInteger(CIRC/period)).toBe(true);
+  for(const {period,waves} of rippleBands){
+    expect(CIRC/period).toBeCloseTo(Math.round(CIRC/period),9);
     for(const w of waves)for(const k of [w.s,w.z]){
       const cycles=k*period/(2*Math.PI);
       expect(cycles).toBeCloseTo(Math.round(cycles),8);
@@ -78,7 +78,7 @@ it('keeps wind slopes continuous at the cut and free of a dominant short repeat'
   }
   // Phase-averaged spatial autocorrelation of the slope vector.
   // Search every bearing, not just along and across the wind.
-  const waves=[...chop.waves,...catspaw.waves];
+  const waves=rippleBands.flatMap(b=>b.waves);
   const power=waves.map(w=>(w.k*w.amplitude)**2);
   const total=power.reduce((a,b)=>a+b,0);
   expect(Math.sqrt(total/2)).toBeCloseTo(.049,2);
@@ -89,4 +89,24 @@ it('keeps wind slopes continuous at the cut and free of a dominant short repeat'
     peak=Math.max(peak,Math.abs(corr)/total);
   }
   expect(peak).toBeLessThan(.5);
+});
+
+it('does not replay either short-wave train at the old or new patch spacing',()=>{
+  const waves=rippleBands.flatMap(b=>b.waves);
+  const power=waves.map(w=>(w.k*w.amplitude)**2),total=power.reduce((a,b)=>a+b);
+  for(const d of [12.8,50,64,100,...rippleBands.map(b=>b.period)]){
+    for(const axis of ['s','z'] as const){
+      const corr=waves.reduce((sum,w,i)=>sum+power[i]*Math.cos(w[axis]*d),0)/total;
+      expect(Math.abs(corr)).toBeLessThan(.62);
+    }
+  }
+});
+
+it('slows short waves in the shallows and separates crests from the packet offshore',()=>{
+  const shallow=impactWaves(.04,.8),deep=impactWaves(6,.8);
+  expect(shallow.phase).toBeLessThan(deep.phase);
+  expect(shallow.group/shallow.phase).toBeGreaterThan(.9);
+  expect(deep.group/deep.phase).toBeCloseTo(.5);
+  expect(deep.broad).toBeGreaterThan(deep.phase);
+  expect(impactWaves(6,1.4).k).toBeLessThan(impactWaves(6,.45).k);
 });

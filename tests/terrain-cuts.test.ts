@@ -113,7 +113,7 @@ it('keeps every possible jittered root inside the shared bed, including its thre
   expect(known.size).toBe(cells.length/2);
   const edge=(bedWidth/2-1)*nearSpacing;
   for(const [step,grid] of [[.45,cells],[.27,meadowCells(36,.27,4.6)],[.3,meadowCells(112,.3,16.5)],
-    [.55,meadowCells(156,.55,42,9.5)]] as const){
+    [.55,meadowCells(156,.55,42,9.5)],[.88,meadowCells(116,.88,51.04)]] as const){
     const span=grid.reduce((v,i)=>Math.max(v,Math.abs(i+.5)),0);
     expect((span+1)*Math.max(plantingGrid(step).step,step)).toBeLessThan(edge);
   }

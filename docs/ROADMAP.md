@@ -2,7 +2,7 @@
 
 **What to build next.** A traveller should be able to start anywhere safe, notice something in the distance, reach it and find a place that works up close. A story is not required. This is the delivery order for the game itself, not a list of shipped features.
 
-[Play today](../README.md#play) · [Design and controls](GAME_DESIGN.md) · [Art studies](ART.md) · [Technical design](TECHNICAL_DESIGN.md) · [Test evidence and handoff](DEVLOG.md)
+[Play today](../README.md#play) · [Design and controls](GAME_DESIGN.md) · [Art studies](ART.md) · [Technical design](TECHNICAL_DESIGN.md) · [Visual audit](VISUAL_AUDIT.md) · [Test evidence and handoff](DEVLOG.md)
 
 ## Now — the playable world
 

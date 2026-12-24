@@ -4,7 +4,7 @@ import {blown} from './wind.ts';
 import {cameraProjectionMatrix,cameraProjectionMatrixInverse,positionView,transformNormalToView,frontFacing,
   viewportTexture,context,refract} from 'three/tsl';
 import {Break,Fn,If,Loop,rtt,mx_atan2,screenUV,min,abs,cos,dFdx,dFdy,dot,float,length,mix,normalize,output,positionWorld,pow,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl';
-import {swells,chop,catspaw} from '../ring/water.ts';
+import {swells,chop,catspaw,crossChop,crossRipples,rippleBands} from '../ring/water.ts';
 
 function phase(p:any,t:any,w:typeof swells[number]){
   return dot(p,vec2(w.s,w.z)).sub(t.mul(w.rate)).add(w.phase);
@@ -17,10 +17,10 @@ function carried(p:any,t:any){
   let q=p, long:any=vec2(0), ds:any=vec2(1,0), dz:any=vec2(0,1);
   for(const w of swells){
     const a=phase(p,t,w), axis=vec2(w.s/w.k,w.z/w.k);
-    const travel=axis.mul(w.amplitude*16);
+    const travel=axis.mul(w.amplitude);
     const tilt=cos(a).mul(w.amplitude);
     long=long.sub(vec2(w.s,w.z).mul(tilt));
-    q=q.add(axis.mul(tilt.mul(16)));
+    q=q.add(axis.mul(tilt));
     const shear=travel.mul(sin(a));
     ds=ds.sub(shear.mul(w.s));dz=dz.sub(shear.mul(w.z));
   }
@@ -46,28 +46,29 @@ export function waveSpectrum(t:any){
     }
     return slope;
   };
-  const field=rtt(Fn(()=>vec4(solve(chop),solve(catspaw)))(),GRID,GRID,{
-    depthBuffer:false,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,
-    generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,
-  });
-  field.name='Wind wave slopes';
-  return field;
+  function pair(a:typeof chop,b:typeof chop,size:number){
+    const field=rtt(Fn(()=>vec4(solve(a),solve(b)))(),size,size,{
+      depthBuffer:false,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,
+      generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,
+    });
+    field.name='Wave slopes '+a.period;
+    return {field,a,b,size};
+  }
+  return [pair(chop,catspaw,GRID),pair(crossChop,crossRipples,168)];
 }
 
 type Spectrum=ReturnType<typeof waveSpectrum>;
 
 function surfaceSlope(field:Spectrum,p:any,t:any,wind:any,fetch:any,width:any){
   const {q,ds,dz,long}=carried(p,t);
-  const sample=(period:number)=>field.sample(q.div(period))
-    .level(width.mul(GRID/period).max(1).log2());
-  // A second, oblique wave train breaks the dominant 12.8 m
-  // return. The 3:4:5 basis closes on this ring (1875 periods); rotate
-  // the slope back into strip coordinates and preserve total variance.
-  const a=vec2(.8,.6),b=vec2(-.6,.8);
-  const cross=field.sample(vec2(dot(q,a),dot(q,b)).div(catspaw.period).add(vec2(.31,.73)))
-    .level(width.mul(GRID/catspaw.period).max(1).log2()).zw;
-  const fine=sample(catspaw.period).zw.mul(.8).add(a.mul(cross.x).add(b.mul(cross.y)).mul(.6));
-  const small=sample(chop.period).xy.add(fine);
+  // Each pair integrates separate directions and dispersion rates.
+  // Sample continuous derivatives, not a repeating colour or normal map.
+  function slopes({field,a,b,size}:Spectrum[number]){
+    const sample=(period:number)=>field.sample(q.div(period))
+      .level(width.mul(size/period).max(1).log2());
+    return sample(a.period).xy.add(sample(b.period).zw);
+  }
+  const small=slopes(field[0]).add(slopes(field[1]));
   const gradient=vec2(dot(small,ds),dot(small,dz));
   return long.mul(wind.mul(.46).add(.54)).mul(fetch)
     .add(gradient.mul(wind.mul(.98).add(.38)));
@@ -87,8 +88,8 @@ export function waveField(field:Spectrum,p:any,t:any,wind:any,fetch:any){
 
 // Subsample the same spectrum analytically. Wet ground has no spare
 // texture binding; fine curvature disperses rapidly at depth.
-const focusing=[...chop.waves.filter((_,i)=>i%4===2),
-  ...catspaw.waves.filter((_,i)=>i<12&&i%3===1)];
+const focusing=rippleBands.flatMap(({waves},band)=>waves.filter((_,i)=>
+  band%2===0?i%4===2:i<7&&i%3===1));
 
 // Follow a sun ray from a shallow bed back to the refracting surface.
 // To first order, variations in irradiance are minus the divergence of

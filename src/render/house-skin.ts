@@ -45,7 +45,9 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   // jumps as a different sample is covered on a slow pan across a stair.
   const meta=varying(attribute('bmeta','vec2'),'vFaceMetres');
   const meta2=varying(attribute('bmeta2','vec2'),'vFaceKey').setInterpolation('flat'),paint=varying(attribute('bcol','vec4'),'vFacePaint').setInterpolation('flat');
-  const bcol=paint.rgb.mul(2);
+  // Only the identifier is flat. Weather and turf belong to the
+  // corners, not to the first vertex of each triangle.
+  const bcol=varying(attribute('bcol','vec4').rgb,'vPigment').mul(2);
   const u=meta.x,vv=meta.y,code=round(paint.w.mul(65535)),kind=code.mod(8),pat=code.div(8).floor();
   // A face identifier is constant, but interpolating it across a thin
   // triangle can straddle an integer hash boundary (especially indoors).
@@ -117,8 +119,10 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const scan=select(rock.or(calcite),KARST_LAYER,select(soil,EARTH_LAYER,built));
   const scale=select(tile,4.35,select(slate,3.63,select(reed,2.9,select(turf,5.22,
     select(brick,1.95,select(plaster,3.29,select(flat,2.9,select(rough,3.5,3.74))))))));
-  const scale0=select(rock,6.34,select(soil,4.1,select(calcite,1.6,scale)));
-  const metres=select(rock,cutUV,select(timber,wood.cut,faceUV));
+  const scale0=select(rock,6.34,select(soil,3.17,select(calcite,1.6,scale)));
+  // Cut sod has straight joints; the wild cap must never use roof tiles.
+  const meadowUV=faceUV.add(vec2(level.mul(.46),level.mul(-.19)));
+  const metres=select(rock,cutUV,select(timber,wood.cut,select(soil,meadowUV,faceUV)));
   const paintedGlass=rose.or(woven);
   const uv=select(paintedGlass,metres,metres.div(select(timber,vec2(1.36,4.4),vec2(scale0))));
   // Derive both the mip and tangent from continuous coordinates. Moving
@@ -128,12 +132,12 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const photo=texture(map,uv.add(shift)).depth(int(select(rose,ROSE_LAYER,select(woven,WEAVE_LAYER,scan)))).grad(du,dv);
   // Where the lime has let go the second layer is actual underlying
   // rubble; it reads at street scale. On other surfaces it is fine relief.
-  const poreUV=metres.mul(select(plaster,vec2(.307),select(timber,vec2(2.1,.695),select(rock,vec2(.53),vec2(1.23)))));
-  const micro=select(rock,FISSURE_LAYER,select(turf,EARTH_LAYER,select(mineral,scan,select(timber,3,1))));
+  const poreUV=metres.mul(select(plaster,vec2(.307),select(timber,vec2(2.1,.695),select(rock,vec2(.53),select(flat,vec2(1.86),vec2(1.23))))));
+  const micro=select(rock,FISSURE_LAYER,select(turf,EARTH_LAYER,select(soil,FISSURE_LAYER,select(mineral,scan,select(timber,3,1)))));
   const pores=texture(map,poreUV.add(shift.yx)).depth(int(micro)).grad(dFdx(poreUV),dFdy(poreUV));
   const px=max(length(dFdx(metres)),length(dFdy(metres)));
   const fine=float(1).sub(smoothstep(.037,.21,px));
-  const detail=select(end,.04,select(rock,fine.mul(1.04),
+  const detail=select(end,fine.mul(.36),select(rock.or(soil),fine.mul(.71),
     select(calcite,.09,select(timber,.54,select(stone.or(brick),.46,select(turf,1.19,select(roof,.27,0))))).mul(thread)));
   const baseGain=select(mineral,select(rock,1.28,select(soil,.93,.15)),mix(float(0),
     select(timber,.724,select(stone,.93,select(tile.or(brick),.94,select(roof,select(turf,.976,select(sheet,.25,.84)),select(plaster,.46,0))))),frameArea.oneMinus()));
@@ -183,7 +187,7 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const edgeWear=lichen.mul(.488).add(drip.mul(.139)).add(photo.b.sub(.5).mul(.49)).add(rain.mul(.29));
   const bare=smoothstep(.308,.684,edgeWear.add(splash.mul(.588)).add(stream.mul(.477))).mul(weather);
   const tooth=select(plaster,bare.mul(1.73),detail);
-  const gain=select(end,.09,baseGain);
+  const gain=select(end,.09,baseGain.mul(select(stone.or(rock),smoothstep(.41,.032,px).mul(.39).add(.61),1)));
   const patina=mix(vec3(1.016,1,.982),vec3(.508,.451,.356),salt)
     .mul(striped).mul(mix(vec3(1),vec3(.683,.749,.477),splash.mul(lichen)));
   const panelJoint=seam(u,1.25,.024,foot.x).max(seam(vv,1.1,.024,foot.y));
@@ -200,11 +204,16 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   alb=alb.mul(photo.b.sub(.5).mul(2.04).mul(gain).add(1).clamp(.19,1.79))
     .mul(pores.b.sub(.5).mul(tooth).add(1));
   const scaleFilter=float(1).sub(smoothstep(.14,.8,px));
-  const layerH=course.add(photo.b.mul(.47)).add(pores.b.mul(.131)).add(rain.mul(.44));
-  const beds=sin(layerH.mul(3.25)).mul(.068).mul(scaleFilter).add(sin(layerH.mul(1.125)).mul(.099)).add(.797)
-    .sub(seam(layerH,1/.69,.058,px).mul(.26));
+  const layerH=course.add(photo.b.mul(.47)).add(pores.b.mul(.131)).add(rain.mul(.44))
+    .add(sin(course.mul(.438).add(east.mul(.031))).mul(.56));
+  const beds=sin(layerH.mul(3.25)).mul(.068).mul(scaleFilter).add(sin(layerH.mul(1.125)).mul(.076)).add(.898)
+    .sub(seam(layerH,1/.69,.045,px).mul(.14));
   const growth=sin(level.mul(12.8).add(photo.b.mul(2.72))).mul(.043).mul(fine).add(.982);
-  alb=alb.mul(select(rock,beds.mul(.89),select(soil,rain.mul(.47).add(.94),select(calcite,growth,1))));
+  const seepage=smoothstep(14,9.6,level.add(rain.mul(3)).add(photo.b)).mul(drip.mul(.62).add(.38));
+  const calcic=mix(vec3(.82,.875,.908),vec3(1.08,1.017,.946),lichen);
+  const rockTint=mix(calcic,vec3(.51,.66,.613),seepage).mul(beds);
+  const turfTint=mix(vec3(.78,.946,.86),vec3(1.19,1.064,.949),wash.r);
+  alb=alb.mul(select(rock,rockTint,select(soil,turfTint,select(stone.and(flat),calcic,vec3(select(calcite,growth,1))))));
   // Painted borders and weave sit on the cloth, never in the timber.
   const edge=min(u,float(1.30).sub(u)),border=min(edge,min(vv,len.sub(vv)));
   // Keep the width of the woven bands as the banner recedes. Once a
@@ -222,7 +231,7 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   alb=select(linen.or(paper),bcol.mul(photo.b.sub(.5).mul(select(linen,1.28,.51)).add(.89)),alb);
   // Weather gathers below the lip of metalwork. Preserve the softer
   // mineral stain after the fine grain of the surface has receded.
-  const alloy=wash.g.mul(.68).add(drip.mul(.21)).add(slope.mul(.11)).clamp(0,1);
+  const alloy=lichen.mul(.53).add(drip.mul(.36)).add(slope.mul(.11)).clamp(0,1);
   const oxide=mix(vec3(.42,.676,.634),vec3(1.03,.95,.786),alloy);
   alb=select(metal,bcol.mul(oxide).mul(wash.r.mul(.43).add(.84)),alb);
   alb=select(glaze,bcol.mul(photo.b.sub(.5).mul(.23).add(.97)).mul(striped),alb);
@@ -234,7 +243,7 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   // outside the opening, even when it occupies a fraction of a pixel.
   alb=alb.mul(select(glass,0,frameArea.oneMinus())).add(frame.mul(frameArea.sub(opening)));
   const diamond=abs(fract(u.mul(4.05)).sub(.5)).add(abs(fract(vv.mul(2.8)).sub(.5)));
-  const lead=float(1).sub(smoothstep(.012,.048,abs(diamond.sub(.5)))).mul(float(1).sub(smoothstep(.017,.072,span)));
+  const lead=mix(float(1).sub(smoothstep(.012,.048,abs(diamond.sub(.5)))),.116,smoothstep(.017,.072,span));
   const view=normalize(cameraPosition.sub(positionWorld));
   const sky=dot(view,vertical).negate().add(.2).clamp(0,1);
   const reflected=mix(vec3(.018,.033,.042),vec3(.108,.174,.196),sky)
@@ -256,9 +265,10 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
     return painted.mul(contacts.factor(positionWorld,dist));
   })();
   m.colorNode=alb;
-  const roughness=select(timber,.76,select(tile,.68,select(slate,.733,.915)))
+  const roughness=select(timber,pores.b.mul(.18).add(.656),select(tile,.68,select(slate,.733,
+    select(plaster,bare.mul(.177).add(.762),select(rock,seepage.mul(-.374).add(.933),.915)))))
     .add(photo.b.sub(.5).mul(.36).mul(gain)).sub(drip.mul(.071)).clamp(.51,1);
-  m.roughnessNode=select(calcite.or(rose).or(code.equal(LANTERN)),.32,select(metal,rain.mul(.21).add(.387),select(sheet,verdigris.mul(.32).add(.284),select(glaze,.31,mix(roughness,.32,pane)))));
-  m.metalnessNode=select(metal,.61,select(sheet,verdigris.mul(-.49).add(.65),0));
+  m.roughnessNode=select(calcite.or(rose).or(code.equal(LANTERN)),.32,select(metal,rain.mul(.21).add(.387),select(sheet,verdigris.mul(.32).add(.284),select(glaze,photo.b.mul(.159).add(.227),mix(roughness,.32,pane)))));
+  m.metalnessNode=select(metal,alloy.mul(.45).add(.27),select(sheet,verdigris.mul(-.49).add(.65),0));
   return {code,kind,seed,kWin,vv,alb,bcol,pane,glass,lead,calcite,growth,view,rose,enamel,ripple};
 }

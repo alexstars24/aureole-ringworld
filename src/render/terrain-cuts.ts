@@ -9,7 +9,7 @@ export const GRID=24;
 const ROOT=2*HW, LEVELS=6, BLOCK=30, COLS=CIRC/BLOCK, ROWS=2*HW/BLOCK;
 export const nearSpacing=ROOT/(1<<LEVELS)/GRID;
 export const MAX_TILES=3072;
-export const BED_DEPTH=.36;
+export const BED_DEPTH=.36,BANK_RELIEF=.132;
 export type Patch={
   s:number;z:number;size:number;land:T.Sphere;water:T.Sphere|null;
   relief:number;coast:boolean;deep:boolean;sediment:boolean;children?:Patch[];d:number;morph:number;
@@ -37,7 +37,9 @@ export function terrainCuts(world:Pick<WorldData,'height'|'water'>){
   const bottom=layer(Infinity),top=layer(-Infinity),low=layer(Infinity),high=layer(-Infinity);
   // Retain both draws in a small band around the split. The actual
   // fragments compare the folded, interpolated depth against BED_DEPTH.
-  const flags=(depth:number)=>(depth>0?1:2)|(depth<=BED_DEPTH+.03?4:0)|(depth>=BED_DEPTH-.03?8:0);
+  // The shore displacement has range +/-0.132 m before the fade.
+  // A patch just above the pass boundary still needs a land fallback.
+  const flags=(depth:number)=>(depth>0?1:2)|(depth<=BED_DEPTH+BANK_RELIEF+.03?4:0)|(depth>=BED_DEPTH-.03?8:0);
   const wet=new Uint8Array(COLS*ROWS);
   for(let y=0;y<NZ;y++)for(let x=0;x<NX;x++){
     const b=Math.floor(y*DX/BLOCK)*COLS+Math.floor(x*DX/BLOCK),i=y*NX+x;

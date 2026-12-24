@@ -3,6 +3,15 @@ import { homes } from '../src/ring/homes.ts';
 // Eye level and long views of the same country. Coordinates in metres on the
 // unrolled strip; angles in degrees, light in radians after local noon.
 const routes=[
+ // Same camera oblique to the bank at eight independent sections.
+ ['mill-toe',4500,-26,1.32,41,-27,-.57],
+ ['river-toe',4560,-27,1.06,65,-31,-.57],
+ ['willow-toe',6317,-115,1.37,36,-25,-.57],
+ ['straw-toe',10204,103,1.24,46,-25,-.67],
+ ['tailwater-toe',16567,-51,1.14,52,-26,-.56],
+ ['north-toe',19122,-174,1.45,39,-26,-.53],
+ ['tide-toe',21214,-177,1.22,51,-31,-.47],
+ ['gravel-toe',23146,-316,1.18,21,-24,-.55],
  ['quay-night',19735,1,58,179,6,-2.85,true],
  ['quay-day',19735,1,58,179,6,.18,true],
  ['quay-hoist',19538,-151,59,-142,11,-.41,true],

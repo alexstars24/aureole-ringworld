@@ -66,7 +66,18 @@ try{
       });
       console.log('impact transport',drift);
       assert(drift.distance>.35&&drift.distance<.51&&drift.repeat===0);
-      await p.evaluate(()=>__dbg.RS.traces.reset());
+      const pulses=await p.evaluate(()=>{
+        const t=__dbg.RS.traces,boat={},swimmer={};
+        t.reset();
+        const hit=(source)=>t.splash(4500,0,12,.7,0,source);
+        hit(boat);hit(boat);hit(swimmer);hit();hit();
+        const count=()=>t.rings.filter(r=>r.w===12).length;
+        const simultaneous=count();
+        t.reset();hit(boat);
+        const restarted=count();t.reset();
+        return {simultaneous,restarted};
+      });
+      assert.deepEqual(pulses,{simultaneous:4,restarted:1});
     }
     if(out&&['sky-outlet','sky-riffle','sky-brook','lake-glint','mill-stream'].includes(name)){
       mkdirSync(out+'/'+name,{recursive:true});

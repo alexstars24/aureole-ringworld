@@ -42,11 +42,27 @@ export function streetPlanner(v:Village,ground:(s:number,z:number)=>number,
     }
     return true;
   }
+  // Same eight directed edges are queried by many families. Cache only
+  // lattice-to-lattice checks; first/last steps and shortcuts are off-grid.
+  // Track known and pass bits separately, leaving the centre bit unused.
+  const edges=new Map<number,number>();
+  const stride=1.5;
+  function openEdge(p:Point,q:Point,dx:number,dy:number){
+    const id=p[0]/stride*4096+p[1]/stride;
+    const bit=1<<((dx+1)*3+dy+1);
+    let bits=edges.get(id)??0;
+    if(!(bits&bit)){
+      bits|=bit;
+      if(clear(p,q))bits|=bit<<9;
+      edges.set(id,bits);
+    }
+    return !!(bits&(bit<<9));
+  }
   function route(start:Point,end:Point){
     if(clear(start,end))return [end];
     // Bounded A* with eight neighbours; never fall back to walking through
     // a wall if an upper terrace cannot reach this particular common.
-    const stride=1.5,key=(x:number,y:number)=>x*1024+y;
+    const key=(x:number,y:number)=>x*1024+y;
     const u=Math.round(start[0]/stride)*stride,t=Math.round(start[1]/stride)*stride;
     const open=[{x:0,y:0,p:start,d:0,f:0}],best=new Map([[0,0]]);
     const back=new Map<number,number>();
@@ -71,7 +87,8 @@ export function streetPlanner(v:Village,ground:(s:number,z:number)=>number,
       }
       for(let i=x-1;i<=x+1;i++)for(let j=y-1;j<=y+1;j++){
         const q=position(i,j),k=key(i,j),next=d+distance(p,q);
-        if(next>=(best.get(k)??Infinity)-.0001||!clear(p,q))continue;
+        if(next>=(best.get(k)??Infinity)-.0001)continue;
+        if(!(p===start?clear(p,q):openEdge(p,q,i-x,j-y)))continue;
         best.set(k,next);back.set(k,id);
         open.push({x:i,y:j,p:q,d:next,f:next+1.15*distance(q,end)});
       }

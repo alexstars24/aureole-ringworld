@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Align banks, shallow relief, shingle and rooted vegetation; revise water motion, cave and meadow transitions, building finishes, fish, contact shadows and startup. Add the [100-item audit](docs/VISUAL_AUDIT.md).
+
 - 2026-12-15 · Codex · Recover overlapping shoulders on the original side of a partition, resolve built-ins before the outer walls and steady middle-distance shadows across zoom and travel. Archive the maintenance-machine proposal; retain current grapple controls.
 
 - 2026-12-15 · Codex · Plan interconnected underground terrain and a two-way exploration test. Documentation only.

@@ -243,7 +243,7 @@ function trackNeighbours(p:Point&{h:number;mode?:string}=player.st){
     }else nearby.add(w.s,w.z,w.height,1.82*w.scale,.31*w.scale);
   }
   for(const b of RS.wood.near)nearby.add(b.s,b.z,b.h,.55*b.size,.263*b.size);
-  for(const b of RS.fauna.shoals.near)nearby.add(b.s,b.z,b.h-.083,.17,.125);
+  for(const b of RS.fauna.shoals.near)nearby.add(b.s,b.z,b.h-.083*b.size,.17*b.size,.125*b.size);
   for(const [i,b] of RS.fauna.birds.entries()){
     if(Math.abs(offset(b[0]-p.s))>b[2]+32||Math.abs(p.z-b[1])>b[2]+32)continue;
     const [s,z,h,yaw,k,bank]=RS.fauna.birdAt(i,simTime);
@@ -426,10 +426,10 @@ function followBody(dt:number,oldH:number,oldMode:Mode,walked=0){
     else if(Math.abs(st.h-RS.groundAt(st.s,st.z))<.09)RS.traces.tread(st.s,st.z,yaw,side,simTime);
   }
   if(st.mode==='swim'&&st.submerged<.57&&(oldMode!=='swim'||st.speed>.42))
-    RS.traces.splash(st.s,st.z,simTime,oldMode==='swim'?.45:1.4,st.h);
+    RS.traces.splash(st.s,st.z,simTime,oldMode==='swim'?Math.min(.68,.26+.11*st.speed):1.4,st.h,oldMode==='swim'?st:undefined);
   if(aboard&&!Array.isArray(aboard)&&Math.abs(aboard.speed)>.48){
     const trail=2.36*Math.sign(aboard.speed);
-    RS.traces.splash(aboard.s-trail*Math.cos(st.yaw),aboard.z-trail*Math.sin(st.yaw),simTime,.53);
+    RS.traces.splash(aboard.s-trail*Math.cos(st.yaw),aboard.z-trail*Math.sin(st.yaw),simTime,Math.min(.9,.25+.13*Math.abs(aboard.speed)),st.h,aboard);
   }
   RS.residents.visitor=mounted??st;RS.fauna.visitor=mounted??st;
   const glass=!surveying()&&controls.down('mark');
@@ -620,7 +620,7 @@ function rideOverland(dt:number){
  lope(m,dt,controls.travel(orbit),bridlePath,(s,z,a,side,row)=>{
    const h=RS.groundAt(s,z);
    if(Math.abs(m.h-h)<1.08){
-     if(water(s,z)>h+.014)RS.traces.splash(s,z,simTime,.67);
+     if(water(s,z)>h+.014)RS.traces.splash(s,z,simTime,.67,h);
      else RS.traces.cleft(s,z,a,simTime);
    }
    soundtrack?.hoof(side,row,Math.abs(m.speed));
@@ -949,9 +949,16 @@ function input(){
 async function boot(){
  new FontFace('Anthropic Serif Web Text',`url(${fontUrl})`).load().then(f=>document.fonts.add(f)).catch(()=>{});
  if(!navigator.gpu)throw new Error('Please open this file in a WebGPU-enabled browser.');
- world=await loadWorld();const tLoad=performance.now();
- $('sub').textContent='Drawing the two shores…';
- RS=await createScene(cv,world);
+ performance.mark('ring:boot');
+ let tLoad=0;
+ const terrain=loadWorld().then(data=>{
+   tLoad=performance.now();
+   $('sub').textContent='Drawing the two shores…';
+   return data;
+ });
+ RS=await createScene(cv,terrain);
+ world=await terrain;
+ performance.mark('ring:scene');
  // Snapshot only mutable gameplay state, before applying any saved positions.
  // Keep object identities used by the atlas, route planners and render batches.
  const home=RS.mounts.animals.map(m=>({...m})),moored=RS.boats.dinghies.map(b=>({...b.route}));
@@ -1012,7 +1019,10 @@ async function boot(){
  });
  $('sub').textContent='Lighting the valley…';
  placeCamera();RS.advance(0,phi,0,cam.s,cam.z);RS.update(phi,0);
- await RS.renderer.compileAsync(RS.scene,RS.camera);
+ // Warm the actual water, shadow and post passes once. A bare scene
+ // compile did not include the pipeline used on entry.
+ RS.render();
+ performance.mark('ring:ready');
  if(book.duration>0||book.rest){$('begin').textContent='Continue';$('new-game').hidden=false;}
  $('entries').hidden=false;$('sub').hidden=true;input();
   // debug hooks for tools/shots.mjs and tools/perf.mjs

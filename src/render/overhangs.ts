@@ -70,10 +70,11 @@ function limestone(b:Builder,body:Masonry,bed:Stratum,shelf:boolean){
     const y=above?'high':'low',d=bed.step*.65,e=above?1:-1;
     const n=unit([(height(p,y,-d,0)-height(p,y,d,0))*e,2*d*e,(height(p,y,0,-d)-height(p,y,0,d))*e]);
     const grass=above&&!shelf;
-    const hue=.91+.094*Math.sin(p.x/13+p.z/18)+.065*Math.sin(.41*p.z-.2*p.x);
-    const weather=grass?Math.max(0,1-p.edge/3.8):0;
-    const col=tone(grass?[.109+weather*.121,.124+weather*.063,.035+weather*.066]:
-      above?[.321,.254,.172]:[.319,.278,.225],hue);
+    const fold=Math.sin(.14*p.z+.071*p.x)+.63*Math.sin(.29*p.z-.24*p.x);
+    const hue=1+.036*fold+.049*Math.cos(.034*p.x-.13*p.z);
+    const weather=grass?Math.max(0,Math.min(1,1-p.edge/3.1+fold*.39+(1-n[1])*.8)):0;
+    const col=tone(grass?[.078+weather*.106,.162+weather*.017,.068+weather*.027]:
+      above?[.253,.245,.204]:[.236,.248,.237],hue);
     const id=b.v(p.x,p[y],p.z,n,col,p.x+p[y]*.28,p.z+p[y]*.36,grass?EARTH:KARST);
     map.set(p,id);return id;
   };
@@ -119,10 +120,16 @@ function limestone(b:Builder,body:Masonry,bed:Stratum,shelf:boolean){
     for(let i=1;i<=levels;i++){
       const u=first(i/levels),j=last(i/levels);
       const norm=unit(cross(delta(w,v),delta(u,v)));
-      const l=v[1]+.271*v[2]-.087*v[0];
-      const frost=.16*Math.sin(1.67*l)+.11*Math.cos(l*3.34)+.22*norm[1];
-      const patina=.85+frost-.19*Math.max(0,Math.cos(v[2]*1.58+v[0]*.64))**6;
-      b.quad([v,w,j,u],[[0,0],[1,0],[1,1],[0,1]],norm,tone([.377,.341,.287],patina),KARST);
+      // Sample the same seam stain on both sides of a shared edge.
+      let tailIndex=0;
+      for(const p of [v,w,j,u]){
+        const l=p[1]+.236*p[2]-.087*p[0];
+        const frost=.07*Math.sin(1.67*l)+.053*Math.cos(l*3.34);
+        const seep=Math.max(0,Math.cos(p[2]*.58+p[0]*.34+.13*l))**5;
+        const shade=.87+frost-.18*seep;
+        tailIndex=b.v(p[0],p[1],p[2],norm,tone([.337,.323,.281],shade),p[0]+p[2],l,KARST);
+      }
+      b.idx.push(tailIndex-3,tailIndex-2,tailIndex-1,tailIndex-3,tailIndex-1,tailIndex);
       v=u;w=j;
     }
   });

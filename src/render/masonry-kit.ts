@@ -101,12 +101,20 @@ export class Builder {
   }
   /** quad a-b-c-d (local points), flat normal, uv per corner */
   quad(p: number[][], uv: number[][], n: number[], c: number[], code: number, len = 0, seed = 0) {
-    const i = p.map((q, k) => this.v(q[0], q[1], q[2], n, c, uv[k][0], uv[k][1], code, len, seed));
-    this.idx.push(i[0], i[1], i[2], i[0], i[2], i[3]);
+    const i=this.count;
+    for(let k=0;k<4;k++){
+      const q=p[k];
+      this.v(q[0],q[1],q[2],n,c,uv[k][0],uv[k][1],code,len,seed);
+    }
+    this.idx.push(i,i+1,i+2,i,i+2,i+3);
   }
   tri(p: number[][], uv: number[][], n: number[], c: number[], code: number, len = 0, seed = 0) {
-    const i = p.map((q, k) => this.v(q[0], q[1], q[2], n, c, uv[k][0], uv[k][1], code, len, seed));
-    this.idx.push(i[0], i[1], i[2]);
+    const i=this.count;
+    for(let k=0;k<3;k++){
+      const q=p[k];
+      this.v(q[0],q[1],q[2],n,c,uv[k][0],uv[k][1],code,len,seed);
+    }
+    this.idx.push(i,i+1,i+2);
   }
   // Timber uses meta2.x for a single cut of the board. Opposite faces
   // share the cut, including in rooms where meta2.y belongs to lighting.

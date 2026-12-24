@@ -12,6 +12,8 @@ Read the shared instructions in `~/Desktop/AI/` first on the owner's Mac. Work d
 
 **Deferred proposals.** Leave the current grapple in place. The [ark maintenance proposal](docs/ROADMAP.md#ark-maintenance-machines--collaborator-proposal-on-hold) is an archived brief, not canon or an active assignment. Wait for an explicit restart and then a design choice before any modelling. No test yard or combat integration now.
 
+**Terrain handoff.** Use the [100-item visual audit](docs/VISUAL_AUDIT.md) for the current disk-build checks. Judge the same site at eye height, from above and underwater. Keep CPU elevation, GPU relief, sediment pass bounds and near-triangle roots together. Derive wet margins from signed depth, not a constant grid offset. Do not use jointed roof sod on the vault. Include both fixed-order and reversed-order lake/mill timings; the 40 fps target is still open. Keep the 11006 solar transition separate from contact shadows.
+
 **Contact and shadow regressions.** Include overlapping starts in `tools/wall-review.mjs`; keep the outer shell authoritative after resolving built-ins. Preserve a live middle shadow endpoint's texel phase across zoom and continuous travel. Check `tests/shadow-grid.test.ts` separately from moving sunlight.
 
 ## Creative brief

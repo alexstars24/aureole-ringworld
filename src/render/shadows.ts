@@ -12,13 +12,46 @@ import { R,HW,WALL_H,WALL_T,stripToWorld } from '../ring/const.ts';
 // independent of the direct sun. Test only close receivers against a
 // bounded list of contacts. Using the world point (including height)
 // keeps the shade on the correct side of a deck, without floating cards.
-export function softContacts(){
-  const data=Array.from({length:12},()=>new THREE.Vector4());
-  const patch=uniformArray(data,'vec4'),count=uniform(0,'int');
-  function add(s:number,z:number,h:number,r:number){
-    if(count.value>=data.length)return;
-    data[count.value++].set(...stripToWorld(s,h+.05,z),1/(r*r));
+// Keep one spare distance so a contact can shrink before eviction.
+// No spare GPU slot or per-fragment sorting. Camera coordinates and
+// contact centres live in the same bent frame, including on upper floors.
+export function contactSet(limit=12){
+  const data=Array.from({length:limit},()=>new THREE.Vector4());
+  const ranges=new Float64Array(limit+1);
+  const eye=new THREE.Vector3();
+  let count=0;
+  function clear(camera:THREE.Vector3){
+    eye.copy(camera);count=0;ranges.fill(Infinity);
   }
+  function add(s:number,z:number,h:number,r:number){
+    if(!(r>.001))return;
+    const [x,y,w]=stripToWorld(s,h+.05,z);
+    const reach=Math.sqrt((eye.x-x)**2+(eye.y-y)**2+(eye.z-w)**2)-r;
+    if(reach>=15||reach>=ranges[limit])return;
+    let i=count;
+    while(i&&ranges[i-1]>reach){
+      ranges[i]=ranges[i-1];
+      if(i<limit)data[i].copy(data[i-1]);
+      i--;
+    }
+    ranges[i]=reach;
+    if(i<limit)data[i].set(x,y,w,1/(r*r));
+    count=Math.min(limit,count+1);
+  }
+  function finish(){
+    const bound=Math.min(15,ranges[limit]);
+    for(let i=0;i<count;i++){
+      const weight=THREE.MathUtils.smoothstep(bound-ranges[i],0,.84);
+      data[i].w/=Math.max(.0001,weight);
+    }
+    return count;
+  }
+  return {data,clear,add,finish};
+}
+
+export function softContacts(){
+  const {data,clear,add,finish}=contactSet();
+  const patch=uniformArray(data,'vec4'),count=uniform(0,'int');
   function factor(P:any,dist:any){
     return Fn(()=>{
       const occ=float(0).toVar();
@@ -31,7 +64,7 @@ export function softContacts(){
       return float(1).sub(occ.mul(occ).mul(.43).mul(smoothstep(15,10,dist)));
     })();
   }
-  return {add,factor,clear(){count.value=0;}};
+  return {add,factor,clear,finish(){count.value=finish();}};
 }
 
 export const CAP_DEPTH=40;

@@ -36,30 +36,34 @@ function band(q:Field,pitch:number,x:number,y:number,shear:any){
 
 export function groundCover(map:any,q:Field,k:Cover){
   const fresh=k.snow,open=fresh.oneMinus();
-  const sand=k.lee.mul(open);
-  const rubble=max(k.stone,k.dry).mul(k.lee.oneMinus()).mul(open);
-  const sward=sand.add(fresh).add(rubble).oneMinus().max(0);
-  const crowns=k.wood.mul(sward);
+  const lag=k.lag.mul(.18).min(1);
+  const sand=k.lee.mul(open).mul(lag.oneMinus());
+  const bare=open.sub(sand).max(0);
+  const rubble=max(max(k.stone,k.dry),lag).min(1).mul(bare);
+  const sward=bare.sub(rubble);
+  const crowns=k.wood.min(1).mul(sward);
   const bar=q.n1.mul(.028).add(q.h.mul(.000223));
   const field=band(q,693,.957,.29,vec2(bar.add(.36),q.n1.mul(-.018).add(.273)));
   const stand=band(q,151,.885,.465,vec2(q.n2.mul(.005).add(bar.mul(1.81)),q.n1.mul(.042).sub(q.n2.mul(.006))));
   const tuft=band(q,31,.981,.194,vec2(q.n2.mul(.037).add(bar.mul(4.31)),q.n1.mul(.091).sub(q.n2.mul(.027))));
+  const snow=band(q,47,.8,.6,vec2(q.n2.mul(.043),q.n1.mul(.066)));
   return Fn(()=>{
     const result=vec4(0).toVar();
     q.lod.toConst();
     const take=(id:number,amount:any,pigment:number,bump:number,rough:number)=>{
       If(amount.greaterThan(.018),()=>{
         const cap=field(map,id);
-        const detail=stand(map,id).add(tuft(map,id).mul(.84));
-        const shape=detail.xy.add(cap.xy.mul(.31));
+        const detail=stand(map,id).add((id===BED.firn?snow:tuft)(map,id).mul(.84));
+        const resolved=float(1).sub(q.lod.add(3).mul(.24).clamp(0,1));
+        const shape=detail.xy.mul(resolved).add(cap.xy.mul(id===BED.wind?.62:.31));
         const value=detail.z.add(cap.z.mul(id===BED.lea?.21:.57));
         result.addAssign(vec4(shape.mul(bump),value.mul(pigment),value.mul(rough)).mul(amount));
       });
     };
     take(BED.wind,sand.mul(k.slip.mul(-.52).add(1)).mul(k.lag.mul(-.27).add(1)),.088,.115,.059);
     take(BED.firn,fresh,.14,.216,-.083);
-    take(BED.lea,sward.sub(crowns.mul(.69)).mul(k.canopy),.222,.261,.05);
-    take(BED.shards,rubble.add(crowns.mul(.71)).add(k.lag.mul(.18)),.215,.211,.073);
-    return result.mul(float(1).sub(k.work.mul(.58))).mul(k.water.mul(-.61).add(1));
+    take(BED.lea,sward.sub(crowns).mul(k.canopy),.222,.261,.05);
+    take(BED.shards,rubble.add(crowns.mul(.71)),.215,.211,.073);
+    return result.mul(k.work.oneMinus()).mul(k.water.oneMinus());
   })();
 }

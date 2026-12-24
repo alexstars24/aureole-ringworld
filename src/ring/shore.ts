@@ -1,41 +1,55 @@
-// Where the land meets the water. For every texel of the strip grid: the distance to the
-// waterline (metres; positive on land, negative in water) and the surface level of the nearest
-// water. Shading uses the level against the pixel's own height for the exact waterline, and the
-// distance for how far a beach, a wet band or a bank reaches. Chamfer distance transform
-// (steps of 1 and sqrt 2 texels), wrapping along the ring.
-
+// Signed distance in metres to the local waterline. The interpolated
+// water/ground intersection, not a texel midpoint, seeds each bank.
+// This is a land-cover survey, never the collision or swimming plane.
 export interface ShoreField { dist: Float32Array; level: Float32Array }
 
 export function shoreField(height: Float32Array, water: Float32Array, NX: number, NZ: number, DX: number): ShoreField {
-  const N = NX * NZ, INF = 1e9, D2 = Math.SQRT2;
-  const wet = new Uint8Array(N);
-  for (let i = 0; i < N; i++) wet[i] = water[i] > height[i] ? 1 : 0;
-  // two transforms: land cells measure to the nearest water cell, water cells to the nearest land
-  const dist = new Float32Array(N), level = new Float32Array(N);
-  for (const side of [0, 1]) {
-    const d = new Float32Array(N), lv = new Float32Array(N);
-    for (let i = 0; i < N; i++) {
-      // seeds: cells of the other kind
-      if (wet[i] !== side) { d[i] = 0; lv[i] = water[i]; } else { d[i] = INF; lv[i] = 0; }
-    }
-    const relax = (i: number, j: number, w: number) => { const c = d[j] + w; if (c < d[i]) { d[i] = c; lv[i] = lv[j]; } };
-    for (let round = 0; round < 2; round++) {   // twice, for the wrap at s = 0
-      for (let y = 0; y < NZ; y++) for (let x = 0; x < NX; x++) {
-        const i = y * NX + x, xl = (x + NX - 1) % NX, xr = (x + 1) % NX;
-        relax(i, y * NX + xl, 1);
-        if (y > 0) { relax(i, (y - 1) * NX + x, 1); relax(i, (y - 1) * NX + xl, D2); relax(i, (y - 1) * NX + xr, D2); }
-      }
-      for (let y = NZ - 1; y >= 0; y--) for (let x = NX - 1; x >= 0; x--) {
-        const i = y * NX + x, xl = (x + NX - 1) % NX, xr = (x + 1) % NX;
-        relax(i, y * NX + xr, 1);
-        if (y < NZ - 1) { relax(i, (y + 1) * NX + x, 1); relax(i, (y + 1) * NX + xr, D2); relax(i, (y + 1) * NX + xl, D2); }
-      }
-    }
-    for (let i = 0; i < N; i++) if (wet[i] === side) {
-      // the waterline lies about half a texel from the centre of the nearest cell of the other kind
-      const m = Math.min(d[i], 400) * DX - DX / 2;
-      if (side === 0) { dist[i] = m; level[i] = lv[i]; } else { dist[i] = -m; level[i] = water[i]; }
+  const N=NX*NZ,wet=new Uint8Array(N);
+  const dist=new Float32Array(N).fill(400),level=new Float32Array(N);
+  for(let i=0;i<N;i++){
+    if(water[i]>height[i]){wet[i]=1;level[i]=water[i];}
+  }
+  // Only cardinal edges have an exactly linear interpolant. An edge
+  // with depths +0.1 and -0.9 crosses at 10%, not halfway across.
+  function seed(i:number,j:number){
+    if(wet[i]===wet[j])return;
+    // A buried sentinel or spillway drop does not describe a continuous
+    // free surface. Keep the wet head instead of inventing a ramp.
+    const cut=Math.abs(water[i]-water[j])>DX;
+    const a=water[i]-height[i],b=water[j]-height[j],t=cut ? .5 : Math.abs(a/(a-b));
+    const h=cut?water[wet[i]?i:j]:water[i]+t*(water[j]-water[i]);
+    if(t<dist[i]){dist[i]=t;if(!wet[i])level[i]=h;}
+    if(1-t<dist[j]){dist[j]=1-t;if(!wet[j])level[j]=h;}
+  }
+  for(let y=0;y<NZ;y++)for(let x=0;x<NX;x++){
+    const i=y*NX+x;
+    seed(i,x?i-1:i+NX-1);
+    if(y)seed(i,i-NX);
+  }
+  // March both shores together in one pair of buffers. A narrow berm
+  // must never borrow a distance from across an intervening channel.
+  function relax(i:number,j:number,cost:number){
+    const d=dist[j]+cost;
+    if(d<dist[i]&&wet[i]===wet[j]){
+      dist[i]=d;
+      if(!wet[i])level[i]=level[j];
     }
   }
-  return { dist, level };
+  for(let round=0;round<2;round++)for(const sign of [1,-1]){
+    const stride=sign*NX;
+    for(let y=sign===1?0:NZ-1;y>=0&&y<NZ;y+=sign){
+      const row=y*NX,other=row-stride;
+      for(let x=sign===1?0:NX-1;x>=0&&x<NX;x+=sign){
+        const i=row+x,left=x?x-1:NX-1,right=x===NX-1?0:x+1;
+        relax(i,row+(sign===1?left:right),1);
+        if(other>=0&&other<N){
+          relax(i,other+x,1);
+          relax(i,other+left,Math.SQRT2);
+          relax(i,other+right,Math.SQRT2);
+        }
+      }
+    }
+  }
+  for(let i=0;i<N;i++)dist[i]*=wet[i]?-DX:DX;
+  return {dist,level};
 }

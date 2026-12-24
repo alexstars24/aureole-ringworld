@@ -31,5 +31,5 @@ export function fishAt(q:School,i:number,time:number){
   const p=q.phase+2.4*i,a=time*(.168+.025*Math.cos(q.phase))+q.phase+i*.064;
   const x=5.54+1.52*Math.sin(p),y=4.62+1.74*Math.cos(p);
   return {s:q.s+x*Math.cos(a),z:q.z+y*Math.sin(a),f:Math.atan2(y*Math.cos(a),-x*Math.sin(a)),
-    h:q.water-1.68+.54*Math.sin(p*3.7)+.28*Math.sin(time*.7+p),phase:p};
+    h:q.water-1.68+.54*Math.sin(p*3.7)+.28*Math.sin(time*.7+p),phase:p,size:.92+.18*Math.sin(p*7.3)};
 }

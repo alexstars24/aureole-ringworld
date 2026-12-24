@@ -27,26 +27,43 @@ function mode(x:number,z:number,amplitude:number,phase:number){
   return {s,z,k,rate:Math.sqrt(9.81*k),amplitude,phase};
 }
 export const swells=[
-  mode(.31,.083,.010,.7),mode(.46,-.23,.006,1.9),mode(.64,.42,.004,4.2),
+  // Close frequencies travel at different speeds: crests build, split
+  // and subside instead of each dominant front crossing the entire lake.
+  mode(.31,.083,.006,.7),mode(.364,.029,.004,2.4),
+  mode(.46,-.23,.0036,1.9),mode(.404,-.29,.0024,4.73),mode(.64,.42,.004,4.2),
   mode(.185,-.29,.005,3.7),mode(.83,.054,.004,5.31),
 ];
-// Two independent wavelength bands. Sample log frequency strata, not
-// mirrored pairs. Integer wave counts close each band on both axes and
-// both periods divide the strip. The combined pattern spans 1.6 km before
-// swell transport and wind. Budget slope variance rather than wave height.
-function rippleBand(period:number,low:number,high:number,count:number,rms:number,seed:number){
+// Each directional sea has its own integer winding around the ring.
+// Relatively prime windings meet again only after a complete circuit.
+// Share the original slope budget and mode count, not a rotated copy.
+function rippleBand(turns:number,low:number,high:number,count:number,rms:number,seed:number,heading:number){
+  const period=2*Math.PI*R/turns;
   const random=mulberry(seed),unit=2*Math.PI/period;
   const waves=Array.from({length:count},(_,i)=>{
     const k=low*(high/low)**((i+random())/count);
-    const angle=.22+(random()+random()-1)*1.74;
+    const angle=heading+(random()+random()-1)*1.46;
     const x=Math.round(k*Math.cos(angle)/unit)*unit;
     const z=Math.round(k*Math.sin(angle)/unit)*unit;
     return mode(x,z,rms*Math.sqrt(2/count)/Math.hypot(x,z),random()*Math.PI*2);
   });
   return {period,waves};
 }
-export const chop=rippleBand(50,1.04,7.3,32,.029,314);
-export const catspaw=rippleBand(12.8,7.3,32,40,.039,159);
+export const chop=rippleBand(503,1.04,7.3,16,.029*Math.SQRT1_2,314,.56);
+export const catspaw=rippleBand(1901,7.3,32,20,.039*Math.SQRT1_2,159,.54);
+export const crossChop=rippleBand(601,1.04,7.3,16,.029*Math.SQRT1_2,853,-.27);
+export const crossRipples=rippleBand(2269,7.3,32,20,.039*Math.SQRT1_2,371,-.31);
+export const rippleBands=[chop,catspaw,crossChop,crossRipples];
+
+// Finite-depth gravity waves. The group carries the impulse envelope,
+// the phase carries its crests. Evaluate once when a blade enters water.
+export function impactWaves(depth:number,force:number){
+  const k=12/(.72+.38*Math.min(1.5,Math.max(0,force)));
+  const kh=k*Math.min(12,Math.max(.025,depth));
+  const phase=Math.sqrt(9.81*Math.tanh(kh)/k);
+  const group=.5*phase*(1+2*kh/Math.sinh(2*kh));
+  const broad=Math.sqrt(9.81*Math.tanh(kh/k*1.42)/1.42);
+  return {k,phase,group,broad};
+}
 
 export function waveAt(s:number,z:number,time:number){
   const energy=.54+.46*airAt(s,z,time);

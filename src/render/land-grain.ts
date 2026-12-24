@@ -127,14 +127,14 @@ export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,wate
   // Cured grass holds amber on the exposed shoulders. Seed in the
   // gullies stands taller and paler; live meadow survives at wet toes.
   const hay=mix(vec3(.312,.156,.043),vec3(.427,.291,.109),growth);
-  const cured=straw.mul(edge.mul(wet).mul(-.56).add(1));
+  const cured=straw.mul(edge.mul(wet.mul(.73).add(.13)).mul(-1).add(1));
   const leaf=green.mul(mix(vec3(1.06,1.025,.98),vec3(.78,.91,1.04),growth));
   return {colour:mix(leaf,hay,cured),growth,cured};
 }
 
 // Lines of seed heads follow a prevailing wind. Broad changes in leaf
 // colour belong to the soil above, not to the phase of a texture.
-export function windGrass(q:Surface,gust:any){
+export function windGrass(q:Surface,gust:any,cured:any){
   const flow=vec2(q.n1.mul(.018),q.n1.mul(.035));
   const lay=grain(q,across,.00091,.0076,flow,.59);
   const tufts=grain(q,[.88,.475],.029,.073,vec2(lay.g.mul(.056),lay.a.mul(.118)),.36);
@@ -148,7 +148,7 @@ export function windGrass(q:Surface,gust:any){
   const rows=grain(q,[.916,.401],.0103,.021,vec2(lay.a.mul(.122),lay.r.mul(.128)),.74);
   const comb=rows.r.sub(rows.b).mul(.122).add(tufts.r.sub(tufts.a).mul(.168))
     .mul(smoothstep(.045,.225,q.pixel).mul(.51).add(.49));
-  return lay.r.mul(.047).add(comb)
+  return lay.r.mul(cured.mul(.127).add(.072)).add(comb.mul(cured.mul(.54).add(1)))
     .add(smoothstep(.31,.92,tips).mul(.067)).add(turn).add(.992);
 }
 

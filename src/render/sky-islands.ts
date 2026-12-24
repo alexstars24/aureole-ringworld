@@ -25,6 +25,7 @@ export interface SkyIslandCtx {
   bend: (s: any, h: any, z: any) => any;
   frame: (s: any) => { t: any; up: any };
   wakeAt: (q:any,distance:any,t:any,upper:boolean)=>any;
+  wakeLift: (q:any,distance:any,t:any,upper:boolean)=>any;
   shadowFn: any;
   spectrum: ReturnType<typeof waveSpectrum>;
   uCascade: any;
@@ -798,7 +799,9 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const rapid=shoal.mul(smoothstep(.6,1.18,travel.y)).mul(live);
       const c=lag.mul(5.42).add(across.mul(2.79)).add(sin(b).mul(.52));
       const crest=sin(a).mul(.012).add(sin(b).mul(.007)).add(sin(c).mul(rapid).mul(.033));
-      const dy=lift(vec2(sp.s,sp.z),C.uTime,energy).mul(reach).add(crest.mul(live));
+      const dist=length(C.bend(sp.s,sp.h,sp.z).sub(cameraPosition));
+      const impulse=C.wakeLift(vec2(sp.s,sp.z),dist,C.uTime,true);
+      const dy=lift(vec2(sp.s,sp.z),C.uTime,energy).add(impulse).mul(reach).add(crest.mul(live));
       const worldP=C.bend(sp.s,sp.h.add(dy),sp.z);
       mat.setupPositionView=stripView;
       mat.positionNode=worldP;
