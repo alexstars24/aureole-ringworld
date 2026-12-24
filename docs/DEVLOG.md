@@ -6,7 +6,8 @@ Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMA
 
 - **Setup:** run `npm run bake` after pulling, even if an old world file loads. Changes include the dry wash shared by the terrain and trees, asymmetric scour and bars, the dipping gallery and a drowned saddle on the outer loop. Wave bands use different oblique bases. The bed cache retains fitted cells when the observer moves.
 - **Checks:** 279 tests passed and the disk build completed. Six moving views at 1920 × 1248, fixed 75%: median 58.3 → 57.7 fps, reversed order 56.9 new vs 55.2 old. No consistent speedup. Recheck mid-mill separately. These are not whole-world minima.
-- **Next:** compare straw-brow against a dry-season aerial reference (no new reference generated yet). Check grass boundaries above the wash and judge bed silhouette from both sides of the water at mill-stream and lake-glint. Keep the inner air route open when testing the flooded return.
+- **Reference review:** compared straw-brow with a Sunburst concept (local only: `captures/karst-review/Savanna-reference.png`). The game still reads as smooth sand with rows of similar green crowns. The study carries pale seed heads into the middle distance and clusters irregular trees and low shrubs in the folds of a visibly incised wash. Different viewpoints; compare structure, not pixel colours.
+- **Next:** Check grass boundaries above the wash and judge bed silhouette from both sides of the water at mill-stream and lake-glint. Keep the inner air route open when testing the flooded return.
 
 ## 2026-12-15 · A watershed rather than a painted river corridor · Codex
 
