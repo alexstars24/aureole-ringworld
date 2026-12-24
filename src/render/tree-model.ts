@@ -2,7 +2,7 @@
 // the eye recedes; do not move an elbow or pick a different leader.
 import * as THREE from 'three/webgpu';
 import {mulberry} from '../ring/noise.ts';
-import {broadPlan,firPlan,between,sum,turn,type Point} from './branching.ts';
+import {broadPlan,thornSeeds,firPlan,between,sum,turn,type Point} from './branching.ts';
 
 export const WALK=0,BANK=1,RIDGE=2;
 export const foliageLayers=5; // four cut-outs and a solid blade with a rib
@@ -135,10 +135,14 @@ function build(g: Geo) {
 // Cross the pair above each end with a nearly horizontal spray. A
 // returning traveller sees the same gap between neighbouring forks.
 export function broadleaf(seed:number,cut:number,alder=false){
-  const g=newGeo(),{head,arms,leader}=broadPlan(seed),r=mulberry(seed*103);
+  const g=newGeo(),{head,arms,leader,elbow}=broadPlan(seed),r=mulberry(seed*103);
   g.curl=cut===WALK;
+  const thorn=thornSeeds.includes(seed);
   bole(g,seed,head,.037,.026,cut);
-  limb(g,head,leader,.022,.004,cut===WALK?7:4);
+  if(elbow){
+    limb(g,head,elbow,.023,.012,cut===WALK?7:4);
+    limb(g,elbow,leader,.013,.003,cut===WALK?6:3);
+  }else limb(g,head,leader,.022,.004,cut===WALK?7:4);
   if(cut===WALK&&!alder)rootFlare(g,seed,.04,1);
   if(alder&&cut!==RIDGE){
     const w=mulberry(seed*17);
@@ -155,7 +159,7 @@ export function broadleaf(seed:number,cut:number,alder=false){
   const fine=mulberry(seed+611);
   function spray(p:Point,radius:number,dye:number,core=false){
     const angle=6.283*r(),leaf=colour.map(c=>c*dye);
-    const size=radius*2.47,sy=size*.772;
+    const size=radius*2.47,sy=size*(thorn?.487:.772);
     const outward=(q:number[])=>norm([q[0]*2.7+(q[0]-p[0])/radius,(q[1]-.544)*3.1+(q[1]-p[1])/radius,q[2]*2.7+(q[2]-p[2])/radius]);
     const ao=(q:number[])=>Math.min(1.32,.18+.64*q[1]+1.18*Math.hypot(q[0],q[2]));
     // Even the coarsest bough has the breadth of its terminal fan.
@@ -165,10 +169,10 @@ export function broadleaf(seed:number,cut:number,alder=false){
       card(g,p,turn(a,size,sy*(r()-.5)*.51),turn(a+1.571,size*Math.cos(tilt),sy*Math.sin(tilt)),leaf,2,outward,ao);
     }
     if(cut===RIDGE)return;
-    const count=cut===BANK?(core?0:4):(core?3:10);
+    const count=cut===BANK?(core?0:4):(core?3:thorn?14:10);
     for(let i=0;i<count;i++){
       const a=angle+i*2.4,tilt=fine()*1.88-.94;
-      const tip=sum(p,turn(a,radius*.86*Math.cos(tilt),radius*.705*Math.sin(tilt)));
+      const tip=sum(p,turn(a,radius*.86*Math.cos(tilt),radius*(thorn?.35:.705)*Math.sin(tilt)));
       const h=radius*(.91+fine()*.58),b=a+fine()*1.22,lean=fine()*1.13-.84;
       const tint=leaf.map(v=>v*(.96+.25*fine()));
       if(cut===WALK&&!core&&i%2===0){
@@ -184,10 +188,14 @@ export function broadleaf(seed:number,cut:number,alder=false){
   }
   for(const {from,shoulder,fork,pair} of arms){
     const sides=cut===WALK?7:3;
-    limb(g,from,between(from,shoulder,1.075),.018,.014,sides);
-    limb(g,between(shoulder,fork,-.069),fork,.014,.01,sides);
+    const heavy=thorn&&from[1]>head[1] ? .74 : 1;
+    limb(g,from,between(from,shoulder,1.075),.018*heavy,.014*heavy,sides);
+    limb(g,between(shoulder,fork,-.069),fork,.014*heavy,.01*heavy,sides);
     for(const {end,heart,size,dye} of pair){
-      limb(g,between(fork,end,-.043),end,.01,.003,cut===WALK?5:3);
+      if(thorn){
+        limb(g,between(fork,heart,-.052),heart,.011,.006,cut===WALK?5:3);
+        limb(g,heart,end,.006,.002,cut===WALK?4:3);
+      }else limb(g,between(fork,end,-.043),end,.01,.003,cut===WALK?5:3);
       if(cut===WALK){
         // Leave a lateral spur exposed between the two flushes.
         const endAngle=Math.atan2(end[2]-fork[2],end[0]-fork[0]);
@@ -195,7 +203,20 @@ export function broadleaf(seed:number,cut:number,alder=false){
         limb(g,heart,twig,.005,.0014,4);
         flush(g,heart,twig,endAngle+.87,.03,colour.map(x=>x*dye));
       }
-      spray(heart,size*.81,dye*.74,true);
+      if(thorn&&cut!==RIDGE){
+        const t=between(fork,heart,.46),a=Math.atan2(end[2]-fork[2],end[0]-fork[0]);
+        const spur=sum(t,turn(a-1.21,.061,.013));
+        limb(g,t,spur,.006,.003,4);
+        const shoot=sum(spur,turn(a-.87,.049,.073));
+        limb(g,spur,shoot,.003,.0008,3);
+        if(cut===WALK){
+          flush(g,spur,shoot,a-.87,.014,colour.map(x=>x*dye));
+          const last=sum(spur,turn(a-1.77,.039,.026));
+          limb(g,spur,last,.0021,.0006,3);
+          flush(g,spur,last,a-1.77,.011,colour.map(x=>x*dye*.84));
+        }
+      }
+      spray(heart,size*(thorn?.61:.81),dye*.74,true);
       spray(end,size,dye);
       if(!alder)continue;
       const a=Math.atan2(end[2],end[0]),length=.19+.115*r();
@@ -207,7 +228,7 @@ export function broadleaf(seed:number,cut:number,alder=false){
     }
   }
   spray(leader,.128,1.05);
-  spray([head[0],.644,head[2]],.151,.78,true);
+  if(!thorn)spray([head[0],.644,head[2]],.151,.78,true);
   return build(g);
 }
 

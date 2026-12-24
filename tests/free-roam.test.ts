@@ -6,7 +6,7 @@ import {boatways,course,clearHull,launches,row,passenger,passing,rippleAtBlade,r
 import {layoutVillages,localToStrip} from '../src/ring/villages.ts';
 import {roomFloor,roomIndex,pushRoom,roomLocal,roomAt,blocksSight,CEILING} from '../src/ring/rooms.ts';
 import {valley} from '../src/ring/country.ts';
-import {dryWash,rainShadow,savanna} from '../src/ring/rain-shadow.ts';
+import {dryWash,granite,rainShadow,savanna} from '../src/ring/rain-shadow.ts';
 import {DX,HW,NX,NZ,stripToWorld} from '../src/ring/const.ts';
 import {roots} from '../src/render/pondweed.ts';
 import {Scene,Vector3} from 'three/webgpu';
@@ -282,4 +282,20 @@ it('cuts the seasonal wash below both shoulders of the dry pasture',()=>{
     if(run>.8&&h(0)<(h(-72)+h(72))*.5-1)channels++;
   }
   expect(channels).toBeGreaterThan(44);
+});
+
+it('exposes walkable granite in the height field, not just a colour mask',()=>{
+  const ground=(s:number,z:number)=>sampleField(world.height,s,z);
+  for(const [s,z] of [[10449,704],[10536,897],[10791,569],[10983,786],[11226,441]]){
+    expect(granite(s,z)).toBeGreaterThan(3);
+    expect(ground(s,z)-(ground(s,z-35)+ground(s,z+35))/2).toBeGreaterThan(2);
+  }
+  expect(granite(10449,-704)).toBe(0);
+  let steps=0,steep=0;
+  for(let z=500;z<1010;z+=4)for(let s=10400;s<11120;s+=4){
+    const h=ground(s,z);
+    if(Math.max(Math.abs(ground(s+4,z)-h),Math.abs(ground(s,z+4)-h))>1.8)steep++;
+    steps++;
+  }
+  expect(steep/steps).toBeLessThan(.03);
 });

@@ -2,7 +2,7 @@ import {brushSurvey} from '../src/ring/understory.ts';
 import { expect, it } from 'vitest';
 import sharp from 'sharp';
 import {WALK,BANK,RIDGE,broadleaf,conifer,bush,foliageLayers} from '../src/render/tree-model.ts';
-import {spruceSeed,oakSeed,alderSeed,projections} from '../src/render/branching.ts';
+import {spruceSeed,oakSeed,thornSeeds,alderSeed,projections} from '../src/render/branching.ts';
 import { CIRC, HW, NX, NZ, stripToWorld } from '../src/ring/const.ts';
 import { ALDER, BROAD, FIR, PLANTED, crownCount, forms, habit, range2, shadeRoot, treeForm } from '../src/ring/stands.ts';
 import { FX, FZ, forestSampler } from '../src/ring/forest.ts';
@@ -65,7 +65,7 @@ it('keeps the tallest distant silhouettes and brings back smaller ones through t
 
 it('keeps roots below grade and registers bark and leaf coordinates on every cut',()=>{
   for(const cut of [WALK,BANK,RIDGE]){
-    const wood=[...spruceSeed.map(q=>conifer(q,cut)),...oakSeed.map(q=>broadleaf(q,cut)),
+    const wood=[...spruceSeed.map(q=>conifer(q,cut)),...[...oakSeed,...thornSeeds].map(q=>broadleaf(q,cut)),
       broadleaf(alderSeed,cut,true),bush(5,cut),bush(43,cut,true)];
     for(const g of wood){
       const {position,normal,uvc}=g.attributes;

@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Reshape the dry grass table and seasonal tributaries; align granite, thorns, scrub, standing grass and distant light. Add [paired studies and game views](docs/ART.md#dry-grass-table). Re-run `npm run bake`.
+
 - 2026-12-15 · Codex · Review the dry savanna against a new local Sunburst study. Record visual targets only; no runtime change.
 
 - 2026-12-15 · Codex · Shape submerged channels and savanna washes in the terrain bake, revise the Sounding Vaults and water waves, and cache fitted bed detail. Re-run `npm run bake`.

@@ -1,22 +1,64 @@
 // One normalised skeleton for all the three-dimensional cuts, the
 // opposite shore and the overhead projection.
 // Keep structural randomness separate from the number of leaves.
+import {THORN,BROKEN_THORN,forms,FIR} from '../ring/stands.ts';
 import {mulberry} from '../ring/noise.ts';
 
 export type Point=[number,number,number];
 export const spruceSeed=[11,37],oakSeed=[23,71];
 export const alderSeed=65;
+export const thornSeeds=[811,827];
+export const thornIndex=(id:number)=>id===THORN?0:id===BROKEN_THORN?1:-1;
 export const sidebearing=(id:number)=>id*2.4+.35;
 export const projections=3; // front, quarter turn, overhead
 export const plateSpan=1.105;
-export const breadth=(fir:boolean)=>fir?.408:.535;
+// A low lateral fork can extend beyond the ordinary broadleaf plate.
+// Use exactly the same half-width to bake it and to project it in play.
+export function crownSpan(id:number){
+  const form=forms[id];
+  return (form.kind===FIR?.408:thornIndex(id)>=0?.59:.535)*(1+form.f*.52);
+}
 export const turn=(angle:number,run:number,y:number):Point=>[Math.cos(angle)*run,y,Math.sin(angle)*run];
 export function sum(a:Point,b:Point):Point{return [a[0]+b[0],a[1]+b[1],a[2]+b[2]];}
 export const between=(a:Point,b:Point,q:number):Point=>[a[0]+(b[0]-a[0])*q,a[1]+(b[1]-a[1])*q,a[2]+(b[2]-a[2])*q];
 
+// A low fork carries long bare elbows. The crown is a fan of
+// separate sunlit tables; broken branches keep their woody stubs.
+function thornPlan(seed:number){
+  const r=mulberry(seed),broken=seed===thornSeeds[1],bearing=6.283*r();
+  const head=turn(bearing,.041,.34+.065*r());
+  const arms=[],start:Point=[0,0,0],scaffold:Point[]=[];
+  for(let j=0;j<8;j++){
+    // Four secondary branches grow out of existing elbows, not the
+    // trunk. Cut levels and the remote projection share these joints.
+    const f=j/7,primary=j<4;
+    const a=bearing+(j%4)*2.4+.45*r()+(primary?0:j%2?.79:-.96);
+    const from=primary?between(start,head,.72+j*.09):scaffold[j-4];
+    const tip=.75+.131*f+.059*r()-(broken&&j<3?.143:0);
+    const reach=(.325-.111*f)*(.85+.24*r());
+    const shoulder=sum(from,turn(a+(j%2?.73:-.5),reach*(primary?.28:.22),
+      primary?.12+.11*r():.035+.075*r()));
+    scaffold.push(shoulder);
+    const fork=sum(shoulder,turn(a-.22,reach*.39,tip-shoulder[1]-.145-.121*r()));
+    const pair=[];
+    if(j!==(broken?4:2)&&!(broken&&j===1)){
+      for(const side of [-1,1]){
+        const end=sum(fork,turn(a+side*(.41+.55*r()),.49*reach,tip-fork[1]+.036*r()));
+        const heart=sum(between(fork,end,.63),turn(a+side*1.48,.031,-.024));
+        pair.push({end,heart,size:.084+.054*r(),dye:.78+.48*r()});
+      }
+    }
+    arms.push({from,shoulder,fork,pair});
+  }
+  const leader=turn(bearing-.86,.097,.882);
+  const elbow=sum(between(head,leader,.48),turn(seed,.071,-.026));
+  return {head,arms,leader,elbow};
+}
+
 // The centre rises out of a staggered fork. Low limbs spread and turn
 // upward at the elbow, while the leader closes the crown from above.
 export function broadPlan(seed:number){
+  if(thornSeeds.includes(seed))return thornPlan(seed);
   const r=mulberry(seed);
   const head=turn(6.283*r(),.026*r(),.334+.056*r());
   const start:Point=[0,0,0];
@@ -40,7 +82,7 @@ export function broadPlan(seed:number){
     arms.push({from,shoulder,fork,pair});
   }
   const leader=sum(head,turn(angle+.6,.049,.846-head[1]));
-  return {head,arms,leader};
+  return {head,arms,leader,elbow:null};
 }
 
 // Open slots persist between live whorls even as the finest sprays

@@ -5,7 +5,7 @@ import {Frustum, Vector3, PerspectiveCamera} from 'three/webgpu';
 import {CIRC, HW, R, DX, NX, NZ, stripToWorld} from '../src/ring/const.ts';
 import {parseWorld} from '../src/ring/field.ts';
 import {terrainCuts, cutReach, nearSpacing, GRID, BED_DEPTH, MAX_TILES, tileBatch} from '../src/render/terrain-cuts.ts';
-import {bedWidth,meadowCells,plantingGrid,tuftGeometry} from '../src/render/meadow-cells.ts';
+import {bedWidth,seedBedWidth,meadowCells,plantingGrid,tuftGeometry} from '../src/render/meadow-cells.ts';
 import {flowerPlots,stalk} from '../src/render/wildflowers.ts';
 
 const world=parseWorld(inflateSync(readFileSync('src/assets/world.bin')));
@@ -118,12 +118,22 @@ it('keeps every possible jittered root inside the shared bed, including its thre
     expect((span+1)*Math.max(plantingGrid(step).step,step)).toBeLessThan(edge);
   }
 });
+it('fits the outer dry seed colonies on their own triangle survey',()=>{
+  const points=meadowCells(136,1.41,94,32);
+  expect((seedBedWidth-bedWidth)%2).toBe(0);
+  const safe=(seedBedWidth/2-1)*nearSpacing;
+  let reach=0;
+  for(const c of points)reach=Math.max(reach,(Math.abs(c)+1.5)*1.41);
+  expect(reach).toBeGreaterThan(94);
+  expect(reach).toBeLessThan(safe);
+  expect(points.length/2).toBeLessThan(14000);
+});
 it('joins the flower heads and blade tips without a crossing card, under the old flower budget',()=>{
   const {cells,near}=flowerPlots();
   const fine=stalk(true),far=stalk(false);
   const tris=(near*fine.index!.count+(cells.length/2-near)*far.index!.count)/3;
   expect(tris).toBeLessThan(62000);
-  for(const g of [fine,far,tuftGeometry(11,2,.014),tuftGeometry(4,2,.032),tuftGeometry(3,1,.067)]){
+  for(const g of [fine,far,tuftGeometry(11,2,.014),tuftGeometry(4,2,.032),tuftGeometry(3,1,.067),tuftGeometry(5,1,.086)]){
     const a=g.getAttribute('position'),index=g.index!.array,ids=new Set(index);
     expect(ids.size).toBe(a.count);
     expect(Math.max(...ids)).toBe(a.count-1);

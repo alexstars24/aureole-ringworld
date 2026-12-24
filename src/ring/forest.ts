@@ -50,8 +50,9 @@ export function forestMap(world: Pick<WorldData,'height'|'water'|'flow'>) {
       const {fringe,apron}=dryWash(s,z);
       const pocket=fbm(s+.33*z,z*.79,207,3,574);
       const nursery=ss(.21,.51,pocket+.27*wet);
-      const grove=.29*fringe*ss(-.37,.18,pocket)+nursery*(.092+.107*apron);
-      d=d*(1-grass)+grass*grove*ss(.39,.09,slope);
+      const shelter=ss(-.14,.39,fbm(s-.57*z,z,364,2,821)+.5*pocket);
+      const grove=.004+fringe*(.055+.52*shelter)+(.069+.26*apron)*nursery+.066*shelter*wet;
+      d=d*(1-grass)+grass*grove*ss(.68,.19,slope);
     }
     d*=1-glade(s,z);
     d*=1-cinder(s,z);

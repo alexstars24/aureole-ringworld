@@ -2,7 +2,7 @@ import {toHalfFloat} from 'three/src/extras/DataUtils.js';
 import {NX,NZ,DX,CIRC,HW} from '../ring/const.ts';
 import {forestMap,FX,FZ} from '../ring/forest.ts';
 import {shoreField} from '../ring/shore.ts';
-import {rainShadow,savanna,waterMeadow} from '../ring/rain-shadow.ts';
+import {granite,rainShadow,savanna,waterMeadow} from '../ring/rain-shadow.ts';
 import {cinder,glade,quarry} from '../ring/habitats.ts';
 import {openRock,blueIce,mineral,vault} from '../ring/formations.ts';
 import {sandSea} from '../ring/dunes.ts';
@@ -10,7 +10,7 @@ import {regionAt} from '../ring/regions.ts';
 import {valley} from '../ring/country.ts';
 import {channelSpeed} from '../ring/water.ts';
 import {coarseFraction} from '../ring/sediment.ts';
-import {fbm} from '../ring/noise.ts';
+import {fbm,ss} from '../ring/noise.ts';
 import type {WorldData} from '../ring/field.ts';
 
 // Derived grids are independent of the settlement mesh. Never transfer
@@ -71,6 +71,11 @@ export function survey(world:SurveyInput){
       const q=((y+.5)*DX-HW-centre)/width;
       const speed=Math.abs(shore.level[i]-level)<.8?channelSpeed(width,q):0;
       grain[i]=Math.round(255*coarseFraction(Math.sqrt(gxv*gxv+gzv*gzv),speed,H[i]-meanS[i],shore.level[i]-H[i]));
+    }else if(y>NZ/2&&x*DX>=10320&&x*DX<11760){
+      // The dry outcrops lie hundreds of metres beyond the sediment
+      // survey. Use the same four-metre lithology byte, not another map.
+      const s=(x+.5)*DX,z=(y+.5)*DX-HW;
+      grain[i]=Math.round(255*ss(.09,1.51,granite(s,z)));
     }
     packData[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(128 + (world.height[i] - meanS[i]) * 8)));
     packData[i * 4 + 3] = Math.max(0, Math.min(255, Math.round(128 + (world.height[i] - meanL[i]) * 2)));

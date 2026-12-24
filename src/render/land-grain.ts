@@ -1,7 +1,7 @@
 // Metre-scale material detail between footprints and whole landforms.
 // Project transport along the wind, melt and harvest directions. Use
 // metres per pixel to retire a frequency, not a radius around the player.
-import { abs, cos, dot, float, fract, mix, sin, smoothstep, step, texture, vec2, vec3, wgslFn } from 'three/tsl';
+import { If, abs, cos, dot, float, fract, mix, sin, smoothstep, step, texture, vec2, vec3, wgslFn } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import { CIRC } from '../ring/const.ts';
 import { ice } from '../ring/formations.ts';
@@ -134,10 +134,10 @@ export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,wate
   // gullies stands taller and paler; live meadow survives at wet toes.
   // A few metres of relief do not change a whole stand from dry
   // ochre to a different grass species. Moisture mainly affects height.
-  const hay=mix(vec3(.338,.195,.069),vec3(.394,.265,.102),growth);
+  const hay=mix(vec3(.35,.21,.085),vec3(.416,.271,.113),growth);
   // Retain olive leaves only in concave, watered runs. The intervening
   // table stays straw even after the individual clumps leave the view.
-  const wash=lie.hollow.mul(wet).mul(.36);
+  const wash=lie.hollow.mul(wet).mul(.27);
   const cured=straw.mul(edge.mul(wet.mul(.73).add(.13)).max(wash).oneMinus());
   const leaf=green.mul(mix(vec3(1.06,1.025,.98),vec3(.78,.91,1.04),growth));
   return {colour:mix(leaf,hay,cured),growth,cured};
@@ -160,8 +160,25 @@ export function windGrass(q:Surface,gust:any,cured:any){
   const rows=grain(q,[.916,.401],.0103,.021,vec2(lay.a.mul(.122),lay.r.mul(.128)).sub(flow),.74);
   const comb=rows.r.sub(rows.b).mul(.122).add(tufts.r.sub(tufts.a).mul(.168))
     .mul(smoothstep(.045,.225,q.pixel).mul(.51).add(.49));
-  return lay.r.mul(cured.mul(-.022).add(.072)).add(comb.mul(cured.mul(-.28).add(1)))
-    .add(smoothstep(.31,.92,tips).mul(.067)).add(turn).add(.992);
+  const fresh=lay.r.mul(.072).add(comb).add(smoothstep(.31,.92,tips).mul(.067)).add(turn).add(.992);
+  // At a distance integrate ear, bent stalk and shaded foot instead
+  // of filtering the whole dry pasture to the average of bare earth.
+  // Independent axes for stand and leaf. Filter the smaller phase before
+  // giving the stems extra contrast at a grazing angle.
+  const field=vec3(fresh).toVar();
+  If(cured.greaterThan(.008),()=>{
+    const straw=grain(q,[.79,.613],.127,.48,tufts.ga.mul(.127).add(rows.rb.mul(.17)),.17);
+    const cluster=tufts.a.mul(.42).add(rows.r.mul(.71)).add(lay.b.mul(.23));
+    const tall=smoothstep(-.62,.71,cluster);
+    const gap=smoothstep(.17,.81,cluster.negate().add(tufts.g.mul(.42)));
+    const seed=straw.g.sub(straw.a.mul(.63)).mul(.43).add(rows.g.mul(.29).add(tufts.r.mul(.19)));
+    const fleck=smoothstep(.11,.73,seed).mul(tall.mul(.58).add(.42));
+    const stems=vec3(.956,.932,.885).add(vec3(.087,.134,.216).mul(tall))
+      .add(vec3(.35,.44,.61).mul(fleck)).sub(vec3(.095,.14,.154).mul(gap));
+    const shade=straw.r.mul(.131).add(straw.b.mul(.093)).add(comb.mul(.82)).add(turn).add(.965);
+    field.assign(mix(field,stems.mul(shade),cured));
+  });
+  return field;
 }
 
 // Several harvester passes between headlands remain visible after

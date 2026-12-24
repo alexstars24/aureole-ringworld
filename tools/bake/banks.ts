@@ -1,7 +1,7 @@
 // Different histories on opposite banks. The original incised relief survives
 // at the divide, falls, headland and quarry. Elsewhere build out from the
 // channel, not down from a common mountainous rim. All heights in metres.
-import { savanna,dryWash } from '../../src/ring/rain-shadow.ts';
+import { savanna,dryWash,granite } from '../../src/ring/rain-shadow.ts';
 import { floodwood, folds, skid, haul } from '../../src/ring/habitats.ts';
 import { CIRC, DX, HW, NX, NZ } from '../../src/ring/const.ts';
 import { seats, type valley } from '../../src/ring/country.ts';
@@ -212,9 +212,19 @@ export function banks(height:Float32Array,rivers:ReturnType<typeof valley>[]){
       if(grass>0){
         // Broad depositional plain. Keep the divide and the working bank,
         // but remove the succession of identical steep-sided little ridges.
-        const {apron,run}=dryWash(s,z);
-        const plain=4+.018*d+5.3*n+1.27*f+.24*grain;
-        h=mix(h,plain-2.6*apron-1.18*run,grass*ss(86,211,shore)*ss(1198,1130,z));
+        const {apron,run,bank}=dryWash(s,z);
+        // Interfluves swell across the fall line. Converging water
+        // removes the small folds first, leaving a graded channel floor.
+        const fold=fbm(s+.43*z+38*f,z*.67,101,3,801);
+        const toe=fbm(s-.38*z+19*fold,z,282,3,642);
+        const swell=11.8*n+9.4*fold+3.6*f+2.7*toe+1.43*grain;
+        const floor=4.6+.025*d;
+        const plain=floor+4.7+swell*(1-.58*apron)*(1-.66*bank);
+        const channel=plain-apron*3.8-run*(1.92+.77*toe)-bank*1.74
+          +.91*fbm(s,z,716,3,56)*(.64+apron);
+        const rock=granite(s,z);
+        const tor=rock*(1+.146*grain+.087*fbm(s,z,963,2,301));
+        h=mix(h,channel+tor,grass*ss(86,211,shore)*ss(1198,1130,z));
       }
       if(inland>0&&grass<1){
         const seam=fbm(s+.31*z+33*n,z*.56,172,3,713);

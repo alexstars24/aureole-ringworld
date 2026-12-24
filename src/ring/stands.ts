@@ -5,7 +5,7 @@ import { sampleField, type WorldData } from './field.ts';
 import { regionAt } from './regions.ts';
 import { fbm, hash, ss } from './noise.ts';
 import { cinder, floodwood, glade, springBank } from './habitats.ts';
-import { rainShadow, savanna } from './rain-shadow.ts';
+import { granite, rainShadow, savanna } from './rain-shadow.ts';
 import { groves } from './groves.ts';
 import type { Stratum } from './strata.ts';
 import type { Village } from './villages.ts';
@@ -19,6 +19,7 @@ export const FIR=0, BROAD=1, ALDER=2;
 // The same crown line drives the branching height, tint and silhouette
 // at every range. Width scales the whole tree; flare widens only boughs
 // near the top. A bent crown leans along its individual heading.
+export const THORN=7, BROKEN_THORN=10;
 export const forms=[
   // family     width lift  flare  lean      foliage
   {kind:FIR,   w:.92,  y: .04,f: .09,b: .037,leaf:[.94,1,1.03]}, // cedar
@@ -28,9 +29,10 @@ export const forms=[
   {kind:BROAD, w:1,    y:-.07,f: .04,b: .057,leaf:[1,1,.93]}, // oak
   {kind:BROAD, w:.49,  y:-.17,f:-.17,b:-.024,leaf:[1.24,1.27,.97]}, // column
   {kind:BROAD, w:1.19, y: .23,f: .14,b:-.104,leaf:[1.33,1.08,.81]}, // wide fork
-  {kind:BROAD, w:1.13, y: .38,f: .32,b: .095,leaf:[1.49,1.33,.92]}, // spring
+  {kind:BROAD, w:1.38, y: .09,f: .13,b: .063,leaf:[1.94,1.21,.76]}, // open umbrella
   {kind:ALDER, w:.91,  y: .04,f: .09,b:-.124,leaf:[1.22,1.13,1.18]}, // alder
   {kind:ALDER, w:1.07, y:-.15,f:-.06,b: .094,leaf:[1.37,1.35,1.02]}, // hanging sprays
+  {kind:BROAD, w:1.24, y:-.06,f: .19,b:-.118,leaf:[1.67,1.07,.79]}, // broken thorn
 ] as const;
 export const PLANTED=forms.length;
 export const profile=(form:number)=>form%PLANTED;
@@ -46,7 +48,7 @@ export function canopyGap(s:number,z:number){
 
 export function habit(fir:boolean,wet:boolean,spring:boolean,exposure:number,age:number,roll:number) {
   if(wet)return roll<.41?8:9;
-  if(spring)return roll<.24?5:roll<.42?8:7;
+  if(spring)return roll<.24?5:roll<.42?8:roll<.86?THORN:BROKEN_THORN;
   if(fir){
     if(roll<.17+.27*exposure&&age>.35)return exposure>.67?3:2;
     if(roll>.68+.15*exposure||age<.18)return 1;
@@ -95,7 +97,7 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     const gap=f>.09?canopyGap(s,z):0;
     const grass=savanna(s,z);
     const isolated=.012*(1-.87*grass);
-    if(chance>f*(.96-.87*gap)+isolated)continue;
+    if(chance>f*(.96-.87*gap)+isolated||grass>0&&granite(s,z)>.32)continue;
     if(rainShadow(s,z)>.68||glade(s,z)>.72||cinder(s,z)>.71)continue;
     const alder=floodwood(s,z)>.43;
     const spring=s>14300&&s<15060&&springBank(s,z)<137;
@@ -114,14 +116,14 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     const size=((c>>>8)&4095)/4096,turn=(c>>>24)/255;
     const extra=hash(col,row,504),roll=(extra&1023)/1024;
     const open=Math.max(0,Math.min(1,1-f+.38*grade-.27*cohort));
-    const form=spread?(size>.47&&roll<.84?7:roll<.9?6:4):habit(fir,alder,spring,open,size,roll);
+    const form=spread?(roll<.39+.26*size?THORN:BROKEN_THORN):habit(fir,alder,spring,open,size,roll);
     // Old isolated trees can carry a high umbrella. Young trees
     // growing side by side in wash margins form low broken thickets.
-    const age=(spread?.27+size*size*(1.05-.49*f):.46+size*.94)*(1-.42*gap);
+    const age=(spread?.18+size*size*(1.09-.89*f):.46+size*.94)*(1-.42*gap);
     const height=(fir?(region.index===2?23.7:17):alder?10:spring?8.7:13)*
       age*(.78+.34*f+.18*cohort)*(form===5?1.33:form===3?.87:1);
     const base=h+detailAt(s,z)-.25-grade*.41;
-    const width=forms[form].w*(.76+.32*((extra>>>11)&1023)/1024+.15*open)*(spread?1.08+.5*size:1);
+    const width=forms[form].w*(.76+.32*((extra>>>11)&1023)/1024+.15*open)*(spread?.94+.42*size:1);
     const heading=form===3?.31+(turn-.5)*1.34:turn*6.283;
     plant(s,z,base,height,heading,width,(b>>>16)/65536,form);
   }

@@ -6,7 +6,7 @@ import * as T from 'three/webgpu';
 import {Fn,attribute,cameraPosition,cameraProjectionMatrix,select,cross,dot,float,mix,normalize,positionGeometry as p,
   smoothstep,texture,transformNormalToView,varying,vec2,vec3,vec4} from 'three/tsl';
 import {foliageLayers} from './tree-model.ts';
-import {sidebearing,plateSpan,breadth} from './branching.ts';
+import {sidebearing,plateSpan} from './branching.ts';
 import { ringNoise } from './land-grain.ts';
 import { SUN_MID } from './shadows.ts';
 import {ambient} from './light.ts';
@@ -47,7 +47,7 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   const side=normalize(select(dot(right,right).lessThan(.00001),cross(vec3(0,0,1),ray),right));
   const rise=cross(ray,side);
   const steep=dot(ray,up).abs(),elevated=smoothstep(.36,.947,steep);
-  const w=form.y.mul(mix(breadth(true),breadth(false),broad)).mul(habit.y.mul(.52).add(1));
+  const w=form.y.mul(habit.w);
   const cap=mix(.52,.68,broad).add(habit.x.mul(.36));
   const axis=mix(.5,cap,elevated);
   const projected=steep.mul(steep).oneMinus().max(.29).sqrt().mul(plateSpan*.5);

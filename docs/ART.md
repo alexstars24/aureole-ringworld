@@ -2,6 +2,18 @@
 
 Build a plausible country around a single extraordinary sight: the landscape returning overhead. The opposite shore should read as air between two inhabited places. Preserve differences in height, haze and illumination. A flat blue band, a thin halo or uniform lights around the entire circuit loses that scale.
 
+## Dry grass table
+
+Two original Sunburst concepts, aerial and walking height. **References only.** Study the broken pattern along the channel, the pale tips above darker litter, the low subsidiary forks and the emergence of the rock from the grass. The reference horizon is illustrative, not a proposal to move the rim, add new fauna or change the sky geometry.
+
+![Dry grass table, concept studies](concepts/savanna-studies.jpg)
+
+**Disk build, not concept art.** Left: `straw-brow`, 48 m above the old comparison site. Right: `thorn-trunk`, 1.68 m above the new walking route. Neither is colour-graded after capture.
+
+![Dry grass table, two game captures](concepts/savanna-play.jpg)
+
+For a repeatable review, run `node tools/shots.mjs dry captures/dry build=Ringworld.html only=straw-brow,straw-walk,thorn-trunk,thorn-fork,thorn-overlook,thorn-stone,thorn-light,straw-river,green-brow`. Cross the wash from both sides. Inspect the crown against the sky and at the switch to its distant projection; a stable silhouette matters more than extra leaf count. Keep the red earth on cut slopes, not every hollow. The real ring rises much more abruptly than in the study. The dry canopy still has only two underlying skeletons; avoid repeating their outer silhouette in a line.
+
 ## Moving light
 
 A boat tied up in still air need not rise far. Read the motion by the changing slope of the reflected bank, the wake left behind a blade and the shadow between sun glints. Keep the depth of the bed legible at a clear edge. The water must move with the camera locked. Do not substitute camera sway, a scrolling colour field or a permanent white V.

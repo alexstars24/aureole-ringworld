@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import {mulberry,ss} from '../../src/ring/noise.ts';
 import {ALDER,FIR,forms} from '../../src/ring/stands.ts';
-import {broadPlan,firPlan,alderSeed,oakSeed,spruceSeed,turn,sidebearing,breadth,plateSpan,projections} from '../../src/render/branching.ts';
+import {broadPlan,thornIndex,thornSeeds,firPlan,alderSeed,oakSeed,spruceSeed,turn,sidebearing,crownSpan,plateSpan,projections} from '../../src/render/branching.ts';
 // Each dot represents a leaf group or a side shoot. Bake ao, two components
 // of a local normal and coverage, not lit colour. The actual moving sun
 // can then rake across the lobes beyond the last three-dimensional fork.
@@ -16,7 +16,7 @@ function crownPrint(id:number,view:number){
   const ink=new Uint8Array(size*size*4);
   const depth=new Float32Array(size*size).fill(-2);
   const bearing=sidebearing(id)+(view===1?Math.PI*.5:0),cs=Math.cos(bearing),sn=Math.sin(bearing);
-  const width=breadth(fir)*(1+form.f*.52);
+  const width=crownSpan(id);
   const lift=(y:number)=>y+form.y*ss(.01,fir?.17:.286,y)*(1-y);
   function map([x,y,z]:number[]){
     const f=(1+form.f*y)*.5/width,q=lift(y);
@@ -94,11 +94,15 @@ function crownPrint(id:number,view:number){
       }
     }
   }else{
-    const {head,arms,leader}=broadPlan(form.kind===ALDER?alderSeed:oakSeed[id%2]);
-    branch([0,-.037,0],head,.035,.024);branch(head,leader,.021,.006);
+    const thorn=thornIndex(id);
+    const {head,arms,leader,elbow}=broadPlan(thorn>=0?thornSeeds[thorn]:form.kind===ALDER?alderSeed:oakSeed[id%2]);
+    branch([0,-.037,0],head,.035,.024);
+    if(elbow){
+      branch(head,elbow,.023,.012);branch(elbow,leader,.013,.003);
+    }else branch(head,leader,.021,.006);
     const spray=(p:number[],radius:number,tone:number)=>{
       const [x,y,d]=map(p),r=radius*size/(width*2);
-      const ratio=top?1:Math.max(.49,.81*(1-form.y));
+      const ratio=top?1:thorn>=0?.38:Math.max(.49,.81*(1-form.y));
       for(let j=0;j<13;j++){
         const a=j*2.4+.73*roll(),q=Math.sqrt(j/13)*(.61+.32*roll());
         const sx=Math.cos(a)*q,sy=Math.sin(a)*q;
@@ -121,13 +125,14 @@ function crownPrint(id:number,view:number){
     for(const {from,shoulder,fork,pair} of arms){
       branch(from,shoulder,.018,.014);branch(shoulder,fork,.014,.01);
       for(const {end,heart,size,dye} of pair){
-        branch(fork,end,.011,.003);
-        spray(heart,size*.74,dye*.71);
+        if(thorn>=0){branch(fork,heart,.011,.006);branch(heart,end,.006,.002);}
+        else branch(fork,end,.011,.003);
+        spray(heart,size*(thorn>=0?.61:.74),dye*.71);
         spray(end,size,dye);
       }
     }
     spray(leader,.128,1.05);
-    spray([head[0],.644,head[2]],.15,.78);
+    if(thorn<0)spray([head[0],.644,head[2]],.15,.78);
   }
   return ink;
 }

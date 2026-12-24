@@ -183,15 +183,20 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32) -> vec4f {
     let wet = vec3f(1.) - smoothstep(vec3f(28.),vec3f(151.),height);
     let shelf = vec3f(1.) - smoothstep(vec3f(8.),vec3f(68.),abs(height - vec3f(255.)));
     let moisture = dot(wet + .64*shelf,vec3f(.167,.666,.167));
+    // Dry seeds and mineral aerosols stay in the low air too. Their
+    // scattering is strongest across a sunlit slope, not overhead.
+    // Use the integrated path length; no distance tint on the ground.
+    let pollen = max(0.,valley-moisture)*.000105;
     let fog = (.000089+.000048*low)*valley + moisture*(.000115+.000174*low*low);
     let warm = mix(vec3f(1.,.964,.91),vec3f(1.,.514,.229),low*(.53+.47*valley));
     let solar = max(0.,mu)*max(0.,mu);
     let mist = mix(vec3f(.163,.298,.502),warm*.77,solar*.76)*fog*(.052+lit*.948);
     let dust = warm * (fog+.000011) * (.05+forward*(.32+low*.87)) * lit;
     let scat = (sR*phR + sM*phM*warm) * sunE * lit + mix(sR*sunE*.011,diffuse,lit) + mist + dust;
-    let extinction = ext + vec3f(fog);
+    let suspended=mix(vec3f(.17,.28,.43),warm*.62,solar*.58)*pollen*(.04+.96*lit);
+    let extinction = ext + vec3f(fog+pollen);
     let Ts = exp(-extinction * dt);
-    S += T * scat * (1.0 - Ts) / extinction;
+    S += T * (scat+suspended) * (1.0 - Ts) / extinction;
     T *= Ts;
   }
   return vec4f(S, dot(T, vec3f(.2126,.7152,.0722)));

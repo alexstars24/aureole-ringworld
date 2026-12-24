@@ -14,19 +14,61 @@ export function savanna(s:number,z:number){
   return ss(10130,10540,brow)*ss(12500,11870,s)*ss(65,345,margin)*ss(50,290,z);
 }
 
-// Remnant floodways in the dry grass table. A broad alluvial floor
-// narrows upstream; the tributary joins the same trunk. A discontinuous
-// gallery of trees survives on its banks, not as a line down its middle.
+// Seasonal drainage runs down the table. The offset of each reach is a
+// function of station alone: a bend cannot split the thalweg into islands.
 export function dryWash(s:number,z:number){
-  const fold=fbm(s,z,93,3,929),rill=fbm(s+.31*z,z,376,2,514);
-  const axis=s-10647+.32*(z-730)+79*fold+17*rill;
-  const fork=axis-Math.max(0,z-697+fold*48)*1.26;
-  const d=Math.min(Math.abs(axis),Math.abs(fork)+.11*Math.max(0,690-z));
-  const width=21+21*ss(1110,365,z)+10*fold;
-  const apron=ss(width*2.9,0,d);
-  const run=ss(width*.83,width*.14,d);
-  const fringe=ss(width*1.78,width*.56,d)*(1-.87*run);
-  return {apron,run,fringe};
+  const bend=fbm(10647,z,92,3,929),cut=fbm(10647,z,364,2,514);
+  const axis=s-10647+.32*(z-730)+84*bend+19*cut;
+  const fork=axis-Math.max(0,z-697)*1.19+ss(697,804,z)*42*fbm(10954,z,142,3,63);
+  const side=fbm(10447,z,179,3,748);
+  const west=axis+Math.max(0,z-555)*.72+ss(555,670,z)*(48*side-16*cut);
+  const east=s-11345-.48*(z-650)-76*fbm(11345,z,123,3,716);
+  // The western feeder becomes shallower and narrower towards its head.
+  const head=ss(1050,760,z);
+  const d=Math.min(Math.abs(axis),Math.abs(fork)*.91,Math.abs(west)*.94+65*(1-head),Math.abs(east));
+  // A resistant outer bank cuts sharply; colluvium fills the inner toe.
+  const sidewall=fbm(s,z,327,3,43);
+  const width=(27+15*ss(1110,365,z)+11*bend)*(1+.55*sidewall);
+  const apron=ss(width*3.04,0,d);
+  const run=ss(width*.92,width*.1,d);
+  const bank=ss(width*.53,width*.09,d);
+  const fringe=ss(width*1.35,width*.34,d)*(1-.93*bank);
+  return {apron,run,fringe,bank};
+}
+
+// Weathered granite ribs. Model the buried foot and emergent lobes in
+// the height field itself so that they persist past the small-rock cut.
+const ribs=[
+  [10449,704,26,15,5.6],[10469,697,17,10,3.6],[10435,711,15,10,3.2],
+  [10536,897,32,18,7.8],[10515,901,17,15,3.9],[10791,569,45,25,11],
+  [10814,552,27,17,7],[10774,561,24,14,5],[10983,786,46,21,12],
+  [11018,764,26,17,9],[10972,814,31,18,7],[11226,441,28,16,7],
+  [11364,1040,55,27,12],[11329,1048,35,23,8],[11659,574,40,24,10],
+];
+// Bin these once: the rock, canopy and soil surveys revisit the same
+// area at different spacings. Keep the unrolled coordinates in metres.
+const cells=new Map<number,number[][]>();
+for(const rib of ribs){
+  const [x,y,w,l]=rib;
+  for(let i=Math.floor((x-w-l)/64);i<=Math.floor((x+w+l)/64);i++){
+    for(let j=Math.floor((y-w-l)/64);j<=Math.floor((y+w+l)/64);j++){
+      const key=i*64+j;
+      if(!cells.has(key))cells.set(key,[]);
+      cells.get(key)!.push(rib);
+    }
+  }
+}
+export function granite(s:number,z:number){
+  const group=cells.get(Math.floor(s/64)*64+Math.floor(z/64));
+  if(!group)return 0;
+  let rise=0;
+  for(const [x,y,w,l,h] of group){
+    const a=s-x,b=z-y;
+    if(Math.abs(a)>w+l||Math.abs(b)>w+l)continue;
+    const r=((a-.47*b)/w)**2+((b+.47*a)/l)**2;
+    if(r<1)rise=Math.max(rise,h*(1-r)**.81);
+  }
+  return rise;
 }
 
 // Continuous moisture masks used by the plant scatter, relief and atlas.

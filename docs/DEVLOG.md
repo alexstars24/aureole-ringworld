@@ -2,6 +2,14 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Dry grass table, first playable comparison · Codex
+
+- **Setup:** `npm run bake`, `npm test`, `npm run build`. The crown sheet and atlas are tracked. The study images in [ART](ART.md#dry-grass-table) are not runtime assets. Ordinary starts and saves are unchanged. The owner's local `captures/Savanna/Ringworld-Savanna.html` is a review build only: isolated journey and settings, fresh landing at (10606, 719), heading −21°, first person, local sun −0.63 rad. The ordinary build has no forced landing.
+- **Iteration:** corrected the straight first cut of the western tributary and the clipped overhead thorn print. Bake and play use the same span and branch plan. The emergent ribs are terrain underneath the fracture meshes. A single height buffer fits the regular roots or the wider 94 m stand; only the pasture requests the latter. Filter the bent stem, shadowed foot and ear together past the last visible geometry. The low-air scattering term applies across the ring.
+- **Checks:** 281 tests in 36 files. Reviewed 19 staged views including adjacent habitat and rock exposures. Ten shadow-motion sites had zero frozen difference and zero return pixels over threshold; sunlight still moves. Standard start-over test passed. In a disposable profile, clicked Explore in the isolated study and walked about 15 m. Start and end matched ground and only study keys were written.
+- **Performance:** `MOVE=1 TRAVEL_METRES=13 ONLY=straw-brow,thorn-foot,thorn-trunk,straw-walk,wash-edge,green-brow node tools/fps.mjs 2 Ringworld.html`. Old/new/new/old, 1920 × 1248 fixed 75%, reported middle route 60.1 / 59.3 / 59.4 / 60.1 fps. New route means 51.5–60.3, worst p95 24.6 ms, no sampled frame above 50 ms. The old aerial site and shrub-heavy route got slower. These short traversals are not a world-wide minimum.
+- **Next:** improve mid-distance stand continuity without raising plant counts everywhere; compare the cost of the extra survey at thorn-trunk and straw-brow. Keep comparing the actual horizon, cast shadows, open grass and rock shoulders to the studies. Apply this review cycle to the next biome separately.
+
 ## 2026-12-15 · From dry washes to submerged channels · Codex
 
 - **Setup:** run `npm run bake` after pulling, even if an old world file loads. Changes include the dry wash shared by the terrain and trees, asymmetric scour and bars, the dipping gallery and a drowned saddle on the outer loop. Wave bands use different oblique bases. The bed cache retains fitted cells when the observer moves.

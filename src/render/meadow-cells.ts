@@ -73,27 +73,33 @@ export function relativeTo(p:any,eye:any){
 // growing disc. The patch follows the cell, not the moving eye.
 // Cover the reed fringe too (51 m + jitter + two grid intervals).
 export const bedWidth=72;
+export const seedBedWidth=132;
 export function meadowBed(centre:any,surface:(p:any)=>any){
-  const heights=instancedArray(bedWidth*bedWidth,'float');
-  const origin=centre.div(nearSpacing).floor().sub(bedWidth/2);
-  const survey=Fn(()=>{
-    const k=vec2(instanceIndex.mod(uint(bedWidth)),instanceIndex.div(uint(bedWidth)));
+  // One buffer, two dispatch sizes. Short vegetation uses its middle;
+  // the dry stand surveys the whole square INSTEAD of refitting the
+  // central 5,184 vertices twice. The lookup stride never changes.
+  const width=seedBedWidth;
+  const heights=instancedArray(width*width,'float');
+  const origin=centre.div(nearSpacing).floor().sub(width/2);
+  const scan=(span:number)=>Fn(()=>{
+    const k=vec2(instanceIndex.mod(uint(span)),instanceIndex.div(uint(span))).add((width-span)/2);
     const v=origin.add(k).mul(nearSpacing);
     const x=v.x.sub(v.x.div(CIRC).floor().mul(CIRC));
-    heights.element(instanceIndex).assign(surface(vec2(x,v.y)));
-  })().compute(bedWidth*bedWidth);
+    const slot=span===width?instanceIndex:k.y.mul(width).add(k.x).toUint();
+    heights.element(slot).assign(surface(vec2(x,v.y)));
+  })().compute(span*span);
   function at(p:any){
     const pos=relativeTo(p,centre).add(centre).div(nearSpacing).sub(origin);
     const u=pos.floor(),f=pos.sub(u),flip=f.x.add(f.y).greaterThan(1);
-    const i=u.y.mul(bedWidth).add(u.x).toUint();
-    const a=heights.element(i.add(select(flip,uint(bedWidth+1),uint(0))));
-    const b=heights.element(i.add(uint(1))),c=heights.element(i.add(uint(bedWidth)));
+    const i=u.y.mul(width).add(u.x).toUint();
+    const a=heights.element(i.add(select(flip,uint(width+1),uint(0))));
+    const b=heights.element(i.add(uint(1))),c=heights.element(i.add(uint(width)));
     const du=select(flip,float(1).sub(f.y),f.x),dv=select(flip,float(1).sub(f.x),f.y);
     const h=a.add(b.sub(a).mul(du)).add(c.sub(a).mul(dv));
     const slope=select(flip,vec2(a.sub(c),a.sub(b)),vec2(b.sub(a),c.sub(a))).div(nearSpacing);
     return vec3(h,slope);
   }
-  return {survey,at};
+  return {survey:scan(bedWidth),wide:scan(width),at};
 }
 
 // Hash receiving ground into 2 m squares. A bit names an exact stamp,

@@ -3,7 +3,7 @@ import { brushSurvey, brushRadius as RB } from '../ring/understory.ts';
 // The survey owns sites and growth form. These are the nearby branching skeletons.
 import * as THREE from 'three/webgpu';
 import {WALK,BANK,RIDGE,broadleaf,conifer,bush,foliageLayers} from './tree-model.ts';
-import {alderSeed,oakSeed,spruceSeed,projections} from './branching.ts';
+import {alderSeed,crownSpan,thornSeeds,thornIndex,oakSeed,spruceSeed,projections} from './branching.ts';
 import {leafCoverage, stripView,RIND} from './surfaces.ts';
 import { attribute, uniformArray, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, length, positionGeometry, normalGeometry, cross, Fn, If, int, dFdx, dFdy, vec2, dot, texture, select, positionWorld, cameraPosition } from 'three/tsl';
 import { visibleInstances } from './visible.ts';
@@ -144,7 +144,7 @@ export interface TreeCtx {
 const REFRESH=20;
 export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, villages: Village[], detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: TreeCtx, beds:Stratum[], ground:Uint8Array) {
   const fol = foliageTextures(C.prints);
-  const shape=uniformArray(forms.map(q=>new THREE.Vector4(q.y,q.f,q.b,0)),'vec4');
+  const shape=uniformArray(forms.map((q,i)=>new THREE.Vector4(q.y,q.f,q.b,crownSpan(i))),'vec4');
   const paint=uniformArray(forms.map(q=>new THREE.Vector3(...q.leaf)),'vec3');
   function surface(shrub:boolean,evergreen:boolean){
     const m=new THREE.MeshLambertNodeMaterial({side:THREE.DoubleSide});
@@ -190,7 +190,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const nS = normalize(vec3(ca.mul(n.x).sub(sa.mul(n.z)),ny,sa.mul(n.x).add(ca.mul(n.z))));
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
     const tint0=mix(vec3(.84,.94,.85),vec3(1.18,1.08,.96),tj.z);
-    const dye=shrub?vec3(1):(paint as any).element(tj.w.toInt());
+    const dye=shrub?mix(vec3(1),vec3(1.63,1.01,.64),tj.w):(paint as any).element(tj.w.toInt());
     const leaves=standTint(ti.x,ti.y,evergreen?.4:1).mul(tint0).mul(dye);
     const bark=mix(vec3(.8,.74,.68),vec3(1.19,1.16,1.08),tj.z);
     const col=varying(vc.mul(select(isLeaf,leaves,bark)),'treeColour');
@@ -238,8 +238,8 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
   // Three materials cover all cuts. Batches only differ in the branches
   // and the instance buffer. Across a cut, pick the same seed by habit.
   const needles=surface(false,true),leaves=surface(false,false),scrub=surface(true,false);
-  function batch(geo:THREE.InstancedBufferGeometry,m:THREE.Material,cut:number){
-    const small=m===scrub,limit=small?4000:cut===WALK?768:cut===BANK?2480:11500;
+  function batch(geo:THREE.InstancedBufferGeometry,m:THREE.Material,cut:number,capacity?:number){
+    const small=m===scrub,limit=capacity??(small?4000:cut===WALK?768:cut===BANK?2480:11500);
     const inst=new Float32Array(limit*4),inst2=new Float32Array(limit*4);
     const a1=new THREE.InstancedBufferAttribute(inst,4),a2=new THREE.InstancedBufferAttribute(inst2,4);
     geo.setAttribute('ti',a1);geo.setAttribute('tj',a2);geo.instanceCount=0;
@@ -250,6 +250,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     ...spruceSeed.map(seed=>batch(conifer(seed,cut),needles,cut)),
     ...oakSeed.map(seed=>batch(broadleaf(seed,cut),leaves,cut)),
     batch(broadleaf(alderSeed,cut,true),leaves,cut),
+    ...thornSeeds.map(seed=>batch(broadleaf(seed,cut),leaves,cut,cut===WALK?72:cut===BANK?192:960)),
   ]);
   const bushes=[WALK,RIDGE].map(cut=>[batch(bush(5,cut),scrub,cut),batch(bush(43,cut,true),scrub,cut)]);
   const kinds=[...trees.flat(),...bushes.flat()];
@@ -282,7 +283,8 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const reach=Math.min(462,(110+height*3.32+tint*38+(form>=forms.length?44:0))*lens);
         if(d2>reach*reach)return false;
         const cut=d2<((38+17*tint)*lens)**2?WALK:d2<((76+39*tint)*lens)**2?BANK:RIDGE;
-        const K=trees[cut][kind===ALDER?4:(kind===FIR?0:2)+id%2];
+        const thorn=thornIndex(id);
+        const K=trees[cut][thorn>=0?5+thorn:kind===ALDER?4:(kind===FIR?0:2)+id%2];
         if(K.n>=K.limit)return false;
         const o=4*K.n++;
         K.inst[o]=s;K.inst[o+1]=z;K.inst[o+2]=h;K.inst[o+3]=height;
@@ -303,7 +305,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         if(K.n>=K.limit)return;
         const j=4*K.n++;
         K.inst[j]=p.s;K.inst[j+1]=p.z;K.inst[j+2]=p.h;K.inst[j+3]=p.height;
-        K.inst2[j]=p.angle;K.inst2[j+1]=p.width;K.inst2[j+2]=p.tint;
+        K.inst2[j]=p.angle;K.inst2[j+1]=p.width;K.inst2[j+2]=p.tint;K.inst2[j+3]=p.grass;
       });
       for (const k of kinds) {
         k.a1.needsUpdate = true; k.a2.needsUpdate = true;

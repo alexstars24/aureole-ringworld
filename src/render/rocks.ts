@@ -5,7 +5,7 @@ import { vault } from '../ring/formations.ts';
 import type { Masonry } from '../ring/masonry.ts';
 import { cinder } from '../ring/habitats.ts';
 import { windDeposit } from '../ring/dunes.ts';
-import { rainShadow } from '../ring/rain-shadow.ts';
+import { granite, rainShadow } from '../ring/rain-shadow.ts';
 // Rocks and boulders: a few procedurally cut stones, instanced around the camera on steep and
 // broken ground, scree below cliffs, river banks, and now and then in a meadow.
 import * as THREE from 'three/webgpu';
@@ -181,13 +181,14 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         const scree = depth > -.2 ? 0 : Math.min(1, Math.max(0, (slopeAt(s, z + 12) + slopeAt(s, z - 12) + slopeAt(s + 12, z) + slopeAt(s - 12, z) - 2.4) / 1.5)) * (sl < 0.9 ? 1 : 0.3);
         const bank = flow > 7 && h - wl < 3 ? 0.35 : 0;
         const {wind,bare,mobile}=windDeposit(s,z,dry);
-        const wash=ash*.21+dry*(.079+.24*Math.max(0,fbm(s,z,1056,2,842)+.21)+.39*bare);
+        const tor=s>10350&&s<11750&&z>335?granite(s,z):0;
+        const wash=Math.min(.57,tor*.22)+ash*.21+dry*(.079+.24*Math.max(0,fbm(s,z,1056,2,842)+.21)+.39*bare);
         const p = depth > -.2 ? Math.min(.32, .035 + .16*cluster + .12*steep) : Math.min(0.9, 0.75 * steep + 0.8 * scree + bank + 0.07 * cluster + 0.25 * R.terrace * steep + wash);
         if ((h2 & 0xFFFF) / 65536 > p*(1-.994*mobile)) continue;
         if (!allow(s, z, (h3 >>> 12) / 1048576)) continue;
         const r4 = ((h2 >>> 16) & 0xFFFF) / 65536, r5 = (h3 & 0xFFFF) / 65536;
         const strand=Math.abs(sampleField(shore.dist,s,z))<43;
-        const big = !strand && r4 > 0.93 && sl > 0.48 && (!wind||bare>.56); // keep the walkable floor free of person-sized decorative boulders
+        const big = !strand && (tor>.48?r4>.59&&sl<.63:r4>.93&&sl>.48&&(!wind||bare>.56)); // keep the walkable floor free of person-sized decorative boulders
         const size = strand?.145+.69*r5*r5:depth > -.2 ? .18 + 1.12*r5*r5 : (big ? 2.5 + 3 * r5 : 0.35 + 1.4 * r5 * r5) * (scree > 0.3 ? 0.8 : 1) * (1 + steep * 0.8);
         if (d > Math.min(220,size*78+71)+40 && !(dry>.4&&d<162)) continue;
         const K = kinds[h3 % kinds.length]; if (K.n >= MAXR) continue;
@@ -196,7 +197,14 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         K.inst[o + 3] = size;
         const wet = Math.min(1, Math.max(0, (flow - 4) / 6)) * 0.5 + forest(s, z) * 0.6 + (R.index === 2 || R.index === 7 ? 0.3 : 0);
         K.inst2[o] = r4 * 40; K.inst2[o + 1] = (depth > -.2 ? .41 : .6) + 0.5 * ((h3 >>> 16) & 0xFF) / 255; K.inst2[o + 2] = chalk?-.62:Math.min(1, Math.max(R.arid * 1.2 - 0.2, R.terrace,dry)); K.inst2[o + 3] = ash>.05?-ash:Math.min(1, wet) * (1 - R.arid);
-        if(bare>.25){
+        if(tor>.05){
+          // Jointed slabs dip with the long axes of the emergent lobes.
+          K.inst2[o]=-.43+(r4-.5)*.52;
+          K.inst2[o+1]=.73+.36*r5;
+          K.inst2[o+2]=.112;
+          K.inst2[o+3]=.13*wet;
+          K.inst[o+2]=h+detailAt(s,z)-size*(.16+sl*.42);
+        }else if(bare>.25){
           // Slabs at a retreating sandstone lip split along the local
           // strike. Wind removes the finer material from its shoulder.
           const dx=sampleField(H,s+1,z)-sampleField(H,s-1,z);
