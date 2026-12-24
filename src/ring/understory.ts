@@ -5,7 +5,7 @@ import {CIRC,DX,HW,NX} from './const.ts';
 import {sampleField,type WorldData} from './field.ts';
 import {fbm,hash,ss} from './noise.ts';
 import {cinder,glade} from './habitats.ts';
-import {rainShadow} from './rain-shadow.ts';
+import {rainShadow,savanna} from './rain-shadow.ts';
 import {regionAt} from './regions.ts';
 import {canopyGap} from './stands.ts';
 import {offset} from './country.ts';
@@ -24,7 +24,9 @@ export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:
     const f=cover(s,z);
     const edge=f>.02&&f<.65?1-Math.abs(f-.3)/.35:0;
     const thicket=Math.max(0,fbm(s,z,480,2,531)*2.2-.25);
-    const chance=.012+.3*edge+.1*f+.22*thicket;
+    const grass=savanna(s,z);
+    const chance=(.012+.3*edge+.1*f+.22*thicket)*(1-grass)
+      +grass*(.001+.68*f+.13*thicket*ss(.025,.16,f));
     if(roll>chance*2.2)return;
     const h=sampleField(world.height,s,z),water=sampleField(world.water,s,z);
     if(water>h-.25||h<1.5)return;
@@ -43,7 +45,7 @@ export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:
     const slope=(Math.abs(sampleField(H,s+4,z)-sampleField(H,s-4,z))+
       Math.abs(sampleField(H,s,z+4)-sampleField(H,s,z-4)))/8;
     if(slope>.9)return;
-    const scrub=(form&255)/255<.15+.5*Math.min(1,region.cold+region.arid);
+    const scrub=(form&255)/255<.15+.5*Math.min(1,region.cold+region.arid)+.72*grass;
     const age=((form>>>8)&65535)/65536;
     const height=(.68+1.89*age*age)*(1+.38*f+.11*wet)*(scrub?.8:1);
     return {s,z,h:h+detail(s,z)-.12-slope*height*.3,height,scrub,

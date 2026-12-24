@@ -9,7 +9,9 @@ export function vaultRidge(x:number,z:number){
   const s=vault.s+x,fold=fbm(s,z,166,3,73),grain=fbm(s,z,667,2,37);
   const axis=z+19*fold-9*Math.sin(x/49);
   const backbone=ss(148,29,Math.abs(axis+.09*x))*ss(241,99,Math.abs(x-.24*z));
-  return 20+backbone*17+6.2*fold+1.72*grain+.017*x-.021*z;
+  // Raise the watershed itself, not a detached cap around every passage.
+  const shoulder=ss(252,154,Math.abs(x-.13*z))*ss(133,43,Math.abs(axis));
+  return 21+backbone*15+shoulder*10+5.4*fold+1.72*grain+.012*x-.021*z;
 }
 export const garden={s:5760,z:792};
 export const tarns={s:10156,z:-894};
@@ -35,11 +37,23 @@ const bow=(x:number,start:number,end:number)=>Math.sin(Math.PI*Math.max(0,Math.m
 export const hollow=(x:number)=>gallery(x)-(23+2.91*Math.sin(x/9))*bow(x,15,149);
 export const returnPool=(x:number)=>stream(x)+(17.2+2.1*Math.sin(x/8))*bow(x,26,141);
 export const balcony=(x:number)=>gallery(x)-16.3*bow(x,-154,-67)+12.4*bow(x,-67,5);
-export const dryBed=(x:number,z:number)=>13.63+.73*Math.sin(x/22)+.32*Math.sin(z/10+x/7)+.35*Math.cos(x/11-z/7);
+// The fossil level climbs out of the rock at either end. The active
+// level dies in two blind pools BEFORE the ridge daylights.
+export function dryBed(x:number,z:number){
+  const descent=9.8*ss(103,193,-x)+7.9*ss(103,194,x);
+  const benches=2.1*ss(-79,-40,x)*ss(32,-5,x)+1.53*ss(32,58,x)*ss(94,65,x);
+  return 13.22+descent+benches+.69*Math.sin(x/22)+.42*Math.sin(z/10+x/7)+.38*Math.cos(x/11-z/7);
+}
 export const balconyRise=(x:number)=>7.18*ss(-140,-108,x)*ss(-8,-42,x);
-export function throat(x:number,z:number){
-  const eye=(a:number,b:number,r:number,w:number)=>Math.hypot((x-a+(z-b)*.27)*w,z-b)-r;
-  return Math.min(eye(-90,-24,6.85,.83),eye(20,27,9.4,.72),eye(111,-4,6.26,1.09));
+export function rockMargin(x:number,z:number){
+  const end=179-Math.abs(x+5.9*Math.sin(z/12)+2.4*Math.cos(z/5)+2.2*Math.sin(z/2.8));
+  const side=77-Math.abs(z+4.2*Math.sin(x/36)+2*Math.sin(x/11));
+  return Math.min(end,side)-.012*Math.max(0,30-Math.abs(end-side))**2;
+}
+// A drowned rock saddle in the outer loop. The inner stream always has air.
+export function sump(x:number,z:number){
+  if(x<=54||x>=106)return 0;
+  return ss(54,70,x)*ss(106,91,x)*ss(9,4,Math.abs(z-returnPool(x)));
 }
 export const joints=[
   (z:number)=>-104-z*.28+2.8*Math.sin(z/6),
@@ -59,12 +73,14 @@ export function passage(x:number,z:number){
   const joint=Math.min(Math.abs(x-joints[0](z)),Math.abs(x-joints[1](z)),Math.abs(x-joints[2](z)));
   const cross=joint+Math.max(0,trunk-z,z-river);
   const dry=Math.min(Math.abs(z-trunk),Math.abs(z-hollow(x)),cross);
-  const wet=Math.min(Math.abs(z-river),Math.abs(z-returnPool(x)));
+  const wet=Math.hypot(Math.max(0,Math.abs(x)-146),Math.min(Math.abs(z-river),Math.abs(z-returnPool(x))));
   const loft=Math.abs(z-balcony(x));
   const distance=Math.min(dry,wet,loft);
   // Dissolution has enlarged just a few junctions. The hollows between
   // them should feel quite tight, not a succession of broad halls.
-  const chamber=Math.max(ss(12,-1,throat(x,z)),
+  const chamber=Math.max(ss(1,.07,Math.hypot((x+90)/13,(z-gallery(-90))/9)),
+    ss(1,.1,Math.hypot((x-18)/18,(z-28)/11)),
+    ss(1,.09,Math.hypot((x-111)/10,(z+4)/9)),
     ss(1,.12,Math.hypot((x-51)/17,(z+35)/15)),
     ss(1,.15,Math.hypot((x+143)/14,(z-30)/16)));
   return {dry,wet,loft,distance,chamber};
@@ -102,12 +118,12 @@ export function mineral(s:number,z:number){
 
 export const bankRow=(x:number,z:number)=>z+x*.32+12*Math.sin(x/65);
 
-// Keep the real sky holes and their approach clear. The shaded woodland
+// Keep the buried routes and the two approaches clear. The shaded woodland
 // scatter is not a proxy for an underground ecosystem.
 export function openRock(s:number,z:number){
   if(Math.abs(s-vault.s)<259&&Math.abs(z-vault.z)<113){
     const x=s-vault.s,y=z-vault.z;
-    const tongue=ss(238,183,Math.abs(x))*ss(11,2.8,Math.min(Math.abs(y-gallery(x)),Math.abs(y-stream(x))));
+    const tongue=ss(238,183,Math.abs(x))*ss(11,2.8,Math.abs(y-gallery(x)));
     const bed=ss(1.02,.76,Math.hypot(x/192,(y+4*Math.sin(x/19))/81));
     return Math.max(tongue,bed);
   }

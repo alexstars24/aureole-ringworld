@@ -39,10 +39,11 @@ export function lift(p:any,t:any,wind:any){
 // At least three cells across each shortest projected wavelength.
 const GRID=192;
 export function waveSpectrum(t:any){
-  const solve=({period,waves}:typeof chop)=>{
-    const p=screenUV.mul(period),slope=vec2(0).toVar();
+  const solve=({waves}:typeof chop)=>{
+    const p=screenUV.mul(2*Math.PI),slope=vec2(0).toVar();
     for(const w of waves){
-      slope.subAssign(vec2(w.s,w.z).mul(w.amplitude).mul(cos(phase(p,t,w))));
+      const theta=dot(p,vec2(w.a,w.b)).sub(t.mul(w.rate)).add(w.phase);
+      slope.subAssign(vec2(w.s,w.z).mul(w.amplitude).mul(cos(theta)));
     }
     return slope;
   };
@@ -64,9 +65,11 @@ function surfaceSlope(field:Spectrum,p:any,t:any,wind:any,fetch:any,width:any){
   // Each pair integrates separate directions and dispersion rates.
   // Sample continuous derivatives, not a repeating colour or normal map.
   function slopes({field,a,b,size}:Spectrum[number]){
-    const sample=(period:number)=>field.sample(q.div(period))
-      .level(width.mul(size/period).max(1).log2());
-    return sample(a.period).xy.add(sample(b.period).zw);
+    const sample=({u,v,period}:typeof chop)=>{
+      const uv=q.x.mul(vec2(u/CIRC,-v/CIRC)).add(q.y.mul(vec2(v/CIRC,u/CIRC)));
+      return field.sample(uv).level(width.mul(size/period).max(1).log2());
+    };
+    return sample(a).xy.add(sample(b).zw);
   }
   const small=slopes(field[0]).add(slopes(field[1]));
   const gradient=vec2(dot(small,ds),dot(small,dz));

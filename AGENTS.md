@@ -8,7 +8,7 @@ Read the shared instructions in `~/Desktop/AI/` first on the owner's Mac. Work d
 
 **Fresh journeys.** While exploration has no story gate, select new dry footing over the whole ring. Only the first Explore or a confirmed New game rolls it. Never reroll Continue, a recovery, a map jump or a cancelled reset. Use `tools/start-over.mjs` for genuine random starts. Only route fixtures that require the original quay should set `window.__quayStart` before load.
 
-**Underground terrain.** After playable defects, use the [underground roadmap](docs/ROADMAP.md#underground-terrain--planned) to guide a connected, multi-level watershed. Verify a return journey before extending the system. The expansion is planned, not playable.
+**Underground terrain.** After playable defects, use the [underground roadmap](docs/ROADMAP.md#underground-terrain--planned) to guide a connected, multi-level watershed. Verify a return journey before extending the system. The Sounding Vaults now have a descending dry route and a flooded return branch. Check both approaches and the inner air route after a fresh bake. The wider network remains planned. Compare straw-brow, mill-stream and lake-glint in motion; never rely on sediment colour alone to establish depth.
 
 **Deferred proposals.** Leave the current grapple in place. The [ark maintenance proposal](docs/ROADMAP.md#ark-maintenance-machines--collaborator-proposal-on-hold) is an archived brief, not canon or an active assignment. Wait for an explicit restart and then a design choice before any modelling. No test yard or combat integration now.
 

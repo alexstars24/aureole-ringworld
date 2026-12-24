@@ -68,12 +68,22 @@ it('does not let the current pin a boat to a straight quay or push it through',(
 });
 
 it('keeps wind slopes continuous at the cut and free of a dominant short repeat',()=>{
-  for(const {period,waves} of rippleBands){
-    expect(CIRC/period).toBeCloseTo(Math.round(CIRC/period),9);
-    for(const w of waves)for(const k of [w.s,w.z]){
-      const cycles=k*period/(2*Math.PI);
-      expect(cycles).toBeCloseTo(Math.round(cycles),8);
-      expect(Math.abs(cycles)).toBeLessThan(64);
+  for(const {u,v,period,waves} of rippleBands){
+    expect(CIRC/period).toBeCloseTo(Math.hypot(u,v),9);
+    // A dominant band can tile even if the other three hide its peak
+    // in the combined spectrum. Test each on the old grid axes.
+    const power=waves.map(w=>(w.k*w.amplitude)**2);
+    for(const axis of ['s','z'] as const){
+      const peak=waves.reduce((sum,w,i)=>sum+power[i]*Math.cos(w[axis]*period),0);
+      expect(Math.abs(peak)/power.reduce((sum,w)=>sum+w,0)).toBeLessThan(.36);
+    }
+    for(const w of waves){
+      for(const k of [w.a,w.b]){
+        expect(Number.isInteger(k)).toBe(true);
+        expect(Math.abs(k)).toBeLessThan(64);
+      }
+      expect(w.s*CIRC/(2*Math.PI)).toBeCloseTo(w.a*u-w.b*v,8);
+      expect(w.z*CIRC/(2*Math.PI)).toBeCloseTo(w.a*v+w.b*u,8);
     }
   }
   // Phase-averaged spatial autocorrelation of the slope vector.

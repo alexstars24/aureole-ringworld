@@ -2,7 +2,7 @@
 // All low routes, melt fissures, pond depths and the causeways are in the
 // ordinary terrain field. A skiff, foot and camera see the same shoreline.
 import { vault, vaultRidge, garden, ice, snowPass, keels, springs, orchard, vents, dryBed, balconyRise,
-  passage, crossings, throat, flowLine, iceLevel, blueIce, bankRow } from '../../src/ring/formations.ts';
+  passage, crossings, sump, gallery, flowLine, iceLevel, blueIce, bankRow } from '../../src/ring/formations.ts';
 import { ss } from '../../src/ring/noise.ts';
 
 type Patch=(x:number,y:number,a:number,b:number,level:number|((x:number,z:number)=>number),
@@ -15,22 +15,19 @@ export function sculptBasins(patch:Patch){
   patch(vault.s,vault.z,513,372,(x,z)=>Math.abs(x)<280&&Math.abs(z)<98?10:-100,(x,z,n,g)=>{
     const {dry,wet,loft,distance,chamber}=passage(x,z);
     const cut=distance-chamber*4.3+.89*g+.52*n;
-    const outside=ss(147,215,Math.abs(x));
-    const border=ss(296,207,Math.abs(x+11*n))*ss(155,85,Math.abs(z+17*n));
-    const wall=(.21*ss(4.6,10,cut)+.58*ss(7.5,16,cut)+.21*ss(9,22,cut));
-    // Bury the edge of the finite ceiling in intact rock, but never
-    // fill a passage just because it approaches the side of the hill.
-    const mass=vaultRidge(x,z)+1.4*n+.65*g;
-    // Ramp the bank up into the bulwarks. Below the meadow, a single
-    // sloping valley floor admits gravel almost to the entrance.
-    const cutBank=ss(222,171,Math.abs(x))*ss(128,173,Math.abs(x));
-    const flank=ss(3.4,17,cut+2*g+1.42*n);
-    const rock=blend(wall,ss(6,41,cut),outside);
-    const rim=blend(rock,flank*.754+rock*.246,cutBank*.82);
-    const deep=ss(239,155,Math.abs(x))*Math.max(ss(9,3.58,wet),ss(4,-4,throat(x,z))*ss(4,17,z));
-    const base=dryBed(x,z)+.61*n+.43*g;
+    const border=ss(296,229,Math.abs(x+11*n))*ss(155,94,Math.abs(z+17*n));
+    const mass=vaultRidge(x,z);
+    // Cut a valley only along the fossil course. Dissolution away from
+    // this path ends underground; it cannot trench the shoulder beyond it.
+    const mouth=ss(149,174,Math.abs(x));
+    const valley=ss(4,17+6*mouth,Math.abs(z-gallery(x))+2*g+2.2*n);
+    const wall=ss(4.6,15,cut);
+    const rim=blend(wall,valley,mouth);
+    const deep=ss(9,3.58,wet);
+    const base=dryBed(x,z)+.54*n+.36*g;
     const ledge=ss(4,8.4,dry)*ss(9,3.5,loft)*Math.max(0,balconyRise(x)-.86);
-    let floor=blend(base+ledge,mass,rim)-ss(0,.94,deep)*(base-6.05+.61*g+.42*n);
+    const basin=5.74+.76*g+.69*n-2.9*sump(x,z)-1.66*chamber;
+    let floor=blend(blend(base+ledge,basin,deep),mass,rim);
     // At a crosscut the old floor has slumped into the stream. Keep
     // both the descent and the climb out below the sliding angle. A
     // distance to the *nearest* bank is not monotonic around a bend.

@@ -1,13 +1,15 @@
+import {bedWindow,wetCell} from '../src/render/bed-window.ts';
 import {survey} from '../src/render/survey.ts';
 import {expect,it} from 'vitest';
 import {Vector3} from 'three/webgpu';
 import {readFileSync} from 'node:fs';
 import {inflateSync} from 'node:zlib';
 import {parseWorld,sampleField} from '../src/ring/field.ts';
-import {stripToWorld,NX} from '../src/ring/const.ts';
+import {groundRelief} from '../src/render/ground-relief.ts';
+import {stripToWorld,NX,NZ,CIRC} from '../src/ring/const.ts';
 import {shoreField} from '../src/ring/shore.ts';
 import {bedload} from '../src/render/bed-stones.ts';
-import {wetCell,roots} from '../src/render/pondweed.ts';
+import {roots} from '../src/render/pondweed.ts';
 import {contactSet} from '../src/render/shadows.ts';
 
 it('seeds uneven shores from actual intersections, including the closing edge',()=>{
@@ -74,4 +76,41 @@ it('wraps shingle, grades clusters and never culls a wet cell with live roots',(
   expect(leaves).toBeGreaterThan(30);
   expect(stones).toBeGreaterThan(100);
   expect(bank).toBeGreaterThan(0);
+});
+
+it('reuses fitted cells on steps, turns and jumps without stale or reordered instances',()=>{
+  let fits=0;
+  const gather=bedWindow(8,2,(x,y,q)=>{
+    fits++;
+    if((x+y)%3===0)return 0;
+    q[0]=x;q[1]=y;
+    return 2;
+  });
+  const out=new Float32Array(17*17*2);
+  for(const [cx,cy,count] of [[0,-9,289],[0,-9,0],[0,-8,17],[-1,-9,33],[5999,202,289]]){
+    const expected=[];
+    for(let y=cy-8;y<=cy+8;y++)for(let x=cx-8;x<=cx+8;x++)if((x+y)%3)expected.push(x,y);
+    fits=0;
+    const n=gather(cx,cy,out);
+    expect(Array.from(out.subarray(0,n))).toEqual(expected);
+    expect(fits).toBe(count);
+  }
+});
+
+it('closes physical ground at the cut without the old short tiles on either axis',()=>{
+  const {detailAt,noiseTex}=groundRelief({
+    height:new Float32Array(NX*NZ).fill(24),water:new Float32Array(NX*NZ),
+    wet:new Uint8Array(0),flow:new Uint8Array(0),towns:[],places:[],embers:[]
+  },[]);
+  for(const z of [-765,-40,0,83,417])expect(detailAt(CIRC,z)).toBeCloseTo(detailAt(0,z),8);
+  for(const d of [17,48])for(const [x,y] of [[0,d],[d,0]]){
+    let a=0,b=0,c=0;
+    for(let i=0;i<1024;i++){
+      const s=i*23.27,z=i*79.91%1900-950;
+      const u=detailAt(s,z),v=detailAt(s+x,z+y);
+      a+=u*u;b+=v*v;c+=u*v;
+    }
+    expect(Math.abs(c)/Math.sqrt(a*b)).toBeLessThan(.18);
+  }
+  noiseTex.dispose();
 });

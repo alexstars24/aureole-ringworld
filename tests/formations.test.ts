@@ -3,7 +3,7 @@ import {inflateSync} from 'node:zlib';
 import {readFileSync} from 'node:fs';
 import {parseWorld,sampleField} from '../src/ring/field.ts';
 import {CIRC,NX,NZ} from '../src/ring/const.ts';
-import {vault,gallery,stream,hollow,returnPool,balcony,crossings,garden,vents,discharge,ice,keels,orchard,flowLine,tarns,divideLine,snowPass} from '../src/ring/formations.ts';
+import {vault,gallery,sump,stream,hollow,returnPool,balcony,crossings,garden,vents,discharge,ice,keels,orchard,flowLine,tarns,divideLine,snowPass} from '../src/ring/formations.ts';
 import {caveCap,upperPassage,footbridge,seedBed} from '../src/ring/strata.ts';
 import {channelAt,dividers,races,raceFloor,inlet,brink} from '../src/ring/spillway.ts';
 import {Masonry} from '../src/ring/masonry.ts';
@@ -60,14 +60,15 @@ it('keeps ponds, stream, orchard, reservoir and rim against a bank at their own 
   expect(wet).toBeGreaterThan(51);expect(land).toBeGreaterThan(21);
 });
 
-it('provides a roof, cliff sides, open light wells and a through swim entirely below the upper walk',()=>{
+it('buries every former skylight, exposing only two dry mouths above a blind stream',()=>{
   const body=new Masonry(),cap=caveCap();body.strata.push(cap);
   let covered=0,clear=100;
   const gaps:number[]=[];
   for(let x=-154;x<=154;x++){
     const s=vault.s+x,z=vault.z+gallery(x),a=vault.z+stream(x);
     expect(d(s,z)).toBeLessThan(.05);
-    expect(d(s,a)).toBeGreaterThan(2);
+    if(Math.abs(x)<=147)expect(d(s,a)).toBeGreaterThan(2);
+    if(Math.abs(x)===154)expect(d(s,a)).toBeLessThan(0);
     const section=cap.at(s,z)!;
     if(section.edge<0)continue;
     covered++;
@@ -77,13 +78,33 @@ it('provides a roof, cliff sides, open light wells and a through swim entirely b
     expect(body.eyeGap(s,z,section.low+.25,0)).toBeLessThan(0);
     expect(body.eyeGap(s,z,section.low-.25,.05)).toBeGreaterThan(0);
   }
-  expect(covered).toBeGreaterThan(239);expect(clear).toBeGreaterThan(2.35);expect(clear).toBeLessThan(3.1);
+  expect(covered).toBe(309);expect(clear).toBeGreaterThan(2.35);expect(clear).toBeLessThan(3.1);
   gaps.sort((a,b)=>a-b);
   expect(gaps[gaps.length>>1]).toBeLessThan(4.15);expect(gaps.at(-1)).toBeGreaterThan(10);
   expect(cap.vertices.every(v=>v.edge<0||Math.abs(v.x)<204&&Math.abs(v.z)<87)).toBe(true);
   for(const [x,z] of [[-90,-24],[20,27],[111,-4]]){
-    expect(cap.at(vault.s+x,vault.z+z)!.edge).toBeLessThan(-4);
-    expect(body.support(vault.s+x,vault.z+z,70)).toBe(-Infinity);
+    expect(cap.at(vault.s+x,vault.z+z)!.edge).toBeGreaterThan(12);
+    expect(body.support(vault.s+x,vault.z+z,70)).toBeGreaterThan(30);
+  }
+  const portals=new Set<number>();
+  cap.faces((_,cut)=>{
+    if(!cut)return;
+    for(const {x,z,low} of cut){
+      if(low-h(vault.s+x,vault.z+z)<.4)continue;
+      expect(Math.abs(z-gallery(x))).toBeLessThan(10);
+      expect(Math.abs(x)).toBeGreaterThan(168);
+      portals.add(Math.sign(x));
+    }
+  });
+  expect(portals.size).toBe(2);
+  const floor=(x:number)=>h(vault.s+x,vault.z+gallery(x));
+  expect(Math.min(floor(-195),floor(195))-floor(76)).toBeGreaterThan(6);
+  for(let x=71;x<=90;x++){
+    const s=vault.s+x,z=vault.z+returnPool(x);
+    const low=cap.at(s,z)!.low;
+    expect(low).toBeLessThan(9);
+    expect(low-h(s,z)).toBeGreaterThan(3.6);
+    expect(cap.at(s,vault.z+stream(x))!.low).toBeGreaterThan(12);
   }
   const roof=seedBed();body.strata.push(roof,footbridge());
   expect(body.support(garden.s+18,garden.z-5,190)).toBe(-Infinity);
@@ -138,7 +159,8 @@ it('walks over an occupied lower floor and gets back to both ends of the stream'
     let last=0;
     for(let x=a;x<=b;x+=.5){
       const s=vault.s+x,z=vault.z+curve(x),base=h(s,z);
-      const y=Math.max(base,m.support(s,z,last),base+d(s,z)-1.25);
+      const dive=curve===returnPool?3.37*sump(x,curve(x)):0;
+      const y=Math.max(base,m.support(s,z,last),base+d(s,z)-1.25-dive);
       if(curve===balcony)crossing=Math.max(crossing,y-base);
       if(curve===stream||curve===returnPool)expect(d(s,z)).toBeGreaterThan(2);
       else expect(d(s,z)).toBeLessThan(.1);

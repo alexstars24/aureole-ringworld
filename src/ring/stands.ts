@@ -93,7 +93,9 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     const chance=(b&65535)/65536;
     if(chance>f+.012||Math.abs(z)>HW-4)continue;
     const gap=f>.09?canopyGap(s,z):0;
-    if(chance>f*(.96-.87*gap)+.012)continue;
+    const grass=savanna(s,z);
+    const isolated=.012*(1-.87*grass);
+    if(chance>f*(.96-.87*gap)+isolated)continue;
     if(rainShadow(s,z)>.68||glade(s,z)>.72||cinder(s,z)>.71)continue;
     const alder=floodwood(s,z)>.43;
     const spring=s>14300&&s<15060&&springBank(s,z)<137;
@@ -107,17 +109,19 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     const cohort=fbm(s,z,244,2,531);
     // Mature, grazed trees branch above browsing height. Leave the
     // ground open between broad, spreading crowns even at long range.
-    const grass=savanna(s,z),spread=grass>0&&hash(col,row,505)/4294967296<grass;
+    const spread=grass>0&&hash(col,row,505)/4294967296<grass;
     const fir=!spread&&!alder&&!spring&&(c&255)/255<(region.index===2?.66:.19)+.55*Math.min(1,cold)+cohort*.49;
     const size=((c>>>8)&4095)/4096,turn=(c>>>24)/255;
     const extra=hash(col,row,504),roll=(extra&1023)/1024;
     const open=Math.max(0,Math.min(1,1-f+.38*grade-.27*cohort));
-    const form=spread?(roll<.62?7:roll<.95?6:4):habit(fir,alder,spring,open,size,roll);
-    const age=(.46+size*.94)*(spread?.76:1)*(1-.42*gap);
+    const form=spread?(size>.47&&roll<.84?7:roll<.9?6:4):habit(fir,alder,spring,open,size,roll);
+    // Old isolated trees can carry a high umbrella. Young trees
+    // growing side by side in wash margins form low broken thickets.
+    const age=(spread?.27+size*size*(1.05-.49*f):.46+size*.94)*(1-.42*gap);
     const height=(fir?(region.index===2?23.7:17):alder?10:spring?8.7:13)*
       age*(.78+.34*f+.18*cohort)*(form===5?1.33:form===3?.87:1);
     const base=h+detailAt(s,z)-.25-grade*.41;
-    const width=forms[form].w*(.76+.32*((extra>>>11)&1023)/1024+.15*open)*(spread?1.32:1);
+    const width=forms[form].w*(.76+.32*((extra>>>11)&1023)/1024+.15*open)*(spread?1.08+.5*size:1);
     const heading=form===3?.31+(turn-.5)*1.34:turn*6.283;
     plant(s,z,base,height,heading,width,(b>>>16)/65536,form);
   }

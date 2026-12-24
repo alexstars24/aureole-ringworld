@@ -2,7 +2,7 @@
 // collision. They join the static terrain-facing batches, including shadows.
 import { talus } from '../ring/talus.ts';
 import { mineralGrowth } from './dripstone.ts';
-import { garden, orchard, vault, throat } from '../ring/formations.ts';
+import { garden, orchard, vault, gallery } from '../ring/formations.ts';
 import type { Masonry } from '../ring/masonry.ts';
 import { bridgeTop, caveCap, upperPassage, footbridge, seedBed, type Corner, type Stratum } from '../ring/strata.ts';
 import { mulberry } from '../ring/noise.ts';
@@ -136,7 +136,7 @@ function limestone(b:Builder,body:Masonry,bed:Stratum,shelf:boolean){
   }
 }
 
-// The exposed roots follow only broken skylight edges, inside the damp
+// The exposed roots follow only the two valley mouths, inside the damp
 // half of the cut. Start in the solid seam, bend out into the opening,
 // then descend freely. Keep the long strands above head height.
 function rootlets(b:Builder,cap:Stratum,ground:(s:number,z:number)=>number){
@@ -146,14 +146,13 @@ function rootlets(b:Builder,cap:Stratum,ground:(s:number,z:number)=>number){
     if(!cut||r()>.24)return;
     const [a,c]=cut;
     const x=(a.x+c.x)*.5,z=(a.z+c.z)*.5;
-    const opening=throat(x,z)<5;
-    if(!opening&&(Math.abs(x)<168||r()<.45))return;
+    if(Math.abs(x)<168||Math.abs(z-gallery(x))>14)return;
     const out=unit([a.z-c.z,0,c.x-a.x]);
     const side=cap.at(vault.s+x+out[0],vault.z+z+out[2])!.edge;
     if(side>0)for(let k=0;k<3;k++)out[k]*=-1;
     const base=(a.high+c.high)*.5;
     const floor=ground(vault.s+x,vault.z+z);
-    const length=Math.min(base-floor-2.8,(base-a.low)*(opening?.91:.53))*(.39+.61*r());
+    const length=Math.min(base-floor-2.8,(base-a.low)*.69)*(.39+.61*r());
     if(length<1.54) return;
     for(let j=0;j<4;j++){
       const long=length*(j?.72*r():1),h=.028+.047*r(),phase=j*3.5+x;

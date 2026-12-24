@@ -38,7 +38,7 @@ try{
   await p.goto(pathToFileURL(process.argv[3]||'Ringworld.html').href);
   await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});await p.click('#begin');await frames(6);
   for(const [name,points] of [['causeway',climb],['gallery',tunnel],['balcony',shelf],['alcove',loop],['siphon',siphon],['underground-water',swim],...crosscuts,['ridges',ridges],['levee',levee],['firn',firn],['sinter',sinter]]){
-    const inspect=async (begin,end,reset)=>p.evaluate(({points,begin,end,reset,firn})=>{
+    const inspect=async (begin,end,reset)=>p.evaluate(({points,begin,end,reset,firn,dive})=>{
       const d=__dbg,pl=d.player(),st=pl.st,rs=d.RS;
       const [s,z]=points[begin],under=rs.groundAt(s,z);
       if(reset){
@@ -51,7 +51,10 @@ try{
         let n=0;
         for(;n<250&&Math.hypot(s-st.s,z-st.z)>.27;n++){
           const yaw=Math.atan2(z-st.z,s-st.s);
-          pl.update(1/60,{moveX:0,moveY:1,camYaw:yaw,sprint:false,walk:firn,jump:false,jumpPressed:false,down:false});
+          const depth=dive&&s>3059&&s<3121?3.45:0;
+          const down=dive&&st.submerged<depth-.09;
+          pl.update(1/60,{moveX:0,moveY:1,camYaw:yaw,sprint:false,walk:firn,
+            jump:dive&&st.submerged>depth+.19,jumpPressed:false,down,downPressed:down});
           min=Math.min(min,st.h);max=Math.max(max,st.h);
           if(st.mode==='air')air++;
           if(st.mode==='swim')swimming++;
@@ -64,7 +67,7 @@ try{
       const [u,v]=points[Math.min(points.length-1,end+4)];
       Object.assign(d.orbit,{yaw:Math.atan2(v-st.z,u-st.s),pitch:.083});
       return {min,max,air,swimming,bad,first,at:[st.s,st.z,st.h]};
-    },{points,begin,end,reset,firn:name==='firn'});
+    },{points,begin,end,reset,firn:name==='firn',dive:name==='siphon'});
     const stop=name==='causeway'?78:Math.floor(points.length*.42);
     const check=(r)=>{console.log(name,JSON.stringify(r));assert(!r.fail);assert.equal(r.bad,0);if(name!=='underground-water'&&name!=='siphon'&&!name.startsWith('crosscut'))assert.equal(r.swimming,0);};
     check(await inspect(0,stop,true));
@@ -80,7 +83,7 @@ try{
       assert(Math.abs(await p.evaluate(()=>__dbg.player().st.h)-110)<.04,'kept upper support after reload');
     }
     if(name==='underground-water')assert(end.swimming>1000);
-    if(name==='siphon')assert(end.swimming>500);
+    if(name==='siphon')assert(end.swimming>500&&end.min<6&&end.max>8);
     if(name==='balcony')assert(end.max>19.5);
     if(name.startsWith('crosscut'))assert(end.swimming>0,'did not enter the stream');
     points.reverse();

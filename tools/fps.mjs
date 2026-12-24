@@ -17,13 +17,14 @@ const out = [];
 // Sample animation-loop intervals. For the motion pass move the
 // same eye on a short out-and-back arc while sweeping the lens.
 const travel=process.env.MOVE==='1';
+const reach=Number(process.env.TRAVEL_METRES||4);
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
 for (const v of VANTAGES) {
   if (ONLY && !ONLY.includes(v.name)) continue;
   await p.evaluate(`(() => { ${v.code}; })()`);
   // Let first-use pipelines and shadow maps settle on both builds.
   await p.waitForTimeout(Number(process.env.WARMUP_MS||3500));
-  const result=await p.evaluate(async ({duration,travel})=>{
+  const result=await p.evaluate(async ({duration,travel,reach})=>{
     const d=window.__dbg, cam=d.cam, start={...cam}, times=[];
     const first=performance.now(),f=d.frames(),js=d.jsMs();
     let prev=first;
@@ -32,7 +33,7 @@ for (const v of VANTAGES) {
         const now=performance.now(),t=(now-first)/duration;
         times.push(now-prev);prev=now;
         if(travel){
-          const u=2*Math.PI*Math.min(1,t),step=2*(1-Math.cos(u));
+          const u=2*Math.PI*Math.min(1,t),step=reach*.5*(1-Math.cos(u));
           cam.yaw=start.yaw+.23*Math.sin(u);
           cam.s=start.s+step*Math.cos(start.yaw);
           cam.z=start.z+step*Math.sin(start.yaw);
@@ -46,7 +47,7 @@ for (const v of VANTAGES) {
     times.sort((a,b)=>a-b);
     return {fps:count*1000/(prev-first),js:(d.jsMs()-js)/count,
       p95:times[Math.floor(times.length*.95)],long:times.filter(t=>t>50).length};
-  },{duration:SEC*1000,travel});
+  },{duration:SEC*1000,travel,reach});
   const {fps,js,p95,long}=result;
   out.push(fps); console.log(v.name.padEnd(24),fps.toFixed(1),'fps  js',js.toFixed(1),'ms/frame  p95',p95.toFixed(1),'ms  >50ms',long,travel?'moving':'still');
 }

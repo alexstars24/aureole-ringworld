@@ -1,7 +1,7 @@
 // A heightfield alone cannot carry a person over someone else's head.
 // Interpolate a second, finite bed on triangles. A positive margin is
-// solid. Emitting and probing the same cut triangles keeps skylights open.
-import { garden, vault, vaultRidge, throat, passage, gallery, balcony, balconyRise, dryBed } from './formations.ts';
+// solid. Emitting and probing the same cut triangles keeps entrances open.
+import { garden, vault, vaultRidge, rockMargin, sump, passage, gallery, balcony, balconyRise, dryBed } from './formations.ts';
 import { fbm, ss } from './noise.ts';
 import type { Point } from './country.ts';
 
@@ -81,41 +81,29 @@ export function caveCap(){
   return new Stratum(vault,408,174,1.5,(x,z)=>{
     const seam=fbm(x+vault.s,z,488,3,73),chips=fbm(x+vault.s,z,2214,3,37);
     const tooth=fbm(x+vault.s,z,5337,2,169);
-    const end=ss(123,183,Math.abs(x));
-    const rim=178-Math.abs(x+6*Math.sin(z/12)+8*seam)-.0031*z*z+end*(1.22*Math.cos(z*.49)+1.31*chips);
-    // The channels cut obliquely across the last folded bed. Leave
-    // inclined spurs either side of the old river, not a sheer portal.
-    const rib=(t:number,w:number)=>Math.max(0,1-Math.abs(z-t+1.69*chips+.38*tooth)/w);
-    const buttress=end*(x<0?Math.max(12*rib(-25,9),9*rib(-5,7),16*rib(6,14),9*rib(26,8)):
-      Math.max(8*rib(-39,12),14*rib(-10,13),10*rib(9,6)));
-    const side=78-Math.abs(z+3*Math.sin(x/36))-.00038*x*x+5*seam;
-    const lip=Math.min(rim,side)-.025*Math.max(0,24-Math.abs(rim-side))**2;
-    const edge=Math.min(lip+buttress,throat(x,z))+1.61*seam+1.31*chips+.74*tooth;
-    const {dry,wet,loft,chamber,distance}=passage(x,z);
-    // The roof is a spur, not an extrusion with four equal walls.
-    // Let it run back into the valley sides. Near the ends only one
-    // oblique bed daylights above the mouth of each gully.
-    const outlet=ss(32,6,distance);
-    const broken=ss(13,-2,edge);
-    // Carry the upper slope past the steep inner wall. Disappear into
-    // the shoulder only after the lower ground is back at ridge height.
-    const burial=ss(19,36,distance);
-    const high=vaultRidge(x,z)+.38*chips+1.32*seam+1.47-3.7*burial
-      -broken*(3.1+1.23*chips)*Math.max(outlet,end)-end*outlet*(4.5-1.47*tooth);
+    const edge=rockMargin(x,z)+1.05*seam+.72*chips+.46*tooth;
+    const {dry,wet,loft,chamber}=passage(x,z);
+    // The upper skin terminates inside the uncut flank. Only a valley
+    // incision can expose a cut face, never the ends of the watercourse.
+    const portal=ss(141,174,Math.abs(x))*ss(18,4,Math.abs(z-gallery(x)));
+    const shoulder=ss(37,2,edge);
+    const high=vaultRidge(x,z)-1.35*shoulder-portal*(1.3+.59*chips);
     const floor=dryBed(x,z),level=balconyRise(x);
     // Bedding divisions cut a scalloped lip into a slanted roof. A given
     // metre of headroom comes from one branch, not their sum at a junction.
     const ripple=.67*seam+.86*chips+.47*tooth;
     const arch=(d:number)=>ss(5.65+.78*seam+.52*chips,1.25,d);
-    const dryArch=3.5+.62*Math.sin(x/12)+.29*Math.sin(z/6);
+    const dryArch=3.75+.62*Math.sin(x/12)+.29*Math.sin(z/6);
     const ceiling=Math.max(
       floor-3+(3+dryArch)*arch(dry),
-      floor-3+(6.38+level)*arch(loft),
+      floor-3+(6.67+level)*arch(loft),
       8+(5.47+.74*Math.cos(x/11))*arch(wet));
     const nose=ss(145,173,Math.abs(x));
     const breakLine=(z-gallery(x))*(x<0?1:-1);
     const apex=Math.max(0,1-Math.abs(breakLine+.65)*.15);
-    const low=ceiling+9.23*chamber+ripple+nose*(1.12+2.1*apex+.44*tooth);
+    const drowned=sump(x,z);
+    const air=ceiling+9.23*chamber+ripple+nose*(1.12+2.1*apex+.44*tooth);
+    const low=air+(8.28+.46*ripple-air)*drowned;
     return {edge,low,high:Math.max(high,low+2)};
   });
 }

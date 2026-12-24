@@ -3,30 +3,20 @@
 import * as T from 'three/webgpu';
 import {attribute,cos,sin,vec3,vec2,normalGeometry,positionGeometry,transformNormalToView,
   mix,normalize,smoothstep,cameraPosition,length,varying,float} from 'three/tsl';
+import {bedWindow,wetCell} from './bed-window.ts';
 import {nearSpacing} from './terrain-cuts.ts';
-import {bedload,bedStones,type StoneContext} from './bed-stones.ts';
-import {CIRC,HW,NX,NZ,DX} from '../ring/const.ts';
+import {bedStones,type StoneContext} from './bed-stones.ts';
+import {CIRC,HW,NX,DX} from '../ring/const.ts';
 import {wrap} from '../ring/country.ts';
 import {hash,fbm,mulberry,ss} from '../ring/noise.ts';
 import {shingleAt} from '../ring/sediment.ts';
 import {sampleField,triangleSampler,type WorldData} from '../ring/field.ts';
+import {vault,rockMargin} from '../ring/formations.ts';
 import {currentAt} from '../ring/water.ts';
 import {ambient} from './light.ts';
 import type {Masonry} from '../ring/masonry.ts';
 
 const pitch=DX,radius=8;
-// Bilinear depth cannot exceed all four corners. A scatter cell
-// straddles texel centres, so the conservative test spans 3 by 3.
-export function wetCell(world:Pick<WorldData,'height'|'water'>,x:number,y:number){
-  const row=y+NZ/2;
-  for(let j=Math.max(0,row-1);j<=Math.min(NZ-1,row+1);j++){
-    for(let i=x-1;i<=x+1;i++){
-      const k=j*NX+((i%NX)+NX)%NX;
-      if(world.water[k]>world.height[k])return true;
-    }
-  }
-  return false;
-}
 export function roots(world:Pick<WorldData,'height'|'water'>,x:number,y:number,emit:
  (s:number,h:number,z:number,size:number,angle:number,lean:number,side:number,dye:number)=>void,surface:Uint8Array){
   const i=((x%NX)+NX)%NX;
@@ -35,23 +25,35 @@ export function roots(world:Pick<WorldData,'height'|'water'>,x:number,y:number,e
   if(Math.abs(z)>HW-3)return;
   const bed=(s:number,z:number)=>sampleField(world.height,s,z);
   const depth=sampleField(world.water,s,z)-bed(s,z);
-  if(depth<.25||depth>10||Math.abs(s-16360)<38&&Math.abs(z)<69)return;
-  // Daughter shoots occupy gaps around the parent below low water.
-  // Larger beds flourish in the light on the quiet shelf, not in rapids.
-  const shelf=ss(.36,1.6,depth)*ss(8,3,depth);
+  if(depth<.28||depth>7.5||Math.abs(s-16360)<38&&Math.abs(z)<69)return;
+  // No photosynthetic meadow below the buried limestone. A fast run
+  // and a deep pool both interrupt a colony, even on a soft substrate.
+  if(Math.abs(s-vault.s)<201&&rockMargin(s-vault.s,z-vault.z)>-5)return;
+  const shelf=ss(.28,1.15,depth)*ss(7.5,2.4,depth);
   const coarse=shingleAt(surface,s,z);
-  const cover=ss(-.39,.23,fbm(s,z,1260,2,811))*ss(10,4,depth)*(1-.89*coarse);
-  if(random()>cover)return;
   const flow=currentAt(s,z,0,depth);
-  const stress=ss(.22,1,Math.hypot(flow.s,flow.z));
-  const n=3+Math.min(6,Math.floor((cover*5+shelf*3)*(1-.78*stress))),dye=random();
+  const stress=ss(.11,.59,Math.hypot(flow.s,flow.z));
+  const bankX=bed(s+2,z)-bed(s-2,z),bankZ=bed(s,z+2)-bed(s,z-2);
+  const tilt=Math.hypot(bankX,bankZ)*.25;
+  const habitat=shelf*(1-.91*coarse)*(1-.88*stress)*ss(.4,.08,tilt);
+  const colony=ss(-.17,.22,fbm(s,z,491,3,811)+.41*fbm(s,z,1548,2,250));
+  const cover=colony*habitat;
+  if(random()>cover)return;
+  // Branching runners follow the contour or bow downstream. Gaps are
+  // shared across cells instead of disc-shaped bundles at every seed.
+  const direction=stress>.22?Math.atan2(flow.z,flow.s):Math.atan2(bankX,-bankZ);
+  const dx=Math.cos(direction),dz=Math.sin(direction),dye=random();
+  const n=Math.min(9,3+Math.floor(cover*7)),span=.44+random()*1.34;
   for(let j=0;j<n;j++){
-    const a=random()*Math.PI*2,r=(1.78+.69*shelf)*Math.sqrt(random());
-    const u=wrap(s+r*Math.cos(a)),v=z+r*Math.sin(a),h=bed(u,v),d=sampleField(world.water,u,v)-h;
-    const size=Math.min(d*.71,.37+.71*random()+shelf*.61)*ss(10,4,d);
-    if(size<.23||Math.hypot(bed(u+1,v)-bed(u-1,v),bed(u,v+1)-bed(u,v-1))>.88)continue;
+    const t=(j/(n-1)-.5)*2;
+    const along=t*span,across=(random()-.5)*.67+.49*t*t;
+    const u=wrap(s+along*dx-across*dz),v=z+along*dz+across*dx;
+    if(Math.abs(v)>=HW-1)continue;
+    const h=bed(u,v),d=sampleField(world.water,u,v)-h;
+    const size=Math.min(d*.68,(.27+.86*random())*(1-.52*t*t)*(.55+.67*cover))*ss(7.5,3,d);
+    if(size<.14||Math.hypot(bed(u+1,v)-bed(u-1,v),bed(u,v+1)-bed(u,v-1))>.8)continue;
     const stream=currentAt(u,v,0,d);
-    emit(u,h,v,size,random()*Math.PI*2,stream.s,stream.z,dye*.74+random()*.26);
+    emit(u,h,v,size,random()*Math.PI*2,stream.s,stream.z,dye*.71+random()*.29);
   }
 }
 
@@ -59,7 +61,7 @@ export function pondweed(scene:T.Scene,world:WorldData,masonry:Masonry,groundAt:
   // Stones and weeds sit on the drawn triangles, not on a separate
   // bilinear water grid. Cache vertices only for this cell update.
   const {at:seat,clear}=triangleSampler(nearSpacing,groundAt);
-  const stones=bedStones(scene,masonry,seat,C);
+  const stones=bedStones(scene,masonry,seat,C,world,surface);
   const g=new T.InstancedBufferGeometry(),pos:number[]=[],idx:number[]=[],tint:number[]=[];
   const random=mulberry(9781);
   for(let j=0;j<8;j++){
@@ -94,20 +96,33 @@ export function pondweed(scene:T.Scene,world:WorldData,masonry:Masonry,groundAt:
   const sway=vec2(.076,.043).mul(speed.mul(.87).add(.13));
   const drift=flow.yz.mul(.81).add(sway.mul(sin(phase)));
   const slope=drift.mul(t.mul(2)).sub(sway.mul(cos(phase)).mul(t.mul(t)).mul(2.9));
-  const habit=flow.w.mul(.65).add(.69);
+  const habit=flow.w.mul(1.08).add(.91);
+  const reach=flow.w.mul(-.38).add(1.03);
   const local=rotate(p.x,p.z).mul(habit).add(drift.mul(t.mul(t))).mul(size);
   const m=new T.MeshStandardNodeMaterial({side:T.DoubleSide,roughness:.86});
-  m.positionNode=C.bend(root.x.add(local.x),root.y.add(p.y.mul(size)),root.z.add(local.y));
+  m.positionNode=C.bend(root.x.add(local.x),root.y.add(p.y.mul(reach).mul(size)),root.z.add(local.y));
   const axis=C.frame(root.x),n=normalGeometry,nxz=rotate(n.x,n.z).div(habit);
-  const normal=axis.t.mul(nxz.x).add(axis.up.mul(n.y.sub(nxz.x.mul(slope.x)).sub(nxz.y.mul(slope.y)))).add(vec3(0,0,nxz.y));
+  const normal=axis.t.mul(nxz.x).add(axis.up.mul(n.y.sub(nxz.x.mul(slope.x)).sub(nxz.y.mul(slope.y)).div(reach))).add(vec3(0,0,nxz.y));
   m.normalNode=transformNormalToView(normalize(varying(normal)));
-  const color=mix(vec3(.032,.122,.046),vec3(.238,.318,.065),flow.w).mul(attribute('tip','float'))
+  const color=mix(vec3(.042,.079,.028),vec3(.194,.201,.067),flow.w).mul(attribute('tip','float'))
     .mul(vec3(.17,.082,.053).mul(attribute('column','float').sub(t.mul(size)).max(0)).add(1).reciprocal());
   const light=C.shadowFn({P:base,L:C.uSun});
   m.colorNode=varying(color);
   m.emissiveNode=varying(color.mul(ambient(light,float(.83),C.uSunE)).mul(.94));
   const mesh=new T.Mesh(g,m);
   mesh.name='Pondweed';mesh.frustumCulled=false;mesh.receiveShadow=true;scene.add(mesh);
+  let count=0,buffer:Float32Array;
+  const put=(u:number,_a:number,v:number,k:number,b:number,ds:number,dz:number,dye:number)=>{
+    const a=seat(u,v),depth=sampleField(world.water,u,v)-a;
+    if(depth<k||masonry.eyeGap(u,v,a+.4*k,.62*k)<=0)return;
+    buffer.set([u,a,v,k,b,ds,dz,dye,depth],9*count++);
+  };
+  const gather=bedWindow(radius,9*9,(x,y,out)=>{
+    if(!wetCell(world,x,y))return 0;
+    count=0;buffer=out;
+    roots(world,x,y,put,surface);
+    return count*9;
+  });
   let lastX=NaN,lastY=NaN;
   return (s:number,z:number,h:number,bank:number)=>{
     const x=Math.floor(s/pitch),y=Math.floor(z/pitch);
@@ -117,24 +132,10 @@ export function pondweed(scene:T.Scene,world:WorldData,masonry:Masonry,groundAt:
     stones.mesh.visible=mesh.visible;
     if(!mesh.visible||x===lastX&&y===lastY)return;
     lastX=x;lastY=y;clear();
-    let count=0;
-    const put=(u:number,a:number,v:number,k:number,b:number,ds:number,dz:number,dye:number)=>{
-      // Keep the foliage off submerged flagstones and clear of the
-      // well, bridge piers and low arches, even while the tips bend.
-      a=seat(u,v);
-      const depth=sampleField(world.water,u,v)-a;
-      if(depth<k||masonry.eyeGap(u,v,a+.4*k,.62*k)<=0)return;
-      data.array.set([u,a,v,k,b,ds,dz,dye,depth],9*count++);
-    };
-    stones.begin();
-    for(let j=-radius;j<=radius;j++)for(let i=-radius;i<=radius;i++){
-      if(!wetCell(world,x+i,y+j))continue;
-      roots(world,x+i,y+j,put,surface);
-      if(Math.abs(i)<=5&&Math.abs(j)<=5)bedload(world,x+i,y+j,stones.put,surface);
-    }
-    stones.finish();
-    g.instanceCount=count;
+    stones.update(x,y);
+    const length=gather(x,y,data.array);
+    g.instanceCount=length/9;
     data.clearUpdateRanges();
-    if(count){data.addUpdateRange(0,count*9);data.needsUpdate=true;}
+    if(length){data.addUpdateRange(0,length);data.needsUpdate=true;}
   };
 }

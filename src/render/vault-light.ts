@@ -15,12 +15,14 @@ export function vaultLight(body:Masonry,ground:(s:number,z:number)=>number){
   for(let j=0;j<height;j++)for(let i=0;i<width;i++){
     const k=j*width+i,s=i+.5-width/2+vault.s,z=j+.5-height/2+vault.z;
     const q=cap.at(s,z)!,floor=ground(s,z),gap=q.low-Math.max(10,floor);
-    pixels[k*4]=Math.round(q.high*5);
-    distance[k]=q.edge<0?0:160;
+    pixels[k*4]=Math.min(255,Math.round(q.high*4));
+    // Only open air is a source. An edge buried in a hillside cannot
+    // send light through a bank or along a flooded return.
+    distance[k]=q.edge<0&&gap>.12?0:160;
     // A bilinear tap straddling an exposed wall must not borrow the
     // core's darkness. Transport still starts at the true open boundary.
     pixels[k*4+1]=Math.round(255*ss(.94,4.15,q.edge));
-    loss[k]=.69+ss(8,1.9,gap)*.82+ss(.87,-1,gap)*25;
+    loss[k]=gap<=0?160:.65+ss(8,1.9,gap)*.97+ss(.87,0,gap)*24;
     pixels[k*4+3]=Math.round(255*ss(13.2,7,floor));
   }
   // A low turn costs more than a high air shaft. Do not transmit a sky
@@ -56,15 +58,15 @@ export function vaultLight(body:Masonry,ground:(s:number,z:number)=>number){
       .and(p.y.lessThan(-1000)),()=>{
       const radius=length(p.xy),h=float(R).sub(radius),arc=tangent.mul(R).div(radius.max(1));
       const sample=texture(field,vec2(arc.div(width),dz.div(height)).add(.5)).level(float(0));
-      const rim=sample.x.mul(51).sub(h);
+      const rim=sample.x.mul(63.75).sub(h);
       const shade=sample.y.mul(smoothstep(.17,4.8,rim));
-      const near=smoothstep(.35,8,depth).oneMinus();
+      const near=smoothstep(.35,10,depth).oneMinus();
       const glint=sample.z.mul(smoothstep(1.88,6,abs(h.sub(14))).oneMinus());
       const d=length(p.sub(blow.xyz)),age=time.sub(blow.w).sub(d.mul(.023));
       const pulse=smoothstep(-.091,.116,age).mul(smoothstep(.11,1.56,age).oneMinus())
         .mul(smoothstep(3,41,d).oneMinus());
       const spill=glint.mul(pulse.mul(1.81).add(.36));
-      const sky=mix(vec3(.092,.106,.139),vec3(.055,.129,.142),sample.w).add(near.mul(.167));
+      const sky=mix(vec3(.071,.084,.112),vec3(.038,.093,.101),sample.w).add(near.mul(.19));
       const pool=vec3(.399,.826,.731).mul(spill);
       const fill=sky.add(pool);
       light.assign(light.mul(mix(vec3(1),fill,shade)).add(pool.mul(.021).mul(shade)));

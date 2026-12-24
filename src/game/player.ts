@@ -806,11 +806,16 @@ export function createPlayer(w: World, s0: number, z0: number) {
         const vertical = Number(inp.jump) - Number(inp.down && !descentHeldOnArrival);
         st.vh += (vertical * P.diveSpeed - st.vh) * (1 - Math.exp(-6 * dt));
         const room = Math.max(0, surf - P.swimDepth - g - P.bedClearance);
-        st.submerged = Math.max(0, Math.min(room, st.submerged - st.vh * dt));
-        if ((st.submerged === 0 && st.vh > 0) || (st.submerged === room && st.vh < 0)) st.vh = 0;
+        // A submerged arch stops an ascent just as it stops a jump.
+        // Probe the last clear position: horizontal collision owns a
+        // narrowing ahead and must not pull a surface swimmer underwater.
+        const limit = w.soffit?.(fromS,fromZ,incomingH) ?? Infinity;
+        const shallow = Math.min(room,Math.max(0,surf - P.swimDepth + 1.87 - limit));
+        st.submerged = Math.max(shallow, Math.min(room, st.submerged - st.vh * dt));
+        if ((st.submerged === shallow && st.vh > 0) || (st.submerged === room && st.vh < 0)) st.vh = 0;
         st.h = Math.max(g, surf - P.swimDepth - st.submerged);
         if (surf - g < P.swimDepth) { st.h = g; st.submerged = 0; st.vh = 0; setMode('ground'); }
-        else if (inp.jumpPressed && !wasBelow && st.stamina > 5) { st.vh = P.waterJumpV; setMode('air'); }
+        else if (inp.jumpPressed && !wasBelow && !shallow && st.stamina > 5) { st.vh = P.waterJumpV; setMode('air'); }
         recover(dt, P.regen * 0.5);
         break;
       }

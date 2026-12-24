@@ -4,6 +4,7 @@
 import * as T from 'three/webgpu';
 import {attribute,positionGeometry,normalGeometry,cos,sin,vec2,vec3,normalize,texture,int,
   transformNormalToView,length,smoothstep,varying,float} from 'three/tsl';
+import {bedWindow,wetCell} from './bed-window.ts';
 import {NEAR_CASTER} from './shadows.ts';
 import {HW,DX,NX} from '../ring/const.ts';
 import {wrap} from '../ring/country.ts';
@@ -31,7 +32,10 @@ export function bedload(world:Floor,x:number,y:number,emit:Emit,surface:Uint8Arr
   const turn=Math.atan2(gx,-gz),c=Math.cos(turn),d=Math.sin(turn);
   // A bar follows a contour. Coarser beds hold broad plates, while
   // small fragments trail off across the slope. The cell budget is fixed.
-  const scale=(.084+.141*coarse)*(.74+.26*random()),dye=random();
+  // Some lenses are exposed laminae rather than loose pebbles.
+  // Spread across the contour without raising a new collision step.
+  const plate=ss(.2,.85,depth)*ss(.18,.72,coarse)*ss(.41,.11,grade);
+  const scale=(.085+.16*coarse+.31*plate)*(.74+.26*random()),dye=random();
   const count=3+Math.floor((coarse*.61+random()*.39)*(limit-2));
   const phase=random()*Math.PI*2;
   for(let j=0;j<Math.min(limit,count);j++){
@@ -39,16 +43,17 @@ export function bedload(world:Floor,x:number,y:number,emit:Emit,surface:Uint8Arr
     const along=span*Math.cos(a)*2.62,across=span*Math.sin(a)*1.46;
     const u=wrap(s+c*along-d*across),v=z+d*along+c*across;
     const h=bed(u,v),r=scale*(.68+.32*random())/(1+j*.077);
-    const rise=r*(.41+.31*random());
+    const rise=Math.min(.168,r*(.43+.31*random()));
     if(Math.abs(v)>=HW||sampleField(world.water,u,v)-h<-.66)continue;
     const low=Math.min(bed(u+r,v),bed(u-r,v),bed(u,v+r),bed(u,v-r));
-    if(h-low>rise*.75)continue;
+    if(h-low>rise*.81)continue;
     emit(u,(h+low)*.5,v,r,turn+(random()-.5)*1.37,r*(.57+random()*.36),rise,dye*.62+.38*random());
   }
 }
 
 export type StoneContext={bend:any;frame:any;uSun:any;uSunE:any;shadowFn:any;uCamPos:any;ground:T.DataArrayTexture;rock:number;mean:number[]};
-export function bedStones(scene:T.Scene,masonry:Masonry,seat:(s:number,z:number)=>number,C:StoneContext){
+export function bedStones(scene:T.Scene,masonry:Masonry,seat:(s:number,z:number)=>number,C:StoneContext,
+  world:Floor,surface:Uint8Array){
   const g=new T.InstancedBufferGeometry(),pos:number[]=[],idx:number[]=[];
   const sides=8;
   for(const [y,r] of [[-.89,.62],[-.08,1],[.61,.78],[.93,.38]]){
@@ -88,16 +93,23 @@ export function bedStones(scene:T.Scene,masonry:Masonry,seat:(s:number,z:number)
   const mesh=new T.Mesh(g,m);
   mesh.layers.set(NEAR_CASTER);mesh.castShadow=true;
   mesh.name='Embedded shingle';mesh.frustumCulled=false;mesh.receiveShadow=true;scene.add(mesh);
-  let count=0;
+  let count=0,buffer:Float32Array;
   const put:Emit=(s,_h,z,r,a,w,rise,dye)=>{
     const bed=seat(s,z);
     if(masonry.eyeGap(s,z,bed,r)<=0)return;
-    const k=count++*8,q=data.array;
+    const k=count++*8,q=buffer;
     q[k]=s;q[k+1]=bed-.07*rise;q[k+2]=z;q[k+3]=r;q[k+4]=a;q[k+5]=w;q[k+6]=rise;q[k+7]=dye;
   };
-  return {begin(){count=0;},put,finish(){
-    g.instanceCount=count;
+  const gather=bedWindow(5,limit*8,(x,y,out)=>{
+    if(!wetCell(world,x,y))return 0;
+    count=0;buffer=out;
+    bedload(world,x,y,put,surface);
+    return count*8;
+  });
+  return {update(x:number,y:number){
+    const length=gather(x,y,data.array);
+    g.instanceCount=length/8;
     data.clearUpdateRanges();
-    if(count){data.addUpdateRange(0,count*8);data.needsUpdate=true;}
+    if(length){data.addUpdateRange(0,length);data.needsUpdate=true;}
   },mesh};
 }

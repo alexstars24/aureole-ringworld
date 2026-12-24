@@ -2,7 +2,7 @@
 // outside while the person is still in a doorway, so use the feet for this.
 import { saddleHeight } from '../ring/bridle.ts';
 import { windDeposit } from '../ring/dunes.ts';
-import { vault as cap, mineral, garden, blueIce, stream, returnPool, throat } from '../ring/formations.ts';
+import { vault as cap, mineral, garden, blueIce, stream, returnPool, rockMargin, vaultRidge } from '../ring/formations.ts';
 import { seats, offset } from '../ring/country.ts';
 import { homes } from '../ring/homes.ts';
 import { rainShadow, saltPan, savanna } from '../ring/rain-shadow.ts';
@@ -24,12 +24,12 @@ export function acoustics(st:Pick<Body,'s'|'z'|'h'|'mode'|'groundS'|'groundZ'>,a
   const pier=Math.abs(s-1500)<13&&z> -477&&z< -410&&Math.abs(h-4.1)<.48;
   const x=s-cap.s,y=z-cap.z;
   const nearCave=Math.abs(x)<205&&Math.abs(y)<86;
-  const ceiling=land?.soffit??(nearCave&&throat(x,y)>0&&h<31?34:Infinity);
+  const ceiling=land?.soffit??(nearCave&&rockMargin(x,y)>0&&h<vaultRidge(x,y)-2?34:Infinity);
   const cave=nearCave&&ceiling>h&&ceiling<54;
   const headroom=cave?Math.max(0,ceiling-h):0;
   const river=nearCave?cap.z+stream(x):Infinity,pool=nearCave?cap.z+returnPool(x):Infinity;
   const channel=Math.abs(river-z)<=Math.abs(pool-z)?river:pool;
-  const torrent=nearCave&&h<29?ss(206,169,Math.abs(x))/(1+((channel-z)/12)**2+((h-10)/8)**2):0;
+  const torrent=cave?ss(157,144,Math.abs(x))/(1+((channel-z)/12)**2+((h-10)/8)**2):0;
   const arid=rainShadow(s,z);
   const {mobile:drift,bare}=windDeposit(s,z,arid>.5?1:0);
   const grit=bare>.48;

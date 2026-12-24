@@ -118,7 +118,7 @@ export function groves(world:WorldData, villages:Village[], beds:Stratum[]=[]) {
       tree(s,z,r()<.82?2.7:7,i%5?2:1,.74+r()*.39,section.high);
     }
   }
-  // Exposed roots follow the rim of the two sink basins, not the lower
+  // Exposed roots follow the two valley mouths, not the lower
   // field. The tallest, most widely spaced crowns grow on the shoulder.
   const lip=beds.find(b=>b.origin===vault);
   if(lip){

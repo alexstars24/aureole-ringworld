@@ -6,7 +6,7 @@ import type { Node } from 'three/webgpu';
 import { CIRC } from '../ring/const.ts';
 import { ice } from '../ring/formations.ts';
 
-type Surface = {p:any;h:any;dq:any;noise:any;n1:any;n2:any;pixel:any};
+type Surface = {p:any;h:any;dq:any;noise:any;n1:any;n2:any;pixel:any;lod:any};
 // A tile in any direction must make a whole number of turns in both
 // texture axes. Leave z alone. Use the same linear map for derivatives
 // and never wrap the interpolated strip position itself.
@@ -132,8 +132,13 @@ export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,wate
   const growth=pastureGrowth(lie,water,wet);
   // Cured grass holds amber on the exposed shoulders. Seed in the
   // gullies stands taller and paler; live meadow survives at wet toes.
-  const hay=mix(vec3(.312,.156,.043),vec3(.427,.291,.109),growth);
-  const cured=straw.mul(edge.mul(wet.mul(.73).add(.13)).mul(-1).add(1));
+  // A few metres of relief do not change a whole stand from dry
+  // ochre to a different grass species. Moisture mainly affects height.
+  const hay=mix(vec3(.338,.195,.069),vec3(.394,.265,.102),growth);
+  // Retain olive leaves only in concave, watered runs. The intervening
+  // table stays straw even after the individual clumps leave the view.
+  const wash=lie.hollow.mul(wet).mul(.36);
+  const cured=straw.mul(edge.mul(wet.mul(.73).add(.13)).max(wash).oneMinus());
   const leaf=green.mul(mix(vec3(1.06,1.025,.98),vec3(.78,.91,1.04),growth));
   return {colour:mix(leaf,hay,cured),growth,cured};
 }
@@ -141,9 +146,10 @@ export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,wate
 // Lines of seed heads follow a prevailing wind. Broad changes in leaf
 // colour belong to the soil above, not to the phase of a texture.
 export function windGrass(q:Surface,gust:any,cured:any){
-  const flow=vec2(q.n1.mul(.018),q.n1.mul(.035));
+  const flow=vec2(q.n1.mul(.029).add(q.n2.mul(.009)),
+    q.n1.mul(.047).add(q.h.mul(.0019)).sub(q.n2.mul(.014)));
   const lay=grain(q,across,.00091,.0076,flow,.59);
-  const tufts=grain(q,[.88,.475],.029,.073,vec2(lay.g.mul(.056),lay.a.mul(.118)),.36);
+  const tufts=grain(q,[.88,.475],.029,.073,vec2(lay.g.mul(.056),lay.a.mul(.118)).add(flow.yx),.36);
   const tips=lay.g.mul(.64).add(tufts.b.mul(.73));
   // Longer leaves turn their paler undersides to the wind. Break up
   // each front at the stand scale; leave a short sward almost still.
@@ -151,10 +157,10 @@ export function windGrass(q:Surface,gust:any,cured:any){
   const turn=gust.sub(.5).mul(ears.mul(.17).add(.033)).mul(smoothstep(1.63,.46,q.pixel));
   // The sides of a windrow reflect differently. Narrow, uneven
   // highlights run with the lay, instead of circular changes of dye.
-  const rows=grain(q,[.916,.401],.0103,.021,vec2(lay.a.mul(.122),lay.r.mul(.128)),.74);
+  const rows=grain(q,[.916,.401],.0103,.021,vec2(lay.a.mul(.122),lay.r.mul(.128)).sub(flow),.74);
   const comb=rows.r.sub(rows.b).mul(.122).add(tufts.r.sub(tufts.a).mul(.168))
     .mul(smoothstep(.045,.225,q.pixel).mul(.51).add(.49));
-  return lay.r.mul(cured.mul(.127).add(.072)).add(comb.mul(cured.mul(.54).add(1)))
+  return lay.r.mul(cured.mul(-.022).add(.072)).add(comb.mul(cured.mul(-.28).add(1)))
     .add(smoothstep(.31,.92,tips).mul(.067)).add(turn).add(.992);
 }
 
@@ -172,12 +178,16 @@ export function swaths(p:any,code:any,vi:any,angle:any,spacing:any){
 export function cliffLayers(q:Surface,steep:any,raw:any){
   // Avoid repeating a side projection on a whole mountain. The courses
   // run across slides and turn with the exposed beds.
-  const joint=q.h.add(q.n1.mul(5.7)).add(q.n2.mul(.81)).sub(q.p.y.mul(.116)).add(q.p.x.mul(.071));
-  const drag=sin(joint.mul(.057).add(q.n1.mul(3.1))).mul(.53).add(q.n2.mul(.38));
-  const tilt=joint.add(drag.mul(6.3));
-  const ledge=sin(tilt.mul(.37)).mul(.055).add(sin(tilt.mul(.231)).mul(.074));
-  const facing=abs(sin(tilt.mul(.934).add(q.n1.mul(2.5))));
-  const contact=smoothstep(.178,.036,facing).mul(smoothstep(1.84,.36,q.pixel)).mul(.129);
+  // Beds are not equal-width sine stripes. Follow the elevation
+  // through a folded sediment column; faults interrupt individual beds.
+  const tilt=q.h.add(q.n1.mul(6.4)).add(q.n2.mul(1.17)).sub(q.p.y.mul(.116));
+  const along=turns(.00173),rise=turns(.071/73);
+  const uv=q.p.x.mul(vec2(along,rise)).add(vec2(q.p.y.mul(.0029),tilt.div(73)));
+  // Use the footprint taken before the rock branch (256 / 73 texels per metre).
+  const bed=texture(q.noise,uv).level(q.lod.add(1.81).max(0)).sub(.5);
+  const ledge=bed.r.mul(.31).add(bed.b.mul(.18));
+  const facing=abs(bed.g.add(bed.a.mul(.37)));
+  const contact=smoothstep(.078,.012,facing).mul(smoothstep(1.84,.36,q.pixel)).mul(.126);
   return raw.mul(ledge.sub(contact).mul(steep).add(1));
 }
 

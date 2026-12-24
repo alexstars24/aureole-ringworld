@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Shape submerged channels and savanna washes in the terrain bake, revise the Sounding Vaults and water waves, and cache fitted bed detail. Re-run `npm run bake`.
+
 - 2026-12-15 · Codex · Rebuild drainage, river cuts and upper meadow geometry; share the bed survey, pasture growth and triangle sampler. Re-run `npm run bake`.
 
 - 2026-12-15 · Codex · Align banks, shallow relief, shingle and rooted vegetation; revise water motion, cave and meadow transitions, building finishes, fish, contact shadows and startup. Add the [100-item audit](docs/VISUAL_AUDIT.md).

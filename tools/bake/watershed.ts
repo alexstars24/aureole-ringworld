@@ -59,6 +59,42 @@ export function incise(h:Float32Array,w:Float32Array,erodible:Float32Array){
 // Fit the two sides of a reach separately. A bend pushes the deepest
 // thread away from the centre of curvature. Low shelves grow inward on
 // the other side. Lakes instead inherit the contours of their margins.
+// A bar grows diagonally off the inner bank; the fast thread scours
+// downstream of a bend. Fractured bedding is exposed on lake shelves
+// too. Use flow-relative coordinates, not a row of sinusoidal ridges.
+function bedSection(s:number,across:number,width:number,channel:number,bend:number,run:number){
+  const span=Math.max(13,width);
+  const drift=fbm(s,0,123,3,982);
+  const normal=across/span;
+  const core=normal+.43*bend-.34*drift;
+  const thread=Math.exp(-core*core*8);
+  const cross=across-11*drift;
+  const sediment=fbm(s,cross*3.7,213,2,342);
+  const chute=ss(.15,.84,Math.abs(bend)+drift*.47);
+  const shoal=ss(-.12,.39,sediment+.52*bend*normal)*ss(1.1,.63,Math.abs(normal));
+  const reach=1.57*shoal-(.84+1.65*chute)*thread-.43;
+  const joint=fbm(s,run*.87+across*.38,489,3,211);
+  const shelf=(ss(-.14,.11,joint)-.5)*ss(3,13,run)*ss(76,22,run);
+  return channel*reach+1.39*shelf+.64*sediment;
+}
+
+// Short reaches are a sequence of scoops and intervening cross-bars.
+// Work in metres along the current and across the bed. On a drowned
+// margin the old drainage cuts obliquely down the shelf. Use the actual
+// water depth to leave a wading lip and preserve existing boat lanes.
+function bedCuts(s:number,z:number,cross:number,channel:number,run:number,bend:number){
+  const across=channel*cross+(1-channel)*z;
+  const deflection=fbm(s,across,379,2,1113);
+  const axis=across+8*deflection+channel*6*bend;
+  const reach=fbm(s+.68*axis,axis*.72,845,2,1114);
+  const chute=fbm(s,axis*1.84,657,2,1115);
+  const step=ss(-.32,.32,reach+.43*deflection);
+  const groove=ss(.267,.035,Math.abs(chute+.37*reach));
+  const lip=ss(.11,.37,chute-.18*reach);
+  const strength=ss(1.5,8,run)*ss(145,54,run);
+  return strength*((step-.5)*1.33+lip*.45-groove*(.52+.91*(1-step)));
+}
+
 export function shapeBanks(h:Float32Array,w:Float32Array,rivers:ReturnType<typeof valley>[]){
   const survey=w.slice();
   extendWater(h,survey,Uint8Array.from(w,(v,i)=>Number(v>h[i]+.02)));
@@ -93,16 +129,27 @@ export function shapeBanks(h:Float32Array,w:Float32Array,rivers:ReturnType<typeo
       const terrace=ss(1,7,run)*ss(27,9,run);
       const gradient=ss(.01,.44,Math.abs(depth))*ss(7,2,Math.abs(depth));
       const toe=(bar-.5)*bank*gradient*(d>=0?-1.42:1.65);
-      const thread=(cross+bend*v.width*.4+9*lens)/(.32*v.width);
-      const hollow=Math.exp(-thread*thread)*channel;
+      // Carry the shallow approach into each reach without filling
+      // existing swimming lanes. Change to the deeper cross section
+      // below the navigation sill, not at the shoreline.
+      const shoalLine=(cross+bend*v.width*.4+9*lens)/(.32*v.width);
+      const notch=Math.exp(-shoalLine*shoalLine)*channel;
       const ledge=ss(.14,.01,Math.abs(lens+.31*rib))*ss(3,17,run);
-      const delta=toe+terrace*(1.23*bar-.53)+ss(1,5,depth)*
-        (2.7*lens+.91*rib+.83*ledge-1.76*hollow);
-      const change=free*delta;
+      const shallow=ss(1,5,depth)*(2.7*lens+.91*rib+.83*ledge-1.76*notch);
+      const deep=depth>2.2?1.76*lens+.81*rib+bedSection(s,cross,v.width,channel,bend,run):0;
+      const delta=toe+terrace*(1.23*bar-.53)+shallow+ss(2.2,3.75,depth)*(deep-shallow);
+      const cut=d<0&&depth>.45&&run<145?bedCuts(s,z,cross,channel,run,bend):0;
+      // The old additive shelf tended to clamp long strips to exactly
+      // the same draft. Erode those strips before allowing deposition.
+      // Keep scour on a wading route. Only a deep section has room
+      // to accumulate the head of a new bar without sealing that route.
+      const fill=cut>0?cut*ss(2.2,3.2,depth):cut;
+      const change=free*(delta+ss(.45,2.45,depth)*(fill-.19));
       if(d<0){
         // Keep even the thinnest wet sample above the encoder threshold.
         const shoal=Math.min(.29*depth,Math.max(0,depth-.04),Math.max(0,1.45-depth)*.56);
-        h[i]+=Math.min(change,Math.max(shoal,depth-2.2));
+        const room=Math.max(shoal,depth-2.2);
+        h[i]+=change<=0?change:room>0?room*Math.tanh(change/room):0;
       }else h[i]+=Math.max(change,depth+.04);
     }
   }

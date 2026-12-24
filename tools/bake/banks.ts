@@ -1,6 +1,7 @@
 // Different histories on opposite banks. The original incised relief survives
 // at the divide, falls, headland and quarry. Elsewhere build out from the
 // channel, not down from a common mountainous rim. All heights in metres.
+import { savanna,dryWash } from '../../src/ring/rain-shadow.ts';
 import { floodwood, folds, skid, haul } from '../../src/ring/habitats.ts';
 import { CIRC, DX, HW, NX, NZ } from '../../src/ring/const.ts';
 import { seats, type valley } from '../../src/ring/country.ts';
@@ -198,6 +199,29 @@ export function banks(height:Float32Array,rivers:ReturnType<typeof valley>[]){
         const coast=belt(s,20870,21610,380)*ss(371,580,shore);
         const strand=Math.cos((z+.22*s+82*n+16*f)/19);
         h=mix(h,2.2+3.7*n+.45*grain+strand*2.1+ss(905,1150,z)*4,coast);
+      }
+      // Work on the final bank, not on the older relief this layer
+      // replaces. A resistant ledge survives in broken runs beside a
+      // lower, winding wash. Preserve all floodable margins and lanes.
+      const timber=belt(s,5870,7990,194)*Math.max(ss(86,12,Math.abs(z-skid(s))),
+        ss(76,11,Math.abs(s-haul(z)))*ss(-300,-406,z));
+      const reserve=Math.max(timber,belt(s,12600,13800,200),ss(3200,2580,s),ss(23500,23980,s));
+      const inland=ss(backwater(s)?9:4,15,h)*ss(16,78,shore)*ss(25,66,Math.abs(z-v.road))
+        *ss(190,66,h)*ss(1199,1134,Math.abs(z))*(1-rock)*(1-reserve);
+      const grass=savanna(s,z);
+      if(grass>0){
+        // Broad depositional plain. Keep the divide and the working bank,
+        // but remove the succession of identical steep-sided little ridges.
+        const {apron,run}=dryWash(s,z);
+        const plain=4+.018*d+5.3*n+1.27*f+.24*grain;
+        h=mix(h,plain-2.6*apron-1.18*run,grass*ss(86,211,shore)*ss(1198,1130,z));
+      }
+      if(inland>0&&grass<1){
+        const seam=fbm(s+.31*z+33*n,z*.56,172,3,713);
+        const joint=fbm(s+18*f,z*1.44,295,2,775);
+        const crest=ss(.06,.34,seam+.18*grain)*ss(-.22,.24,joint+.48*n);
+        const swale=ss(.19,.012,Math.abs(seam+.16+.17*f))*ss(.29,-.16,joint);
+        h+=inland*(1-grass)*((3.9+grain*1.63)*crest-1.49*swale+.69*joint);
       }
       const apron=ss(town.r*2.12,town.r*.64,Math.hypot(s-town.s,z-town.z))*ss(14,103,shore);
       const surface=mix(base+Math.max(backwater(s)?-5:1.6,h),town.h,apron);

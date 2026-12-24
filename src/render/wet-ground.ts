@@ -1,10 +1,10 @@
 // The visible toe, grass exclusion and submerged pass share one bank
 // model. No independent shoreline or scatter noise in the deep pass.
 import type {DataTexture} from 'three/webgpu';
-import {cameraPosition,cross,dFdx,dFdy,dot,exp,float,int,length,max,mix,normalize,positionWorld,smoothstep,texture,transformNormalToView,vec2,vec3} from 'three/tsl';
+import {Fn,If,cameraPosition,cross,dFdx,dFdy,dot,exp,float,int,length,max,mix,normalize,positionWorld,smoothstep,texture,transformNormalToView,vec2,vec3} from 'three/tsl';
 import {L,type loadGround} from './ground.ts';
 import {ambient} from './light.ts';
-import {ringUV} from './land-grain.ts';
+import {ringUV,soilSamples} from './land-grain.ts';
 import {stripUV} from './ground-relief.ts';
 import {bedFocus} from './water-light.ts';
 
@@ -45,44 +45,79 @@ export function wetGround({ground,gradTex,noiseTex,rTex,sTex,localStrip,coarseSh
   };
   function riverBed(p:any,uv:any,depth:any){
     const grad=texture(gradTex,uv).rg;
-    const warp=texture(noiseTex,ringUV(p,233)).level(float(0)).rg.sub(.5);
     // Use the same sample footprint for colour and relief on both
     // sides of the pass split. Never differentiate large longitudes.
     const dx=dFdx(localStrip.xz),dy=dFdy(localStrip.xz);
     const footprint=max(length(dx),length(dy));
+    // Reach-scale folds deflect a finer, oblique gravel field. Move
+    // both texture channels together in metres, not just the colour.
+    // Keep the footprint of the intact grain. Differentiating
+    // a sample inside the selective shore branch breaks at its edges.
+    const warp=texture(noiseTex,ringUV(p,233,.91,-.415))
+      .grad(ringUV(dx,233,.91,-.415),ringUV(dy,233,.91,-.415)).sub(.5);
+    const bend=warp.ba.mul(.21);
+    const seam=texture(noiseTex,ringUV(p,41,.6,.8).add(bend))
+      .grad(ringUV(dx,41,.6,.8),ringUV(dy,41,.6,.8)).sub(.5);
+    const offset=warp.rg.mul(4.2).add(seam.rg.mul(.89));
+    // Randomise which part of the scan belongs to a patch, not the
+    // shape of the pebbles. Never let one patch span a full sand tile.
+    const blend=soilSamples(p.add(offset),1.58);
     // Particle size is surveyed from transport and slope, not selected
     // anew by each fragment. Only the sub-cell edge uses grain noise.
     const quiet=smoothstep(.55,.08,coarseShare);
-    const pebbles=smoothstep(.13,.79,coarseShare.add(warp.y.mul(.41)));
-    const fine=ringUV(p,1.65,.8,.6).add(warp.mul(.21)),coarse=ringUV(p,2.76,.96,-.28).add(warp.mul(.15));
-    const sample=(map:any,layer:number,uv:any)=>{
+    // Flow sorts loose grains, but competent rock protrudes at the
+    // break of a submerged shelf. Keep the same transition in normals.
+    const bank=length(grad);
+    const rock=smoothstep(.24,.53,bank.add(warp.x.mul(.21)).add(seam.b.mul(.13))).mul(smoothstep(.32,1.5,depth));
+    const pebbles=smoothstep(.23,.91,coarseShare.add(warp.y.mul(.38)).add(seam.a.mul(.43)));
+    const fine=ringUV(p,1.65,.8,.6),coarse=ringUV(p,2.76,.96,-.28);
+    // Apply the same coverage to colour and relief. Most pixels see
+    // no rock at all; an exposed plate needs no loose gravel or sand.
+    const gravelCover=pebbles.mul(rock.oneMinus());
+    const stoneCover=gravelCover.add(rock);
+    // Once the pixel covers a whole blend cell, use the scan mean.
+    // The local sediment mix, bed silhouette and grades remain active.
+    const resolve=smoothstep(.58,.18,footprint);
+    const sample=(map:any,layer:number,uv:any)=>Fn(()=>{
       const project=(v:any)=>layer===L.sand?ringUV(v,1.65,.8,.6):ringUV(v,2.76,.96,-.28);
-      return texture(map,uv).depth(int(layer)).grad(project(dx),project(dy));
-    };
+      const weight=layer===L.sand?stoneCover.oneMinus():layer===L.rock?rock:gravelCover;
+      const mean=map===gC?vec3(...gMean[layer] as [number,number,number]):vec3(.5);
+      const value=mean.toVar();
+      If(weight.mul(resolve).greaterThan(0),()=>{
+        const tap=(q:any)=>texture(map,q).depth(int(layer)).grad(project(dx),project(dy)).rgb;
+        value.assign(mix(mean,blend(tap,uv),resolve));
+      });
+      return value;
+    })();
     const albedo=(layer:number,uv:any)=>sample(gC,layer,uv).rgb.div(vec3(...gMean[layer] as [number,number,number]));
     const sand=albedo(L.sand,fine).mul(vec3(.224,.193,.139));
-    const gravel=albedo(L.gravel,coarse).min(2.15).mul(vec3(.153,.144,.124));
+    const gravel=albedo(L.gravel,coarse).min(1.76).mul(vec3(.153,.144,.124));
+    const slab=albedo(L.rock,coarse).min(1.92).mul(vec3(.104,.102,.089));
     // Finer, paler deposits collect alongside the gravel ribbons.
     const silt=mix(vec3(.55,.52,.43),vec3(1.24,1.15,.94),smoothstep(.04,.45,coarseShare));
-    const soil=mix(sand.mul(silt),gravel.mul(vec3(.87,.89,.91)),pebbles)
+    const soil=mix(mix(sand.mul(silt),gravel.mul(vec3(.87,.89,.91)),pebbles),slab,rock)
       .mul(warp.x.mul(.37).add(.98)).mul(quiet.mul(-.17).add(1));
     const brine=smoothstep(.55,.96,texture(rTex,uv).r).mul(smoothstep(-532,-650,p.y));
     const colour=mix(soil,soil.mul(vec3(1.42,2.34,2.45)),brine).mul(exp(depth.min(32).mul(vec3(-.13,-.069,-.045))));
     const focus=bedFocus(p,uTime,depth,uSun,frame(p.x),length(positionWorld.sub(cameraPosition)));
     const fr=frame(p.x);
     const sandN=sample(gN,L.sand,fine).rg.sub(.5);
-    const stoneN=sample(gN,L.gravel,coarse).rg.sub(.5);
+    const stoneN=sample(gN,L.gravel,coarse).rg.sub(.5).mul(gravelCover)
+      .add(sample(gN,L.rock,coarse).rg.sub(.5).mul(rock));
     // Resolve the actual folded bed and its exposed shoulders up close.
     // Blend out triangle facets at grazing angles and at coarse LOD.
     const plane=cross(dFdx(localStrip),dFdy(localStrip));
     const grade=plane.xz.mul(plane.y.negate()).div(plane.y.mul(plane.y).max(1e-18));
     const bedGrade=mix(grad,grade,smoothstep(.16,.015,footprint).mul(.39));
-    const slope=mix(vec2(sandN.x.mul(.8).add(sandN.y.mul(.6)),sandN.y.mul(.8).sub(sandN.x.mul(.6))),
-      vec2(stoneN.x.mul(.96).sub(stoneN.y.mul(.28)),stoneN.y.mul(.96).add(stoneN.x.mul(.28))),pebbles).mul(smoothstep(.18,.012,footprint).mul(1.21).add(.19)).sub(bedGrade);
+    const grit=vec2(sandN.x.mul(.8).add(sandN.y.mul(.6)),sandN.y.mul(.8).sub(sandN.x.mul(.6))).mul(stoneCover.oneMinus());
+    const flakes=vec2(stoneN.x.mul(.96).sub(stoneN.y.mul(.28)),stoneN.y.mul(.96).add(stoneN.x.mul(.28)));
+    const slope=grit.add(flakes).mul(smoothstep(.18,.012,footprint).mul(1.21).add(.19)).sub(bedGrade);
     const normal=normalize(fr.up.add(fr.t.mul(slope.x)).add(vec3(0,0,slope.y)));
+    // Diffuse sky coverage responds to the whole shelf, not each grain.
+    const up=bank.mul(bank).add(1).sqrt().reciprocal().mul(.5).add(.5);
     const day=shadowFn({P:positionWorld,L:uSun});
     return {normal:transformNormalToView(normal),roughness:pebbles.mul(-.19).add(.87),direct:colour.mul(focus),
-      indirect:colour.mul(ambient(day,float(.88),uSunE,dot(fr.up,uSun)))};
+      indirect:colour.mul(ambient(day,up,uSunE,dot(fr.up,uSun)))};
   }
   return {shoreAt,riverBed};
 }

@@ -1,6 +1,6 @@
 import { openRock } from './formations.ts';
 import { cinder, floodwood, folds, glade, springBank } from './habitats.ts';
-import { rainShadow, savanna } from './rain-shadow.ts';
+import { dryWash, rainShadow, savanna } from './rain-shadow.ts';
 // Shared canopy density for terrain colour, tree placement and grazing habitat.
 import { CIRC, HW, NX, NZ, DX } from './const.ts';
 import { sampleField, type WorldData } from './field.ts';
@@ -43,7 +43,16 @@ export function forestMap(world: Pick<WorldData,'height'|'water'|'flow'>) {
     // Only the deep shaded folds carry copses. On the rolling bank,
     // read the shape of the hills rather than a belt of mixed forest.
     d*=1-pasture*(.99-.49*ss(.48,.79,stands));
-    d*=1-.91*savanna(s,z);
+    // Keep grazing lawns open. Remnant galleries root at the edge
+    // of seasonal cuts and on a few isolated pockets of deeper soil.
+    const grass=savanna(s,z);
+    if(grass>0){
+      const {fringe,apron}=dryWash(s,z);
+      const pocket=fbm(s+.33*z,z*.79,207,3,574);
+      const nursery=ss(.21,.51,pocket+.27*wet);
+      const grove=.29*fringe*ss(-.37,.18,pocket)+nursery*(.092+.107*apron);
+      d=d*(1-grass)+grass*grove*ss(.39,.09,slope);
+    }
     d*=1-glade(s,z);
     d*=1-cinder(s,z);
     d*=1-openRock(s,z);

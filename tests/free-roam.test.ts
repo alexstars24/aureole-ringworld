@@ -6,7 +6,7 @@ import {boatways,course,clearHull,launches,row,passenger,passing,rippleAtBlade,r
 import {layoutVillages,localToStrip} from '../src/ring/villages.ts';
 import {roomFloor,roomIndex,pushRoom,roomLocal,roomAt,blocksSight,CEILING} from '../src/ring/rooms.ts';
 import {valley} from '../src/ring/country.ts';
-import {rainShadow,savanna} from '../src/ring/rain-shadow.ts';
+import {dryWash,rainShadow,savanna} from '../src/ring/rain-shadow.ts';
 import {DX,HW,NX,NZ,stripToWorld} from '../src/ring/const.ts';
 import {roots} from '../src/render/pondweed.ts';
 import {Scene,Vector3} from 'three/webgpu';
@@ -258,4 +258,28 @@ it('accepts an early press on approach, not a slope or a low step',()=>{
   for(const p of [step,slope]){
     p.update(1/60,jump);expect(p.st.mode).toBe('air');
   }
+});
+
+it('cuts actual pools and sills along the mill bank and under the lake, before shading',()=>{
+  const depth=(s:number,z:number)=>sampleField(world.water,s,z)-sampleField(world.height,s,z);
+  // A single tilted plane may have a large range. Require a hollow
+  // below both neighbours along the bank and a convex lake shoulder.
+  const bar=depth(4528,-14);
+  expect(bar-Math.max(depth(4520,-14),depth(4536,-14))).toBeGreaterThan(.75);
+  expect(Math.min(depth(13516,-180),depth(13516,-156))-depth(13516,-172)).toBeGreaterThan(.53);
+  for(let s=4520;s<=4600;s+=2)expect(depth(s,-14)).toBeGreaterThan(2.17);
+});
+
+it('cuts the seasonal wash below both shoulders of the dry pasture',()=>{
+  let channels=0;
+  for(let z=445;z<1030;z+=7){
+    let run=0,near=0;
+    for(let s=10400;s<10900;s+=4){
+      const w=dryWash(s,z);
+      if(w.run>run){near=s;run=w.run;}
+    }
+    const h=(d:number)=>sampleField(world.height,near+d,z);
+    if(run>.8&&h(0)<(h(-72)+h(72))*.5-1)channels++;
+  }
+  expect(channels).toBeGreaterThan(44);
 });

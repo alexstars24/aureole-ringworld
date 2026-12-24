@@ -10,7 +10,10 @@ import type {Masonry} from '../ring/masonry.ts';
 import {villageMaskAt,type Village} from '../ring/villages.ts';
 import {GRID,BANK_RELIEF} from './terrain-cuts.ts';
 
-const finePitch=CIRC/Math.round(CIRC/17); // integral cycles at the seam
+// Independently wound axes replace the repeating 48 m / 17 m height
+// tiles. Both probes close at the seam; the second breaks the first's
+// lattice with a small, continuous displacement from the first sample.
+const longX=461/CIRC,longZ=197/CIRC,fineX=1177/CIRC,fineZ=-781/CIRC;
 export const stripUV=(s:any,z:any)=>vec2(s.div(CIRC),z.add(HW).div(2*HW));
 
 export function groundRelief(world:WorldData,villages:Village[]){
@@ -41,7 +44,9 @@ export function groundRelief(world:WorldData,villages:Village[]){
   const growth=new Uint8Array(NX*NZ*2);
 
   const rise = (s: number, z: number,h=sampleField(world.height,s,z)) => {
-    const n = (nSample(s / 48, z / 48, 2) - 0.5) * 1.4 + (nSample(s / finePitch + 0.31, z / finePitch + 0.31, 1) - 0.5) * 0.6;
+    const a=nSample(s*longX-z*longZ,s*longZ+z*longX,2)-.5;
+    const b=nSample(s*fineX-z*fineZ+.31+.091*a,s*fineZ+z*fineX+.31-.13*a,1)-.5;
+    const n=a*1.14+b*.86;
     const w = sampleField(world.water, s, z);
     const gxv = (sampleField(world.height, s + DX, z) - sampleField(world.height, s - DX, z)) / (2 * DX);
     const gzv = (sampleField(world.height, s, z + DX) - sampleField(world.height, s, z - DX)) / (2 * DX);
@@ -107,7 +112,12 @@ export function groundVertices({noiseTex,hTex,wTex,gradTex,fTex,villageAt,bend,u
   // Fine relief the 4 m height grid cannot hold: 2-8 m bumps, strongest on steep and rocky
   // ground, faint on meadows, pinned at the exact waterline.
   // Keep the weights in step with groundRelief above.
-  const detailN = (q: any) => texture(noiseTex, q.div(48)).level(float(0)).b.sub(0.5).mul(1.4).add(texture(noiseTex, q.div(finePitch).add(0.31)).level(float(0)).g.sub(0.5).mul(0.6));
+  const detailN=(q:any)=>{
+    const uv=(x:number,z:number)=>q.x.mul(vec2(x,z)).add(q.y.mul(vec2(-z,x)));
+    const a=texture(noiseTex,uv(longX,longZ)).level(float(0)).b.sub(.5);
+    const b=texture(noiseTex,uv(fineX,fineZ).add(.31).add(a.mul(vec2(.091,-.13)))).level(float(0)).g.sub(.5);
+    return a.mul(1.14).add(b.mul(.86));
+  };
   const detailAmp = (q: any, hBase: any) => {
     const gr = texture(gradTex, stripUV(q.x, q.y)).level(float(0));
     const wl = texture(wTex, stripUV(q.x, q.y)).level(float(0)).r;
@@ -132,7 +142,7 @@ export function groundVertices({noiseTex,hTex,wTex,gradTex,fTex,villageAt,bend,u
   const sheet=tile.z.equal(0);
   const lower=fold(hTex);
   const hBaseV=select(sheet,positionGeometry.z,lower);
-  const separation=select(sheet,smoothstep(.08,3.25,hBaseV.sub(lower)),0);
+  const separation=select(sheet,smoothstep(-.35,.64,hBaseV.sub(lower)),0);
   const upper=varying(vec3(positionGeometry.xy,separation),'vUpper');
   // Ground detail is attached to a position, not to the tile. Fade it
   // before the smallest cut can cross that position, including in flight.

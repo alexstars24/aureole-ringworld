@@ -37,25 +37,26 @@ export const swells=[
   mode(.46,-.23,.0036,1.9),mode(.404,-.29,.0024,4.73),mode(.64,.42,.004,4.2),
   mode(.185,-.29,.005,3.7),mode(.83,.054,.004,5.31),
 ];
-// Each directional sea has its own integer winding around the ring.
-// Relatively prime windings meet again only after a complete circuit.
-// Share the original slope budget and mode count, not a rotated copy.
-function rippleBand(turns:number,low:number,high:number,count:number,rms:number,seed:number,heading:number){
-  const period=2*Math.PI*R/turns;
-  const random=mulberry(seed),unit=2*Math.PI/period;
+// Quantise in four independent, oblique bases. Translating by CIRC
+// advances each axis by an integer, but travelling along a bank no
+// longer replays a complete band every few metres. Local phase lives
+// on the solver grid; physical derivatives remain in strip metres.
+function rippleBand(u:number,v:number,low:number,high:number,count:number,rms:number,seed:number,heading:number){
+  const turns=Math.hypot(u,v),period=2*Math.PI*R/turns;
+  const random=mulberry(seed),unit=turns/R;
   const waves=Array.from({length:count},(_,i)=>{
     const k=low*(high/low)**((i+random())/count);
-    const angle=heading+(random()+random()-1)*1.46;
-    const x=Math.round(k*Math.cos(angle)/unit)*unit;
-    const z=Math.round(k*Math.sin(angle)/unit)*unit;
-    return mode(x,z,rms*Math.sqrt(2/count)/Math.hypot(x,z),random()*Math.PI*2);
+    const angle=heading-Math.atan2(v,u)+(random()+random()-1)*1.46;
+    const a=Math.round(k*Math.cos(angle)/unit),b=Math.round(k*Math.sin(angle)/unit);
+    const x=(a*u-b*v)/R,z=(a*v+b*u)/R;
+    return {...mode(x,z,rms*Math.sqrt(2/count)/Math.hypot(x,z),random()*Math.PI*2),a,b};
   });
-  return {period,waves};
+  return {u,v,period,waves};
 }
-export const chop=rippleBand(503,1.04,7.3,16,.029*Math.SQRT1_2,314,.56);
-export const catspaw=rippleBand(1901,7.3,32,20,.039*Math.SQRT1_2,159,.54);
-export const crossChop=rippleBand(601,1.04,7.3,16,.029*Math.SQRT1_2,853,-.27);
-export const crossRipples=rippleBand(2269,7.3,32,20,.039*Math.SQRT1_2,371,-.31);
+export const chop=rippleBand(479,151,1.04,7.3,16,.029*Math.SQRT1_2,314,.56);
+export const catspaw=rippleBand(1739,-769,7.3,32,20,.039*Math.SQRT1_2,159,.54);
+export const crossChop=rippleBand(433,-416,1.04,7.3,16,.029*Math.SQRT1_2,853,-.27);
+export const crossRipples=rippleBand(1861,1297,7.3,32,20,.039*Math.SQRT1_2,371,-.31);
 export const rippleBands=[chop,catspaw,crossChop,crossRipples];
 
 // Finite-depth gravity waves. The group carries the impulse envelope,

@@ -14,6 +14,21 @@ export function savanna(s:number,z:number){
   return ss(10130,10540,brow)*ss(12500,11870,s)*ss(65,345,margin)*ss(50,290,z);
 }
 
+// Remnant floodways in the dry grass table. A broad alluvial floor
+// narrows upstream; the tributary joins the same trunk. A discontinuous
+// gallery of trees survives on its banks, not as a line down its middle.
+export function dryWash(s:number,z:number){
+  const fold=fbm(s,z,93,3,929),rill=fbm(s+.31*z,z,376,2,514);
+  const axis=s-10647+.32*(z-730)+79*fold+17*rill;
+  const fork=axis-Math.max(0,z-697+fold*48)*1.26;
+  const d=Math.min(Math.abs(axis),Math.abs(fork)+.11*Math.max(0,690-z));
+  const width=21+21*ss(1110,365,z)+10*fold;
+  const apron=ss(width*2.9,0,d);
+  const run=ss(width*.83,width*.14,d);
+  const fringe=ss(width*1.78,width*.56,d)*(1-.87*run);
+  return {apron,run,fringe};
+}
+
 // Continuous moisture masks used by the plant scatter, relief and atlas.
 export function saltPan(s:number,z:number){
   if(s<13800||s>16000||z> -505)return 0;
