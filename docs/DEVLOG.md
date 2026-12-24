@@ -2,6 +2,13 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Overlapping walls and shadow grids · Codex
+
+- **Handoff.** No rebake. Tested locally only. The [machine brief](ROADMAP.md#ark-maintenance-machines--collaborator-proposal-on-hold) is parked. No lore, model, encounter or grapple change.
+- **Contact.** A 22 cm step starting partly inside a thin wall could put a shoulder at 10.41 instead of 9.65. Recover the starting side before sliding. The first extended wall pass exposed eight rear corners where a built-in could place the body back inside the wall. Resolve the shell last. The new review probes stable recoverable overlaps independently of the original sweep; it does not turn the original 47,528 obstructed starts into passes.
+- **Checks.** Build and 263 tests passed. On the disk build, normal and FAST wall checks each covered 480 rooms, 178,564 clear starts, 60,082 eligible overlaps and 100,073 vertical samples with no reported crossings or gaps. Close-pass: no cuts over 5,400 steps. Last rendered sweep median 16.7 ms, p95 33.3 ms, maximum 83.3 ms; this is not a performance guarantee.
+- **Light.** Zooming during a walk shifted an active middle light grid by a fraction of a texel. Reuse its centre until that sun endpoint is replaced or the eye relocates. The fixed-sun grid test failed before and passed after. Eight disk shadow views repeated and returned cleanly before and after; moving sunlight still produced seven pixel steps of at least eight grey levels at 11006. A targeted inside-1/17/24 pan had zero same-eye changes above threshold. Next isolate those court pixels over a longer handoff, compare a second cold/warm room lap and profile frame spikes independently of camera cuts.
+
 ## 2026-12-15 · Underground exploration plan · Codex
 
 No rebake or runtime changes. Checked the existing galleries and joins in `src/ring/formations.ts` against the [roadmap](ROADMAP.md#underground-terrain--planned). After the current defect pass, survey inlet and outlet heights around The Sounding Vaults before choosing a route. The proposed crossing, other cave types and their performance checks are not implemented.

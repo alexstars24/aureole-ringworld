@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Recover overlapping shoulders on the original side of a partition, resolve built-ins before the outer walls and steady middle-distance shadows across zoom and travel. Archive the maintenance-machine proposal; retain current grapple controls.
+
 - 2026-12-15 · Codex · Plan interconnected underground terrain and a two-way exploration test. Documentation only.
 
 - 2026-12-15 · Codex · Randomise fresh landfalls while preserving Continue. Correct steep camera angles, camera release and close shadow anchoring. Sweep scenery during travel, add mushroom crown and gill contact, tighten roofs, ceilings and resident sidesteps, and check grazing paths. Fit both island vaults with supported entrances, inset walls, rotor casings and matching floors. Put defect checks first in the game roadmap; defer the score.

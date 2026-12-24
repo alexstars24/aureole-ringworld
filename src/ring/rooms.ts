@@ -310,7 +310,8 @@ export function clearBox(x:number,z:number,r:number,x0:number,x1:number,z0:numbe
   return Math.abs(a-x)<Math.abs(b-z)?[a,z]:[x,b];
 }
 export function pushRoom(q: House,x: number,z: number,r: number,y: number,bodyHeight: number) {
-  const solve = (boxes: Box[],step=0) => { for (const box of boxes) {
+  const solve = (boxes: Box[],step=0,reverse=false) => { for(let i=0;i<boxes.length;i++){
+    const box=boxes[reverse?boxes.length-1-i:i];
     const [x0,x1,y0,y1,z0,z1]=box;
     const lift=rakeHeight(box,Math.max(x0,Math.min(x1,x)),Math.max(z0,Math.min(z1,z)));
     if(y>=y1+lift-step-1e-5||y+bodyHeight<=y0+lift)continue;
@@ -336,7 +337,10 @@ export function pushRoom(q: House,x: number,z: number,r: number,y: number,bodyHe
       x*=next/dist;z*=next/dist;
     }
   }
-  solve(q.room!.walls);
+  // Plans list the outer shell before interior piers and built-ins.
+  // Give the shell the final projection: a cupboard near the back corner
+  // otherwise shoves the shoulder back inside the masonry on every pass.
+  solve(q.room!.walls,0,true);
   // A closed gable is still a wall above the eaves. Use the pitch and
   // orientation of the roof; do not cap a stairwell or a flat terrace.
   const style=q.room!.fit?.style;
@@ -409,7 +413,7 @@ export function sweepWalls(push:(s:number,z:number,r:number,h:number)=>[number,n
   let x=fromS,y=fromZ;
   for(let i=0;i<count;i++){
     const target=count===1?s:x+ds/count,side=count===1?z:y+dz/count;
-    const [u,v]=resolve(target,side,x,y);
+    let [u,v]=resolve(target,side,x,y);
     if(Math.abs(delta(u-target))+Math.abs(v-side)>1e-6){
       // A second feature (e.g. a chair or post) can project the body out
       // through the far side of a thin partition. Reject such a jump.
@@ -419,6 +423,15 @@ export function sweepWalls(push:(s:number,z:number,r:number,h:number)=>[number,n
         // an escape available instead of locking the body there.
         const [oldS,oldZ]=resolve(x,y,x,y);
         if(Math.abs(delta(oldS-x))+Math.abs(oldZ-y)<.001)return [x,y];
+        // An overlap (landing, moving prop) can make the destination's
+        // nearest face the *opposite* side. Recover the original side
+        // first, then slide the remaining displacement along it. Don't
+        // add the recovery twice if the step already heads out.
+        const rx=delta(oldS-x),ry=oldZ-y;
+        const inward=Math.min(0,(delta(target-oldS)*rx+(side-oldZ)*ry)/(rx*rx+ry*ry));
+        [u,v]=resolve(target-inward*rx,side-inward*ry,oldS,oldZ);
+        const sx=delta(u-oldS),sy=v-oldZ;
+        if(sx*sx+sy*sy>maxTravel2)return [x,y];
       }
       const [a,b]=resolve(u,v,x,y);
       if(Math.abs(delta(a-u))+Math.abs(b-v)>.001)return [x,y];

@@ -14,7 +14,7 @@ try{
  const result=await page.evaluate(fast=>{
   const scene=__dbg.RS,all=scene.villages.flatMap(v=>v.houses).concat(scene.masonry.rooms);
   const R=24000/(2*Math.PI),gaps=[],breaches=[];
-  let samples=0,tests=0,obstructed=0;
+  let samples=0,tests=0,obstructed=0,recoveries=0;
   const strip=i=>i-24000*Math.round(i/24000);
   const wrap=i=>(i+24000)%24000;
   scene.scene.traverse(m=>{
@@ -50,6 +50,22 @@ try{
         if(q.round&&Math.abs(t)>.01&&Math.abs(t)>.7*span)continue;
         const depth=q.round?Math.sqrt(half*half-t*t):half;
         const normal=sin*a+cos*b,cross=sin*b-cos*a;
+        // Start with a shoulder already overlapping the wall, as on
+        // landing by a parapet. A second fixture can occupy that side;
+        // only count starts with a stable, reachable recovery on it.
+        for(const side of [-1,1]){
+          const d=depth+(side>0?.06:-.21),h=q.floor+.01;
+          const start=wrap(q.s+normal*d+cross*t),across=q.z+cross*d-normal*t;
+          const project=(s,z)=>strip(s-q.s)*normal+(z-q.z)*cross-depth;
+          const [x,y]=__dbg.collideHouses(start,across,.35,h);
+          if(project(x,y)*side<.3||Math.hypot(strip(x-start),y-across)>.45)continue;
+          const [u,v]=__dbg.collideHouses(x,y,.35,h);
+          if(Math.hypot(strip(u-x),v-y)>.001)continue;
+          const end=wrap(start-side*.23*normal+.07*cross),z=across-side*.23*cross-.07*normal;
+          const [s1,z1]=__dbg.sweepWalls(__dbg.collideHouses,end,z,.35,h,start,across);
+          recoveries++;
+          if(project(s1,z1)*side<-.1)breaches.push([id,q.room.name,'overlap',angle,t,side,project(s1,z1)]);
+        }
         for(const side of [-1,1])for(const bias of [-.42,0,.42]){
           let d=depth+side*.75,p=t-bias*.75;
           let start=wrap(q.s+normal*d+cross*p),across=q.z+cross*d-normal*p;
@@ -71,10 +87,11 @@ try{
       }
     }
   }
-  return {rooms:all.length,tests,samples,obstructed,breaches,gaps:gaps.sort((a,b)=>b[0]-a[0])};
+  return {rooms:all.length,tests,samples,obstructed,recoveries,breaches,gaps:gaps.sort((a,b)=>b[0]-a[0])};
  },process.env.FAST==='1');
  writeFileSync(out+'/report.json',JSON.stringify(result));
- console.log(result.rooms,result.tests,result.samples,result.breaches.length,result.gaps.length,result.obstructed);
+ console.log(result.rooms,result.tests,result.samples,result.breaches.length,result.gaps.length,result.obstructed,result.recoveries);
+ assert(result.recoveries>0);
  assert(result.tests>0&&result.samples>0);
  assert.equal(result.breaches.length,0);
  assert.equal(result.gaps.length,0);

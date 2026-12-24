@@ -10,6 +10,10 @@ Read the shared instructions in `~/Desktop/AI/` first on the owner's Mac. Work d
 
 **Underground terrain.** After playable defects, use the [underground roadmap](docs/ROADMAP.md#underground-terrain--planned) to guide a connected, multi-level watershed. Verify a return journey before extending the system. The expansion is planned, not playable.
 
+**Deferred proposals.** Leave the current grapple in place. The [ark maintenance proposal](docs/ROADMAP.md#ark-maintenance-machines--collaborator-proposal-on-hold) is an archived brief, not canon or an active assignment. Wait for an explicit restart and then a design choice before any modelling. No test yard or combat integration now.
+
+**Contact and shadow regressions.** Include overlapping starts in `tools/wall-review.mjs`; keep the outer shell authoritative after resolving built-ins. Preserve a live middle shadow endpoint's texel phase across zoom and continuous travel. Check `tests/shadow-grid.test.ts` separately from moving sunlight.
+
 ## Creative brief
 
 **Ringworld is a single-player exploration adventure on a smaller version of the engineered, habitable ring imagined in Larry Niven's novel *Ringworld*.** Give the human world the historical depth of a place occupied for many generations. The owner wants unpretentious daily life, sweeping wilderness, ground villages of different sizes and a single great castle above them. Describe those qualities directly. Develop original places and avoid naming other fantasy works in the pitch.

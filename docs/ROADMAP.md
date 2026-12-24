@@ -59,13 +59,24 @@ Follow a household through work, conversation, sleep, absence and reload across 
 
 Let a player learn by observation, use an object and return to see a consequence. Start with a parcel carried from a rack to a working bench, or a mill release uncovering worn mooring stones and a passage. Test interruption, blocked space and persistence. Keep conversation personal, the view free of overhead labels, controls simple and the field glass optical. Make the atlas, prompts and settings agree on one action. Test the keyboard, a single-click trackpad and a controller.
 
-**Ideas to test, not approved features:** a single committed grapple pull rather than mid-air rope management; a hand lantern revealing mineral seams; a seasonal underground branch; a return cargo line between previously reached ledges. Prototype one useful journey before adding a binding or an inventory system. A line never holds an island aloft.
+**On hold:** Keep the existing grapple and its controls unchanged. Do not replace it with an automatic pull or remove it.
+
+**Ideas to test, not approved features:** a hand lantern revealing mineral seams; a seasonal underground branch; a return cargo line between previously reached ledges. Prototype one useful journey before adding a binding or an inventory system. A line never holds an island aloft.
 
 ## Deferred
 
 ### 7. Music
 
 Keep current playback and the [score brief](AUDIO.md#score). Return to composition last. Compare complete performances with the collaborators: sparse exploration cues separated by real quiet, a simple recurring melody, Celtic colour within an orchestral palette, no vocals. This does not defer physical sound fixes.
+
+### Ark maintenance machines — collaborator proposal, on hold
+
+Record only. This is not established lore, a combat milestone or permission to build assets. Keep the following constraints together if the authors reopen the proposal.
+
+- **Origin.** In this proposal the ring was a human-built ecological ark and automated way station. Its sealed machines outlasted the industry that built them. The roughly 4,200 inhabitants of eight settlements and the Court of the Keys understand the science but remelt old metal, use wood-fuel lamps at home and hand-wind small hydroelectric instruments at locks and monasteries. No new heavy industry, aliens, magic or cyberpunk styling.
+- **Work before conflict.** A passer-by can watch safely. Consider clearing sluice silt and patching joints, cleaning and aligning collectors, sounding shafts and bridge piers for fractures, or sealing a restricted lift core. Only deliberate sabotage or crossing a restricted boundary warrants a warning and defensive use of the same tool. No roaming enemy spawns or human-shaped fighters.
+- **Construction.** Read the job from the silhouette. Match the court's weathered ivory limestone and carved marble, verdigris copper, worn gilded brass, smoked bronze and forged iron. Reserve blue glaze, amber light and optical glass for accents. Show bevels, fasteners, gear trains, hoses and wear at contact. Use textured or baked PBR maps for surface colour, roughness, metal and relief. Trace every moving load through real bearings, trunnions, brackets, chains or cylinders. No unsupported floating ornaments.
+- **Approval sequence.** If resumed, first present two or three original non-humanoid alternatives with work cycles, construction and tool reuse. Wait for the authors to choose before scripting or modelling. Only then prepare one to three editable Blender models with named moving parts, textured GLB exports and multi-angle renders. Review separately in a daylight stone-paved Three.js yard with a 1.75 m reference, distance rings, orbit, zoom and eye-level inspection. Check clearance at rest, throughout maintenance, warning, counteraction and stagger, and between states. No main-game integration at this stage.
 
 ## Maintaining this plan
 

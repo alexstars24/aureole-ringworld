@@ -211,6 +211,11 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
           if(b===close&&i===turn)m.s.needsUpdate=true;
           continue;
         }
+        // While this endpoint is still visible, shifting the district or
+        // changing FOV must not move its texel grid. The previous centre
+        // is already on that grid. Adopt a new district only on entry at
+        // zero weight, or on a discontinuous jump to a different view.
+        const origin=b===local&&key===m.key&&!relocated?target:b.pivot;
         m.key=key;
         const a=(key-b.offset)*2*Math.PI/b.cells;
         basis.set(radius*Math.cos(a),radius*Math.sin(a),L.z);
@@ -220,7 +225,7 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
           const unit=2*m.half/m.size;
           centre.copy(cam);
           for(const axis of [ex,ey,basis]){
-            const d=cam.dot(axis)-b.pivot.dot(axis);
+            const d=cam.dot(axis)-origin.dot(axis);
             centre.addScaledVector(axis,Math.round(d/unit)*unit-d);
           }
         }

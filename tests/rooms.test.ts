@@ -1,7 +1,7 @@
 import { createPlayer, idleInput as idle } from '../src/game/player.ts';
 import { expect, it } from 'vitest';
 import type { House } from '../src/ring/villages.ts';
-import { rakeBox, makeRoom, roomFloor, roomRoof, roomSoffit, hitBox, pushRoom, roomLocal, CEILING, DOOR, clearBox, sweepWalls } from '../src/ring/rooms.ts';
+import { furnished, rakeBox, makeRoom, roomFloor, roomRoof, roomSoffit, hitBox, pushRoom, roomLocal, CEILING, DOOR, clearBox, sweepWalls } from '../src/ring/rooms.ts';
 const q = {s:23999,z:0,w:6,d:6,floor:55,heading:0,room:makeRoom(6,6,'Test',0.5)} as House;
 it('leaves the aisle walkable and keeps the lintel, back wall and worktable solid',()=>{
   expect(roomLocal(q,1,0)).toEqual([0,2]); expect(roomFloor(q,0,3.3)).toBeCloseTo(54.9);
@@ -76,6 +76,25 @@ it('stops a single long frame from crossing a thin wall from either side, withou
   }
   expect(sweepWalls(push,12,5,.35,0,8,5)[0]).toBeCloseTo(12);
   expect(sweepWalls(push,12,5,0,0,8,5)[0]).toBeCloseTo(12);
+});
+
+it('recovers a shoulder already in a partition on its original side and keeps the slide',()=>{
+  const push=(x:number,z:number,r:number):[number,number]=>clearBox(x,z,r,10,10.06,-4,4)??[x,z];
+  for(const sign of [-1,1]){
+    const start=10.03+sign*.09,side=10.03+sign*.38;
+    const [x,z]=sweepWalls(push,start-sign*.22,.12,.35,0,start,0);
+    expect(x).toBeCloseTo(side);
+    expect(z).toBeCloseTo(.12);
+    expect(sweepWalls(push,side+sign*.7,.12,.35,0,side,.12)[0]).toBeCloseTo(side+sign*.7);
+  }
+});
+
+it('does not wedge a shoulder between a fixed dresser and the outer wall',()=>{
+  const house={...q,w:10,d:8,room:furnished('corner',.5,false,true)};
+  const push=(x:number,z:number,r:number)=>pushRoom(house,x,z,r,.01,1.8) as [number,number];
+  const [x,z]=sweepWalls(push,4.83,-3.53,.35,0,5.06,-3.46);
+  expect(x).toBeCloseTo(5.35);
+  expect(z).toBeCloseTo(-3.53);
 });
 
 it('rejects a projection through the far side of a compound contact',()=>{
