@@ -1,3 +1,4 @@
+import type { RootSites } from '../ring/root-sites.ts';
 import {rockIndex,type Stone} from '../game/scenery.ts';
 import { stripView } from './surfaces.ts';
 import { wrap, offset } from '../ring/country.ts';
@@ -16,7 +17,7 @@ import { visibleInstances } from './visible.ts';
 import { ambient } from './light.ts';
 import { CIRC, HW, DX, NX, NZ, R } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
-import { regionAt } from '../ring/regions.ts';
+import { growingRegion, regionAt } from '../ring/regions.ts';
 import { hash, mulberry, fbm } from '../ring/noise.ts';
 import {stripUV} from './ground-relief.ts';
 import { L as GL } from './ground.ts';
@@ -25,7 +26,7 @@ const MAXR = 3200, CELL = 5, RAD = 260;
 
 export interface RockCtx { hTex:THREE.DataTexture; bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; uCamS: any; layer: number }
 
-export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreField, ground: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; means: number[][] }, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: RockCtx, body:Masonry, islandStones:Stone[]) {
+export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreField, ground: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; means: number[][] }, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: RockCtx, body:Masonry, islandStones:Stone[], roots:RootSites) {
   // The population is a horizontal disc (also used by collisions), but
   // visibility is three-dimensional. The light and the eye need the
   // same continuous fade, including during a vertical flight.
@@ -149,7 +150,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         const depth = wl - h;
         if (depth > 12) continue; // silt dominates beyond the littoral shelf
         if(Math.abs(z)>HW-2)continue;
-        const sl = slopeAt(s, z), R = regionAt(s), dry=rainShadow(s,z),ash=cinder(s,z);
+        const sl = slopeAt(s, z), dry=rainShadow(s,z),ash=cinder(s,z);
         if (sl > 1.27) continue; // loose scree cannot sit on a sheer wall
         // A strand follows the local water contour, including the far bank
         // at the wrap seam. Keep clear stretches between the gravel patches.
@@ -163,7 +164,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
             const scale=.063+.245*rnd()**2,squash=.36+rnd()*.28,yaw=along+rnd()-.5;
             if(Math.abs(t)>HW-2||Math.hypot(offset(x-camS),t-camZ)>scale*78+111)continue;
             const y=sampleField(H,x,t)+detailAt(x,t),rise=y-sampleField(shore.level,x,t),q=kinds[(h2+j)%kinds.length];
-            if(rise<-.54||rise>.84||q.n>=MAXR||!allow(x,t,.71))continue;
+            if(rise<-.54||rise>.84||q.n>=MAXR||!allow(x,t,.71)||!roots.clear(x,t,y-scale,y+scale,scale))continue;
             const base=q.n++*4;
             q.inst.set([x,t,y-scale*(.055+.42*sl),scale],base);
             q.inst2.set([yaw,squash,.09+.27*(j%3),ash>.05?-ash:rise>0?.18:0],base);
@@ -183,7 +184,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
             const a=(.24+.89*rnd()**2)*(salt?.6:1),thick=.12+.09*rnd(),q=kinds[(j+h2)%kinds.length];
             if(q.n>=MAXR||d>a*78+108||!allow(x,t,.51))continue;
             const y=sampleField(H,x,t)+detailAt(x,t);
-            if(y<sampleField(world.water,x,t)-.11)continue;
+            if(y<sampleField(world.water,x,t)-.11||!roots.clear(x,t,y-a,y+a,a))continue;
             const base=q.n++*4;
             q.inst.set([x,t,y-a*(.023+.27*sl),a],base);
             q.inst2.set([angle+.39*(rnd()-.5),thick,-.45-.54*rnd(),0],base);
@@ -199,7 +200,10 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         const {wind,bare,mobile}=windDeposit(s,z,dry);
         const tor=s>10350&&s<11750&&z>335?granite(s,z):0;
         const wash=Math.min(.57,tor*.22)+ash*.21+dry*(.079+.24*Math.max(0,fbm(s,z,1056,2,842)+.21)+.39*bare);
-        const p = depth > -.2 ? Math.min(.32, .035 + .16*cluster + .12*steep) : Math.min(0.9, 0.75 * steep + 0.8 * scree + bank + 0.07 * cluster + 0.25 * R.terrace * steep + wash);
+        // Geologic terrace follows the bedrock. Sample the warped
+        // surface climate only for stones that actually reach the scene.
+        const terrace=steep>0?regionAt(s).terrace:0;
+        const p = depth > -.2 ? Math.min(.32, .035 + .16*cluster + .12*steep) : Math.min(0.9, 0.75 * steep + 0.8 * scree + bank + 0.07 * cluster + 0.25 * terrace * steep + wash);
         if ((h2 & 0xFFFF) / 65536 > p*(1-.994*mobile)) continue;
         if (!allow(s, z, (h3 >>> 12) / 1048576)) continue;
         const r4 = ((h2 >>> 16) & 0xFFFF) / 65536, r5 = (h3 & 0xFFFF) / 65536;
@@ -207,11 +211,13 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         const big = !strand && (tor>.48?r4>.59&&sl<.63:r4>.93&&sl>.48&&(!wind||bare>.56)); // keep the walkable floor free of person-sized decorative boulders
         const size = strand?.145+.69*r5*r5:depth > -.2 ? .18 + 1.12*r5*r5 : (big ? 2.5 + 3 * r5 : 0.35 + 1.4 * r5 * r5) * (scree > 0.3 ? 0.8 : 1) * (1 + steep * 0.8);
         if (d > Math.min(220,size*78+71)+40 && !(dry>.4&&d<162)) continue;
+        if(!roots.clear(s,z,h-size,h+size,1.16*size))continue;
         const K = kinds[h3 % kinds.length]; if (K.n >= MAXR) continue;
         const o = K.n * 4;
         K.inst[o] = s; K.inst[o + 1] = z; K.inst[o + 2] = h + detailAt(s, z) - size * (0.22 + 0.5 * Math.min(1.2, sl));   // on a slope the downhill side would hang in the air
         K.inst[o + 3] = size;
-        const wet = Math.min(1, Math.max(0, (flow - 4) / 6)) * 0.5 + forest(s, z) * 0.6 + (R.index === 2 || R.index === 7 ? 0.3 : 0);
+        const {climate:R,cedar,marsh}=growingRegion(s,z);
+        const wet = Math.min(1, Math.max(0, (flow - 4) / 6)) * 0.5 + forest(s, z) * 0.6 + .3*(cedar+marsh);
         K.inst2[o] = r4 * 40; K.inst2[o + 1] = (depth > -.2 ? .41 : .6) + 0.5 * ((h3 >>> 16) & 0xFF) / 255; K.inst2[o + 2] = chalk?-.62:Math.min(1, Math.max(R.arid * 1.2 - 0.2, R.terrace,dry)); K.inst2[o + 3] = ash>.05?-ash:Math.min(1, wet) * (1 - R.arid);
         if(tor>.05){
           // Jointed slabs dip with the long axes of the emergent lobes.
@@ -242,7 +248,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
             const scale=(.094+.46*rnd()**2)*(1-.47*j/count),yaw=rnd()*6,squash=.64+.26*rnd();
             if(q.n>=MAXR||Math.abs(t)>HW-1||Math.hypot(offset(x-camS),t-camZ)>scale*78+111)continue;
             const y=sampleField(H,x,t),grade=slopeAt(x,t);
-            if(grade>.74||y<sampleField(world.water,x,t)+.1||!allow(x,t,.51))continue;
+            if(grade>.74||y<sampleField(world.water,x,t)+.1||!allow(x,t,.51)||!roots.clear(x,t,y-scale,y+scale,scale))continue;
             const at=q.n++*4;
             q.inst.set([x,t,y+detailAt(x,t)-scale*(.093+.39*grade),scale],at);
             q.inst2.set([yaw,squash,.59+.39*(j%3)/2,0],at);
@@ -260,6 +266,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
             const h=sampleField(H,s,z),sl=slopeAt(s,z),q=kinds[j%kinds.length];
             const yaw=rand()*6,moss=rand()*.68;
             if(sl>.82||q.n>=MAXR||Math.hypot(s-camS,z-camZ)>Math.min(220,size*78+71)+40)continue;
+            if(!roots.clear(s,z,h-size,h+size,1.16*size))continue;
             const o=q.n++*4;
             q.inst.set([s,z,h+detailAt(s,z)-size*(.14+.48*sl),size],o);
             q.inst2.set([yaw,j<3?1.01:.75,.045,moss],o);

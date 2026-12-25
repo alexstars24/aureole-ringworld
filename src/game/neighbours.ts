@@ -30,6 +30,22 @@ function sectionGap(b:Section,s:number,z:number,h:number,r:number){
   }
   return gap;
 }
+// The centre ray can miss a thin lip while jumping beside it. Sample
+// the same rounded cross section used by the lens, returning the height
+// of the crown, not the centre of the sphere.
+function headroom(b:Section,s:number,z:number,foot:number,head:number){
+  const centre=b.at(s,z);
+  let low=centre&&foot<centre.low?centre.low:Infinity;
+  if(head<=0)return low;
+  for(let i=0;i<rim.length;i+=2){
+    const [x,y]=rim[i];
+    const q=b.at(s+x*head*.8,z+y*head*.8);
+    if(q&&foot<q.low)low=Math.min(low,q.low+.4*head);
+    const edge=b.at(s+x*head,z+y*head);
+    if(edge&&foot<edge.low)low=Math.min(low,edge.low+head);
+  }
+  return low;
+}
 function slideSection(b:Section,step:number,s:number,z:number,r:number,h:number,height:number,
   fromS:number,fromZ:number):[number,number]{
   const blocked=(x:number,y:number)=>{
@@ -93,24 +109,22 @@ export class Neighbours {
     }
     return high;
   }
-  soffit(s:number,z:number,foot:number){
+  soffit(s:number,z:number,foot:number,head=0){
     let low=Infinity;
     for(const v of this.wood){
-      if(v.high<=foot||v.low>=low||Math.abs(z-v.z)>Math.abs(v.d)+span(v))continue;
-      const y=woodHeight(v,s,z,-1);
+      if(v.high<=foot||v.low>=low||Math.abs(z-v.z)>Math.abs(v.d)+span(v)+head||
+         Math.abs(offset(s-v.s))>Math.abs(v.x)+span(v)+head)continue;
+      const y=woodHeight(v,s,z,-1,head)+head;
       if(foot<y)low=Math.min(low,y);
     }
     for(const b of this.stone){
-      const q=b.at(s,z);
-      if(q&&foot<q.low)low=Math.min(low,q.low);
+      if(foot>=b.h+b.top||Math.abs(z-b.z)>b.r+head||Math.abs(offset(s-b.s))>b.r+head)continue;
+      low=Math.min(low,headroom(b,s,z,foot,head));
     }
-    for(const cap of this.caps){
-      const q=cap.at(s,z);
-      if(q&&foot<q.low)low=Math.min(low,q.low);
-    }
+    for(const cap of this.caps)if(nearCap(cap,s,z,head))low=Math.min(low,headroom(cap,s,z,foot,head));
     for(let i=0;i<this.fixed;i++){
       const v=this.bodies[i];
-      if(foot<v.bottom&&offset(s-v.s)**2+(z-v.z)**2<=v.r**2)low=Math.min(low,v.bottom);
+      if(foot<v.bottom&&offset(s-v.s)**2+(z-v.z)**2<=(v.r+head)**2)low=Math.min(low,v.bottom);
     }
     return low;
   }

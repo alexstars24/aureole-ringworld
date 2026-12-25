@@ -34,21 +34,27 @@ function thornPlan(seed:number){
     const f=j/7,primary=j<4;
     const a=bearing+(j%4)*2.4+.45*r()+(primary?0:j%2?.79:-.96);
     const from=primary?between(start,head,.72+j*.09):scaffold[j-4];
-    const tip=.75+.131*f+.059*r()-(broken&&j<3?.143:0);
+    // Older arms sag outward under an asymmetric load, younger shoots
+    // rise into the resulting openings. Keep the same elbow and notch
+    // on the contact skeleton and all three distant projections.
+    const load=primary?.5+.5*Math.sin(3*a+bearing):0;
+    const tip=.746+.138*f+.061*r()-load*.115-(broken&&j<3?.115:0);
     // Let a strong scaffold carry a wider table and leave sky
     // through the adjoining weak fork. Keep that gap in the far bake.
     const vigour=.5+.5*Math.cos(2*a-bearing);
-    const reach=(.325-.111*f)*(.78+.24*r()+.19*vigour);
+    const reach=(.325-.111*f)*(.74+.24*r()+.19*vigour+.13*load);
     const shoulder=sum(from,turn(a+(j%2?.73:-.5),reach*(primary?.28:.22),
-      primary?.12+.11*r():.035+.075*r()));
+      primary?.119+.11*r()-load*.068:.035+.075*r()));
     scaffold.push(shoulder);
     const fork=sum(shoulder,turn(a-.22,reach*.39,tip-shoulder[1]-.145-.121*r()));
     const pair=[];
     if(j!==(broken?4:2)&&!(broken&&j===1)){
       for(const side of [-1,1]){
-        const end=sum(fork,turn(a+side*(.41+.55*r()),.49*reach,tip-fork[1]+.036*r()));
+        const flare=side*Math.sin(a+bearing);
+        const end=sum(fork,turn(a+side*(.41+.55*r()),(.49+.114*flare)*reach,
+          tip-fork[1]+.036*r()-.047*flare));
         const heart=sum(between(fork,end,.63),turn(a+side*1.48,.031,-.024));
-        pair.push({end,heart,size:.068+.047*r()+.04*vigour,dye:.72+.37*r()+.21*vigour});
+        pair.push({end,heart,size:.068+.047*r()+.04*vigour+.013*flare,dye:.72+.37*r()+.21*vigour});
       }
     }
     arms.push({from,shoulder,fork,pair});

@@ -32,6 +32,8 @@ Only first Explore and confirmed New game reroll dry footing across the ring. Co
 
 Preserve mixed post/ledge escape and rounded lens tests. Include overlapping starts in `tools/wall-review.mjs`; resolve built-ins without losing the outer shell. Keep the zero contour in the cut-rock source grid and interpolate the conversion to metres for contact. Test two adjacent obstacles and a real gap, passing bodies beside trees, rock landings in shallow water and the live island floor, not the old shaft elevation.
 
+The scenery review also samples tree bases against actual stone sections. Inspect both the trunk centre and the outer samples. A result of zero excludes neither unresolved branches nor unsampled overlaps. Keep [paired dry and damp ground](ART.md#pasture-across-distance) in distance tests; the dry control must retain gold without making the whole drainage channel gold too.
+
 ## Light and motion
 
 Run `node tools/walk-review.mjs captures/walk Ringworld.html` for real approaches and tiny turns. Also repeat the short order; a longer run can hide a return failure:

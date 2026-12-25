@@ -36,6 +36,16 @@ export function dryWash(s:number,z:number){
   return {apron,run,fringe,bank};
 }
 
+// Dry season: shallow groundwater outlasts running water in the bed.
+// Keep tree habit tied to the regional climate, not this season's leaves.
+export function curedCover(s:number,z:number){
+  const table=savanna(s,z);
+  if(!table)return 0;
+  const {run,fringe,apron}=dryWash(s,z);
+  const retention=ss(-.21,.38,fbm(s,z,381,3,216)+apron*.25);
+  return table*(1-(.49*run+.21*fringe+.112*apron)*(.62+.38*retention));
+}
+
 // Weathered granite ribs. Model the buried foot and emergent lobes in
 // the height field itself so that they persist past the small-rock cut.
 const ribs=[

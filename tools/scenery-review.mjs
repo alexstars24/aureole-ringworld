@@ -74,5 +74,45 @@ for(const [s,z,h,H,a,t,ground] of trees){
  assert.ok(registered&&xyz[0]<x&&xyz[0]>x-2.35,'missed trunk '+s);
  }
 }
+// Sample only exposed intersections: roots buried in soil and leaf contact
+// aren't evidence that a trunk grew through solid rock. The rock query is
+// the actual tilted fracture cut, not its bounding circle.
+const substrate=await page.evaluate(()=>{
+  const r=__dbg.RS,seen=new Set(),failures=[];
+  let stones=0,pairs=0,sites=0,cores=0;
+  for(let i=0;i<120;i++){
+    for(const z of [-835,-420,-80,340,748]){
+      const s=i*200+(z>0?20:120),h=r.groundAt(s,z);
+      r.prepareScenery(s,z,h);
+      sites++;stones+=r.boulders.length;
+      for(const tree of r.trunks){
+        if(tree.top<3.5)continue;
+        const key=tree.s+':'+tree.z;
+        if(seen.has(key))continue;
+        seen.add(key);
+        const floor=r.groundAt(tree.s,tree.z);
+        for(const b of r.boulders){
+          const dx=Math.abs(b.s-tree.s),dz=b.z-tree.z;
+          const radius=tree.r*.67;
+          if(Math.min(dx,24000-dx)**2+dz*dz>(b.r+radius)**2)continue;
+          pairs++;
+          for(let j=-1;j<8;j++){
+            const x=tree.s+(j<0?0:radius*Math.cos(j*Math.PI/4)),y=tree.z+(j<0?0:radius*Math.sin(j*Math.PI/4));
+            const q=b.at(x,y);
+            if(q&&q.high>(j<0?floor:r.groundAt(x,y))+.24&&q.low<tree.h+tree.top*.3){
+              if(j<0)cores++;
+              failures.push([tree.s,tree.z,tree.h,tree.top,q.high-floor]);
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+  return {sites,trees:seen.size,stones,pairs,cores,count:failures.length,first:failures.slice(0,5)};
+});
+console.log('Exposed tree / rock sites',substrate);
+assert.ok(substrate.trees>30000&&substrate.stones>50000,'Incomplete substrate survey');
+assert.equal(substrate.count,0,'Exposed rocks intersect the bases of trees');
 assert.deepEqual(errors,[]);
 }finally{await b.close()}

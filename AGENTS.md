@@ -14,6 +14,8 @@ Use [What makes this world worth exploring?](docs/PRINCIPLES.md) to judge a prop
 - Discuss first unless asked to implement. A question, an attractive proposal or a collaborator's draft does not authorise edits, downloads or publication. Respect explicit limits and stopping points. Within authorised work, independently look for omissions, counterexamples and simpler alternatives. Explain material disagreements and bring decisions about scope or identity back to the owners.
 - Test your own default too. Name the strongest alternative, the cost of the choice and what would change your mind. A previous agent's solution is evidence of a decision, not proof it still works. Correct the owning document when a decision changes; do not turn each example into a permanent rule.
 
+**Realism is the target within a playable frame budget.** Optimise how a real effect is represented, not whether a defect is acceptable. A visible solid that can be crossed, unintended overlaps between models, missing clearance and conspicuously flat or repeating surfaces are defects. Test all four. Preserve geometry where motion reveals depth; simplify what is genuinely unresolved. See [the pasture comparison](docs/ART.md#pasture-across-distance) and [field checks](docs/PLAYTESTING.md).
+
 ## What is currently agreed?
 
 - [Free exploration](docs/GAME_DESIGN.md#free-exploration) is the core. Enter directly. No prologue, assigned goals, quests, collection chores, staged races or rooftop signalling. Preserve the block-print traveller, nine resident profiles and existing saves and settings, including the retired study's separate data.

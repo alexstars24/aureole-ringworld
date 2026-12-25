@@ -34,10 +34,13 @@ export function sweepContact(v:Rod,s:number,z:number,h:number,height:number,r:nu
 
 // Intersect a vertical ray with the same sweep. A horizontal limb can
 // support feet without filling in the passage below it.
-export function sweepHeight(v:Rod,s:number,z:number,sign:1|-1){
+export function sweepHeight(v:Rod,s:number,z:number,sign:1|-1,clearance=0){
   const x=offset(s-v.s),z0=z-v.z;
-  const a=v.x*v.x+v.d*v.d-v.dr*v.dr,b=x*v.x+z0*v.d+v.r*v.dr;
-  const c=v.r*v.r-x*x-z0*z0;
+  // For head clearance sweep the centre of a sphere against the
+  // limb. Both endpoints grow equally, so the taper is unchanged.
+  const radius=v.r+clearance;
+  const a=v.x*v.x+v.d*v.d-v.dr*v.dr,b=x*v.x+z0*v.d+radius*v.dr;
+  const c=radius*radius-x*x-z0*z0;
   const end=c+2*b-a;
   let y=Math.max(c>=0?sign*v.h+Math.sqrt(c):-Infinity,end>=0?sign*(v.h+v.y)+Math.sqrt(end):-Infinity);
   // Interior maximum of sign*height + sqrt(c + 2bt - at²).

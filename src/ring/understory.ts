@@ -6,7 +6,8 @@ import {sampleField,type WorldData} from './field.ts';
 import {fbm,hash,ss} from './noise.ts';
 import {cinder,glade} from './habitats.ts';
 import {granite,dryWash,rainShadow,savanna} from './rain-shadow.ts';
-import {regionAt} from './regions.ts';
+import {growingRegion} from './regions.ts';
+import type {RootSites} from './root-sites.ts';
 import {canopyGap} from './stands.ts';
 import {offset} from './country.ts';
 
@@ -15,7 +16,7 @@ const pitch=4,cols=CIRC/pitch,span=100; // divides cols, wider than one diameter
 type Bush={s:number;z:number;h:number;height:number;angle:number;width:number;tint:number;scrub:boolean;grass:number};
 type Sample=(s:number,z:number)=>number;
 export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:Sample,detail:Sample,
-    allow:(s:number,z:number,roll:number)=>boolean){
+    allow:(s:number,z:number,roll:number)=>boolean,roots?:RootSites){
   const tags=new Int32Array(span*span).fill(-1),plants=new Array<Bush|undefined>(tags.length);
   function grow(x:number,y:number):Bush|undefined{
     const seed=hash(x,y,521),choice=hash(x,y,522),roll=(choice&65535)/65536;
@@ -43,7 +44,7 @@ export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:
     // suppresses it. Give the wet margin its own chance before rejecting.
     const flow=world.flow[Math.floor((z+HW)/DX)*NX+Math.floor(s/DX)]/12;
     const wet=ss(5,9,flow)*ss(5,.5,h-water);
-    const region=regionAt(s);
+    const region=growingRegion(s,z).climate;
     if(h>380-region.cold*150||roll>chance*(1+1.2*wet)*(1-.65*region.arid))return;
     const light=f>.12?canopyGap(s,z):1;
     if(roll>chance*(1+1.2*wet)*(1-.65*region.arid)*(1-.97*rainShadow(s,z))*(.48+.52*light)
@@ -57,6 +58,7 @@ export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:
     const scrub=(form&255)/255<.15+.5*Math.min(1,region.cold+region.arid)+.72*grass;
     const age=((form>>>8)&65535)/65536;
     const height=(.68+1.89*age*age+.65*nursery*age)*(1+.38*f+.11*wet)*(scrub?.8:1)*(1+grass*(.13+.47*shelter));
+    if(roots&&!roots.clear(s,z,h-.35,h+height,.11*height))return;
     return {s,z,h:h+detail(s,z)-.12-slope*height*.3,height,scrub,grass,
       angle:(form>>>24)/255*6.283,width:.81+.72*hash(x,y,524)/4294967296+.44*grass,
       tint:Math.min(1,(choice>>>16)/65536*.7+region.arid*.6+grass*.32)};

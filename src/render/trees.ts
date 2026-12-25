@@ -272,13 +272,13 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
   const kinds=[...trees.flat(),...bushes.flat()];
   const NEAR_B=43;
   const fAt=forestSampler(forest);
-  const understory=brushSurvey(world,fAt,detailAt,allow);
   const survey=surveyStands(world,villages,beds,fAt,detailAt,allow,ground);
+  const understory=brushSurvey(world,fAt,detailAt,allow,survey.roots);
   const crowns=distantCrowns(scene,fol,C,survey,shape,paint);
   const trunks:Timber[]=[];
   let lastS=NaN,lastZ=NaN,lastH=NaN,lastLens=0;
   return {
-    trunks,
+    trunks,roots:survey.roots,
     update(s:number,z:number,eye:THREE.Vector3,fov:number) {
       // Snap the survey, not the eye. Returning to a spot from either
       // direction selects the same cut. Height matters in free flight.
@@ -303,8 +303,8 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const slot=thorn>=0?5+thorn:kind===ALDER?4:(kind===FIR?0:2)+id%2;
         const K=trees[cut][slot];
         // A full batch falls back to the distant cut at the same root.
-        if(K.n>=K.limit)return false;
         if(d2<105**2)trunks.push(timber(s,z,h,height,angle,width,tint,id,trees[WALK][slot].geo.userData.wood));
+        if(K.n>=K.limit)return false;
         const o=4*K.n++;
         K.inst[o]=s;K.inst[o+1]=z;K.inst[o+2]=h;K.inst[o+3]=height;
         K.inst2[o]=angle;K.inst2[o+1]=width;K.inst2[o+2]=tint;K.inst2[o+3]=profile(form);
@@ -316,7 +316,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         if(d>RB*RB)continue;
         const K=bushes[d<NEAR_B*NEAR_B?0:1][0];if(K.n>=K.limit)continue;
         const o=4*K.n++;
-        if(p.height*p.width>1.9&&d<80**2)
+        if(p.height*p.width>=1.55&&d<80**2)
           trunks.push(timber(p.s,p.z,p.h,p.height,p.heading,p.width,p.tint,0,bushes[0][0].geo.userData.wood,true));
         K.inst.set([p.s,p.z,p.h,p.height],o);K.inst2.set([p.heading,p.width,p.tint,0],o);
       }
@@ -324,7 +324,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const K=bushes[d2<NEAR_B**2?0:1][+p.scrub];
         if(K.n>=K.limit)return;
         const j=4*K.n++;
-        if(p.height*p.width>1.9&&d2<80**2)
+        if(p.height*p.width>=1.55&&d2<80**2)
           trunks.push(timber(p.s,p.z,p.h,p.height,p.angle,p.width,p.tint,0,bushes[0][+p.scrub].geo.userData.wood,true));
         K.inst[j]=p.s;K.inst[j+1]=p.z;K.inst[j+2]=p.h;K.inst[j+3]=p.height;
         K.inst2[j]=p.angle;K.inst2[j+1]=p.width;K.inst2[j+2]=p.tint;K.inst2[j+3]=p.grass;

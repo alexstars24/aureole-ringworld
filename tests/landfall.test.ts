@@ -55,6 +55,9 @@ it('samples the tilted gills and crown of the rendered bell without closing the 
   const q=shell.at(lip-.12,0)!;
   const y=(q.low+q.high)/2;
   expect(shell.at(lip+.04,0)).toBeUndefined();
+  expect(n.soffit(lip+.04,0,6)).toBe(Infinity);
+  expect(n.soffit(lip+.04,0,6,.16)).toBeLessThan(cap.high+2);
+  expect(n.soffit(lip+.25,0,6,.16)).toBe(Infinity);
   expect(n.cameraGap(lip+.04,0,y,.16)).toBeLessThanOrEqual(0);
   expect(n.cameraGap(lip+.04,0,6,.16)).toBeGreaterThan(0);
   const pass=(h:number)=>sweepWalls((x,z)=>[x,z],4,0,.35,h,17,0,n.slide.bind(n));

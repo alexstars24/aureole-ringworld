@@ -1,5 +1,6 @@
 // The eight regions around the ring and their terrain character. Shared by the
 // offline bake (tools/bake/world.ts) and the game (names, ambience, biomes).
+import { fbm, ss } from './noise.ts';
 import { CIRC } from './const.ts';
 
 export interface Region {
@@ -26,8 +27,6 @@ export const REGIONS: Region[] = [
 ];
 export const REGION_LEN = CIRC / REGIONS.length;   // 3 km of circumference each
 
-const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-
 /** Blend weights of the two regions around position s (meander supplied by the caller). */
 export function regionBlend(s: number): { a: number; b: number; t: number } {
   const r = (((s / REGION_LEN) % REGIONS.length) + REGIONS.length) % REGIONS.length;
@@ -43,6 +42,18 @@ export function regionAt(s: number): Region & { index: number } {
   const A = REGIONS[a], B = REGIONS[b];
   const m = (k: keyof Region) => (A[k] as number) * (1 - t) + (B[k] as number) * t;
   return { name: t < 0.5 ? A.name : B.name, index: t < 0.5 ? a : b, base: m('base'), hills: m('hills'), mount: m('mount'), terrace: m('terrace'), mesa: m('mesa'), basins: m('basins'), arid: m('arid'), cold: m('cold') };
+}
+
+// Regional names are discrete. Growing conditions, species frequencies
+// and lichen are not. Share the soil survey's displaced boundary; blend
+// the *probabilities*, not the shape of individual trees.
+export function growingRegion(s:number,z:number){
+  const station=s+420*fbm(s,z,24,3,7);
+  const {a,b,t}=regionBlend(station),u=ss(.42,.58,t);
+  const share=(i:number)=>a===i?1-u:b===i?u:0;
+  const cedar=share(2),marsh=share(7);
+  return {climate:regionAt(station),cedar,marsh,
+    standBias:.063+.287*cedar+.107*(share(4)+share(5))};
 }
 
 /** Each region's town (docs/WORLD.md) and what kind of ground it wants. */

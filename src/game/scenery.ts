@@ -31,9 +31,9 @@ export function timber(s:number,z:number,h:number,H:number,angle:number,width:nu
     }
     const rods:Rod[]=[];
     for(const [base,tip] of plan){
-      if(!base.trunk&&Math.max(base.r,tip.r)*width*H<(bush?.043:.058)&&base.r<.018)continue;
+      if(!base.trunk&&Math.max(base.r,tip.r)*width*H<(bush?.035:.045)&&base.r<.018)continue;
       const p=grow(base),q=grow(tip);
-      if(bush&&p.r<.043)continue;
+      if(bush&&Math.max(p.r,q.r)<.035)continue;
       rods.push({...p,x:q.s-p.s,y:q.h-p.h,d:q.z-p.z,dr:q.r-p.r,
         low:Math.min(p.h-p.r,q.h-q.r),high:Math.max(p.h+p.r,q.h+q.r)});
     }

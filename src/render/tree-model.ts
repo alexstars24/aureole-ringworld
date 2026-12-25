@@ -415,9 +415,9 @@ export function bush(seed:number,cut:number,twig=false){
     for(let j=0;j<6;j++){
       const b=a+j*2.4,q=sum(tip,turn(b,.181,.25*fine()-.121));
       const v=.23+fine()*.23;
-      if(!twig&&j%3===0){
+      if(j%3===0){
         limb(g,tip,q,.006,.0015,3);
-        flush(g,tip,q,b,v*.31,c);
+        flush(g,tip,q,b,v*(twig?.24:.31),c);
         continue;
       }
       card(g,q,turn(b,v,.15*fine()),turn(b+1.57,v*(fine()-.5),v),c,twig?1:0,nrm,ao);

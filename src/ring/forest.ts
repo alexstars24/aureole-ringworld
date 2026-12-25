@@ -4,7 +4,7 @@ import { dryWash, rainShadow, savanna } from './rain-shadow.ts';
 // Shared canopy density for terrain colour, tree placement and grazing habitat.
 import { CIRC, HW, NX, NZ, DX } from './const.ts';
 import { sampleField, type WorldData } from './field.ts';
-import { regionAt } from './regions.ts';
+import { growingRegion } from './regions.ts';
 import { fbm, ss } from './noise.ts';
 
 // Whole rows span both rims exactly; texel centres must match normalized GPU sampling.
@@ -22,10 +22,10 @@ export function forestMap(world: Pick<WorldData,'height'|'water'|'flow'>) {
     const gx = (sampleField(world.height, s + 8, z) - sampleField(world.height, s - 8, z)) / 16;
     const gz = (sampleField(world.height, s, z + 8) - sampleField(world.height, s, z - 8)) / 16;
     const slope = Math.hypot(gx, gz);
-    const R = regionAt(s + 420 * fbm(s, z, 24, 3, 7));
+    const {climate:R,standBias,marsh}=growingRegion(s,z);
     const flow = world.flow[Math.min(NZ - 1, Math.floor((z + HW) / DX)) * NX + Math.floor(s / DX) % NX] / 12;
     const wet = Math.min(1, Math.max(0, (flow - 4) / 7));
-    const stands = fbm(s, z, 160, 4, 301) + 0.35 * wet - 0.25 * R.arid + (R.index === 2 ? .35 : R.index === 4 || R.index === 5 ? .17 : .063);
+    const stands = fbm(s, z, 160, 4, 301) + 0.35 * wet - 0.25 * R.arid + standBias;
     const sl = Math.min(1, Math.max(0, (slope - 0.02) / 0.1)) * Math.min(1, Math.max(0, (1.18 - slope) / .51));
     const snowLine = 495 - R.cold * 180;
     let d = sl * (1 - R.arid) * Math.min(1, Math.max(0, (stands + 0.05) / 0.25)) * Math.min(1, Math.max(0, (snowLine - 40 - h) / 60));
@@ -43,6 +43,14 @@ export function forestMap(world: Pick<WorldData,'height'|'water'|'flow'>) {
     // Only the deep shaded folds carry copses. On the rolling bank,
     // read the shape of the hills rather than a belt of mixed forest.
     d*=1-pasture*(.99-.49*ss(.48,.79,stands));
+    // Sheltered toes carry irregular copses, not a uniform sprinkling
+    // of isolated trees. Preserve the open shoulders between folds.
+    if(pasture>0&&h<347){
+      const toe=(sampleField(world.height,s-46,z)+sampleField(world.height,s+46,z)+
+        sampleField(world.height,s,z-46)+sampleField(world.height,s,z+46))*.25-h;
+      const pocket=ss(.32,3.7,toe)*ss(.5,.19,slope)*ss(347,288,h);
+      d=Math.max(d,pasture*pocket*ss(.04,.32,stands+wet*.16)*.43);
+    }
     // Keep grazing lawns open. Remnant galleries root at the edge
     // of seasonal cuts and on a few isolated pockets of deeper soil.
     const grass=savanna(s,z);
@@ -59,7 +67,7 @@ export function forestMap(world: Pick<WorldData,'height'|'water'|'flow'>) {
     d*=1-openRock(s,z);
     if(z< -486&&s>19376&&s<21268)d*=ss(.59,1,Math.hypot((s-20322)/946,(z+838)/352));
     if(s>80&&s<2820)d*=ss(9,21,h);
-    if (R.index === 7) d *= 0.25;
+    d*=1-.75*marsh;
     f[y * FX + x] = Math.round(Math.min(1, d) * 255);
   }
   return f;

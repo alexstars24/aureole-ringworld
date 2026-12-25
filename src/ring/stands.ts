@@ -2,10 +2,11 @@
 // the forest floor. The eye chooses a representation, never a planting site.
 import { CIRC, HW, DX, NX, NZ, R } from './const.ts';
 import { sampleField, type WorldData } from './field.ts';
-import { regionAt } from './regions.ts';
+import { growingRegion } from './regions.ts';
 import { fbm, hash, ss } from './noise.ts';
 import { cinder, floodwood, glade, springBank } from './habitats.ts';
 import { granite, rainShadow, savanna } from './rain-shadow.ts';
+import { RootSites } from './root-sites.ts';
 import { groves } from './groves.ts';
 import type { Stratum } from './strata.ts';
 import type { Village } from './villages.ts';
@@ -76,7 +77,10 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
   allow:(s:number,z:number,rnd:number)=>boolean, ground:Uint8Array){
   const bins=new Map<number,{x:number;y:number;lo:number;hi:number;items:number[]}>();
   let total=0;
+  const roots=new RootSites();
   function plant(s:number,z:number,h:number,height:number,heading:number,width:number,tint:number,form:number){
+    const collar=height*width*(treeForm(form)===FIR?.036:.061);
+    if(!roots.claim(s,z,h-.1,h+height,collar))return;
     const x=Math.floor(s/BLOCK),y=Math.floor((z+HW)/BLOCK);
     const id=y*CIRC/BLOCK+x;
     let bin=bins.get(id);
@@ -87,6 +91,15 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     // No shadow on the valley floor from roots on the nursery or a roof.
     if(form<PLANTED||h-sampleField(world.height,s,z)<1)
       shadeRoot(ground,s,z,2.7+height*width*(treeForm(form)===FIR?.39:.49));
+  }
+  // Reserve planted avenues before natural recruitment.
+  const gardens=groves(world,villages,beds);
+  for(const p of gardens)if(p.kind!==2){
+    const roll=hash(Math.floor(p.s*8),Math.floor(p.z*8),527)/4294967296;
+    // Keep clipped avenues slim and orchard trees within their plots.
+    const form=p.kind===FIR?(p.width<.57?1:roll<.36?2:0):roll<.17?5:roll<.45?6:4;
+    const width=p.width*(form===1?1:Math.min(1,forms[form].w));
+    plant(p.s,p.z,p.h,p.height,p.heading,width,p.tint,form+PLANTED);
   }
   for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
     const a=hash(col,row,501), b=hash(col,row,502);
@@ -107,12 +120,12 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
       sampleField(world.height,s,z+3)-sampleField(world.height,s,z-3))/6;
     const c=hash(col,row,503);
     if(grade>(f<.05?.64:1.24)||!allow(s,z,(c>>>20)/4096))continue;
-    const region=regionAt(s), cold=region.cold+Math.max(0,(h-200)/250);
+    const {climate:region,cedar}=growingRegion(s,z), cold=region.cold+Math.max(0,(h-200)/250);
     const cohort=fbm(s,z,244,2,531);
     // Mature, grazed trees branch above browsing height. Leave the
     // ground open between broad, spreading crowns even at long range.
     const spread=grass>0&&hash(col,row,505)/4294967296<grass;
-    const fir=!spread&&!alder&&!spring&&(c&255)/255<(region.index===2?.66:.19)+.55*Math.min(1,cold)+cohort*.49;
+    const fir=!spread&&!alder&&!spring&&(c&255)/255<(.19+.47*cedar)+.55*Math.min(1,cold)+cohort*.49;
     const size=((c>>>8)&4095)/4096,turn=(c>>>24)/255;
     const extra=hash(col,row,504),roll=(extra&1023)/1024;
     const open=Math.max(0,Math.min(1,1-f+.38*grade-.27*cohort));
@@ -120,7 +133,7 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     // Old isolated trees can carry a high umbrella. Young trees
     // growing side by side in wash margins form low broken thickets.
     const age=(spread?.18+size*size*(1.09-.89*f):.46+size*.94)*(1-.42*gap);
-    const height=(fir?(region.index===2?23.7:17):alder?10:spring?8.7:13)*
+    const height=(fir?(17+6.7*cedar):alder?10:spring?8.7:13)*
       age*(.78+.34*f+.18*cohort)*(form===5?1.33:form===3?.87:1);
     const base=h+detailAt(s,z)-.25-grade*.41;
     const width=forms[form].w*(.76+.32*((extra>>>11)&1023)/1024+.15*open)*(spread?.94+.42*size:1);
@@ -144,14 +157,6 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
         angle,width*(.78+.29*age),age,form);
     }
   }
-  const gardens=groves(world,villages,beds);
-  for(const p of gardens)if(p.kind!==2){
-    const roll=hash(Math.floor(p.s*8),Math.floor(p.z*8),527)/4294967296;
-    // Keep clipped avenues slim and orchard trees within their plots.
-    const form=p.kind===FIR?(p.width<.57?1:roll<.36?2:0):roll<.17?5:roll<.45?6:4;
-    const width=p.width*(form===1?1:Math.min(1,forms[form].w));
-    plant(p.s,p.z,p.h,p.height,p.heading,width,p.tint,form+PLANTED);
-  }
   const stands=Array.from(bins.values(),({x,y,lo,hi,items})=>{
     const bound=patchBounds(x*BLOCK,y*BLOCK-HW,BLOCK,lo-3,hi+4);
     // On a distant ridge a lone tree, a windbreak or the tallest trees
@@ -170,7 +175,7 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     });
     return {...bound,radius:bound.radius+27,trees,scores};
   });
-  return {stands,total,shrubs:gardens.filter(p=>p.kind===2)};
+  return {stands,total,roots,shrubs:gardens.filter(p=>p.kind===2)};
 }
 
 // Exact chord on the cylinder, not the distance walked along its floor.

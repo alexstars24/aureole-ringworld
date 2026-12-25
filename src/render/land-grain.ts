@@ -171,20 +171,24 @@ export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,wate
   const fell=mix(lea,vec3(.106,.159,.062),upland.mul(.69));
   const green=mix(fell,vec3(.218,.163,.078),smoothstep(.43,.78,dry));
   const growth=pastureGrowth(lie,water,wet);
+  // On convex ground the short turf goes to seed first. Change hue
+  // more than luminance so the same ridge still reads under moving sun.
+  const seed=lie.ridge.mul(.58).add(growth.oneMinus().mul(.32)).mul(watered.oneMinus());
+  const pasture=mix(green,vec3(.156,.194,.055),seed.mul(smoothstep(.72,.32,dry)));
   // Cured grass holds amber on the exposed shoulders. Seed in the
   // gullies stands taller and paler; live meadow survives at wet toes.
   // A few metres of relief do not change a whole stand from dry
   // ochre to a different grass species. Moisture mainly affects height.
   // A sheltered, taller stand is paler, not more orange. In
   // particular dry native grass does not turn grey in a shaded wash.
-  const hay=mix(vec3(.365,.231,.078),vec3(.437,.268,.102),growth);
+  const hay=mix(vec3(.372,.225,.071),vec3(.421,.264,.097),growth);
   // Retain olive leaves only in concave, watered runs. The intervening
   // table stays straw even after the individual clumps leave the view.
   // Collected runoff alone does not turn dry grass green. Regrowth
   // needs both a converging hollow and a persistent supply of water.
   const wash=lie.hollow.mul(wet).mul(smoothstep(210,32,water)).mul(.27);
   const cured=straw.mul(edge.mul(wet.mul(.73).add(.13)).max(wash).oneMinus());
-  return {colour:mix(green,hay,cured),growth,cured};
+  return {colour:mix(pasture,hay,cured),growth,cured};
 }
 
 // Lines of seed heads follow a prevailing wind. Broad changes in leaf
@@ -192,9 +196,9 @@ export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,wate
 export function windGrass(q:Surface,gust:any,cured:any){
   const flow=vec2(q.n1.mul(.029).add(q.n2.mul(.009)),
     q.n1.mul(.047).add(q.h.mul(.0019)).sub(q.n2.mul(.014)));
-  const lay=grain(q,across,.00091,.0076,flow,.59);
+  const lay=grain(q,across,.00185,.0052,flow,.59);
   const bend=vec2(lay.g.mul(.056),lay.a.mul(.118)).add(flow.yx);
-  const tufts=grain(q,[.88,.475],.034,.119,bend,.36);
+  const tufts=grain(q,[.88,.475],.049,.097,bend,.36);
   const tips=lay.g.mul(.64).add(tufts.b.mul(.73));
   // Longer leaves turn their paler undersides to the wind. Break up
   // each front at the stand scale; leave a short sward almost still.
@@ -202,16 +206,18 @@ export function windGrass(q:Surface,gust:any,cured:any){
   const turn=gust.sub(.5).mul(ears.mul(.17).add(.033)).mul(smoothstep(1.63,.46,q.pixel));
   // The sides of a windrow reflect differently. Narrow, uneven
   // highlights run with the lay, instead of circular changes of dye.
-  const rows=grain(q,[.916,.401],.0103,.039,vec2(lay.a.mul(.122),lay.r.mul(.128)).sub(flow),.74);
-  const comb=rows.r.sub(rows.b).mul(.046).add(tufts.r.sub(tufts.a).mul(.18))
+  const rows=grain(q,[.916,-.401],.014,.032,vec2(lay.a.mul(.122),lay.r.mul(.128)).sub(flow),.74);
+  const comb=rows.r.sub(rows.b).mul(.061).add(tufts.r.sub(tufts.a).mul(.185))
     .mul(smoothstep(.045,.225,q.pixel).mul(.51).add(.49));
   // A windrow is a broken run of pale ears, not a change in the
   // underlying soil. The transverse footprint filters the fine tips
   // before the longer runs disappear. Reuse the four existing channels.
   const spikes=tufts.a.sub(tufts.g).add(rows.g.mul(.63)).add(tips.mul(.58));
   const seedShare=smoothstep(.19,1.03,spikes).mul(ears.mul(.64).add(.36));
-  const fresh=comb.add(turn).add(.972);
-  const field=vec3(fresh).add(vec3(.36,.229,.14).mul(seedShare).mul(smoothstep(.021,.147,q.pixel).mul(.63).add(.37))).toVar();
+  // Where blades still cover the ground, the lay contributes to their
+  // silhouette already. Avoid counting the broad self-shading twice.
+  const fresh=comb.add(turn).mul(smoothstep(.025,.094,q.pixel).mul(.23).add(.77)).add(.972);
+  const field=vec3(fresh).add(vec3(.36,.229,.14).mul(seedShare).mul(smoothstep(.021,.147,q.pixel).mul(.78).add(.22))).toVar();
   If(cured.greaterThan(.008),()=>{
     const straw=grain(q,[.79,.613],.127,.48,tufts.ga.mul(.127).add(rows.rb.mul(.17)),.17);
     const cluster=tufts.a.mul(.42).add(rows.r.mul(.71)).add(lay.b.mul(.23));

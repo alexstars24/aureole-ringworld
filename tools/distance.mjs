@@ -104,10 +104,11 @@ async function country(frame,land,label,height){
     .resize(17,9,{fit:'fill'}).removeAlpha().raw().toBuffer();
   const colour=[];
   for(let i=0;i<tiles.length;i+=3)
-    colour.push(land==='straw'?tiles[i]-tiles[i+1]:tiles[i+1]-tiles[i+(land==='grass'?0:2)]);
+    colour.push(land==='straw'||land==='wash'?tiles[i]-tiles[i+1]:tiles[i+1]-tiles[i+(land==='grass'?0:2)]);
   colour.sort((a,b)=>a-b);
   const tenth=colour[15],median=colour[76];
   if(land==='grass')assert(tenth>12,label+' lost green cover');
+  else if(land==='wash')assert(median>10,label+' lost the surrounding dry table');
   else if(land==='straw')assert(tenth>10&&tenth>median*.65,label+' lost the standing gold');
   else assert(tenth>30&&tenth>median*.78,label+' lost the warm sand mantle');
   if(height!==104)return {tenth,median};
@@ -171,7 +172,11 @@ async function materials(p){
   await p.addStyleTag({content:'#title,#keys,#hud,#markers,#help,#codex,.ui{display:none!important}'});
   await pasture(p);
   const rows=[],missing=[];
-  for(const [land,s,z,light] of [['sand',15183,664,.61],['crest',14260,644,-.69],['snow',10427,-861,-.59],['grass',9200,845,.83],['straw',10650,790,.83]]){
+  // Compare the exposed table with the original mixed drainage site.
+  // Keep the dry-colour floor off the watercourse but test both for
+  // filtered detail, repetition and the colour of the living stand.
+  const gold=new Map();
+  for(const [land,s,z,light] of [['sand',15183,664,.61],['crest',14260,644,-.69],['snow',10427,-861,-.59],['grass',9200,845,.83],['straw',11068,892,.83],['wash',10650,790,.83]]){
     for(const [height,fov,scale=1] of [[42,60],[104,60],[252,60],[555,60],[870,60],[555,24],[555,60,.65]]){
       const label=land+'-'+height+'-'+fov+(scale===1?'':'-reduced');
       const stones=await p.evaluate(async({s,z,light,height,fov,scale})=>{
@@ -190,12 +195,18 @@ async function materials(p){
         if(height>=555)assert.equal(stones,0,'Ground scatter followed the aerial camera');
       }
       const frame=await p.screenshot({path:out+'/surface-'+label+'.png'});
-      const whole=['sand','grass','straw'].includes(land)&&fov===60&&scale===1&&[104,252,555].includes(height)
+      const whole=['sand','grass','straw','wash'].includes(land)&&fov===60&&scale===1&&[104,252,555].includes(height)
         ?await country(frame,land,label,height):undefined;
+      if(whole&&land==='straw')gold.set(height,whole);
+      if(whole&&land==='wash'){
+        const dry=gold.get(height);
+        console.log('ridge / wash',height,dry.tenth,dry.median,whole.tenth,whole.median);
+        if(height<=252)assert(whole.tenth+3<dry.tenth,label+' missing sheltered regrowth');
+      }
       const row={label,...await frequencies(frame),whole};
       // A loose floor, not a target for maximising high-frequency noise.
       // The centre of these frames is land even at the widest lens.
-      const limit=scale*(land==='snow'?1.62:(land==='grass'||land==='straw')?2.26:1);
+      const limit=scale*(land==='snow'?1.62:(land==='grass'||land==='straw'||land==='wash')?2.26:1);
       if(!(row.fine>limit&&row.middle>limit))missing.push(label);
       rows.push(row);console.log(label,row.fine,row.middle);
     }

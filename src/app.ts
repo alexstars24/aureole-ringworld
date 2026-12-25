@@ -268,7 +268,7 @@ function trackNeighbours(p:Point&{h:number;mode?:string}=player.st,range=12){
 const slideBodies=nearby.slide.bind(nearby);
 const physics:World={ground:solidGround,platform,water,circ:CIRC,halfWidth:HW,
   soffit(s,z,h){
-    let low=Math.min(RS.masonry.soffit(s,z,h),nearby.soffit(s,z,h));
+    let low=Math.min(RS.masonry.soffit(s,z,h),nearby.soffit(s,z,h,.16));
     for(const q of rooms(s,z))if(nearRoom(q,s,z)){
       const [x,t]=roomLocal(q,s,z);
       low=Math.min(low,roomSoffit(q,x,t,h));

@@ -76,7 +76,24 @@ export const bedWidth=72;
 // The outer band must retire before the finest cut starts folding.
 // Leave room for jitter, both ends of a triangle and the survey step.
 export const outerStand={grid:102,pitch:1.55,reach:77,inner:31};
+// Beyond the individually planted heads, a clump covers several metres.
+// Use the next terrain spacing instead of growing the fine square to 350 m.
+export const ridgeStand={grid:92,pitch:3.92,inner:55,reach:172};
 export const seedBedWidth=110;
+
+// Three samples of the 75 m terrain patch, with its actual diagonal.
+// Skip small creases that cannot anchor an entire clump at this spacing.
+export function ridgeRoot(p:any,height:(v:any)=>any){
+  const step=nearSpacing*2;
+  const grid=p.div(step),cell=grid.floor(),f=grid.sub(cell);
+  const flip=f.x.add(f.y).greaterThan(1);
+  const a=height(cell.add(select(flip,1,0)).mul(step));
+  const b=height(cell.add(vec2(1,0)).mul(step));
+  const c=height(cell.add(vec2(0,1)).mul(step));
+  const rise=select(flip,vec2(a.sub(c),a.sub(b)),vec2(b.sub(a),c.sub(a)));
+  const h=a.add(dot(rise,vec2(f).sub(select(flip,1,0))));
+  return vec3(h,rise.div(step));
+}
 export function meadowBed(centre:any,surface:(p:any)=>any){
   // One buffer, two dispatch sizes. Short vegetation uses its middle;
   // the tall stand surveys the whole square INSTEAD of refitting the

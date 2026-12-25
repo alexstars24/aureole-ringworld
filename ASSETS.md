@@ -2,6 +2,10 @@
 
 The current traveller, folding wing, landmarks, heraldry, field atlas and compositions are original. The instrument samples are licensed separately below. The Rocketbox bodies and motion files below belong to the retired two-traveller build and are not loaded by the current game. The terrain, architecture and clothing use the licensed surface photographs listed below. The faces are original geometry and vertex colour, with no portrait maps. No model or audio download is required to play.
 
+## Seasonal pasture · 2026-12-15
+
+Two original text-only Sunburst studies are combined in `docs/concepts/pasture-briefs.jpg`. The crossing and approach sheets are captures of the game itself. [Briefs and production references](docs/ART.md#pasture-across-distance). None of these images is a runtime asset. The updated crown projections come from the original branch generator.
+
 ## Spring to crown · 2026-12-15
 
 Five original, text-only Sunburst studies: [source, outlet, crown, inlet and four landscapes](docs/ART.md#spring-to-crown). The JPEGs in `docs/concepts/` are design references. None is shipped as geometry, scenery, material or a backdrop. The island groves reuse the existing original tree profiles and branch prints.

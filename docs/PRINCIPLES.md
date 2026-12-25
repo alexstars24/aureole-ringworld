@@ -18,6 +18,8 @@ This is a design test, not a scripted itinerary. A player who never reaches the 
 
 ## How a place earns trust
 
+**Aim as close to reality as the frame budget allows.** Performance constrains the method. It never turns an exposed defect into a design choice. A collision hole, two solids visibly cutting through one another, or surface detail that reads as pasted on must be fixed. If a cheaper representation loses a visible relationship, change the representation or remove work elsewhere. Until then the defect stays open.
+
 **Decide what can be inferred.** A wall implies resistance, a bright opening suggests passage, a supported roof promises shelter. Keep the promise for the traveller, other bodies and the camera at their respective scales. Also protect *absence*: the space under an arch, between piles, beside an opening and below a branch. Making every visible triangle rigid would make a worse world. A stem yields; a trunk resists; deep water takes weight. Test a successful passage beside every blocked one.
 
 **Keep causes shared and consequences distinct.** Light, sound, motion, interaction and memory should agree about *what happened, where and when*. They need not copy one another. A bridge leaf has one angle; it changes clearance, shadows and the sound of its bearings in different ways. A call belongs to a particular animal even after the listener moves. The animal may be hidden; the sound may be the first clue. Music can express a feeling without pretending to be a bird in a tree. Avoid one elaborate simulation when a shared position, clock or section suffices.

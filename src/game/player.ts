@@ -864,7 +864,8 @@ export function createPlayer(w: World, s0: number, z0: number) {
       if(st.mode==='glide'&&Math.abs(st.vs)<2){setMode('air');st.bank=0;}
     }
     if((st.mode==='air'||st.mode==='glide')&&st.vh>0&&w.soffit){
-      const limit=w.soffit(fromS,fromZ,incomingH)-1.87;
+      // A diagonal jump can cross the underside of a lip in this tick.
+      const limit=Math.min(w.soffit(fromS,fromZ,incomingH),w.soffit(st.s,st.z,incomingH))-1.87;
       if(st.h>limit&&incomingH<=limit+.06){
         st.h=Math.max(incomingH,limit);st.vh=0;
       }

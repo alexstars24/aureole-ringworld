@@ -28,6 +28,26 @@ Prefer a shared procedural plan for recurring forms. Use geometry for silhouette
 
 Preserve the old camera, lens, resolution, hour and sun. Compare both builds on foot, at middle distance, in retreat, across a habitat boundary and in reverse. Separate a pigment stain from cast shadow and slope light. Test where obstacles meet and where passage must remain open. Measure the moving route and a control; use the [field checks](PLAYTESTING.md). If extra noise, decals or props leave the same symptom, retire the failed approach instead of stacking another correction. Record useful sources, rejected alternatives, matched views, cost and the remaining difference in the [development log](DEVLOG.md). Neither a passing threshold nor a generated image is a visual verdict.
 
+## Pasture across distance
+
+![Generated studies of sheltered grass and an exposed pasture](concepts/pasture-briefs.jpg)
+
+**Sunburst studies, not game views.** Ask where grass can retain moisture after surface water has gone, and where a shorter neighbouring stand should still interrupt the skyline. These are composition studies; neither accurately predicts the apparent curvature of the ring.
+
+> A single understated documentary landscape photograph from a shoulder of grazed downs, standing height, 43mm, clear midday side sun, broad inhabited curved world returning high across blue sky. The middle ground IS the subject: look obliquely at a shallow draw from 100 m away. Low ochre and straw meadow flows in broad sweeps around a rocky shoulder into a greener wet swale with a handful of weather-shaped thorn trees, bare windward lips and ragged islands of taller seed grass breaking the skyline. Pasture reads as depth even in distance. Real natural exposure, luminous warm shadow detail, no atmospheric veil, no person, no grade, no artificial ornamental layout, no text.
+
+> A mountain shepherd’s route in a broad temperate valley inside a ring habitat. One naturalistic large format field photograph looking slightly downhill at human eye level with normal lens, broad soft afternoon sun. Hand-sized foreground meadow grasses giving way to an intricate green hillside 70 to 600 metres away. Lime, olive, tawny seed heads; irregular pockets of hazel understory and grouped mature trees follow sheltered ground; a band of weathered exposed stone emerges from the slope with a narrow footpath worn through the grass. Invite the eye across to that path. Honest clear air, no sunset, no artificial fog or vignette, no fantasy props, no captions. Make the negative spaces between stands look intentional but not planted.
+
+**Production references.** [NVIDIA, GPU Gems ch. 7](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-7-rendering-countless-blades-waving-grass) discusses grouping blades and lighting the group coherently from different directions. Keep the group, not the intersecting image planes: use distributed, rooted triangle tips. [Guerrilla, GPU-Based Procedural Placement](https://www.guerrilla-games.com/read/gpu-based-procedural-placement-in-horizon-zero-dawn) describes rule-driven placement as the player travels (session overview, not a viewing of the talk). Here structural reservations must also work when a draw batch is full. Keep the trunk survey independent of transient visibility.
+
+**Game, same positions and lighting.** Left is the previous build. Compare the course of the seasonal wash and the intervals between green folds, not just the average colour.
+
+![Before and after, three matched cameras](concepts/pasture-crossing.jpg)
+
+![Walking and approach captures](concepts/pasture-approach.jpg)
+
+**Still missing:** on the real build the distant green slope is less articulated than the second study. Thorn crowns still repeat, and some leaf fans reveal their construction when seen from below. Check where small trees and shrubs disappear as a group before increasing density. The grass clumps bridge a middle range; the ground still carries the visible structure beyond them. These are not photographic results.
+
 ## Living ground and the western court
 
 **Reference, not gameplay.** The [Boboli Gardens](https://www.uffizi.it/en/boboli-garden) show a planted axis framed by stone and mature trees, and the [Yosemite meadow account](https://www.nps.gov/yose/learn/nature/meadows.htm) describes how much a meadow can vary with its water supply. The three original Sunburst studies below asked for an elevated royal approach, a dry seasonal wash and a stream at walking height. Read the terraces beneath the palace and the broken edge of each meadow. Neither the photographs nor the studies are textures.

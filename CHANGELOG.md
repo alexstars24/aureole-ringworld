@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Carry grass clumps farther, follow seasonal drainage and soften habitat transitions. Reshape thorn forks and scrub, separate tree bases from rock placements and check head clearance beside overhangs. Add a 600-position tree/rock review. [Matched views](docs/ART.md#pasture-across-distance) · [Checks and remaining limits](docs/DEVLOG.md). No terrain rebake from `5260c75`.
+
 - 2026-12-15 · Codex · Separate [design judgement](docs/PRINCIPLES.md), [current priorities](docs/ROADMAP.md) and [field checks](docs/PLAYTESTING.md). Judge the whole journey, including why someone might choose a route, how it changes with distance and what happens on return. Documentation only.
 
 - 2026-12-15 · Codex · Adopt [six principles for building the world](docs/ART.md#from-observation-to-a-playable-place). Rework growth and lighting across distance, rock burial, roof edges and supports, the western court and contact at mixed obstacles. Batch the walking checks without dropping later sites after a visual failure. [Matched game views and studies](docs/ART.md#living-ground-and-the-western-court) · [Evidence and open issues](docs/DEVLOG.md). No new terrain bake from `aea8198`.

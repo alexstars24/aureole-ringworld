@@ -63,6 +63,8 @@ Give each settlement a reason for its location, street pattern and materials. Va
 
 ## Later — a world worth revisiting
 
+**Later modelling trial, not current work.** Consider the flying creature first for an authored Blender rig. Compare wing articulation, silhouette from below, fold clearance, contact and moving cost against the current model. Repeated vehicle families could share an authored chassis if it improves both close construction and distant recognition. Reuse alone does not require Blender. Keep placement, dynamics and variants in the game.
+
 ### 5. People, movement and physical sound
 
 Follow a household through work, conversation, sleep, absence and reload across all eight villages. Explain a quiet street by where people went. Track wildlife between food, water and shelter. Make posture, grip, planted feet, shadows, footsteps and displaced material agree. Review walking, vaulting, swimming, rowing, riding and gliding in both views. Compare character proportions in play before choosing a new art style. Tie local sound to a moving source and listener; allow silence.

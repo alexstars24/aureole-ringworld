@@ -2,15 +2,15 @@ import {toHalfFloat} from 'three/src/extras/DataUtils.js';
 import {NX,NZ,DX,CIRC,HW} from '../ring/const.ts';
 import {forestMap,FX,FZ} from '../ring/forest.ts';
 import {shoreField} from '../ring/shore.ts';
-import {granite,rainShadow,savanna,waterMeadow} from '../ring/rain-shadow.ts';
+import {granite,rainShadow,curedCover,waterMeadow} from '../ring/rain-shadow.ts';
 import {cinder,glade,quarry} from '../ring/habitats.ts';
 import {openRock,blueIce,mineral,vault} from '../ring/formations.ts';
 import {sandSea} from '../ring/dunes.ts';
-import {regionAt} from '../ring/regions.ts';
+import {growingRegion} from '../ring/regions.ts';
 import {valley} from '../ring/country.ts';
 import {channelSpeed} from '../ring/water.ts';
 import {coarseFraction} from '../ring/sediment.ts';
-import {fbm,ss} from '../ring/noise.ts';
+import {ss} from '../ring/noise.ts';
 import type {WorldData} from '../ring/field.ts';
 
 // Derived grids are independent of the settlement mesh. Never transfer
@@ -24,7 +24,7 @@ export function survey(world:SurveyInput){
   const RW = 1024, RH = 128, reg = new Uint8Array(RW * RH * 4);
   for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
     const s = (x + 0.5) / RW * CIRC, z = -HW + (y + 0.5) / RH * 2 * HW;
-    const r = regionAt(s + 420 * fbm(s, z, 24, 3, 7)), o = (y * RW + x) * 4;
+    const r = growingRegion(s,z).climate, o = (y * RW + x) * 4;
     const dry=rainShadow(s,z);
     reg[o] = (r.arid+(1-r.arid)*dry)*255; reg[o + 1] = r.cold*(1-dry)*255; reg[o + 2] = Math.max(r.terrace,dry)*255; reg[o + 3] = Math.max(r.basins,waterMeadow(s,z))*(1-dry)*(1-mineral(s,z))*255;
   }
@@ -45,7 +45,7 @@ export function survey(world:SurveyInput){
     coverData[4*i+2]=Math.round(255*Math.max(glade(s,z),sandSea(s,z)));
     // The quarry and the high pasture have disjoint footprints, with
     // kilometres of empty samples around their shared channel's split.
-    coverData[4*i+3]=Math.round(255*(s<15500?savanna(s,z):quarry(s,z)));
+    coverData[4*i+3]=Math.round(255*(s<15500?curedCover(s,z):quarry(s,z)));
   }
   // drainage, actual tree cover and the lie of the land in one texture: B the height over the mean
   // within 16 m (hollow or knoll), A over the mean within 120 m (valley floor or ridge)
