@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Separate [design judgement](docs/PRINCIPLES.md), [current priorities](docs/ROADMAP.md) and [field checks](docs/PLAYTESTING.md). Judge the whole journey, including why someone might choose a route, how it changes with distance and what happens on return. Documentation only.
+
 - 2026-12-15 · Codex · Adopt [six principles for building the world](docs/ART.md#from-observation-to-a-playable-place). Rework growth and lighting across distance, rock burial, roof edges and supports, the western court and contact at mixed obstacles. Batch the walking checks without dropping later sites after a visual failure. [Matched game views and studies](docs/ART.md#living-ground-and-the-western-court) · [Evidence and open issues](docs/DEVLOG.md). No new terrain bake from `aea8198`.
 
 - 2026-12-15 · Codex · Reduce broad stains without flattening grass, sand and snow. Settle steep lowland soil offline. Seal the Oculus forecourt, route the service walk down the west cliff and match pool stones to their visible surfaces. Fix deflections into trunks and duplicate timber on detail fallback. **Run `npm run bake` before rebuilding.** [Before and after](docs/ART.md#forecourt-and-surface-review) · [Evidence and open defects](docs/DEVLOG.md).

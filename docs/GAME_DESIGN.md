@@ -2,6 +2,8 @@
 
 **Ringworld** is a single-player exploration adventure on the inner surface of an engineered ring. Stand on the shore and the country above you is close enough to recognise. Everything between the two shores is a possible route.
 
+For the reasons behind these choices and how to challenge them, read [What makes this world worth exploring?](PRINCIPLES.md).
+
 ## Free exploration
 
 The first **Explore** and each confirmed **New game** start at a random dry location in local daylight. Reject steep approaches, water, low ceilings and nearby solid obstacles. Keep the previous stop at a distance when starting over. The quay is an emergency fallback and a repeatable test fixture, not a mandatory beginning. Cancelling, resuming and recovering do not draw a new position.
@@ -74,6 +76,8 @@ Observe a first outing and a return with no instructions. Record where the visit
 
 ## Review a change
 
-Start at walking height without prompts. Name what drew the eye, follow that route in both views, and come back by another way after local work has changed. If the interesting part only exists in a staged picture, revisit the route or interaction.
+Separate two questions. **Would someone choose this route?** Use an [unprompted outing](PLAYTESTING.md#two-kinds-of-evidence) before explaining the design. **Does the route repay that choice?** Revisit the same approach in both views, try changing your mind halfway, then come back by another way after local work has changed. Identify what the player could learn, not how many actions they performed.
+
+For example, a sheltered crossing might be plainly visible but never chosen. Did the traveller miss the entrance, expect a dead end, prefer the exposed path for the view, or simply enjoy the bank? Those observations suggest different decisions, including leaving it alone. Try a change in sightline or access in one place before adding a prompt or a world-wide mechanic.
 
 [Controls and playable limits](../README.md#play) · [World](WORLD.md) · [Art](ART.md) · [Audio](AUDIO.md) · [Pending work](ROADMAP.md) · [Test evidence](DEVLOG.md)

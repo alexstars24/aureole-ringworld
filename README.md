@@ -8,6 +8,7 @@ Explore the inside of a continuous 24 km × 2.4 km ring. The road overhead is th
 
 | Question | Start here |
 |---|---|
+| What makes a place worth exploring? | [Design judgement](docs/PRINCIPLES.md) · [Playtesting in the world](docs/PLAYTESTING.md) |
 | How should the game play? | [Game design](docs/GAME_DESIGN.md) · [Development roadmap](docs/ROADMAP.md) |
 | What is the setting? | [World — working draft and review](docs/WORLD.md) · [Story — on hold](docs/STORY.md) |
 | How is the country lived in? | [Landscapes](docs/LANDSCAPES.md) · [Sky islands](docs/SKY_ISLANDS_DESIGN.md#playable-layout) · [Settlements](docs/SETTLEMENTS.md) · [Life](docs/LIFE.md) |

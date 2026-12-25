@@ -4,7 +4,7 @@ A TypeScript application with Three.js WebGPU rendering, an offline terrain bake
 
 ## Ownership
 
-Use the [six design principles](ART.md#from-observation-to-a-playable-place) before changing a generator. The physical model owns the feature, not the current rendering cut. A distant crown and its branches use the same growth plan; a beam and its blocking volume use the same endpoints. Do not let mesh culling remove support or fill the space between posts.
+Use the [design principles](PRINCIPLES.md) to decide which relationships a generator must preserve. See [art experiments](ART.md#from-observation-to-a-playable-place) for choosing a representation. The physical model owns the feature, not the current rendering cut. A distant crown and its branches use the same growth plan; a beam and its blocking volume use the same endpoints. Do not let mesh culling remove support or fill the space between posts.
 
 **Grass across distance.** `land-grain.ts` samples two world-locked bands (20 m stands, 2.5 m tufts). A shared growth function drives stem height and the surface seen past the geometry cut. Differentiate the same four gradients per band for canopy slope, filter each band by projected footprint, and retain soil relief in exposed gaps. These slopes carry light, not silhouette or solid contact. Do not extend the 77 m root survey past the folding terrain cut without changing the root projection and testing its bounds.
 
@@ -146,6 +146,8 @@ The first gate is above 40 fps in every test view at a fixed 1920 × 1248. Targe
 
 ## Verification
 
+For route selection, matched conditions and cross-system failures, see [field checks](PLAYTESTING.md).
+
 Run `npm test` before committing. After gameplay changes rebuild the disk file. Use installed Chrome, isolated profiles and scratch output; run GPU checks sequentially. Check the relevant paths in actual motion as well as staged views. `score-check` and `listen` exercise source audio offline. Controller injection does not verify a physical pad.
 
 ```sh
@@ -172,7 +174,7 @@ node tools/water-entry.mjs captures/water # flight, lake entry, depth hold and r
 node tools/pad-trip.mjs captures/pad     # idle spare controller, disconnect and mid-glide reload
 node tools/walk-review.mjs captures/walk Ringworld.html  # staged approaches, body motion and tiny turns
 ONLY=lane-0,lane-1,lane-2,lane-3,lane-4,lane-5,lane-6,lane-7 node tools/walk-review.mjs captures/lanes Ringworld.html
-node tools/shadow-motion.mjs             # eight views: frozen, clock-only and return
+node tools/shadow-motion.mjs             # frozen, clock-only and return
 HOLD=12 node tools/shadow-motion.mjs    # 96 steps across shadow handoffs; add LIVE=1 for the whole scene
 node tools/sound-water.mjs               # offline call, dive, turn and departure
 node tools/score-check.mjs               # four airs in eight regions; D whistle tuning at 44.1 and 48 kHz

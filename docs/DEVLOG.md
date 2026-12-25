@@ -2,6 +2,18 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Judging an exploration journey · Codex
+
+**Setup from `cf42b55`:** documentation only. No build, bake, save migration or game change. Earlier setup requirements still apply if pulling a larger range. The previous entry remains the handoff for unresolved visual, contact and timing checks.
+
+**Decision.** The old agreement gave a handful of art techniques, individual key bindings and isolated test cases the same weight as the purpose of exploring. [Design judgement](PRINCIPLES.md) now explains trade-offs across the journey. [Field checks](PLAYTESTING.md) retain regression routes, separate repeatability from visitor observation and include changing one's mind. Use the [active milestone](ROADMAP.md#now--the-playable-world) to select work by consequences. A frequently mentioned symptom is evidence of an experience, not proof of a cause.
+
+**A countercheck for the next authorised game pass.** Do not start by widening every climate blend. On the local bake, comparing `rainShadow` at s ± 0.10 m across dry samples every 2 m in z from −1190 to 1190 gave maximum absolute differences of about 0.0067 at s = 10800 and 0.0173 at s = 16100. Two transects do not establish what a player sees. The climate survey and forest sample a warped coordinate, but stand bias and a density multiplier still branch on region index (`src/render/survey.ts`, `src/ring/forest.ts`). Rock wetness uses an unwarped region in `src/render/rocks.ts`. Ground snow, grass exclusion and the snow footstep fallback use different criteria (`src/render/scene.ts`, `src/audio/landscape.ts`). These are leads, not confirmed defects. Plants and exposed rock need not respond identically.
+
+**Next experiment, not performed:** locate a visible seam, traverse it in both directions, compare the sampled ground, cover, cast light and audible surface with a nearby interior and an actual cut bank. If the stripe follows the eye rather than the land, test distance representation before changing ecology. If it stays fixed, isolate the first input that jumps. Preserve natural sharp edges and recheck moving cost. Keep the outstanding short street order, solar cases and mixed-contact checks below.
+
+**Checks.** 307 tests in 39 files passed; local Markdown targets and whitespace checked. No new playtest, visitor study, image generation or performance result.
+
 ## 2026-12-15 · Living ground, western court and mixed contacts · Codex
 
 **Setup.** From `aea8198`, keep the world bake and run `npm run build`. On a fresh checkout or if the preceding watershed update is also new, run `npm run bake` first. The regenerated crown atlas is tracked. No Blender, audio or story change. Read the [six principles, references and paired captures](ART.md#from-observation-to-a-playable-place).
