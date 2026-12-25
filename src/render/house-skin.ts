@@ -6,7 +6,7 @@ import { Fn, varying, attribute, vec2, vec3, abs, sin, float, int, step, dot, fr
   smoothstep, dFdx, dFdy, max, min, hash, clamp, round, floor, texture, positionWorld, cameraPosition, length } from 'three/tsl';
 import { R } from '../ring/const.ts';
 import { vault } from '../ring/formations.ts';
-import { COPPER_PAN, FRONT, WOOD, JOINERY, STONE, ROOF, CLOTH, CALCITE, GLASS, ROSE, LANTERN, KARST, EARTH,
+import { COPPER_PAN, FRONT, WOOD, JOINERY, STONE, TREAD, ROOF, CLOTH, CALCITE, GLASS, ROSE, LANTERN, KARST, EARTH,
   ENDGRAIN, METAL, GLAZE, LINEN, PAPER } from './masonry-kit.ts';
 import { WEAVE, RUNNER } from './weavings.ts';
 import { WEAVE_LAYER, KARST_LAYER, EARTH_LAYER, FISSURE_LAYER, HEARTWOOD, SLATE, REED,
@@ -89,7 +89,8 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const roof=kind.equal(ROOF),tile=roof.and(pat.equal(0)),slate=roof.and(pat.equal(3));
   const reed=roof.and(pat.equal(1).or(pat.equal(4))),turf=roof.and(pat.equal(2));
   const sheet=roof.and(pat.equal(5)),brick=isWall.and(pat.equal(2));
-  const stone=code.equal(STONE).or(code.equal(STONE+8)).or(isWall.and(pat.equal(1))).and(door.not());
+  const tread=code.equal(TREAD);
+  const stone=tread.or(code.equal(STONE)).or(code.equal(STONE+8)).or(isWall.and(pat.equal(1))).and(door.not());
   const plaster=isWall.and(stone.or(brick).or(timber).not());
   const mineral=rock.or(soil).or(calcite);
   const marked=kind.equal(WOOD).or(kind.equal(JOINERY)).and(len.greaterThan(0));
@@ -113,19 +114,19 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
     vec2(across.add(level.mul(.087)),course));
   const rough=kind.equal(STONE).or(bcol.r.lessThan(.36));
   const rockScan=select(flat,2,select(rough,1,0));
-  const masonry=select(brick,5,select(plaster,FISSURE_LAYER,rockScan));
+  const masonry=select(brick,5,select(plaster.or(tread),FISSURE_LAYER,rockScan));
   const sloping=select(tile,4,select(slate,SLATE,select(reed,REED,select(turf,SOD,select(sheet,FISSURE_LAYER,1)))));
   const built=select(timber,HEARTWOOD,select(linen.or(paper),FABRICS,select(roof,sloping,masonry)));
   const scan=select(rock.or(calcite),KARST_LAYER,select(soil,EARTH_LAYER,built));
   const scale=select(tile,4.35,select(slate,3.63,select(reed,2.9,select(turf,5.22,
     select(brick,1.95,select(plaster,3.29,select(flat,2.9,select(rough,3.5,3.74))))))));
-  const scale0=select(rock,6.34,select(soil,3.17,select(calcite,1.6,scale)));
+  const scale0=select(tread,4.86,select(rock,6.34,select(soil,3.17,select(calcite,1.6,scale))));
   // Cut sod has straight joints; the wild cap must never use roof tiles.
   const strip=positionWorld.x.atan(positionWorld.y.negate()).mul(R);
   const wallU=select(pitch.greaterThan(abs(face.z)),positionWorld.z,strip);
   const path=select(flat,vec2(strip,positionWorld.z),vec2(wallU,level));
   const meadowUV=path.add(vec2(level.mul(.46),level.mul(-.19)));
-  const dressed=select(stone.and(flat),path,faceUV);
+  const dressed=select(stone.and(flat).and(tread.not()),path,faceUV);
   const metres=select(rock,cutUV,select(timber,wood.cut,select(soil,meadowUV,dressed)));
   const paintedGlass=rose.or(woven);
   const uv=select(paintedGlass,metres,metres.div(select(timber,vec2(1.36,4.4),vec2(scale0))));
@@ -137,8 +138,11 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   // Where the lime has let go the second layer is actual underlying
   // rubble; it reads at street scale. On other surfaces it is fine relief.
   const grainScale=select(metal,vec2(1.63,7.91),vec2(1));
-  const poreUV=metres.mul(grainScale).mul(select(plaster,vec2(.307),select(timber,vec2(2.1,.695),select(rock,vec2(.53),select(flat,vec2(1.86),vec2(1.23))))));
-  const micro=select(rock,FISSURE_LAYER,select(turf,EARTH_LAYER,select(soil,FISSURE_LAYER,select(mineral,scan,select(timber,3,1)))));
+  const poreUV=metres.mul(grainScale).mul(select(plaster,vec2(.307),select(timber,vec2(2.1,.695),select(rock,vec2(.53),select(flat.or(tread),vec2(1.86),vec2(1.23))))));
+  // The dressed scan already has mortar. A smaller copy used as pores
+  // drew a second wall across every block, especially on stair treads.
+  const chips=rock.or(soil).or(stone).or(brick);
+  const micro=select(chips,FISSURE_LAYER,select(turf,EARTH_LAYER,select(mineral,scan,select(timber,3,1))));
   const pores=texture(map,poreUV.add(shift.yx)).depth(int(micro)).grad(dFdx(poreUV),dFdy(poreUV));
   const px=max(length(dFdx(metres)),length(dFdy(metres)));
   const fine=float(1).sub(smoothstep(.037,.21,px));

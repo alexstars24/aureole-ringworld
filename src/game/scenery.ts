@@ -26,7 +26,8 @@ export function timber(s:number,z:number,h:number,H:number,angle:number,width:nu
       const u=(p.x-p.z*twist)*width*(spread+skew)+(bush?0:lift*f.b*(tint*.46+.77));
       const v=(p.z+p.x*twist)*width*(spread-skew);
       return {s:s+H*(c*u-a*v),z:z+H*(a*u+c*v),h:h+H*lift,
-        r:p.r*H*width*(spread+Math.abs(skew)*.65)};
+        // Enclose the wider axis after the shader's unnormalised twist.
+        r:p.r*H*width*(spread+Math.abs(skew))*Math.sqrt(1+twist*twist)};
     }
     const rods:Rod[]=[];
     for(const [base,tip] of plan){

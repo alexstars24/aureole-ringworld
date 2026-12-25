@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Move the exposed field above the Court of the Keys forecourt, keeping the shaft open and the service bearing in place. Wrap stone grain over stair edges, join root flares, correct widening timber and mushroom lip contact, and revise ground colour, tree shadows and wet-bed sampling. [Game comparisons](docs/ART.md#forecourt-and-surface-review) · [Checks and remaining issues](docs/DEVLOG.md).
+
 - 2026-12-15 · Codex · Separate pigment from relief in turf, windblown sand, snow and broken rock. Carry green as well as dry tufts across the middle distance. Narrow the middle shadow filter, retain gaps in tree shadows and stop painting dry gullies wet. [Verification and remaining costs](docs/DEVLOG.md).
 
 - 2026-12-15 · Codex · Route the spiral around the shaft instead of through its ceiling. Share cliff clearance between body and camera, join the main boughs, fold the council roof and anchor upland blades to their contact surface. [Core redesign deferred](docs/ROADMAP.md#now--the-playable-world).

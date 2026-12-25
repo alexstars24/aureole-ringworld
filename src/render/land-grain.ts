@@ -124,19 +124,18 @@ export function standHeight(colony:any,growth:any,cured:any){
     .mul(float(growth).mul(.62).add(.82));
 }
 
-export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,water:any,h:any,gz:any,slope:any,straw:any){
+export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,water:any,h:any,straw:any){
   const edge=smoothstep(136,9,water);
-  const exposed=gz.mul(-2.5).clamp(-1,1).mul(smoothstep(.025,.28,slope));
-  // Water darkens roots. Small gullies should not turn a stand into
-  // a second species or bleach the sunward faces of individual tufts.
-  const drain=lie.ridge.mul(.13).sub(lie.hollow.mul(.14)).add(exposed.mul(.075));
-  const moisture=wet.mul(.11).add(edge.mul(.59)).sub(drain);
-  const thin=smoothstep(.27,.84,arid.add(slope.mul(.12)).sub(moisture.mul(.18)));
+  // A drainage hollow can support taller stems without being a wet
+  // bank. Only a persistent water source changes the species here;
+  // aspect and local relief belong to illumination and stand height.
+  const watered=edge.mul(wet.mul(.48).add(.52));
+  const dry=arid.sub(watered.mul(.19));
   const upland=smoothstep(161,358,h).mul(cold.mul(2.8).min(1));
-  const bank=mix(vec3(.086,.161,.047),vec3(.047,.116,.046),smoothstep(-.32,.85,moisture));
-  const lea=mix(bank,vec3(.129,.188,.064),thin);
-  const fell=mix(lea,vec3(.103,.144,.08),upland.mul(.69));
-  const green=mix(fell,vec3(.218,.163,.078),smoothstep(.43,.78,arid.sub(moisture.mul(.15))));
+  const bank=mix(vec3(.095,.169,.044),vec3(.057,.139,.042),watered);
+  const lea=mix(bank,vec3(.147,.199,.052),smoothstep(.25,.78,dry));
+  const fell=mix(lea,vec3(.106,.159,.062),upland.mul(.69));
+  const green=mix(fell,vec3(.218,.163,.078),smoothstep(.43,.78,dry));
   const growth=pastureGrowth(lie,water,wet);
   // Cured grass holds amber on the exposed shoulders. Seed in the
   // gullies stands taller and paler; live meadow survives at wet toes.
@@ -151,8 +150,7 @@ export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,wate
   // needs both a converging hollow and a persistent supply of water.
   const wash=lie.hollow.mul(wet).mul(smoothstep(210,32,water)).mul(.27);
   const cured=straw.mul(edge.mul(wet.mul(.73).add(.13)).max(wash).oneMinus());
-  const leaf=green.mul(mix(vec3(1.06,1.025,.98),vec3(.78,.91,1.04),growth));
-  return {colour:mix(leaf,hay,cured),growth,cured};
+  return {colour:mix(green,hay,cured),growth,cured};
 }
 
 // Lines of seed heads follow a prevailing wind. Broad changes in leaf
@@ -161,7 +159,7 @@ export function windGrass(q:Surface,gust:any,cured:any){
   const flow=vec2(q.n1.mul(.029).add(q.n2.mul(.009)),
     q.n1.mul(.047).add(q.h.mul(.0019)).sub(q.n2.mul(.014)));
   const lay=grain(q,across,.00091,.0076,flow,.59);
-  const tufts=grain(q,[.88,.475],.029,.073,vec2(lay.g.mul(.056),lay.a.mul(.118)).add(flow.yx),.36);
+  const tufts=grain(q,[.88,.475],.034,.119,vec2(lay.g.mul(.056),lay.a.mul(.118)).add(flow.yx),.36);
   const tips=lay.g.mul(.64).add(tufts.b.mul(.73));
   // Longer leaves turn their paler undersides to the wind. Break up
   // each front at the stand scale; leave a short sward almost still.
@@ -169,16 +167,16 @@ export function windGrass(q:Surface,gust:any,cured:any){
   const turn=gust.sub(.5).mul(ears.mul(.17).add(.033)).mul(smoothstep(1.63,.46,q.pixel));
   // The sides of a windrow reflect differently. Narrow, uneven
   // highlights run with the lay, instead of circular changes of dye.
-  const rows=grain(q,[.916,.401],.0103,.021,vec2(lay.a.mul(.122),lay.r.mul(.128)).sub(flow),.74);
-  const comb=rows.r.sub(rows.b).mul(.061).add(tufts.r.sub(tufts.a).mul(.119))
+  const rows=grain(q,[.916,.401],.0103,.039,vec2(lay.a.mul(.122),lay.r.mul(.128)).sub(flow),.74);
+  const comb=rows.r.sub(rows.b).mul(.046).add(tufts.r.sub(tufts.a).mul(.149))
     .mul(smoothstep(.045,.225,q.pixel).mul(.51).add(.49));
-  const fresh=lay.r.mul(.026).add(comb).add(smoothstep(.31,.92,tips).mul(.067)).add(turn).add(.992);
-  // At a distance integrate ear, bent stalk and shaded foot instead
-  // of filtering the whole dry pasture to the average of bare earth.
-  // Independent axes for stand and leaf. Filter the smaller phase before
-  // giving the stems extra contrast at a grazing angle.
-  const tuftSide=rows.g.sub(lay.a).mul(.124).add(tufts.b.mul(.14));
-  const field=vec3(fresh).mul(vec3(.24,.126,-.081).mul(tuftSide).add(1)).toVar();
+  // A windrow is a broken run of pale ears, not a change in the
+  // underlying soil. The transverse footprint filters the fine tips
+  // before the longer runs disappear. Reuse the four existing channels.
+  const spikes=tufts.a.sub(tufts.g).add(rows.g.mul(.63)).add(tips.mul(.58));
+  const seedShare=smoothstep(.19,1.03,spikes).mul(ears.mul(.64).add(.36));
+  const fresh=comb.add(turn).add(.972);
+  const field=vec3(fresh).add(vec3(.36,.229,.14).mul(seedShare).mul(smoothstep(.021,.147,q.pixel).mul(.63).add(.37))).toVar();
   If(cured.greaterThan(.008),()=>{
     const straw=grain(q,[.79,.613],.127,.48,tufts.ga.mul(.127).add(rows.rb.mul(.17)),.17);
     const cluster=tufts.a.mul(.42).add(rows.r.mul(.71)).add(lay.b.mul(.23));
@@ -245,14 +243,15 @@ export function soilSamples(p:any,scale?:number) {
   };
   const a=phase(cell.add(back)),c=phase(cell.add(vec2(back.oneMinus(),back)));
   const d=phase(cell.add(vec2(back,back.oneMinus())));
-  // A half-turn preserves a wrapped scan and its mip footprint. Turn
-  // tangent slopes back before blending, never just the colour.
-  return (tap:(p:any)=>any,q:any,turn=false,normal=false)=>{
+  // Reflect the two scan axes independently, including the anisotropic
+  // footprint. Transform tangent slopes back to the common frame BEFORE
+  // interpolation. Preserve bedding direction on the vertical sections.
+  return (tap:(p:any,axes:any)=>any,q:any,turn=false,normal=false)=>{
     const patch=(seed:any)=>{
-      if(!turn)return tap(q.add(seed));
-      const sign=step(.5,seed.x).mul(2).sub(1);
-      const value=tap(q.mul(sign).add(seed));
-      return normal?vec3(value.rg.sub(.5).mul(sign).add(.5),value.b):value;
+      if(!turn)return tap(q.add(seed),vec2(1));
+      const axes=step(vec2(.5),seed).mul(2).sub(1);
+      const value=tap(q.mul(axes).add(seed),axes);
+      return normal?vec3(value.rg.sub(.5).mul(axes).add(.5),value.b):value;
     };
     return patch(a).mul(w.x).add(patch(c).mul(w.y)).add(patch(d).mul(w.z));
   };

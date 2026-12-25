@@ -504,8 +504,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const rake=soilSamples(qSH.add(weave).mul(.492)),across=soilSamples(qZH.sub(weave).mul(.492));
     const smp = (t: any, k: number, q: any, d: any, scale: number) => {
       const at=(xy:any)=>texture(t,xy).depth(int(k)).grad(d.xy.div(scale),d.zw.div(scale));
-      if(q===pN)return (scale<2.5?fines:scatter)((xy:any)=>
-        texture(t,xy).depth(int(k)).grad(ringUV(d.xy,scale),ringUV(d.zw,scale)),ringUV(q,scale),true,t===gN);
+      if(q===pN)return (scale<2.5?fines:scatter)((xy:any,axes:any)=>
+        texture(t,xy).depth(int(k)).grad(ringUV(d.xy,scale).mul(axes),ringUV(d.zw,scale).mul(axes)),ringUV(q,scale),true,t===gN);
       const uv=q.div(scale);
       if(q===strike)return fracture(at,uv);
       if(q===shear)return fault(at,uv);
@@ -528,6 +528,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // Retire individual pebbles before an oblique footprint spans a patch.
     const groundFade = smoothstep(.29,.056,max(pixel,spacing.mul(.56)));
     const detailG=photo(groundFade);
+    const turfScale=3.12;
     // detail only: each photograph divided by its mean colour; the albedo is set per biome
     const col1 = (k: number, q: any, d: any, scale: number) => smp(gC,k,q,d,scale).rgb.div(vec3(gMean[k][0], gMean[k][1], gMean[k][2]));
     const nrm1 = (k: number, q: any, d: any, scale: number) => smp(gN, k, q, d, scale).xyz.mul(2).sub(1);
@@ -667,7 +668,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       // A full layer of sand has no underlying grass to resolve. Skip
       // the meadow and flower reads together, including in the distance.
       If(dryW.lessThan(1).and(ice.lessThan(1)).and(snowW.lessThan(1)).and(rockW.lessThan(1)),()=>{
-        const {colour:lea,cured,growth}=meadow(lieG,arid,cold,wet,SH.d,h,gz,slope,straw);
+        const {colour:lea,cured,growth}=meadow(lieG,arid,cold,wet,SH.d,h,straw);
         const grain=windGrass(surface,blown(s,z,uTime),cured);
         // The footprint of a grass colony survives past its last blade.
         // A subpixel stand retains its expected height and leaf colour,
@@ -680,22 +681,22 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         const stand=standHeight(colony,growth,cured);
         const range=length(relativeTo(pN,uCamS));
         const near=smoothstep(42,21,range).mul(uGrassFade);
-        const ears=stand.mul(.51).add(.15).clamp(0,1);
+        const ears=mix(colony.mul(.29).add(.52),stand.mul(.51).add(.15).clamp(0,1),cured);
         const tipsSeen=smoothstep(14,outerStand.reach,range).mul(graze.mul(.49).add(.51)).mul(ears);
-        const headColour=mix(vec3(1.19,1.18,1.046),vec3(1.135,1.19,1.26),cured);
+        const headColour=mix(vec3(1.245,1.168,1.076),vec3(1.135,1.19,1.26),cured);
         // Under the blades the eye sees roots and litter, not a second
         // bright field of seed heads. Openings retain exposed red loam.
         const exposedSoil=vec3(.236,.116,.046).mul(n2.mul(.19).add(1));
         const strawBed=mix(exposedSoil,vec3(.223,.132,.048),colony);
         const litter=mix(lea.mul(mix(vec3(1),headColour,tipsSeen)),strawBed,near.mul(cured).mul(.45));
-        const fibre=detailG(col1(L.grass,pN,dq,3.12),1.09);
+        const fibre=detailG(col1(L.grass,pN,dq,turfScale),1.09);
         const roots=mix(fibre,vec3(dot(fibre,vec3(.25,.65,.1))),cured);
         const rootShade=near.mul(colony.mul(.041).add(.05)).mul(cured.mul(-.39).add(1));
-        const mat=mix(canopy.max(cured.mul(.93)),float(.91),near);
+        const mat=mix(canopy.max(cured.mul(.93)),mix(.71,.91,cured),near);
         const sward=litter.mul(mix(vec3(1),roots.mul(grain),mat)).mul(rootShade.oneMinus());
         // Broken turf on the actual scarp, not an ochre stripe along a spline.
-        const scarp=smoothstep(.17,.53,slope.add(folds.r.mul(.085)).add(shoots.a.mul(.106)));
-        const clay=straw.mul(scarp).mul(lieG.hollow.mul(.23).add(.48));
+        const scarp=smoothstep(.19,.49,slope.add(folds.r.mul(.047)).add(shoots.a.mul(.098)));
+        const clay=straw.mul(scarp).mul(smoothstep(.16,.52,slope)).mul(.79);
         alb.assign(mix(sward,exposedSoil.mul(roots).mul(grain),clay));
         // A 7 cm cup on a 45 cm pitch covers less than 2% of the soil.
         // Let small flecks carry that area past the last whole flower.
@@ -765,7 +766,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         const value=(p:any)=>dot(p,vec3(.32,.52,.16)).sub(1);
         const crags=smoothstep(.4,1.35,slope).mul(float(1).sub(smoothstep(1200,3800,dist)));
         const seam=value(beds).mul(.74).add(value(faults).mul(.91)).clamp(-.68,.76);
-        const face=seam.mul(crags).add(n1.mul(.126)).add(n2.mul(.081)).add(1).max(.27);
+        const face=seam.mul(crags).add(1).max(.27);
         const oxide=smoothstep(-.7,.8,n1.mul(.63).add(n2.mul(.32)).add(terr).add(seam.mul(.36)));
         const pale=mix(vec3(.087,.098,.11),vec3(.206,.173,.133),oxide);
         const patina=mix(vec3(.099,.077,.057),vec3(.281,.228,.186),seam.mul(.74).add(.5).clamp(0,1));
@@ -808,7 +809,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         const seam=smoothstep(.54,1.46,beds.mul(.57).add(n2.mul(.74)).add(n1));
         const iron=mix(vec3(.061,.059,.067),vec3(.236,.091,.046),seam.mul(.81));
         const beach=mix(vec3(.092,.083,.073),iron,smoothstep(193,206,h.add(n2.mul(3))));
-        const lava=beach.mul(slag).mul(n1.mul(.75).add(n2.mul(.39)).add(1).max(.38));
+        const lava=beach.mul(slag).mul(cliffLayers(surface,face,vec3(1)));
         alb.assign(mix(alb,lava,ash.mul(rockW.mul(-.32).add(.95))));
       });
       If(outcrop.greaterThan(ON),()=>{
@@ -919,8 +920,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       If(snowW.greaterThan(ON), () => {
         const firn=detail(col1(L.snow,pN,dq,5),.87);
         const fresh=smoothstep(-.26,.34,catchment.add(flutes.z.mul(.33)).add(cover.z.mul(1.68)).add(n2.mul(.17)).sub(slope.mul(.51)).add(.17));
-        const rime=mix(vec3(.321,.442,.55),vec3(.657,.698,.725),fresh);
-        alb.assign(mix(alb,rime.mul(firn).mul(n2.mul(.143).add(1)),snowW));
+        const rime=mix(vec3(.447,.562,.652),vec3(.657,.698,.725),fresh);
+        alb.assign(mix(alb,rime.mul(firn).mul(flutes.z.mul(.128).add(1)),snowW));
       });
       If(marble.greaterThan(ON),()=>{
         // A bed of green-grey calcite, dark seams below the drip line.
@@ -933,8 +934,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         const fault=wallTexture(col1,L.strata,10.7);
         const vein=mix(chalk,detail(fault,1.08),smoothstep(.28,.81,slope));
         const drip=sin(h.mul(1.43).add(n2.mul(6))).mul(.15).add(.93);
-        const shadow=smoothstep(.17,.56,pk.b).mul(.43).add(.51);
-        alb.assign(mix(alb,bed.mul(vein).mul(floor.mul(.53).add(.47)).mul(drip).mul(shadow),marble.mul(top.oneMinus())));
+        alb.assign(mix(alb,bed.mul(vein).mul(floor.mul(.53).add(.47)).mul(drip),marble.mul(top.oneMinus())));
       });
       If(sinter.greaterThan(ON),()=>{
         const grain=detailG(col1(L.dry,pN,dq,2.34),.78);
@@ -958,14 +958,15 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         const dust=detailG(col1(L.gravel,pN,dq,1.5),.74);
         alb.assign(mix(alb,clay.mul(dust).mul(bed.add(1)),core.mul(smoothstep(262,287,seam)).mul(.66)));
       });
-      const tint=mix(.056,.189,exposed);
-      return alb.mul(vari.mul(mix(tint,.027,max(rockW,lee))).add(1));
+      // No final noise multiplier: each physical material already owns
+      // its pigment. Otherwise one stain spans grass, snow and buildings.
+      return alb;
     })();
-    const kd = smoothstep(1.12,.084,footprint).mul(1.1);
+    const kd = smoothstep(1.12,.084,footprint).mul(1.1).mul(max(groundFade,rockW.mul(farFade)));
     const detailNormal = Fn(() => {
       const nd = vec3(0, 0, 1).toVar();
       If(groundFade.greaterThan(ON).or(rockW.greaterThan(ON).and(farFade.greaterThan(ON))), () => {
-        If(dryW.lessThan(.99).and(rockW.lessThan(.99)),()=>{nd.assign(mix(nd,nrm1(L.grass,pN,dq,4),canopy));});
+        If(dryW.lessThan(.99).and(rockW.lessThan(.99)),()=>{nd.assign(mix(nd,nrm1(L.grass,pN,dq,turfScale),canopy));});
         If(chalk.greaterThan(ON),()=>{nd.assign(mix(nd,nrm1(L.gravel,pN,dq,1.85),chalk));});
         If(dryW.greaterThan(ON), () => {
           const dn=vec3(0,0,1).toVar();
@@ -983,7 +984,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
           nd.assign(mix(nd, dn, dryW));
           If(crust.greaterThan(ON),()=>{nd.assign(mix(nd,nrm1(L.dry,pN,dq,1.6),crust.mul(.64)));});
         });
-        If(max(woodW,ride).greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.forest, pN, dq, 3.0), max(woodW,ride))); });
+        If(woodW.greaterThan(ON),()=>{nd.assign(mix(nd,nrm1(L.forest,pN,dq,3),woodW));});
+        If(ride.greaterThan(ON),()=>{nd.assign(mix(nd,nrm1(L.forest,pN,dq,2.62),ride.mul(.83)));});
         If(substrate.x.greaterThan(ON),()=>{nd.assign(mix(nd,nrm1(L.gravel,pN,dq,2.19),substrate.x));});
         If(gravelW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.gravel, pN, dq, 2.5), gravelW)); });
         If(rockW.greaterThan(ON), () => {
@@ -1078,7 +1080,6 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       dZH.toConst();dSH.toConst();dStrike.toConst();dShear.toConst();
       return shoreMix(shaded,bed.direct);
     })();
-    const midN = folds.a.mul(mix(.019,.071,exposed)).mul(lee.mul(-.93).add(1)).mul(float(1).sub(smoothstep(.32,1.1,pixel)));
     // slope of the fine relief, by central differences over 0.7 m
     const E = 0.7;
     // Preserve the real displacement underfoot. Past a metre per pixel
@@ -1105,8 +1106,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const curl=smoothstep(-.212,-.086,windward).mul(.29).sub(.145).mul(lip);
     // Compensate for the smoothing of the short face by the 4 m survey.
     const rakeWind=lee.mul(.165).add(1);
-    const nS = normalize(vec3(gx.mul(rakeWind).add(rdx.mul(grain)).add(curl.mul(.943)).negate().add(cover.x).add(flutes.x).add(detailNormal.x.div(detailNormal.z.max(.2)).mul(kd)).add(midN),
-      1,gz.mul(rakeWind).add(rdz.mul(grain)).add(curl.mul(.333)).negate().add(cover.y).add(flutes.y).add(detailNormal.y.div(detailNormal.z.max(.2)).mul(kd)).sub(midN)));
+    const nS = normalize(vec3(gx.mul(rakeWind).add(rdx.mul(grain)).add(curl.mul(.943)).negate().add(cover.x).add(flutes.x).add(detailNormal.x.div(detailNormal.z.max(.2)).mul(kd)),
+      1,gz.mul(rakeWind).add(rdz.mul(grain)).add(curl.mul(.333)).negate().add(cover.y).add(flutes.y).add(detailNormal.y.div(detailNormal.z.max(.2)).mul(kd))));
     const fr = frame(s);
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
     terrainMat.normalNode=normalize(shoreMix(transformNormalToView(nW),bed.normal));
@@ -1287,7 +1288,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       const height = cover.mul(hk).mul(select(wheat, float(0.85).add(r3.mul(0.25)), select(greens, float(0.25).add(r3.mul(0.1)), float(0.3).add(r3.mul(0.3)).add(wetG.mul(0.35)).mul(float(0.75).add(nG2.mul(0.45))))));
       const width = cover.mul(float(0.9).add(r1.mul(0.5)));
       const lie=lieOf(select(soil,texture(packTex,stripUV(gS,gZ)).level(float(0)),vec4(.5)));
-      const {colour:lea,growth,cured}=meadow(lie,rgG.r,rgG.g,wetG,water,hG,gzG,length(vec2(gxG,gzG)),hay);
+      const {colour:lea,growth,cured}=meadow(lie,rgG.r,rgG.g,wetG,water,hG,hay);
       const pigment=mix(vec3(.99,1.01,.957),mix(vec3(.69,.56,.48),vec3(1.19,1.18,1.32),r1),cured);
       const leaf=lea.mul(pigment).mul(r3.mul(.49).add(.71).add(nG2.mul(.12)));
       const baseCol=select(wheat,vec3(.34,.26,.09),select(greens,vec3(.049,.115,.026),leaf));

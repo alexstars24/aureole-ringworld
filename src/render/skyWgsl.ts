@@ -176,18 +176,15 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32) -> vec4f {
     // the ring is mostly through clean air, not a slab of grey fog.
     let elevation = -dot(P.xy,sun.xy)/max(1.,r.y);
     let low = 1.-smoothstep(.01,.53,elevation);
-    // Mist settles on both the drowned lowland and the upper
-    // reservoir shelf. Use the integrated height of the ray through
-    // each layer so there is no camera-altitude transition.
-    let height = vec3f(RR) - r;
-    let wet = vec3f(1.) - smoothstep(vec3f(28.),vec3f(151.),height);
-    let shelf = vec3f(1.) - smoothstep(vec3f(8.),vec3f(68.),abs(height - vec3f(255.)));
-    let moisture = dot(wet + .64*shelf,vec3f(.167,.666,.167));
+    // Moisture mixes upwards from the valley. A second global fog
+    // layer at the reservoir elevation also crossed dry dunes and
+    // mountain faces at that height. Keep density monotone instead.
+    let moisture = dot(air * air * air,vec3f(.167,.666,.167));
     // Dry seeds and mineral aerosols stay in the low air too. Their
     // scattering is strongest across a sunlit slope, not overhead.
     // Use the integrated path length; no distance tint on the ground.
-    let pollen = max(0.,valley-moisture)*.000105;
-    let fog = (.000089+.000048*low)*valley + moisture*(.000115+.000174*low*low);
+    let pollen = max(0.,valley-moisture)*.000041;
+    let fog = (.000048+.000042*low)*valley + moisture*(.000062+.000174*low*low);
     let warm = mix(vec3f(1.,.964,.91),vec3f(1.,.514,.229),low*(.53+.47*valley));
     let solar = max(0.,mu)*max(0.,mu);
     let mist = mix(vec3f(.163,.298,.502),warm*.77,solar*.76)*fog*(.052+lit*.948);

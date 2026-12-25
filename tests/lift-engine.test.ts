@@ -69,13 +69,23 @@ it('keeps a clear floor, roof and rotating envelope in each vault',()=>{
 
 it('keeps real air between the null, its return path and the island',()=>{
   const {spec}=islands[0],{radius,strand,centre}=fieldBodies(spec)[1];
-  const [x,h,z]=spec.core!.localPos,X=spec.anchorPose.s+x,Z=spec.anchorPose.z+z;
-  const y=spec.anchorPose.h+h+centre[1];
+  const {s,z,h}=spec.anchorPose;
+  const X=s+centre[0],Z=z+centre[2],y=h+spec.dropOffset+centre[1];
+  expect([X,Z]).toEqual([s,z]);
+  expect(y-radius).toBeGreaterThan(h+30);
+  expect(m.eyeGap(11006,442,414.5,1)).toBeGreaterThan(0);
+  // The approach is open under the field. The service bearing stays
+  // in its original chamber and no arm reaches the two stair flights.
+  for(let dx=-14;dx<=14;dx++)expect(m.eyeGap(s+dx,z,h+8,1)).toBeGreaterThan(0);
+  const [u,v,w]=spec.core!.localPos;
+  expect(m.eyeGap(s+u,z+w,h+v,0)).toBeLessThan(0);
   expect(m.support(X,Z,y+radius+.1)).toBeCloseTo(y+radius);
   expect(m.soffit(X,Z,y-radius-.1)).toBeCloseTo(y-radius);
   expect(m.eyeGap(X,Z,y+radius+1,.3)).toBeGreaterThan(0);
   let clearance=Infinity;
   for(const [i,a] of strand.entries()){
+    expect(Math.hypot(a.x,a.z)+a.r).toBeLessThan(25);
+    expect(a.y+centre[1]-a.r).toBeGreaterThan(15);
     const s=X+a.x,d=Z+a.z,t=y+a.y;
     expect(m.eyeGap(s,d,t,0)).toBeLessThan(-1);
     expect(m.soffit(s,d,t-a.r-.55)).toBeLessThanOrEqual(t-a.r+.001);

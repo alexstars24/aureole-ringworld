@@ -45,7 +45,7 @@ export function registerLift(body:Masonry,spec:SkyIslandSpec){
   const {races,shoes}=liftEngine(spec),[x,y,z]=spec.core!.localPos,p=spec.anchorPose;
   const X=p.s+x,Y=p.h+spec.dropOffset+y,Z=p.z+z;
   for(const {centre:[u,h,v],radius,strand} of fieldBodies(spec)){
-    const s=X+u,z=Z+v,y=Y+h;
+    const s=p.s+u,z=p.z+v,y=p.h+spec.dropOffset+h;
     body.sweep({s,z,h:y,r:radius,x:0,d:0,y:0,dr:0,low:y-radius,high:y+radius});
     for(let i=0;i<strand.length;i++){
       const a=strand[i],b=strand[(i+1)%strand.length];
@@ -65,25 +65,25 @@ export function registerLift(body:Masonry,spec:SkyIslandSpec){
   }
 }
 
-// A single closed, knotted return path. Three passages over and under,
-// twice around the null. Its pitch plane inclines toward the valley.
-// Geometry and contact share the same metres and the same cyclic seam.
-export const nullDepth=-110;
+// Both centres are in island metres, not offsets from the bearing.
+// The public field sits above the open throat. Moving the service
+// room must not move the landmark, its illumination or its collision.
+export const courtField={centre:[0,41,0] as [number,number,number],radius:5.2};
 type Section={x:number;y:number;z:number;r:number};
 export type FieldBody={centre:[number,number,number];radius:number;strand:Section[]};
 export function fieldBodies(spec:SkyIslandSpec){
-  const fields:FieldBody[]=[{centre:[0,0,0],radius:spec.core!.radius,strand:[]}];
+  const fields:FieldBody[]=[{centre:spec.core!.localPos,radius:spec.core!.radius,strand:[]}];
   if(spec.archetype!=='oculus')return fields;
   const strand:Section[]=[];
   for(let i=0;i<288;i++){
     const t=i*Math.PI/144,k=3*t+.19*Math.sin(2*t);
     const angle=2*t-1.32+.083*Math.sin(t);
-    const run=31.6+12.4*Math.cos(k)+1.7*Math.sin(t);
-    const u=run*Math.cos(angle),v=run*Math.sin(angle),w=14*Math.sin(k);
+    const run=16.35+5.1*Math.cos(k)+.78*Math.sin(t);
+    const u=run*Math.cos(angle),v=run*Math.sin(angle),w=7.1*Math.sin(k);
     const depth=.8*w-.6*v;
-    const r=3.84+1.61*Math.sin(k-.68)+.79*Math.cos(5*t+.36);
+    const r=1.91+.58*Math.sin(k-.68)+.31*Math.cos(5*t+.36);
     strand.push({x:.96*depth+.28*u,y:.6*w+.8*v,z:.96*u-.28*depth,r});
   }
-  fields.push({centre:[0,nullDepth,0],radius:10.8,strand});
+  fields.push({...courtField,strand});
   return fields;
 }

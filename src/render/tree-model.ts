@@ -108,13 +108,14 @@ function bole(g:Geo,seed:number,top:Point,rad:number,neck:number,cut:number){
     const bend=Math.sin(t*Math.PI)*rad;
     const x=top[0]*t+bend*.22,z=top[2]*t-bend*.163;
     g.fixed=y<=.093;
-    const joint={x,y,z,r:thick*(1.04+.085*foot),fixed:g.fixed,trunk:true};
+    const joint={x,y,z,r:thick,fixed:g.fixed,trunk:true};
     if(last)g.wood.push([last,joint]);
     last=joint;
     for(let i=0;i<=sides;i++){
       const f=folds[i%sides],angle=a+Math.PI*2*(i%sides)/sides;
       const width=thick*(1+f*(.43+.95*foot)),ca=Math.cos(angle),sa=Math.sin(angle);
-      const bark=BARK.map(c=>c*(1.02-.42*foot+f*1.87-.14*t));
+      joint.r=Math.max(joint.r,width);
+      const bark=BARK.map(c=>c*Math.max(.23,1.02-.42*foot+f*1.87-.14*t));
       pushV(g,[x+width*ca,y,z+width*sa],norm([ca,foot*.19+.035,sa]),bark,[i/sides,y,0]);
       const k=base+i;
       if(base&&i<sides)g.idx.push(k-stride,k,k+1-stride,k,k+1,k+1-stride);
@@ -130,9 +131,33 @@ function rootFlare(g:Geo,seed:number,rad:number,scale:number) {
   g.fixed=true;
   for(let i=0;i<6;i++){
     const a=i*2.4+.37*r(),run=rad*(1.84+1.97*r()),x=run*Math.cos(a),z=run*Math.sin(a);
-    const knee=[x*.54,.009+r()*.006,z*.54];
-    limb(g,[0,(.034+r()*.036)*scale,0],knee,rad*.72,rad*.367,4);
-    limb(g,knee,[x+z*.28,-.052,z-x*.22],rad*.367,rad*.137,4);
+    // The root and knee used to be two open-ended tubes with different
+    // frames at the join. Sweep one fluted section along the buttress.
+    const knee=.009+r()*.006,lift=(.034+r()*.036)*scale;
+    const path=[[0,lift,0,.72],[x*.29,lift*.52,z*.29,.51],
+      [x*.54,knee,z*.54,.367],[x*.81+z*.1,-.007,z*.81-x*.08,.26],
+      [x+z*.28,-.052,z-x*.22,.137]];
+    const cross=new THREE.Vector3(-Math.sin(a),0,Math.cos(a)),sides=7;
+    let last:Joint|undefined,length=0;
+    for(const [k,[x,y,z,w]] of path.entries()){
+      const before=path[Math.max(0,k-1)],after=path[Math.min(k+1,path.length-1)];
+      const along=new THREE.Vector3(after[0]-before[0],after[1]-before[1],after[2]-before[2]).normalize();
+      const up=cross.clone().cross(along).normalize(),side=along.clone().cross(up);
+      const j={x,y,z,r:rad*w,fixed:true};
+      if(last){
+        g.wood.push([last,j]);
+        length+=Math.hypot(x-last.x,y-last.y,z-last.z);
+      }
+      for(let m=0;m<=sides;m++){
+        const t=(m%sides)*Math.PI*2/sides;
+        const n=side.clone().multiplyScalar(Math.cos(t)).addScaledVector(up,Math.sin(t));
+        const groove=.94+.06*Math.cos(t*3+a);
+        const pt=n.clone().multiplyScalar(j.r*groove).add(new THREE.Vector3(x,y,z));
+        const v=pushV(g,pt.toArray(),n.toArray(),BARK.map(c=>c*groove*(1-.092*k)),[m/sides+i*.17,lift+length,0]);
+        if(k&&m<sides)g.idx.push(v-sides-1,v,v-sides,v,v+1,v-sides);
+      }
+      last=j;
+    }
   }
   g.fixed=false;
 }

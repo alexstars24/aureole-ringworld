@@ -2,6 +2,16 @@
 
 Build a plausible country around a single extraordinary sight: the landscape returning overhead. The opposite shore should read as air between two inhabited places. Preserve differences in height, haze and illumination. A flat blue band, a thin halo or uniform lights around the entire circuit loses that scale.
 
+## Forecourt and surface review
+
+**Generated studies, not game captures.** Four sets of four views: pasture and dry country, exposed strata and snow, contact at walking height, and structures along water. Look for sunlight through foliage, stone grain turning over an edge and a root changing section before it disappears into the soil. Do not use the images as material maps.
+
+![Sixteen location studies](concepts/surface-studies.jpg)
+
+**In game, before (left) and after (right).** Same lens, clock and eye at `court-west` and `court-stairs`. The open shaft is the visual centre of the approach, not a plinth. Check the opening from below at `field-under`. The exposed faces of each tread are one continuous cut of stone; only the supporting wall should show masonry courses. The present strand is a scale test, not the final design.
+
+![West approach and stair comparison](concepts/court-field-play.jpg)
+
 ## Dry grass table
 
 Two original Sunburst concepts, aerial and walking height. **References only.** Study the broken pattern along the channel, the pale tips above darker litter, the low subsidiary forks and the emergence of the rock from the grass. The reference horizon is illustrative, not a proposal to move the rim, add new fauna or change the sky geometry.

@@ -20,6 +20,15 @@ it('supports an overhead branch but leaves the space below it open across the se
   expect(n.cameraGap(.1,0,3,.02)).toBe(Infinity);
 });
 
+it('keeps a widening collar in the shoulder, ceiling and support queries',()=>{
+  const t=timber(0,0,0,5,0,1,.5,0,[[joint(0,0,.022),joint(0,.3,.066)]],true);
+  const n=new Neighbours();
+  n.scenery(0,.25,0,[t],[],3);
+  expect(n.soffit(0,.25,0)).toBeLessThan(1.5);
+  expect(n.support(0,.25,2)).toBeGreaterThan(1.5);
+  expect(n.slide(0,.48,.24,0,0,.65)[1]).toBeCloseTo(.57);
+});
+
 it('keeps a tapered stem solid even where the eye misses both end balls',()=>{
   const [v]=timber(0,0,0,10,0,1,.5,0,[[joint(0,0,.08),joint(0,1,.01)]],true).build();
   expect(woodContact(v,.3,0,4,1.8,.2).distance).toBeLessThan(0);

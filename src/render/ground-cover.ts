@@ -55,12 +55,15 @@ export function groundCover(map:any,q:Field,k:Cover){
         const cap=field(map,id);
         const detail=stand(map,id).add((id===BED.firn?snow:tuft)(map,id).mul(.84));
         const resolved=float(1).sub(q.lod.add(3).mul(.24).clamp(0,1));
-        const shape=detail.xy.mul(resolved).add(cap.xy.mul(id===BED.wind?.62:id===BED.lea?.16:.31));
+        // Scaling a patch of turf up to field size does not scale the
+        // height of its stems. Preserve metre-scale dune relief instead.
+        const shape=detail.xy.mul(resolved).add(cap.xy.mul(id===BED.wind?.62:id===BED.lea?31/693:.21));
         // Long relief can catch sunlight without a second painted
         // shadow. Transfer fine pigment to the coarser plate as its
         // footprint grows, instead of multiplying three contrasts.
         const wide=float(q.lod).add(3.5).mul(.25).clamp(0,1);
-        const value=float(detail.z).mul(wide.mul(-.24).add(.87)).add(cap.z.mul(wide.mul(.87).add(.09)));
+        const share=id===BED.lea?wide.mul(.99):wide.mul(.87).add(.09);
+        const value=float(detail.z).mul(wide.mul(-.24).add(.87)).add(cap.z.mul(share));
         result.addAssign(vec4(shape.mul(bump),value.mul(pigment),value.mul(rough)).mul(amount));
       });
     };

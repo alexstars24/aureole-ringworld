@@ -7,7 +7,7 @@ import { localToStrip, type House } from '../ring/villages.ts';
 // vertex kinds (col.w = kind + 8 * pattern)
 export const COPPER_PAN=.872;
 export const WALL = 0, FRONT = 1, ROOF = 2, WOOD = 3, GLOW = 4, STONE = 5;
-export const GLASS = GLOW+8, ROSE = GLOW+32, LANTERN = GLOW+40, CALCITE = STONE+32, KARST = STONE+40, EARTH = STONE+48;
+export const GLASS = GLOW+8, ROSE = GLOW+32, LANTERN = GLOW+40, CALCITE = STONE+32, KARST = STONE+40, EARTH = STONE+48, TREAD = STONE+56;
 export const JOINERY = 6, CLOTH = 7, EMBER=GLOW+16, WICK=GLOW+24;
 export const ENDGRAIN=WOOD+8, METAL=STONE+16, GLAZE=STONE+24, LINEN=CLOTH+24, PAPER=CLOTH+32;
 
@@ -119,7 +119,7 @@ export class Builder {
   }
   // Timber uses meta2.x for a single cut of the board. Opposite faces
   // share the cut, including in rooms where meta2.y belongs to lighting.
-  private saw(x:number,y:number,z:number){
+  saw(x:number,y:number,z:number){
     return hash(Math.round((this.s0+x)*100),Math.round((this.z0+z)*100),Math.round(y*100))/4294967296;
   }
   // A sloping member cut plumb at both ends. The broad face and its

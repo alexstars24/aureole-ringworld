@@ -9,7 +9,7 @@ import { palace } from './palace.ts';
 import { vault } from './vault.ts';
 import { charterFront } from './charter-front.ts';
 import { wares } from './workshop.ts';
-import { Builder, COPPER_PAN, nearKey, STONE, WALL, WOOD, GLOW, GLASS, ROOF, ROSE, LINEN, METAL, JOINERY } from './masonry-kit.ts';
+import { Builder, COPPER_PAN, nearKey, STONE, TREAD, WALL, WOOD, GLOW, GLASS, ROOF, ROSE, LINEN, METAL, JOINERY } from './masonry-kit.ts';
 import { shop } from './household.ts';
 import { pendant } from './street-fronts.ts';
 import { lanternRoom } from './lookouts.ts';
@@ -846,7 +846,10 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    const normal=(u:number,v:number)=>across?[v,0,u]:[u,0,v];
    const u0=side*(across?-a:a),u1=-u0;
    const p=(u:number,v:number)=>point(u,top,v);
-   const seam=side*start;
+   // Unroll each slab along the exposed face. The same cut in the
+   // quarry scan wraps around the bevel instead of restarting a wall
+   // course on every riser. Keep the rear foundation in masonry.
+   const seam=side*start, mark=across?B.saw(start,top,centre):B.saw(centre,top,start);
    // A worn nosing is one continuous cut, not a strip drawn over
    // the tread. Vary the cut by course without a per-frame sample.
    // Retain a wider, shallower bearing where the last stone keys into
@@ -854,19 +857,21 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    const cut=Math.max(0,Math.min((last?.032:.016)+.003*Math.sin(start*6.71),run*.16,(top-previous)*.36));
    const drop=last?cut*.45:cut;
    const lip=start+side*cut,lower=top-drop;
+   const bend=Math.hypot(cut,drop),edge=seam+cut-bend;
    B.quad([p(u0,lip),p(u1,lip),p(u1,end),p(u0,end)],
-     [[0,seam+cut],[width,seam+cut],[width,seam+run],[0,seam+run]],[0,1,0],c,stone);
+     [[0,seam+cut],[width,seam+cut],[width,seam+run],[0,seam+run]],[0,1,0],c,TREAD,0,mark);
    if(cut>0){
-     const bevel=Math.hypot(cut,drop),n=normal(0,-side*drop/bevel);n[1]=cut/bevel;
+     const n=normal(0,-side*drop/bend);n[1]=cut/bend;
      B.quad([point(u0,lower,start),point(u1,lower,start),p(u1,lip),p(u0,lip)],
-       [[0,seam],[width,seam],[width,seam+cut],[0,seam+cut]],n,c,stone);
+       [[0,edge],[width,edge],[width,seam+cut],[0,seam+cut]],n,c,TREAD,0,mark);
    }
    function riser(d:number,low:number,n:number){
      if(low>=top)return;
      const l=n===-side?u0:u1;
-     const y=d===start?lower:top;
+     const front=d===start,y=front?lower:top;
+     const v=front?edge:y,b=v-(y-low);
      B.quad([point(l,low,d),point(-l,low,d),point(-l,y,d),point(l,y,d)],
-       [[0,low],[width,low],[width,y],[0,y]],normal(0,n),c,stone);
+       [[0,b],[width,b],[width,v],[0,v]],normal(0,n),c,front?TREAD:stone,0,front?mark:0);
    }
    riser(start,previous,-side);
    if(last)riser(end,bottom,side);

@@ -85,7 +85,7 @@ export function wetGround({ground,gradTex,noiseTex,rTex,sTex,localStrip,coarseSh
       const mean=map===gC?vec3(...gMean[layer] as [number,number,number]):vec3(.5);
       const value=mean.toVar();
       If(weight.mul(resolve).greaterThan(0),()=>{
-        const tap=(q:any)=>texture(map,q).depth(int(layer)).grad(project(dx),project(dy)).rgb;
+        const tap=(q:any,axes:any)=>texture(map,q).depth(int(layer)).grad(project(dx).mul(axes),project(dy).mul(axes)).rgb;
         const cells=layer===L.sand?sandCells:gravelCells;
         value.assign(mix(mean,cells(tap,uv,true,map===gN),resolve));
       });
@@ -98,7 +98,7 @@ export function wetGround({ground,gradTex,noiseTex,rTex,sTex,localStrip,coarseSh
     // Finer, paler deposits collect alongside the gravel ribbons.
     const silt=mix(vec3(.55,.52,.43),vec3(1.24,1.15,.94),smoothstep(.04,.45,coarseShare));
     const soil=mix(mix(sand.mul(silt),gravel.mul(vec3(.87,.89,.91)),pebbles),slab,rock)
-      .mul(warp.x.mul(.37).add(.98)).mul(quiet.mul(-.17).add(1));
+      .mul(quiet.mul(-.17).add(1));
     const brine=smoothstep(.55,.96,texture(rTex,uv).r).mul(smoothstep(-532,-650,p.y));
     const colour=mix(soil,soil.mul(vec3(1.42,2.34,2.45)),brine).mul(exp(depth.min(32).mul(vec3(-.13,-.069,-.045))));
     const focus=bedFocus(p,uTime,depth,uSun,frame(p.x),length(positionWorld.sub(cameraPosition)));

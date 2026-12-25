@@ -4,9 +4,48 @@
 import {woodContact,woodHeight,type Timber,type Stone} from './scenery.ts';
 import type { BellHull } from '../ring/bell-hull.ts';
 import { offset } from '../ring/country.ts';
+import type { Rod } from '../ring/sweep.ts';
+
+// Flared feet and collars can widen toward the second endpoint.
+const span=(v:Rod)=>v.r+Math.max(0,v.dr);
+type Section=Stone|BellHull;
 type Volume={s:number;z:number;bottom:number;top:number;r:number};
 
 const rim=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
+// The same vertical section stops a shoulder and a lens. A point test
+// misses the rim of an overhang even while the eye is still outside it.
+function sectionGap(b:Section,s:number,z:number,h:number,r:number){
+  const q=b.at(s,z);
+  const gap=q?Math.max(q.low-h,h-q.high)-r:Infinity;
+  if(gap<=0||r<=0)return gap;
+  for(const [u,v] of rim){
+    const edge=b.at(s+r*u,z+r*v);
+    if(edge&&h>=edge.low&&h<=edge.high)return 0;
+  }
+  return gap;
+}
+function slideSection(b:Section,step:number,s:number,z:number,r:number,h:number,height:number,
+  fromS:number,fromZ:number):[number,number]{
+  const blocked=(x:number,y:number)=>{
+    const q=b.at(x,y);
+    return q&&q.high>h+step&&q.low<h+height;
+  };
+  if(blocked(s,z)&&!blocked(fromS,fromZ))return [fromS,fromZ];
+  const dx=offset(s-fromS),dz=z-fromZ;
+  for(const [u,v] of rim){
+    if(dx*u+dz*v<=0)continue;
+    const a=u*r,c=v*r;
+    if(blocked(s+a,z+c)&&!blocked(fromS+a,fromZ+c)){
+      if(!blocked(fromS+a,z+c))s=fromS;
+      else if(!blocked(s+a,fromZ+c))z=fromZ;
+      else return [fromS,fromZ];
+    }
+  }
+  return [s,z];
+}
+const nearCap=(b:BellHull,s:number,z:number,r:number)=>
+  Math.abs(z-b.z)<=b.size+r&&Math.abs(offset(s-b.s))<=b.size+r;
+
 export class Neighbours {
   private bodies:Volume[]=[];
   private count=0;
@@ -18,7 +57,7 @@ export class Neighbours {
          h>t.h+t.top+reach||h<t.h-reach-3)continue;
       for(const v of t.rods??=t.build()){
         if(v.low>h+reach+2||v.high<h-reach)continue;
-        if(Math.abs(offset(s-v.s))>reach+Math.abs(v.x)+v.r||Math.abs(z-v.z)>reach+Math.abs(v.d)+v.r)continue;
+        if(Math.abs(offset(s-v.s))>reach+Math.abs(v.x)+span(v)||Math.abs(z-v.z)>reach+Math.abs(v.d)+span(v))continue;
         this.wood.push(v);
       }
     }
@@ -30,7 +69,7 @@ export class Neighbours {
   support(s:number,z:number,foot:number){
     let high=-Infinity;
     for(const v of this.wood){
-      if(v.low>foot+.23||v.high<=high||Math.abs(z-v.z)>Math.abs(v.d)+v.r)continue;
+      if(v.low>foot+.23||v.high<=high||Math.abs(z-v.z)>Math.abs(v.d)+span(v))continue;
       const y=woodHeight(v,s,z,1);
       if(foot>=y-.23)high=Math.max(high,y);
     }
@@ -51,7 +90,7 @@ export class Neighbours {
   soffit(s:number,z:number,foot:number){
     let low=Infinity;
     for(const v of this.wood){
-      if(v.high<=foot||v.low>=low||Math.abs(z-v.z)>Math.abs(v.d)+v.r)continue;
+      if(v.high<=foot||v.low>=low||Math.abs(z-v.z)>Math.abs(v.d)+span(v))continue;
       const y=woodHeight(v,s,z,-1);
       if(foot<y)low=Math.min(low,y);
     }
@@ -83,23 +122,15 @@ export class Neighbours {
   gap(s:number,z:number,h:number,r:number,limit=this.count){
     let gap=Infinity;
     for(const v of this.wood){
-      if(v.low>h+2||v.high<h-2||Math.abs(z-v.z)>Math.abs(v.d)+v.r+r+2||
-         Math.abs(offset(s-v.s))>Math.abs(v.x)+v.r+r+2)continue;
+      if(v.low>h+2||v.high<h-2||Math.abs(z-v.z)>Math.abs(v.d)+span(v)+r+2||
+         Math.abs(offset(s-v.s))>Math.abs(v.x)+span(v)+r+2)continue;
       gap=Math.min(gap,woodContact(v,s,z,h,0,r).distance);
     }
     for(const b of this.stone){
       if(Math.abs(z-b.z)>b.r+r||Math.abs(offset(s-b.s))>b.r+r||Math.abs(h-b.h)>b.top+r)continue;
-      const q=b.at(s,z);
-      if(q)gap=Math.min(gap,Math.max(q.low-h,h-q.high)-r);
-      else if(r>0)for(const [u,v] of rim){
-        const edge=b.at(s+r*u,z+r*v);
-        if(edge&&h>=edge.low&&h<=edge.high){gap=Math.min(0,gap);break;}
-      }
+      gap=Math.min(gap,sectionGap(b,s,z,h,r));
     }
-    for(const cap of this.caps){
-      const q=cap.at(s,z);
-      if(q)gap=Math.min(gap,Math.max(q.low-h,h-q.high)-r);
-    }
+    for(const cap of this.caps)if(nearCap(cap,s,z,r))gap=Math.min(gap,sectionGap(cap,s,z,h,r));
     for(let i=0;i<limit;i++){
       const v=this.bodies[i];
       if(v.bottom>h+2||v.top<h-2)continue;
@@ -109,21 +140,9 @@ export class Neighbours {
   }
   cameraGap(s:number,z:number,h:number,r:number){return this.gap(s,z,h,r,this.fixed);}
   slide(s:number,z:number,r:number,h:number,fromS:number,fromZ:number,height=1.8):[number,number]{
-    for(const cap of this.caps){
-      const blocked=(x:number,y:number)=>{
-        const q=cap.at(x,y);
-        return q&&h<q.high-.26&&h+height>q.low;
-      };
-      const dx=offset(s-fromS),dz=z-fromZ,d=Math.hypot(dx,dz);
-      if(!d)continue;
-      const a=r*dx/d,b=r*dz/d;
-      if(blocked(s,z)||blocked(s+a,z+b)&&!blocked(fromS+a,fromZ+b)){
-        if(!blocked(fromS,fromZ))return [fromS,fromZ];
-      }
-    }
     for(const v of this.wood){
-      if(h>=v.high||h+height<=v.low||Math.abs(z-v.z)>Math.abs(v.d)+v.r+r||
-         Math.abs(offset(s-v.s))>Math.abs(v.x)+v.r+r)continue;
+      if(h>=v.high||h+height<=v.low||Math.abs(z-v.z)>Math.abs(v.d)+span(v)+r||
+         Math.abs(offset(s-v.s))>Math.abs(v.x)+span(v)+r)continue;
       const hit=woodContact(v,s,z,h,height,r);
       if(hit.distance>=0||hit.rise>=hit.radius)continue;
       const top=woodHeight(v,s,z,1);
@@ -134,25 +153,12 @@ export class Neighbours {
       const push=(Math.sqrt(hit.radius**2-hit.rise**2)+r)/len-1;
       if(push>0){s+=hit.u*push;z+=hit.w*push;}
     }
-    // Feet may step onto a shelf; a shoulder may skim it. Test the
-    // leading arc of the body against the section rather than a bounding disk.
+    for(const cap of this.caps)if(nearCap(cap,s,z,r)){
+      [s,z]=slideSection(cap,.26,s,z,r,h,height,fromS,fromZ);
+    }
     for(const b of this.stone){
       if(Math.abs(z-b.z)>b.r+r||Math.abs(offset(s-b.s))>b.r+r)continue;
-      const blocked=(x:number,y:number)=>{
-        const q=b.at(x,y);
-        return q&&q.high>h+.28&&q.low<h+height;
-      };
-      if(blocked(s,z)&&!blocked(fromS,fromZ))return [fromS,fromZ];
-      const dx=offset(s-fromS),dz=z-fromZ;
-      for(const [u,v] of rim){
-        if(dx*u+dz*v<=0)continue;
-        const a=u*r,c=v*r;
-        if(blocked(s+a,z+c)&&!blocked(fromS+a,fromZ+c)){
-          if(!blocked(fromS+a,z+c))s=fromS;
-          else if(!blocked(s+a,fromZ+c))z=fromZ;
-          else return [fromS,fromZ];
-        }
-      }
+      [s,z]=slideSection(b,.28,s,z,r,h,height,fromS,fromZ);
     }
     for(let i=0;i<this.count;i++){
       const v=this.bodies[i];

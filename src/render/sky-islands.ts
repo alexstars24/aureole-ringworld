@@ -5,17 +5,18 @@
 import { stripView } from './surfaces.ts';
 import * as THREE from 'three/webgpu';
 import {fieldMaterial,fieldSkin} from './field-core.ts';
-import {fieldBodies,nullDepth} from '../ring/lift-engine.ts';
+import {fieldBodies,courtField} from '../ring/lift-engine.ts';
 import {buildLift} from './lift-engine.ts';
 import { sprayFlight } from './falls.ts';
 import { stripToWorld } from '../ring/const.ts';
 import {
   frontFacing, select, texture, int, attribute, uniform, vec2, vec3, float, sin, cos, abs, dot, mix,
-  smoothstep, step, normalize, length, positionGeometry, normalGeometry,
+  smoothstep, step, normalize, length, positionGeometry, normalGeometry, dFdx, dFdy,
   varying, transformNormalToView, mx_noise_float, positionWorld, cameraPosition,
 } from 'three/tsl';
 import { farSurface, REFRACTION_RANGE, waterSurface, column, bedFocus, waterSky, waterView, waveField, type waveSpectrum, lift, waterHighlights } from './water-light.ts';
 import { L } from './ground.ts';
+import { soilSamples } from './land-grain.ts';
 import { NEAR_CASTER } from './shadows.ts';
 import { ambient } from './light.ts';
 import { blown, heading } from './wind.ts';
@@ -589,10 +590,17 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
 
       const goldMix=smoothstep(6,34,ly.add(nMacro.mul(5.5)).sub(vEdge.clamp(0,19).mul(.53)));
       const turfBase = mix(vec3(.108,.176,.062), vec3(.23,.207,.081), goldMix);
-      const tuft = grain(L.grass,vec2(lx.add(lz.mul(.57)),lz.sub(lx.mul(.57))).div(17.8));
-      const sod = grain(L.grass,vec2(lx,lz).div(4.8));
-      const pasture=mix(turfBase,vec3(.087,.133,.051),smoothstep(.09,.64,nMid.add(tuft.mul(.42))).mul(.65));
-      const turfCol=pasture.mul(nMid.mul(.12).add(.95)).mul(nFine.mul(.075).add(sod.mul(.74)).add(tuft.mul(.55)).add(1).max(.37));
+      // Use the same scan neighbourhood for the colour and tangent
+      // slopes. Keep the islands' coordinates local to their moving pose.
+      const grassUV=vec2(lx,lz).div(4.8);
+      const cells=soilSamples(local.xz.add(vec2(nMid,nMacro)).mul(.42));
+      const dx=dFdx(grassUV),dy=dFdy(grassUV);
+      const sampleSod=(map:any)=>cells((uv:any,axes:any)=>texture(map,uv).depth(int(L.grass))
+        .grad(dx.mul(axes),dy.mul(axes)).rgb,grassUV,true,map===C.normal);
+      const [red,green,blue]=C.means[L.grass];
+      const sod=dot(sampleSod(C.ground).div(vec3(red,green,blue)),vec3(.31,.55,.14)).clamp(.34,1.81);
+      const ears=smoothstep(.18,.76,nFine.add(nMid.mul(.41)));
+      const turfCol=turfBase.mul(mix(float(1),sod,.87)).mul(vec3(.22,.16,.09).mul(ears).add(1));
       const isTopBiome = smoothstep(0.5, 0.8, vKind).mul(smoothstep(1.5, 1.2, vKind));
       const grassMask = isTopBiome
         .mul(smoothstep(0.72, 0.89, vNy.add(nMid.mul(0.08))))
@@ -607,13 +615,12 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       // Project their gradients into the surface tangent plane. A bend from
       // cliff to roof must not flip the relief or stretch one scan vertically.
       const stoneUV=vec2(lx.add(ly.mul(.68)),lz.sub(ly.mul(.54))).div(6.3);
-      const grassUV=vec2(lx,lz).div(4.8);
       const slope=(layer:number,uv:any)=>texture(C.normal,uv).depth(int(layer)).xy.mul(2).sub(1);
       const cliffX=slope(L.strata,vec2(lx,height).div(46));
       const cliffZ=slope(L.strata,vec2(lz,height).div(39));
       const steep=mix(vec3(cliffX.x,cliffX.y,0),vec3(0,cliffZ.y,cliffZ.x),smoothstep(.26,.88,abs(nx)));
       const rock=slope(L.rock,stoneUV);
-      const sodSlope=slope(L.grass,grassUV);
+      const sodSlope=sampleSod(C.normal).xy.mul(2).sub(1);
       const stone=vec3(rock.x,rock.x.mul(.68).sub(rock.y.mul(.54)),rock.y);
       const rockSlope=stone.mul(.57).add(steep.mul(smoothstep(.86,.36,abs(vNy)).mul(.71)));
       const localSlope=mix(rockSlope,vec3(sodSlope.x,0,sodSlope.y).mul(.54),grassMask);
@@ -628,7 +635,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       // the limits of every meadow. Keep the bare strata below the lip.
       const humus=isTopBiome.mul(smoothstep(.44,.84,vNy.add(nFine.mul(.12))))
         .mul(smoothstep(.6,5.4,vEdge.add(nMid.mul(2.3))));
-      const soil=mix(vec3(.124,.087,.049),turfCol.mul(.94),smoothstep(-.21,.47,nMid.add(sod.mul(.68))));
+      const soil=mix(vec3(.124,.087,.049),turfCol.mul(.94),smoothstep(-.21,.47,nMid.add(sod.sub(1).mul(.68))));
       let alb=mix(mix(rockCol,soil,humus.mul(.76)),turfCol,grassMask);
 
       if(spec===court.island){
@@ -682,9 +689,9 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const up = dot(nW, fr.up).mul(0.5).add(0.5);
       let bounce=ambient(day,up,C.uSunE,dot(fr.up,C.uSun));
       if(spec===court.island){
-        const [cx,cy,cz]=spec.core!.localPos;
-        const ray=vec3(cx,cy+nullDepth,cz).sub(p);
-        const irradiance=dot(n,normalize(ray)).max(0).mul(float(1440).div(dot(ray,ray).add(840)));
+        const ray=vec3(...courtField.centre).sub(p);
+        const area=courtField.radius**2;
+        const irradiance=dot(n,normalize(ray)).max(0).mul(float(9*area).div(dot(ray,ray).add(7*area)));
         const flux=varying(irradiance,'vCoreBounce');
         bounce=bounce.add(vec3(.21,.92,.88).mul(flux));
       }
@@ -754,7 +761,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const aSpin: any = attribute('aSpin', 'vec2'), aAux: any = attribute('aAux', 'vec2');
 
       for(const field of fieldBodies(spec)){
-        const offset=[cx+field.centre[0],cy+field.centre[1],cz+field.centre[2]];
+        const offset=field.centre;
         const skin=fieldSkin(field);
         skin.userData.coreOffset=offset;
         bound(skin,true);

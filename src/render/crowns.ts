@@ -28,9 +28,12 @@ type Survey=ReturnType<typeof surveyStands>;
 export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,survey:Survey,shape:any,paint:any){
   const grid=new T.Float32BufferAttribute([-1,-1,0, 1,-1,0, 1,1,0, -1,1,0],3);
   const crown=new T.Float32BufferAttribute([...grid.array,0,.24,1],3);
+  // The overhead print contains the top of a tree, never the length
+  // of wood between root and crown. Project that span independently.
+  const solar=new T.Float32BufferAttribute([...grid.array,-1,0,-1, 1,0,-1, 1,1,-1, -1,1,-1],3);
   const geometry=(sun=false)=>{
     const geo=new T.InstancedBufferGeometry();
-    geo.setIndex(sun?[0,1,2,0,2,3]:[0,1,4,1,2,4,2,3,4,3,0,4]);geo.setAttribute('position',sun?grid:crown);
+    geo.setIndex(sun?[0,1,2,0,2,3,4,5,6,4,6,7]:[0,1,4,1,2,4,2,3,4,3,0,4]);geo.setAttribute('position',sun?solar:crown);
     const data=new T.InstancedInterleavedBuffer(new Float32Array(STRIDE*survey.total),STRIDE);
     geo.setAttribute('root',new T.InterleavedBufferAttribute(data,4,0));
     geo.setAttribute('form',new T.InterleavedBufferAttribute(data,4,4));
@@ -92,13 +95,21 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   const topInk=texture(fol,plan).depth(id.add(foliageLayers+2*PLANTED).toInt());
   const ink=mix(sideInk,topInk,pitch);
   leafCoverage(material,ink.a,float(.322));
-  // Eye coverage preserves fine tips, but a fractionally covered tip
-  // must not become a solid wall to the sun. The light samples a
-  // single silhouette, integrated over its own (much coarser) texel.
-  // Favour the closest bearing without switching the profile at
-  // a single angle as the sun moves over a stand.
-  const sideShade=mix(front.a,flank.a,smoothstep(.24,.76,turn));
-  material.maskShadowNode=mix(sideShade,topInk.a,pitch).greaterThan(.5);
+  // Evaluate coverage before the shadow tent. An eye mip averages
+  // gaps between sprays to opaque discs when reused for the coarser
+  // sun camera. Resolve a half-texel footprint for each comparison.
+  const lightInk=(coord:any,layer:number)=>texture(fol,coord)
+    .depth(id.add(foliageLayers+layer*PLANTED).toInt()).bias(float(-1)).a;
+  const sideShade=mix(lightInk(uv(signs.x),0),lightInk(uv(signs.y),1),smoothstep(.24,.76,turn));
+  const bole=p.z.lessThan(0);
+  const width=mix(.017,.034,broad).mul(form.y).mul(p.y.mul(-.52).add(1));
+  const stem=base.add(up.add(along.mul(tilt)).mul(root.w).mul(cap).mul(p.y))
+    .add(side.mul(p.x.mul(width).mul(root.w)));
+  const shadowMaterial=new T.MeshBasicNodeMaterial({side:T.DoubleSide});
+  shadowMaterial.setupPositionView=stripView;
+  shadowMaterial.positionNode=select(bole,stem,pos);
+  shadowMaterial.maskShadowNode=varying(p.z,'stemCut').lessThan(0)
+    .or(mix(sideShade,lightInk(plan,2),pitch).greaterThan(.62));
   // Both pigment and normals are premultiplied by coverage. A filtered
   // tip should not go black when half a pixel sees the sky.
   const mean=ink.rgb.div(ink.a.max(.31));
@@ -133,7 +144,7 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   // Sunward silhouettes cast even when the eye is facing away. Do not
   // submit this cut to the close map: the real branches already cast there.
   const sun=geometry(true);
-  const shade=new T.Mesh(sun.geo,material);
+  const shade=new T.Mesh(sun.geo,shadowMaterial);
   shade.name='Woodland shade';shade.frustumCulled=false;shade.castShadow=true;
   shade.layers.set(SUN_MID);scene.add(shade);
   sun.data.setUsage(T.DynamicDrawUsage);
