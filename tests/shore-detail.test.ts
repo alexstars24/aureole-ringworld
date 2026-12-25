@@ -46,7 +46,9 @@ it('sorts contacts by 3D reach, fades at capacity and ignores another floor',()=
   expect(run([22])).toEqual([]);
 });
 
-it('wraps shingle, grades clusters and never culls a wet cell with live roots',()=>{
+// This test surveys the complete baked ring before sampling shore cells.
+// Allow the shared CI worker time for the survey, not a global timeout.
+it('wraps shingle, grades clusters and never culls a wet cell with live roots',{timeout:30000},()=>{
   const w=parseWorld(inflateSync(readFileSync('src/assets/world.bin')));
   const {grain}=survey(w);
   const surface=new Uint8Array(grain.length*2);

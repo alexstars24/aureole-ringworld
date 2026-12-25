@@ -159,11 +159,11 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const lap=seam(vv.add(u.div(.872).floor().mod(2).mul(1.45)),2.9,.021,foot.y);
   const ridge=seam(u.add(.045),.872,.023,foot.x);
   const seamTone=sheetJoint.mul(-.36).sub(lap.mul(.19)).add(ridge.mul(.29)).add(1);
-  const bloom=smoothstep(-.23,.409,rain.add(lichen.mul(.273)).sub(drip.mul(.086)));
+  const bloom=smoothstep(-.45,.64,rain.mul(.58).add(lichen.mul(.177)).sub(drip.mul(.086)).add(.094));
   const fold=hash(u.div(.872).floor().add(997)).sub(.5).mul(.246)
     .mul(float(1).sub(smoothstep(.291,.807,foot.x)));
   const verdigris=bloom.add(drip.mul(.22)).sub(ridge.mul(.32)).clamp(0,1);
-  const copper=mix(vec3(1.54,.61,.39),vec3(.73,1.29,1.31),verdigris)
+  const copper=mix(vec3(1.47,.81,.59),vec3(.83,1.18,1.12),verdigris)
     .mul(seamTone).mul(drip.mul(-.173).add(1.092).add(fold));
   const eave=smoothstep(.0,.66,vv);
   const damp=drip.mul(eave.oneMinus().mul(.49).add(.17)).add(lichen.mul(.38));

@@ -153,7 +153,9 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const p = positionGeometry, n = normalGeometry;
     const ca = cos(tj.x), sa = sin(tj.x);
     // sway: the crown moves, the base stays
-    const flex = p.y.mul(p.y);
+    // A wind load bends flexible shoots, not the collision-bearing trunk.
+    const uvc=attribute('uvc','vec4');
+    const flex=p.y.mul(p.y).mul(uvc.z.min(1));
     const flutter=sin(C.uTime.mul(2.61).add(ti.y.mul(.73)).add(p.x.mul(7)).sub(p.z.mul(4)));
     const windTime=C.uTime.sub(flex.mul(shrub?.08:.31));
     const ds=ti.x.sub(C.uCamS.x).abs(),range=length(vec2(ds.min(float(CIRC).sub(ds)),ti.y.sub(C.uCamS.y)));
@@ -166,7 +168,6 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     // of a joint together keeps bark, bough and leaf connected.
     const y=p.y.clamp(0,1);
     const vc=attribute('vcol','vec3');
-    const uvc=attribute('uvc','vec4');
     const isLeaf=uvc.z.greaterThan(.5);
     const grown=uvc.w.oneMinus().mul(evergreen?smoothstep(0,.17,y):smoothstep(.01,.286,y));
     const ly=p.y.add(a.mul(grown).mul(y.oneMinus()));
@@ -218,11 +219,12 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
       const detail=vec3(ft.gb.div(ft.a.max(.26)).sub(.5).mul(.57),ft.r.div(ft.a.max(.26)).mul(1.414)).toVar();
       If(isLeaf.not(),()=>{
         const grain=texture(C.bark,barkUV).grad(dx,dy).depth(int(RIND)).rgb.sub(.5).toVar();
-        // Only a walker can resolve the small scales lifting at the edge.
-        If(dCam.lessThan(13),()=>{
+        // A magnified stem can resolve the same fibres as a walker.
+        const footprint=length(dx).max(length(dy));
+        If(footprint.lessThan(.021),()=>{
           const scale=vec2(3,5.78);
           const chips=texture(C.bark,barkUV.mul(scale)).grad(dx.mul(scale),dy.mul(scale)).depth(int(RIND));
-          grain.addAssign(chips.rgb.sub(.5).mul(smoothstep(13,4,dCam)).mul(.63));
+          grain.addAssign(chips.rgb.sub(.5).mul(smoothstep(.021,.004,footprint)).mul(.63));
         });
         detail.assign(vec3(grain.rg.mul(evergreen?1.49:1.12),grain.b.mul(evergreen?1.65:1.38).add(1).clamp(.27,1.91)));
       });

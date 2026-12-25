@@ -732,8 +732,24 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    lantern(-61+k*2.62,-23.88,274.86);
    block(-61+k*2.62,-23.68,.451,.85,274.75,274.867,patina,METAL);
    const v=k*23.8;
-   B.quad([[-61-k*22,285.3,v],[-61+k*22,285.3,v],[-61+k*22,295,0],[-61-k*22,295,0]],[[0,0],[44,0],[44,26],[0,26]],[0,.925,k*.38],patina,sheet);
-   B.tri([[k<0?-81:-42,285.3,k*22.5],[k<0?-81:-42,285.3,-k*22.5],[k<0?-81:-42,295,0]],[[0,0],[45,0],[22,10]],[k,0,0],sand,stone);
+   // One pitched contact per half, including the projecting copper eaves.
+   // A long chord dips through the walking plane; bend the skin with it.
+   body.stairs(false,s-61,z+v,z,44,285.3,295,0,285.15,.15);
+   body.stairs(false,s-61,z+k*22.5,z,40.26,285.3+9.7*1.3/23.8,295,0,285.3);
+   for(let i=0;i<10;i++){
+     const l=i*4.4,r=l+4.4,x=-61+k*(l-22),u=-61+k*(r-22);
+     // Return the copper beneath the projecting eave and close its lip.
+     B.quad([[x,285.15,v],[u,285.15,v],[u,285.3,v],[x,285.3,v]],[[l,0],[r,0],[r,.15],[l,.15]],[0,0,k],gold,METAL);
+     B.quad([[x,285.15,v],[x,294.85,0],[u,294.85,0],[u,285.15,v]],[[l,0],[l,25.702],[r,25.702],[r,0]],[0,-.925,-k*.38],base,stone);
+     B.quad([[x,285.3,v],[u,285.3,v],[u,295,0],[x,295,0]],[[l,0],[r,0],[r,25.702],[l,25.702]],[0,.925,k*.38],patina,sheet);
+   }
+   for(const side of [-1,1]){
+     const x=-61+side*22;
+     B.quad([[x,285.15,v],[x,285.3,v],[x,295,0],[x,294.85,0]],[[0,0],[0,.15],[25.7,.15],[25.7,0]],[side,0,0],gold,METAL);
+   }
+   const end=-61+k*20,cap=285.15+9.7*1.3/23.8;
+   B.box(end-.13,end+.13,285.3,cap,-22.5,22.5,sand,stone,true);
+   B.tri([[end+k*.13,cap,k*22.5],[end+k*.13,cap,-k*22.5],[end+k*.13,294.85,0]],[[0,0],[45,0],[22,10]],[k,0,0],sand,stone);
    for(let j=0;j<4;j++){
      const d=k*(4+j*5.46);
      block(-81.8,d,3.24,1.48,245,281,trim,stone,true);
@@ -741,7 +757,6 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    }
    for(const j of [0,1,2])lancet(-80.75,k*(2.31+j*4.4),267.6,2.63,14);
  }
- for(let j=0;j<10;j++)body.add(s-61,(j-4.5)*4.76,44,4.76,285.35,295-Math.abs(j-4.5)*.97,false,true);
  rose(-81.4,0,288.8,3.36);
  block(-80.8,0,1.44,44,284.2,284.94,trim);
  // House of the Eight. A public bell, visible through four openings,

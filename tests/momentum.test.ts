@@ -122,3 +122,14 @@ it('cannot boost through a sloping canvas thinner than one flight substep',()=>{
   expect(m.support(50,0,3)).toBe(-Infinity);
   expect(m.support(50,0,3.22)).toBeCloseTo(3.2);
 });
+
+it('prepares hard scenery for the actual boost including drift and the follow arm',()=>{
+  const st=createPlayer(world,50,0).st;
+  Object.assign(st,{mode:'flight',h:340,vs:850,vh:0});
+  const radii:number[]=[];
+  advanceFlight(st,.1,{...input,sprint:true,moveY:1},world.ground,world,()=>[],
+    {eyeGap:()=>Infinity},range=>radii.push(range));
+  expect(st.s-50).toBeGreaterThan(36);
+  expect(radii).toHaveLength(1);
+  expect(radii[0]).toBeGreaterThan(st.s-50+11);
+});

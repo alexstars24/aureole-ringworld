@@ -302,10 +302,17 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
     }
   }
   const cut=plan.stairs?a-plan.stairs.edge:0;
-  for(let z=-b+1;z<b-.2&&!q.round;z+=2.6)block(-cut*.5,CEILING-.23,z,w-.32-cut,.15,.18,ash);
+  // Keep the stairwell open. Each joist seats into the ceiling above it.
+  for(let z=-b+1;z<b-.2&&!q.round;z+=2.6){
+    block(-cut*.5,CEILING-.23,z,w-.32-cut,.17,.18,ash);
+    plan.trim.push([.16-a,a-.16-cut,CEILING-.23,CEILING-.06,z-.09,z+.09]);
+  }
   if(!cottage){
     for(let j=-b+2;j<b-1;j+=5){
-      block(0,2.68,j,.038,.59,.038,iron);
+      block(0,2.68,j,.038,CEILING-2.68,.038,iron);
+      plan.trim.push([-.019,.019,2.68,CEILING,j-.019,j+.019],
+        [-.107,.107,2.41,2.68,j-.105,j+.105]);
+      for(const h of [2.36,2.68])plan.trim.push([-.165,.165,h,h+.057,j-.165,j+.165]);
       block(0,2.41,j,.214,.27,.21,cream,EMBER);
       for(const h of [2.36,2.68])block(0,h,j,.33,.057,.33,iron);
     }

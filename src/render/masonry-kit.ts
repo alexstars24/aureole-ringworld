@@ -142,7 +142,7 @@ export class Builder {
     const wood=code===WOOD||code===JOINERY;
     // Preserve negative room seeds. A structural block uses one cut
     // across all faces and floor subdivisions, not one per building.
-    const mark=wood||code===STONE||code===STONE+8||code===METAL?this.saw(x0,y0,z0):0;
+    const mark=wood||code===WALL+8||code===STONE||code===STONE+8||code===METAL?this.saw(x0,y0,z0):0;
     const floor=this.room&&y1===this.room.floor&&Math.max(W,D)>8;
     // Use one direction throughout the cut, not the longest dimension
     // on each separate face. A floor keeps its pitch across subdivisions.
@@ -160,24 +160,30 @@ export class Builder {
       }
       this.quad(p,uv,n,c,mat,mark);
     };
-    const rect=(w:number,h:number)=>[[0,0],[w,0],[w,h],[0,h]];
-    if(soffit)face([[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]],rect(W,D),[0,-1,0]);
-    face([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],rect(W,H),[0,0,1]);
-    face([[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]],rect(W,H),[0,0,-1]);
-    face([[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]],rect(D,H),[1,0,0]);
-    face([[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]],rect(D,H),[-1,0,0]);
-    // A 39 m chord can hide even a thick carpet at its centre. Tessellate
-    // the support at the same datum as the walking surface and its inlays.
-    // Only the circumferential component curves; an axial wall is straight.
+    // Every edge uses the same subdivision. Otherwise a 45 m ceiling
+    // bows through its joists and leaves a crack along the straight sides.
     const alongX=Math.abs(this.sf)*W,alongZ=Math.abs(this.cf)*D;
-    if(floor||alongX+alongZ>8){
-      const nx=Math.max(1,Math.ceil((floor?W:alongX)/5)),nz=Math.max(1,Math.ceil((floor?D:alongZ)/5));
-      for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
-        const l=i*W/nx,r=(i+1)*W/nx,t=j*D/nz,b=(j+1)*D/nz;
+    const split=floor||alongX+alongZ>8;
+    const nx=split?Math.max(1,Math.ceil((floor?W:alongX)/5)):1;
+    const nz=split?Math.max(1,Math.ceil((floor?D:alongZ)/5)):1;
+    const side=(l:number,r:number)=>[[l,0],[r,0],[r,H],[l,H]];
+    for(let j=0;j<nz;j++){
+      const t=j*D/nz,b=(j+1)*D/nz;
+      face([[x1,y0,z1-t],[x1,y0,z1-b],[x1,y1,z1-b],[x1,y1,z1-t]],side(t,b),[1,0,0]);
+      face([[x0,y0,z0+t],[x0,y0,z0+b],[x0,y1,z0+b],[x0,y1,z0+t]],side(t,b),[-1,0,0]);
+    }
+    for(let i=0;i<nx;i++){
+      const l=i*W/nx,r=(i+1)*W/nx;
+      face([[x0+l,y0,z1],[x0+r,y0,z1],[x0+r,y1,z1],[x0+l,y1,z1]],side(l,r),[0,0,1]);
+      face([[x1-l,y0,z0],[x1-r,y0,z0],[x1-r,y1,z0],[x1-l,y1,z0]],side(l,r),[0,0,-1]);
+      for(let j=0;j<nz;j++){
+        const t=j*D/nz,b=(j+1)*D/nz;
+        if(soffit)face([[x0+l,y0,z0+t],[x0+r,y0,z0+t],[x0+r,y0,z0+b],[x0+l,y0,z0+b]],
+          [[l,t],[r,t],[r,b],[l,b]],[0,-1,0]);
         face([[x0+l,y1,z1-t],[x0+r,y1,z1-t],[x0+r,y1,z1-b],[x0+l,y1,z1-b]],
           [[l,t],[r,t],[r,b],[l,b]],[0,1,0]);
       }
-    }else face([[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0]],rect(W,D),[0,1,0]);
+    }
   }
   cyl(x: number, z: number, r: number, y0: number, y1: number, n: number, c: number[], code: number, len = 0, seed = 0) {
     for (let k = 0; k < n; k++) {

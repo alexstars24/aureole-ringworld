@@ -1,5 +1,6 @@
 // Multiple walkable levels in one ground sample. The building kit registers
 // real dimensions here, in metres. Each query only visits the local column.
+import {sweepContact,sweepHeight,type Rod} from './sweep.ts';
 import type { Stratum } from './strata.ts';
 import type { House } from './villages.ts';
 import { mill, wrap } from './country.ts';
@@ -34,7 +35,7 @@ export function moveBoards(w:Shutter,night:boolean,dt:number){
   w.slide+=Math.sign(gap)*Math.min(Math.abs(gap),Math.max(0,dt)*1.17);
 }
 type Stair={across:boolean;grade:number;low:number;nose:number;thickness?:number};
-export interface Block {haunch?:{across:boolean;grade:number;span:number;shift:number};axes?:{c:number;s:number};stair?:Stair;bore?:number;lights?:Shutter[];indoor?:boolean;x:number;z:number;a:number;b:number;bottom:number;top:number;round:boolean;deck:boolean;rise:number}
+export interface Block {curve?:Rod;haunch?:{across:boolean;grade:number;span:number;shift:number};axes?:{c:number;s:number};stair?:Stair;bore?:number;lights?:Shutter[];indoor?:boolean;x:number;z:number;a:number;b:number;bottom:number;top:number;round:boolean;deck:boolean;rise:number}
 // One continuous walking line through the centres of the treads. Collision
 // probes can still clear the high nosings and the low soffit independently.
 function stairLine(q:Block,s:number,z:number){
@@ -120,6 +121,12 @@ export class Masonry {
     }
     return box;
   }
+  // Index the enclosing cell rectangle only. A ray or shoulder meets
+  // the variable-radius section, never the surrounding box.
+  sweep(v:Rod){
+    const d=2*Math.max(v.r,v.r+v.dr);
+    this.add(v.s+v.x/2,v.z+v.d/2,d+Math.abs(v.x),d+Math.abs(v.d),v.low,v.high).curve=v;
+  }
   // Clip the underside against the actual two ends of a voussoir.
   // An average height leaves an opening through each steep springer.
   arch(x:number,z:number,across:boolean,width:number,depth:number,mid:number,rise:number,top:number,skirt=0){
@@ -167,7 +174,7 @@ export class Masonry {
     for(const q of list){
       const x=delta(s-q.x),d=z-q.z;
       if(!inside(q,x,d))continue;
-      const top=q.stair?stairHeight(q,s,z):q.top-q.rise*Math.abs(x)/q.a;
+      const top=q.curve?sweepHeight(q.curve,s,z,1):q.stair?stairHeight(q,s,z):q.top-q.rise*Math.abs(x)/q.a;
       if(h>=top-stepUp(q))y=Math.max(y,top);
     }
     return y;
@@ -189,7 +196,7 @@ export class Masonry {
     if(list)for(const q of list){
       const x=delta(s-q.x),y=z-q.z;
       if(!inside(q,x,y))continue;
-      const ceiling=underside(q,s,z);
+      const ceiling=q.curve?sweepHeight(q.curve,s,z,-1):underside(q,s,z);
       if(h<ceiling)low=Math.min(low,ceiling);
     }
     return low;
@@ -210,6 +217,11 @@ export class Masonry {
     }
     const list=this.local(s,z);if(!list)return gap;
     for(const q of list){
+      if(q.curve){
+        if(h>q.top+r+2||h<q.bottom-r-2)continue;
+        gap=Math.min(gap,sweepContact(q.curve,s,z,h,0,r).distance);
+        continue;
+      }
       let x=delta(s-q.x),d=z-q.z;
       if(q.axes){const a=q.axes;[x,d]=[x*a.c+d*a.s,d*a.c-x*a.s];}
       x=Math.abs(x);d=Math.abs(d);
@@ -252,6 +264,18 @@ export class Masonry {
     const list=this.local(s,z);if(!list)return [s,z];
     for(const q of list){
       if(h+height<q.bottom||h>=q.top)continue;
+      if(q.curve){
+        const v=q.curve;
+        if(Math.abs(delta(s-q.x))>q.a+r||Math.abs(z-q.z)>q.b+r)continue;
+        const hit=sweepContact(v,s,z,h,height,r);
+        if(hit.distance>=0||hit.rise>=hit.radius)continue;
+        const y=sweepHeight(v,s,z,1);
+        if(Number.isFinite(y)&&h>=y-.29)continue;
+        const len=Math.hypot(hit.u,hit.w),radius=Math.sqrt(hit.radius**2-hit.rise**2)+r;
+        if(len<1e-7){s+=radius;continue;}
+        if(len<radius){s+=hit.u*(radius/len-1);z+=hit.w*(radius/len-1);}
+        continue;
+      }
       const top=q.stair?stairHeight(q,s,z):q.top-q.rise*Math.min(1,Math.abs(delta(s-q.x))/q.a);
       if(h+height<underside(q,s,z,r)||h>=top-stepUp(q))continue;
       if(q.axes){

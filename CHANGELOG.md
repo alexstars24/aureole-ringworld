@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Replace the underside of High Downs Oculus with a freestanding field core, split rock keels and a flyable arch. Reshape the Cascade rim, align travel with curved surfaces and close roof and ceiling gaps. See [playable layout](docs/SKY_ISLANDS_DESIGN.md#playable-layout).
+
 - 2026-12-15 · Codex · Fit traveller and camera contact to tapered wood, fractured rock, wall caps, beams and furniture. Rework foliage, turf, snow, karst, bed grain, falls and architectural finishes. Add a [walking-build probe](tools/scenery-review.mjs).
 
 - 2026-12-15 · Codex · Reshape the dry grass table and seasonal tributaries; align granite, thorns, scrub, standing grass and distant light. Add [paired studies and game views](docs/ART.md#dry-grass-table). Re-run `npm run bake`.

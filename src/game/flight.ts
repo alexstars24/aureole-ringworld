@@ -50,7 +50,7 @@ export function moveSurvey(view:Pilot,dt:number,move:{moveX:number;moveY:number}
 }
 
 export function advanceFlight(st:Body,dt:number,input:Input,surface:Surface,world:World,
-  rooms:ReturnType<typeof roomIndex>,masonry:Pick<Masonry,'eyeGap'>){
+  rooms:ReturnType<typeof roomIndex>,masonry:Pick<Masonry,'eyeGap'>,prepareSweep?:(reach:number)=>void){
   const rise=Number(input.jump||input.jumpPressed)-Number(input.down||!!input.downPressed);
   const drift={s:st.vs,z:st.vz,h:st.vh};
   const goal={s:st.s,z:st.z,h:st.h+P.eye,yaw:input.camYaw,pitch:input.pitch??0,drift};
@@ -58,6 +58,9 @@ export function advanceFlight(st:Body,dt:number,input:Input,surface:Surface,worl
   // A boosted frame can cover a house. Sweep at shoulder spacing where
   // there are buildings, at terrain spacing above the inhabited layer.
   const ds=offset(goal.s-st.s),dz=goal.z-st.z,dh=goal.h-P.eye-st.h;
+  // Collect hard scenery once for the actual swept frame, including coast.
+  // Component bounds suffice for the square query; leave space for the arm.
+  prepareSweep?.(12+Math.max(Math.abs(ds),Math.abs(dz),Math.abs(dh)));
   const high=Math.min(st.h,st.h+dh)>1080;
   const steps=Math.max(1,Math.ceil(Math.hypot(ds,dz,dh)/(high?4:.29)));
   for(let k=0;k<steps;k++){

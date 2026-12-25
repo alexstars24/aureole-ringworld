@@ -2,6 +2,14 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Oculus field core and travel contact · Codex
+
+- **Core:** fly under the west bridge and turn toward the eastern rock. A 21.6 m near-black sphere and one tilted, variable-section knot occupy the space below the court. Flutes are geometry. The blue-green and warm caustics travel in material space; the rock facing the core receives an approximate, distance-weighted fill. No external platform or frame. Each interior vault has a separate bearing. This is a visual and collision model, not a gravity or collapse simulation.
+- **Terrain:** build the island from headlands, cuts and a saddle over a through-opening, not a circular cap. Keep the west landing apron independent of the high ridge. Protect the underside gallery and both vaults. Reshape the Cascade around its existing watercourse. No new baked assets.
+- **Contact and finishes:** share tapered sweeps between the field and wood. Collect scenery for the actual flight displacement. Hold trunks fixed, vary folded foliage and retain bark detail by screen footprint. Curve ceiling and edge cuts together, match joists and hangers to their solids and close the copper roof, eaves and gables of the House of the Eight. The full-ring shore survey has a 30 s CI timeout, with assertions unchanged.
+- **Checks:** 297 tests, 38 files; production build and Chrome WebGPU. Verified the air gaps, core skin against contact, vault clearance and portal in tests. Staged a 12 s orbit of the disk build. Scenery review: 80 wall-cap contacts and six trunk passes. During iteration: wall review across 480 rooms, 415,788 door traces without cuts, glide, both court stairs to the dais and back. Distance review: the 480 m return matched for Oculus, city and wood. These are sampled routes, not exhaustive playthroughs.
+- **Cost:** fixed 75%, 1920 × 1248, MOVE=1 TRAVEL_METRES=8, three seconds per view. Field west/east/night 41.7/50.1/58.7 fps, bridge 50.2, vault 60.1. Island west/below 37.4/39.4, sky pool 38.0 and thorn trunk 29.0. Recheck those slower views before adding more detail. The swept envelope covers the shallow flutes, not individual grooves.
+
 ## 2026-12-15 · Scenery contact and surface continuity · Codex
 
 - **Setup:** existing geography and baked assets; `npm run build`. Follow the 13 contact and 17 material findings by family, not by placing exceptions at the sampled coordinates. Nearby wood is built lazily from the walking cut. Six shared rock indices replace centre-height exclusions and duplicate talus cylinders. The camera and body test the same sections. Step ramps stay continuous. The new shelf blocked the old reading ray; it now ends at the open folio.

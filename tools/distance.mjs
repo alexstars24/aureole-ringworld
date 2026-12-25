@@ -219,7 +219,9 @@ async function buildings(p){
 async function woodland(p){
   // A single exposed tree on the plain. It is particularly easy to
   // mistake the changing background for detail on the stem itself.
-  const tree=(name,h)=>[name,9394.67,861.15,h,-1,-.13,.156,.76];
+  // The high angle crosses a low branch before it reaches the bole.
+  // Aim the rind probe below the branch; keep the crown angle unchanged.
+  const tree=(name,h)=>[name,9394.67,861.15,h,-1,-.13,name==='rind'?.036:.156,.76];
   const stem=await patches(p,[tree('rind',122.75)],
     [[2,62],[32,7],[82,3],[155,1.8],[238,1.25],[313,1],[438,.8],[82,3]],.7);
   const crown=await patches(p,[tree('crown',129.24)],
@@ -356,7 +358,10 @@ try{
         scene.scene.traverse(q=>{
           if(!q.visible||!q.layers.test(scene.camera.layers))return;
           if(q.name==='Distant crowns')stand+=q.geometry.instanceCount;
-          if(q.geometry?.attributes.tile&&!q.material.transparent)terrain+=q.geometry.instanceCount;
+          // Static cliff caps share the terrain vertex layout but have
+          // no instances. Only count the live instanced terrain cuts.
+          if(q.geometry?.isInstancedBufferGeometry&&q.geometry.attributes.tile&&!q.material.transparent)
+            terrain+=q.geometry.instanceCount;
         });
         return {...frame,terrain,stand};
       },{x,t,y,pos:W(x,y,t),aim:W(s,h,z),up:[-Math.sin(x/R),Math.cos(x/R),0],phi:skyFor(s,sun)});

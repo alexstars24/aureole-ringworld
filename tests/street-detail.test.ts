@@ -3,7 +3,8 @@ import { Builder, nearKey, WOOD, JOINERY, ENDGRAIN, WALL } from '../src/render/m
 import { charterFront } from '../src/render/charter-front.ts';
 import { Masonry } from '../src/ring/masonry.ts';
 import { R } from '../src/ring/const.ts';
-import { household,roomAt } from '../src/ring/rooms.ts';
+import { shop } from '../src/render/household.ts';
+import { household,roomAt,roomSoffit,pushRoom,CEILING } from '../src/ring/rooms.ts';
 import { market,marketWear,workday } from '../src/ring/workday.ts';
 import type { House } from '../src/ring/villages.ts';
 
@@ -68,23 +69,33 @@ it('keeps one metre frame across a long floor and the house lamp inside the wall
   b.at(q.s,q.z,q.heading);b.room=q;
   b.box(-19.5,19.5,6.77,7,-22.5,22.5,oak,JOINERY,true);
   b.box(-19.5,19.5,7,10,-22.5,-22.34,oak,WALL+8,true);
-  const {col,meta,meta2,indoor}=b.finish();
-  const end=meta.length/2-24;
-  // Top starts after the underside and four vertical sides. It is
-  // divided to fit the ring but there is only one cut and no lost phase.
-  const cuts=new Set<number>(),uv=new Set<string>();
-  for(let i=20;i<end;i++){
-    expect(col[4*i+3]).toBe(JOINERY);
-    cuts.add(meta2[i*2]);uv.add(meta[i*2]+','+meta[i*2+1]);
-    expect(meta2[i*2+1]).toBe(-1);
+  const {col,meta,meta2,indoor,pos}=b.finish();
+  const cuts=new Set<number>(),uv=[new Set<string>(),new Set<string>()];
+  let inner=0,outer=0;
+  // Identify faces geometrically, not by offsets into a particular mesh.
+  for(let i=0;i<col.length/4;i+=4){
+    if(col[i*4+3]===WALL+8){
+      const state=indoor[4*i+3];
+      if(state)inner++;else outer++;
+      for(let j=i;j<i+4;j++){
+        expect(meta2[j*2]).toBe(0);
+        expect(meta2[j*2+1]).toBe(meta2[i*2+1]);
+        expect(indoor[4*j+3]).toBe(state);
+      }
+      continue;
+    }
+    const y=(j:number)=>R-Math.hypot(pos[3*j],pos[3*j+1]);
+    if([1,2,3].some(j=>Math.abs(y(i+j)-y(i))>.001))continue;
+    for(let j=i;j<i+4;j++){
+      expect(col[4*j+3]).toBe(JOINERY);
+      cuts.add(meta2[j*2]);uv[Number(y(i)>6.9)].add(meta[j*2]+','+meta[j*2+1]);
+      expect(meta2[j*2+1]).toBe(-1);
+    }
   }
-  expect(cuts.size).toBe(1);expect(uv.size).toBe(9*10);
-  expect(uv.has('39,45')).toBe(true);
-  const wall=(k:number)=>indoor[4*(end+4*k)+3];
-  expect(wall(1)).not.toBe(0);expect(wall(2)).toBe(0);
-  for(let i=end;i<end+24;i+=4){
-    expect(meta2[i*2]).toBe(0); // no synthetic row of windows
-    for(let j=1;j<4;j++)expect(meta2[(i+j)*2+1]).toBe(meta2[i*2+1]);
+  expect(inner).toBeGreaterThan(0);expect(outer).toBeGreaterThan(0);
+  expect(cuts.size).toBe(1);
+  for(const face of uv){
+    expect(face.size).toBe(9*10);expect(face.has('39,45')).toBe(true);
   }
 });
 
@@ -123,4 +134,12 @@ it('keeps the council door clear but stops the traveller and lens at the new pie
       expect(body.eyeGap(edge,z,273.8,.16)).toBeGreaterThan(0);
     }
   }
+});
+
+it('carries ceiling joists and lamp rims in the shop plan without closing the aisle',()=>{
+  const q=shop(new Builder(),new Masonry(),100,0,0,12,16,7,6,.7,'council',[.5,.4,.3],WALL+8);
+  expect(roomSoffit(q,1,-7,7)).toBeCloseTo(7+CEILING-.23);
+  expect(roomSoffit(q,0,-6,7)).toBeCloseTo(7+2.36);
+  expect(pushRoom(q,0,-6,.32,0,1.8)).toEqual([0,-6]);
+  expect(pushRoom(q,0,-6,.32,1,1.8)).not.toEqual([0,-6]);
 });

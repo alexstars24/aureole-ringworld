@@ -213,9 +213,9 @@ function animalVoices(dt: number) {
 function water(s:number,z:number,h=player?.st.h??0){return skyPoolAt(s,z,h)??channelAt(s,z,h)??sampleField(world.water,s,z);}
 function ground(s:number,z:number){return Math.max(RS.groundAt(s,z),water(s,z));}
 const nearby=new Neighbours();
-function trackNeighbours(p:Point&{h:number;mode?:string}=player.st){
+function trackNeighbours(p:Point&{h:number;mode?:string}=player.st,range=12){
   nearby.clear();
-  const reach=p.mode==='flight'?86:24;
+  const reach=Math.max(range,24);
   for(let i=0;i<RS.bellcaps.length;i++){
     const [s,z,size,,seed]=RS.bellcaps[i];
     if(Math.abs(offset(s-p.s))>reach+size||Math.abs(z-p.z)>reach+size||
@@ -229,7 +229,7 @@ function trackNeighbours(p:Point&{h:number;mode?:string}=player.st){
       nearby.add(s+d*Math.cos(a),z+d*Math.sin(a),shell.base+bottom*size,(top-bottom)*size,r*size);
     }
   }
-  nearby.scenery(p.s,p.z,p.h,RS.trunks,RS.boulders,p.mode==='flight'?36:12);
+  nearby.scenery(p.s,p.z,p.h,RS.trunks,RS.boulders,range);
   nearby.sealScenery();
   for(const w of RS.residents.people){
     if(Math.abs(offset(w.s-p.s))>21||Math.abs(w.z-p.z)>21)continue;
@@ -549,7 +549,7 @@ function fly(dt:number){
  if(controls.take('guide'))$('hud').hidden=!$('hud').hidden;
  steer(dt);tracking.clearSamples();
  const st=player.st,oldH=st.h;
- advanceFlight(st,dt,controls.travel(orbit),tracking.drySurface,physics,rooms,RS.masonry);
+ advanceFlight(st,dt,controls.travel(orbit),tracking.drySurface,physics,rooms,RS.masonry,reach=>trackNeighbours(st,reach));
  followBody(dt,oldH,'flight');
 }
 // Trace a solid anchor point within grapple range (excludes open water).
@@ -888,9 +888,8 @@ function frame(now:number){
  if(c.take('survey')){if(surveying())leaveSurvey();else startSurvey();}
  advanceClock(dt);
  adaptResolution(real);
- trackNeighbours();
  if(surveying())fly(dt);
- else if(cameraMode==='body')travel(dt);
+ else {trackNeighbours();if(cameraMode==='body')travel(dt);}
  c.tap.clear();
  RS.advance(dt,phi,simTime,player.st.s,player.st.z);
  const skipping=sleepLeft>0;

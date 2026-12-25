@@ -50,7 +50,7 @@ function bole(g:Geo,seed:number,top:Point,rad:number,neck:number,cut:number){
     const bend=Math.sin(t*Math.PI)*rad;
     const x=top[0]*t+bend*.22,z=top[2]*t-bend*.163;
     g.fixed=y<=.093;
-    const joint={x,y,z,r:thick*(1.04+.085*foot),fixed:g.fixed};
+    const joint={x,y,z,r:thick*(1.04+.085*foot),fixed:g.fixed,trunk:true};
     if(last)g.wood.push([last,joint]);
     last=joint;
     for(let i=0;i<=sides;i++){
@@ -85,15 +85,19 @@ function rootFlare(g:Geo,seed:number,rad:number,scale:number) {
 function flush(g:Geo,from:Point,tip:Point,a:number,size:number,colour:number[]){
   for(let j=0;j<5;j++){
     const start=between(from,tip,.26+j*.184),angle=a+(j%2?-1:1)*(1.31-j*.19);
-    const l=size*(.78+.2*Math.sin(j*2+a)),slope=.24+.31*Math.sin(a*4+j);
+    // Alternate sun and shade leaves; rotate the midrib, not a flat print.
+    const variation=Math.sin(31*tip[0]+17*tip[1]-53*tip[2]+2.43*j);
+    const l=size*(.82+.21*variation),slope=.24+.31*Math.sin(a*4+j);
+    const breadth=.25+.058*variation,bank=.36*Math.cos(a+j*2+tip[1]*49);
+    const peak=.45+.09*Math.sin(a*3+j+tip[2]*37);
     const at=(u:number,v:number,y:number)=>sum(sum(start,turn(angle,l*u,l*(y+slope*u))),turn(angle+Math.PI/2,l*v,0));
     const point=(u:number,v:number,y:number)=>{
-      const tilt=turn(angle+Math.PI/2,v*1.8,1);
+      const tilt=turn(angle+Math.PI/2,v*1.8-bank,1);
       const n=norm(sum(tilt,turn(angle,-slope+u*.41,0)));
-      return pushV(g,at(u,v,y),n,colour.map(c=>c*(.74+.46*u+v*.3)),[u,.5+v*1.7,foliageLayers]);
+      return pushV(g,at(u,v,y+bank*v),n,colour.map(c=>c*(.74+.46*u+v*.3)),[u,.5+v*1.7,foliageLayers]);
     };
-    const stem=point(0,0,0),left=point(.41,-.26,0),rib=point(.48,0,.104);
-    const right=point(.45,.24,-.018),end=point(1,.045,-.1);
+    const stem=point(0,0,0),left=point(peak-.04,-breadth,0),rib=point(peak,0,.094+variation*.031);
+    const right=point(peak+.037,breadth*.94,-.018),end=point(1,bank*.22,-.1+.078*variation);
     g.idx.push(stem,rib,left,left,rib,end,stem,right,rib,rib,right,end);
   }
 }
@@ -116,15 +120,22 @@ function card(g: Geo, c: number[], ax: number[], ay: number[], col: number[], la
   }
   // Curl terminal sprays about their supporting twig. A shoot seen
   // from the path should not vanish into a single edge on a side step.
-  const bent=layer===2||g.curl&&(layer===0||layer===3);
+  const bent=layer===2||g.curl&&layer===0;
+  const rake=bent?Math.sin(c[0]*39+c[2]*27+c[1]*63):0;
   for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
     const P = [c[0] + ax[0] * (u - 0.5) + ay[0] * (v - 0.5), c[1] + ax[1] * (u - 0.5) + ay[1] * (v - 0.5), c[2] + ax[2] * (u - 0.5) + ay[2] * (v - 0.5)];
+    if(bent){
+      // Twist the four corners in opposite pairs around the branch.
+      const lift=(u-.5)*(v-.5)*rake*.41;
+      P[1]+=lift*Math.hypot(...ax);
+      for(let i=0;i<3;i++)P[i]+=ay[i]*lift*(u?1:-.4);
+    }
     pushV(g, P, normalAt(P), col.map(x => x * aoAt(P)), [u, v, layer + 1]);
   }
   if(bent){
     // An outside spray bulges toward the light. Seen edge-on, a flat
     // cross would draw straight bright swords through a rounded tree.
-    const up=normalAt(c),depth=(layer===0?.23:.14)*Math.hypot(...ax);
+    const up=normalAt(c),depth=(layer===0?.23:.14)*(1+.29*rake)*Math.hypot(...ax);
     const heart=c.map((x,i)=>x+up[i]*depth);
     const m=pushV(g,heart,normalAt(heart),col.map(x=>x*aoAt(heart)),[.5,.5,layer+1]);
     for(let j=0;j<4;j++)g.idx.push(base+j,base+(j+1)%4,m);

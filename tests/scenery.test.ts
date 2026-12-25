@@ -67,3 +67,14 @@ it.each([3,17,29,35,157,777])('lands on the actual tilted fracture and clears it
   for(let i=0;i<80;i++)[x]=n.slide(x+.1,4,.3,16.7,x,4);
   expect(x).toBeLessThan(-.07);
 });
+
+it('keeps the thin upper trunk even on a short narrow fir',()=>{
+  for(const seed of spruceSeed){
+    const model=conifer(seed,WALK);
+    const stem=model.userData.wood.filter(([p]:Joint[])=>p.trunk);
+    const tree=timber(0,0,0,3,0,.58,.55,0,stem);
+    const rods=tree.build();
+    expect(rods.length).toBe(stem.length);
+    expect(rods.at(-1)!.high).toBeGreaterThan(2.4);
+  }
+});

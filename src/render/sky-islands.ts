@@ -1,9 +1,12 @@
 // Self-contained WebGPU renderer for the pilot sky islands.
 // Each island unit keeps its terrain, local upland pines, enclosed core vault + portal,
-// rotating anti-gravity core, hanging lake, misty waterfall in
+// field core, hanging lake, misty waterfall in
 // island-local coordinates driven by a live pose uniform so a future collapse drops it intact.
 import { stripView } from './surfaces.ts';
 import * as THREE from 'three/webgpu';
+import {fieldMaterial,fieldSkin} from './field-core.ts';
+import {fieldBodies,nullDepth} from '../ring/lift-engine.ts';
+import {buildLift} from './lift-engine.ts';
 import { sprayFlight } from './falls.ts';
 import { stripToWorld } from '../ring/const.ts';
 import {
@@ -115,21 +118,9 @@ function buildTerrainGeometry(item: BuiltSkyIsland): THREE.BufferGeometry {
 
       if (cut) {
         const [a, b] = cut;
-        // Both adjacent facets displace their shared endpoint identically.
-        // Per-face offsets left light leaks along the outer cliff and shaft.
-        const levels = kind === 'fragment' ? 4 : 6;
-        function profile(p:Corner,t:number){
-          const e=(x:number,z:number)=>stratum.at(x,z)?.edge??p.edge;
-          const dx=e(p.x-1,p.z)-e(p.x+1,p.z),dz=e(p.x,p.z-1)-e(p.x,p.z+1);
-          const ripple=.22*Math.sin(Math.PI*t)*Math.sin(t*7.5+p.x*.13+p.z*.13)/Math.max(.01,Math.hypot(dx,dz));
-          return [p.x+dx*ripple,p.low+(p.high-p.low)*t,p.z+dz*ripple];
-        }
-        let left=profile(a,0),right=profile(b,0);
-        for(let j=1;j<=levels;j++){
-          const l=profile(a,j/levels),r=profile(b,j/levels);
-          wall(left,right,r,l);
-          left=l;right=r;
-        }
+        // The physical cut is vertical between these exact four points.
+        // All relief now lives in the surveyed edges and both heightfields.
+        wall([a.x,a.low,a.z],[b.x,b.low,b.z],[b.x,b.high,b.z],[a.x,a.high,a.z]);
       }
     });
   }
@@ -194,13 +185,11 @@ function buildTerrainGeometry(item: BuiltSkyIsland): THREE.BufferGeometry {
   return geo;
 }
 
-/** Build local-space enclosed Core Vault (walls, roof, entry portal frame) + rotating anti-gravity core.
- *  The vault completely encloses the core on 7 of 8 sides + roof + floor, leaving only the narrow
- *  walkable doorway facing core.portalDir so the core is hidden from outside and discovered on foot. */
+/** Interior bearing and its walk-in chamber. The field bodies have independent
+ *  bounds; the exposed return path is not part of the vault. */
 function buildCoreAndVaultGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
   const core = spec.core!;
   const [cx, cy, cz] = core.localPos;
-  const r = core.radius;
   const {radius:vr,px,pz,angle:portalAng,floorY,roofY,wallT,lintelY,halfW,frame,depth,stations}=vaultSection(core);
   const pos: number[] = [], nrm: number[] = [], spin: number[] = [], aux: number[] = [], idx: number[] = [];
 
@@ -213,59 +202,12 @@ function buildCoreAndVaultGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
       spin.push(rate, phase);
       aux.push(glow, bronze);
     }
-    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    idx.push(base,base+1,base+2);
+    if(pts.length>3)idx.push(base,base+2,base+3);
   };
 
-  // A single closed profile per rotor. The inlay replaces the casing;
-  // no coplanar backing faces behind the light or the brass shoulders.
-  function rotor(inner:number,outer:number,y:number,half:number,rate:number,phase:number){
-    const bevel=Math.min(.13,half*.24);
-    const section=[
-      [inner,-half+bevel,0,1],[inner+bevel,-half,0,0],[outer-.24,-half,0,1],
-      [outer-.12,-half+bevel,0,0],[outer-.12,-half*.26,0,1],
-      [outer,-half*.15,.48,0],[outer,half*.15,0,1],[outer-.12,half*.26,0,0],
-      [outer-.12,half-bevel,0,1],[outer-.24,half,0,0],[inner+bevel,half,0,1],
-      [inner,half-bevel,.09,0],
-    ];
-    for(let k=0;k<8;k++){
-      const pt=(i:number,u:number)=>{
-        const [rad,h]=section[i],a=(k+.5)*Math.PI/4,b=a+Math.PI/4;
-        return [rad*((1-u)*Math.cos(a)+u*Math.cos(b)),y+h,rad*((1-u)*Math.sin(a)+u*Math.sin(b))];
-      };
-      for(let i=0;i<section.length;i++){
-        const j=(i+1)%section.length;
-        const [, ,light,metal]=section[i];
-        for(const [l,h] of [[0,.045],[.045,.455],[.455,.545],[.545,.955],[.955,1]]){
-          const joint=h-l<.1;
-          pushQuad([pt(i,l),pt(j,l),pt(j,h),pt(i,h)],rate,phase,joint?0:light,joint?1:metal);
-        }
-      }
-    }
-  }
-  rotor(r*1.16,r*1.58,0,r*.24,.24,.3);
-  for(const side of [-1,1])rotor(r*.78,r*1.08,r*.42*side,r*.12,-.38,side>0?3.1:1.7);
-
-  // Inner glowing bipyramid core
-  const N = 8;
-  const apexTop = [0, r * 0.88, 0], apexBot = [0, -r * 0.88, 0];
-  for (let k = 0; k < N; k++) {
-    const a0 = (k / N) * Math.PI * 2, a1 = ((k + 1) / N) * Math.PI * 2;
-    const p0 = [Math.cos(a0) * r * 0.58, 0, Math.sin(a0) * r * 0.58];
-    const p1 = [Math.cos(a1) * r * 0.58, 0, Math.sin(a1) * r * 0.58];
-    const addTri = (a: number[], b: number[], c: number[]) => {
-      const n = norm3(cross3(sub3(b, a), sub3(c, a)));
-      const base = pos.length / 3;
-      for (const p of [a, b, c]) {
-        pos.push(p[0], p[1], p[2]);
-        nrm.push(n[0], n[1], n[2]);
-        spin.push(0.16, 0.9);
-        aux.push(.86, .18);
-      }
-      idx.push(base, base + 1, base + 2);
-    };
-    addTri(p0, p1, apexTop);
-    addTri(p1, p0, apexBot);
-  }
+  buildLift(spec,pushQuad);
+  const N=8;
 
   // ---- B. Enclosed Octagonal Vault Shell + Narrow Passage Portal Frame ----
   // The fitted floor and its collision surface share one elevation.
@@ -322,10 +264,10 @@ function buildCoreAndVaultGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
     const bands=[0,.22,.255,.49,.51,.72,.73,.89,.915,1];
     for(let j=0;j<bands.length-1;j++){
       const a=vr*bands[j],b=vr*bands[j+1];
-      pushQuad([vPt(b,floorY,k1),vPt(b,floorY,k),vPt(a,floorY,k),vPt(a,floorY,k1)],0,0,j===5?.11:0,j%2);
+      pushQuad([vPt(b,floorY,k1),vPt(b,floorY,k),vPt(a,floorY,k),vPt(a,floorY,k1)].slice(0,j?4:3),0,0,j===5?.11:0,j%2);
     }
     // Sealed vault roof
-    pushQuad([[0, roofY, 0], vPt(vr + wallT, roofY, k1), vPt(vr + wallT, roofY, k), [0, roofY, 0]], 0, 0, 0);
+    pushQuad([[0, roofY, 0], vPt(vr + wallT, roofY, k1), vPt(vr + wallT, roofY, k)], 0, 0, 0);
 
   }
 
@@ -544,7 +486,11 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       geo.computeBoundingSphere();
       const sphere=geo.boundingSphere!;
       const centre=sphere.center.clone();
-      if(rotates){sphere.radius+=centre.length();centre.set(0,0,0);}
+      if(rotates){
+        sphere.radius+=Math.hypot(centre.x,centre.z);
+        const [x,y,z]=geo.userData.coreOffset;
+        centre.set(x,centre.y+y,z);
+      }
       geo.userData.centre=centre;
       sphere.radius+=3;
       sphere.center.set(...stripToWorld(uPose.value.x+centre.x,uPose.value.y+centre.y,uPose.value.z+centre.z));
@@ -598,15 +544,17 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const chips = grain(L.rock,vec2(lx.add(ly.mul(.68)),lz.sub(ly.mul(.54))).div(6.3));
       // Bedding continues through adjacent faces; oxidised seams are
       // exposed below the pale cap. Use the same skew in the foot ledges.
-      const seam=height.mul(.46).add(lz.mul(.074)).add(bed.mul(.63));
+      const seam=height.mul(.35).add(lz.mul(.074)).add(lx.mul(.023))
+        .add(nMacro.mul(2.4)).add(nMid.mul(.87)).add(bed.mul(.63));
       const ledge=smoothstep(.57,.96,cos(seam)).mul(smoothstep(.81,.26,abs(vNy)));
       const cap=smoothstep(-19,14,ly.add(nMid.mul(3.6)));
       const course=mix(vec3(.113,.126,.143),vec3(.43,.346,.245),cap);
-      const cliff=mix(course,vec3(.162,.111,.085),ledge.mul(.71));
+      const bedding=smoothstep(-.41,.47,nMacro.add(bed.mul(.4)).add(nMid.mul(.24)));
+      const cliff=mix(course,mix(vec3(.092,.115,.128),vec3(.318,.218,.132),bedding),ledge.mul(.57));
       const rockCol=mix(cliff,mix(rockDark,rockLight,smoothstep(-.25,.45,vNy)),smoothstep(.21,.83,abs(vNy)))
         .mul(bed.mul(.88).add(chips.mul(.61)).add(nMid.mul(.15)).add(1).max(.29));
 
-      const goldMix = smoothstep(4.5, 22.0, ly.add(nMacro.mul(5.5)));
+      const goldMix=smoothstep(6,34,ly.add(nMacro.mul(5.5)).sub(vEdge.clamp(0,19).mul(.53)));
       const turfBase = mix(vec3(.108,.176,.062), vec3(.23,.207,.081), goldMix);
       const tuft = grain(L.grass,vec2(lx.add(lz.mul(.57)),lz.sub(lx.mul(.57))).div(17.8));
       const sod = grain(L.grass,vec2(lx,lz).div(4.8));
@@ -672,7 +620,15 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
 
       const day: any = varying(C.shadowFn({ P: worldP, L: C.uSun }), 'vDaySky');
       const up = dot(nW, fr.up).mul(0.5).add(0.5);
-      mat.emissiveNode = alb.mul(ambient(day, up, C.uSunE, dot(fr.up,C.uSun)));
+      let bounce=ambient(day,up,C.uSunE,dot(fr.up,C.uSun));
+      if(spec===court.island){
+        const [cx,cy,cz]=spec.core!.localPos;
+        const ray=vec3(cx,cy+nullDepth,cz).sub(p);
+        const irradiance=dot(n,normalize(ray)).max(0).mul(float(1440).div(dot(ray,ray).add(840)));
+        const flux=varying(irradiance,'vCoreBounce');
+        bounce=bounce.add(vec3(.21,.92,.88).mul(flux));
+      }
+      mat.emissiveNode=alb.mul(bounce);
 
       const mesh = new THREE.Mesh(geo, mat);
       bound(geo);
@@ -722,7 +678,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       }
     }
 
-    // ---- 3. Enclosed Ancient Core Vault & Rotating Core (hidden inside mountain belly) ----
+    // ---- 3. Field bodies and enclosed bearing ----
     if (spec.core) {
       const geo = buildCoreAndVaultGeometry(spec);
       const [cx, cy, cz] = geo.userData.coreOffset as [number, number, number];
@@ -730,13 +686,24 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const p: any = positionGeometry, n: any = normalGeometry;
       const aSpin: any = attribute('aSpin', 'vec2'), aAux: any = attribute('aAux', 'vec2');
 
+      for(const field of fieldBodies(spec)){
+        const offset=[cx+field.centre[0],cy+field.centre[1],cz+field.centre[2]];
+        const skin=fieldSkin(field);
+        skin.userData.coreOffset=offset;
+        bound(skin,true);
+        const coreMesh=new THREE.Mesh(skin,fieldMaterial(C,uPose,offset,spec.core.tint==='cold'));
+        coreMesh.name='Field null '+spec.id+(field.strand.length?' exterior':' vault');
+        coreMesh.castShadow=true;
+        group.add(coreMesh);
+      }
+
       const ang = aSpin.x.mul(C.uTime);
       const ca = cos(ang), sa = sin(ang);
-      const moving = step(1e-4, abs(aSpin.x));
-      const bob = sin(C.uTime.mul(1.25).add(aSpin.y)).mul(0.38).mul(moving);
+      // Bearings turn about fixed axes. A vertical wobble would close
+      // the millimetre-scale working clearances and move the contact.
       const rx = p.x.mul(ca).sub(p.z.mul(sa));
       const rz = p.x.mul(sa).add(p.z.mul(ca));
-      const lp = vec3(rx.add(cx), p.y.add(cy).add(bob), rz.add(cz));
+      const lp = vec3(rx.add(cx), p.y.add(cy), rz.add(cz));
       const sp = applyIslandPose(lp);
       const worldP = C.bend(sp.s, sp.h, sp.z);
       mat.setupPositionView=stripView;
@@ -760,12 +727,20 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         .div(vec3(r,g,b)),vec3(.31,.55,.14)).clamp(.46,1.56).sub(1);
       const wear=mx_noise_float(local.mul(.53)).mul(.27).add(tooth.mul(.49));
       const worn=wear.add(.928);
-      const alb=mix(vec3(.104,.146,.164),vec3(.316,.161,.058),metal).mul(worn);
+      const oxide=mix(vec3(.049,.085,.093),vec3(.094,.169,.158),wear.mul(1.3).add(.56).clamp(0,1));
+      const alb=mix(oxide,vec3(.304,.156,.056),metal).mul(worn);
       mat.colorNode = alb;
       mat.roughnessNode = mix(float(.73),float(.38),metal).sub(wear.mul(.29)).clamp(.21,.91);
       mat.metalnessNode = mix(float(.12),float(.66),metal).add(wear.mul(.18));
 
-      const pulse = sin(C.uTime.mul(1.8).add(spec.anchorPose.s * 0.01)).mul(0.18).add(0.92);
+      // An eight-pole travelling field. It follows the rotating alloys
+      // in chamber coordinates and reappears in the return shoes below.
+      const pole=rz.atan(rx.add(.0001)).mul(8).sub(C.uTime.mul(1.31));
+      const phase=varying(cos(pole).mul(.5).add(.5),'vPole');
+      const pulse=phase.mul(.39).add(.76);
+      const rim=abs(dot(normalize(cameraPosition.sub(positionWorld)),normalize(nW))).oneMinus();
+      const gilt=vec3(.19,.107,.043).mul(rim.mul(rim)).mul(metal);
+
       const coreTint = spec.core.tint === 'cold'
         ? vec3(0.38, 0.86, 0.96)
         : vec3(1.0, 0.78, 0.42);
@@ -773,21 +748,22 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const up = dot(nW, fr.up).mul(0.5).add(0.5);
       // Local diffuse return from the spindle, including the floor
       // below the rotors. The portal falls off along the same axis.
-      const radial=vec3(rx,p.y.add(bob),rz);
+      const radial=vec3(rx,p.y,rz);
       const radius=length(radial).max(.05);
       const incident=abs(dot(normalize(vec3(nx,n.y,nz)),radial.div(radius)));
       const foot= smoothstep(spec.core.floorY,spec.core.floorY+1.2,p.y);
       const wall=smoothstep(spec.core.chamberRadius*.68,spec.core.chamberRadius,length(p.xz));
       const corner=foot.oneMinus().mul(wall).mul(.68).oneMinus();
       const fill=incident.mul(.86).add(.14).mul(float(1.8).div(radius.mul(radius).mul(.022).add(1))).mul(corner);
-      mat.emissiveNode = alb.mul(ambient(day, up, C.uSunE, dot(fr.up,C.uSun)).mul(.55)
-        .add(coreTint.mul(fill).mul(pulse)).add(vec3(.17,.22,.28)))
-        .add(coreTint.mul(glow).mul(pulse));
+      const reflected=coreTint.mul(fill).mul(pulse).mul(1.29).add(vec3(.13,.19,.27));
+      mat.emissiveNode=alb.mul(ambient(day,up,C.uSunE,dot(fr.up,C.uSun)).mul(.55)
+        .add(reflected)).add(gilt)
+        .add(coreTint.mul(glow).mul(pulse).mul(1.12));
 
       const mesh = new THREE.Mesh(geo, mat);
+      mesh.name='Lift bearing '+spec.id;
       // Core vertices rotate around their local origin before translation.
       bound(geo,true);
-      geo.boundingSphere!.radius+=Math.hypot(cx,cy,cz);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       group.add(mesh);
