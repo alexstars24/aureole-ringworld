@@ -212,7 +212,7 @@ export class Masonry {
       gap=Math.min(distance(Math.abs(s-centre)-half,0),distance(Math.abs(Math.abs(s-centre)-rail)-.09,1.12));
     }
     for(const bed of this.strata){
-      const q=bed.at(s,z);
+      const q=bed.at(s,z,true);
       if(q)gap=Math.min(gap,Math.max(-q.edge-r,h-q.high-r,q.low-h-r));
     }
     const list=this.local(s,z);if(!list)return gap;

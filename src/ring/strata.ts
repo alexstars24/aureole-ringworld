@@ -21,7 +21,21 @@ export class Stratum {
       this.vertices.push({x,z,...shape(x,z)});
     }
   }
-  at(s:number,z:number):Section|undefined{
+  // Interpolate the scale, not the zero crossing. Normalising each
+  // triangle independently makes the camera jump at its diagonal.
+  private rates?:Float32Array;
+  private edgeRate(n:number){
+    const v=this.vertices,w=this.cols;
+    const cache=this.rates??=new Float32Array(v.length);
+    if(cache[n])return cache[n];
+    const i=n%w,e=v[n].edge;
+    const l=i?e-v[n-1].edge:0,r=i<w-1?v[n+1].edge-e:0;
+    const b=n>=w?e-v[n-w].edge:0,f=n+w<v.length?v[n+w].edge-e:0;
+    const x=(Math.abs(l)+Math.abs(r))/(i&&i<w-1?2:1);
+    const z=(Math.abs(b)+Math.abs(f))/(n>=w&&n+w<v.length?2:1);
+    return cache[n]=Math.hypot(x,z);
+  }
+  at(s:number,z:number,metric=false):Section|undefined{
     const u=(s-this.origin.s)/this.step+(this.cols-1)/2;
     if(u<0||u>=this.cols-1)return;
     const v=(z-this.origin.z)/this.step+(this.rows-1)/2;
@@ -30,7 +44,15 @@ export class Stratum {
     const n=j*this.cols+i,a=this.vertices[n+(flip?this.cols+1:0)];
     const b=this.vertices[n+1],c=this.vertices[n+this.cols];
     const y=(k:keyof Section)=>a[k]*Math.abs(1-d-t)+b[k]*(flip?1-t:d)+c[k]*(flip?1-d:t);
-    return {edge:y('edge'),low:y('low'),high:y('high')};
+    let edge=y('edge');
+    // The sign clips the triangle. Only contacts need the perpendicular
+    // distance in metres: scaling an implicit mask cannot scale a body.
+    if(metric){
+      const run=this.edgeRate(n+(flip?this.cols+1:0))*Math.abs(1-d-t)
+        +this.edgeRate(n+1)*(flip?1-t:d)+this.edgeRate(n+this.cols)*(flip?1-d:t);
+      if(run>1e-9)edge*=this.step/run;
+    }
+    return {edge,low:y('low'),high:y('high')};
   }
   // All triangles wind up. A cut polygon has exactly one new side face.
   faces(emit:(points:Corner[],side?:[Corner,Corner])=>void){
@@ -44,12 +66,15 @@ export class Stratum {
         if((p.edge>0)===(q.edge>0))return;
         const w=p.edge/(p.edge-q.edge);
         const interp=(k:keyof Corner)=>p[k]+(q[k]-p[k])*w;
-        const cut={x:interp('x'),z:interp('z'),low:interp('low'),high:interp('high'),edge:0};
+        const cut=p.edge===0?p:q.edge===0?q:
+          {x:interp('x'),z:interp('z'),low:interp('low'),high:interp('high'),edge:0};
         if(p.edge>0)left=cut;else right=cut;
-        poly.push(cut);
+        // A cut through an existing corner visits it from both sides.
+        // Do not emit a zero-area triangle or a wall with zero width.
+        if(cut!==poly[0]&&cut!==poly[poly.length-1])poly.push(cut);
       };
       join(a,b);join(b,c);join(c,a);
-      emit(poly,left&&right?[left,right]:undefined);
+      emit(poly,left&&right&&left!==right?[left,right]:undefined);
     };
     for(let j=0;j<this.rows-1;j++)for(let i=0;i<this.cols-1;i++){
       const n=j*this.cols+i,v=this.vertices;
@@ -57,20 +82,32 @@ export class Stratum {
       tri(v[n+this.cols+1],v[n+1],v[n+this.cols]);
     }
   }
-  // Project along the local normal of the lip or sloping soffit. Sampling
-  // a small gradient only on contact avoids walking every triangle.
+  // Test the step once, then differentiate the unmasked face. Taking a
+  // finite difference of a blocked/free boolean produced infinite slopes
+  // near ledges, leaving a shoulder embedded until the next frame.
   avoid(s:number,z:number,h:number,r:number,height:number):[number,number]{
-    const margin=(u:number,v:number)=>{
-      const q=this.at(u,v);
-      return !q||h>=q.high-.42?-Infinity:Math.min(q.edge+r,h+height+.015-q.low);
-    };
-    for(let i=0;i<3;i++){
-      const m=margin(s,z);
-      if(m<=0)break;
-      const e=.05,x=(margin(s+e,z)-margin(s-e,z))/(2*e),y=(margin(s,z+e)-margin(s,z-e))/(2*e);
-      const k=x*x+y*y;
-      if(!Number.isFinite(k)||k<.00001)break;
-      const push=Math.min((m+.002)/k,1.2/Math.sqrt(k));
+    for(let i=0;i<4;i++){
+      const q=this.at(s,z,true);
+      if(!q||q.edge<=-r||h>=q.high-.42||q.low>=h+height+.015)break;
+      const e=.012;
+      const l=this.at(s-e,z)??q,u=this.at(s+e,z)??q;
+      const b=this.at(s,z-e)??q,f=this.at(s,z+e)??q;
+      let depth=Infinity,x=0,y=0;
+      // Edge is an implicit cut, not necessarily a distance in metres.
+      // Compare the three exit directions in the same units.
+      const exit=(k:keyof Section,sign:number,d:number,padding:number)=>{
+        const dx=sign*(u[k]-l[k])/(2*e),dz=sign*(f[k]-b[k])/(2*e);
+        const g=Math.hypot(dx,dz);
+        if(g<1e-5)return;
+        const m=(k==='edge'?d:d/g)+padding;
+        if(m<depth){depth=m;x=dx/g;y=dz/g;}
+      };
+      exit('edge',1,q.edge,r);
+      if(depth<=0)break;
+      exit('low',-1,h+height+.015-q.low,0);
+      exit('high',1,q.high-h-.42,0);
+      if(!Number.isFinite(depth)||depth<=0)break;
+      const push=Math.min(depth+.002,1.2);
       s-=push*x;z-=push*y;
     }
     return [s,z];

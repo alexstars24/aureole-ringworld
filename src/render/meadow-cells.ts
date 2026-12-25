@@ -73,10 +73,13 @@ export function relativeTo(p:any,eye:any){
 // growing disc. The patch follows the cell, not the moving eye.
 // Cover the reed fringe too (51 m + jitter + two grid intervals).
 export const bedWidth=72;
-export const seedBedWidth=132;
+// The outer band must retire before the finest cut starts folding.
+// Leave room for jitter, both ends of a triangle and the survey step.
+export const outerStand={grid:102,pitch:1.55,reach:77,inner:31};
+export const seedBedWidth=110;
 export function meadowBed(centre:any,surface:(p:any)=>any){
   // One buffer, two dispatch sizes. Short vegetation uses its middle;
-  // the dry stand surveys the whole square INSTEAD of refitting the
+  // the tall stand surveys the whole square INSTEAD of refitting the
   // central 5,184 vertices twice. The lookup stride never changes.
   const width=seedBedWidth;
   const heights=instancedArray(width*width,'float');

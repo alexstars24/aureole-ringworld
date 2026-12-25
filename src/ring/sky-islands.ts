@@ -318,7 +318,19 @@ function oculusUpperShape(spec:SkyIslandSpec){
     // reaching either stair, independently of the strength of the fin.
     const apron=ss(40,13,Math.hypot(x+67,(z+12)*1.22));
     const top=bench+(grade-bench)*path;
-    const high=top+(4.3+.73*crush+.024*(x+67)-top)*apron;
+    // Erode the outer rim along dipping beds. The two scarps have
+    // different strike and depth; leave the walk, shaft and pads alone.
+    const outcrop=ss(36,5,gap)*ss(40,63,r)*(1-platform)*(1-path)*(1-apron);
+    const crack=Math.abs(u*.78+v*.58+8*fold+3*joint);
+    const toe=ss(1,6,gap+3*joint);
+    const scarp=ss(8,13,gap+6*crush+1.7*joint);
+    const fault=ss(14,1,Math.abs(crack-96))*ss(-26,-81,x);
+    const rim=outcrop*((toe-1)*4.8+(scarp-1)*(2.1+2.7*fold)-fault*8+1.45*joint);
+    // A continuous landing for the spiral cut. Keep the lip a little
+    // lower than the last stone, never two coincident surfaces.
+    const lip=ss(12,6,Math.hypot(x+24,z-14));
+    const ground=top+(4.3+.73*crush+.024*(x+67)-top)*apron+rim;
+    const high=ground+(3.15-ground)*lip;
 
     // Dipping slabs break into separate keels instead of an inverted cone.
     const bed=(mid:number,width:number)=>ss(width,1,Math.abs(u+.39*v-mid+3*joint));
@@ -346,9 +358,13 @@ function oculusGalleryShape(spec: SkyIslandSpec): (x: number, z: number) => Sect
     const r = Math.hypot(x, z);
     const ang = Math.atan2(z, x); // hanging gallery wraps NE inner shaft, climbs up at NW end
     const n = fbm(x + s, z + oz, 480, 2, 43);
-    const inArc = Math.min(ang + 0.55, 2.38 - ang) * r;
-    const band = Math.min(r - 28.5, 48.0 - r);
-    const galleryEdge = Math.min(band, inArc) + 1.4 * n;
+    // The old climb rose straight through the ceiling. Pass around the
+    // inside of the rim first, then gain height in the open shaft.
+    const inArc = Math.min(ang + .55, 2.75 - ang) * r;
+    const lead=ss(.34,.86,ang),exit=ss(2.35,2.65,ang);
+    const inside=28.5-9.4*lead+2*exit;
+    const outside=48-19.6*ss(.63,1.2,ang)+4*exit;
+    const galleryEdge=Math.min(r-inside,outside-r,inArc)+n*(1.4-.78*lead);
 
     // Narrow rock passage (width ~6.4 m) leading from the hanging gallery into the enclosed Core Chamber
     const passEdge = 3.6 - segDist(x, z, 28, 11, 46, 18) + 0.4 * n;
@@ -357,8 +373,10 @@ function oculusGalleryShape(spec: SkyIslandSpec): (x: number, z: number) => Sect
 
     const edge = Math.max(galleryEdge, passEdge, chamberEdge);
     const inInner = ss(2.0, -2.0, Math.min(segDist(x, z, 34, 13.5, 48, 19) - 4.0, Math.hypot(x - cs, z - cz) - 15.0));
-    const climb = ss(1.48, 2.38, ang) * (1 - inInner);
-    const high = -24.0 + 32.0 * climb + 2.4 * inInner + 0.6 * n * (1 - inInner);
+    const t=Math.max(0,Math.min(1,(ang-.77)/1.75));
+    const climb=t-.067*Math.sin(t*2*Math.PI);
+    const high=-24+27.03*climb+2.4*inInner+.6*n*(1-inInner)*(1-climb)
+      -exit*ss(27,31,r)*1.15;
     // Deep rock belly beneath the enclosed chamber so the core is never visible from below
     const vaultBase = ss(19, 10, Math.hypot(x - cs, z - cz));
     const low = high - 6.8 - 4.5 * ss(0, 11, edge) - 16.0 * vaultBase;
@@ -573,7 +591,7 @@ export function buildSkyIslands(masonry?: Masonry): BuiltSkyIsland[] {
       const upper = makeDualStratum(origin, baseH, 484, 370, 2.8, oculusUpperShape(spec));
       localStrata.push({ stratum: upper.local, kind: 'upper' });
       worldStrata.push(upper.world);
-      const gallery = makeDualStratum(origin, baseH, 160, 140, 3.2, oculusGalleryShape(spec));
+      const gallery = makeDualStratum(origin, baseH, 160, 140, 1.65, oculusGalleryShape(spec));
       localStrata.push({ stratum: gallery.local, kind: 'gallery' });
       worldStrata.push(gallery.world);
     } else if (spec.archetype === 'cascade') {

@@ -92,6 +92,13 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   const topInk=texture(fol,plan).depth(id.add(foliageLayers+2*PLANTED).toInt());
   const ink=mix(sideInk,topInk,pitch);
   leafCoverage(material,ink.a,float(.322));
+  // Eye coverage preserves fine tips, but a fractionally covered tip
+  // must not become a solid wall to the sun. The light samples a
+  // single silhouette, integrated over its own (much coarser) texel.
+  // Favour the closest bearing without switching the profile at
+  // a single angle as the sun moves over a stand.
+  const sideShade=mix(front.a,flank.a,smoothstep(.24,.76,turn));
+  material.maskShadowNode=mix(sideShade,topInk.a,pitch).greaterThan(.5);
   // Both pigment and normals are premultiplied by coverage. A filtered
   // tip should not go black when half a pixel sees the sky.
   const mean=ink.rgb.div(ink.a.max(.31));

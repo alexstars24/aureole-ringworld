@@ -117,6 +117,13 @@ export function tussock(tuft:any,lie:{ridge:any;hollow:any}){
   return smoothstep(-.36,.32,tuft.add(lie.hollow.mul(.16)).sub(lie.ridge.mul(.14)));
 }
 
+// Project the same clump height in the plant survey and its ground
+// footprint. Open grass stays green between the taller seed-bearing stems.
+export function standHeight(colony:any,growth:any,cured:any){
+  return float(mix(colony.mul(.55).add(.71),colony.mul(1.29).add(.37),cured))
+    .mul(float(growth).mul(.62).add(.82));
+}
+
 export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,water:any,h:any,gz:any,slope:any,straw:any){
   const edge=smoothstep(136,9,water);
   const exposed=gz.mul(-2.5).clamp(-1,1).mul(smoothstep(.025,.28,slope));
@@ -135,10 +142,14 @@ export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,wate
   // gullies stands taller and paler; live meadow survives at wet toes.
   // A few metres of relief do not change a whole stand from dry
   // ochre to a different grass species. Moisture mainly affects height.
-  const hay=mix(vec3(.35,.21,.085),vec3(.416,.271,.113),growth);
+  // A sheltered, taller stand is paler, not more orange. In
+  // particular dry native grass does not turn grey in a shaded wash.
+  const hay=mix(vec3(.365,.231,.078),vec3(.437,.268,.102),growth);
   // Retain olive leaves only in concave, watered runs. The intervening
   // table stays straw even after the individual clumps leave the view.
-  const wash=lie.hollow.mul(wet).mul(.27);
+  // Collected runoff alone does not turn dry grass green. Regrowth
+  // needs both a converging hollow and a persistent supply of water.
+  const wash=lie.hollow.mul(wet).mul(smoothstep(210,32,water)).mul(.27);
   const cured=straw.mul(edge.mul(wet.mul(.73).add(.13)).max(wash).oneMinus());
   const leaf=green.mul(mix(vec3(1.06,1.025,.98),vec3(.78,.91,1.04),growth));
   return {colour:mix(leaf,hay,cured),growth,cured};
@@ -159,9 +170,9 @@ export function windGrass(q:Surface,gust:any,cured:any){
   // The sides of a windrow reflect differently. Narrow, uneven
   // highlights run with the lay, instead of circular changes of dye.
   const rows=grain(q,[.916,.401],.0103,.021,vec2(lay.a.mul(.122),lay.r.mul(.128)).sub(flow),.74);
-  const comb=rows.r.sub(rows.b).mul(.122).add(tufts.r.sub(tufts.a).mul(.168))
+  const comb=rows.r.sub(rows.b).mul(.061).add(tufts.r.sub(tufts.a).mul(.119))
     .mul(smoothstep(.045,.225,q.pixel).mul(.51).add(.49));
-  const fresh=lay.r.mul(.072).add(comb).add(smoothstep(.31,.92,tips).mul(.067)).add(turn).add(.992);
+  const fresh=lay.r.mul(.026).add(comb).add(smoothstep(.31,.92,tips).mul(.067)).add(turn).add(.992);
   // At a distance integrate ear, bent stalk and shaded foot instead
   // of filtering the whole dry pasture to the average of bare earth.
   // Independent axes for stand and leaf. Filter the smaller phase before
@@ -177,7 +188,7 @@ export function windGrass(q:Surface,gust:any,cured:any){
     const fleck=smoothstep(.11,.73,seed).mul(tall.mul(.58).add(.42));
     const stems=vec3(.956,.932,.885).add(vec3(.087,.134,.216).mul(tall))
       .add(vec3(.35,.44,.61).mul(fleck)).sub(vec3(.095,.14,.154).mul(gap));
-    const shade=straw.r.mul(.131).add(straw.b.mul(.093)).add(comb.mul(.82)).add(turn).add(.965);
+    const shade=straw.r.mul(.116).add(straw.b.mul(.078)).add(comb.mul(.46)).add(turn).add(.965);
     field.assign(mix(field,stems.mul(shade),cured));
   });
   return field;

@@ -55,14 +55,18 @@ export function groundCover(map:any,q:Field,k:Cover){
         const cap=field(map,id);
         const detail=stand(map,id).add((id===BED.firn?snow:tuft)(map,id).mul(.84));
         const resolved=float(1).sub(q.lod.add(3).mul(.24).clamp(0,1));
-        const shape=detail.xy.mul(resolved).add(cap.xy.mul(id===BED.wind?.62:.31));
-        const value=detail.z.add(cap.z.mul(id===BED.lea?.21:.57));
+        const shape=detail.xy.mul(resolved).add(cap.xy.mul(id===BED.wind?.62:id===BED.lea?.16:.31));
+        // Long relief can catch sunlight without a second painted
+        // shadow. Transfer fine pigment to the coarser plate as its
+        // footprint grows, instead of multiplying three contrasts.
+        const wide=float(q.lod).add(3.5).mul(.25).clamp(0,1);
+        const value=float(detail.z).mul(wide.mul(-.24).add(.87)).add(cap.z.mul(wide.mul(.87).add(.09)));
         result.addAssign(vec4(shape.mul(bump),value.mul(pigment),value.mul(rough)).mul(amount));
       });
     };
-    take(BED.wind,sand.mul(k.slip.mul(-.52).add(1)).mul(k.lag.mul(-.27).add(1)),.088,.115,.059);
+    take(BED.wind,sand.mul(k.slip.mul(-.52).add(1)).mul(k.lag.mul(-.27).add(1)),.156,.115,.059);
     take(BED.firn,fresh,.14,.216,-.083);
-    take(BED.lea,sward.sub(crowns).mul(k.canopy),.222,.261,.05);
+    take(BED.lea,sward.sub(crowns).mul(k.canopy),.322,.228,.05);
     take(BED.shards,rubble.add(crowns.mul(.71)),.215,.211,.073);
     return result.mul(k.work.oneMinus()).mul(k.water.oneMinus());
   })();

@@ -95,7 +95,7 @@ export const SUN_LAND=2, SUN_NEAR=4, SUN_MID=5;
 
 // A fixed tent in light space keeps the shadow still under a moving
 // eye. Pair adjacent taps using the hardware's linear depth comparison.
-// Near detail uses a 3x3 tent. A distant texel can cover a whole
+// Near and middle detail use a 3x3 tent. A ring texel can cover a whole
 // pillar. Integrate a wider 5x5 tent there, not a binary shadow from
 // a sliver of the roof. Adjacent depth comparisons share a tap.
 function tent(size:number,wide:boolean) {
@@ -184,7 +184,9 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
     c.up.set(0, 0, 1);              // the sun is never along z (its tilt is fixed), so lookAt is stable
     c.updateProjectionMatrix();     // a shadow camera keeps its default 10 m box without this
     s.bias = bias; s.normalBias = normalBias; s.autoUpdate = false;
-    (s as any).filterNode=tent(size,half>100);
+    // At the middle pitch a five-texel tent erased every gap in
+    // the branches and spread them over 3.3 m of open ground.
+    (s as any).filterNode=tent(size,half>R);
     (l as any).shadow = s;
     scene.add(l); scene.add(l.target);
     return { l, s, half, size, key:-1 };

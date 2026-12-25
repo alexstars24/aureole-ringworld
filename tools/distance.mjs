@@ -170,7 +170,7 @@ async function pasture(p){
 async function materials(p){
   await p.addStyleTag({content:'#title,#keys,#hud,#markers,#help,#codex,.ui{display:none!important}'});
   await pasture(p);
-  const rows=[];
+  const rows=[],missing=[];
   for(const [land,s,z,light] of [['sand',15183,664,.61],['crest',14260,644,-.69],['snow',10427,-861,-.59],['grass',9200,845,.83],['straw',10650,790,.83]]){
     for(const [height,fov,scale=1] of [[42,60],[104,60],[252,60],[555,60],[870,60],[555,24],[555,60,.65]]){
       const label=land+'-'+height+'-'+fov+(scale===1?'':'-reduced');
@@ -196,10 +196,11 @@ async function materials(p){
       // A loose floor, not a target for maximising high-frequency noise.
       // The centre of these frames is land even at the widest lens.
       const limit=scale*(land==='snow'?1.62:(land==='grass'||land==='straw')?2.26:1);
-      assert(row.fine>limit&&row.middle>limit,label+' lost a visible scale of detail');
+      if(!(row.fine>limit&&row.middle>limit))missing.push(label);
       rows.push(row);console.log(label,row.fine,row.middle);
     }
   }
+  assert.deepEqual(missing,[],'Lost surface detail: '+missing.join(', '));
   return rows;
 }
 

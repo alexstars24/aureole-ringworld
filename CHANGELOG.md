@@ -1,5 +1,9 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Separate pigment from relief in turf, windblown sand, snow and broken rock. Carry green as well as dry tufts across the middle distance. Narrow the middle shadow filter, retain gaps in tree shadows and stop painting dry gullies wet. [Verification and remaining costs](docs/DEVLOG.md).
+
+- 2026-12-15 · Codex · Route the spiral around the shaft instead of through its ceiling. Share cliff clearance between body and camera, join the main boughs, fold the council roof and anchor upland blades to their contact surface. [Core redesign deferred](docs/ROADMAP.md#now--the-playable-world).
+
 - 2026-12-15 · Codex · Replace the underside of High Downs Oculus with a freestanding field core, split rock keels and a flyable arch. Reshape the Cascade rim, align travel with curved surfaces and close roof and ceiling gaps. See [playable layout](docs/SKY_ISLANDS_DESIGN.md#playable-layout).
 
 - 2026-12-15 · Codex · Fit traveller and camera contact to tapered wood, fractured rock, wall caps, beams and furniture. Rework foliage, turf, snow, karst, bed grain, falls and architectural finishes. Add a [walking-build probe](tools/scenery-review.mjs).

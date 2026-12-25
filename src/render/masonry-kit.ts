@@ -5,6 +5,7 @@ import { R } from '../ring/const.ts';
 import { localToStrip, type House } from '../ring/villages.ts';
 
 // vertex kinds (col.w = kind + 8 * pattern)
+export const COPPER_PAN=.872;
 export const WALL = 0, FRONT = 1, ROOF = 2, WOOD = 3, GLOW = 4, STONE = 5;
 export const GLASS = GLOW+8, ROSE = GLOW+32, LANTERN = GLOW+40, CALCITE = STONE+32, KARST = STONE+40, EARTH = STONE+48;
 export const JOINERY = 6, CLOTH = 7, EMBER=GLOW+16, WICK=GLOW+24;

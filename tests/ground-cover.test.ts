@@ -27,6 +27,13 @@ describe('Ground seen across the ring',()=>{
       expect(Math.max(...mean.map(v=>Math.abs(v/(n*n)-127.5)))).toBeLessThan(1);
       expect(Math.min(...energy)/(n*n)).toBeGreaterThan(15**2);
       expect(side*(n-1)/inside).toBeLessThan(1.4);
+      // The smallest grains still need colour, but a coarsened sample
+      // must not turn into a dark cloud kilometres from the camera.
+      const coarse=await sharp(p,{raw:{width:n,height:n,channels:3}})
+        .resize(32,32,{kernel:'linear'}).raw().toBuffer();
+      let variance=0;
+      for(let i=2;i<coarse.length;i+=3)variance+=(coarse[i]-127.5)**2;
+      expect(Math.sqrt(variance/(32*32))).toBeLessThan(5);
     }
     for(const [i,a] of layers.entries())for(const b of layers.slice(i+1)){
       let dot=0,aa=0,bb=0;

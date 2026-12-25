@@ -146,12 +146,16 @@ export function groundVertices({noiseTex,hTex,wTex,gradTex,fTex,villageAt,bend,u
   const upper=varying(vec3(positionGeometry.xy,separation),'vUpper');
   // Ground detail is attached to a position, not to the tile. Fade it
   // before the smallest cut can cross that position, including in flight.
-  const patchDistance=length(bend(snapS,hBaseV,zV).sub(uCamPos));
+  // This attenuation belongs to the surveyed vertex, not to the draw
+  // that consumes it. Outer grass roots must lose relief with the slope.
+  const surveyDistance=(p:any,h:any)=>length(bend(p.x,h,p.y).sub(uCamPos));
+  const reliefWeight=(distance:any)=>smoothstep(105,54,distance);
+  const patchDistance=surveyDistance(vec2(snapS,zV),hBaseV);
   const footprint=vec2(snapS,zV);
   const ampV=Fn(()=>{
     const gain=float(0).toVar();
     If(patchDistance.lessThan(105).and(sheet.not()),()=>{
-      gain.assign(detailAmp(footprint,hBaseV).mul(smoothstep(105,54,patchDistance)));
+      gain.assign(detailAmp(footprint,hBaseV).mul(reliefWeight(patchDistance)));
     });
     return gain;
   })();
@@ -167,7 +171,7 @@ export function groundVertices({noiseTex,hTex,wTex,gradTex,fTex,villageAt,bend,u
   const localStrip=varying(vec3(sV,hV,zV).sub(anchor),'vStrip');
   const vStrip=localStrip.add(anchor);
   const vAmp = varying(ampV, 'vAmp');
-  return {upper,detailAmp,detailN,tile,edge,gp,sV,zV,snapS,hV,fold,vStrip,localStrip,vAmp};
+  return {upper,detailAmp,detailN,surveyDistance,reliefWeight,tile,edge,gp,sV,zV,snapS,hV,fold,vStrip,localStrip,vAmp};
 }
 
 // Static sheets use the same vertex layout as the tile draw. The two

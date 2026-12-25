@@ -9,7 +9,7 @@ import { palace } from './palace.ts';
 import { vault } from './vault.ts';
 import { charterFront } from './charter-front.ts';
 import { wares } from './workshop.ts';
-import { Builder, nearKey, STONE, WALL, WOOD, GLOW, GLASS, ROOF, ROSE, LINEN, METAL, JOINERY } from './masonry-kit.ts';
+import { Builder, COPPER_PAN, nearKey, STONE, WALL, WOOD, GLOW, GLASS, ROOF, ROSE, LINEN, METAL, JOINERY } from './masonry-kit.ts';
 import { shop } from './household.ts';
 import { pendant } from './street-fronts.ts';
 import { lanternRoom } from './lookouts.ts';
@@ -736,12 +736,22 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    // A long chord dips through the walking plane; bend the skin with it.
    body.stairs(false,s-61,z+v,z,44,285.3,295,0,285.15,.15);
    body.stairs(false,s-61,z+k*22.5,z,40.26,285.3+9.7*1.3/23.8,295,0,285.3);
-   for(let i=0;i<10;i++){
-     const l=i*4.4,r=l+4.4,x=-61+k*(l-22),u=-61+k*(r-22);
-     // Return the copper beneath the projecting eave and close its lip.
-     B.quad([[x,285.15,v],[u,285.15,v],[u,285.3,v],[x,285.3,v]],[[l,0],[r,0],[r,.15],[l,.15]],[0,0,k],gold,METAL);
+   // Fold the actual roof skin, including the underside and the drip
+   // edge. Mirror the seam coordinates at the ridge, not the weathering.
+   const profile=[[0,0]];
+   for(let i=0;i<=50;i++){
+     const u=(44-50*COPPER_PAN)/2+i*COPPER_PAN;
+     profile.push([u-.029,0],[u-.009,.035],[u+.009,.035],[u+.029,0]);
+   }
+   profile.push([44,0]);
+   for(let i=1;i<profile.length;i++){
+     const [l,a]=profile[i-1],[r,b]=profile[i],x=-61+k*(l-22),u=-61+k*(r-22);
+     const dy=(b-a)/(r-l),w=Math.hypot(dy,1,9.7/23.8);
+     const L=l-(44-50*COPPER_PAN)/2,R=r-(44-50*COPPER_PAN)/2;
+     B.quad([[x,285.15,v],[u,285.15,v],[u,285.3+b,v],[x,285.3+a,v]],[[l,0],[r,0],[r,.15+b],[l,.15+a]],[0,0,k],gold,METAL);
      B.quad([[x,285.15,v],[x,294.85,0],[u,294.85,0],[u,285.15,v]],[[l,0],[l,25.702],[r,25.702],[r,0]],[0,-.925,-k*.38],base,stone);
-     B.quad([[x,285.3,v],[u,285.3,v],[u,295,0],[x,295,0]],[[l,0],[r,0],[r,25.702],[l,25.702]],[0,.925,k*.38],patina,sheet);
+     B.quad([[x,285.3+a,v],[u,285.3+b,v],[u,295+b,0],[x,295+a,0]],[[L,0],[R,0],[R,25.702],[L,25.702]],
+       [-k*dy/w,1/w,k*9.7/23.8/w],patina,sheet,0,k>0?.27:.86);
    }
    for(const side of [-1,1]){
      const x=-61+side*22;

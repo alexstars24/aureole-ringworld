@@ -100,6 +100,24 @@ async function plate(kind:'wind'|'firn'|'lea'|'shards',seed:number){
     H[k]=read(h)*cover+.29*a+.18*track+.087*thin+.05*flake;
     V[k]=read(dye)*cover+.32*a+.16*b+.28*track+.14*thin+.11*flake;
   }
+  // Separate pigment from illumination BEFORE making mips. Each stamp
+  // used to carry its own cloud of dark dye at all three world scales.
+  // Retain the full height field, but only the local pigment residual.
+  // Two wrapped separable box passes give a tent with no tile boundary.
+  const tmp=field(),low=V.slice(),radius=kind==='wind'?6:4;
+  for(let pass=0;pass<2;pass++){
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+      let v=0;
+      for(let d=-radius;d<=radius;d++)v+=low[at(x+d,y)];
+      tmp[at(x,y)]=v/(2*radius+1);
+    }
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+      let v=0;
+      for(let d=-radius;d<=radius;d++)v+=tmp[at(x,y+d)];
+      low[at(x,y)]=v/(2*radius+1);
+    }
+  }
+  for(let i=0;i<V.length;i++)V[i]-=low[i];
   // The filtered mean of each channel is neutral. The slope of the same
   // raised material catches a low sun from either direction.
   const mean=V.reduce((a,b)=>a+b,0)/V.length;

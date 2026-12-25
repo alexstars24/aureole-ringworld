@@ -205,7 +205,11 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     // samples reconstructing a twig which is now narrower than a pixel.
     const ft=texture(fol,uvc.xy).depth(uvc.z.sub(1).max(0).round().toInt());
     const dCam=length(positionWorld.sub(cameraPosition));
-    leafCoverage(m,select(isLeaf,ft.a,1),mix(.494,.215,smoothstep(27,130,dCam)));
+    const coverage=select(isLeaf,ft.a,1);
+    leafCoverage(m,coverage,mix(.494,.215,smoothstep(27,130,dCam)));
+    // The light camera is kilometres away even for a nearby branch.
+    // Do not give every caster the eye's most permissive distant cut.
+    m.maskShadowNode=coverage.greaterThan(.5);
 
     // Filter the fine leaf and the whole spray independently. A single
     // channel set then carries the slopes and value of leaf OR bark.

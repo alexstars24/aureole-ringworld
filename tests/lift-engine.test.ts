@@ -97,3 +97,26 @@ it('keeps real air between the null, its return path and the island',()=>{
   }
   expect(largest).toBeLessThan(.02);
 });
+
+it('walks the spiral out of the cliff with clear headroom in both directions',()=>{
+  const {s,z,h}=islands[0].spec.anchorPose;
+  for(const drift of [-1.25,0,1.25])for(const sign of [1,-1]){
+    let y=h+(sign>0?-24:3.5),step=0,gap=Infinity,driftMax=0;
+    for(let i=0;i<=440;i++){
+      const j=sign>0?i:440-i;
+      const angle=.62+Math.min(1,j/360)*1.98;
+      const r=22.2+10*Math.max(0,1-j/58)+Math.max(0,j-360)*.155+drift;
+      const X=s+r*Math.cos(angle),Z=z+r*Math.sin(angle);
+      const next=m.support(X,Z,y);
+      if(i)step=Math.max(step,Math.abs(next-y));
+      const [x,d]=m.push(X,Z,y,.32,1.82);
+      driftMax=Math.max(driftMax,Math.hypot(x-X,d-Z));
+      y=next;
+      gap=Math.min(gap,m.eyeGap(X,Z,y+1.59,.25));
+    }
+    expect(step).toBeLessThan(.23);
+    expect(gap).toBeGreaterThan(.4);
+    expect(driftMax).toBeLessThan(.001);
+    expect(Math.abs(y-h-(sign>0?3.25:-24))).toBeLessThan(.6);
+  }
+});

@@ -20,7 +20,7 @@ import { NEAR_CASTER } from './shadows.ts';
 import { ambient } from './light.ts';
 import { blown, heading } from './wind.ts';
 import { foundationDepth, vaultSection, buildSkyIslands, springReach, poolSection, fallPath, court, type BuiltSkyIsland, type SkyIslandSpec } from '../ring/sky-islands.ts';
-import { mulberry, ss } from '../ring/noise.ts';
+import { fbm, mulberry, ss } from '../ring/noise.ts';
 import type { Corner, Stratum } from '../ring/strata.ts';
 import type { Masonry } from '../ring/masonry.ts';
 
@@ -36,6 +36,7 @@ export interface SkyIslandCtx {
   uSunE: any;
   uTime: any;
   ground: THREE.DataArrayTexture;
+  normal: THREE.DataArrayTexture;
   means: number[][];
 }
 
@@ -281,12 +282,12 @@ function buildCoreAndVaultGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
   return geo;
 }
 
-function buildSedges(item:BuiltSkyIsland):THREE.BufferGeometry|null{
+function buildIslandGrass(item:BuiltSkyIsland):THREE.BufferGeometry|null{
   const {spec}=item,st=item.localStrata[0].stratum;
   const rand=mulberry(12349);
   const pos: number[] = [], nrm: number[] = [], col: number[] = [], idx: number[] = [];
 
-  const flex:number[]=[];
+  const roots:number[]=[];
   let root=0;
   // Five vertices per blade, not nine. The two shoulders share their
   // bend and lighting, and all three faces use the same root.
@@ -297,10 +298,44 @@ function buildSedges(item:BuiltSkyIsland):THREE.BufferGeometry|null{
     const bend=norm3(lower.map((v,i)=>v+upper[i]));
     for(const p of [l,b,m,n,tip]){
       const normal=p===tip?upper:p===l||p===b?lower:bend;
-      flex.push(.003*Math.max(0,p[1]-root)**2);
+      roots.push((l[0]+b[0])*.5,root,(l[2]+b[2])*.5);
       pos.push(...p);nrm.push(...normal);col.push(...rgb);
     }
     idx.push(base,base+1,base+2,base+2,base+1,base+3,base+2,base+3,base+4);
+  }
+
+  // Wind-pruned grass on the actual west apron. Colonies follow soil
+  // depth, leaving both worn paths and the landing ledge open. Give each
+  // blade its own contact rather than hanging a plane across a slope.
+  if(spec===court.island){
+    for(let i=0;i<2600;i++){
+      const x=rand()*117-119,z=rand()*162-81;
+      const bank=Math.abs(Math.abs(z)-court.stairZ);
+      const meadow=st.at(x,z);
+      if(!meadow||meadow.edge<5||bank<3.2)continue;
+      const patch=fbm(x,z,1540,2,58);
+      if(patch<-.04&&bank>6)continue;
+      const gold=ss(5,21,meadow.high)+.22*rand();
+      const hue=[.115+gold*.15,.18+gold*.045,.045+gold*.021];
+      for(let j=0;j<4;j++){
+        const u=x+(rand()-.5)*3,w=z+(rand()-.5)*1.6;
+        const q=st.at(u,w);
+        if(!q||q.edge<4||Math.abs(Math.abs(w)-court.stairZ)<3.1)continue;
+        const dx=(st.at(u+.2,w)?.high??q.high)-q.high;
+        const dz=(st.at(u,w+.2)?.high??q.high)-q.high;
+        if(Math.hypot(dx,dz)>.1)continue;
+        const h=(.14+rand()*.22)*(.87+.57*patch);
+        root=q.high-.024;
+        for(let k=0;k<6;k++){
+          const a=k*2.4+rand(),c=Math.cos(a),s=Math.sin(a);
+          const height=h*(.56+.62*rand()),l=height*(.34+.64*rand());
+          const blade=(t:number,side:number)=>[u+c*l*t*t-s*side+.17*height*t,root+t*height,w+s*l*t*t+c*side];
+          const value=.68+.57*rand();
+          bladeMesh(blade(0,-.021),blade(0,.021),blade(.59,-.013),blade(.59,.013),
+            blade(1,0),hue.map(v=>v*value));
+        }
+      }
+    }
   }
 
   // Colonies on wet shelves, with emergent sedge above the waterline
@@ -342,7 +377,7 @@ function buildSedges(item:BuiltSkyIsland):THREE.BufferGeometry|null{
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  geo.setAttribute('flex',new THREE.Float32BufferAttribute(flex,1));
+  geo.setAttribute('aRoot',new THREE.Float32BufferAttribute(roots,3));
   geo.setAttribute('aTreeCol', new THREE.Float32BufferAttribute(col, 3));
   geo.setIndex(idx);
   return geo;
@@ -464,7 +499,8 @@ function impactSpray(spec:SkyIslandSpec,C:SkyIslandCtx){
 export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIslandCtx) {
   const built = buildSkyIslands(masonry);
   const handles: SkyIslandHandle[] = [];
-  const banks:THREE.Mesh[]=[];
+  const banks:{mesh:THREE.Mesh;end:number}[]=[];
+  const plantEye=uniform(new THREE.Vector4());
   const pools:((eye:THREE.Vector3)=>void)[]=[];
 
   for (const item of built) {
@@ -510,14 +546,12 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
 
       const fr = C.frame(sp.s);
       const nW = normalize(fr.t.mul(n.x).add(fr.up.mul(n.y)).add(vec3(0, 0, 1).mul(n.z)));
-      mat.normalNode = transformNormalToView(nW);
-
-      const ly: any = varying(p.y, 'vLySky');
-      const lx: any = varying(p.x, 'vLxSky');
-      const lz: any = varying(p.z, 'vLzSky');
-      const vNy: any = varying(n.y, 'vNySky');
-      const vEdge: any = varying(aInfo.x, 'vEdgeSky');
-      const vKind: any = varying(aInfo.y, 'vKindSky');
+      // Pack related attributes into a single varying each. The Cascade
+      // also needs a water stage and fits the baseline WebGPU limit.
+      const local=varying(vec3(p),'vSkyPosition'),face=varying(vec3(n),'vSkyFace');
+      const info=varying(vec2(aInfo),'vSkyInfo');
+      const lx=local.x,ly=local.y,lz=local.z,nx=face.x,vNy=face.y;
+      const vEdge=info.x,vKind=info.y;
 
       const nMacro = mx_noise_float(vec2(lx.mul(0.032), lz.mul(0.032)));
       const nMid = mx_noise_float(vec2(lx.mul(0.11).add(ly.mul(0.07)), lz.mul(0.11)));
@@ -534,7 +568,6 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         const [r,g,b]=C.means[layer];
         return dot(texture(C.ground,uv).depth(int(layer)).rgb.div(vec3(r,g,b)),vec3(.31,.55,.14)).clamp(.35,1.7).sub(1);
       };
-      const nx: any = varying(n.x, 'vNxSky');
       const height = ly.add(nMacro.mul(2.5)).add(lx.mul(.13));
       const sideBed=mix(grain(L.strata,vec2(lx,height).div(46)),grain(L.strata,vec2(lz,height).div(39)),
         smoothstep(.26,.88,abs(nx)));
@@ -558,7 +591,8 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const turfBase = mix(vec3(.108,.176,.062), vec3(.23,.207,.081), goldMix);
       const tuft = grain(L.grass,vec2(lx.add(lz.mul(.57)),lz.sub(lx.mul(.57))).div(17.8));
       const sod = grain(L.grass,vec2(lx,lz).div(4.8));
-      const turfCol = turfBase.mul(nMid.mul(.12).add(.95)).mul(nFine.mul(.065).add(sod.mul(.63)).add(tuft.mul(.47)).add(1).max(.37));
+      const pasture=mix(turfBase,vec3(.087,.133,.051),smoothstep(.09,.64,nMid.add(tuft.mul(.42))).mul(.65));
+      const turfCol=pasture.mul(nMid.mul(.12).add(.95)).mul(nFine.mul(.075).add(sod.mul(.74)).add(tuft.mul(.55)).add(1).max(.37));
       const isTopBiome = smoothstep(0.5, 0.8, vKind).mul(smoothstep(1.5, 1.2, vKind));
       const grassMask = isTopBiome
         .mul(smoothstep(0.72, 0.89, vNy.add(nMid.mul(0.08))))
@@ -569,7 +603,33 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const cerCol = vec3(0.08, 0.088, 0.105).mul(nFine.mul(0.06).add(0.97));
       const brassCol = vec3(0.68, 0.49, 0.21).mul(nFine.mul(0.08).add(0.96));
 
-      let alb = mix(rockCol, turfCol, grassMask);
+      // Resolve the photographed slopes in island metres, not in screen space.
+      // Project their gradients into the surface tangent plane. A bend from
+      // cliff to roof must not flip the relief or stretch one scan vertically.
+      const stoneUV=vec2(lx.add(ly.mul(.68)),lz.sub(ly.mul(.54))).div(6.3);
+      const grassUV=vec2(lx,lz).div(4.8);
+      const slope=(layer:number,uv:any)=>texture(C.normal,uv).depth(int(layer)).xy.mul(2).sub(1);
+      const cliffX=slope(L.strata,vec2(lx,height).div(46));
+      const cliffZ=slope(L.strata,vec2(lz,height).div(39));
+      const steep=mix(vec3(cliffX.x,cliffX.y,0),vec3(0,cliffZ.y,cliffZ.x),smoothstep(.26,.88,abs(nx)));
+      const rock=slope(L.rock,stoneUV);
+      const sodSlope=slope(L.grass,grassUV);
+      const stone=vec3(rock.x,rock.x.mul(.68).sub(rock.y.mul(.54)),rock.y);
+      const rockSlope=stone.mul(.57).add(steep.mul(smoothstep(.86,.36,abs(vNy)).mul(.71)));
+      const localSlope=mix(rockSlope,vec3(sodSlope.x,0,sodSlope.y).mul(.54),grassMask);
+      const baseNormal=normalize(face);
+      const tangential=localSlope.sub(baseNormal.mul(dot(localSlope,baseNormal)));
+      const normal=normalize(baseNormal.add(tangential.mul(smoothstep(2.9,2.1,vKind))));
+      const axis=varying(vec2(fr.t.xy),'vRockAxis');
+      const worldNormal=vec3(axis.mul(normal.x).add(vec2(axis.y.negate(),axis.x).mul(normal.y)),normal.z);
+      mat.normalNode=transformNormalToView(normalize(worldNormal));
+
+      // Thin organic soil in broken seams, not a white contour tracing
+      // the limits of every meadow. Keep the bare strata below the lip.
+      const humus=isTopBiome.mul(smoothstep(.44,.84,vNy.add(nFine.mul(.12))))
+        .mul(smoothstep(.6,5.4,vEdge.add(nMid.mul(2.3))));
+      const soil=mix(vec3(.124,.087,.049),turfCol.mul(.94),smoothstep(-.21,.47,nMid.add(sod.mul(.68))));
+      let alb=mix(mix(rockCol,soil,humus.mul(.76)),turfCol,grassMask);
 
       if(spec===court.island){
         // Worn tracks converge on the landing meadow and run to both stairs.
@@ -637,18 +697,25 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       group.add(mesh);
     }
 
-    // The pines use the shared grove survey. Only sedges need this mesh.
+    // The two upland grasses share a bent blade and a distance envelope.
     {
-      const treeGeo = spec.pool?buildSedges(item):null;
+      const treeGeo = spec.pool||spec===court.island?buildIslandGrass(item):null;
       if (treeGeo) {
         const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
         const p: any = positionGeometry, n: any = normalGeometry;
         const aTreeCol: any = attribute('aTreeCol', 'vec3');
-        const sp = applyIslandPose(p);
-        const flex=attribute('flex','float');
+        // The light camera and player camera must see the same plant.
+        // Pull all five vertices to one anchor before dropping the bank.
+        const anchor=attribute('aRoot','vec3'),site=applyIslandPose(anchor);
+        const centre=C.bend(site.s,site.h,site.z);
+        const size=length(plantEye.xyz.sub(centre)).mul(plantEye.w);
+        const end=spec.pool?187:107;
+        const fade=smoothstep(spec.pool?86:43,end,size);
+        const sp=applyIslandPose(mix(p,anchor,fade));
+        const flex=sp.h.sub(site.h).pow(2).mul(.003);
         const t=C.uTime.sub(flex.mul(1.5));
         const sway=heading(sp.s,sp.z,t).mul(blown(sp.s,sp.z,t)).mul(flex);
-        const worldP = C.bend(sp.s.add(sway.x), sp.h, sp.z.add(sway.y));
+        const worldP=C.bend(sp.s.add(sway.x),sp.h,sp.z.add(sway.y));
         mat.setupPositionView=stripView;
         mat.positionNode = worldP;
         (mat as any).receivedShadowPositionNode = varying(worldP, 'vWorldTreeSky');
@@ -669,9 +736,9 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         // A narrow leaf cannot cast in a two-metre sun texel. Keep
         // actual moving shadows on the bank, not on the whole ring.
         bound(treeGeo);
-        mesh.name='Spring sedges';
+        mesh.name=spec.pool?'Spring sedges':'West meadow';
         mesh.layers.set(NEAR_CASTER);
-        banks.push(mesh);
+        banks.push({mesh,end});
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         group.add(mesh);
@@ -895,8 +962,9 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
     selectView(eye:THREE.Vector3,fov:number){
       for(const select of pools)select(eye);
       // Use distance to the nearest possible root, not the island centre.
-      const limit=335/Math.tan(fov*Math.PI/360);
-      for(const bank of banks)bank.visible=bank.geometry.boundingSphere!.distanceToPoint(eye)<limit;
+      const lens=Math.tan(fov*Math.PI/360);
+      plantEye.value.set(eye.x,eye.y,eye.z,lens);
+      for(const {mesh,end} of banks)mesh.visible=mesh.geometry.boundingSphere!.distanceToPoint(eye)*lens<end;
     },
     syncPoses() {
       for (const h of handles) {

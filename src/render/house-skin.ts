@@ -6,7 +6,7 @@ import { Fn, varying, attribute, vec2, vec3, abs, sin, float, int, step, dot, fr
   smoothstep, dFdx, dFdy, max, min, hash, clamp, round, floor, texture, positionWorld, cameraPosition, length } from 'three/tsl';
 import { R } from '../ring/const.ts';
 import { vault } from '../ring/formations.ts';
-import { FRONT, WOOD, JOINERY, STONE, ROOF, CLOTH, CALCITE, GLASS, ROSE, LANTERN, KARST, EARTH,
+import { COPPER_PAN, FRONT, WOOD, JOINERY, STONE, ROOF, CLOTH, CALCITE, GLASS, ROSE, LANTERN, KARST, EARTH,
   ENDGRAIN, METAL, GLAZE, LINEN, PAPER } from './masonry-kit.ts';
 import { WEAVE, RUNNER } from './weavings.ts';
 import { WEAVE_LAYER, KARST_LAYER, EARTH_LAYER, FISSURE_LAYER, HEARTWOOD, SLATE, REED,
@@ -153,15 +153,22 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const rain=wash.r.sub(.5);
   const drip=wash.g,lichen=wash.b;
   const striped=mix(vec3(.787,.774,.787),vec3(1.149,1.125,1.043),wash.r);
-  const sheetJoint=seam(u,.872,.032,foot.x);
+  const sheetJoint=seam(u,COPPER_PAN,.032,foot.x);
   // Exposed standing folds shed water; recessed laps collect it.
   // Stagger the cross seams rather than stamping a rectangular grid.
-  const lap=seam(vv.add(u.div(.872).floor().mod(2).mul(1.45)),2.9,.021,foot.y);
-  const ridge=seam(u.add(.045),.872,.023,foot.x);
+  const lap=seam(vv.add(u.div(COPPER_PAN).floor().mod(2).mul(1.45)),2.9,.021,foot.y);
+  const ridge=seam(u.add(.045),COPPER_PAN,.023,foot.x);
   const seamTone=sheetJoint.mul(-.36).sub(lap.mul(.19)).add(ridge.mul(.29)).add(1);
-  const bloom=smoothstep(-.45,.64,rain.mul(.58).add(lichen.mul(.177)).sub(drip.mul(.086)).add(.094));
-  const fold=hash(u.div(.872).floor().add(997)).sub(.5).mul(.246)
-    .mul(float(1).sub(smoothstep(.291,.807,foot.x)));
+  // A replacement sheet ages separately from its neighbours. Filter the
+  // individual pans before they become thinner than a pixel.
+  const pan=u.div(COPPER_PAN).floor();
+  const wholePan=float(1).sub(smoothstep(.291,.807,foot.x));
+  const fold=hash(pan.add(997)).sub(.5).mul(.246).mul(wholePan);
+  const row=vv.add(pan.mod(2).mul(1.45)).div(2.9).floor();
+  const age=hash(pan.add(row.mul(137)).add(23561)).sub(.5).mul(wholePan)
+    .mul(float(1).sub(smoothstep(.61,2.34,foot.y)));
+  const bloom=smoothstep(-.45,.64,rain.mul(.58).add(lichen.mul(.177)).sub(drip.mul(.086))
+    .add(.094).add(age.mul(.23)).add(fold.mul(.91)));
   const verdigris=bloom.add(drip.mul(.22)).sub(ridge.mul(.32)).clamp(0,1);
   const copper=mix(vec3(1.47,.81,.59),vec3(.83,1.18,1.12),verdigris)
     .mul(seamTone).mul(drip.mul(-.173).add(1.092).add(fold));

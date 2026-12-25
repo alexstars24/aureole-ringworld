@@ -34,6 +34,64 @@ function limb(g: Geo, a: number[], b: number[], r0: number, r1: number, sides: n
   for (let k = 0; k < sides; k++) { const q = base + k * 2; g.idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
 }
 
+// Carry one bark seam through the elbow. The common axis is normal to
+// the plane of the branch, so the collar does not twist as the wood turns.
+function bough(g:Geo,from:Point,shoulder:Point,fork:Point,scale:number,cut:number,stub:boolean){
+  const p=(a:Point)=>new THREE.Vector3(...a);
+  const a=p(from),b=p(shoulder),c=p(fork);
+  const first=b.clone().sub(a),last=c.clone().sub(b);
+  const l=first.length(),m=last.length();
+  first.normalize();last.normalize();
+  const axis=first.clone().cross(last);
+  if(axis.lengthSq()<1e-9)axis.set(0,0,1).cross(first);
+  axis.normalize();
+  const turn=first.clone().add(last).normalize();
+  const near=cut===WALK,sides=near?9:4;
+  const phase=from[1]*41+fork[0]*17+fork[2]*14;
+  const joint=(pt:THREE.Vector3,r:number)=>({x:pt.x,y:pt.y,z:pt.z,r:r*scale,fixed:false});
+  const tip=joint(c,.01);
+  let prev:Joint|undefined;
+  const ring=(centre:THREE.Vector3,tangent:THREE.Vector3,r:number,run:number,collar=0)=>{
+    const j=joint(centre,r);
+    if(prev)g.wood.push([prev,j]);
+    const base=g.pos.length/3,other=tangent.clone().cross(axis);
+    for(let i=0;i<=sides;i++){
+      const angle=(i%sides)*Math.PI*2/sides;
+      const n=axis.clone().multiplyScalar(Math.cos(angle)).addScaledVector(other,Math.sin(angle));
+      const flute=.58*Math.sin(3*angle+phase)+.42*Math.cos(5*angle-phase);
+      const width=j.r*(1-(.032+.068*collar)*(1+flute));
+      const v=centre.clone().addScaledVector(n,width);
+      const light=.91+.11*flute+.07*n.y-.08*collar;
+      n.addScaledVector(tangent,.045+collar*.2).normalize();
+      const k=pushV(g,v.toArray(),n.toArray(),BARK.map(x=>x*light),
+        [i/sides+phase*.053,from[1]+run+.005*collar*flute,0]);
+      if(prev&&i<sides){
+        const u=k-sides-1;
+        g.idx.push(u,u+1,k,k,u+1,k+1);
+      }
+    }
+    prev=j;
+    return base;
+  };
+  const root=ring(a,first,.018,0);
+  const foot=pushV(g,a.clone().addScaledVector(first,-.01*scale).toArray(),
+    first.clone().negate().toArray(),BARK,[.5,from[1]-.01,0]);
+  for(let i=0;i<sides;i++)g.idx.push(root+i+1,root+i,foot);
+  if(near){
+    const t=Math.min(.43,.025/l);
+    ring(a.clone().lerp(b,t),first,.0215,t*l,1);
+    ring(a.clone().lerp(b,.72),first,.0152,.72*l,.23);
+  }
+  ring(b,turn,.014,l);
+  if(near)ring(b.clone().lerp(c,.32),last,.0128,l+.32*m);
+  const end=ring(c,last,.01,l+m);
+  // A broken thorn has a visible cut end. Close the other forks too:
+  // outgoing shoots do not necessarily cover every side of the joint.
+  const tipPoint=c.clone().addScaledVector(last,tip.r*(stub?.23:.71));
+  const cap=pushV(g,tipPoint.toArray(),last.toArray(),stub?[.28,.17,.088]:BARK,[.5,from[1]+l+m+.01,0]);
+  for(let i=0;i<sides;i++)g.idx.push(end+i,end+i+1,cap);
+}
+
 // A closed seam needs two identical samples at 0 and 1. Leave the
 // fluting in the surface as well as the outline of the foot.
 function bole(g:Geo,seed:number,top:Point,rad:number,neck:number,cut:number){
@@ -208,10 +266,8 @@ export function broadleaf(seed:number,cut:number,alder=false){
     }
   }
   for(const {from,shoulder,fork,pair} of arms){
-    const sides=cut===WALK?7:3;
     const heavy=thorn&&from[1]>head[1] ? .74 : 1;
-    limb(g,from,between(from,shoulder,1.075),.018*heavy,.014*heavy,sides);
-    limb(g,between(shoulder,fork,-.069),fork,.014*heavy,.01*heavy,sides);
+    bough(g,from,shoulder,fork,heavy,cut,pair.length===0);
     for(const {end,heart,size,dye} of pair){
       if(thorn){
         limb(g,between(fork,heart,-.052),heart,.011,.006,cut===WALK?5:3);
