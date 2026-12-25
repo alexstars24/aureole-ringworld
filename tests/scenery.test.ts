@@ -20,6 +20,17 @@ it('supports an overhead branch but leaves the space below it open across the se
   expect(n.cameraGap(.1,0,3,.02)).toBe(Infinity);
 });
 
+it('does not let a passing shoulder deflect a tangential step into a trunk',()=>{
+  const n=new Neighbours();
+  const t=timber(0,0,0,5,0,1,.5,0,[[joint(0,0,.06),joint(0,1,.06)]],true);
+  n.scenery(0,0,0,[t],[],4);
+  n.sealScenery();
+  n.add(.4,1,0,1.8,.32);
+  const [s,z]=n.slide(.15,.6,.3,0,0,.6);
+  expect(Math.hypot(s,z)).toBeGreaterThanOrEqual(.6-1e-7);
+  expect(s).toBeGreaterThan(0);
+});
+
 it('keeps a widening collar in the shoulder, ceiling and support queries',()=>{
   const t=timber(0,0,0,5,0,1,.5,0,[[joint(0,0,.022),joint(0,.3,.066)]],true);
   const n=new Neighbours();

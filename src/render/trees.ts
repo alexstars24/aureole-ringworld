@@ -302,8 +302,8 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const slot=thorn>=0?5+thorn:kind===ALDER?4:(kind===FIR?0:2)+id%2;
         const K=trees[cut][slot];
         // A full batch falls back to the distant cut at the same root.
-        if(d2<105**2)trunks.push(timber(s,z,h,height,angle,width,tint,id,trees[WALK][slot].geo.userData.wood));
         if(K.n>=K.limit)return false;
+        if(d2<105**2)trunks.push(timber(s,z,h,height,angle,width,tint,id,trees[WALK][slot].geo.userData.wood));
         const o=4*K.n++;
         K.inst[o]=s;K.inst[o+1]=z;K.inst[o+2]=h;K.inst[o+3]=height;
         K.inst2[o]=angle;K.inst2[o+1]=width;K.inst2[o+2]=tint;K.inst2[o+3]=profile(form);

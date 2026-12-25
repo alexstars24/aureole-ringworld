@@ -98,7 +98,7 @@ export const SUN_LAND=2, SUN_NEAR=4, SUN_MID=5;
 // Near and middle detail use a 3x3 tent. A ring texel can cover a whole
 // pillar. Integrate a wider 5x5 tent there, not a binary shadow from
 // a sliver of the roof. Adjacent depth comparisons share a tap.
-function tent(size:number,wide:boolean) {
+function tent(size:number,wide:boolean,local:boolean) {
   return ({depthTexture,shadowCoord:p}:any)=>{
     const f=p.xy.mul(size).sub(.5).fract();
     if(wide){
@@ -112,12 +112,17 @@ function tent(size:number,wide:boolean) {
       }
       return sum.mul(1/81);
     }
-    const l=f.mul(-2).add(3),r=f.mul(2).add(1);
-    const a=p.xy.sub(f.add(f.oneMinus().div(l)).div(size));
-    const b=p.xy.add(f.oneMinus().add(f.div(r)).div(size));
+    // At 66 cm per texel the old 3x3 kernel blurred a narrow bole
+    // across two metres. Integrate the central bilinear footprint with
+    // a light shoulder to preserve gaps without snapping to texel centres.
+    const shoulder=local?.56:1;
+    const l=f.oneMinus().mul(1+shoulder).add(shoulder);
+    const r=f.mul(1+shoulder).add(shoulder);
+    const a=p.xy.sub(f.add(f.oneMinus().mul(shoulder).div(l)).div(size));
+    const b=p.xy.add(f.oneMinus().add(f.mul(shoulder).div(r)).div(size));
     const see=(x:any,y:any)=>texture(depthTexture,vec2(x,y)).compare(p.z);
     const row=(y:any)=>see(a.x,y).mul(l.x).add(see(b.x,y).mul(r.x));
-    return row(a.y).mul(l.y).add(row(b.y).mul(r.y)).mul(1/16);
+    return row(a.y).mul(l.y).add(row(b.y).mul(r.y)).mul(1/(1+3*shoulder)**2);
   };
 }
 
@@ -186,7 +191,7 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
     s.bias = bias; s.normalBias = normalBias; s.autoUpdate = false;
     // At the middle pitch a five-texel tent erased every gap in
     // the branches and spread them over 3.3 m of open ground.
-    (s as any).filterNode=tent(size,half>R);
+    (s as any).filterNode=tent(size,half>R,half>100&&half<R);
     (l as any).shadow = s;
     scene.add(l); scene.add(l.target);
     return { l, s, half, size, key:-1 };

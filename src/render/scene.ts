@@ -1055,7 +1055,10 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     })();
     // Hollow ground sees less of the sky, not less direct sunlight.
     // Keep direct light tied to a caster, not a moving noise texture.
-    const dyed=cover.z.mul(mix(vec3(1.08,1,.76),vec3(1.22,1.04,.74),max(snowW,ice))).add(1).clamp(.42,1.62);
+    // The substrate supplies the dark end. The exposed ends of grass,
+    // snow and sand catch light; a gap between them is not black soil.
+    const pigment=cover.z.max(0).add(cover.z.min(0).mul(.42));
+    const dyed=pigment.mul(mix(vec3(1.08,1,.65),vec3(1.22,1.04,.74),max(snowW,ice))).add(1).clamp(.72,1.6);
     // Evaluate the common deposit before any biome branch needs a
     // component of it; otherwise the sand pass also inlines every layer.
     const shaded=dyed.mul(albedo).mul(tread).mul(contacts.factor(positionWorld,dist));
@@ -1888,7 +1891,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   // Survey the upper beds with the same tree models and distance cuts as the valley.
   const islands=createSkyIslands(scene, masonry, { spectrum, wakeAt, wakeLift, uCascade, bend, frame, shadowFn, uSun, uSunE, uTime, ground: gC, normal: gN, means: gMean });
   const trees = createTrees(scene, world, forest, villages, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && wildGround(ts,tz) && !nearBellcap(ts, tz), { prints:surfaces.crowns, bark:surfaces.stone, bend, frame, shadowFn, uSun, uSunE, uTime, uCamS, layers: { near: NEAR_CASTER, far: MID_CASTER } },masonry.strata,packData);
-  const rocks = createRocks(scene, world, shore, { color: gC, normal:gN,means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && wildGround(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, layer: MID_CASTER },masonry);
+  const rocks = createRocks(scene, world, shore, { color: gC, normal:gN,means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && wildGround(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, layer: MID_CASTER },masonry,islands.blocks);
 
   const wood=woodland(scene,groundAt,(s,z)=>sampleField(world.water,s,z),fSampler,
     (s,z)=>wildGround(s,z)&&villageAllows(villages,s,z,'tree',.45));

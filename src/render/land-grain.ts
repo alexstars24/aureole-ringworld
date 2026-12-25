@@ -159,7 +159,8 @@ export function windGrass(q:Surface,gust:any,cured:any){
   const flow=vec2(q.n1.mul(.029).add(q.n2.mul(.009)),
     q.n1.mul(.047).add(q.h.mul(.0019)).sub(q.n2.mul(.014)));
   const lay=grain(q,across,.00091,.0076,flow,.59);
-  const tufts=grain(q,[.88,.475],.034,.119,vec2(lay.g.mul(.056),lay.a.mul(.118)).add(flow.yx),.36);
+  const bend=vec2(lay.g.mul(.056),lay.a.mul(.118)).add(flow.yx);
+  const tufts=grain(q,[.88,.475],.034,.119,bend,.36);
   const tips=lay.g.mul(.64).add(tufts.b.mul(.73));
   // Longer leaves turn their paler undersides to the wind. Break up
   // each front at the stand scale; leave a short sward almost still.
@@ -168,7 +169,7 @@ export function windGrass(q:Surface,gust:any,cured:any){
   // The sides of a windrow reflect differently. Narrow, uneven
   // highlights run with the lay, instead of circular changes of dye.
   const rows=grain(q,[.916,.401],.0103,.039,vec2(lay.a.mul(.122),lay.r.mul(.128)).sub(flow),.74);
-  const comb=rows.r.sub(rows.b).mul(.046).add(tufts.r.sub(tufts.a).mul(.149))
+  const comb=rows.r.sub(rows.b).mul(.046).add(tufts.r.sub(tufts.a).mul(.18))
     .mul(smoothstep(.045,.225,q.pixel).mul(.51).add(.49));
   // A windrow is a broken run of pale ears, not a change in the
   // underlying soil. The transverse footprint filters the fine tips
@@ -185,7 +186,7 @@ export function windGrass(q:Surface,gust:any,cured:any){
     const seed=straw.g.sub(straw.a.mul(.63)).mul(.43).add(rows.g.mul(.29).add(tufts.r.mul(.19)));
     const fleck=smoothstep(.11,.73,seed).mul(tall.mul(.58).add(.42));
     const stems=vec3(.956,.932,.885).add(vec3(.087,.134,.216).mul(tall))
-      .add(vec3(.35,.44,.61).mul(fleck)).sub(vec3(.095,.14,.154).mul(gap));
+      .add(vec3(.35,.44,.61).mul(fleck)).sub(vec3(.135,.205,.253).mul(gap));
     const shade=straw.r.mul(.116).add(straw.b.mul(.078)).add(comb.mul(.46)).add(turn).add(.965);
     field.assign(mix(field,stems.mul(shade),cured));
   });

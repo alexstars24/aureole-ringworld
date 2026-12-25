@@ -66,7 +66,7 @@ export function registerLift(body:Masonry,spec:SkyIslandSpec){
 }
 
 // Both centres are in island metres, not offsets from the bearing.
-// The public field sits above the open throat. Moving the service
+// The public field sits above the stone forecourt. Moving the service
 // room must not move the landmark, its illumination or its collision.
 export const courtField={centre:[0,41,0] as [number,number,number],radius:5.2};
 type Section={x:number;y:number;z:number;r:number};

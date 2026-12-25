@@ -164,7 +164,7 @@ async function pasture(p){
   const [near,far]=await Promise.all([8,49].map(r=>turf.clone().blur(r).raw().toBuffer()));
   const rms=Math.sqrt(near.reduce((sum,v,i)=>sum+(v-far[i])**2,0)/near.length);
   console.log('open-downs mid-scale contrast',rms.toFixed(2));
-  assert(rms<3.5,'Broad patches returned beneath the grass');
+  assert(rms<2.85,'Broad patches returned beneath the grass');
 }
 
 async function materials(p){

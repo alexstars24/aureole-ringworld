@@ -26,16 +26,17 @@ describe('pilot sky islands', () => {
     }
   });
 
-  it('keeps Oculus shaft completely open while hiding the core inside an enclosed reachable mountain chamber', () => {
+  it('seals the Oculus terrace while hiding the core inside an enclosed reachable mountain chamber', () => {
     const masonry = new Masonry();
     const built = buildSkyIslands(masonry);
     const oculus = built.find(q => q.spec.id === 'I-01')!;
     const { s, z, h } = oculus.spec.anchorPose;
     const [cs, ch, cz] = oculus.spec.core!.localPos;
 
-    // Entire central oculus wind shaft is open air (core is no longer exposed at centre)
-    expect(masonry.support(s, z, h + 10)).toBe(-Infinity);
-    expect(masonry.support(s + 14, z, h + 10)).toBe(-Infinity);
+    for(const x of [0,14]){
+      expect(masonry.support(s+x,z,h+18)).toBeCloseTo(h+16.8);
+      expect(masonry.eyeGap(s+x,z,h+10,.1)).toBeLessThan(0);
+    }
 
     // Upper approach meadow arm has broad walkable support
     const apronH = masonry.support(s - 64, z + 42, h + 30);
@@ -87,7 +88,7 @@ describe('pilot sky islands', () => {
     }
   });
 
-  it('grounds every tower and grades two clear paths around the wind shaft', () => {
+  it('grounds every tower and grades two clear paths around the field', () => {
     const masonry = new Masonry();
     const upper = buildSkyIslands(masonry).find(q => q.spec === court.island)!.worldStrata[0];
     const site = courtSite();
@@ -290,7 +291,7 @@ describe('pilot sky islands', () => {
     fold.update(1 / 60, { ...idleInput, jumpPressed: true });
     expect(fold.st.mode).toBe('glide');
 
-    // A hands-off glide over the oculus shaft spends altitude naturally rather than rising
+    // A hands-off glide over the forecourt spends altitude naturally rather than rising
     const level = wing();
     for (let i = 0; i < 90; i++) level.update(1 / 60, { ...idleInput, camYaw: 0 });
     expect(level.st.h).toBeLessThan(h);

@@ -107,11 +107,14 @@ try{
         jump:i>=12&&i<20,jumpPressed:i===12||i===25,
         pitch:0});
       if(q.mode==='glide'){glided=true;peak=Math.max(peak,q.h);}
-      if(glided&&q.mode==='ground')return {peak,ds:q.s-s,dz:q.z-z,height:q.h-h};
+      if(glided&&q.mode==='ground'){
+        const floor=d.RS.masonry.support(q.s,q.z,q.h+.1);
+        return {peak,ds:q.s-s,dz:q.z-z,height:q.h-h,clearance:q.h-floor};
+      }
     }
   },court.island.anchorPose);
   console.log('White Nail to Oculus by wing:',arrival);
-  assert(arrival&&arrival.peak<637&&Math.abs(arrival.ds+66)<20&&Math.abs(arrival.dz)<50&&Math.abs(arrival.height)<10);
+  assert(arrival&&arrival.peak<637&&Math.abs(arrival.ds+66)<20&&Math.abs(arrival.dz)<50&&arrival.height>4&&arrival.height<17&&Math.abs(arrival.clearance)<.04);
   const paths=await p.evaluate(({site,stairZ})=>{
     const d=__dbg,p=d.player(),st=p.st,ends=[];
     for(const side of [-1,1]){

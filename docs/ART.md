@@ -8,7 +8,15 @@ Build a plausible country around a single extraordinary sight: the landscape ret
 
 ![Sixteen location studies](concepts/surface-studies.jpg)
 
-**In game, before (left) and after (right).** Same lens, clock and eye at `court-west` and `court-stairs`. The open shaft is the visual centre of the approach, not a plinth. Check the opening from below at `field-under`. The exposed faces of each tread are one continuous cut of stone; only the supporting wall should show masonry courses. The present strand is a scale test, not the final design.
+**Current disk build.** Left: the preceding build. Right: the same eye and sun after the grade and surface changes. The field now hangs above continuous paving. Inspect the stair routes and the edge of the landing by walking across them, not just by looking down from the air.
+
+![Court approach and meadow, before and after](concepts/terrace-play.jpg)
+
+Compare pasture, dry grass, dunes and snow below. Look for differences in stand height, strong sunlit crests and open ground between trees. The reference has more varied grass silhouettes, undergrowth and rock transitions than this build. Keep these as open art targets.
+
+![Four terrain comparisons, old on left](concepts/ground-play.jpg)
+
+**Historical stair and shaft study.** The opening below the field in this pair no longer exists. The exposed faces of each tread should read as a continuous cut of stone. The present strand is a scale test, not the final design.
 
 ![West approach and stair comparison](concepts/court-field-play.jpg)
 

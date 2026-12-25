@@ -140,6 +140,9 @@ export class Neighbours {
   }
   cameraGap(s:number,z:number,h:number,r:number){return this.gap(s,z,h,r,this.fixed);}
   slide(s:number,z:number,r:number,h:number,fromS:number,fromZ:number,height=1.8):[number,number]{
+    return this.resolve(s,z,r,h,fromS,fromZ,height,this.count);
+  }
+  private resolve(s:number,z:number,r:number,h:number,fromS:number,fromZ:number,height:number,count:number):[number,number]{
     for(const v of this.wood){
       if(h>=v.high||h+height<=v.low||Math.abs(z-v.z)>Math.abs(v.d)+span(v)+r||
          Math.abs(offset(s-v.s))>Math.abs(v.x)+span(v)+r)continue;
@@ -160,7 +163,8 @@ export class Neighbours {
       if(Math.abs(z-b.z)>b.r+r||Math.abs(offset(s-b.s))>b.r+r)continue;
       [s,z]=slideSection(b,.28,s,z,r,h,height,fromS,fromZ);
     }
-    for(let i=0;i<this.count;i++){
+    let diverted=false;
+    for(let i=0;i<count;i++){
       const v=this.bodies[i];
       if(h>=v.top-1e-5||h+height<=v.bottom)continue;
       const x=offset(s-v.s),y=z-v.z,width=r+v.r;
@@ -171,8 +175,11 @@ export class Neighbours {
         continue;
       }
       const into=(i<this.fixed?width:Math.min(width,d))-(x*a+y*b)/d;
-      if(into>1e-7){s+=a*into/d;z+=b*into/d;}
+      if(into>1e-7){s+=a*into/d;z+=b*into/d;if(i>=this.fixed)diverted=true;}
     }
+    // A shoulder can divert the traveller back through a trunk or
+    // boulder. Recheck only a deflected step, with no moving bodies.
+    if(diverted)return this.resolve(s,z,r,h,fromS,fromZ,height,this.fixed);
     return [s,z];
   }
 }

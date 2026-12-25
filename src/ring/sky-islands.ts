@@ -38,8 +38,8 @@ export interface IslandCore {
   tint: 'warm' | 'cold';
 }
 
-// Vault dimensions in the core frame. The shaft outside the chamber
-// stays open; the entrance is the one facet with a raised lintel.
+// Vault dimensions in the core frame. The entrance is the one facet
+// with a raised lintel.
 // The portico continues into the rock. Door sills and the individual
 // piers share the footings below with the visible frame.
 export const foundationDepth=4;
@@ -144,7 +144,7 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
     status: 'floating',
     dropOffset: 0,
     radius: 164,
-    // Hidden deep inside the thick NE mountain body; reachable from the oculus hanging gallery via an 18 m cliff passage
+    // Service bearing in the east bedrock, reached through the west port.
     core: { floorY:-5.92, localPos: [56, -15.5, 22], radius: 4.8, chamberRadius: 13.5, portalDir: [-0.93, -0.37], intact: true, tint: 'warm' },
     impactTarget: { s: 10950, z: 420, surfaceKind: 'valley', restingH: 155 },
   },
@@ -247,8 +247,7 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
   },
 ];
 
-// East shoulder of the Oculus. The drawing origin lies west of the shaft.
-// Both stair landings clear the open shaft even at the inner rail.
+// East shoulder of the Oculus. The drawing origin lies west of the field.
 export const court = {
   island: PILOT_ISLANDS.find(q=>q.id==='I-01')!, name: 'Court of the Keys',
   originX: -30, landing: 20, rise: 12.25, stairZ: 44.3, hallX: 120, walkZ: 78,
@@ -266,121 +265,61 @@ export function courtSite(){
 export function courtClearing(x:number,z:number){
   return (Math.abs(x-court.rearX-court.originX)<12&&Math.abs(z)<court.launchEnd+2)
     || (x>-16 && Math.abs(z)<132) || (x>-91 && Math.abs(Math.abs(z)-court.stairZ)<10)
-    || (x<0 && Math.abs(z)<36);
+    || (x<0 && Math.abs(z)<38) || (x< -110 && z< -66);
 }
 
-// A faulted plateau. Each limb is defined by its own plan and waterline,
-// not a radius around the palace. The middle is air all the way down.
+// The court is cut from a single bench. The public way rises gently
+// from the landing to a level stone fan, then forks to the two gates.
+// Only the outer shoulder is weathered. No shaft through the forecourt.
+const approachLevel=court.landing-.13;
+const apronLevel=4.1;
+const promenade=16.8;
 function oculusUpperShape(spec:SkyIslandSpec){
-  const {s,z:oz}=spec.anchorPose;
-  const [cs,,cz]=spec.core!.localPos;
+  const {s,z:oz}=spec.anchorPose,[cs,,cz]=spec.core!.localPos;
   return (x:number,z:number):Section=>{
-    const noise=(scale:number,seed:number)=>fbm(s+x,oz+z,scale,3,seed);
-    const fold=noise(294,667),crush=noise(937,97),joint=noise(1890,289);
-    const u=x+9*fold+4*crush,v=z+7*noise(367,81)+2*joint;
-    const a=Math.abs(z),b=Math.abs(v),r=Math.hypot(x,z);
-    // A stepped headland behind the throne and two long, offset spits.
-    // Reserve the outer arcades and their approach stairs independently.
-    const crown=Math.min(u+12,206-u,157-b,238-u*.45-b,156+.6*u-b);
-    const north=37-segDist(u,v,-92,83,38,68);
-    const south=43-segDist(u,v,-106,-47,42,-89);
-    const heel=30-segDist(u,v,-76,-63,-112,75);
-    const bridge=23-segDist(u,v,-119,-13,-18,3);
-    const shoulder=62-r;
-    const plinth=Math.min(x+3,174-x,132-a);
-    const approach=14-Math.abs(a-court.stairZ)-Math.max(-83-x,x-8,0);
-    const shore=Math.max(crown,north,south,heel,bridge,shoulder,plinth,approach);
-    const cut=(x0:number,z0:number,x1:number,z1:number,w:number)=>segDist(u,v,x0,z0,x1,z1)-w;
-    const cleft=Math.min(cut(-131,142,-53,86,10),cut(-87,-128,-42,-90,11),
-      cut(215,-136,173,-95,9),cut(238,96,185,67,8));
-    const gap=Math.min(shore,Math.max(cleft,plinth,approach));
-    const shaft=r-27-1.8*crush-1.2*fold;
-    const edge=Math.min(gap,shaft);
-    // Low saddle on the south, a high fin on the north, and a fluted
-    // stone bridge. The view down its open throat frames the lower works.
-    const line=z+4-.08*(x+94)+3*fold;
-    const flank=ss(-47,-103,x);
-    const fin=ss(28,5,Math.abs(line-23+4*crush))*flank;
-    const wind=ss(32,9,Math.abs(line))*ss(-32,-76,x);
-    const knuckle=ss(29,3,Math.hypot((u+91)*.8,v-75));
-    const upper=ss(66,100,z)*ss(40,-36,x);
-    const mesa=ss(6,21,gap)*ss(0,12,shaft);
-    const scar=ss(20,1,Math.abs(u-.31*v-176))*ss(157,188,x);
-    const relief=4.1+7*fold+3*crush+1.25*joint-4*(1-mesa)+
-      wind*(8+8*ss(45,0,Math.abs(u+89)))+fin*(26+6*crush)+
-      35*knuckle+14*upper+scar*26+ss(-41,29,x)*15;
-    const path=ss(23,7,Math.abs(a-court.stairZ))*ss(-102,-68,x)*ss(65,43,x);
-    const platform=ss(-23,1,x)*ss(155,131,a)*ss(194,170,x);
-    const grade=3.1+16.77*ss(-73,1,x);
-    const shelf=ss(0,7,edge)*platform;
-    const bench=relief+(court.landing-.13-relief)*shelf;
-    // A low lee-side apron gives a braking glider room to settle before
-    // reaching either stair, independently of the strength of the fin.
-    const apron=ss(40,13,Math.hypot(x+67,(z+12)*1.22));
-    const top=bench+(grade-bench)*path;
-    // Erode the outer rim along dipping beds. The two scarps have
-    // different strike and depth; leave the walk, shaft and pads alone.
-    const outcrop=ss(36,5,gap)*ss(40,63,r)*(1-platform)*(1-path)*(1-apron);
-    const crack=Math.abs(u*.78+v*.58+8*fold+3*joint);
-    const toe=ss(1,6,gap+3*joint);
-    const scarp=ss(8,13,gap+6*crush+1.7*joint);
-    const fault=ss(14,1,Math.abs(crack-96))*ss(-26,-81,x);
-    const rim=outcrop*((toe-1)*4.8+(scarp-1)*(2.1+2.7*fold)-fault*8+1.45*joint);
-    // A continuous landing for the spiral cut. Keep the lip a little
-    // lower than the last stone, never two coincident surfaces.
-    const lip=ss(12,6,Math.hypot(x+24,z-14));
-    const ground=top+(4.3+.73*crush+.024*(x+67)-top)*apron+rim;
-    const high=ground+(3.15-ground)*lip;
-
-    // Dipping slabs break into separate keels instead of an inverted cone.
-    const bed=(mid:number,width:number)=>ss(width,1,Math.abs(u+.39*v-mid+3*joint));
-    const prong=bed(-110,18)+.7*bed(-45,14)+1.2*bed(152,21)+.89*bed(98,16);
-    const mass=ss(0,27,edge);
-    let low=-5.8-6*crush-3*joint-mass*(20+19*ss(-70,110,x)+53*prong+14*Math.abs(fold));
-    low-=fin*ss(0,18,edge)*33;
-    const opening=ss(19,8,Math.abs(line))*ss(-12,-32,x);
-    low+=(Math.min(high-6,4+7*wind-.034*line*line)-low)*opening;
-    // Back the hanging gallery, but leave its headroom, portal and socket clear.
+    const fold=fbm(s+x,oz+z,294,3,667),joint=fbm(s+x,oz+z,1153,3,289);
+    const a=Math.abs(z),u=x+4*fold+1.7*joint,v=a+5*fold-2*joint;
+    const landing=ss(15,5,Math.abs(z+82));
+    const headland=(1-landing)*(6*fold+2*joint+9*ss(88,24,a))*ss(-66,-7,z);
+    const edge=Math.min(x+130+headland,205-u,151-v,238-u*.45-v,142+.39*u-v,223+u-v);
+    const west=apronLevel+(promenade-apronLevel)*ss(-114,-34,x);
+    const rise=ss(-69,0,x)*ss(22,42,a);
+    const level=west+(approachLevel-west)*Math.max(rise,ss(23,39,x));
+    const rim=ss(28,0,edge)*(1-landing*ss(-98,-110,x));
+    const high=level+rim*(3*fold+1.1*joint-3.4);
+    // One deep, buttressed mass under the palace. Only cut material
+    // for the service passage; the floor below it seals the underside.
+    const depth=ss(0,78,edge);
+    const keel=ss(130,12,Math.hypot((x-50)*.77,z));
+    const ribs=ss(.32,1,Math.cos(.124*u+.053*z+1.7*fold));
+    const bed=high-13-19*ss(-90,-128,x)*ss(42,17,a)-depth*(37+31*keel+9*ribs+7*fold+3*joint);
     const socket=Math.hypot(x-cs,z-cz);
-    low=Math.max(low,-68-ss(74,94,socket)*79);
-    const gallery=ss(53,45,r)*ss(-.92,-.43,Math.atan2(z,x))*ss(2.69,2.15,Math.atan2(z,x));
-    const passage=ss(8,3.6,segDist(x,z,28,11,46,18));
-    low+=Math.max(0,-12.5-low)*Math.max(gallery,passage);
-    low+=Math.max(0,-4.5-low)*ss(23,16,socket);
-    return {edge,high,low:Math.min(low,high-4.5)};
+    const d=Math.abs(z-.393*Math.max(0,x));
+    const tunnel=ss(13,6,d)*ss(60,43,x);
+    const low=bed+Math.max(0,(-12.4-bed)*tunnel,(-4.5-bed)*ss(25,17,socket));
+    return {edge,high,low:Math.min(high-8,low)};
   };
 }
 
-function oculusGalleryShape(spec: SkyIslandSpec): (x: number, z: number) => Section {
-  const { s, z: oz } = spec.anchorPose;
-  const [cs, , cz] = spec.core!.localPos;
-  return (x, z) => {
-    const r = Math.hypot(x, z);
-    const ang = Math.atan2(z, x); // hanging gallery wraps NE inner shaft, climbs up at NW end
-    const n = fbm(x + s, z + oz, 480, 2, 43);
-    // The old climb rose straight through the ceiling. Pass around the
-    // inside of the rim first, then gain height in the open shaft.
-    const inArc = Math.min(ang + .55, 2.75 - ang) * r;
-    const lead=ss(.34,.86,ang),exit=ss(2.35,2.65,ang);
-    const inside=28.5-9.4*lead+2*exit;
-    const outside=48-19.6*ss(.63,1.2,ang)+4*exit;
-    const galleryEdge=Math.min(r-inside,outside-r,inArc)+n*(1.4-.78*lead);
-
-    // Narrow rock passage (width ~6.4 m) leading from the hanging gallery into the enclosed Core Chamber
-    const passEdge = 3.6 - segDist(x, z, 28, 11, 46, 18) + 0.4 * n;
-    // Enclosed octagonal Core Chamber floor (radius ~14.5 m) completely sealed from below by deep bedrock
-    const chamberEdge = 14.8 - Math.hypot(x - cs, z - cz) + 0.5 * n;
-
-    const edge = Math.max(galleryEdge, passEdge, chamberEdge);
-    const inInner = ss(2.0, -2.0, Math.min(segDist(x, z, 34, 13.5, 48, 19) - 4.0, Math.hypot(x - cs, z - cz) - 15.0));
-    const t=Math.max(0,Math.min(1,(ang-.77)/1.75));
-    const climb=t-.067*Math.sin(t*2*Math.PI);
-    const high=-24+27.03*climb+2.4*inInner+.6*n*(1-inInner)*(1-climb)
-      -exit*ss(27,31,r)*1.15;
-    // Deep rock belly beneath the enclosed chamber so the core is never visible from below
-    const vaultBase = ss(19, 10, Math.hypot(x - cs, z - cz));
-    const low = high - 6.8 - 4.5 * ss(0, 11, edge) - 16.0 * vaultBase;
-    return { edge, low, high };
+// A ramp outside the western scarp reaches the port without a flight
+// mode switch. The lower stone continues beneath the bearing as a solid
+// foundation, rather than a second suspended, hollow piece of scenery.
+function oculusGalleryShape(spec:SkyIslandSpec){
+  const [cs,,cz]=spec.core!.localPos;
+  return (x:number,z:number):Section=>{
+    const turn=segDist(x,z,-143,-80,-143,0);
+    const ramp=9-turn;
+    const lip=8-segDist(x,z,-143,-82,-122,-82);
+    const floor=ss(-76,-5,z);
+    const walk=apronLevel-.075-(apronLevel+21.6-.075)*floor;
+    const d=Math.abs(z-.393*Math.max(0,x));
+    const gallery=Math.min(x+149,66-x,18-d);
+    const socket=Math.hypot((x-cs)*.81,z-cz);
+    const edge=Math.max(ramp,lip,gallery,65-socket);
+    const high=-21.6+(walk+21.6)*ss(-102,-121,x);
+    const toe=ss(65,6,socket),rib=fbm(x+900,z,672,3,377);
+    const low=high-12-ss(0,13,edge)*(13+88*toe+4*rib+3*Math.cos(.19*x-.091*z+rib));
+    return {edge,high,low};
   };
 }
 
@@ -591,7 +530,7 @@ export function buildSkyIslands(masonry?: Masonry): BuiltSkyIsland[] {
       const upper = makeDualStratum(origin, baseH, 484, 370, 2.8, oculusUpperShape(spec));
       localStrata.push({ stratum: upper.local, kind: 'upper' });
       worldStrata.push(upper.world);
-      const gallery = makeDualStratum(origin, baseH, 160, 140, 1.65, oculusGalleryShape(spec));
+      const gallery = makeDualStratum(origin, baseH, 338, 202, 1.85, oculusGalleryShape(spec));
       localStrata.push({ stratum: gallery.local, kind: 'gallery' });
       worldStrata.push(gallery.world);
     } else if (spec.archetype === 'cascade') {

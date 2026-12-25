@@ -173,7 +173,7 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
   }
 
   // Two outer lodges and a high transverse walk form a continuous circuit.
-  // No floor crosses the shaft; the new flights emerge behind the beacons.
+  // The forecourt stays clear; the new flights emerge behind the beacons.
   const high=floor+court.galleryRise, rear=court.rearX;
   function rail(x:number,z:number,w:number,d:number){
     slab(x,z,w,d,high,high+.82,pier,true);
@@ -378,7 +378,7 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
     }
   }
   // The outer wall follows the cut rock. Passages through every bay
-  // keep the undercroft open to the two banks of the wind shaft.
+  // keep the undercroft open to the two approaches from the field.
   for(const x of [81,104,128,151]){
     for(const z of [-45,-15,15,45]){
       slab(x,z,7.5,6.8,landing-4,floor-3,pier,true);
@@ -413,7 +413,7 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
       slab(x,k*50,2.18,.89,floor+1.92,floor+2.06,cream);
     }
     slab(76,k*20.65,.49,41.3,floor,floor+1.04,pier,true);
-    // A deep gate, set over the top landing, frames the wind shaft
+    // A deep gate, set over the top landing, frames the field
     // on the descent. The path runs down the middle of the clear span.
     for(const a of [-1,1]){
       column(79,d+a*4.1,.89,floor,floor+13);
@@ -511,7 +511,7 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
       (v,w,y)=>body.add(s+gate,originZ+v,3.8,w,y,floor+19));
     slab(gate,k*30.05,4.76,2.12,floor,floor+20.6,lime,true);
     slab(gate,k*24,5,14,floor+19,floor+19.6,cream,true);
-    // Long pennants read clearly from across the shaft.
+    // Long pennants read clearly from across the forecourt.
     slab(gate-3,d,1.82,5.9,floor+32.5,floor+32.82,brass,false,METAL);
     hanging(B,gate-3.95,floor+32.51,d,5.15,11.8,k>0?1:4,k>0?madder:blue,0,1);
     // Flanking open cupolas, each supported by four small piers.

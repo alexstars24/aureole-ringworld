@@ -44,9 +44,9 @@ export function timber(s:number,z:number,h:number,H:number,angle:number,width:nu
 
 // One index per rock cut, shared by all instances. Index along Z, which
 // does not change under the local rake. Transform only candidate faces.
-export function rockIndex(p:ArrayLike<number>,idx:ArrayLike<number>){
-  const rows:number[][]=Array.from({length:128},()=>[]);
-  const bin=(z:number)=>Math.min(127,Math.max(0,Math.floor(z*55+64)));
+export function rockIndex(p:ArrayLike<number>,idx:ArrayLike<number>,bins=128){
+  const rows:number[][]=Array.from({length:bins},()=>[]);
+  const bin=(z:number)=>Math.min(bins-1,Math.max(0,Math.floor((z*.43+.5)*bins)));
   for(let i=0;i<idx.length;i+=3){
     const a=p[idx[i]*3+2],b=p[idx[i+1]*3+2],c=p[idx[i+2]*3+2];
     for(let j=bin(Math.min(a,b,c));j<=bin(Math.max(a,b,c));j++)rows[j].push(i);

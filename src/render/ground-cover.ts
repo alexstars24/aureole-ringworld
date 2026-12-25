@@ -1,7 +1,7 @@
 // From tufts and fragments to whole fields. Work in metres, with a
 // shared filtered footprint for relief, colour and roughness. The broad
 // bends of the wind offset all three scales, at different angles.
-import { Fn, If, float, int, max, texture, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, If, float, int, max, smoothstep, texture, vec2, vec3, vec4 } from 'three/tsl';
 import { windSurvey } from '../ring/dunes.ts';
 import { BED, WIND_SURVEY } from './ground.ts';
 import { ringUV } from './land-grain.ts';
@@ -42,6 +42,8 @@ export function groundCover(map:any,q:Field,k:Cover){
   const rubble=max(max(k.stone,k.dry),lag).min(1).mul(bare);
   const sward=bare.sub(rubble);
   const crowns=k.wood.min(1).mul(sward);
+  // Bend successive scales by different amounts using the same
+  // continuous survey as the soil. Do not align the three lattices.
   const bar=q.n1.mul(.028).add(q.h.mul(.000223));
   const field=band(q,693,.957,.29,vec2(bar.add(.36),q.n1.mul(-.018).add(.273)));
   const stand=band(q,151,.885,.465,vec2(q.n2.mul(.005).add(bar.mul(1.81)),q.n1.mul(.042).sub(q.n2.mul(.006))));
@@ -50,27 +52,30 @@ export function groundCover(map:any,q:Field,k:Cover){
   return Fn(()=>{
     const result=vec4(0).toVar();
     q.lod.toConst();
+    const exposed=k.work.oneMinus().mul(k.water.oneMinus()).toVar();
     const take=(id:number,amount:any,pigment:number,bump:number,rough:number)=>{
-      If(amount.greaterThan(.018),()=>{
+      If(amount.mul(exposed).greaterThan(.018),()=>{
         const cap=field(map,id);
-        const detail=stand(map,id).add((id===BED.firn?snow:tuft)(map,id).mul(.84));
+        const stems=stand(map,id);
+        const tips=(id===BED.firn?snow:tuft)(map,id);
+        // The plates describe the same material at three pitches. Use
+        // the fine end of each band for colour: a 693 m field projected
+        // at walking height must not paint metre-wide gaps between tufts.
+        // Preserve coherent slopes independently of the pigment band.
         const resolved=float(1).sub(q.lod.add(3).mul(.24).clamp(0,1));
-        // Scaling a patch of turf up to field size does not scale the
-        // height of its stems. Preserve metre-scale dune relief instead.
-        const shape=detail.xy.mul(resolved).add(cap.xy.mul(id===BED.wind?.62:id===BED.lea?31/693:.21));
-        // Long relief can catch sunlight without a second painted
-        // shadow. Transfer fine pigment to the coarser plate as its
-        // footprint grows, instead of multiplying three contrasts.
-        const wide=float(q.lod).add(3.5).mul(.25).clamp(0,1);
-        const share=id===BED.lea?wide.mul(.99):wide.mul(.87).add(.09);
-        const value=float(detail.z).mul(wide.mul(-.24).add(.87)).add(cap.z.mul(share));
+        const shape=tips.xy.add(stems.xy.mul(id===BED.lea?.26:.68)).mul(resolved)
+          .add(cap.xy.mul(id===BED.wind?.62:id===BED.lea?31/693:.21));
+        const middle=smoothstep(-5.45,-3.03,q.lod);
+        const wide=smoothstep(id===BED.wind?-3.71:-2.4,-.45,q.lod);
+        const value=tips.z.mul(1.24).add(stems.z.mul(middle).mul(wide.mul(-.49).add(1)))
+          .add(cap.z.mul(wide).mul(id===BED.lea?1.19:1));
         result.addAssign(vec4(shape.mul(bump),value.mul(pigment),value.mul(rough)).mul(amount));
       });
     };
-    take(BED.wind,sand.mul(k.slip.mul(-.52).add(1)).mul(k.lag.mul(-.27).add(1)),.156,.115,.059);
+    take(BED.wind,sand.mul(k.slip.mul(-.52).add(1)).mul(k.lag.mul(-.27).add(1)),.234,.115,.059);
     take(BED.firn,fresh,.14,.216,-.083);
     take(BED.lea,sward.sub(crowns).mul(k.canopy),.322,.228,.05);
     take(BED.shards,rubble.add(crowns.mul(.71)),.215,.211,.073);
-    return result.mul(k.work.oneMinus()).mul(k.water.oneMinus());
+    return result.mul(exposed);
   })();
 }

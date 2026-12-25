@@ -18,15 +18,19 @@ it('closes every cut inside its grid, including tilted relay stones',()=>{
   expect(n).toBeGreaterThan(20);
 });
 
-it('has a continuous west flight opening into the oculus below the rock bridge',()=>{
-  for(let x=-151;x<=0;x++)for(let z=-7;z<=-3;z++){
-    expect(m.eyeGap(10950+x,420+z,526,.75)).toBeGreaterThan(0);
+it('grades both approaches continuously up to the field',()=>{
+  const {s,z,h}=islands[0].spec.anchorPose;
+  for(const side of [-1,0,1]){
+    let previous=h+4.1;
+    for(let x=-110;x<=0;x++){
+      const Z=z+side*(x+110)*.4;
+      const y=m.support(s+x,Z,previous);
+      expect(Math.abs(y-previous)).toBeLessThan(.4);
+      expect(m.eyeGap(s+x,Z,y+1.65,.32)).toBeGreaterThan(0);
+      previous=y;
+    }
+    expect(previous-h).toBeCloseTo(side?19.87:16.8,1);
   }
-  expect(m.soffit(10860,415,526)).toBeGreaterThan(540);
-  expect(m.soffit(10860,415,526)).toBeLessThan(558);
-  // The approach grade can change independently of the rock thickness.
-  const thickness=m.support(10860,415,590)-m.soffit(10860,415,526);
-  expect(thickness).toBeGreaterThanOrEqual(5.99);
 });
 
 it('keeps a clear floor, roof and rotating envelope in each vault',()=>{
@@ -73,10 +77,10 @@ it('keeps real air between the null, its return path and the island',()=>{
   const X=s+centre[0],Z=z+centre[2],y=h+spec.dropOffset+centre[1];
   expect([X,Z]).toEqual([s,z]);
   expect(y-radius).toBeGreaterThan(h+30);
-  expect(m.eyeGap(11006,442,414.5,1)).toBeGreaterThan(0);
+  expect(m.eyeGap(11006,442,414.5,1)).toBeLessThan(0);
   // The approach is open under the field. The service bearing stays
   // in its original chamber and no arm reaches the two stair flights.
-  for(let dx=-14;dx<=14;dx++)expect(m.eyeGap(s+dx,z,h+8,1)).toBeGreaterThan(0);
+  for(let dx=-14;dx<=14;dx++)expect(m.eyeGap(s+dx,z,h+18,1)).toBeGreaterThan(0);
   const [u,v,w]=spec.core!.localPos;
   expect(m.eyeGap(s+u,z+w,h+v,0)).toBeLessThan(0);
   expect(m.support(X,Z,y+radius+.1)).toBeCloseTo(y+radius);
@@ -85,7 +89,7 @@ it('keeps real air between the null, its return path and the island',()=>{
   let clearance=Infinity;
   for(const [i,a] of strand.entries()){
     expect(Math.hypot(a.x,a.z)+a.r).toBeLessThan(25);
-    expect(a.y+centre[1]-a.r).toBeGreaterThan(15);
+    expect(a.y+centre[1]-a.r-islands[0].localStrata[0].stratum.at(a.x,a.z)!.high).toBeGreaterThan(3);
     const s=X+a.x,d=Z+a.z,t=y+a.y;
     expect(m.eyeGap(s,d,t,0)).toBeLessThan(-1);
     expect(m.soffit(s,d,t-a.r-.55)).toBeLessThanOrEqual(t-a.r+.001);
@@ -108,25 +112,27 @@ it('keeps real air between the null, its return path and the island',()=>{
   expect(largest).toBeLessThan(.02);
 });
 
-it('walks the spiral out of the cliff with clear headroom in both directions',()=>{
+it('walks the west descent into the service gallery in both directions',()=>{
   const {s,z,h}=islands[0].spec.anchorPose;
   for(const drift of [-1.25,0,1.25])for(const sign of [1,-1]){
-    let y=h+(sign>0?-24:3.5),step=0,gap=Infinity,driftMax=0;
-    for(let i=0;i<=440;i++){
-      const j=sign>0?i:440-i;
-      const angle=.62+Math.min(1,j/360)*1.98;
-      const r=22.2+10*Math.max(0,1-j/58)+Math.max(0,j-360)*.155+drift;
-      const X=s+r*Math.cos(angle),Z=z+r*Math.sin(angle);
-      const next=m.support(X,Z,y);
-      if(i)step=Math.max(step,Math.abs(next-y));
-      const [x,d]=m.push(X,Z,y,.32,1.82);
-      driftMax=Math.max(driftMax,Math.hypot(x-X,d-Z));
-      y=next;
-      gap=Math.min(gap,m.eyeGap(X,Z,y+1.59,.25));
+    const path=[[-115,-82],[-143,-82],[-143,0],[0,0],[35,13.755]];
+    if(sign<0)path.reverse();
+    let y=h+(sign>0?4.1:-21.6),step=0,gap=Infinity,driftMax=0;
+    for(let k=1;k<path.length;k++){
+      const [a,b]=path[k-1],[c,d]=path[k],n=Math.ceil(Math.hypot(c-a,d-b)/.15);
+      for(let j=0;j<=n;j++){
+        const X=s+a+(c-a)*j/n+drift,Z=z+b+(d-b)*j/n+drift;
+        const next=m.support(X,Z,y);
+        step=Math.max(step,Math.abs(next-y));
+        const [x,w]=m.push(X,Z,y,.32,1.82);
+        driftMax=Math.max(driftMax,Math.hypot(x-X,w-Z));
+        y=next;
+        gap=Math.min(gap,m.eyeGap(X,Z,y+1.59,.25));
+      }
     }
     expect(step).toBeLessThan(.23);
     expect(gap).toBeGreaterThan(.4);
     expect(driftMax).toBeLessThan(.001);
-    expect(Math.abs(y-h-(sign>0?3.25:-24))).toBeLessThan(.6);
+    expect(y-h).toBeCloseTo(sign>0?-21.6:4.1,1);
   }
 });

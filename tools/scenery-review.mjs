@@ -26,10 +26,26 @@ const caps=await page.evaluate(()=>{
  return count;
 });
 assert.equal(caps,80);
+const shelf=await page.evaluate(()=>{
+ const r=__dbg.RS;
+ r.prepareScenery(13580,140,516);
+ const stones=r.boulders.filter(b=>b.h>500);
+ return [stones.length,stones.filter(b=>b.at(b.s,b.z)?.high>b.h+.08).length];
+});
+assert(shelf[0]>0&&shelf[1]>0,'Missing solid pool ledges');
+console.log('Cascade stones / raised centres',shelf);
 console.log('Wall cap and coping contacts:',caps);
 const targets=[['merlon',11030,470,574.31],['coping',11031.66,470,573.44],['belfry',1514.29,-619,45.91],['hanger',11060,413.35,593.73],['archive',11016,380.42,575.99],['balustrade',1483,-612.9,38.85]];
 targets.push(['copper slope',12725,-18,295-9.7*18/23.8],['field pupil',10950,420,586.2]);
-targets.push(['granite',10434.502735643397,696.4717975393067,153.52701011850797],['scree',10282.830584349806,-503.58398453018344,216.85586123186985],['wash',10454.084455914968,691.4973390185426,156.14757409739912]);
+// Surveyed crown heights in the current lowland bake. Include an island
+// stone whose top stands above the continuous wading surface.
+targets.push(['granite',10433.8515625,699.4683837890625,152.639915],
+  ['scree',10245.9375,-497.61846923828125,209.377606],
+  // The near terrain triangle crosses above this small stone. Flight
+  // must land on the visible slope, not on the buried stone centre.
+  ['scree slope',10272.677734375,-504.82427978515625,213.874493],
+  ['wash',10453.3994140625,693.9080810546875,155.298364],
+  ['cascade slab',13601.584637,163.97452343,516.361695]);
 for(const [name,x,y,h] of targets){
  await page.evaluate(({x,y,h})=>__dbg.placePilot({s:x,z:y,h:h+1.59+.55,yaw:0,pitch:-.16}),{x,y,h});
  await frames(8);

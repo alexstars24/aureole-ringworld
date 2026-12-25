@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Reduce broad stains without flattening grass, sand and snow. Settle steep lowland soil offline. Seal the Oculus forecourt, route the service walk down the west cliff and match pool stones to their visible surfaces. Fix deflections into trunks and duplicate timber on detail fallback. **Run `npm run bake` before rebuilding.** [Before and after](docs/ART.md#forecourt-and-surface-review) · [Evidence and open defects](docs/DEVLOG.md).
+
 - 2026-12-15 · Codex · Move the exposed field above the Court of the Keys forecourt, keeping the shaft open and the service bearing in place. Wrap stone grain over stair edges, join root flares, correct widening timber and mushroom lip contact, and revise ground colour, tree shadows and wet-bed sampling. [Game comparisons](docs/ART.md#forecourt-and-surface-review) · [Checks and remaining issues](docs/DEVLOG.md).
 
 - 2026-12-15 · Codex · Separate pigment from relief in turf, windblown sand, snow and broken rock. Carry green as well as dry tufts across the middle distance. Narrow the middle shadow filter, retain gaps in tree shadows and stop painting dry gullies wet. [Verification and remaining costs](docs/DEVLOG.md).

@@ -2,7 +2,8 @@
 // Each island unit keeps its terrain, local upland pines, enclosed core vault + portal,
 // field core, hanging lake, misty waterfall in
 // island-local coordinates driven by a live pose uniform so a future collapse drops it intact.
-import { stripView } from './surfaces.ts';
+import { rockIndex, type Stone } from '../game/scenery.ts';
+import { seam as stoneJoint, stripView } from './surfaces.ts';
 import * as THREE from 'three/webgpu';
 import {fieldMaterial,fieldSkin} from './field-core.ts';
 import {fieldBodies,courtField} from '../ring/lift-engine.ts';
@@ -60,7 +61,7 @@ const sub3 = (a: number[], b: number[]) => [a[0] - b[0], a[1] - b[1], a[2] - b[2
 
 /** Build local-space mesh buffers (pos, nrm, aInfo) from one or more island-local Strata.
  *  aInfo = (edgeDist, surfaceKind: 0=rock/cliff, 1=top-biome, 2=bed clast (edge stores tint), 3=ceramic, 4=brass). */
-function buildTerrainGeometry(item: BuiltSkyIsland): THREE.BufferGeometry {
+function buildTerrainGeometry(item: BuiltSkyIsland, blocks:Stone[]): THREE.BufferGeometry {
   const pos: number[] = [], nrm: number[] = [], info: number[] = [], idx: number[] = [];
   const { spec } = item;
 
@@ -147,6 +148,7 @@ function buildTerrainGeometry(item: BuiltSkyIsland): THREE.BufferGeometry {
       const h=Math.min(.29,r*(.41+.31*rnd()));
       const angle=slab?-.49+rnd()*.57:rnd()*6.28,c=Math.cos(angle),s=Math.sin(angle);
       const tint=.52+.69*rnd(),sides=r>.26?9:6;
+      const start=pos.length,first=idx.length;
       let prev:number[]=[];
       // Tuck the foot into the measured bed on every side. An elongated
       // slab over a steep bank must not expose a dark open underside.
@@ -169,6 +171,15 @@ function buildTerrainGeometry(item: BuiltSkyIsland): THREE.BufferGeometry {
         prev=row;
       }
       for(let j=2;j<sides;j++)idx.push(prev[0],prev[j],prev[j-1]);
+      // Use the actual irregular rim and sloping crown, not a round
+      // obstacle enclosing the water alongside the stone.
+      if(outcrop||r>=.34){
+        const p=spec.anchorPose,size=Math.max(.5,r);
+        const origin=[x,q.high,z];
+        const shape=pos.slice(start).map((v,j)=>(v-origin[j%3])/size);
+        const cut=rockIndex(shape,idx.slice(first).map(k=>k-start/3),12);
+        blocks.push(cut(p.s+x,p.z+z,p.h+spec.dropOffset+q.high,size,0,1,0));
+      }
     }
   }
   const geo = new THREE.BufferGeometry();
@@ -313,7 +324,8 @@ function buildIslandGrass(item:BuiltSkyIsland):THREE.BufferGeometry|null{
       const x=rand()*117-119,z=rand()*162-81;
       const bank=Math.abs(Math.abs(z)-court.stairZ);
       const meadow=st.at(x,z);
-      if(!meadow||meadow.edge<5||bank<3.2)continue;
+      if(!meadow||meadow.edge<5||bank<6.1||Math.hypot(x,z)<36||
+        Math.abs(z)<9||x< -102&&Math.abs(z)<18||Math.abs(x)<9&&Math.abs(z)<48)continue;
       const patch=fbm(x,z,1540,2,58);
       if(patch<-.04&&bank>6)continue;
       const gold=ss(5,21,meadow.high)+.22*rand();
@@ -321,7 +333,8 @@ function buildIslandGrass(item:BuiltSkyIsland):THREE.BufferGeometry|null{
       for(let j=0;j<4;j++){
         const u=x+(rand()-.5)*3,w=z+(rand()-.5)*1.6;
         const q=st.at(u,w);
-        if(!q||q.edge<4||Math.abs(Math.abs(w)-court.stairZ)<3.1)continue;
+        if(!q||q.edge<4||Math.abs(Math.abs(w)-court.stairZ)<5||
+           Math.abs(w)<6||Math.hypot(u,w)<34)continue;
         const dx=(st.at(u+.2,w)?.high??q.high)-q.high;
         const dz=(st.at(u,w+.2)?.high??q.high)-q.high;
         if(Math.hypot(dx,dz)>.1)continue;
@@ -499,6 +512,7 @@ function impactSpray(spec:SkyIslandSpec,C:SkyIslandCtx){
 /** Build and attach all pilot sky islands to the scene and collision Masonry. */
 export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIslandCtx) {
   const built = buildSkyIslands(masonry);
+  const blocks:Stone[]=[];
   const handles: SkyIslandHandle[] = [];
   const banks:{mesh:THREE.Mesh;end:number}[]=[];
   const plantEye=uniform(new THREE.Vector4());
@@ -535,7 +549,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
 
     // ---- 1. Island Terrain Mesh (per-pixel meadow, smooth wet lake shore, stratified cliff rock) ----
     {
-      const geo = buildTerrainGeometry(item);
+      const geo = buildTerrainGeometry(item,blocks);
       const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
       const p: any = positionGeometry, n: any = normalGeometry;
       const aInfo: any = attribute('aInfo', 'vec2');
@@ -589,7 +603,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         .mul(bed.mul(.88).add(chips.mul(.61)).add(nMid.mul(.15)).add(1).max(.29));
 
       const goldMix=smoothstep(6,34,ly.add(nMacro.mul(5.5)).sub(vEdge.clamp(0,19).mul(.53)));
-      const turfBase = mix(vec3(.108,.176,.062), vec3(.23,.207,.081), goldMix);
+      const turfBase = mix(vec3(.108,.176,.062), vec3(.23,.207,.081), spec===court.island?goldMix.mul(.17):goldMix);
       // Use the same scan neighbourhood for the colour and tangent
       // slopes. Keep the islands' coordinates local to their moving pose.
       const grassUV=vec2(lx,lz).div(4.8);
@@ -623,7 +637,18 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const sodSlope=sampleSod(C.normal).xy.mul(2).sub(1);
       const stone=vec3(rock.x,rock.x.mul(.68).sub(rock.y.mul(.54)),rock.y);
       const rockSlope=stone.mul(.57).add(steep.mul(smoothstep(.86,.36,abs(vNy)).mul(.71)));
-      const localSlope=mix(rockSlope,vec3(sodSlope.x,0,sodSlope.y).mul(.54),grassMask);
+      // The axial walk, circular court and stair landings share the
+      // supporting triangles. Change their cut and finish, not a decal.
+      const radius=length(local.xz);
+      const lane=abs(abs(lz).sub(court.stairZ)).sub(4.3).max(lx.sub(6).abs().sub(28));
+      const crossWay=abs(lx).sub(5.1).max(abs(lz).sub(47));
+      const avenue=abs(lz).sub(5.8).max(lx.add(59).abs().sub(55));
+      const landing=length(vec2(lx.add(111),lz)).sub(12);
+      const verge=radius.sub(32).min(lane).min(crossWay).min(avenue).min(landing);
+      const fringe=abs(dFdx(verge)).add(abs(dFdy(verge))).mul(.54).max(.055);
+      const paved=spec===court.island?smoothstep(fringe,fringe.negate(),verge).mul(isTopBiome):float(0);
+      const localSlope=mix(rockSlope,vec3(sodSlope.x,0,sodSlope.y).mul(.54),grassMask.mul(paved.oneMinus()))
+        .mul(paved.mul(-.55).add(1));
       const baseNormal=normalize(face);
       const tangential=localSlope.sub(baseNormal.mul(dot(localSlope,baseNormal)));
       const normal=normalize(baseNormal.add(tangential.mul(smoothstep(2.9,2.1,vKind))));
@@ -639,11 +664,16 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       let alb=mix(mix(rockCol,soil,humus.mul(.76)),turfCol,grassMask);
 
       if(spec===court.island){
-        // Worn tracks converge on the landing meadow and run to both stairs.
-        const across=abs(lz).sub(court.stairZ).add(nMacro.mul(1.4));
-        const path=smoothstep(3.4,1.2,abs(across).add(nFine.mul(.82)))
-          .mul(smoothstep(-78,-45,lx)).mul(smoothstep(4,0,lx)).mul(isTopBiome);
-        alb=mix(alb,vec3(.37,.273,.154).mul(nMid.mul(.24).add(nFine.mul(.21)).add(chips.mul(.49)).add(.94)),path);
+        const span=(v:any)=>abs(dFdx(v)).add(abs(dFdy(v)));
+        const offset=lz.div(1.2).floor().mul(1.2);
+        const joint=stoneJoint(lx.add(offset),2.4,.021,span(lx)).max(stoneJoint(lz,1.2,.018,span(lz)));
+        const edge=smoothstep(1.13,.76,abs(verge.add(1.47)));
+        const circuit=smoothstep(.89,.69,abs(radius.sub(19))).max(smoothstep(.48,.21,abs(landing.add(4))));
+        const border=edge.max(circuit);
+        const limestone=mix(vec3(.54,.445,.31),vec3(.61,.568,.456),smoothstep(-.53,.62,nMid));
+        const course=mix(limestone,vec3(.055,.117,.139),border);
+        const slab=course.mul(joint.mul(-.38).add(1)).mul(chips.mul(.37).add(bed.mul(.19)).add(1));
+        alb=mix(alb,slab,paved);
       }
       // Stone wash follows the cut, including the outflow. A radius mask
       // paints the dry hillside and leaves grass on the submerged weir.
@@ -682,7 +712,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       alb = mix(alb, brassCol, isBrass);
 
       mat.colorNode = alb;
-      mat.roughnessNode = mix(mix(float(0.88), float(0.42), isCeramic), float(0.28), isBrass);
+      mat.roughnessNode = mix(mix(paved.mul(-.27).add(.88), float(0.42), isCeramic), float(0.28), isBrass);
       mat.metalnessNode = mix(mix(float(0.02), float(0.35), isCeramic), float(0.72), isBrass);
 
       const day: any = varying(C.shadowFn({ P: worldP, L: C.uSun }), 'vDaySky');
@@ -965,7 +995,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
   }
 
   return {
-    handles,
+    handles,blocks,
     selectView(eye:THREE.Vector3,fov:number){
       for(const select of pools)select(eye);
       // Use distance to the nearest possible root, not the island centre.

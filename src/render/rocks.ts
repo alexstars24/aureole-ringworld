@@ -24,7 +24,7 @@ const MAXR = 3200, CELL = 5, RAD = 260;
 
 export interface RockCtx { bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; uCamS: any; layer: number }
 
-export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreField, ground: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; means: number[][] }, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: RockCtx, body:Masonry) {
+export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreField, ground: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; means: number[][] }, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: RockCtx, body:Masonry, islandStones:Stone[]) {
   // The population is a horizontal disc (also used by collisions), but
   // visibility is three-dimensional. The light and the eye need the
   // same continuous fade, including during a vertical flight.
@@ -115,6 +115,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
       let ds = Math.abs(camS - lastS); ds = Math.min(ds, CIRC - ds);
       if (Math.hypot(ds, camZ-lastZ) < 40) return;
       lastS = camS; lastZ = camZ;blocks.length=0;
+      for(const b of islandStones)if(Math.abs(camZ-b.z)<112&&Math.abs(offset(camS-b.s))<112)blocks.push(b);
       for (const k of kinds) k.n = 0;
       if(Math.abs(camS-vault.s)<495&&Math.abs(camZ-vault.z)<368)for(const q of rubble){
         const dist=Math.hypot(camS-q.s,camZ-q.z);

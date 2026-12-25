@@ -1,3 +1,4 @@
+import { vault } from '../../src/ring/formations.ts';
 import {incise} from './watershed.ts';
 // A geomorphic pass over the continuous strip. All horizontal noise periods
 // divide the circumference. Work from the unmodified valley so that a ridge
@@ -146,6 +147,38 @@ export function weatherSlopes(h:Float32Array,w:Float32Array,rivers:ReturnType<ty
       const flux=(a+b+c+d)*.25-prev[i];
       // Only take material off a crest: preserve gullies and low passes.
       h[i]+=Math.min(0,flux)*ss(1.2,4.5,peak)*weight[i]*.71;
+    }
+  }
+  settleLowlands(h,prev,weight,rivers);
+}
+
+// Move only the excess above a stable soil grade. Equal and opposite
+// transfers on a shared edge preserve the broad profile and soil volume.
+// Retain the exclusions for water, engineered sites and mobile sand.
+function settleLowlands(h:Float32Array,prev:Float32Array,weight:Float32Array,rivers:ReturnType<typeof valley>[]){
+  const active:number[]=[];
+  for(let i=NX;i<h.length-NX;i++){
+    if(!weight[i])continue;
+    const v=rivers[i%NX],rise=h[i]-v.level,z=(Math.floor(i/NX)+.5)*DX-HW;
+    // The dry passage is under a second walkable surface, not a scarp.
+    const cave=ss(0,37,Math.max(Math.abs((i%NX+.5)*DX-vault.s)-224,Math.abs(z-vault.z)-124));
+    // Preserve both surveyed footways and the divider in the split gorge.
+    const slot=ss(0,42,Math.max(Math.abs((i%NX+.5)*DX-11945)-615,Math.abs(z-732)-307));
+    weight[i]*=cave*slot*ss(2,13,rise)*ss(110,58,rise)*ss(12,52,Math.abs(z-v.centre)-v.width);
+    if(weight[i])active.push(i);
+  }
+  function transfer(i:number,j:number){
+    const d=prev[i]-prev[j],excess=Math.abs(d)-.32*DX;
+    if(excess<=0||!weight[j])return;
+    const moved=Math.sign(d)*excess*.19*Math.min(weight[i],weight[j]);
+    h[i]-=moved;
+    h[j]+=moved;
+  }
+  for(let pass=0;pass<16;pass++){
+    prev.set(h);
+    for(const i of active){
+      transfer(i,i%NX===NX-1?i-NX+1:i+1);
+      transfer(i,i+NX);
     }
   }
 }
