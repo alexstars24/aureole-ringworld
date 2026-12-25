@@ -264,7 +264,10 @@ export function broadleaf(seed:number,cut:number,alder=false){
   function spray(p:Point,radius:number,dye:number,core=false){
     const angle=6.283*r(),leaf=colour.map(c=>c*dye);
     const size=radius*(cut===WALK?2.11:2.47),sy=size*(thorn?.487:.772);
-    const outward=(q:number[])=>norm([q[0]*2.7+(q[0]-p[0])/radius,(q[1]-.544)*3.1+(q[1]-p[1])/radius,q[2]*2.7+(q[2]-p[2])/radius]);
+    // Light the envelope of the branch, not each intersecting leaf.
+    // A thorn table is flatter than an alder spray.
+    const outward=(q:number[])=>norm([p[0]*2.7+(q[0]-p[0])/radius,
+      (p[1]-(thorn?.71:.54))*2.7+(q[1]-p[1])/(radius*(thorn?.51:.86)),p[2]*2.7+(q[2]-p[2])/radius]);
     const ao=(q:number[])=>Math.min(1.32,.18+.64*q[1]+1.18*Math.hypot(q[0],q[2]));
     // Even the coarsest bough has the breadth of its terminal fan.
     const n=core?2:3;

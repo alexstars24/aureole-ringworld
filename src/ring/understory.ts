@@ -1,6 +1,6 @@
 // Runtime survey, independent of the camera, sun and drawing cut.
 // Keep both occupied and empty sites. A 20 m step only exposes five
-// new columns, not another 128 m disc of slope and drainage queries.
+// new columns, not another 192 m disc of slope and drainage queries.
 import {CIRC,DX,HW,NX} from './const.ts';
 import {sampleField,type WorldData} from './field.ts';
 import {fbm,hash,ss} from './noise.ts';
@@ -10,8 +10,8 @@ import {regionAt} from './regions.ts';
 import {canopyGap} from './stands.ts';
 import {offset} from './country.ts';
 
-export const brushRadius=128;
-const pitch=4,cols=CIRC/pitch,span=75; // divides cols, wider than one diameter
+export const brushRadius=192;
+const pitch=4,cols=CIRC/pitch,span=100; // divides cols, wider than one diameter
 type Bush={s:number;z:number;h:number;height:number;angle:number;width:number;tint:number;scrub:boolean;grass:number};
 type Sample=(s:number,z:number)=>number;
 export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:Sample,detail:Sample,
@@ -24,11 +24,18 @@ export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:
     const f=cover(s,z);
     const edge=f>.02&&f<.65?1-Math.abs(f-.3)/.35:0;
     const thicket=Math.max(0,fbm(s,z,480,2,531)*2.2-.25);
+    // Fingers of scrub around a canopy gap, not uniform extra scatter.
+    const patch=.36*thicket+.22*edge;
     const grass=savanna(s,z);
     const shelter=grass>0?dryWash(s,z).fringe:0;
-    if(grass>0&&granite(s,z)>.31)return;
-    const chance=(.012+.3*edge+.1*f+.22*thicket)*(1-grass)
-      +grass*(.002+.54*f+.24*thicket*(.22+shelter)+.31*shelter);
+    const rock=grass>0?granite(s,z):0;
+    if(rock>.31)return;
+    const base=(.009+.24*edge+.083*f+.16*thicket)*(1-grass)
+      +grass*(.002+.48*f+.19*thicket*(.22+shelter)+.26*shelter);
+    const extra=(.187+.39*edge)*(1-grass)+grass*(.114+.57*shelter+.64*rock);
+    if(roll>(base+extra)*2.2)return;
+    const nursery=ss(.09,.49,fbm(s,z,1220,2,843)+patch);
+    const chance=base+extra*nursery;
     if(roll>chance*2.2)return;
     const h=sampleField(world.height,s,z),water=sampleField(world.water,s,z);
     if(water>h-.25||h<1.5)return;
@@ -49,7 +56,7 @@ export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:
     if(slope>.9)return;
     const scrub=(form&255)/255<.15+.5*Math.min(1,region.cold+region.arid)+.72*grass;
     const age=((form>>>8)&65535)/65536;
-    const height=(.68+1.89*age*age)*(1+.38*f+.11*wet)*(scrub?.8:1)*(1+grass*(.13+.47*shelter));
+    const height=(.68+1.89*age*age+.65*nursery*age)*(1+.38*f+.11*wet)*(scrub?.8:1)*(1+grass*(.13+.47*shelter));
     return {s,z,h:h+detail(s,z)-.12-slope*height*.3,height,scrub,grass,
       angle:(form>>>24)/255*6.283,width:.81+.72*hash(x,y,524)/4294967296+.44*grass,
       tint:Math.min(1,(choice>>>16)/65536*.7+region.arid*.6+grass*.32)};
@@ -64,7 +71,7 @@ export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:
       const p=plants[slot];
       if(!p)continue;
       const d2=offset(s-p.s)**2+(z-p.z)**2+(h-p.h)**2;
-      if(d2<brushRadius**2)visit(p,d2);
+      if(d2<Math.min(brushRadius,110+32*p.height)**2)visit(p,d2);
     }
   };
 }

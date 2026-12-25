@@ -1,4 +1,4 @@
-import {brushSurvey} from '../src/ring/understory.ts';
+import {brushSurvey,brushRadius} from '../src/ring/understory.ts';
 import { expect, it } from 'vitest';
 import sharp from 'sharp';
 import {WALK,BANK,RIDGE,broadleaf,conifer,bush,foliageLayers} from '../src/render/tree-model.ts';
@@ -142,7 +142,7 @@ it('surveys only new shrub cells when walking, even through the map seam',()=>{
   expect(first.length).toBeGreaterThan(20);
   const initial=reads;
   sample(0);
-  expect(reads).toBe(5*65);
+  expect(reads).toBe(5*(1+2*brushRadius/4));
   expect(reads).toBeLessThan(initial*.1);
   expect(sample(CIRC-20)).toEqual(first);
   sample(7500);

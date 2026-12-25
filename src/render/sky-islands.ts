@@ -21,7 +21,7 @@ import { soilSamples } from './land-grain.ts';
 import { NEAR_CASTER } from './shadows.ts';
 import { ambient } from './light.ts';
 import { blown, heading } from './wind.ts';
-import { foundationDepth, vaultSection, buildSkyIslands, springReach, poolSection, fallPath, court, type BuiltSkyIsland, type SkyIslandSpec } from '../ring/sky-islands.ts';
+import { foundationDepth, vaultSection, buildSkyIslands, springReach, poolSection, fallPath, court, type BuiltSkyIsland, type SkyIslandSpec, garden as royalGarden } from '../ring/sky-islands.ts';
 import { fbm, mulberry, ss } from '../ring/noise.ts';
 import type { Corner, Stratum } from '../ring/strata.ts';
 import type { Masonry } from '../ring/masonry.ts';
@@ -324,7 +324,7 @@ function buildIslandGrass(item:BuiltSkyIsland):THREE.BufferGeometry|null{
       const x=rand()*117-119,z=rand()*162-81;
       const bank=Math.abs(Math.abs(z)-court.stairZ);
       const meadow=st.at(x,z);
-      if(!meadow||meadow.edge<5||bank<6.1||Math.hypot(x,z)<36||
+      if((x< -103&&z<0)||(x< -90&&Math.abs(z)<21)||(Math.abs(x+19)<6&&Math.abs(z)>38)||(x> -29&&Math.abs(z)>71)||!meadow||meadow.edge<5||bank<6.1||Math.hypot(x,z)<36||
         Math.abs(z)<9||x< -102&&Math.abs(z)<18||Math.abs(x)<9&&Math.abs(z)<48)continue;
       const patch=fbm(x,z,1540,2,58);
       if(patch<-.04&&bank>6)continue;
@@ -643,8 +643,15 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const lane=abs(abs(lz).sub(court.stairZ)).sub(4.3).max(lx.sub(6).abs().sub(28));
       const crossWay=abs(lx).sub(5.1).max(abs(lz).sub(47));
       const avenue=abs(lz).sub(5.8).max(lx.add(59).abs().sub(55));
-      const landing=length(vec2(lx.add(111),lz)).sub(12);
-      const verge=radius.sub(32).min(lane).min(crossWay).min(avenue).min(landing);
+      const landing=length(vec2(lx.sub(royalGarden.arrival),lz)).sub(12);
+      const port=abs(lx.sub(royalGarden.arrival)).sub(3.48).max(abs(lz.add(41)).sub(42));
+      const turn=abs(lz.add(82)).sub(3.48).max(abs(lx.add(121)).sub(13));
+      // Extend the processional paving to both outer flights, without
+      // projecting a second mesh over the sloping earth.
+      const wings=abs(abs(lz).sub(court.walkZ)).sub(4.1).max(lx.add(6).abs().sub(17));
+      const lodge=abs(abs(lz).sub(court.wingZ)).sub(5.6).max(lx.add(6).abs().sub(17));
+      const fork=abs(lx.add(19)).sub(3.55).max(abs(abs(lz).sub(78)).sub(34));
+      const verge=radius.sub(32).min(lane).min(crossWay).min(avenue).min(landing).min(wings).min(lodge).min(fork).min(port).min(turn);
       const fringe=abs(dFdx(verge)).add(abs(dFdy(verge))).mul(.54).max(.055);
       const paved=spec===court.island?smoothstep(fringe,fringe.negate(),verge).mul(isTopBiome):float(0);
       const localSlope=mix(rockSlope,vec3(sodSlope.x,0,sodSlope.y).mul(.54),grassMask.mul(paved.oneMinus()))
@@ -669,7 +676,8 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         const joint=stoneJoint(lx.add(offset),2.4,.021,span(lx)).max(stoneJoint(lz,1.2,.018,span(lz)));
         const edge=smoothstep(1.13,.76,abs(verge.add(1.47)));
         const circuit=smoothstep(.89,.69,abs(radius.sub(19))).max(smoothstep(.48,.21,abs(landing.add(4))));
-        const border=edge.max(circuit);
+        const fillet=smoothstep(fringe.add(.122),fringe,abs(verge.add(3.16)));
+        const border=edge.max(circuit).max(fillet);
         const limestone=mix(vec3(.54,.445,.31),vec3(.61,.568,.456),smoothstep(-.53,.62,nMid));
         const course=mix(limestone,vec3(.055,.117,.139),border);
         const slab=course.mul(joint.mul(-.38).add(1)).mul(chips.mul(.37).add(bed.mul(.19)).add(1));

@@ -139,12 +139,19 @@ export function lastStep(p:any,eye:any,onSoil:any,prints:any,count:number,now:an
 // Mix upright young shoots, arching old leaves and a dry tip or two.
 // Store the blade cross-section as well as height so even the simplest
 // distant strand can turn from light to dark along its length.
-export function tuftGeometry(blades:number,segments:number,breadth:number){
+export function tuftGeometry(blades:number,segments:number,breadth:number,colony=false){
   const pos:number[]=[],fold:number[]=[],idx:number[]=[];
   const rng=mulberry(416+blades);
   for(let b=0;b<blades;b++){
     const i=pos.length/3,a=b*2.4+.73*rng(),age=rng();
-    const root=.015+.086*rng(),lean=.048+.285*age;
+    // At the outer cut one cell represents a patch. Plant the nine
+    // strips across its area rather than radiating from one black hub.
+    // Root azimuth is independent from the direction the stem leans.
+    const angle=b*2.4+1.26;
+    const reach=colony?.46*Math.sqrt((b+.5)/blades):0;
+    const dx=reach*Math.cos(angle),dz=reach*Math.sin(angle);
+    const root=colony?.012+.052*age*rng():.015+.086*rng();
+    const lean=colony?.042+.186*age:.048+.285*age;
     const tall=1-.26*age+.24*(rng()-.5),w=breadth*(.6+.57*rng());
     const twist=1.7*(rng()-.5);
     // One bent culm per close tuft. Lower joints have a fine stem;
@@ -167,7 +174,7 @@ export function tuftGeometry(blades:number,segments:number,breadth:number){
     }
     function at(u:number,side:number){
       const r=root+lean*u*(.47+.67*u);
-      const x=Math.cos(a)*r,z=Math.sin(a)*r,t=a+twist*(.32+u);
+      const x=dx+Math.cos(a)*r,z=dz+Math.sin(a)*r,t=a+twist*(.32+u);
       const width=w*side*(1-.67*u);
       pos.push(x-Math.sin(t)*width,tall*u*(1-.34*age*u*u),z+Math.cos(t)*width);
       fold.push(u,side,age,w*(1-.67*u));

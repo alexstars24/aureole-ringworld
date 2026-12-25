@@ -1,7 +1,7 @@
 // Metre-scale material detail between footprints and whole landforms.
 // Project transport along the wind, melt and harvest directions. Use
 // metres per pixel to retire a frequency, not a radius around the player.
-import { If, abs, cos, dot, float, fract, mix, sin, smoothstep, step, texture, vec2, vec3, wgslFn } from 'three/tsl';
+import { Fn, If, abs, cos, dot, float, fract, mix, sin, smoothstep, step, texture, vec2, vec3, wgslFn } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import { CIRC } from '../ring/const.ts';
 import { ice } from '../ring/formations.ts';
@@ -17,7 +17,7 @@ export function ringUV(p:any,pitch:number,c=1,s=0){
 // Moving water and undergrowth use gradients rather than a repeating
 // photograph. Hash all four corners at once, with the last column sharing
 // its right-hand gradients with the first. Wrap AFTER adding wind drift.
-const loopGradient=wgslFn(`fn loopGradient(p:vec2f,period:f32)->f32 {
+const loopGradient=wgslFn(`fn loopGradient(p:vec2f,period:f32)->vec3f {
   let i=floor(p);
   let a=i.xx+vec2f(0,1);
   let x=vec2u(a-floor((a+0.5)/period)*period);
@@ -35,11 +35,24 @@ const loopGradient=wgslFn(`fn loopGradient(p:vec2f,period:f32)->f32 {
        +select(p2,-p2,(h&vec4u(0x20000000u))!=vec4u(0));
   let b=f*f*f*(f*(f*6.0-15.0)+10.0);
   let pair=mix(g.xz,g.yw,b.x);
-  return 0.66*mix(pair.x,pair.y,b.y);
+  // Differentiate this interpolation, not an unrelated normal map.
+  // Reuse the same four hashes. Scalar callers only consume x.
+  let db=30.0*f*f*(1.0-f)*(1.0-f);
+  let a1=select(vec4f(1),vec4f(-1),(h&vec4u(0x40000000u))!=vec4u(0));
+  let a2=select(vec4f(2),vec4f(-2),(h&vec4u(0x20000000u))!=vec4u(0));
+  let weights=vec4f(1.0-b.x,b.x,1.0-b.x,b.x)*vec4f(1.0-b.y,1.0-b.y,b.y,b.y);
+  let dx=dot(weights,select(a1,a2,flip))+db.x*mix(g.y-g.x,g.w-g.z,b.y);
+  let dy=dot(weights,select(a2,a1,flip))+db.y*(pair.y-pair.x);
+  return 0.66*vec3f(mix(pair.x,pair.y,b.y),dx,dy);
 }`);
-export function ringNoise(p:Node<'vec2'>,rate:number,drift:Node<'vec2'>=vec2(0)){
+function ringProfile(p:Node<'vec2'>,rate:number,drift:Node<'vec2'>=vec2(0)){
   const period=Math.round(CIRC*rate);
-  return loopGradient({p:p.mul(vec2(period/CIRC,rate)).add(drift),period:float(period)}) as Node<'float'>;
+  const scale=vec2(period/CIRC,rate);
+  const value=loopGradient({p:p.mul(scale).add(drift),period:float(period)}) as Node<'vec3'>;
+  return value.mul(vec3(1,scale));
+}
+export function ringNoise(p:Node<'vec2'>,rate:number,drift:Node<'vec2'>=vec2(0)){
+  return ringProfile(p,rate,drift).x;
 }
 
 function grain(q:Surface,[a,b]:readonly [number,number],x:number,y:number,bend:any,offset:number){
@@ -113,8 +126,29 @@ function pastureGrowth(lie:{ridge:any;hollow:any},water:any,wet:any){
 
 // One field for the exposed soil between clumps and the living stands.
 // Grass compute and the ground shader evaluate the same physical address.
-export function tussock(tuft:any,lie:{ridge:any;hollow:any}){
-  return smoothstep(-.36,.32,tuft.add(lie.hollow.mul(.16)).sub(lie.ridge.mul(.14)));
+// The same 20 m stands and 2.5 m tufts drive blade height, seed colour
+// and the normal of the unresolved canopy. Filter the two bands separately.
+export const growthRates={stand:.05,tuft:.4};
+export function tussock(tuft:any,stand:any,lie:{ridge:any;hollow:any}){
+  const t=tuft.mul(.82).add(stand.mul(.55)).add(lie.hollow.mul(.16)).sub(lie.ridge.mul(.14))
+    .add(.36).div(.68).clamp(0,1);
+  return {density:t.mul(t).mul(float(3).sub(t.mul(2))),slope:t.mul(t.oneMinus()).mul(6/.68)};
+}
+export function canopyProfile(p:any,footprint:any,lie:any,amount:any){
+  return Fn(()=>{
+    const result=vec3(.5,0,0).toVar();
+    If(amount.greaterThan(.018).and(footprint.lessThan(9)),()=>{
+      const stand=ringProfile(p,growthRates.stand).mul(smoothstep(9,1.95,footprint));
+      const tuft=vec3(0).toVar();
+      If(footprint.lessThan(1.18),()=>{
+        tuft.assign(ringProfile(p,growthRates.tuft).mul(smoothstep(1.18,.23,footprint)));
+      });
+      const {density,slope}=tussock(tuft.x,stand.x,lie);
+      const shape=tuft.yz.mul(.82).add(stand.yz.mul(.55)).mul(float(slope));
+      result.assign(vec3(density,shape));
+    });
+    return result;
+  })();
 }
 
 // Project the same clump height in the plant survey and its ground

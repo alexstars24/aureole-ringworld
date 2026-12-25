@@ -30,6 +30,8 @@ try{
   const streets=lanes.map(([s,z,yaw],i)=>({name:'lane-'+i,
     code:'const d=__dbg;d.setSky(d.skyFor('+s+',-.51));d.setView('+s+','+z+',1.65,'+yaw+',-6);'}));
   const sites=process.env.ONLY||'palace-stair,court-stairs,quay-stair,stair-landing,wood-road,ice-lip,reed-spit,waterline';
+  // Complete the route list even if one site fails, without relaxing the test.
+  const unstable=[];
   for(const name of sites.split(',')){
     const v=streets.concat(VANTAGES).find(site=>site.name===name);
     assert(v,name);
@@ -91,7 +93,8 @@ try{
     }
     await sharp(diff,{raw:{width:960,height:600,channels:1}}).png().toFile(out+'/'+name+'-rev.png');
     console.log(name,'walk',trial.walk.toFixed(2),'m, reversals',jump,'return',back);
-    assert.equal(back,0,name+' changed at the same eye and clock');
+    if(back)unstable.push({name,pixels:back});
   }
   assert.deepEqual(errors,[]);
+  assert.deepEqual(unstable,[],'Changed at the same eye and clock: '+JSON.stringify(unstable));
 }finally{await browser.close();}

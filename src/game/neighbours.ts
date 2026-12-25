@@ -11,7 +11,9 @@ const span=(v:Rod)=>v.r+Math.max(0,v.dr);
 type Section=Stone|BellHull;
 type Volume={s:number;z:number;bottom:number;top:number;r:number};
 
-const rim=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
+const rim=Array.from({length:16},(_,i)=>[Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)]);
+// Sample the rounded edge of the camera as well as its equator.
+const shoulder=rim.map(([u,v])=>[u*.8,v*.8]);
 // The same vertical section stops a shoulder and a lens. A point test
 // misses the rim of an overhang even while the eye is still outside it.
 function sectionGap(b:Section,s:number,z:number,h:number,r:number){
@@ -21,6 +23,10 @@ function sectionGap(b:Section,s:number,z:number,h:number,r:number){
   for(const [u,v] of rim){
     const edge=b.at(s+r*u,z+r*v);
     if(edge&&h>=edge.low&&h<=edge.high)return 0;
+  }
+  for(const [u,v] of shoulder){
+    const edge=b.at(s+r*u,z+r*v);
+    if(edge&&h>=edge.low-.6*r&&h<=edge.high+.6*r)return 0;
   }
   return gap;
 }
@@ -140,7 +146,32 @@ export class Neighbours {
   }
   cameraGap(s:number,z:number,h:number,r:number){return this.gap(s,z,h,r,this.fixed);}
   slide(s:number,z:number,r:number,h:number,fromS:number,fromZ:number,height=1.8):[number,number]{
-    return this.resolve(s,z,r,h,fromS,fromZ,height,this.count);
+    // A stone can push the remaining axis of a step into a branch;
+    // two fixed posts can do the same. Revalidate only corrected steps,
+    // without applying a moving neighbour twice. Never iterate forever
+    // in a closed wedge. Preserve escape from an existing overlap.
+    let [x,y]=this.resolve(s,z,r,h,fromS,fromZ,height,this.count);
+    if(x===s&&y===z)return [x,y];
+    for(let i=0;i<3;i++){
+      const [u,v]=this.resolve(x,y,r,h,fromS,fromZ,height,this.fixed);
+      if(Math.abs(offset(x-u))+Math.abs(y-v)<1e-6)return [u,v];
+      x=u;y=v;
+    }
+    const [a,b]=this.resolve(fromS,fromZ,r,h,fromS,fromZ,height,this.fixed);
+    const dx=offset(a-fromS),dz=b-fromZ;
+    if(Math.abs(dx)+Math.abs(dz)<1e-6)return [fromS,fromZ];
+    // Already overlapping at spawn or load. If the normal correction
+    // runs into a ledge, try reaching its tangent along either free axis.
+    // Never launch the body across a narrow blocker to fix a deep overlap.
+    const d2=dx*dx+dz*dz;
+    for(const horizontal of [Math.abs(dx)>=Math.abs(dz),Math.abs(dx)<Math.abs(dz)]){
+      const shift=d2/(horizontal?dx:dz);
+      if(!Number.isFinite(shift)||Math.abs(shift)>r)continue;
+      const tx=fromS+(horizontal?shift:0),ty=fromZ+(horizontal?0:shift);
+      const [u,v]=this.resolve(tx,ty,r,h,fromS,fromZ,height,this.fixed);
+      if(Math.abs(offset(tx-u))+Math.abs(ty-v)<1e-6)return [u,v];
+    }
+    return [fromS,fromZ];
   }
   private resolve(s:number,z:number,r:number,h:number,fromS:number,fromZ:number,height:number,count:number):[number,number]{
     for(const v of this.wood){
@@ -163,7 +194,6 @@ export class Neighbours {
       if(Math.abs(z-b.z)>b.r+r||Math.abs(offset(s-b.s))>b.r+r)continue;
       [s,z]=slideSection(b,.28,s,z,r,h,height,fromS,fromZ);
     }
-    let diverted=false;
     for(let i=0;i<count;i++){
       const v=this.bodies[i];
       if(h>=v.top-1e-5||h+height<=v.bottom)continue;
@@ -175,11 +205,8 @@ export class Neighbours {
         continue;
       }
       const into=(i<this.fixed?width:Math.min(width,d))-(x*a+y*b)/d;
-      if(into>1e-7){s+=a*into/d;z+=b*into/d;if(i>=this.fixed)diverted=true;}
+      if(into>1e-7){s+=a*into/d;z+=b*into/d;}
     }
-    // A shoulder can divert the traveller back through a trunk or
-    // boulder. Recheck only a deflected step, with no moving bodies.
-    if(diverted)return this.resolve(s,z,r,h,fromS,fromZ,height,this.fixed);
     return [s,z];
   }
 }

@@ -1,6 +1,6 @@
 // Court of the Keys, on the eastern shelf of the Oculus. Heights are
 // measured from the audience floor; all runs and seats share its frame.
-import {court, courtSite} from '../ring/sky-islands.ts';
+import {court, courtSite, garden, apronLevel, bankCoping} from '../ring/sky-islands.ts';
 import {Builder,WALL,ROOF,WOOD,METAL,LINEN,JOINERY} from './masonry-kit.ts';
 import {hanging,RUNNER} from './weavings.ts';
 import {courtWings} from './court-wings.ts';
@@ -110,6 +110,65 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
     }
   }
   reset();
+  // The port path enters beneath the first bay. Step the base down
+  // into the hill and keep a level entablature along the arrival court.
+  for(const side of [-1,1]){
+    const z=side*garden.arcade,datum=court.island.anchorPose.h+court.island.dropOffset+apronLevel;
+    const spring=datum+7,cap=spring+6;
+    for(let j=0;j<=2;j++){
+      const x=garden.arrival-court.originX+(j-.5)*garden.bay;
+      const seat=datum+(j===2?2:.75);
+      slab(x,z,3.5,3.5,datum-6,seat,pier,true);
+      column(x,z,1.06,seat,spring+.5);
+      slab(x,z,2.24,2.18,spring+.5,cap,cream,true);
+      slab(x,z,2.86,2.77,cap,cap+1.04,blue,true);
+      slab(x,z,3.08,2.96,cap+1.04,cap+1.38,cream,true);
+      if(j===2)continue;
+      const centre=x+garden.bay/2;
+      B.at(s+centre,originZ+z,0);
+      vault(B,0,0,garden.bay-2.24,2.12,spring+.5,4.4,cap,14,
+        (u,w,b,dy)=>body.add(s+centre+u,originZ+z,w,2.12,b-Math.abs(dy),cap));
+      reset();
+      slab(centre,z,garden.bay-2.86,2.49,cap,cap+1.04,blue,true);
+      slab(centre,z,garden.bay-3.08,2.69,cap+1.04,cap+1.38,cream,true);
+    }
+  }
+  // A stepped retaining face holds the two high gardens. Return the
+  // stone into the bank rather than balancing a balustrade on turf.
+  for(const side of [-1,1]){
+    const z=side*54,datum=landing-court.landing;
+    for(let i=0;i<10;i++){
+      const station=-81+6*i,x=station-court.originX;
+      const top=datum+bankCoping(station+3);
+      slab(x,z,6,1.9,top-6,top-.49,pier,true);
+      slab(x,z,6,2.12,top-.49,top,cream,true);
+      const foot=x-2.45;
+      slab(foot,z-side*.89,1.23,1.66,top-6,top+.09,lime,true);
+      slab(foot,z-side*.89,1.56,1.94,top+.09,top+.44,cream,true);
+    }
+  }
+  // Twin gatehouses frame the stair axes. Open arches rather than
+  // scenery fronts: the passage, soffit and seats agree on both sides.
+  for(const side of [-1,1]){
+    const z=side*court.stairZ,x=garden.gate-court.originX;
+    const spring=landing+9.4,top=spring+6.3;
+    for(const sign of [-1,1]){
+      const w=z+sign*6.5;
+      slab(x,w,5.5,4.6,landing-3,landing+.79,pier,true);
+      slab(x,w,5.62,4.76,landing+.79,landing+1.12,cream,true);
+      slab(x,w,3.22,3.14,landing+1.12,top,lime,true);
+      for(const edge of [-1,1])column(x+edge*1.99,w,.59,landing+1.12,spring);
+      slab(x,w,5.28,3.74,spring,spring+.54,cream,true);
+      slab(x,w,4.4,3.84,top,top+1.28,blue,true);
+      slab(x,w,4.91,4.2,top+1.28,top+1.72,cream,true);
+      dome(x,w,1.94,top+1.72,3.98,12);
+    }
+    vault(B,x,z,9.88,3.2,spring,5,top,18,
+      (v,w,b,dy)=>body.add(s+x,originZ+v,3.2,w,b-Math.abs(dy),top));
+    slab(x,z,3.68,9.2,top,top+.92,blue,true);
+    slab(x,z,3.92,9.17,top+.92,top+1.24,cream,true);
+    slab(x,z,3.78,9.18,top+.61,top+.77,brass,false,METAL);
+  }
   // The two outer walks are open at both levels. The west stairs
   // land between the piers; the side gates pass through the lower bays.
   for(const k of [-1,1]){

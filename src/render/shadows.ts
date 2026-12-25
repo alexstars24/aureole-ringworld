@@ -272,6 +272,9 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
         target.copy(centre);
         m.l.position.copy(centre).addScaledVector(basis,2*R);
         m.l.updateMatrixWorld();m.l.target.updateMatrixWorld();
+        // Publish the light transform with the new endpoint. Receivers
+        // can upload their uniforms before the shadow pass renders it.
+        m.s.updateMatrices(m.l as unknown as THREE.DirectionalLight);
         m.s.needsUpdate=true;
       }
     }

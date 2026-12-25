@@ -131,6 +131,19 @@ it('keeps green and dry outer stands inside the unfurled triangle survey',()=>{
   expect(reach).toBeLessThan(safe);
   expect(points.length/2).toBeLessThan(7600);
 });
+it('spreads the outer patch over the bed without multiplying its triangles',()=>{
+  const patch=tuftGeometry(9,1,.144,true),p=patch.getAttribute('position');
+  expect(patch.index!.count).toBe(27);
+  let radius2=0;
+  for(let i=0;i<p.count;i+=3){
+    const x=(p.getX(i)+p.getX(i+1))*.5,z=(p.getZ(i)+p.getZ(i+1))*.5;
+    expect(p.getY(i)).toBe(0);
+    expect(p.getY(i+1)).toBe(0);
+    expect(Math.hypot(x,z)*1.23).toBeLessThan(.74);
+    radius2+=x*x+z*z;
+  }
+  expect(radius2/9).toBeGreaterThan(.075);
+});
 it('joins the flower heads and blade tips without a crossing card, under the old flower budget',()=>{
   const {cells,near}=flowerPlots();
   const fine=stalk(true),far=stalk(false);

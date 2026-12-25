@@ -3,7 +3,7 @@
 import { type WorldData, sampleField } from './field.ts';
 import { garden, vault, openRock } from './formations.ts';
 import type { Stratum } from './strata.ts';
-import { PILOT_ISLANDS, courtClearing, poolSection } from './sky-islands.ts';
+import { PILOT_ISLANDS, garden as bedsPlan, courtClearing, poolSection } from './sky-islands.ts';
 import { mulberry } from './noise.ts';
 import { onPlot, quarters } from './quarters.ts';
 import { seats } from './country.ts';
@@ -152,13 +152,33 @@ export function islandGroves(beds:Stratum[]){
     const p=spec.anchorPose,bed=beds.find(b=>b.origin===p);
     if(!bed)continue;
     const rand=mulberry(7319+Math.round(p.s*3+p.z)),roots:number[][]=[];
-    const target=spec.pool?142:spec.archetype==='oculus'?68:11;
+    if(spec.archetype==='oculus'){
+      // Pairs mark the ascent. Keep the processional diagonals clear,
+      // and set the transverse rows back from the crown of each bank.
+      const g=bedsPlan;
+      for(const side of [-1,1])for(let x=g.start;x<=g.end;x+=g.spacing){
+        for(const lane of [g.inner,g.outer]){
+          const y=side*(lane===g.inner?Math.max(lane,(x+110)*.4+5):lane);
+          if(courtClearing(x,y))continue;
+          const s=p.s+x,z=p.z+y,q=bed.at(s,z);
+          if(!q||q.edge<6)continue;
+          roots.push([x,y]);
+          const height=(lane===g.inner?13:18)+.081*(x-g.start)+rand()*1.8;
+          trees.push({s,z,h:q.high-.29,height,kind:0,width:.49+.07*rand(),heading:rand()*6.28,tint:.16+.26*rand()});
+          for(let i=-1;i<=1;i++){
+            const u=s+i*2.3,v=z+side*2.9,foot=bed.at(u,v);
+            if(foot)trees.push({s:u,z:v,h:foot.high-.16,height:1.4+rand()*.69,kind:2,width:1.39,heading:rand()*6.28,tint:.37});
+          }
+        }
+      }
+    }
+    const target=spec.pool?142:spec.archetype==='oculus'?92:11;
     for(let i=0;i<target*16&&roots.length<target;i++){
       const r=spec.radius*(.25+.68*Math.sqrt(rand())),a=rand()*Math.PI*2;
       const x=Math.cos(a)*r,y=Math.sin(a)*r,s=p.s+x,z=p.z+y;
       const q=bed.at(s,z),e=bed.at(s+2,z),n=bed.at(s,z+2);
       if(!q||!e||!n||q.edge<6.5)continue;
-      if(spec.archetype==='oculus'&&courtClearing(x,y))continue;
+      if(spec.archetype==='oculus'&&(courtClearing(x,y)||Math.abs(y)<71||x< -105&&y< -65))continue;
       if(Math.hypot(e.high-q.high,n.high-q.high)>(spec.pool?1.44:.76))continue;
       if(spec.pool&&spec.cascade){
         const dx=x-spec.pool.localS,dz=y-spec.pool.localZ,f=spec.cascade;

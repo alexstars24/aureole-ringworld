@@ -98,3 +98,39 @@ it('keeps the thin upper trunk even on a short narrow fir',()=>{
     expect(rods.at(-1)!.high).toBeGreaterThan(2.4);
   }
 });
+
+it('keeps a shoulder outside both solids at a narrow junction in either insertion order',()=>{
+  for(const dir of [-1,1]){
+    const n=new Neighbours();
+    for(const side of [dir,-dir])n.add(side*.52,0,0,2,.34);
+    n.sealScenery();
+    for(let i=-20;i<=20;i++){
+      const [s,z]=n.slide(i*.006,.18,.3,0,0,.4);
+      for(const side of [-1,1])expect(Math.hypot(s-side*.52,z)).toBeGreaterThanOrEqual(.64-1e-6);
+    }
+  }
+});
+
+it('stops the rounded shoulder of the lens above a stone lip without blocking clear air',()=>{
+  const lip={s:0,z:0,h:1,r:2,top:2,at:(s:number)=>s>=.15?{low:0,high:1}:undefined};
+  const n=new Neighbours();
+  n.scenery(0,0,1,[],[lip],4);
+  expect(n.cameraGap(0,0,1.09,.2)).toBeLessThanOrEqual(0);
+  expect(n.cameraGap(0,0,1.24,.2)).toBeGreaterThan(0);
+});
+
+it('keeps a slide between a post and a stone edge clear of both, with an open exit',()=>{
+  const bank={s:0,z:0,h:1,r:2,top:2,at:(s:number,z:number)=>z<.3?{low:0,high:1}:undefined};
+  const n=new Neighbours();
+  // The nearer post also starts the body in a small overlap.
+  for(const x of [.48,.4]){
+    n.clear();
+    n.scenery(0,0,0,[],[bank],4);
+    n.add(x,1,0,2,.32);
+    n.sealScenery();
+    const [s,z]=n.slide(.15,.6,.3,0,0,.6);
+    expect(z).toBeGreaterThanOrEqual(.6-1e-7);
+    expect(Math.hypot(s-x,z-1)).toBeGreaterThanOrEqual(.62-1e-7);
+    expect(n.slide(-.12,.6,.3,0,s,z)).toEqual([-.12,.6]);
+  }
+});

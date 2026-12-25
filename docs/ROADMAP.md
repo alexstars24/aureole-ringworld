@@ -8,7 +8,7 @@
 
 ### 1. Fix what breaks a journey
 
-**This is the active milestone.** Fix a defect at the source before dressing the scene. A failure elsewhere in the same family belongs here too. Do not move on because one showcase view passes.
+**This is the active milestone.** Follow the [six design principles](ART.md#from-observation-to-a-playable-place) across each defect family. Fix a defect at the source before dressing the scene. A failure elsewhere in the same family belongs here too. Do not move on because one showcase view passes.
 
 | Priority | What should happen | How to check |
 |---|---|---|
@@ -17,6 +17,7 @@
 | 3 · Camera and body | Look from the eyes in first person. In third person look up past the head, not from the boots. Looking down must not lift the lens into another floor. A passer-by cannot operate the camera. | Sweep both poles at normal and maximum zoom. Test close walls, water, a seated traveller, a moving neighbour, stairs, first/third person, reduced motion and held movement through flight changes. |
 | 4 · Start and recovery | Each fresh journey chooses safe ground across the ring. Continue restores the traveller, not a new roll. | Check the first visit, cancelling, starting over twice, resuming on foot, in transit and in the air, and returning to safe ground. No rebuilding the world or resetting preferences. |
 | 5 · Unfinished surfaces | The underside of a place should stand up to the same inspection as its front. | Follow the western ramp under the palace to the machinery. Check load paths, joints and feet of supports. Repeat behind shops, beneath bridges, at waterfall impacts, under roofs and inside caves. Remove abandoned geometry and duplicate faces before adding ornament. |
+| 6 · Distance continuity | A meadow, tree line or street must remain the same place as the viewer backs away. Preserve height, gaps, light and the proportions of exposed soil and cover as individual shapes merge. | Compare a walk, a low crossing and a distant return; test one neighbouring habitat and a moving performance control. |
 
 **Surface and collision review.** Test defect families before isolated assets. Pair an oblique view of the mesh with an approach to the same edge, a landing and a return. Recheck neighbouring objects together: body against tree, wall beside a bench, rock beside shallow water. Preserve the coordinates and a reproducer for each failure. Do not count an untested object as clean.
 

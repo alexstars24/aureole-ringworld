@@ -262,18 +262,30 @@ export function courtSite(){
   return {s:s+originX,z,h:h+island.dropOffset+landing+rise};
 }
 
+// The central way divides into paired aisles. Keep the three public
+// routes (and the approach from the western port) distinct from beds.
+export const garden={inner:18,outer:60,start:-92,end:-38,spacing:9,gate:9,arrival:-111,arcade:16,bay:11};
 export function courtClearing(x:number,z:number){
   return (Math.abs(x-court.rearX-court.originX)<12&&Math.abs(z)<court.launchEnd+2)
     || (x>-16 && Math.abs(z)<132) || (x>-91 && Math.abs(Math.abs(z)-court.stairZ)<10)
-    || (x<0 && Math.abs(z)<38) || (x< -110 && z< -66);
+    || (x< -101 && Math.abs(x-garden.arrival)<6 && z<0)
+    || (x<0 && (Math.abs(z)<12 || Math.hypot(x,z)<36 || x< -97&&Math.abs(z)<30))
+    || (x<0 && (Math.abs(Math.abs(z)-court.walkZ)<7 || x> -28&&Math.abs(z)<127)) || (x< -110 && z< -66);
 }
 
 // The court is cut from a single bench. The public way rises gently
 // from the landing to a level stone fan, then forks to the two gates.
 // Only the outer shoulder is weathered. No shaft through the forecourt.
 const approachLevel=court.landing-.13;
-const apronLevel=4.1;
+export const apronLevel=4.1;
 const promenade=16.8;
+export function westGrade(x:number){
+  return apronLevel+(promenade-apronLevel)*ss(-105,-34,x);
+}
+export function bankCoping(x:number){
+  const west=westGrade(x);
+  return west+(approachLevel-west)*ss(-69,0,x)+3.18*ss(-112,-48,x)*ss(10,-11,x);
+}
 function oculusUpperShape(spec:SkyIslandSpec){
   const {s,z:oz}=spec.anchorPose,[cs,,cz]=spec.core!.localPos;
   return (x:number,z:number):Section=>{
@@ -281,18 +293,24 @@ function oculusUpperShape(spec:SkyIslandSpec){
     const a=Math.abs(z),u=x+4*fold+1.7*joint,v=a+5*fold-2*joint;
     const landing=ss(15,5,Math.abs(z+82));
     const headland=(1-landing)*(6*fold+2*joint+9*ss(88,24,a))*ss(-66,-7,z);
-    const edge=Math.min(x+130+headland,205-u,151-v,238-u*.45-v,142+.39*u-v,223+u-v);
-    const west=apronLevel+(promenade-apronLevel)*ss(-114,-34,x);
+    // Two projecting shoulders carry the galleries; leave the port
+    // and its turn clear of the western rock.
+    const spur=ss(68,15,Math.abs(x+16))*ss(69,104,a);
+    const edge=Math.min(x+130+headland,205-u,151-v,238-u*.45-v,142+.39*u-v+16*spur,223+u-v);
+    const west=westGrade(x);
     const rise=ss(-69,0,x)*ss(22,42,a);
     const level=west+(approachLevel-west)*Math.max(rise,ss(23,39,x));
-    const rim=ss(28,0,edge)*(1-landing*ss(-98,-110,x));
-    const high=level+rim*(3*fold+1.1*joint-3.4);
+    const port=ss(11,4,Math.abs(x-garden.arrival))*ss(-95,-84,z);
+    const rim=ss(28,0,edge)*(1-Math.max(port,landing*ss(-98,-110,x)));
+    const parterre=ss(-104,-79,x)*ss(-28,-44,x)*ss(10,garden.inner,a)*ss(38,27,a);
+    const shoulder=ss(51,57,a)*ss(72,64,a);
+    const high=level+1.48*parterre+(bankCoping(x)-level)*shoulder+rim*(3*fold+1.1*joint-3.4);
     // One deep, buttressed mass under the palace. Only cut material
     // for the service passage; the floor below it seals the underside.
     const depth=ss(0,78,edge);
     const keel=ss(130,12,Math.hypot((x-50)*.77,z));
     const ribs=ss(.32,1,Math.cos(.124*u+.053*z+1.7*fold));
-    const bed=high-13-19*ss(-90,-128,x)*ss(42,17,a)-depth*(37+31*keel+9*ribs+7*fold+3*joint);
+    const bed=high-13-19*ss(-90,-128,x)*ss(42,17,a)-depth*(39+36*keel+14*ribs+19*spur+7*fold+3*joint);
     const socket=Math.hypot(x-cs,z-cz);
     const d=Math.abs(z-.393*Math.max(0,x));
     const tunnel=ss(13,6,d)*ss(60,43,x);

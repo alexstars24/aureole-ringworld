@@ -9,7 +9,7 @@ import {foliageLayers} from './tree-model.ts';
 import {sidebearing,plateSpan} from './branching.ts';
 import { ringNoise } from './land-grain.ts';
 import { SUN_MID } from './shadows.ts';
-import {ambient} from './light.ts';
+import {ambient,leafLight} from './light.ts';
 import {STRIDE, crownCount, PLANTED, type surveyStands} from '../ring/stands.ts';
 import type {TreeCtx} from './trees.ts';
 
@@ -134,8 +134,10 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   const day=varying(float(C.shadowFn({P:center,L:C.uSun})),'crownDay');
   const light=dot(normal,sky).mul(.37).add(.63);
   material.colorNode=Fn((builder:any)=>builder.material?.isShadowPassMaterial?vec3(1):colour)();
-  material.emissiveNode=colour.mul(ambient(day,light,C.uSunE)
-    .add(vec3(.079,.111,.036).mul(light).mul(day)));
+  const elevation=dot(C.uSun,up);
+  const glow=varying(leafLight(C.uSun,ray,elevation),'leafLight').mul(bark.oneMinus());
+  material.emissiveNode=colour.mul(ambient(day,light,C.uSunE,varying(elevation))
+    .add(glow.mul(light).mul(day)));
   const {geo,data:buffer}=geometry();buffer.setUsage(T.DynamicDrawUsage);
   const mesh=new T.Mesh(geo,material);
   mesh.name='Distant crowns';mesh.frustumCulled=false;mesh.receiveShadow=true;

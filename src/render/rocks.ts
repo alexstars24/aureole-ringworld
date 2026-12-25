@@ -18,11 +18,12 @@ import { CIRC, HW, DX, NX, NZ, R } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { regionAt } from '../ring/regions.ts';
 import { hash, mulberry, fbm } from '../ring/noise.ts';
+import {stripUV} from './ground-relief.ts';
 import { L as GL } from './ground.ts';
 
 const MAXR = 3200, CELL = 5, RAD = 260;
 
-export interface RockCtx { bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; uCamS: any; layer: number }
+export interface RockCtx { hTex:THREE.DataTexture; bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; uCamS: any; layer: number }
 
 export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreField, ground: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; means: number[][] }, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: RockCtx, body:Masonry, islandStones:Stone[]) {
   // The population is a horizontal disc (also used by collisions), but
@@ -58,7 +59,12 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     const nS = normalize(varying(vec3(ca.mul(nL.x).sub(sa.mul(nL.z)), nL.y, sa.mul(nL.x).add(ca.mul(nL.z))),'vRockLocal'));
     // Project colour and relief along all three axes. Seam weights use
     // the unbumped normal, so a glint cannot change which face is sampled.
-    const q=varying(vec3(dS,dH,dZ).add(vec3(ri.x.mul(.37),ri.z.mul(.41),ri.y.mul(.41))),'vRkP');
+    // Carry bedding continuously across broken outcrops. The actual
+    // height field, not distance to the rock centre, controls burial.
+    const site=vec3(ri.x.add(dS),ri.z.add(dH),ri.y.add(dZ));
+    const q=varying(site,'vRkP');
+    const bed=texture(C.hTex,stripUV(site.x,site.z)).level(float(0)).r;
+    const above=varying(site.y.sub(bed),'vRockRise');
     const w=pow(abs(nS),vec3(4)),wn=w.div(w.x.add(w.y).add(w.z).max(.001));
     const tex=(t:THREE.DataArrayTexture,uv:any,k=2.66)=>texture(t,uv.div(k)).depth(int(GL.rock)).rgb;
     const smp=(uv:any)=>tex(ground.color,uv).div(vec3(...ground.means[GL.rock] as [number, number, number]));
@@ -80,7 +86,13 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     col=mix(col,select(tilted,vec3(.311,.268,.2),vec3(.474,.43,.351)).mul(detail),select(chalk,rj.z.negate(),float(0)));
     col=col.mul(rj.w.min(0).mul(.69).add(1));
     const mossW=smoothstep(.34,.81,nS.y.add(lichen)).mul(select(tilted,0,rj.w.max(0)));
-    col=mix(col,vec3(.076,.104,.037).mul(detail),mossW).mul(stain);
+    const ledge=smoothstep(-.12,.67,nS.y.add(lichen));
+    const cover=smoothstep(.49,.012,above.sub(lichen.mul(.52))).mul(ledge);
+    const wet=select(tilted,0,rj.w.clamp(0,1));
+    const loam=mix(vec3(.17,.116,.064),vec3(.317,.18,.073),rj.z.clamp(0,1));
+    const rooted=mix(loam,vec3(.094,.147,.046),wet);
+    col=mix(col,vec3(.076,.104,.037).mul(detail),mossW);
+    col=mix(col,rooted.mul(detail),cover.mul(.74)).mul(stain);
     m.colorNode=col;
     m.roughnessNode=float(.84).add(stain.sub(1).mul(.26)).add(lichen.mul(.2)).clamp(.47,.97);
     m.metalnessNode=float(0);
@@ -259,7 +271,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         // ordinary stones. No centre-height rejection on sloping ground.
         const a=k.inst,b=k.inst2;
         for(let i=0;i<4*k.n;i+=4){
-          if(a[i+3]<.34||offset(a[i]-camS)**2+(a[i+1]-camZ)**2>112**2)continue;
+          if((a[i+3]<.34&&a[i+3]*b[i+1]<.22)||offset(a[i]-camS)**2+(a[i+1]-camZ)**2>112**2)continue;
           blocks.push(k.stone(a[i],a[i+1],a[i+2],a[i+3],b[i],b[i+1],b[i+3]>1?b[i+3]-2:0));
         }
         k.a1.needsUpdate = true; k.a2.needsUpdate = true;

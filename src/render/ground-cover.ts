@@ -7,7 +7,7 @@ import { BED, WIND_SURVEY } from './ground.ts';
 import { ringUV } from './land-grain.ts';
 
 type Field={p:any;h:any;n1:any;n2:any;dq:any;lod:any};
-type Cover={canopy:any;lee:any;lag:any;slip:any;snow:any;dry:any;stone:any;wood:any;water:any;work:any};
+type Cover={canopy:any;profile:any;lee:any;lag:any;slip:any;snow:any;dry:any;stone:any;wood:any;water:any;work:any};
 
 export function desertBed(map:any,p:any,dq:any){
   const {s,z,length,width}=windSurvey;
@@ -63,8 +63,12 @@ export function groundCover(map:any,q:Field,k:Cover){
         // at walking height must not paint metre-wide gaps between tufts.
         // Preserve coherent slopes independently of the pigment band.
         const resolved=float(1).sub(q.lod.add(3).mul(.24).clamp(0,1));
-        const shape=tips.xy.add(stems.xy.mul(id===BED.lea?.26:.68)).mul(resolved)
-          .add(cap.xy.mul(id===BED.wind?.62:id===BED.lea?31/693:.21));
+        // A stand still occludes its leeward neighbour when its
+        // individual tips are subpixel. Retire by each band's footprint.
+        const shape=id===BED.lea
+          ? tips.xy.mul(resolved).add(stems.xy.mul(smoothstep(2.6,-.83,q.lod).mul(.57)))
+              .add(cap.xy.mul(.092)).mul(.59).sub(k.profile.yz.mul(.46))
+          : tips.xy.add(stems.xy.mul(.68)).mul(resolved).add(cap.xy.mul(id===BED.wind?.62:.21));
         const middle=smoothstep(-5.45,-3.03,q.lod);
         const wide=smoothstep(id===BED.wind?-3.71:-2.4,-.45,q.lod);
         const value=tips.z.mul(1.24).add(stems.z.mul(middle).mul(wide.mul(-.49).add(1)))

@@ -126,6 +126,23 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     const width=forms[form].w*(.76+.32*((extra>>>11)&1023)/1024+.15*open)*(spread?.94+.42*size:1);
     const heading=form===3?.31+(turn-.5)*1.34:turn*6.283;
     plant(s,z,base,height,heading,width,(b>>>16)/65536,form);
+    // Light reaches the edge of a clump, not the foot of every tree.
+    // A few open-grown trees recruit younger neighbours. Use real
+    // roots in the shared survey so their silhouettes survive retreat.
+    if(f>.23||height<6||grade>.36||spring||alder||roll>.36||cohort<-.16)continue;
+    const count=1+((extra>>>14)&3);
+    for(let i=0;i<count;i++){
+      const seed=hash(col,row,554+i),angle=heading+.53*i+.61*(seed&255)/255;
+      const reach=5.3+((seed>>>8)&255)*.037;
+      const x=(s+Math.cos(angle)*reach+CIRC)%CIRC,y=z+Math.sin(angle)*reach;
+      if(Math.abs(y)>HW-5||!allow(x,y,(seed>>>20)/4096))continue;
+      const groundH=sampleField(world.height,x,y);
+      if(Math.abs(groundH-h)>.32*reach||sampleField(world.water,x,y)>groundH-.58||
+        (grass>0&&granite(x,y)>.28)||rainShadow(x,y)>.65||cinder(x,y)>.64)continue;
+      const age=(seed>>>16)/65536;
+      plant(x,y,groundH+detailAt(x,y)-.2,2.4+age*Math.min(height*.46,4.8),
+        angle,width*(.78+.29*age),age,form);
+    }
   }
   const gardens=groves(world,villages,beds);
   for(const p of gardens)if(p.kind!==2){

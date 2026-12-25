@@ -2,13 +2,42 @@
 
 Build a plausible country around a single extraordinary sight: the landscape returning overhead. The opposite shore should read as air between two inhabited places. Preserve differences in height, haze and illumination. A flat blue band, a thin halo or uniform lights around the entire circuit loses that scale.
 
+## From observation to a playable place
+
+A convincing world survives a change of viewpoint. Walk from open country into the shade of a tree: the same crown that breaks the skyline must cast the shade, the trunk must stop the traveller and the ground below it must make sense for the available light and water. Aim for the credibility of location photography, not a convincing thumbnail. The following is a way to make decisions, not six forms to fill in for every bug.
+
+1. **Observe reality before choosing a shape.** Find a wide photograph and a walking-height view, then look for a less flattering angle: the back of the building, a dry stream, a grazed opening. Use documentary footage, field notes and construction sections to understand scale, movement and contact. Use Sunburst for original studies when available and authorised; leave at least one brief open to unexpected forms, materials and colour. A generated view suggests a composition, not evidence of how a roof stands up. Keep concepts distinct from captures; never use them as surface maps or send private material or credentials. The [tracked studies](#spring-to-crown) also work offline.
+2. **Learn from other disciplines, not just the supplied example.** Independently seek artists' breakdowns, production talks, research, open implementations and craft practice. A stylised tree tutorial may teach a realistic forest how to gather light; a hillside garden can teach a floating court how to meet rock. Identify the transferable idea, the assumptions behind it and its cost on our hardware. Trace claims to the original source, distinguish an abstract from a talk actually watched and credit useful references. Borrow reasoning, not assets or a recognisable design.
+3. **Describe what produces the appearance.** Ask what grows, erodes, carries load, moves or blocks the traveller. Predict what a sideways step, a low sun or an approach from behind should reveal. Test competing explanations separately: a grey patch may be a cast shadow, a surface slope or pigment. A thousand individually convincing trees do not make a forest if they all grow independently of water, shelter, age and one another.
+4. **Choose the representation that preserves those relationships.** Prefer procedural systems for recurring structures and landscapes. Share the planted skeleton, ground section or building dimensions with collision, placement and distant views. Use geometry where silhouettes, openings, parallax or contact matter; use material response for finer structure. Simulate only what must evolve; bake stable work when cheaper. Blender is optional for a specific asset, rig or form that benefits from direct authorship, not the default remedy for rough code. Test a small representative slice before committing to a pipeline.
+5. **Verify the journey, not only the destination.** Preserve the old camera, lens, resolution, clock and sun. Compare actual builds at eye height, middle distance and a retreat, across a habitat boundary and in reverse. Look for disappearing volume, repeating shapes, false seams and flicker. Test where two obstacles meet and where an opening must stay clear. Measure frame times on the same moving route and an unrelated control. A passing threshold is not an aesthetic judgement; show the remaining gap to the reference.
+6. **Replace failed assumptions.** If more decals, noise, props or exceptions leave the same symptom, stop layering them on. Change the common source, retire superseded work and retest neighbouring systems. For instance, derive the riverbed and plant positions from the same channel rather than placing rocks over a flat floor. Preserve the regression case even when a trial fails. Prefer a smaller effect that works in play over a spectacular still that breaks on approach.
+
+For a substantial change record the source, the decision it informed, a matched comparison, cost and remaining defect in the [development log](DEVLOG.md). Keep the [roadmap](ROADMAP.md) for priorities. Do not copy old measurements forward as present-day guarantees.
+
+## Living ground and the western court
+
+**Reference, not gameplay.** The [Boboli Gardens](https://www.uffizi.it/en/boboli-garden) show a planted axis framed by stone and mature trees, and the [Yosemite meadow account](https://www.nps.gov/yose/learn/nature/meadows.htm) describes how much a meadow can vary with its water supply. The three original Sunburst studies below asked for an elevated royal approach, a dry seasonal wash and a stream at walking height. Read the terraces beneath the palace and the broken edge of each meadow. Neither the photographs nor the studies are textures.
+
+![Concept studies: hanging terrace, dry wash and river meadow](concepts/living-ground-studies.jpg)
+
+**Technique.** Selected passages from [the stylised tree demonstration](https://www.bilibili.com/video/BV1iTC1z7EgB/) prompted a comparison with [SpeedTree's leaf normal controls](https://docs9.speedtree.com/modeler/doku.php?id=leaf_generator). Keep the part that works at realistic scale: the light should describe groups of leaves before individual blades. The trunk should not transmit light. The [GDC session description on procedural grass](https://www.gdcvault.com/play/1027033/Procedural-Grass-in-Ghost-of) offers a useful contrast: here we cannot afford individual blades across a whole valley. Preserve the growth pattern, not the vertex count, at distance.
+
+**Game captures.** Left: `aea8198`. Right: this pass, same eye, sun, time and field of view. First look at the approach from the west, then look at the oak: the dark gaps must belong to its branching plan. Moving around the oak matters more than a single projection.
+
+![Matched game frames: western approach and oak](concepts/living-ground-play.jpg)
+
+The closer plants, unresolved slopes and colour of the meadow share a growth field. The result still falls short of the continuous, overlapping ridges of grass in the studies. The outer geometry stops at 77 m; do not interpret the light response beyond it as a geometric skyline. The palace has a clearer approach but the island rim is still abrupt and the planting very regular.
+
+![Matched game frames: grass at walking height and in retreat](concepts/pasture-play.jpg)
+
 ## Forecourt and surface review
 
 **Generated studies, not game captures.** Four sets of four views: pasture and dry country, exposed strata and snow, contact at walking height, and structures along water. Look for sunlight through foliage, stone grain turning over an edge and a root changing section before it disappears into the soil. Do not use the images as material maps.
 
 ![Sixteen location studies](concepts/surface-studies.jpg)
 
-**Current disk build.** Left: the preceding build. Right: the same eye and sun after the grade and surface changes. The field now hangs above continuous paving. Inspect the stair routes and the edge of the landing by walking across them, not just by looking down from the air.
+**Earlier forecourt comparison.** Left: the preceding build. Right: the same eye and sun after the grade and surface changes. The field now hangs above continuous paving. Inspect the stair routes and the edge of the landing by walking across them, not just by looking down from the air.
 
 ![Court approach and meadow, before and after](concepts/terrace-play.jpg)
 

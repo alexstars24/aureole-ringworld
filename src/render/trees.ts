@@ -8,7 +8,7 @@ import {alderSeed,crownSpan,thornSeeds,thornIndex,oakSeed,spruceSeed,projections
 import {leafCoverage, stripView,RIND} from './surfaces.ts';
 import { attribute, uniformArray, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, length, positionGeometry, normalGeometry, cross, Fn, If, int, dFdx, dFdy, vec2, dot, texture, select, positionWorld, cameraPosition } from 'three/tsl';
 import { visibleInstances } from './visible.ts';
-import { ambient } from './light.ts';
+import { ambient,leafLight } from './light.ts';
 import { CIRC, R } from '../ring/const.ts';
 import { type WorldData } from '../ring/data.ts';
 import { mulberry } from '../ring/noise.ts';
@@ -184,8 +184,8 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     let scale: any = ti.w;
     if (shrub) {
       const dist=range;
-      const end=RB-REFRESH;
-      scale = ti.w.mul(float(1).sub(smoothstep(end-38, end, dist)));
+      const end=ti.w.mul(32).add(110).min(RB).sub(REFRESH);
+      scale = ti.w.mul(float(1).sub(smoothstep(end.sub(38),end,dist)));
     }
     const dS = ca.mul(lx).sub(sa.mul(lz)).add(sway.x).mul(scale), dZ = sa.mul(lx).add(ca.mul(lz)).add(sway.y).mul(scale), dH = ly.mul(scale);
     m.setupPositionView=stripView;
@@ -245,7 +245,8 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     m.colorNode=Fn((builder:any)=>builder.material?.isShadowPassMaterial?vec3(1):colour)();
     const day:any=varying(C.shadowFn({P:C.bend(ti.x,ti.z.add(3),ti.y),L:C.uSun}),'vDayTr');
     const through=varying(dot(nW,fr.up).mul(.375).add(.625),'leafUp');
-    const glow=vec3(.069,.101,.032).mul(through).mul(day);
+    const incident=leafLight(C.uSun,normalize(cameraPosition.sub(C.bend(ti.x,ti.z,ti.y))),dot(fr.up,C.uSun));
+    const glow=varying(select(isLeaf,incident,vec3(0)),'leafLight').mul(through).mul(day);
     m.emissiveNode=colour.mul(ambient(day,through,C.uSunE,varying(dot(fr.up,C.uSun),'vSunHeight')).add(glow));
     return m;
   }

@@ -35,7 +35,10 @@ function thornPlan(seed:number){
     const a=bearing+(j%4)*2.4+.45*r()+(primary?0:j%2?.79:-.96);
     const from=primary?between(start,head,.72+j*.09):scaffold[j-4];
     const tip=.75+.131*f+.059*r()-(broken&&j<3?.143:0);
-    const reach=(.325-.111*f)*(.85+.24*r());
+    // Let a strong scaffold carry a wider table and leave sky
+    // through the adjoining weak fork. Keep that gap in the far bake.
+    const vigour=.5+.5*Math.cos(2*a-bearing);
+    const reach=(.325-.111*f)*(.78+.24*r()+.19*vigour);
     const shoulder=sum(from,turn(a+(j%2?.73:-.5),reach*(primary?.28:.22),
       primary?.12+.11*r():.035+.075*r()));
     scaffold.push(shoulder);
@@ -45,7 +48,7 @@ function thornPlan(seed:number){
       for(const side of [-1,1]){
         const end=sum(fork,turn(a+side*(.41+.55*r()),.49*reach,tip-fork[1]+.036*r()));
         const heart=sum(between(fork,end,.63),turn(a+side*1.48,.031,-.024));
-        pair.push({end,heart,size:.084+.054*r(),dye:.78+.48*r()});
+        pair.push({end,heart,size:.068+.047*r()+.04*vigour,dye:.72+.37*r()+.21*vigour});
       }
     }
     arms.push({from,shoulder,fork,pair});
@@ -66,7 +69,8 @@ export function broadPlan(seed:number){
   for(let j=0;j<7;j++){
     const a=angle+j*2.40+.32*r(),f=j/6;
     const from=between(start,head,.779+.221*f);
-    const run=(.172-.105*f)*(.885+.33*r());
+    const light=.5+.5*Math.cos(a*2-angle);
+    const run=(.172-.105*f)*(.77+.28*light+.31*r());
     const fork=sum(from,turn(a,run,.085+.204*f+.053*r()));
     const shoulder=sum(between(from,fork,.49),turn(a+1.4,.015*Math.sin(4*a),-.021-.008*Math.cos(a)));
     const pair=[];
@@ -75,9 +79,9 @@ export function broadPlan(seed:number){
       const reach=run*(.57+.57*r());
       const end=sum(fork,turn(b,reach,.088+.069*f+.088*r()));
       // Reserve room for the last flush of leaves above the twig.
-      const size=.119+.042*r();
+      const size=.085+.055*light+.045*r();
       end[1]=Math.min(end[1],.997-size);
-      pair.push({end,heart:between(fork,end,.43),size,dye:.87+.28*r()});
+      pair.push({end,heart:between(fork,end,.43),size,dye:.76+.25*r()+.23*light});
     }
     arms.push({from,shoulder,fork,pair});
   }
@@ -97,12 +101,13 @@ export function firPlan(seed:number) {
     for(let i=0;i<7;i++){
       const angle=a+(i+.48*r())*6.283/7;
       const long=(i*3+j)%4!==0;
-      const length=radius*(.67+.53*r())*(long?1:.35+.38*r());
+      const light=.5+.5*Math.cos(2*angle-bearing+.8*f);
+      const length=radius*(.63+.45*r()+.17*light)*(long?1:.35+.38*r());
       const drop=length*(.111+.291*r()-.219*f);
       const root:Point=[0,y+(.6-r())*(.065-.039*f),0];
       const elbow=sum(root,turn(angle,length*.56,-drop*.64+.018*(1-f)));
       const tip=sum(root,turn(angle+.086*(r()-.5),length,-drop));
-      arms.push({root,elbow,tip,angle,length,drop,long,dye:.76+.41*r()});
+      arms.push({root,elbow,tip,angle,length,drop,long,dye:.68+.37*r()+.19*light});
     }
     rows.push({f,y,radius,arms});
   }

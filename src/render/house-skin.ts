@@ -126,14 +126,17 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const wallU=select(pitch.greaterThan(abs(face.z)),positionWorld.z,strip);
   const path=select(flat,vec2(strip,positionWorld.z),vec2(wallU,level));
   const meadowUV=path.add(vec2(level.mul(.46),level.mul(-.19)));
-  const dressed=select(stone.and(flat).and(tread.not()),path,faceUV);
+  // Coursed masonry shares a datum across buttresses, rear faces,
+  // returns and plinths. Keep the face metric on oblique arches.
+  const bonded=stone.or(brick).and(tread.not()).and(flat.or(max(pitch,abs(face.z)).greaterThan(.97)));
+  const dressed=select(bonded,path,faceUV);
   const metres=select(rock,cutUV,select(timber,wood.cut,select(soil,meadowUV,dressed)));
   const paintedGlass=rose.or(woven);
   const uv=select(paintedGlass,metres,metres.div(select(timber,vec2(1.36,4.4),vec2(scale0))));
   // Derive both the mip and tangent from continuous coordinates. Moving
   // a board to a different part of the scan never blurs its neighbour.
   const du=dFdx(uv).mul(1.18),dv=dFdy(uv).mul(1.18);
-  const shift=select(timber,wood.shift,select(paintedGlass.or(rock).or(soil),vec2(0),vec2(key.mul(.73),key.mul(.46))));
+  const shift=select(timber,wood.shift,select(paintedGlass.or(rock).or(soil).or(bonded),vec2(0),vec2(key.mul(.73),key.mul(.46))));
   const photo=texture(map,uv.add(shift)).depth(int(select(rose,ROSE_LAYER,select(woven,WEAVE_LAYER,scan)))).grad(du,dv);
   // Where the lime has let go the second layer is actual underlying
   // rubble; it reads at street scale. On other surfaces it is fine relief.
@@ -143,7 +146,10 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   // drew a second wall across every block, especially on stair treads.
   const chips=rock.or(soil).or(stone).or(brick);
   const micro=select(chips,FISSURE_LAYER,select(turf,EARTH_LAYER,select(mineral,scan,select(timber,3,1))));
-  const pores=texture(map,poreUV.add(shift.yx)).depth(int(micro)).grad(dFdx(poreUV),dFdy(poreUV));
+  // Cut across the face grain, not at a multiple of the dressed scan.
+  const fracture=vec2(path.x.mul(.81).sub(path.y.mul(.586)),path.y.mul(.81).add(path.x.mul(.586)));
+  const poreSite=select(bonded,fracture.mul(.837),poreUV.add(shift.yx));
+  const pores=texture(map,poreSite).depth(int(micro)).grad(dFdx(poreSite),dFdy(poreSite));
   const px=max(length(dFdx(metres)),length(dFdy(metres)));
   const fine=float(1).sub(smoothstep(.037,.21,px));
   const detail=select(end,fine.mul(.36),select(rock.or(soil),fine.mul(.71),
@@ -289,7 +295,12 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const roughness=select(timber,pores.b.mul(.18).add(.656),select(tile,.68,select(slate,.733,
     select(plaster,bare.mul(.177).add(.762),select(rock,seepage.mul(-.374).add(.933),.915)))))
     .add(photo.b.sub(.5).mul(.36).mul(gain)).sub(drip.mul(.071)).clamp(.51,1);
-  m.roughnessNode=select(calcite.or(rose).or(code.equal(LANTERN)),.32,select(metal,alloy.mul(-.38).add(.676),select(sheet,verdigris.mul(.32).add(.284),select(glaze,photo.b.mul(.159).add(.227),mix(roughness,.32,pane)))));
+  const polished=select(calcite.or(rose).or(code.equal(LANTERN)),.32,select(metal,alloy.mul(-.38).add(.676),select(sheet,verdigris.mul(.32).add(.284),select(glaze,photo.b.mul(.159).add(.227),mix(roughness,.32,pane)))));
+  // Fine metalwork and coloured glass occupy only a fraction of
+  // a pixel at distance. Integrate unresolved facets in squared slope
+  // space before lighting, including at a moving penumbra.
+  const variance=smoothstep(.004,.043,px).mul(.15).mul(smoothstep(.68,.39,polished));
+  m.roughnessNode=polished.pow(4).add(variance).min(1).sqrt().sqrt();
   m.metalnessNode=select(metal,alloy.mul(.45).add(.27),select(sheet,verdigris.mul(-.49).add(.65),0));
   return {code,kind,seed,kWin,vv,alb,bcol,pane,glass,lead,calcite,growth,view,rose,enamel,ripple};
 }

@@ -166,15 +166,25 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     const [ls,lz]=localToStrip(h.s,h.z,f,x,z);
     lights.push({s:ls,z:lz,y:top-size*2.11,ns:0,nz:0,I:hall?.82:.55,win:false});
   };
-  // stilts and the deck they carry
-  if (h.stilts > 0) {
-    const px = h.round ? h.w / 2 * 0.7 : h.w / 2 - 0.3, pz = h.round ? h.w / 2 * 0.7 : h.d / 2 - 0.3;
-    for (const [x, z] of [[-px, -pz], [px, -pz], [px, pz], [-px, pz], [0, -pz], [0, pz]]) B.box(x - 0.13, x + 0.13, h.ground - 1.5, fl-.047, z - 0.13, z + 0.13, wood, WOOD);
-  }
   const simple=h.room!.fit;
   if(simple){
     furnish(B,h,wallC,wallCode(WALL));
     doorLamp(simple.door+.26,simple.front);
+  }
+  // Register after furnishing: the timber emitter also reads trim.
+  // Two crossheads carry the deck. Their shoulders and all six piles
+  // stop a swimmer or camera without closing the water between them.
+  if(h.stilts>0){
+    const px=h.round?h.w*.34:h.w/2-.3,pz=h.round?h.w*.34:h.d/2-.3;
+    const beam=(l:number,r:number,b:number,t:number,a:number,d:number)=>{
+      B.box(l,r,b,t,a,d,wood,WOOD);
+      h.room!.trim.push([l,r,b-fl,t-fl,a,d]);
+    };
+    const deck=fl-(h.round?0:simple?.21:.35);
+    for(const z of [-pz,pz]){
+      beam(-px-.17,px+.17,deck-.24,deck,z-.155,z+.155);
+      for(const x of [-px,0,px])beam(x-.13,x+.13,h.ground-1.5,deck-.24,z-.13,z+.13);
+    }
   }
   if(h.round){
     const rr=h.w/2;
@@ -277,7 +287,13 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
   for(const k of [-1,1]){
     const side=k*(xx-.07);
     for(const j of [-1,1])B.box(side-.128,side+.128,base,top+.035,j*zz-.128,j*zz+.128,lintel,JOINERY);
-    B.box(side-.18,side+.18,base,fl+.47,zz-.35,zz+.15,stone,STONE);
+    // Back corners need the same bearing as the street frontage.
+    for(const j of [-1,1]){
+      const left=j*zz-(j>0?.35:.15),right=j*zz+(j>0?.15:.35);
+      B.box(side-.18,side+.18,base,fl+.47,left,right,stone,STONE);
+      h.room!.trim.push([side-.18,side+.18,base-fl,.47,left,right],
+        [side-.128,side+.128,.47,wh+.035,j*zz-.128,j*zz+.128]);
+    }
     B.box(-xx-.09,xx+.09,top-.18,top,zz*k-.085,zz*k+.085,oak,JOINERY);
     if(!h.room)B.box(-xx-.04,xx+.04,base,fl+.13,k*zz-.043,k*zz+.043,stone,STONE);
   }
@@ -395,6 +411,26 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
   if (hip) {
     for (const sx of [1, -1]) B.tri([[sx * ex, eaveY, sx * (D / 2 + o)], [sx * ex, eaveY, -sx * (D / 2 + o)], [sx * rx, ridge, 0]], [[0, 0], [D + 2 * o, 0], [(D / 2 + o), sl]], [sx * sp, cp, 0], roofC, roofCode);
   } else {
+    // Return both roof edges to the gable, including the back.
+    // The soffit stops at the rafter tails; no second coplanar roof.
+    for(const sx of [-1,1])for(const sign of [-1,1]){
+      const depth=D/2+o,x=sx*ex,z=sign*depth,t=.115;
+      const edge=[[x,eaveY,z],[x,ridge,0],[x,ridge-t,0],[x,eaveY-t,z]];
+      const uv=[[0,0],[sl,0],[sl,t],[0,t]];
+      if(sx===sign){edge.reverse();uv.reverse();}
+      B.quad(edge,uv,[sx,0,0],oak,WOOD);
+      const inner=sx*W/2;
+      const soffit=[[x,eaveY-t,z],[inner,eaveY-t,z],[inner,ridge-t,0],[x,ridge-t,0]];
+      const underside=[[0,0],[o,0],[o,sl],[0,sl]];
+      if(sx!==sign){soffit.reverse();underside.reverse();}
+      B.quad(soffit,underside,[0,-cp,-sign*sp],wood,WOOD);
+      const l=Math.min(x,inner),r=Math.max(x,inner),a=Math.min(0,z),b=Math.max(0,z);
+      const low=(sign>0?ridge:eaveY)-fl;
+      const run=-sign*rise;
+      // In the street-facing frame (x,z) becomes (-z,x).
+      h.room!.trim.push(st.streetGable?rakeBox([-b,-a,low+run-t,low+run,l,r],0,-run):
+        rakeBox([l,r,low-t,low,a,b],2,run));
+    }
     // gable ends are wall, with a small loft window if there is a loft
     for (const sx of [1, -1]) {
       const seed = rnd();

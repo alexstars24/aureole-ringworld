@@ -26,6 +26,15 @@ export function ambient(day:any, up:any, sunE:any, elevation?:any, facing?:any){
   return mix(ground,sky,dome).mul(sunE);
 }
 
+// Thin foliage transmits warm light towards the eye. Exclude bark
+// and fade the forward lobe as the sun goes below the local horizon.
+export function leafLight(l:any,toEye:any,elevation:any){
+  const facing=dot(l,toEye).negate().max(0);
+  const forward=facing.mul(facing);
+  return mix(vec3(.031,.049,.017),vec3(.34,.317,.073),forward.mul(forward))
+    .mul(smoothstep(-.035,.26,elevation));
+}
+
 /** Night light of lamps and windows in the villages (set by src/render/villages.ts before the
  *  materials that read it are made). `lampLight` gives the warm irradiance at a world point,
  *  already scaled by how dark it is there; multiply by albedo. */
