@@ -163,12 +163,6 @@ export function range2(s:number,z:number,h:number,eyeS:number,eyeZ:number,eyeH:n
   return (h-eyeH)**2+(z-eyeZ)**2+(R-h)*(R-eyeH)*chord*chord;
 }
 
-export function trunk(form:number,height:number,width:number){
-  if(form>=PLANTED)return {top:height*.39,r:height*width*.031};
-  const fir=treeForm(form)===FIR;
-  return {top:height*(fir?.64:.35+forms[form].y*.5),r:height*width*(fir?.022:.037)};
-}
-
 // Fixed angular size, independent of the dynamic rendering resolution.
 // Changes of sun angle must not replant the forest.
 export function crownCount(scores:Float32Array,distance:number,fov:number){

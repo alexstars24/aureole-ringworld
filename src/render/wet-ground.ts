@@ -61,7 +61,8 @@ export function wetGround({ground,gradTex,noiseTex,rTex,sTex,localStrip,coarseSh
     const offset=warp.rg.mul(4.2).add(seam.rg.mul(.89));
     // Randomise which part of the scan belongs to a patch, not the
     // shape of the pebbles. Never let one patch span a full sand tile.
-    const blend=soilSamples(p.add(offset),1.58);
+    const gravelCells=soilSamples(p.add(offset),1.84);
+    const sandCells=soilSamples(p.sub(offset.yx),3.12);
     // Particle size is surveyed from transport and slope, not selected
     // anew by each fragment. Only the sub-cell edge uses grain noise.
     const quiet=smoothstep(.55,.08,coarseShare);
@@ -85,7 +86,8 @@ export function wetGround({ground,gradTex,noiseTex,rTex,sTex,localStrip,coarseSh
       const value=mean.toVar();
       If(weight.mul(resolve).greaterThan(0),()=>{
         const tap=(q:any)=>texture(map,q).depth(int(layer)).grad(project(dx),project(dy)).rgb;
-        value.assign(mix(mean,blend(tap,uv),resolve));
+        const cells=layer===L.sand?sandCells:gravelCells;
+        value.assign(mix(mean,cells(tap,uv,true,map===gN),resolve));
       });
       return value;
     })();

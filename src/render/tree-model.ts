@@ -1,13 +1,14 @@
 // One metre in the tree's frame. Only replace twigs by sprays as
 // the eye recedes; do not move an elbow or pick a different leader.
 import * as THREE from 'three/webgpu';
+import type {Limb,Joint} from '../game/scenery.ts';
 import {mulberry} from '../ring/noise.ts';
 import {broadPlan,thornSeeds,firPlan,between,sum,turn,type Point} from './branching.ts';
 
 export const WALK=0,BANK=1,RIDGE=2;
 export const foliageLayers=5; // four cut-outs and a solid blade with a rib
-type Geo = { pos: number[]; nrm: number[]; col: number[]; uvc: number[]; idx: number[]; curl?: boolean; fixed?: boolean };
-const newGeo = (): Geo => ({ pos: [], nrm: [], col: [], uvc: [], idx: [] });
+type Geo = { wood:Limb[]; pos: number[]; nrm: number[]; col: number[]; uvc: number[]; idx: number[]; curl?: boolean; fixed?: boolean };
+const newGeo = (): Geo => ({ wood:[], pos: [], nrm: [], col: [], uvc: [], idx: [] });
 /** uvc: UV, foliage layer + 1 (0 = wood) and whether rooted below the moving crown. */
 const pushV = (g: Geo, p: number[], n: number[], c: number[], uvc = [0, 0, 0]) => { g.pos.push(...p); g.nrm.push(...n); g.col.push(...c); g.uvc.push(...uvc,g.fixed?1:0); return g.pos.length / 3 - 1; };
 const norm = (v: number[]) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -15,6 +16,10 @@ const BARK = [.121, .086, .061];
 
 /** Tapered tube along a straight segment (branches and trunks). */
 function limb(g: Geo, a: number[], b: number[], r0: number, r1: number, sides: number, col = BARK) {
+  if(r0>=.0038){
+    const joint=(p:number[],r:number)=>({x:p[0],y:p[1],z:p[2],r,fixed:!!g.fixed});
+    g.wood.push([joint(a,r0),joint(b,r1)]);
+  }
   const d = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
   const ref = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
   const u = norm([d[1] * ref[2] - d[2] * ref[1], d[2] * ref[0] - d[0] * ref[2], d[0] * ref[1] - d[1] * ref[0]]);
@@ -37,6 +42,7 @@ function bole(g:Geo,seed:number,top:Point,rad:number,neck:number,cut:number){
   const rings=cut===RIDGE?[-.032,.19,top[1]]:low.concat(fir?[.218,.371,.642,top[1]]:[.244,top[1]]);
   const sides=cut===WALK?13:cut===BANK?7:5,stride=sides+1;
   const folds=Array.from({length:sides},(_,i)=>Math.sin(4.22*i)*.086+.133*(r()-.5));
+  let last:Joint|undefined;
   for(const y of rings){
     const t=y/top[1],a=seed*.7+.26*t,base=g.pos.length/3;
     const foot=Math.max(0,1-y/.118);
@@ -44,6 +50,9 @@ function bole(g:Geo,seed:number,top:Point,rad:number,neck:number,cut:number){
     const bend=Math.sin(t*Math.PI)*rad;
     const x=top[0]*t+bend*.22,z=top[2]*t-bend*.163;
     g.fixed=y<=.093;
+    const joint={x,y,z,r:thick*(1.04+.085*foot),fixed:g.fixed};
+    if(last)g.wood.push([last,joint]);
+    last=joint;
     for(let i=0;i<=sides;i++){
       const f=folds[i%sides],angle=a+Math.PI*2*(i%sides)/sides;
       const width=thick*(1+f*(.43+.95*foot)),ca=Math.cos(angle),sa=Math.sin(angle);
@@ -93,12 +102,12 @@ function flush(g:Geo,from:Point,tip:Point,a:number,size:number,colour:number[]){
 // down either side of the shoot instead of disappearing at grazing angles.
 function card(g: Geo, c: number[], ax: number[], ay: number[], col: number[], layer: number, normalAt: (p: number[]) => number[], aoAt: (p: number[]) => number) {
   const base = g.pos.length / 3;
-  if(layer===1){
-    const drop=Math.hypot(...ay)*.22;
+  if(layer===1||layer===3&&g.curl){
+    const drop=Math.hypot(...ay)*(layer===3?.31:.22);
     for(const u of [0,1])for(const v of [0,.5,1]){
       const p=c.map((x,i)=>x+ax[i]*(u-.5)+ay[i]*(v-.5));
       const side=2*v-1;
-      p[1]-=drop*side*side*(.77+u*.46);
+      p[1]-=drop*side*side*(.68+u*.62)+drop*u*side*.42;
       const n=norm(normalAt(p).map((x,i)=>x+ay[i]*side*.09/drop));
       pushV(g,p,n,col.map(x=>x*aoAt(p)),[u,v,layer+1]);
     }
@@ -107,7 +116,7 @@ function card(g: Geo, c: number[], ax: number[], ay: number[], col: number[], la
   }
   // Curl terminal sprays about their supporting twig. A shoot seen
   // from the path should not vanish into a single edge on a side step.
-  const bent=layer===2||layer===0&&g.curl;
+  const bent=layer===2||g.curl&&(layer===0||layer===3);
   for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
     const P = [c[0] + ax[0] * (u - 0.5) + ay[0] * (v - 0.5), c[1] + ax[1] * (u - 0.5) + ay[1] * (v - 0.5), c[2] + ax[2] * (u - 0.5) + ay[2] * (v - 0.5)];
     pushV(g, P, normalAt(P), col.map(x => x * aoAt(P)), [u, v, layer + 1]);
@@ -115,7 +124,7 @@ function card(g: Geo, c: number[], ax: number[], ay: number[], col: number[], la
   if(bent){
     // An outside spray bulges toward the light. Seen edge-on, a flat
     // cross would draw straight bright swords through a rounded tree.
-    const up=normalAt(c),depth=(layer===0?.19:.097)*Math.hypot(...ax);
+    const up=normalAt(c),depth=(layer===0?.23:.14)*Math.hypot(...ax);
     const heart=c.map((x,i)=>x+up[i]*depth);
     const m=pushV(g,heart,normalAt(heart),col.map(x=>x*aoAt(heart)),[.5,.5,layer+1]);
     for(let j=0;j<4;j++)g.idx.push(base+j,base+(j+1)%4,m);
@@ -128,6 +137,7 @@ function build(g: Geo) {
   b.setAttribute('vcol', new THREE.Float32BufferAttribute(g.col, 3));
   b.setAttribute('uvc', new THREE.Float32BufferAttribute(g.uvc, 4));
   b.setIndex(g.idx);
+  b.userData.wood=g.wood;
   return b;
 }
 
@@ -159,7 +169,7 @@ export function broadleaf(seed:number,cut:number,alder=false){
   const fine=mulberry(seed+611);
   function spray(p:Point,radius:number,dye:number,core=false){
     const angle=6.283*r(),leaf=colour.map(c=>c*dye);
-    const size=radius*2.47,sy=size*(thorn?.487:.772);
+    const size=radius*(cut===WALK?2.11:2.47),sy=size*(thorn?.487:.772);
     const outward=(q:number[])=>norm([q[0]*2.7+(q[0]-p[0])/radius,(q[1]-.544)*3.1+(q[1]-p[1])/radius,q[2]*2.7+(q[2]-p[2])/radius]);
     const ao=(q:number[])=>Math.min(1.32,.18+.64*q[1]+1.18*Math.hypot(q[0],q[2]));
     // Even the coarsest bough has the breadth of its terminal fan.
@@ -177,8 +187,8 @@ export function broadleaf(seed:number,cut:number,alder=false){
       const tint=leaf.map(v=>v*(.96+.25*fine()));
       if(cut===WALK&&!core&&i%2===0){
         limb(g,p,tip,.0036,.0011,3);
-        if(i===2||i===6){
-          flush(g,p,tip,b,.026,tint);
+        if(i===2||i===6||i===0||i===8){
+          flush(g,p,tip,b,thorn?.019:.027,tint);
           continue;
         }
       }
@@ -236,6 +246,7 @@ export function broadleaf(seed:number,cut:number,alder=false){
 // drops furthest; the fresh spray at the very tip curls back up.
 export function conifer(seed:number,cut:number){
   const g=newGeo(),r=mulberry(seed*389);
+  g.curl=cut===WALK;
   bole(g,seed,[0,.986,0],.022,.003,cut);
   if(cut===WALK){
     rootFlare(g,seed,.023,.73);
@@ -291,6 +302,7 @@ export function conifer(seed:number,cut:number){
 // Use smaller leaves on a shrub than on a mature tree.
 export function bush(seed:number,cut:number,twig=false){
   const g=newGeo(),r=mulberry(seed),fine=mulberry(seed*2);
+  g.curl=cut===WALK;
   const leaf=twig?[.045,.069,.036]:[.071,.108,.037];
   const nrm=(p:number[])=>norm([p[0],p[1]-.29,p[2]]);
   const ao=(p:number[])=>.47+.59*p[1]+.31*Math.hypot(p[0],p[2]);

@@ -93,7 +93,7 @@ export function withinReach(st:Body,look:{pitch:number;yaw:number},scene:RingSce
   }
   if(Math.abs(st.h-archive[0].h)<.32)for(const record of archive){
     if(Math.abs(record.s-s)>2.6||z<=record.z||z-record.z>2.6)continue;
-    consider({label:'Read record',record},record.s,record.z+.04,record.h+1.23,2.49);
+    consider({label:'Read record',record},record.s,record.z+.29,record.h+1.11,2.49);
   }
   for(const register of registers){
     if(Math.abs(register.s-s)>2.5||Math.abs(register.z-z)>2.5||Math.abs(register.h-st.h)>.32)continue;

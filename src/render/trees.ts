@@ -1,3 +1,4 @@
+import { timber,type Timber } from '../game/scenery.ts';
 import { blown, heading } from './wind.ts';
 import { brushSurvey, brushRadius as RB } from '../ring/understory.ts';
 // The survey owns sites and growth form. These are the nearby branching skeletons.
@@ -13,7 +14,7 @@ import { type WorldData } from '../ring/data.ts';
 import { mulberry } from '../ring/noise.ts';
 
 import type { Stratum } from '../ring/strata.ts';
-import { surveyStands, treeForm, profile, forms, range2, trunk, ALDER, FIR } from '../ring/stands.ts';
+import { surveyStands, treeForm, profile, forms, range2, ALDER, FIR } from '../ring/stands.ts';
 import { distantCrowns, standTint } from './crowns.ts';
 import type { Village } from '../ring/villages.ts';
 import { forestSampler } from '../ring/forest.ts';
@@ -172,8 +173,12 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const bend=shrub?float(0):habit.z.mul(tj.z.mul(.46).add(.77));
     const spread=shrub?float(1):habit.y.mul(y).add(1);
     const skew=shrub?float(0):sin(tj.x.mul(7).add(p.y.mul(8))).mul(.17).mul(grown);
-    const lx=p.x.mul(tj.y).mul(spread.add(skew)).add(ly.mul(bend));
-    const lz=p.z.mul(tj.y).mul(spread.sub(skew));
+    // Twist at the leader, not independently per spray. Keep every
+    // shared fork together; timber() applies the same twist to the wood.
+    const twist=shrub?float(0):tj.z.sub(.5).mul(.92).mul(y).mul(grown);
+    const tx=p.x.sub(p.z.mul(twist)),tz=p.z.add(p.x.mul(twist));
+    const lx=tx.mul(tj.y).mul(spread.add(skew)).add(ly.mul(bend));
+    const lz=tz.mul(tj.y).mul(spread.sub(skew));
     // Only small undergrowth changes scale. Use the player camera even in the shadow pass.
     let scale: any = ti.w;
     if (shrub) {
@@ -187,7 +192,8 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     (m as any).receivedShadowPositionNode = varying(C.bend(ti.x.add(dS), ti.z.add(dH), ti.y.add(dZ)), 'vWorldTr');
     const fr = C.frame(ti.x);
     const ny: any=n.y.mul(spread.mul(tj.y)).sub(n.x.mul(bend));
-    const nS = normalize(vec3(ca.mul(n.x).sub(sa.mul(n.z)),ny,sa.mul(n.x).add(ca.mul(n.z))));
+    const nx=n.x.sub(twist.mul(n.z)),nz=n.z.add(twist.mul(n.x));
+    const nS = normalize(vec3(ca.mul(nx).sub(sa.mul(nz)),ny,sa.mul(nx).add(ca.mul(nz))));
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
     const tint0=mix(vec3(.84,.94,.85),vec3(1.18,1.08,.96),tj.z);
     const dye=shrub?mix(vec3(1),vec3(1.63,1.01,.64),tj.w):(paint as any).element(tj.w.toInt());
@@ -202,8 +208,11 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
 
     // Filter the fine leaf and the whole spray independently. A single
     // channel set then carries the slopes and value of leaf OR bark.
-    const barkUV=varying(vec2(uvc.x.add(tj.z).add(uvc.y.mul(.19)),
-      uvc.y.mul(ti.w).mul(evergreen?.218:.26).add(tj.x)),'stemUV');
+    // Wrap whole cuts around a bole so the two vertices at its seam
+    // agree. Bark scales with circumference rather than stretching on old trees.
+    const wraps=ti.w.mul(tj.y).mul(evergreen?.119:.193).round().clamp(1,6);
+    const barkUV=varying(vec2(uvc.x.mul(wraps).add(tj.z).add(uvc.y.mul(.19)),
+      uvc.y.mul(ti.w).mul(evergreen?.286:.237).add(tj.x)),'stemUV');
     const finish=Fn(()=>{
       const dx=dFdx(barkUV).toVar(),dy=dFdy(barkUV).toVar();
       const detail=vec3(ft.gb.div(ft.a.max(.26)).sub(.5).mul(.57),ft.r.div(ft.a.max(.26)).mul(1.414)).toVar();
@@ -211,11 +220,11 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const grain=texture(C.bark,barkUV).grad(dx,dy).depth(int(RIND)).rgb.sub(.5).toVar();
         // Only a walker can resolve the small scales lifting at the edge.
         If(dCam.lessThan(13),()=>{
-          const scale=vec2(4,6.312);
+          const scale=vec2(3,5.78);
           const chips=texture(C.bark,barkUV.mul(scale)).grad(dx.mul(scale),dy.mul(scale)).depth(int(RIND));
           grain.addAssign(chips.rgb.sub(.5).mul(smoothstep(13,4,dCam)).mul(.63));
         });
-        detail.assign(vec3(grain.rg.mul(1.47),grain.b.mul(1.94).add(1).clamp(.27,1.91)));
+        detail.assign(vec3(grain.rg.mul(evergreen?1.49:1.12),grain.b.mul(evergreen?1.65:1.38).add(1).clamp(.27,1.91)));
       });
       return detail;
     })().toVar();
@@ -223,7 +232,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const side=cross(sky,normal);
     const grain=normal.add(side.mul(finish.x)).add(cross(normal,side).mul(finish.y));
     m.normalNode=transformNormalToView(normalize(grain));
-    const soil=shrub?float(0):smoothstep(.133,.014,y).mul(select(isLeaf,0,1));
+    const soil=shrub?float(0):smoothstep(1.13,.12,y.mul(ti.w)).mul(select(isLeaf,0,1));
     const damp=varying(soil.mul(tj.z.mul(.65).add(.41)),'dampRoot');
     const moss=vec3(.71,1.17,.49).sub(1).mul(damp).mul(smoothstep(.49,1.3,finish.z));
     const colour=col.mul(moss.add(1)).mul(finish.z);
@@ -259,7 +268,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
   const understory=brushSurvey(world,fAt,detailAt,allow);
   const survey=surveyStands(world,villages,beds,fAt,detailAt,allow,ground);
   const crowns=distantCrowns(scene,fol,C,survey,shape,paint);
-  const trunks:{s:number;z:number;h:number;top:number;r:number}[]=[];
+  const trunks:Timber[]=[];
   let lastS=NaN,lastZ=NaN,lastH=NaN,lastLens=0;
   return {
     trunks,
@@ -284,12 +293,14 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         if(d2>reach*reach)return false;
         const cut=d2<((38+17*tint)*lens)**2?WALK:d2<((76+39*tint)*lens)**2?BANK:RIDGE;
         const thorn=thornIndex(id);
-        const K=trees[cut][thorn>=0?5+thorn:kind===ALDER?4:(kind===FIR?0:2)+id%2];
+        const slot=thorn>=0?5+thorn:kind===ALDER?4:(kind===FIR?0:2)+id%2;
+        const K=trees[cut][slot];
+        // A full batch falls back to the distant cut at the same root.
+        if(d2<105**2)trunks.push(timber(s,z,h,height,angle,width,tint,id,trees[WALK][slot].geo.userData.wood));
         if(K.n>=K.limit)return false;
         const o=4*K.n++;
         K.inst[o]=s;K.inst[o+1]=z;K.inst[o+2]=h;K.inst[o+3]=height;
         K.inst2[o]=angle;K.inst2[o+1]=width;K.inst2[o+2]=tint;K.inst2[o+3]=profile(form);
-        if(d2<86*86)trunks.push({s,z,h,...trunk(form,height,width)});
         return true;
       });
       for(const p of survey.shrubs){
@@ -298,12 +309,16 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         if(d>RB*RB)continue;
         const K=bushes[d<NEAR_B*NEAR_B?0:1][0];if(K.n>=K.limit)continue;
         const o=4*K.n++;
+        if(p.height*p.width>1.9&&d<80**2)
+          trunks.push(timber(p.s,p.z,p.h,p.height,p.heading,p.width,p.tint,0,bushes[0][0].geo.userData.wood,true));
         K.inst.set([p.s,p.z,p.h,p.height],o);K.inst2.set([p.heading,p.width,p.tint,0],o);
       }
       understory(camS,camZ,camH,(p,d2)=>{
         const K=bushes[d2<NEAR_B**2?0:1][+p.scrub];
         if(K.n>=K.limit)return;
         const j=4*K.n++;
+        if(p.height*p.width>1.9&&d2<80**2)
+          trunks.push(timber(p.s,p.z,p.h,p.height,p.angle,p.width,p.tint,0,bushes[0][+p.scrub].geo.userData.wood,true));
         K.inst[j]=p.s;K.inst[j+1]=p.z;K.inst[j+2]=p.h;K.inst[j+3]=p.height;
         K.inst2[j]=p.angle;K.inst2[j+1]=p.width;K.inst2[j+2]=p.tint;K.inst2[j+3]=p.grass;
       });

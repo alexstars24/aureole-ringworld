@@ -1,17 +1,43 @@
 // Moving bodies are not walls. Lose the part of a step into a neighbour,
 // slide across the shoulder, but never have a passing animal push a still
 // traveller through a wall. Solid architecture always resolves last.
+import {woodContact,woodHeight,type Timber,type Stone} from './scenery.ts';
 import type { BellHull } from '../ring/bell-hull.ts';
 import { offset } from '../ring/country.ts';
 type Volume={s:number;z:number;bottom:number;top:number;r:number};
 
+const rim=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
 export class Neighbours {
   private bodies:Volume[]=[];
   private count=0;
+  private wood:ReturnType<Timber['build']>=[];
+  private stone:Stone[]=[];
+  scenery(s:number,z:number,h:number,trees:Timber[],rocks:Stone[],reach:number){
+    for(const t of trees){
+      if(Math.abs(offset(s-t.s))>reach+t.extent||Math.abs(z-t.z)>reach+t.extent||
+         h>t.h+t.top+reach||h<t.h-reach-3)continue;
+      for(const v of t.rods??=t.build()){
+        if(v.low>h+reach+2||v.high<h-reach)continue;
+        if(Math.abs(offset(s-v.s))>reach+Math.abs(v.x)+v.r||Math.abs(z-v.z)>reach+Math.abs(v.d)+v.r)continue;
+        this.wood.push(v);
+      }
+    }
+    for(const b of rocks)if(Math.abs(offset(s-b.s))<reach+b.r&&Math.abs(z-b.z)<reach+b.r&&Math.abs(h-b.h)<reach+b.top)
+      this.stone.push(b);
+  }
   private caps:BellHull[]=[];
   addCap(shell:BellHull){this.caps.push(shell);}
   support(s:number,z:number,foot:number){
     let high=-Infinity;
+    for(const v of this.wood){
+      if(v.low>foot+.23||v.high<=high||Math.abs(z-v.z)>Math.abs(v.d)+v.r)continue;
+      const y=woodHeight(v,s,z,1);
+      if(foot>=y-.23)high=Math.max(high,y);
+    }
+    for(const b of this.stone){
+      const q=b.at(s,z);
+      if(q&&foot>=q.high-.28)high=Math.max(high,q.high);
+    }
     for(const cap of this.caps){
       const q=cap.at(s,z);
       if(q&&foot>=q.high-.26)high=Math.max(high,q.high);
@@ -24,6 +50,15 @@ export class Neighbours {
   }
   soffit(s:number,z:number,foot:number){
     let low=Infinity;
+    for(const v of this.wood){
+      if(v.high<=foot||v.low>=low||Math.abs(z-v.z)>Math.abs(v.d)+v.r)continue;
+      const y=woodHeight(v,s,z,-1);
+      if(foot<y)low=Math.min(low,y);
+    }
+    for(const b of this.stone){
+      const q=b.at(s,z);
+      if(q&&foot<q.low)low=Math.min(low,q.low);
+    }
     for(const cap of this.caps){
       const q=cap.at(s,z);
       if(q&&foot<q.low)low=Math.min(low,q.low);
@@ -38,7 +73,7 @@ export class Neighbours {
   // bodies still stop a footstep, never the camera.
   private fixed=0;
   sealScenery(){this.fixed=this.count;}
-  clear(){this.caps.length=this.fixed=this.count=0;}
+  clear(){this.stone.length=this.wood.length=this.caps.length=this.fixed=this.count=0;}
   add(s:number,z:number,bottom:number,height:number,r:number){
     const top=bottom+height;
     const v=this.bodies[this.count++];
@@ -47,6 +82,20 @@ export class Neighbours {
   }
   gap(s:number,z:number,h:number,r:number,limit=this.count){
     let gap=Infinity;
+    for(const v of this.wood){
+      if(v.low>h+2||v.high<h-2||Math.abs(z-v.z)>Math.abs(v.d)+v.r+r+2||
+         Math.abs(offset(s-v.s))>Math.abs(v.x)+v.r+r+2)continue;
+      gap=Math.min(gap,woodContact(v,s,z,h,0,r).distance);
+    }
+    for(const b of this.stone){
+      if(Math.abs(z-b.z)>b.r+r||Math.abs(offset(s-b.s))>b.r+r||Math.abs(h-b.h)>b.top+r)continue;
+      const q=b.at(s,z);
+      if(q)gap=Math.min(gap,Math.max(q.low-h,h-q.high)-r);
+      else if(r>0)for(const [u,v] of rim){
+        const edge=b.at(s+r*u,z+r*v);
+        if(edge&&h>=edge.low&&h<=edge.high){gap=Math.min(0,gap);break;}
+      }
+    }
     for(const cap of this.caps){
       const q=cap.at(s,z);
       if(q)gap=Math.min(gap,Math.max(q.low-h,h-q.high)-r);
@@ -70,6 +119,39 @@ export class Neighbours {
       const a=r*dx/d,b=r*dz/d;
       if(blocked(s,z)||blocked(s+a,z+b)&&!blocked(fromS+a,fromZ+b)){
         if(!blocked(fromS,fromZ))return [fromS,fromZ];
+      }
+    }
+    for(const v of this.wood){
+      if(h>=v.high||h+height<=v.low||Math.abs(z-v.z)>Math.abs(v.d)+v.r+r||
+         Math.abs(offset(s-v.s))>Math.abs(v.x)+v.r+r)continue;
+      const hit=woodContact(v,s,z,h,height,r);
+      if(hit.distance>=0||hit.rise>=hit.radius)continue;
+      const top=woodHeight(v,s,z,1);
+      if(h>=top-.23&&top!==-Infinity)continue;
+      if(v.high<=h+.23)continue;
+      const len=Math.hypot(hit.u,hit.w);
+      if(len<1e-7)return [fromS,fromZ];
+      const push=(Math.sqrt(hit.radius**2-hit.rise**2)+r)/len-1;
+      if(push>0){s+=hit.u*push;z+=hit.w*push;}
+    }
+    // Feet may step onto a shelf; a shoulder may skim it. Test the
+    // leading arc of the body against the section rather than a bounding disk.
+    for(const b of this.stone){
+      if(Math.abs(z-b.z)>b.r+r||Math.abs(offset(s-b.s))>b.r+r)continue;
+      const blocked=(x:number,y:number)=>{
+        const q=b.at(x,y);
+        return q&&q.high>h+.28&&q.low<h+height;
+      };
+      if(blocked(s,z)&&!blocked(fromS,fromZ))return [fromS,fromZ];
+      const dx=offset(s-fromS),dz=z-fromZ;
+      for(const [u,v] of rim){
+        if(dx*u+dz*v<=0)continue;
+        const a=u*r,c=v*r;
+        if(blocked(s+a,z+c)&&!blocked(fromS+a,fromZ+c)){
+          if(!blocked(fromS+a,z+c))s=fromS;
+          else if(!blocked(s+a,fromZ+c))z=fromZ;
+          else return [fromS,fromZ];
+        }
       }
     }
     for(let i=0;i<this.count;i++){

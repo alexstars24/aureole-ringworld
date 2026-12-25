@@ -79,13 +79,20 @@ export function bedStones(scene:T.Scene,masonry:Masonry,seat:(s:number,z:number)
   const place=(p:T.Node<'vec3'>)=>axis.t.mul(c.mul(p.x).sub(s.mul(p.z))).add(axis.up.mul(p.y)).add(vec3(0,0,s.mul(p.x).add(c.mul(p.z))));
   const size=vec3(b.w,f.z,f.y),fade=smoothstep(18,11,length(base.sub(C.uCamPos)));
   const m=new T.MeshStandardNodeMaterial({roughness:.73});
-  m.positionNode=base.add(place(positionGeometry.mul(size)).mul(fade));
-  m.normalNode=transformNormalToView(normalize(varying(place(normalGeometry.div(size)))));
+  // Vary bedding and fracture angle within the lens. Apply the
+  // inverse transpose of the two shears to the smooth cut normal.
+  const shear=sin(f.x.mul(7).add(f.w.mul(21))).mul(.34);
+  const rake=f.w.sub(.5).mul(.57);
+  const x=positionGeometry.x.add(positionGeometry.y.mul(shear));
+  const p=vec3(x,positionGeometry.y.add(x.mul(rake)),positionGeometry.z).mul(size);
+  const ny=normalGeometry.y.sub(normalGeometry.x.mul(shear));
+  const n=vec3(normalGeometry.x.sub(ny.mul(rake)),ny,normalGeometry.z);
+  m.positionNode=base.add(place(p).mul(fade));
+  m.normalNode=transformNormalToView(normalize(varying(place(n.div(size)))));
   const tone=vec3(.108,.106,.096).add(vec3(.155,.118,.073).mul(f.w))
     .mul(smoothstep(-.31,.54,positionGeometry.y).mul(.61).add(.39));
   // Reuse the local rock scan at real grain scale without another
   // texture atlas. A little vertical shear carries grain onto the rim.
-  const p=positionGeometry.mul(size);
   const uv=varying(p.xz.add(vec2(.42,.29).mul(p.y)).mul(1.79).add(vec2(f.w,f.x)));
   const stone=texture(C.ground,uv).depth(int(C.rock)).rgb.div(vec3(C.mean[0],C.mean[1],C.mean[2]));
   m.colorNode=varying(tone).mul(stone.mul(.44).add(.56).clamp(.5,1.57));
@@ -98,7 +105,7 @@ export function bedStones(scene:T.Scene,masonry:Masonry,seat:(s:number,z:number)
     const bed=seat(s,z);
     if(masonry.eyeGap(s,z,bed,r)<=0)return;
     const k=count++*8,q=buffer;
-    q[k]=s;q[k+1]=bed-.07*rise;q[k+2]=z;q[k+3]=r;q[k+4]=a;q[k+5]=w;q[k+6]=rise;q[k+7]=dye;
+    q[k]=s;q[k+1]=bed-(.09+.31*dye)*rise;q[k+2]=z;q[k+3]=r;q[k+4]=a;q[k+5]=w;q[k+6]=rise;q[k+7]=dye;
   };
   const gather=bedWindow(5,limit*8,(x,y,out)=>{
     if(!wetCell(world,x,y))return 0;

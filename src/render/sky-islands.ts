@@ -445,24 +445,28 @@ function buildPoolGeometry(spec:SkyIslandSpec,bed:Stratum){
 // after take-off. Each row has a physical flight time, not a UV speed.
 function buildCascadeGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
   const f=spec.cascade!,pool=spec.pool!,path=fallPath(spec);
-  const rand=mulberry(9137),strands=76,steps=146;
+  const rand=mulberry(9137),strands=76,steps=96;
   const pos:number[]=[],parcels:number[]=[],idx:number[]=[];
   for(let i=0;i<strands;i++){
-    const centre=f.width*((i+.5)/strands-.5);
+    const lip=(k:number)=>f.width*((k+(k===0||k===strands?0:.23*Math.sin(k*3.82)))/strands-.5);
+    const centre=(lip(i)+lip(i+1))*.5,half=(lip(i+1)-lip(i))*.5;
     const phase=rand()*Math.PI*2;
     const spread=(rand()-.5)*4,run=(rand()-.5)*5;
     for(let j=0;j<=steps;j++){
       const t=j/steps;
       const reach=f.run+path.throwDistance*t+run*t*t;
-      for(const side of [-1,1]){
-        const v=centre*(1+.52*t*t)+spread*t*t+side*f.width/(2*strands)*(1+12*t*t+1.96*ss(.02,.47,t));
-        pos.push(pool.localS+f.dirS*reach-f.dirZ*v,f.localH-f.drop*t*t,
-          pool.localZ+f.dirZ*reach+f.dirS*v);
+      // Spend the longitudinal samples on a curved cross-section instead.
+      for(const side of [-1,0,1]){
+        const width=half*(1+(5+3*Math.cos(phase))*t*t+1.96*ss(.02,.47,t));
+        const v=centre*(1+.52*t*t)+spread*t*t+side*width;
+        const runout=reach+width*t*(.74*(1-side*side)+.31*side*Math.sin(phase));
+        pos.push(pool.localS+f.dirS*runout-f.dirZ*v,f.localH-f.drop*t*t,
+          pool.localZ+f.dirZ*runout+f.dirS*v);
         parcels.push(t,phase,side,centre);
       }
       if(j){
-        const k=pos.length/3-2;
-        idx.push(k-2,k-1,k,k-1,k+1,k);
+        const k=pos.length/3-3;
+        idx.push(k-3,k-2,k,k-2,k+1,k,k-2,k-1,k+1,k-1,k+2,k+1);
       }
     }
   }
@@ -747,11 +751,19 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
 
       const glow: any = varying(aAux.x, 'vCoreGlow');
       const metal:any=varying(aAux.y,'vCoreMetal');
-      const worn=mx_noise_float(p.mul(3.8)).mul(.13).add(mx_noise_float(p.mul(.53)).mul(.2)).add(.92);
+      // Work in the original cut, so rolling bands carry their wear.
+      const local=varying(vec3(p),'vCoreCut');
+      const grain=select(abs(n.y).greaterThan(.75),local.xz,
+        vec2(select(abs(n.x).greaterThan(abs(n.z)),local.z,local.x),local.y));
+      const [r,g,b]=C.means[L.rock];
+      const tooth=dot(texture(C.ground,grain.mul(vec2(.47,.76))).depth(int(L.rock)).rgb
+        .div(vec3(r,g,b)),vec3(.31,.55,.14)).clamp(.46,1.56).sub(1);
+      const wear=mx_noise_float(local.mul(.53)).mul(.27).add(tooth.mul(.49));
+      const worn=wear.add(.928);
       const alb=mix(vec3(.104,.146,.164),vec3(.316,.161,.058),metal).mul(worn);
       mat.colorNode = alb;
-      mat.roughnessNode = mix(float(.66),float(.34),metal);
-      mat.metalnessNode = mix(float(.18),float(.62),metal);
+      mat.roughnessNode = mix(float(.73),float(.38),metal).sub(wear.mul(.29)).clamp(.21,.91);
+      mat.metalnessNode = mix(float(.12),float(.66),metal).add(wear.mul(.18));
 
       const pulse = sin(C.uTime.mul(1.8).add(spec.anchorPose.s * 0.01)).mul(0.18).add(0.92);
       const coreTint = spec.core.tint === 'cold'

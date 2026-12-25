@@ -1,3 +1,4 @@
+import {rockIndex,type Stone} from '../game/scenery.ts';
 import { stripView } from './surfaces.ts';
 import { wrap, offset } from '../ring/country.ts';
 import type { ShoreField } from '../ring/shore.ts';
@@ -99,10 +100,12 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     const a1 = new THREE.InstancedBufferAttribute(inst, 4), a2 = new THREE.InstancedBufferAttribute(inst2, 4);
     geo.setAttribute('ri', a1); geo.setAttribute('rj', a2); geo.instanceCount = 0;
     const eye=visibleInstances(scene,geo,m,C.layer,'ri','rj',{cuts,bands:rockBands,active});
-    return { geo, inst, inst2, a1, a2, eye, n: 0 };
+    const near=cuts[cuts.length-1];
+    const stone=rockIndex(near.attributes.position.array,near.index!.array);
+    return { geo, inst, inst2, a1, a2, eye, stone, n: 0 };
   });
 
-  const blocks:{s:number;z:number;h:number;r:number;top:number}[]=[];
+  const blocks:Stone[]=[];
   let lastS = NaN, lastZ = NaN;
   const H = world.height;
   const slopeAt = (s: number, z: number) => Math.hypot((sampleField(H, s + DX, z) - sampleField(H, s - DX, z)) / (2 * DX), (sampleField(H, s, z + DX) - sampleField(H, s, z - DX)) / (2 * DX));
@@ -214,10 +217,6 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
           K.inst2[o+3]=2+.22*(r5-.5);
           K.inst[o+2]=h+detailAt(s,z)-size*(.073+sl*.37);
         }
-        if(d<86&&size>.84){
-          const top=size*.62*K.inst2[o+1];
-          if(K.inst[o+2]+top>h+.42)blocks.push({s,z,h:K.inst[o+2],top,r:size*.68});
-        }
         K.n++;
         // A broken parent leaves a short trail of chips. Seed off the fixed
         // terrain cell, not the camera. Every fragment has its own contact
@@ -255,6 +254,13 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         }
       }
       for (const k of kinds) {
+        // Include shelf fragments and plunge-pool fans as well as
+        // ordinary stones. No centre-height rejection on sloping ground.
+        const a=k.inst,b=k.inst2;
+        for(let i=0;i<4*k.n;i+=4){
+          if(a[i+3]<.34||offset(a[i]-camS)**2+(a[i+1]-camZ)**2>112**2)continue;
+          blocks.push(k.stone(a[i],a[i+1],a[i+2],a[i+3],b[i],b[i+1],b[i+3]>1?b[i+3]-2:0));
+        }
         k.a1.needsUpdate = true; k.a2.needsUpdate = true;
         k.a1.clearUpdateRanges(); k.a1.addUpdateRange(0, k.n * 4); k.a2.clearUpdateRanges(); k.a2.addUpdateRange(0, k.n * 4);
         k.geo.instanceCount = k.n;k.eye.populate();

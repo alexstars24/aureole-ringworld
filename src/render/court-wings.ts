@@ -19,7 +19,8 @@ export function courtWings(B:Builder,body:Masonry,stair:Stair,seat:Seat){
   const near=(x:number,d:number)=>B.at(s,z,Math.PI/2,nearKey(s+x,z+d));
   const box=(x:number,d:number,w:number,l:number,y:number,t:number,c=oak,m=JOINERY,solid=false)=>{
     B.box(x-w/2,x+w/2,y,y+t,d-l/2,d+l/2,c,m,true);
-    if(solid)body.add(s+x,z+d,w,l,y,y+t,false,true);
+    if(solid||t>=.07&&Math.min(w,l)>=.15&&Math.max(w,l,t)>=.36)
+      body.add(s+x,z+d,w,l,y,y+t,false,solid);
   };
   // Slender returns, bronze fittings and a small personal lamp in each
   // lodging. These are real households, with their own door and bed.

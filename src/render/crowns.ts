@@ -1,6 +1,6 @@
 // The last cut of a tree keeps its crown and trunk, on the actual root.
 // Project the upright profile into its plan view as the eye rises. The
-// opposite bank and the overhead forest both take two triangles a tree.
+// eye sees the convex shoulder; parallel shadow rays only need the outline.
 import { leafCoverage, stripView } from './surfaces.ts';
 import * as T from 'three/webgpu';
 import {Fn,attribute,cameraPosition,cameraProjectionMatrix,select,cross,dot,float,mix,normalize,positionGeometry as p,
@@ -27,9 +27,10 @@ export function standTint(s: any, z: any, k: any) {
 type Survey=ReturnType<typeof surveyStands>;
 export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,survey:Survey,shape:any,paint:any){
   const grid=new T.Float32BufferAttribute([-1,-1,0, 1,-1,0, 1,1,0, -1,1,0],3);
-  const geometry=()=>{
+  const crown=new T.Float32BufferAttribute([...grid.array,0,.24,1],3);
+  const geometry=(sun=false)=>{
     const geo=new T.InstancedBufferGeometry();
-    geo.setIndex([0,1,2,0,2,3]);geo.setAttribute('position',grid);
+    geo.setIndex(sun?[0,1,2,0,2,3]:[0,1,4,1,2,4,2,3,4,3,0,4]);geo.setAttribute('position',sun?grid:crown);
     const data=new T.InstancedInterleavedBuffer(new Float32Array(STRIDE*survey.total),STRIDE);
     geo.setAttribute('root',new T.InterleavedBufferAttribute(data,4,0));
     geo.setAttribute('form',new T.InterleavedBufferAttribute(data,4,4));
@@ -57,7 +58,8 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   const tilt=habit.z.mul(form.z.mul(.46).add(.77));
   const center=base.add(up.add(along.mul(tilt)).mul(root.w).mul(axis));
   const sweep=along.mul(p.y.mul(plateSpan*.5).mul(tilt).mul(elevated.oneMinus()));
-  const pos=center.add(horizontal.add(vertical).add(sweep).mul(root.w));
+  const depth=ray.mul(w.mul(p.z).mul(.43));
+  const pos=center.add(horizontal.add(vertical).add(sweep).add(depth).mul(root.w));
   const flat=cross(up,side).mul(select(dot(up,ray).lessThan(0),-1,1));
   const lateral=side.mul(p.x).add(flat.mul(p.y));
   const material=new T.MeshLambertNodeMaterial({side:T.DoubleSide});
@@ -123,7 +125,7 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
 
   // Sunward silhouettes cast even when the eye is facing away. Do not
   // submit this cut to the close map: the real branches already cast there.
-  const sun=geometry();
+  const sun=geometry(true);
   const shade=new T.Mesh(sun.geo,material);
   shade.name='Woodland shade';shade.frustumCulled=false;shade.castShadow=true;
   shade.layers.set(SUN_MID);scene.add(shade);

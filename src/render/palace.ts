@@ -20,9 +20,9 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
   const {s,z:originZ,h:floor}=courtSite(),centre=court.hallX;
   const landing=floor-court.rise;
   const reset=()=>B.at(s,originZ,Math.PI/2);
-  function slab(x:number,z:number,w:number,d:number,b:number,t:number,c=lime,solid=false,material=stone){
+  function slab(x:number,z:number,w:number,d:number,b:number,t:number,c=lime,solid=false,material=stone,steps=false){
     B.box(x-w/2,x+w/2,b,t,z-d/2,z+d/2,c,material,true);
-    if(solid||t-b>=1.5&&Math.min(w,d)>=.08)body.add(s+x,originZ+z,w,d,b,t,false,solid);
+    if(solid||!steps&&t-b>=.07&&Math.min(w,d)>=.08)body.add(s+x,originZ+z,w,d,b,t,false,solid);
   }
   function column(x:number,z:number,r:number,b:number,t:number){
     const tall=t-b>23;
@@ -597,6 +597,8 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
     // the bracket ties the outer rib back into the top walkway.
     if(i%2===0){
       B.box(.47,3.25,floor+61.48,floor+61.72,-.16,.16,brass,METAL,true);
+      body.beam(s+x+1.86*ca,originZ+z+1.86*sa,2.78,.32,floor+61.48,floor+61.72,a);
+      body.add(s+x+3.03*ca,originZ+z+3.03*sa,1.17,1.17,floor+61.48-3.19*.515,floor+61.48-.34*.515,true);
       B.rake(.5,floor+59.72,2.43,floor+61.51,-.105,.105,.16,brass,METAL);
       pendant(B,3.03,floor+61.48,0,.515,2.53);
     }
@@ -708,7 +710,7 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
   // picked out in brass against the back of the oak chair.
   for(let j=0;j<4;j++){
     const width=13-j*.71,lo=floor+j*.18,edge=127.5+j*.48;
-    slab(132+j*.24,0,9-j*.48,width,lo,lo+.18,j%2?lime:cream);
+    slab(132+j*.24,0,9-j*.48,width,lo,lo+.18,j%2?lime:cream,false,stone,true);
     for(const k of [-1,1])body.add(s+132+j*.24,originZ+k*(width+10)/4,9-j*.48,(width-10)/2,lo,lo+.18,false,true);
     slab(edge+.12,0,.048,width-.09,lo+.18,lo+.186,shade);
   }

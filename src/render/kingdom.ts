@@ -37,14 +37,15 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  function block(x:number,d:number,w:number,l:number,b:number,t:number,color=chalk,material=stone,solid=false,deck=false){
    if(t<=b)return;
    B.box(x-w/2,x+w/2,b,t,d-l/2,d+l/2,color,material,deck||!solid&&t-b<.75);
-   // Full-height masonry, including recessed backs and buttresses,
+   // Masonry, including recessed backs, parapets and transverse beams,
    // is structural by default. Thin relief and painted lights are not.
-   if(solid||t-b>=1.5&&Math.min(w,l)>=.15&&material!==GLOW)
+   if(solid||material!==GLOW&&Math.min(w,l)>=.15&&
+     (t-b>=1.5||t-b>=.14&&Math.max(w,l)>=.88||t-b>=.58&&Math.min(w,l)>=.21))
      body.add(s+x,z+d,w,l,b,t,false,deck);
  }
  function shaft(x:number,d:number,r:number,b:number,t:number,color=chalk,solid=false,n=12){
    B.cyl(x,d,r,b,t,n,color,color===gold?METAL:stone);
-   if(solid||r>=.18&&t-b>=1.5)body.add(s+x,z+d,2*r,2*r,b,t,true);
+   if(solid||r>=.18&&t-b>=.45)body.add(s+x,z+d,2*r,2*r,b,t,true);
  }
  function taper(x:number,d:number,r:number,r2:number,y:number,t:number,c:number[],sides=12){
    const slope=(r-r2)/(t-y),norm=Math.hypot(1,slope);
@@ -1321,7 +1322,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  at(16361,0);
  block(0,0,11,141,137,150,base,stone,true,true);
  const runCentre=(inlet+brink)/2-s;
- block(runCentre,0,brink-inlet,141,197.9,raceFloor,[.075,.099,.092],stone,true,true);
+ block(runCentre,0,brink-inlet,141,197.83,raceFloor,[.075,.099,.092],stone,true,true);
  B.box(inlet-s,brink-s,197.83,197.92,-70.5,70.5,grey,stone,true);
  for(let i=-4;i<=4;i++){
    const d=i*16;

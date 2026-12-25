@@ -43,20 +43,28 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) 
     const len = Math.hypot(dx, dy), fx = dx / len, fz = dy / len;      // fall direction in (s, z)
     const s0 = (x + 0.5) * DX + fx * DX * 0.9, z0 = -HW + (y + 0.5) * DX + fz * DX * 0.9;
     const hw = DX * 0.75, px = -fz * hw, pz = fx * hw;                 // half width across the fall
-    const top = W[i] + 0.1, bot = base - 0.3, b0 = pos.length / 3;
+    const top = W[i] + 0.1, bot = base - 0.3;
     // Equal time steps give a curved silhouette and an accelerating fall.
     const lean = Math.min(6, (top - bot) * 0.08);
     const duration=Math.sqrt(2*(top-bot)/9.81);
+    // Cross-stream velocity changes across a ledge. Pin the lip;
+    // a faster tongue projects beyond the thinner water at either bank.
+    const seed=(i*2.39996)%6.283;
     for(let j=0;j<=10;j++){
-      const u=j/10,h=top-(top-bot)*u*u,out=lean*u;
-      for(const side of [-1,1]){
-        pos.push(s0+px*side+fx*out,h,z0+pz*side+fz*out);
-        uv.push((s0+px*side)*-fz+(z0+pz*side)*fx,h);
-        nrm.push(-fx,-fz,out);
-        age.push(u*duration);phase.push(0);
+      const u=j/10,h=top-(top-bot)*u*u;
+      for(let lane=0;lane<=4;lane++){
+        const side=lane*.5-1;
+        const roll=Math.sin(seed+lane*2.19);
+        const run=lean*u*(1+.15*roll-.24*side*side);
+        const spread=side*(1+.13*u*u)+.12*u*roll;
+        const rake=(.48*side-.65*Math.cos(seed+lane*2.19))*lean*u/hw;
+        pos.push(s0+px*spread+fx*run,h,z0+pz*spread+fz*run);
+        uv.push(s0*-fz+z0*fx+spread*hw,h);
+        nrm.push(fx-fz*rake,fz+fx*rake,run);
+        age.push(u*duration);phase.push(seed+side);
+        const k=pos.length/3-1;
+        if(lane&&j)idx.push(k-6,k-5,k-1,k-5,k,k-1);
       }
-      const k=b0+2*j;
-      if(j)idx.push(k-2,k-1,k,k-1,k+1,k);
     }
     lips++;
   }
@@ -67,7 +75,10 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) 
   for (const [centre,width,reach] of races) {
     const count = Math.ceil(width / 1.12), step = width / count;
     for (let strand=0; strand<count; strand++) {
-      const base = pos.length/3, offset = (strand+.5)*step-width/2;
+      // Shared boundaries but unequal openings, including the two jambs.
+      const edge=(i:number)=>step*(i+(i===0||i===count?0:.19*Math.sin(7.3*i+centre)));
+      const offset=(edge(strand)+edge(strand+1)-width)*.5;
+      const span=edge(strand+1)-edge(strand);
       const throwS = reach*(.89+.24*rand()), drift = offset*.23 + (rand()-.5)*1.63;
       const angle = 6.28*rand(), breadth = .06+.16*rand();
       // Shared edges until the stream is clear of the masonry. The old
@@ -77,13 +88,17 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) 
         const u=j/40,x=brink+throwS*u;
         const h=raceLevel(brink)-55.1*u*u;
         const z=centre+offset+drift*u*u+.49*Math.sin(angle+u*9)*u;
-        for (const side of [-1,1]) {
-          const d=z+side*step*(.5+u*u*breadth+.16*u*(1+Math.sin(angle+13*u)));
-          pos.push(x+side*.23*u,h,d);uv.push(d,h);
-          nrm.push(1,side*.14*u,x-brink);
+        for (const side of [-1,0,1]) {
+          const d=z+side*span*(.5+u*u*breadth+.16*u*(1+Math.sin(angle+13*u)));
+          const bow=.22*span*u*(1+.32*Math.sin(angle+u*6));
+          pos.push(x+side*.09*u+(1-side*side)*bow,h,d);uv.push(d,h);
+          nrm.push(1,(side*bow*2-.09*u)/span,x-brink);
           age.push(u*Math.sqrt(2*55.1/9.81));phase.push(angle);
         }
-        if(j){const k=base+j*2;idx.push(k-2,k-1,k,k-1,k+1,k);}
+        if(j){
+          const k=pos.length/3-3;
+          idx.push(k-3,k-2,k,k-2,k+1,k,k-2,k-1,k+1,k-1,k+2,k+1);
+        }
       }
       lips++;
     }
@@ -117,13 +132,14 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) 
   const released=varying(float(release),'vRelease'),elapsed=varying(flight,'vTravel');
   // The stream thins as it accelerates. Aeration starts inside each
   // falling jet and spreads through the broken lower third.
-  const comb=sin(vUV.x.mul(2.71).add(released.mul(4.36))).mul(.54)
-    .add(sin(vUV.x.mul(4.7).sub(released.mul(7.2))).mul(.29));
+  const parcel=varying(seed,'vJet');
+  const comb=sin(vUV.x.mul(2.71).add(parcel).add(released.mul(4.36))).mul(.54)
+    .add(sin(vUV.x.mul(4.7).sub(released.mul(7.2)).sub(parcel)).mul(.29));
   const chop=sin(vUV.x.mul(11.9).add(released.mul(13.8)).add(comb.mul(2.2)));
   const film=normalize(fr.up.add(fr.t.mul(chop.mul(.08))).add(vec3(0,0,comb.mul(.076))));
   const falling=normalize(fr.t.mul(fnA.x).add(vec3(0,0,fnA.y.add(chop.mul(.24)))).add(fr.up.mul(.13)));
   m.normalNode=transformNormalToView(normalize(mix(film,falling,turn)));
-  const spray=smoothstep(2.71,3.36,elapsed);
+  const spray=smoothstep(2.71,3.36,elapsed.add(sin(parcel).mul(.31)));
   const froth=smoothstep(.52,2.89,elapsed.add(comb.mul(.54)).add(chop.mul(.19))).mul(air);
   const body=mix(vec3(.035,.118,.128),vec3(.38,.506,.523),froth);
   m.colorNode=body;

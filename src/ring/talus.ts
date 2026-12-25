@@ -23,10 +23,9 @@ export function talus(body:Masonry,ground:(s:number,z:number)=>number,cap:Stratu
     const roof=cap.at(s,v);
     const half=radius*(.61*thick*Math.cos(tilt)+.81*Math.abs(Math.sin(tilt)));
     const h=floor-half*(.11+r()*.32);
-    const top=h+half;
     if(roof&&roof.edge>0&&roof.low<floor+.16||floor<8.2)return;
     add(s,v,h,radius,thick,angle,tilt,-.14-.57*r());
-    if(top>floor+.43)body.add(s,v,radius*1.36,radius*1.36,h-half,top,true);
+    // The rendered fracture now supplies both sides of the contact.
   };
   // Buttresses fractured away from the two outer lips; one slab leans
   // out of the bank on the approach, with a fan of its own fragments.
@@ -75,7 +74,6 @@ export function talus(body:Masonry,ground:(s:number,z:number)=>number,cap:Stratu
         const size=breadth*(.64+.26*r()),thickness=.39+.67*r();
         const centre=roof.low+size*thickness*.18;
         add(s,z,centre,size,thickness,angle,.27*(r()-.5),chalk);
-        if(size>.69)body.add(s,z,size*1.39,size*1.39,centre-.61*thickness*size,roof.low+.42+size,true);
       }
       // Follow a single broken seam to the trail. Scatter across the
       // footway only at boot-sole height. Large flakes sit in the bank.

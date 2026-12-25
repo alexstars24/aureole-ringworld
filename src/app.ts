@@ -229,11 +229,7 @@ function trackNeighbours(p:Point&{h:number;mode?:string}=player.st){
       nearby.add(s+d*Math.cos(a),z+d*Math.sin(a),shell.base+bottom*size,(top-bottom)*size,r*size);
     }
   }
-  for(const t of RS.boulders)if(Math.abs(offset(t.s-p.s))<reach&&Math.abs(t.z-p.z)<reach)
-    nearby.add(t.s,t.z,t.h,t.top,t.r);
-  for(const t of RS.trunks){
-    if(Math.abs(offset(t.s-p.s))<reach&&Math.abs(t.z-p.z)<reach)nearby.add(t.s,t.z,t.h,t.top,t.r);
-  }
+  nearby.scenery(p.s,p.z,p.h,RS.trunks,RS.boulders,p.mode==='flight'?36:12);
   nearby.sealScenery();
   for(const w of RS.residents.people){
     if(Math.abs(offset(w.s-p.s))>21||Math.abs(w.z-p.z)>21)continue;

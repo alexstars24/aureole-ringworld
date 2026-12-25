@@ -2,6 +2,13 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Scenery contact and surface continuity · Codex
+
+- **Setup:** existing geography and baked assets; `npm run build`. Follow the 13 contact and 17 material findings by family, not by placing exceptions at the sampled coordinates. Nearby wood is built lazily from the walking cut. Six shared rock indices replace centre-height exclusions and duplicate talus cylinders. The camera and body test the same sections. Step ramps stay continuous. The new shelf blocked the old reading ray; it now ends at the open folio.
+- **Surface:** bent sprays, individual leaves, crown volume and bark wrap; grass colony colour across distance without adding distant blades; less double darkening under isolated trees, litter, rock beds, wind crust, per-cut stone, metal wear, rotated soil scans with corrected slopes, shingle sections and curved discharge. No new external assets.
+- **Checks:** 290 tests in 37 files (`npm test -- --testTimeout=30000 --maxWorkers=4`); `scenery-review` 80 wall contacts, nine landings and six trunk approaches. `wall-review` 178,484 movement cases, `door-sight` 402,624 traces across 480 rooms, `close-pass` 5,400 boom samples without cuts. `presence` passed on rerun after correcting reading reach, including eight registers and both terrace walks. `grapple-review` passed. Captured 369 staged views during iteration, visually compared selected pairs, not every frame of every route.
+- **Cost and limits:** six moving grass routes at 1920 × 1248, 75% fixed, 13 m, two seconds each. The tool reports 33.9 fps on adaa6e4 and 33.8 here; slowest 28.5 / 28.8. The 40 fps goal remains open. Small shoots and boot-scale shingle remain permeable. Stone sides use eight rim probes, not exact swept triangles. Far foliage remains filtered geometry. A broad mesh-face scan includes soffits, hidden pieces and decoration; it is not a count of player breaches. Recheck oblique glancing contacts, accelerated flight and far grass silhouettes.
+
 ## 2026-12-15 · Dry grass table, first playable comparison · Codex
 
 - **Setup:** `npm run bake`, `npm test`, `npm run build`. The crown sheet and atlas are tracked. The study images in [ART](ART.md#dry-grass-table) are not runtime assets. Ordinary starts and saves are unchanged. The owner's local `captures/Savanna/Ringworld-Savanna.html` is a review build only: isolated journey and settings, fresh landing at (10606, 719), heading −21°, first person, local sun −0.63 rad. The ordinary build has no forced landing.

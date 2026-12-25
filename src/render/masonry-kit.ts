@@ -140,13 +140,15 @@ export class Builder {
   box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: number[], code: number, soffit=false) {
     const W=x1-x0,D=z1-z0,H=y1-y0;
     const wood=code===WOOD||code===JOINERY;
-    const mark=wood?this.saw(x0,y0,z0):0;
+    // Preserve negative room seeds. A structural block uses one cut
+    // across all faces and floor subdivisions, not one per building.
+    const mark=wood||code===STONE||code===STONE+8||code===METAL?this.saw(x0,y0,z0):0;
     const floor=this.room&&y1===this.room.floor&&Math.max(W,D)>8;
     // Use one direction throughout the cut, not the longest dimension
     // on each separate face. A floor keeps its pitch across subdivisions.
     const axis=floor?2:H>=W&&H>=D?1:W>=D?0:2;
     const face=(p:number[][],uv:number[][],n:number[])=>{
-      if(!wood){this.quad(p,uv,n,c,code);return;}
+      if(!wood){this.quad(p,uv,n,c,code,0,mark);return;}
       const cross=axis===0?(n[1]!==0?2:1):axis===1?(n[0]!==0?2:0):n[1]!==0?0:1;
       const width=cross===0?W:cross===1?H:D;
       const end=n[axis]!==0;

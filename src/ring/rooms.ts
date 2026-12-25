@@ -256,11 +256,18 @@ export function roomFloor(q: House,x: number,z: number,foot = -Infinity) {
   if (insideRoom(q,x,z)) {
     // An elevated bridge shop must never pull a swimmer up from the river.
     if(fit&&!fit.style&&foot<q.floor-2.2)return -Infinity;
+    let support=q.floor;
     for (const [l,r,,height,a,b] of q.room!.furniture) {
       const top = q.floor+height;
-      if (foot >= top-1e-5 && x >= l && x <= r && z >= a && z <= b) return top;
+      if (foot >= top-1e-5 && x >= l && x <= r && z >= a && z <= b) support=Math.max(support,top);
     }
-    return q.floor;
+    for(const box of q.room!.trim){
+      const [l,r,,height,a,b]=box;
+      if(x<l||x>r||z<a||z>b)continue;
+      const top=q.floor+height+rakeHeight(box,x,z);
+      if(foot>=top-1e-5)support=Math.max(support,top);
+    }
+    return support;
   }
   if(fit){
     if(foot<q.floor+fit.steps[0][2]-1||Math.abs(x-fit.doorX)>fit.door+.09||z<fit.front)return -Infinity;

@@ -11,8 +11,15 @@ export function interior(B:Builder,house:House,area:number,dye:number[]) {
     iron=[.052,.055,.051], brass=[.436,.262,.074], stone=[.34,.309,.25], coal=[.029,.021,.016];
   const r=mulberry(2989+area*443+(home?7:0));
   const metal=(c:number[])=>c===iron||c===brass;
-  const part=(x:number,y:number,z:number,w:number,t:number,d:number,c=oak,mat=metal(c)?METAL:JOINERY)=>
+  const part=(x:number,y:number,z:number,w:number,t:number,d:number,c=oak,mat=metal(c)?METAL:JOINERY)=>{
     B.box(x-w/2,x+w/2,fl+y,fl+y+t,z-d/2,z+d/2,c,mat,true);
+    // Structural ends and shelves extend beyond the furniture footprint.
+    // Do not add decorative trim, soft bedding or another walking floor.
+    if((mat===JOINERY||mat===STONE||mat===WOOD)&&t>.065&&y>.03&&
+       Math.max(w,d)>.42&&Math.min(w,d)>.075&&y+t<3.2&&
+       !room.furniture.some(([l,r,b,h,a,e])=>x-w/2>=l&&x+w/2<=r&&z-d/2>=a&&z+d/2<=e&&y>=b&&y+t<=h))
+      room.trim.push([x-w/2,x+w/2,y,y+t,z-d/2,z+d/2]);
+  };
   // Turn a cross-section around the upright, with an actual recessed mouth.
   function turn(x:number,h:number,z:number,section:number[][],color:number[],n=12,mat=metal(color)?METAL:WOOD) {
     for(let i=1;i<section.length;i++){

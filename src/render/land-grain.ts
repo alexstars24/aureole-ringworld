@@ -72,7 +72,8 @@ export function snowFlutes(q:Surface,windward:any){
   const ribs=fans.g.sub(fans.r).mul(.66).add(cut.b.sub(cut.g).mul(.47));
   const drift=ribs.mul(shelter).clamp(-1,1);
   const scarp=fans.a.sub(fans.b).mul(.047).add(cut.r.sub(cut.a).mul(.072));
-  return vec3(vec2(-.333,.943).mul(scarp.mul(shelter)),drift);
+  const lip=smoothstep(.07,.67,ribs).mul(cut.g.sub(fans.r)).mul(.082);
+  return vec3(vec2(-.333,.943).mul(scarp.mul(shelter)).add(vec2(.943,.333).mul(lip)),drift);
 }
 
 export function glacierGrain(q:Surface,slope:any,catchment:any){
@@ -165,7 +166,8 @@ export function windGrass(q:Surface,gust:any,cured:any){
   // of filtering the whole dry pasture to the average of bare earth.
   // Independent axes for stand and leaf. Filter the smaller phase before
   // giving the stems extra contrast at a grazing angle.
-  const field=vec3(fresh).toVar();
+  const tuftSide=rows.g.sub(lay.a).mul(.124).add(tufts.b.mul(.14));
+  const field=vec3(fresh).mul(vec3(.24,.126,-.081).mul(tuftSide).add(1)).toVar();
   If(cured.greaterThan(.008),()=>{
     const straw=grain(q,[.79,.613],.127,.48,tufts.ga.mul(.127).add(rows.rb.mul(.17)),.17);
     const cluster=tufts.a.mul(.42).add(rows.r.mul(.71)).add(lay.b.mul(.23));
@@ -232,6 +234,15 @@ export function soilSamples(p:any,scale?:number) {
   };
   const a=phase(cell.add(back)),c=phase(cell.add(vec2(back.oneMinus(),back)));
   const d=phase(cell.add(vec2(back,back.oneMinus())));
-  return (tap:(p:any)=>any,q:any)=>tap(q.add(a)).mul(w.x)
-    .add(tap(q.add(c)).mul(w.y)).add(tap(q.add(d)).mul(w.z));
+  // A half-turn preserves a wrapped scan and its mip footprint. Turn
+  // tangent slopes back before blending, never just the colour.
+  return (tap:(p:any)=>any,q:any,turn=false,normal=false)=>{
+    const patch=(seed:any)=>{
+      if(!turn)return tap(q.add(seed));
+      const sign=step(.5,seed.x).mul(2).sub(1);
+      const value=tap(q.mul(sign).add(seed));
+      return normal?vec3(value.rg.sub(.5).mul(sign).add(.5),value.b):value;
+    };
+    return patch(a).mul(w.x).add(patch(c).mul(w.y)).add(patch(d).mul(w.z));
+  };
 }

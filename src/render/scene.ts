@@ -503,7 +503,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const smp = (t: any, k: number, q: any, d: any, scale: number) => {
       const at=(xy:any)=>texture(t,xy).depth(int(k)).grad(d.xy.div(scale),d.zw.div(scale));
       if(q===pN)return (scale<2.5?fines:scatter)((xy:any)=>
-        texture(t,xy).depth(int(k)).grad(ringUV(d.xy,scale),ringUV(d.zw,scale)),ringUV(q,scale));
+        texture(t,xy).depth(int(k)).grad(ringUV(d.xy,scale),ringUV(d.zw,scale)),ringUV(q,scale),true,t===gN);
       const uv=q.div(scale);
       if(q===strike)return fracture(at,uv);
       if(q===shear)return fault(at,uv);
@@ -562,7 +562,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const depthBed=bedDepth.max(0);
     // A single umbrella tree shades standing grass. Only closed
     // woodland replaces the whole ground layer with dark leaf litter.
-    const woodW=smoothstep(.013,.94,pk.g).mul(.84).mul(straw.mul(-.81).add(1));
+    const litterDepth=pk.g.mul(n3f.mul(.29).add(n2.mul(.16)).add(1));
+    const woodW=smoothstep(.17,.92,litterDepth).mul(.81).mul(straw.mul(-.95).add(1));
     const lieG = lieOf(pk);
     // bare dry soil where the land is dry and exposed (steep, on ridges), not in random spots
     const bare = smoothstep(0.5, 0.85, arid.add(vari.mul(0.12)).add(slope.mul(0.3)).add(lieG.ridge.mul(0.05)).sub(lieG.hollow.mul(0.1)).sub(wet.mul(0.5)));
@@ -589,7 +590,9 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const useZH=smoothstep(-.25,.25,abs(nMacro.x).sub(abs(nMacro.z)));
     const wallTexture=(tap:typeof col1,k:number,scale:number)=>mix(tap(k,qSH,dSH,scale),tap(k,qZH,dZH,scale),useZH);
     // colour bands of the strata, a few metres to tens of metres thick (the photograph carries the fine bedding)
-    const band = sin(h.mul(0.21).add(n1.mul(1.5))).mul(0.09).add(sin(h.mul(0.57).add(n2.mul(1.2))).mul(0.05)).add(1);
+    const seamDepth=h.add(n1.mul(6)).add(n2.mul(1.7)).add(n3f.mul(.64));
+    const band=smoothstep(.31,.91,sin(seamDepth.mul(.21)).add(n2.mul(.62))).mul(.112)
+      .sub(smoothstep(.58,.93,sin(seamDepth.mul(.47)).sub(n1.mul(.56))).mul(.076)).add(.978);
     const ON = 0.01;
     /** weights of the canyon floor's grounds and its tone (shared by colour and normals) */
     const canyonGround = (a: any, b: any, c: any, wetK: any, sl: any) => {
@@ -634,7 +637,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // Straw loses contrast at the tips, not between whole stands. Keep
     // the windrows when a pixel covers several tufts.
     const heads=straw.mul(smoothstep(.81,.11,pixel).mul(.053));
-    const canopy=graze.mul(-.54).add(1).mul(heads.oneMinus()).mul(tips);
+    const canopy=graze.mul(-.24).add(1).mul(heads.oneMinus()).mul(tips);
     // Dry seed heads diffuse light; the short grazed table does not
     // share the glossy, deeply furrowed relief of a dense green meadow.
     const leafCover=canopy.mul(straw.mul(-.19).add(1));
@@ -660,16 +663,21 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       // A full layer of sand has no underlying grass to resolve. Skip
       // the meadow and flower reads together, including in the distance.
       If(dryW.lessThan(1).and(ice.lessThan(1)).and(snowW.lessThan(1)).and(rockW.lessThan(1)),()=>{
-        const {colour:lea,cured}=meadow(lieG,arid,cold,wet,SH.d,h,gz,slope,straw);
+        const {colour:lea,cured,growth}=meadow(lieG,arid,cold,wet,SH.d,h,gz,slope,straw);
         const grain=windGrass(surface,blown(s,z,uTime),cured);
         // The footprint of a grass colony survives past its last blade.
         const colony=mix(.5,tussock(ringNoise(pN,.4),lieG),smoothstep(.74,.13,footprint));
+        // The same colonies drive tuft height and the filtered head layer.
+        // Grazing rays see the pale ears before they reach bare soil.
+        const stand=colony.mul(.55).add(.45).mul(growth.mul(.62).add(.82));
+        const tipsSeen=smoothstep(13,51,dist).mul(graze.mul(.55).add(.45)).mul(stand);
+        const headColour=mix(vec3(1.23,1.17,1.035),vec3(1.135,1.19,1.26),cured);
         const near=smoothstep(37,7,dist);
         // Under the blades the eye sees roots and litter, not a second
         // bright field of seed heads. Openings retain exposed red loam.
         const exposedSoil=vec3(.203,.107,.046).mul(n2.mul(.19).add(1));
         const strawBed=mix(exposedSoil,vec3(.223,.132,.048),colony);
-        const litter=mix(lea,strawBed,near.mul(cured).mul(.88));
+        const litter=mix(lea.mul(mix(vec3(1),headColour,tipsSeen)),strawBed,near.mul(cured).mul(.73));
         const fibre=detailG(col1(L.grass,pN,dq,3.12),1.09);
         const roots=mix(fibre,vec3(dot(fibre,vec3(.25,.65,.1))),cured);
         const rootShade=near.mul(colony.mul(.29).add(.076)).mul(cured.mul(-.39).add(1));
@@ -724,7 +732,11 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         });
         alb.assign(mix(alb, dryAlb, dryW));
       });
-      If(woodW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.055, 0.05, 0.028).mul(detail(col1(L.forest, pN, dq, 3.0), 1.2)), woodW)); });
+      If(woodW.greaterThan(ON), () => {
+        const moss=smoothstep(.12,.72,wet.add(lieG.hollow.mul(.32)).add(n3f.mul(.43)));
+        const humus=mix(vec3(.121,.075,.035),vec3(.063,.099,.039),moss);
+        alb.assign(mix(alb,humus.mul(detail(col1(L.forest,pN,dq,3),1.04)),woodW));
+      });
       If(gravelW.greaterThan(ON), () => { alb.assign(mix(alb, vec3(0.24, 0.14, 0.09).mul(detail(col1(L.gravel, pN, dq, 2.5), 1.2)), gravelW)); });
       If(rockW.greaterThan(ON), () => {
         // Retire the small rock photograph as soon as it no longer
@@ -1080,7 +1092,9 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const fr = frame(s);
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
     terrainMat.normalNode=normalize(shoreMix(transformNormalToView(nW),bed.normal));
-    const dryRoughness = mix(mix(float(0.92), float(.67).add(flutes.z.mul(.14).mul(smoothstep(.62,.095,footprint))), snowW),float(.34),ice).mul(mix(float(1), float(0.75), smoothstep(10.0, 13.0, flow))).mul(float(1).sub(dampBank.mul(.49))).add(cover.w).clamp(.26,1);
+    // Exposed wind crust is harder and glossier than sheltered drift.
+    const powder=smoothstep(-.38,.31,catchment.add(flutes.z.mul(.48)).sub(slope.mul(.54)));
+    const dryRoughness = mix(mix(float(0.92), powder.mul(.31).add(.53), snowW),float(.34),ice).mul(mix(float(1), float(0.75), smoothstep(10.0, 13.0, flow))).mul(float(1).sub(dampBank.mul(.49))).add(cover.w).clamp(.26,1);
     terrainMat.roughnessNode=mix(dryRoughness,bed.roughness,deposit);
     terrainMat.metalnessNode = float(0);
     // ambient: sky above (blue by day, the lit arch at night) and ground bounce; the analytic
