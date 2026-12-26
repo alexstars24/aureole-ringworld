@@ -27,6 +27,7 @@ import { createGrappleVisual } from './render/grapple.ts';
 import { settings,resume,store,blank,opening,checkpoint,recordTravel,restorePosition } from './game/shelf.ts';
 import { withinReach, facing, acrossWall } from './game/reach.ts';
 import { Controls } from './game/controls.ts';
+import { applyTitleLang, tr } from './ui/i18n.ts';
 import { advanceFlight,aerialView } from './game/flight.ts';
 import { MouseLook,type View } from './game/camera.ts';
 import { createFollow } from './game/follow.ts';
@@ -943,12 +944,14 @@ function input(){
 }
 async function boot(){
  new FontFace('Anthropic Serif Web Text',`url(${fontUrl})`).load().then(f=>document.fonts.add(f)).catch(()=>{});
+ applyTitleLang(options.lang,book.duration>0||!!book.rest);
+ $('sub').textContent=tr(options.lang,'Opening the field atlas…');
  if(!navigator.gpu)throw new Error('Please open this file in a WebGPU-enabled browser.');
  performance.mark('ring:boot');
  let tLoad=0;
  const terrain=loadWorld().then(data=>{
    tLoad=performance.now();
-   $('sub').textContent='Drawing the two shores…';
+   $('sub').textContent=tr(options.lang,'Drawing the two shores…');
    return data;
  });
  RS=await createScene(cv,terrain);
@@ -1012,13 +1015,15 @@ async function boot(){
    pose:()=>({s:player.st.s,z:player.st.z,h:player.st.h,yaw:orbit.yaw}),
    flying:surveying,sun:()=>phi,restart,save:()=>save(),savePreferences:()=>{mixMode=-1;save(true);},restore:()=>restore(true),lock,signal,fly:startSurvey,leave:leaveSurvey,
  });
- $('sub').textContent='Lighting the valley…';
+ $('sub').textContent=tr(options.lang,'Lighting the valley…');
  placeCamera();RS.advance(0,phi,0,cam.s,cam.z);RS.update(phi,0);
  // Warm the actual water, shadow and post passes once. A bare scene
  // compile did not include the pipeline used on entry.
  RS.render();
  performance.mark('ring:ready');
- if(book.duration>0||book.rest){$('begin').textContent='Continue';$('new-game').hidden=false;}
+ const hasSave=book.duration>0||!!book.rest;
+ applyTitleLang(options.lang,hasSave);
+ if(hasSave)$('new-game').hidden=false;
  $('entries').hidden=false;$('sub').hidden=true;input();
   // debug hooks for tools/shots.mjs and tools/perf.mjs
   (window as any).__dbg = {

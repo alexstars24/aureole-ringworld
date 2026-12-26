@@ -32,8 +32,9 @@ export const shortKey=(code:string)=>code.replace(/^Key|^Digit/,'').replace(/(Sh
 export const soundDefaults={volume:.8,music:.65,footsteps:.5,water:1,ambience:1,wildlife:1,residents:1,effects:1};
 export type SoundLevels=typeof soundDefaults;
 export const soundKeys=Object.keys(soundDefaults) as (keyof SoundLevels)[];
-export type Options=SoundLevels & {firstPerson:boolean;sensitivity:number;motion:boolean;captions:boolean;guided:boolean;bind:Record<Action,string>};
-export const defaults=():Options=>({firstPerson:true,sensitivity:1,motion:true,captions:false,...soundDefaults,guided:true,
+export type Language='en'|'zh';
+export type Options=SoundLevels & {lang:Language;firstPerson:boolean;sensitivity:number;motion:boolean;captions:boolean;guided:boolean;bind:Record<Action,string>};
+export const defaults=():Options=>({lang:'en',firstPerson:true,sensitivity:1,motion:true,captions:false,...soundDefaults,guided:true,
   bind:Object.fromEntries(actions.map(a=>[a,layout[a].key])) as Options['bind'],
 });
 // Circular sticks should deliver the same speed at the rim in every direction.

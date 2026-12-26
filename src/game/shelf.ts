@@ -160,6 +160,7 @@ export function settings():Options {
     for(const k of [...soundKeys,'sensitivity'] as const)if(Number.isFinite(data[k])){
       fallback[k]=k==='sensitivity'?Math.max(.4,Math.min(2,data[k])):Math.max(0,Math.min(1,data[k]));
     }
+    if(data.lang==='en'||data.lang==='zh')fallback.lang=data.lang;
     for(const k of ['motion','guided','captions','firstPerson'] as const)if(typeof data[k]==='boolean')fallback[k]=data[k];
     const bind={...fallback.bind};
     for(const k of actions)if(data.bind?.[k]!==undefined)bind[k]=data.bind[k];

@@ -5,7 +5,7 @@
   --paper: #e3d6ba;
   --ink: #0b1c20ed;
   --display: Georgia, var(--serif);
-  --serif: 'Anthropic Serif Web Text', Georgia, serif;
+  --serif: 'Anthropic Serif Web Text', Georgia, 'Songti SC', 'Noto Serif SC', 'PingFang SC', 'Microsoft YaHei', serif;
   color: var(--linen);
   font: 18px var(--serif);
   background: #101d21;

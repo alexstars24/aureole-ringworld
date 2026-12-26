@@ -9,6 +9,7 @@ import { house,houseApproach } from '../ring/dispatch.ts';
 import { skyStations } from '../ring/sky-islands.ts';
 import { locality } from '../ring/atlas.ts';
 import { $,distance } from '../ui/hud.ts';
+import { applyTitleLang, formatPinSet, tr } from '../ui/i18n.ts';
 type Sheet='sound'|'map'|'settings'|'break'|'confirm'|'keys'|'pad';
 export function folio(book:RecordBook,controls:Controls,game:{
    chart:ReturnType<typeof fieldAtlas>;
@@ -47,7 +48,7 @@ export function folio(book:RecordBook,controls:Controls,game:{
    const canvas=$('field') as HTMLCanvasElement;
    game.chart(canvas,eye,wide?null:cursor,game.sun());
    if(wide)return;
-   $('district').textContent=locality(cursor).name;
+   $('district').textContent=tr(o.lang,locality(cursor).name);
    $('range').textContent=distance(gap(cursor,eye));
  }
  // Confirm a moved cursor rather than the first town in the list.
@@ -65,7 +66,7 @@ export function folio(book:RecordBook,controls:Controls,game:{
  function pin(name:string,p:Point & {h?:number}){
    const {s,z}=p;
    book.pin=book.sightings.some(mark=>mark===p)?{name,s,z,h:p.h}:{name,s,z};
-   close();signal('Pin set  ·  '+name);
+   close();signal(formatPinSet(o.lang,name));
  }
  function pinHere(){pin(locality(cursor).name,cursor);}
  let bindingsIndex=0,soundIndex=0;
@@ -83,43 +84,45 @@ export function folio(book:RecordBook,controls:Controls,game:{
    page=next;stage.dataset.sheet=next;document.body.classList.add('open');$('panel').hidden=false;
    actions.length=0;
    if(first){controls.capture=null;$('panel').scrollTop=0;}
+   const t=(s:string)=>tr(o.lang,s);
    const playing=document.body.classList.contains('playing');
-   const tabs=[['break','Pause'],['map','Map'],['settings','Settings']] as const;
+   const tabs=[['break',t('Pause')],['map',t('Map')],['settings',t('Settings')]] as const;
    let html=playing&&page==='map'?'<nav>'+tabs.map(([p,name])=>button(name,()=>open(p),'',next===p?'active':'')).join('')+'</nav>':'';
    const firstItem=html?tabs.length:0;
-   const exit=()=>button(playing?'Resume':'Back',close);
+   const exit=()=>button(t(playing?'Resume':'Back'),close);
    if(page==='break'){
-     let rows=exit()+button('Map',()=>open('map'),controls.name('atlas'))+
-       button('Settings',()=>open('settings'))+
-       button(flying?'Exit flight here':'Free flight',switchFlight,controls.name('survey'));
-     if(!flying)rows+=button('Return to safe ground',()=>{restore();close();})+
-       button('Save & quit',()=>{save();document.body.classList.remove('playing');$('begin').textContent='Continue';$('new-game').hidden=false;close();})+
-       button('Start over…',()=>open('confirm'));
-     html+=`<h2>${flying?'Free flight':'Paused'}</h2>`+list(rows);
+     let rows=exit()+button(t('Map'),()=>open('map'),controls.name('atlas'))+
+       button(t('Settings'),()=>open('settings'))+
+       button(t(flying?'Exit flight here':'Free flight'),switchFlight,controls.name('survey'));
+     if(!flying)rows+=button(t('Return to safe ground'),()=>{restore();close();})+
+       button(t('Save & quit'),()=>{save();document.body.classList.remove('playing');applyTitleLang(o.lang,true);$('new-game').hidden=false;close();})+
+       button(t('Start over…'),()=>open('confirm'));
+     html+=`<h2>${t(flying?'Free flight':'Paused')}</h2>`+list(rows);
    }else if(page==='confirm'){
      const cancel=()=>playing?open('break'):close();
-     html+=`<h2>Replace this save?</h2><footer>${button('Cancel',cancel)}${button('Start new game',()=>{
+     html+=`<h2>${t('Replace this save?')}</h2><footer>${button(t('Cancel'),cancel)}${button(t('Start new game'),()=>{
        document.body.classList.remove('playing');
        close();game.restart();
      })}</footer>`;
    }else if(page==='sound'){
      const rows=preferenceRows(o,button,()=>{savePreferences();open('sound',selection);},true);
-     html+='<h2>Sound</h2>'+list(rows)+`<footer>${button('Back',close)}${button('Reset sound',()=>{
+     html+=`<h2>${t('Sound')}</h2>`+list(rows)+`<footer>${button(t('Back'),close)}${button(t('Reset sound'),()=>{
        Object.assign(o,soundDefaults);savePreferences();open('sound');
      })}</footer>`;
    }else if(page==='settings'){
-     const rows=preferenceRows(o,button,()=>{savePreferences();open('settings',selection);});
+     const syncTitle=()=>applyTitleLang(o.lang,book.duration>0||!!book.rest);
+     const rows=preferenceRows(o,button,()=>{savePreferences();syncTitle();open('settings',selection);});
      soundIndex=actions.length;
-     const sound=button('Sound',()=>open('sound'),'›');
+     const sound=button(t('Sound'),()=>open('sound'),'›');
      bindingsIndex=actions.length;
-     html+=`<h2>Settings</h2>`+list(rows+sound+button('Controls',()=>open(controls.pad?'pad':'keys'),'›'))+
-       `<footer>${exit()}${button('Restore defaults',()=>{Object.assign(o,defaults());savePreferences();open('settings');})}</footer>`;
+     html+=`<h2>${t('Settings')}</h2>`+list(rows+sound+button(t('Controls'),()=>open(controls.pad?'pad':'keys'),'›'))+
+       `<footer>${exit()}${button(t('Restore defaults'),()=>{Object.assign(o,defaults());savePreferences();syncTitle();open('settings');})}</footer>`;
    }else if(page==='keys'||page==='pad'){
      const pad=page==='pad';
-     html+=`<h2>Controls</h2><nav>${button('Keyboard',()=>open('keys'),'',pad?'':'active')}${button('Xbox',()=>open('pad'),'',pad?'active':'')}</nav>`;
+     html+=`<h2>${t('Controls')}</h2><nav>${button(t('Keyboard'),()=>open('keys'),'',pad?'':'active')}${button(t('Xbox'),()=>open('pad'),'',pad?'active':'')}</nav>`;
      html+=bindings(controls,pad,button,()=>open('keys',selection));
-     const back=button('Back',close);
-     const reset=pad?'':button('Reset keys',()=>{
+     const back=button(t('Back'),close);
+     const reset=pad?'':button(t('Reset keys'),()=>{
        controls.capture=null;o.bind=defaults().bind;savePreferences();open('keys',2);
      });
      html+=`<footer>${back}${reset}</footer>`;
@@ -128,21 +131,21 @@ export function folio(book:RecordBook,controls:Controls,game:{
      const eye=game.pose();
      if(first){cursor.s=eye.s;cursor.z=eye.z;wide=false;}
      const target=book.pin;
-     const current=target?button('Show pin',()=>detail(target),target.h===undefined?distance(gap(target,eye)):''):'';
+     const current=target?button(t('Show pin'),()=>detail(target),target.h===undefined?distance(gap(target,eye)):''):'';
      const arrivals=flying?[...skyStations.map(({arrival,name})=>({...arrival,name})),{...houseApproach,name:house.name}]:[];
-     const places=[...seats,...arrivals,...book.sightings].map(p=>button(p.name,()=>flying?fly(p):pin(p.name,p),book.sightings.includes(p)?'':distance(gap(p,eye))));
+     const places=[...seats,...arrivals,...book.sightings].map(p=>button(t(p.name),()=>flying?fly(p):pin(p.name,p),book.sightings.includes(p)?'':distance(gap(p,eye))));
      const bar=wide?'':`<div class="chartbar"><span id="district"></span><span id="range"></span>`+
        button('−',()=>zoom(-1),'','zoom')+button('+',()=>zoom(1),'','zoom')+'</div>';
      if(!first&&!which)which=actions.length;
-     let footer=button(wide?'Detail':'Whole ring',()=>{wide=!wide;open('map');});
+     let footer=button(t(wide?'Detail':'Whole ring'),()=>{wide=!wide;open('map');});
      if(!wide){
-       footer+=button('Fly here',flyHere)+button('Pin centre',pinHere);
+       footer+=button(t('Fly here'),flyHere)+button(t('Pin centre'),pinHere);
        cursorAction=actions.indexOf(flying?flyHere:pinHere);
      }
-     footer+=button('Opposite shore',()=>detail({s:wrap(cursor.s+CIRC/2),z:cursor.z}));
-     footer+=button('Centre',()=>detail(eye));
-     if(book.pin)footer+=button('Clear pin',()=>{book.pin=null;close();});
-     html+='<div class="spread"><canvas class="map" id="field" aria-label="Field map"></canvas>'+
+     footer+=button(t('Opposite shore'),()=>detail({s:wrap(cursor.s+CIRC/2),z:cursor.z}));
+     footer+=button(t('Centre'),()=>detail(eye));
+     if(book.pin)footer+=button(t('Clear pin'),()=>{book.pin=null;close();});
+     html+=`<div class="spread"><canvas class="map" id="field" aria-label="${t('Field map')}"></canvas>`+
        list(current+places.join(''))+bar+'</div><footer>'+footer+exit()+'</footer>';
      if(first)which=firstItem;
    }

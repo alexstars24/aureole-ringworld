@@ -3,6 +3,7 @@ import type { Body } from '../game/player.ts';
 import type { StreetTalk } from '../ring/conversation.ts';
 import type { Pin } from '../game/shelf.ts';
 import { offset, type Point } from '../ring/country.ts';
+import { tr } from './i18n.ts';
 
 export const $=(id:string)=>document.getElementById(id)!;
 export const distance=(d:number)=>d>999?`${(d/1000).toFixed(1)} km`:`${Math.round(d)} m`;
@@ -26,23 +27,26 @@ export function createHud(input:Controls){
   let lastPrompt='',toastTimer=0,captionTimer=0;
   const key=(a:Action)=>`<kbd>${input.name(a)}</kbd>`;
 
+  const t=(s:string)=>tr(input.opts.lang,s);
+
   function toast(text:string,duration=2200){
-    $('toast').textContent=text;
+    $('toast').textContent=text?t(text):'';
     clearTimeout(toastTimer);
     if(text)toastTimer=window.setTimeout(()=>$('toast').textContent='',duration);
   }
   function caption(text:string){
     if(!input.opts.captions)return;
-    $('subtitle').textContent=text;
+    $('subtitle').textContent=text?t(text):'';
     clearTimeout(captionTimer);
     captionTimer=window.setTimeout(()=>$('subtitle').textContent='',2200);
   }
   function crossing(name:string){
     if(!input.opts.guided)name='';
-    if(place.textContent===name)return;
-    place.textContent=name;
+    const shown=name?t(name):'';
+    if(place.textContent===shown)return;
+    place.textContent=shown;
     place.getAnimations().forEach(a=>a.cancel());
-    if(name)place.animate([{opacity:0},{opacity:1,offset:.13},{opacity:1,offset:.69},{opacity:0}],3000);
+    if(shown)place.animate([{opacity:0},{opacity:1,offset:.13},{opacity:1,offset:.69},{opacity:0}],3000);
   }
   function direction(p:Point & {h?:number},yaw:number,pin:Pin|null){
     if(!input.opts.guided||!pin){
@@ -73,12 +77,12 @@ export function createHud(input:Controls){
       st.mode==='ground'&&Math.hypot(st.groundS,st.groundZ)>.9?'slope':null);
     if(aim)prompt('');
     else if(st.grapple?.phase==='attached'&&input.opts.guided){
-      prompt(key('reel')+'Reel　'+key('down')+'Pay out　'+key('grab')+'Release'+(st.mode==='air'?'　'+key('jump')+'Glide':''));
+      prompt(key('reel')+t('Reel')+'　'+key('down')+t('Pay out')+'　'+key('grab')+t('Release')+(st.mode==='air'?'　'+key('jump')+t('Glide'):''));
     }
-    else if(action&&(!seated||hint==='seat')&&(input.opts.guided||action==='Lower bridge'||action==='Raise bridge'||action==='Cancel lift'))prompt(key('use')+action);
-    else if(hint==='swim')prompt(key('down')+'Dive　'+key('jump')+'Rise');
-    else if(hint==='climb')prompt(key('down')+'Let go');
-    else if(hint==='slope')prompt(key('jump')+'Climb');
+    else if(action&&(!seated||hint==='seat')&&(input.opts.guided||action==='Lower bridge'||action==='Raise bridge'||action==='Cancel lift'))prompt(key('use')+t(action));
+    else if(hint==='swim')prompt(key('down')+t('Dive')+'　'+key('jump')+t('Rise'));
+    else if(hint==='climb')prompt(key('down')+t('Let go'));
+    else if(hint==='slope')prompt(key('jump')+t('Climb'));
     else prompt('');
   }
   function meters(st:Body,aim:boolean){
@@ -104,7 +108,7 @@ export function createHud(input:Controls){
     };
     if(chat.topics[0])offer('use',chat.topics[0][0]);
     if(chat.topics[1])offer('grab',chat.topics[1][0]);
-    offer(chat.topics.length?'down':'use','Farewell');
+    offer(chat.topics.length?'down':'use',t('Farewell'));
   }
   function reset(){
     conversation(null);
