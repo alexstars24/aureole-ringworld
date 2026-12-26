@@ -94,7 +94,7 @@ export function meadowPoint(camera:any,offset:any,pitch:number){
   const r1=hash(index),r2=hash(index.add(uint(1))),r3=hash(index.add(uint(2)));
   const jitter=vec2(r1,r2);
   const gs=vec2(x,cell.y).add(jitter).mul(size);
-  return {r1,r2,r3,gs};
+  return {r1,r2,r3,gs,turn:hash(index.add(uint(74638113)))};
 }
 
 export function relativeTo(p:any,eye:any){
@@ -144,31 +144,34 @@ export function pasturePoint(camera:any,site:any){
   const r1=hash(id),r2=hash(id.add(uint(53457041))),r3=hash(id.add(uint(93551031)));
   const point=vec2(x,cell.y).add(vec2(r1,r2).sub(.5).mul(.96)).mul(pitch);
   const gs=vec2(point.x.sub(point.x.div(CIRC).floor().mul(CIRC)),point.y);
-  return {gs,r1,r2,r3};
+  return {gs,r1,r2,r3,turn:hash(id.add(uint(112078521)))};
 }
 
-// Folded bundles of culms, not cones or flat cards. Several fans
-// occupy a colony. Keep the lower fold open and vary lean, reach and
-// the gap to the next fan. The vertex shader bends just the free ends.
+// One low wind-combed ridge per group of plants. Adjacent crests
+// share a saddle instead of leaving the gaps between isolated spikes
+// empty. Curl the row across the slope; both ends taper back to soil.
+export const crestPairs=6;
 export function hummockGeometry(){
   const pos:number[]=[],fold:number[]=[],idx:number[]=[];
   const rng=mulberry(3851);
   for(let clump=0;clump<6;clump++){
-    const a=clump*2.4,r=.39*Math.sqrt((clump+.3)/6);
+    const a=clump*2.4,r=.36*Math.sqrt((clump+.3)/6);
     const x=r*Math.cos(a),z=r*Math.sin(a);
-    const size=.54+.67*rng(),angle=clump*2.14;
-    for(let j=0;j<7;j++){
-      const k=pos.length/3,turn=angle+2.4*j;
-      const u=Math.cos(turn),v=Math.sin(turn),radius=.045+.057*rng();
-      const rx=x+u*radius,rz=z+v*radius;
-      const age=rng(),height=size*(.87+.36*rng()-.27*age);
-      // Broad low fans and a few taller, narrower wind-combed heads.
-      const reach=radius*(.44+1.26*age),lean=.056*height;
-      const half=.023+.036*rng(),dx=half*Math.cos(turn+.49),dz=half*Math.sin(turn+.49);
-      pos.push(rx-dx,0,rz-dz,rx+u*reach+lean,height,rz+v*reach,rx+dx,0,rz+dz,
-        rx-dz*.83,0,rz+dx*.83);
-      fold.push(0,-1,age,half,1,.13,age,half,0,1,age,half,0,-.24,age,half);
-      idx.push(k,k+1,k+3,k+3,k+1,k+2);
+    const size=.83+.36*rng(),angle=clump*2.14+rng();
+    const u=Math.cos(angle),v=Math.sin(angle),half=.145+.062*rng();
+    const age=rng(),curl=.04+.07*rng();
+    for(let j=0;j<crestPairs;j++){
+      const k=pos.length/3;
+      const t=2*j/(crestPairs-1)-1;
+      const along=half*(t+.16*(rng()-.5)),bow=curl*(1-t*t);
+      const rx=x+along*u-bow*v,rz=z+along*v+bow*u;
+      const peak=(!j||j===crestPairs-1)?.24:(j+clump)%2?.99+.23*rng():.69+.22*rng();
+      // A whole shoulder of low leaves runs out under the heads,
+      // with an exposed windward slope visible from above.
+      const h=size*peak,lean=(.147+.062*age)*Math.sqrt(h);
+      pos.push(rx,0,rz,rx+lean*(.23-v),h,rz+lean*u);
+      fold.push(0,t,age,half,1,t,age,half);
+      if(j)idx.push(k-2,k-1,k,k,k-1,k+1);
     }
   }
   const geo=new InstancedBufferGeometry();

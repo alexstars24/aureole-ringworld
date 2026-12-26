@@ -9,7 +9,7 @@ import { palace } from './palace.ts';
 import { vault } from './vault.ts';
 import { charterFront } from './charter-front.ts';
 import { wares } from './workshop.ts';
-import { Builder, COPPER_PAN, nearKey, STONE, TREAD, WALL, WOOD, GLOW, GLASS, ROOF, ROSE, LINEN, METAL, JOINERY } from './masonry-kit.ts';
+import { Builder, COPPER_PAN, nearKey, ENDGRAIN, STONE, TREAD, WALL, WOOD, GLOW, GLASS, ROOF, ROSE, LINEN, METAL, JOINERY } from './masonry-kit.ts';
 import { shop } from './household.ts';
 import { pendant } from './street-fronts.ts';
 import { lanternRoom } from './lookouts.ts';
@@ -496,15 +496,31 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  function logStack(x:number,d:number,h:number){
    block(x,d,3.6,8.7,h-1.2,h+.27,base,WOOD,true);
    for(let k=0;k<4;k++)for(let j=0;j<5-k;j++){
-     const u=x+(j-(4-k)*.5)*.68,y=h+.57+k*.56,len=4.45+rand()*.58;
-     for(let i=0;i<8;i++){
-       const a=i*Math.PI/4,b=a+Math.PI/4;
-       const p=(q:number,r:number)=>[u+Math.cos(q)*.345,y+Math.sin(q)*.345,d+r*len];
-       B.quad([p(a,-1),p(b,-1),p(b,1),p(a,1)],[[0,0],[.26,0],[.26,9],[0,9]],[Math.cos(a+.39),Math.sin(a+.39),0],i%2?oak:[.154,.073,.028],WOOD);
-       for(const k of [-1,1])B.tri([p(a,k),p(b,k),[u,y,d+k*len]],[[0,0],[1,0],[.5,1]],[0,0,k],[.47,.258,.122],WOOD);
+     // Stagger tangent courses. A shared cuboid formerly stopped short
+     // of the longest ends and filled the air over the two shoulders.
+     const r=.34,u=x+(j-(4-k)*.5)*2*r,y=h+.27+r+k*r*Math.sqrt(3),len=4.45+rand()*.58;
+     body.add(s+u,z+d,r*2,len*2,y-r,y+r,false,false,r*(1-Math.SQRT1_2));
+     const mark=(len-4.45)/.58;
+     const grain=(q:number)=>[r*Math.cos(q),r*Math.sin(q)];
+     const p=(q:number,side:number)=>[u+grain(q)[0],y+grain(q)[1],d+side*len];
+     const cut=2*Math.PI/12;
+     for(let i=0;i<12;i++){
+       const a=i*cut,b=a+cut;
+       B.quad([p(a,-1),p(b,-1),p(b,1),p(a,1)],[[r*a,0],[r*b,0],[r*b,2*len],[r*a,2*len]],
+         [Math.cos(a+cut/2),Math.sin(a+cut/2),0],oak,WOOD,mark);
+       // A thin outer rind wraps the cut. The pith shares one
+       // continuous chart across all wedges, on both ends.
+       for(const side of [-1,1]){
+         const end=d+side*len,axis=[0,0,side];
+         const sa=.926+.022*Math.sin(a*3+mark*11),sb=.926+.022*Math.sin(b*3+mark*11);
+         const inner=(t:number,k:number)=>[u+r*k*Math.cos(t),y+r*k*Math.sin(t),end];
+         const l=inner(a,sa),v=inner(b,sb);
+         const la=[l[0]-u,l[1]-y],vb=[v[0]-u,v[1]-y];
+         B.quad([p(a,side),p(b,side),v,l],[grain(a),grain(b),vb,la],axis,oak,ENDGRAIN,mark);
+         B.tri([l,v,[u,y,end]],[la,vb,[0,0]],axis,[.47,.258,.122],ENDGRAIN,mark);
+       }
      }
    }
-   body.add(s+x,z+d,3.2,9,h,h+2.41);
  }
  function bench(x:number,d:number,h:number,face:1|-1=1){
    body.benches.push({s:s+x,z:z+d,h:h+.53,face});

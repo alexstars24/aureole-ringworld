@@ -7,7 +7,7 @@ import { Fn, varying, attribute, vec2, vec3, abs, sin, float, int, step, dot, fr
 import { R } from '../ring/const.ts';
 import { vault } from '../ring/formations.ts';
 import { COPPER_PAN, FRONT, WOOD, JOINERY, STONE, TREAD, ROOF, CLOTH, CALCITE, GLASS, ROSE, LANTERN, KARST, EARTH,
-  ENDGRAIN, METAL, GLAZE, LINEN, PAPER } from './masonry-kit.ts';
+  ENDGRAIN, METAL, GLAZE, LINEN, PAPER, SHOOT } from './masonry-kit.ts';
 import { WEAVE, RUNNER } from './weavings.ts';
 import { WEAVE_LAYER, KARST_LAYER, EARTH_LAYER, FISSURE_LAYER, HEARTWOOD, SLATE, REED,
   WEATHER, FABRICS, ROSE_LAYER, SOD, seam, reliefNormal } from './surfaces.ts';
@@ -32,9 +32,15 @@ function carpentry(u:any,v:any,foot:any,key:any,logs:any,planks:any,end:any){
   const newEnd=hash(board.add(3072).mul(79).add(run.div(3.23).floor()).add(17000));
   const palette=phase.sub(.5).mul(.334).add(select(logs,0,newEnd.sub(.5).mul(.142).mul(whole)));
   const separate=palette.mul(wide).sub(join);
-  const endR=length(cut.add(vec2(key.mul(.18).sub(.12),key.mul(.19).sub(.22))));
-  const rings=sin(endR.mul(551).add(sin(endR.mul(121)).mul(.97))).mul(.14)
-    .mul(float(1).sub(smoothstep(.002,.009,max(across,along))));
+  const pith=cut.add(vec2(key.mul(.082).sub(.037),key.mul(.064).sub(.049)));
+  const radius=length(pith.mul(vec2(1.07,.966)));
+  const endR=radius.add(sin(pith.x.mul(19).sub(pith.y.mul(11)).add(key.mul(31))).mul(.006));
+  // A cross-cut keeps slower bands of summer wood once the fine
+  // rings merge. Filter both by the projected width of the face.
+  const px=max(across,along);
+  const year=endR.mul(key.mul(63).add(129)).add(sin(radius.mul(24)).mul(.93));
+  const rings=sin(endR.mul(551).add(sin(year).mul(.97))).mul(.14)
+    .mul(smoothstep(.009,.002,px)).add(sin(year).mul(.043).mul(smoothstep(.026,.006,px)));
   const value=select(end,rings.sub(.115),select(planks.or(logs),separate,0)).add(1);
   const shift=key.add(select(planks.or(logs),phase,0));
   return {cut,value,shift:vec2(shift.mul(.786),shift.mul(1.559))};
@@ -87,7 +93,7 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const calcite=code.equal(CALCITE),rock=code.equal(KARST),soil=code.equal(EARTH);
   const rose=code.equal(ROSE),runner=code.equal(RUNNER),woven=code.equal(WEAVE).or(runner);
   const roof=kind.equal(ROOF),tile=roof.and(pat.equal(0)),slate=roof.and(pat.equal(3));
-  const reed=roof.and(pat.equal(1).or(pat.equal(4))),turf=roof.and(pat.equal(2));
+  const reed=roof.and(pat.equal(1).or(pat.equal(4))),turf=roof.and(pat.equal(2)).or(code.equal(SHOOT));
   const sheet=roof.and(pat.equal(5)),brick=isWall.and(pat.equal(2));
   const tread=code.equal(TREAD);
   const stone=tread.or(code.equal(STONE)).or(code.equal(STONE+8)).or(isWall.and(pat.equal(1))).and(door.not());
@@ -138,8 +144,15 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   // a board to a different part of the scan never blurs its neighbour.
   const du=dFdx(uv).mul(1.18),dv=dFdy(uv).mul(1.18);
   const stoneShift=select(single,vec2(len.mul(.83),len.mul(.59)),vec2(0));
+  // Slide whole courses sideways between vertical repeats. Keep the
+  // original mortar datum, a common address on adjacent buttresses,
+  // and unbroken derivatives even where the quarry cut changes.
+  const coursed=stone.or(brick).and(single.or(flat).or(tread).not());
+  const courseBand=uv.y.floor();
+  const slip=hash(courseBand.add(16384)).mul(.83);
+  const bond=select(coursed,vec2(slip,0),vec2(0));
   const shift=select(timber,wood.shift,select(paintedGlass.or(rock).or(soil).or(bonded).or(single),stoneShift,vec2(key.mul(.73),key.mul(.46))));
-  const photo=texture(map,uv.add(shift)).depth(int(select(rose,ROSE_LAYER,select(woven,WEAVE_LAYER,scan)))).grad(du,dv);
+  const photo=texture(map,uv.add(shift).add(bond)).depth(int(select(rose,ROSE_LAYER,select(woven,WEAVE_LAYER,scan)))).grad(du,dv);
   // Where the lime has let go the second layer is actual underlying
   // rubble; it reads at street scale. On other surfaces it is fine relief.
   const grainScale=select(metal,vec2(1.63,7.91),vec2(1));
@@ -208,7 +221,7 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const edgeWear=lichen.mul(.488).add(drip.mul(.139)).add(photo.b.sub(.5).mul(.49)).add(rain.mul(.29));
   const bare=smoothstep(.308,.684,edgeWear.add(splash.mul(.588)).add(stream.mul(.477))).mul(weather);
   const tooth=select(metal,fine.mul(.19),select(plaster,bare.mul(1.73),detail));
-  const gain=select(end,.09,baseGain.mul(select(stone.or(rock),smoothstep(.41,.032,px).mul(.39).add(.61),1)));
+  const gain=select(end,.29,baseGain.mul(select(stone.or(rock),smoothstep(.41,.032,px).mul(.39).add(.61),1)));
   const patina=mix(vec3(1.016,1,.982),vec3(.508,.451,.356),salt)
     .mul(striped).mul(mix(vec3(1),vec3(.683,.749,.477),splash.mul(lichen)));
   const panelJoint=seam(u,1.25,.024,foot.x).max(seam(vv,1.1,.024,foot.y));
@@ -219,7 +232,7 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
     .add(wood.value.sub(1).mul(.34)).mul(exposed);
   const timberTone=mix(vec3(.82,.771,.701),vec3(1.089,1.22,1.43),pale)
     .mul(wood.value).mul(rain.mul(.43).add(key.mul(.181)).add(.903));
-  const chalk=vec3(.799,.775,.761).mul(select(isWall,vec3(1),striped));
+  const chalk=vec3(.841,.812,.779).mul(select(isWall,vec3(1),striped));
   const lime=mix(vec3(1.026,1.014,.998),vec3(.634,.619,.574),bare);
   const finish=select(timber,timberTone,select(stone,select(flat,vec3(.58,.556,.531),chalk),
     select(roof,select(turf,moss,oldRoof.mul(dose)),select(plaster,lime,vec3(.88,.863,.836)))));
@@ -264,7 +277,12 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const oxide=mix(vec3(.42,.676,.634),vec3(1.03,.95,.786),alloy);
   alb=select(metal,bcol.mul(oxide).mul(wash.r.mul(.43).add(.84)),alb);
   alb=select(glaze,bcol.mul(photo.b.sub(.5).mul(.23).add(.97)).mul(striped),alb);
-  const relief=photo.rg.sub(.5).mul(1.91).mul(gain).add(pores.rg.sub(.5).mul(tooth));
+  // The fine fracture scan is rotated in the wall plane. Rotate its
+  // slope back before combining it with the main dressed surface.
+  const chip=pores.rg.sub(.5);
+  const slopes=select(bonded,vec2(chip.x.mul(.81).add(chip.y.mul(.586)),
+    chip.y.mul(.81).sub(chip.x.mul(.586))),chip);
+  const relief=photo.rg.sub(.5).mul(1.91).mul(gain).add(slopes.mul(tooth));
   m.normalNode=reliefNormal(du,dv,relief);
   // Window openings and their light share a single physical address.
   const frame=vec3(.13,.09,.06).mul(drip.mul(.24).add(.896));
@@ -294,9 +312,14 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
     return painted.mul(contacts.factor(positionWorld,dist));
   })();
   m.colorNode=alb;
+  // Damp joints hold a narrower highlight than dry, chipped faces.
+  // Follow water already carried down the wall. A slab high in a tower
+  // should not grow a second wet foot at the start of every face.
+  const dampStone=select(coursed,drip.mul(.28).add(stream.mul(.49)).add(splash.mul(.36))
+    .mul(weather).mul(smoothstep(.65,.27,photo.b)),0);
   const roughness=select(timber,pores.b.mul(.18).add(.656),select(tile,.68,select(slate,.733,
     select(plaster,bare.mul(.177).add(.762),select(rock,seepage.mul(-.374).add(.933),.915)))))
-    .add(photo.b.sub(.5).mul(.36).mul(gain)).sub(drip.mul(.071)).clamp(.51,1);
+    .add(photo.b.sub(.5).mul(.36).mul(gain)).sub(drip.mul(.071)).sub(dampStone.mul(.23)).clamp(.51,1);
   const polished=select(calcite.or(rose).or(code.equal(LANTERN)),.32,select(metal,alloy.mul(-.38).add(.676),select(sheet,verdigris.mul(.32).add(.284),select(glaze,photo.b.mul(.159).add(.227),mix(roughness,.32,pane)))));
   // Fine metalwork and coloured glass occupy only a fraction of
   // a pixel at distance. Integrate unresolved facets in squared slope

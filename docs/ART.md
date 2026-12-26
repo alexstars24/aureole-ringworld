@@ -30,6 +30,22 @@ Preserve the old camera, lens, resolution, hour and sun. Compare both builds on 
 
 ## Pasture across distance
 
+**Read the work, not just the species.** Short leaves lean with the return cut along the processional walk. At a market, the wheelway is bare, the verge cropped and the fields independent. Outside town, a taller swale can cross a low grazed area. From a ridge look for broken groups of different ages, grass between them, and long gaps through which the next rise is visible.
+
+Same game cameras and light, before on the left. Compare the cut beside the court, occupied green and wild stand, then the relative positions of the crowns as the eye rises. The woodpile exposes a separate issue: a cut end must read across the entire trunk, not repeat on every triangle.
+
+![Court verge, market and meadow](concepts/kept-grass.jpg)
+
+![From the brow, the open downs and the high road](concepts/shelter-belts.jpg)
+
+**Inspect at native size.** These crops show the open shoulder, the hollow between groves and the dry slope. Look for the broken edge against the next rise and how the heads lie across a stand rather than standing at intervals. Rows of crowns, repeated tufts and tiled material are three separate failures; changing only the soil cannot resolve them.
+
+![Same game camera and light, grass crests at native resolution](concepts/grass-crests.jpg)
+
+![Cut ends and the lower walls of the court](concepts/timber-and-lime.jpg)
+
+### Earlier coverage studies
+
 **Look down, then look across.** A healthy meadow hides the soil at the feet. Short, outward-turning leaves close the space below taller clumps. A worn path and the bed of a seasonal feeder can stay bare. Preserve the openings and the relative height of the plants in the next view. Against the light, the bright edge belongs to the exposed heads, not a whole pale band across the slope.
 
 ![Same green pasture from foot level to the brow, old build left](concepts/closed-meadow.jpg)

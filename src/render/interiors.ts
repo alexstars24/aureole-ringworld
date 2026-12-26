@@ -15,7 +15,9 @@ export function interior(B:Builder,house:House,area:number,dye:number[]) {
     B.box(x-w/2,x+w/2,fl+y,fl+y+t,z-d/2,z+d/2,c,mat,true);
     // Structural ends and shelves extend beyond the furniture footprint.
     // Do not add decorative trim, soft bedding or another walking floor.
-    if((mat===JOINERY||mat===STONE||mat===WOOD)&&t>.065&&y>.03&&
+    const pendant=(mat===EMBER&&y>2)||(mat===METAL&&y>2.3&&t>.035);
+    if(pendant||
+       (mat===JOINERY||mat===STONE||mat===WOOD)&&t>.065&&y>.03&&
        Math.max(w,d)>.42&&Math.min(w,d)>.075&&y+t<3.2&&
        !room.furniture.some(([l,r,b,h,a,e])=>x-w/2>=l&&x+w/2<=r&&z-d/2>=a&&z+d/2<=e&&y>=b&&y+t<=h))
       room.trim.push([x-w/2,x+w/2,y,y+t,z-d/2,z+d/2]);

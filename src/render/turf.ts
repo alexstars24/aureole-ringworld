@@ -2,7 +2,7 @@
 // stop the bottom course, a second stringer takes the steeper roofs.
 // Dimensions are half widths, in the frame of the ridge.
 import { hash, mulberry } from '../ring/noise.ts';
-import { type Builder, nearKey, ROOF, WOOD, METAL } from './masonry-kit.ts';
+import { type Builder, nearKey, SHOOT, ROOF, WOOD, METAL } from './masonry-kit.ts';
 
 const oak=[.167,.088,.041],iron=[.081,.075,.057],peat=[.066,.043,.015];
 const sod=ROOF+16;
@@ -78,7 +78,7 @@ export function turfRoof(b:Builder,s:number,z:number,heading:number,y:number,ris
         const h=size*(.56+.64*r()),k=.018+r()*.023,lean=(r()-.43)*h*1.49;
         const v0=d*v/run;
         b.tri([[u-k,a,edge-d],[u+k,a,edge-d],[u+lean,a+h,edge-d+h*r()]],
-          [[u+w-k,v0],[u+w+k,v0],[u+w+lean,v0+h]],[0,.637,.771],c,sod);
+          [[u+w-k,v0],[u+w+k,v0],[u+w+lean,v0+h]],[0,.637,.771],c,SHOOT);
       }
     }
   }

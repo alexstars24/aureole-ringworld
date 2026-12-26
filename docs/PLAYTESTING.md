@@ -26,7 +26,7 @@ Only first Explore and confirmed New game reroll dry footing across the ring. Co
 
 **Scenery checks.** Keep structural contact independent of the visible distance cut. Use the planted wood skeleton, fracture section and built dimensions; leave flexible foliage open. Run `node tools/scenery-review.mjs Ringworld.html` for the wall caps, rock landings and planted stems. Check the actual interactions too: if a shelf blocks a record, aim at the open page rather than bypassing obstruction tests.
 
-**Check what the old wall pass missed.** Run `node tools/solid-review.mjs Ringworld.html` for branches near rooms, village lights, the well roof and the open shaft. It samples rigid wood from 0.62 m up, not every twig or leaf. Follow the expanded wall checks with `node tools/free-roam.mjs captures/doors Ringworld.html --doors`. Test the approach from both jambs and cross sloped rails. The archive crossbar and the free end of the shelf require different landings.
+**Check what the old wall pass missed.** Run `node tools/solid-review.mjs Ringworld.html` for branches near rooms, village lights, the well roof and the open shaft. It samples rigid wood from 0.10 m up, not every twig or leaf, and checks furniture pairs and furniture against wall boxes. Try landing in the narrow slot between a rear shelf and the stove, and approaching a lookout through the open end of its rail. Follow the expanded wall checks with `node tools/free-roam.mjs captures/doors Ringworld.html --doors`. Test the approach from both jambs and cross sloped rails. The archive crossbar and the free end of the shelf require different landings.
 
 **Wall and surface review.** Keep one outer face per joint. Reuse the actual foundation, opening, raked member and arch section for body and lens. Keep palette IDs and seeds constant across each face. Run the [wall and view sweeps](TECHNICAL_DESIGN.md#wall-and-view-sweeps), including both sides of every door, before signing off a building-kit change. Pair blocked wall approaches with successful door and stair travel. Diagnose fixed-eye mismatches separately from the connected flashes on a pan; a still return alone misses competing faces.
 
@@ -50,7 +50,11 @@ Run `node tools/shadow-motion.mjs` across all three shadow ranges (frozen, movin
 
 ## Ground, habitats and distance
 
+Compare `court-lawn`, `court-verge`, `village-green-eye` and `fold-yard` against the unmanaged field beyond. Check a short planted edge, not a hole. Use `wood-stack` and `wood-end` for different lengths, bearing and grain across the cut. Approach `court-dais` from the landing and from below the first riser. A clean wall report alone does not prove an entrance works.
+
 Compare `green-feet`, `green-walk` and `green-brow` at the same site and sun. Repeat with `straw-`. On the way down check grass against the horizon, then underfoot and across an actual track. Inspect the curing edge and the cropped foreground independently. A stronger distant contrast is not progress if it brings back dirty swaths.
+
+In `tools/distance.mjs`, the 104, 252, 555 and 870 m overhead pairs keep soil, sward, angle and time fixed. The second image omits only the coarse grass draw. The crest signal is the percentage of the central 400 × 300 pixels changing by more than three levels in any RGB channel. It checks for a missing silhouette from above, not perceived depth or grass density. Inspect the actual oblique views at 1:1 as well. Check for repeating rows across and along the slope; inspect the 104 m residual autocorrelation in `surfaces.json`.
 
 Use the [visual audit](VISUAL_AUDIT.md) as samples, not a limit. Read the [land pipeline](TECHNICAL_DESIGN.md#land-pipeline) and [savanna comparison](ART.md#dry-grass-table). Match CPU elevation, GPU relief, sediment bounds and nearby triangle roots. Derive wet margins from signed depth. Bake runoff offline; use the sediment survey for plants and stones. Use the clipped upper meadow, not a second masonry surface. Rebuild all three crown projections with `node tools/bake/crowns.ts` after branch or form changes; share their span with projected geometry.
 

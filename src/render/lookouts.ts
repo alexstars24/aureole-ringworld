@@ -1,7 +1,7 @@
 // The same occupied storey closes a round tower or opens a water court.
 // Enclosed shafts underneath are structural; a stone walk runs outside the
 // lookout. The landing is broad enough to turn round after a glide.
-import { type House } from '../ring/villages.ts';
+import { type House, localToStrip } from '../ring/villages.ts';
 import { CEILING,household } from '../ring/rooms.ts';
 import type { Masonry } from '../ring/masonry.ts';
 import { furnish } from './household.ts';
@@ -43,10 +43,15 @@ export function lanternRoom(B:Builder,body:Masonry,s:number,z:number,r:number,y:
       const [u,,v]=ring(a,walk-.14,y);
       B.cyl(u,v,.094,y-.19,y+.86,6,oak,JOINERY);
       body.add(s+u*Math.sin(heading)+v*Math.cos(heading),z-u*Math.cos(heading)+v*Math.sin(heading),.19,.19,y-.14,y+.86,true);
-      if(i<14)for(const h of [y+.22,y+.69]){
-        const A=ring(a,walk-.14,h),D=ring(b,walk-.14,h),length=Math.hypot(D[0]-A[0],D[2]-A[2]);
-        B.quad([A,D,ring(b,walk-.14,h+.106),ring(a,walk-.14,h+.106)],[[0,0],[length,0],[length,.106],[0,.106]],
-          [Math.sin((a+b)/2),0,Math.cos((a+b)/2)],oak,JOINERY);
+      if(i<14){
+        // Cut both rails along the chord, mortised just inside each
+        // post. The opening facing the landing stays clear.
+        const [x,,t]=ring(b,walk-.14,y);
+        const [cx,cz]=localToStrip(s,z,heading,(x+u)*.5,(t+v)*.5);
+        const half=Math.hypot(x-u,t-v)*.5-.065;
+        B.at(cx,cz,heading-(a+b)/2);
+        for(const h of [y+.22,y+.69])B.solidBox(-half,half,h,h+.106,-.044,.044,oak,JOINERY);
+        B.at(s,z,heading);
       }
     }
   }

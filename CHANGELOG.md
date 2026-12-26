@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Separate planting updates from scene assembly. Cut the royal lawns and village verges without thinning the grass. Replace repeating spikes with curved stands that retain width from above, break up grid repeats, carry small groves through the distant cuts, weather masonry by course, and give logs, hanging lamps, shutters, cave roots and mineral growth physical sections. Make lookout rails solid and recover from tight furniture gaps. Expand wall checks and retain walkable thresholds. [Game comparisons](docs/ART.md#pasture-across-distance) · [Checks and limits](docs/DEVLOG.md). No rebake from `b925f21`.
+
 - 2026-12-15 · Codex · Close gaps between flowering stems with low leaves. Carry taller groups over the hill, cut individual capstones without paving joints, and fit branches, arch openings, fences and street fittings to their visible sections. Restore glancing entries at cottages, a terrace and warehouse steps. [Comparisons](docs/ART.md#pasture-across-distance) · [Coverage and limits](docs/DEVLOG.md). No rebake from `f33845a`.
 
 - 2026-12-15 · Codex · Separate rooted grass from soil, carry folded bunches across the downs and plant the court verge. Keep distant water from clearing inland hollows, stabilise draw order and separate more woody bases from stone. [Matched views](docs/ART.md#pasture-across-distance) · [Measurements](docs/DEVLOG.md). No rebake from `0ffe5b7`.

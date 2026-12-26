@@ -14,7 +14,7 @@ try{
  const result=await page.evaluate(fast=>{
   const scene=__dbg.RS,all=scene.villages.flatMap(v=>v.houses).concat(scene.masonry.rooms);
   const R=24000/(2*Math.PI),gaps=[],breaches=[];
-  let samples=0,tests=0,obstructed=0,recoveries=0;
+  let flexible=0,samples=0,tests=0,obstructed=0,recoveries=0;
   const strip=i=>i-24000*Math.round(i/24000);
   const wrap=i=>(i+24000)%24000;
   scene.scene.traverse(m=>{
@@ -31,10 +31,13 @@ try{
       // Include narrow posts, lintels, fascia boards and projecting
       // stones. Walkable stair noses are support surfaces, not walls.
       const tall=Math.max(0,w,k)-Math.min(0,w,k);
-      if(area<.045||Math.abs(u*f-e*v)>.01*area||tall<.22)continue;
+      if(area<.004||Math.abs(u*f-e*v)>.01*area||tall<.078)continue;
       const s=wrap(a[0]+(u+e)/3),z=a[1]+(v+f)/3,h=a[2]+(w+k)/3;
       if(h<scene.groundAt(s,z)+.09)continue;
       const material=g.attributes.bcol.array[idx[i]*4+3];
+      // SHOOT (ROOF + 48) is the soft growth above a solid planter
+      // or turf roof. Report it separately; keep all rigid trim.
+      if(material===50){flexible++;continue;}
       // Preserve the large-wall check even for new material codes.
       if(material===15||(material===31||material===61)&&(tall<1.6||area<1))continue;
       samples++;
@@ -90,7 +93,7 @@ try{
       }
     }
   }
-  return {rooms:all.length,tests,samples,obstructed,recoveries,breaches,gaps:gaps.sort((a,b)=>b[0]-a[0])};
+  return {rooms:all.length,flexible,tests,samples,obstructed,recoveries,breaches,gaps:gaps.sort((a,b)=>b[0]-a[0])};
  },process.env.FAST==='1');
  writeFileSync(out+'/report.json',JSON.stringify(result));
  console.log(result.rooms,result.tests,result.samples,result.breaches.length,result.gaps.length,result.obstructed,result.recoveries);

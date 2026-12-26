@@ -3,7 +3,7 @@
 // roofs and windows are patterned in the shader; windows and lanterns light up at night, so
 // from the far side a village reads as a faint cluster of warm points.
 import * as THREE from 'three/webgpu';
-import { Fn, If, attribute, vec3, vec2, float, int, varying, normalize, mix, smoothstep, floor, abs, max, length, positionWorld, dot, select, hash, round, step, texture, uniform, uniformArray } from 'three/tsl';
+import { Fn, If, attribute, vec3, vec2, float, int, varying, normalize, mix, smoothstep, floor, abs, max, length, positionWorld, cameraPosition, dot, select, hash, round, step, texture, uniform, uniformArray } from 'three/tsl';
 import { Builder, nearKey, CLOTH, EMBER, WICK, GLASS, GLOW, LANTERN, JOINERY, ROOF, STONE, WALL, WOOD, METAL, GLAZE, LINEN, PAPER } from './masonry-kit.ts';
 import { hangCloth } from './cloth.ts';
 import { hearths } from './hearths.ts';
@@ -374,7 +374,12 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     B.room=undefined;B.at(h.s,h.z,h.heading);
     for(const sign of [-1,1])doorLamp(sign*1.843,d/2,true);
     B.box(-DOOR,DOOR,Math.min(base,fl-.4),fl-.1,d/2,d/2+.85,stone,STONE);
-    B.box(-DOOR-.018,DOOR+.018,fl-.14,fl+.009,d/2-.13,d/2+.046,wood,JOINERY,true);
+    // Recess the sill behind the jambs; its top is a walking
+    // surface, not a barrier in the doorway.
+    B.box(-DOOR+.071,DOOR-.071,fl-.14,fl+.009,d/2-.13,d/2+.046,wood,JOINERY,true);
+    const sill:import('../ring/rooms.ts').Box=[-DOOR+.071,DOOR-.071,-.14,.009,d/2-.13,d/2+.046];
+    sill.step=.14;
+    h.room.trim.push(sill);
   }
   if (st.roofKind === 'flat') {
     // The entrance already has its own built gable or shop shade.
@@ -586,7 +591,7 @@ export async function createVillages(scene: THREE.Scene, villages: Village[], C:
   const sky=mix(vec3(.186,.135,.092),vec3(.225,.399,.644),high).mul(day.mul(.91).add(.09));
   const gloss=select(code.equal(METAL),.62,select(code.equal(ROOF+40),.39,pane.mul(.42)));
   const returnLight=sky.mul(gloss).mul(grazing.mul(.65).add(.35)).mul(mix(alb,vec3(1),mix(.09,.5,pane)));
-  const shelter=courtShelter(C.masonry,P);
+  const shelter=courtShelter(C.masonry,P,normal);
   const amb = alb.mul(ambient(day,nUp,C.uSunE,elev,dot(normal,C.uSun))).mul(shelter).add(returnLight);
   const backlit=select(glass,.201,lit).mul(2.27).mul(lead.mul(-.93).add(1)).mul(ripple);
   const flame=float(1).sub(smoothstep(.051,.268,vv.sub(.177).abs())).mul(2.47).add(.81);
@@ -818,7 +823,7 @@ function lampMaps(villages: Village[], lightsOf: Light[][], groundAt: (s: number
 // A quarter-metre survey of the main court deck, in world space.
 // Estimate lost diffuse sky at the feet of piers and parapets. The
 // floor below a bridge and the high gallery above are different receivers.
-function courtShelter(body:Masonry,P:any){
+function courtShelter(body:Masonry,P:any,normal:any){
   const site=courtSite(),s=site.s+court.hallX,z=site.z,h=site.h;
   const size=1024,pitch=.25,half=size*pitch/2;
   const pixels=new Uint8Array(size*size);
@@ -846,17 +851,22 @@ function courtShelter(body:Masonry,P:any){
     }
   }
   const field=new THREE.DataTexture(pixels,size,size,THREE.RedFormat);
-  field.minFilter=field.magFilter=THREE.LinearFilter;field.needsUpdate=true;
+  field.magFilter=THREE.LinearFilter;
+  field.minFilter=THREE.LinearMipmapLinearFilter;field.generateMipmaps=true;field.needsUpdate=true;
   const centre=stripToWorld(s,h,z);
-  const offset=P.sub(vec3(...centre));
+  // Sample on the exposed side, not inside the pier itself. Blur
+  // the cast of neighbouring masonry as the receiver rises above it.
+  const offset=P.sub(vec3(...centre)).add(normal.mul(.22));
+  const reach=length(P.sub(cameraPosition)).mul(.004);
   const height=abs(float(R-h).sub(length(P.xy)));
   return Fn(()=>{
     const visibility=float(1).toVar();
     If(height.lessThan(1.6).and(dot(offset,offset).lessThan(2*half*half)),()=>{
       const uv=vec2(dot(offset.xy,vec2(Math.cos(s/R),Math.sin(s/R))).mul(R/(R-h)),offset.z).div(2*half).add(.5);
       const weight=smoothstep(.5,.47,max(abs(uv.x.sub(.5)),abs(uv.y.sub(.5))));
-      const shade=texture(field,uv).level(float(0)).r.mul(weight).mul(smoothstep(1.6,.07,height));
-      visibility.subAssign(shade.mul(.62));
+      const lod=height.mul(2.6).add(reach).max(1).log2();
+      const shade=texture(field,uv).level(lod).r.mul(weight).mul(smoothstep(1.6,.07,height));
+      visibility.subAssign(shade.mul(.54));
     });
     return visibility;
   })();

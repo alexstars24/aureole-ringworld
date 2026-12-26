@@ -1,12 +1,13 @@
 import {wetGround} from './wet-ground.ts';
 import { pondweed } from './pondweed.ts';
 import { refractionContext, farSurface, REFRACTION_RANGE, waterSurface, column, reflectBanks, waterSky, waterView, waveField, waveSpectrum, lift, waterHighlights } from './water-light.ts';
-import { snowFlutes, cliffLayers, duneGrain, glacierGrain, ringNoise, ringUV, soilSamples, swaths, meadow, tussock, growthRates, canopyProfile, standHeight, windGrass } from './land-grain.ts';
+import { snowFlutes, cliffLayers, duneGrain, glacierGrain, ringUV, soilSamples, swaths, meadow, tussock, growthProfile, canopyProfile, standHeight, windGrass } from './land-grain.ts';
 import { desertBed, groundCover, standFibres } from './ground-cover.ts';
 import { vaultLight } from './vault-light.ts';
 import { packStock } from './pack-animal.ts';
 import { shutters } from './shutters.ts';
-import { plantCulling, printBuckets, lastStep, meadowBed, meadowCells, outerStand, pastureCells, pasturePoint, pastureSnap, pastureReach, hummockGeometry, ridgeRoot, meadowPoint, relativeTo, tuftGeometry } from './meadow-cells.ts';
+import { printBuckets, meadowBed, meadowCells, outerStand, ridgeRoot, relativeTo, meadowPoint } from './meadow-cells.ts';
+import {createPlanting,GSP} from './planting.ts';
 import { woodland } from './woodland.ts';
 import { longFields } from '../ring/fields.ts';
 import { channelAt, inlet, brink, raceFloor, raceLevel, races } from '../ring/spillway.ts';
@@ -15,7 +16,6 @@ import { blown, brush, heading } from './wind.ts';
 import { wildflowers } from './wildflowers.ts';
 import { offset } from '../ring/country.ts';
 import { openRock, vault, keels, garden } from '../ring/formations.ts';
-import { waterMeadow } from '../ring/rain-shadow.ts';
 // Scene for milestone A: terrain (quadtree LOD in strip space, bent onto the cylinder on
 // the GPU), water, rim walls, the sky with Erebus, the ring's air, sun and shadows.
 import * as THREE from 'three/webgpu';
@@ -30,7 +30,6 @@ import { sunGlow, resolveEdges } from './sun-glow.ts';
 
 import { R, HW, CIRC, DX, NX, NZ, WALL_H, WALL_T, stripToWorld, sunDir, sunLit, availableSky } from '../ring/const.ts';
 
-import { regionAt } from '../ring/regions.ts';
 import {groundRelief,groundVertices,stripUV,turfGeometry} from './ground-relief.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { COMMON, SKY, ATMO } from './skyWgsl.ts';
@@ -320,7 +319,12 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       .add(uint(cell.y).mul(uint(MASK))).add(uint(cell.x));
     const word=codes.element(offset.div(uint(4)));
     const code=float(word.shiftRight(offset.mod(uint(4)).mul(uint(8))).bitAnd(uint(255))).mul(select(outside,1,inside));
-    return { m, code, pathZ, masonry:P.w.lessThan(3).or(inside.lessThan(.5)), rc: (uRoofC as any).element(ii).xyz, vi };
+    // The wider footprint sees the path shoulder and connected
+    // gardens, not merely the stamped soil under the blades.
+    const verge=texture(villTex,uv).depth(ii).level(float(3.6)).mul(inside);
+    const tended=smoothstep(.045,.38,max(base.g,max(verge.g,verge.r.mul(.81))))
+      .max(smoothstep(4.4,2.25,abs(delta)).mul(.63));
+    return { m, code, pathZ,tended, masonry:P.w.lessThan(3).or(inside.lessThan(.5)), rc: (uRoofC as any).element(ii).xyz, vi };
   };
   // The stone on the road changes with the nearest quarries, not at
   // a district line. The two banks also meet through the last district.
@@ -1171,7 +1175,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     return {q,offset};
   });
   const roofSoil=tex(upperData,roofW,roofH,THREE.RGBAFormat,THREE.FloatType,false);
-  const GSP=.3, uGrassCell=uniform(new THREE.Vector2());
+  const uGrassCell=uniform(new THREE.Vector2());
   const grassCentre=uGrassCell.mul(GSP),uFeet=uniform(new THREE.Vector3(0,0,-1000));
   const roots=meadowBed(grassCentre,p=>{
     const h=texture(hTex,stripUV(p.x,p.y)).level(float(0)).r;
@@ -1186,8 +1190,9 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const slopeG=length(anchor.yz);
     const rgG = texture(rTex, stripUV(gS, gZ)).level(float(0));
     const cover=texture(fTex,stripUV(gS,gZ)).level(float(0));
-    const flowG=texture(packTex,stripUV(gS,gZ)).level(float(0)).r.mul(255/12);
-    const nG=ringNoise(vec2(gS,gZ),growthRates.stand),nG2=ringNoise(vec2(gS,gZ),growthRates.tuft);
+    const packed=texture(packTex,stripUV(gS,gZ)).level(float(0));
+    const flowG=packed.r.mul(255/12);
+    const nG=growthProfile(p,'stand').x,nG2=growthProfile(p,'tuft').x;
     const SHg = shoreAt(gS, gZ, hG, slopeG, smoothstep(4.0, 11.0, flowG),rgG.a,cover.r);
     // the same rules as the ground materials: no grass on rock, sand, snow, water or bare dry ground
     const wood=texture(forTex,stripUV(gS,gZ)).level(float(0));
@@ -1211,7 +1216,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const rowsG = cropRows(vec2(gS, gZ), VGg.code, VGg.vi);
     const wheat = inField.and(gType.equal(1)), greens = inField.and(gType.equal(2));
     dens = select(inField, select(wheat, smoothstep(0.25, 0.55, rowsG), select(greens, smoothstep(0.45, 0.75, rowsG).mul(0.9), float(0))).mul(step(wG, hG.sub(0.2))), dens);
-    dens = dens.mul(smoothstep(.46,.025,cover.g)).mul(smoothstep(.8,2.6,float(HW).sub(abs(gZ)))).mul(float(1).sub(VGg.m.r)).mul(float(1).sub(VGg.m.a)).mul(float(1).sub(VGg.m.g.mul(0.3)));
+    dens = dens.mul(smoothstep(.46,.025,cover.g)).mul(smoothstep(.8,2.6,float(HW).sub(abs(gZ)))).mul(float(1).sub(VGg.m.r)).mul(float(1).sub(VGg.m.a)).mul(float(1).sub(VGg.m.g.mul(.045)));
     // The three isolated works stand outside the town planting masks.
     const clear=(s:number,z:number,w:number,l:number)=>step(1,max(abs(gS.sub(s)).div(w),abs(gZ.sub(z)).div(l)));
     dens=dens.mul(clear(1690,-1170,7.6,30)).mul(clear(11418,-467,10,20)).mul(clear(13500,-372,8,61));
@@ -1234,7 +1239,23 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       });
     }
     const soil=bed.x.equal(hG),grade=bed.zw;
-    return {hG:bed.x,soil,water:select(soil,SHg.d,160),gxG:grade.x,gzG:grade.y,dens:bed.y,wheat,greens,inField,wetG:select(soil,wetG,0),rgG,nG,nG2,hay:select(soil.and(inField.not()),pasture,0)};
+    const cut=select(soil.and(inField.not()),VGg.tended.max(smoothstep(.006,.14,cover.g)),0);
+    const lie=lieOf(select(soil,packed,vec4(.5)));
+    const climate=meadow(lie,rgG.r,rgG.g,select(soil,wetG,0),select(soil,SHg.d,160),bed.x,select(soil.and(inField.not()),pasture,0));
+    const colony=tussock(nG2,nG,lie).density;
+    const stature=standHeight(colony,climate.growth,climate.cured);
+    // A grazed ridge, mature swale and regularly cut lawn differ in
+    // height without losing living cover. Shared by the mat and all cuts.
+    const mature=smoothstep(-.22,.44,nG.add(lie.hollow.mul(.27)).sub(lie.ridge.mul(.26)));
+    const rank=stature.mul(mature.mul(.69).add(.38)).mul(cut.mul(-.88).add(1));
+    // The oldest raised heads ripen before sheltered leaves.
+    // Vary species colour with the same structure that casts shade.
+    const ripeness=mature.mul(colony.mul(.32).add(.68)).mul(cut.oneMinus());
+    const fresh=mix(vec3(.93,1,.98),vec3(1.29,1.064,.87),ripeness);
+    // Cured heads already carry the dry species colour. Do not
+    // apply the chlorophyll response of a living leaf a second time.
+    const colour=climate.colour.mul(mix(fresh,vec3(1),climate.cured));
+    return {hG:bed.x,cut,lie,colony,rank,...climate,colour,soil,gxG:grade.x,gzG:grade.y,dens:bed.y,wheat,greens,inField,wetG:select(soil,wetG,0),nG,nG2};
   };
 
   // Low shoots form a connected sward where rooting conditions allow.
@@ -1246,18 +1267,15 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const uv=stripUV(snapS,zV);
     const grade=texture(gradTex,uv).level(float(0)).rg;
     const site=meadowAt(snapS,zV,undefined,vec3(hV,grade));
-    const lie=lieOf(texture(packTex,uv).level(float(0)));
-    const {colour,growth,cured}=meadow(lie,site.rgG.r,site.rgG.g,site.wetG,site.water,hV,site.hay);
-    const colony=tussock(site.nG2,site.nG,lie).density;
-    const vigour=standHeight(colony,growth,cured);
+    const {lie,colour,cured,colony,rank:vigour}=site;
     const range:any=surveyDistance(vec2(snapS,zV),hV);
     const close=smoothstep(19,2.5,range);
     const take=site.dens.mul(select(site.inField,0,1)).mul(smoothstep(.62,.29,length(grade)));
     const stems=take.mul(colony.mul(.29).add(.78));
     // The basal leaves survive under the flowering stems. The
     // viewer approaching a colony must not mow it down.
-    const height=stems.mul(vigour.mul(.128).add(.047)).mul(close.mul(-.63).add(1));
-    const gap=smoothstep(.51,.17,stems).mul(.35).add(.006);
+    const height=stems.mul(vigour.mul(.19).add(.066)).mul(close.mul(-.63).add(1));
+    const gap=smoothstep(.48,.13,stems).mul(.29).add(.004);
     const level:any=height.sub(gap);
     const top=bend(snapS,hV.add(level),zV);
     turf.setupPositionView=stripView;
@@ -1291,8 +1309,12 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const shade=tuft.x.mul(high.mul(-.11).add(.18)).mul(smoothstep(.045,.21,canopy.z));
     const light=smoothstep(.006,.057,edge).mul(.08).add(.948).mul(canopy.w.mul(-.32).add(1));
     const tips=fibres.z.mul(.281).add(1).clamp(.61,1.48);
-    const local=normalize(n.add(varying(fr.t,'vFibreS').mul(fibres.x.mul(.178)))
-      .add(vec3(0,0,fibres.y.mul(.178))));
+    // The growth field supplies the gradient of the same undulating
+    // crown, filtered by its footprint. Turn towards light on one side
+    // and away on the other, without baking dark dots into the soil.
+    const fold=tuft.yz.mul(smoothstep(.025,.24,canopy.z)).mul(.059);
+    const slope=fibres.xy.mul(.178).sub(fold);
+    const local=normalize(n.add(varying(fr.t,'vFibreS').mul(slope.x)).add(vec3(0,0,slope.y)));
     turf.normalNode=transformNormalToView(local);
     const leaf=state.rgb.mul(grain).mul(light).mul(tips);
     turf.colorNode=leaf.mul(shade.oneMinus());
@@ -1302,198 +1324,10 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     scene.add(mat);
   }
 
-  // The short, fine undergrowth fills the gaps between larger tussocks.
-  // Let the longer blades carry the colour into the coarser field.
-  // Cull tufts after planting, not when shading each blade. Keep the
-  // address of the original cell for gusts, bent stems and footprints.
-  // Keep a conservative envelope around the last plant submission.
-  // Tiny turns and sunlight alone do not change which plants are alive.
-  const plantEye=new THREE.Vector3(Infinity,Infinity,Infinity),plantAim=new THREE.Quaternion(),plantProjection=new THREE.Vector2();
-  const grassPlanes=Array.from({length:5},()=>new THREE.Vector4());
-  const compact=plantCulling(grassPlanes);
-  const grassCull:THREE.ComputeNode[]=[],seedCull:THREE.ComputeNode[]=[];
-  const reedCull:THREE.ComputeNode[]=[],ridgeCull:THREE.ComputeNode[]=[];
-  let grassViewChanged=true;
-  const grassLayers:{meshes:THREE.Mesh[];reach:number;compute:any;outer?:boolean}[]=[];
-  let planted=false;
-  // Everything that is the same for a whole tuft (where it stands, how tall, its colour, whether
-  // the ring shades it) is worked out once per tuft per frame in a compute pass and read by the
-  // vertex shader, instead of in every vertex.
-  const grassLayer = (grid: number | 'Ridge', SP: number, geo: THREE.InstancedBufferGeometry,
-      rIn: number, rOut: number, cropGain: number, bladeGain: number, seedLayer=false,basal=false) => {
-    const ridge=grid==='Ridge';
-    const cells=ridge?pastureCells():meadowCells(grid,SP,rOut,rIn-3), NT=cells.length/(ridge?4:2);
-    const offsets=ridge?instancedArray(cells,'vec4').toReadOnly():instancedArray(cells,'vec2').toReadOnly();
-    geo.instanceCount=NT;
-    const gA = instancedArray(NT, 'vec4'), gB = instancedArray(NT, 'vec4'), gC = instancedArray(NT, 'vec4');
-    const tracks=rIn===0?instancedArray(NT,'vec2'):null;
-    const compute=Fn(() => {
-      const site:any=offsets.element(instanceIndex);
-      const {gs,r1,r2,r3}=ridge?pasturePoint(grassCentre,site):meadowPoint(grassCentre,site,SP);
-      const gS=gs.x,gZ=gs.y;
-      const { hG, gxG, gzG, dens, wheat, greens, wetG, rgG, nG, nG2, soil, water, hay } = meadowAt(gS,gZ,ridge?site.z:undefined);
-      if(tracks)tracks.element(instanceIndex).assign(lastStep(gs,grassCentre,soil.and(dens.greaterThan(.02)),soles,traces.prints.length,uTime));
-      // Thin sparse stands by address, not by shrinking a full field
-      // below a pixel. Do not correlate survival with the blade angle.
-      const seed=fract(r1.add(r3));
-      const cover=select(soil.and(wheat.or(greens).not()),
-        smoothstep(seed.mul(.59).add(.083),seed.mul(.59).add(.29),dens).mul(dens.mul(.56).add(.44)),dens);
-      const cropHeight=select(wheat,r3.mul(.25).add(.85),r3.mul(.1).add(.25));
-      const width = cover.mul(float(0.9).add(r1.mul(0.5)));
-      const lie=lieOf(select(soil,texture(packTex,stripUV(gS,gZ)).level(float(0)),vec4(.5)));
-      const {colour:lea,growth,cured}=meadow(lie,rgG.r,rgG.g,wetG,water,hG,hay);
-      const pigment=mix(vec3(.99,1.01,.957),mix(vec3(.69,.56,.48),vec3(1.19,1.18,1.32),r1),cured);
-      const leaf=lea.mul(pigment).mul(r3.mul(.49).add(.71).add(nG2.mul(.12)));
-      const baseCol=select(wheat,vec3(.34,.26,.09),select(greens,vec3(.049,.115,.026),leaf));
-      const dayG = shadowFn({ P: bend(gS, hG.add(1), gZ), L: uSun });
-      // Coarse tussocks and short grazed openings, not a tall lawn.
-      // Reuse the existing small-scale growth sample, no extra scatter.
-      const colony=tussock(nG2,nG,lie).density;
-      const stature=standHeight(colony,growth,cured);
-      // Low, broad groups continue beneath the individual blades. The
-      // exposed tips lean together but there is no opaque flat backing.
-      const crops=wheat.or(greens);
-      const standing=ridge?smoothstep(.56,.22,length(vec2(gxG,gzG)))
-        .mul(select(crops,0,1)):seedLayer?smoothstep(.01,.51,colony):float(1);
-      // Mature clumps occupy whole swaths. Wind, trees and exposure
-      // shorten or lift those swaths together across the draw cuts.
-      const mature=smoothstep(-.34,.37,nG.add(lie.hollow.mul(.21)).sub(lie.ridge.mul(.16)));
-      // Keep waves of mature heads together, surrounded by grazed
-      // lower plants. Carry the same distribution through all five cuts.
-      const rush=smoothstep(.12,.86,colony).mul(mature);
-      const tall=rush.mul(.65).add(mature.mul(.43)).add(.751);
-      // One distribution for near blades and far bundles. A change
-      // in representation must not grow a ring of waist-high stalks.
-      const age=r3.mul(.43).add(.48).add(wetG.mul(.21));
-      const rank=age.mul(tall).mul(stature.mul(.77).add(.22)).min(1.98);
-      const grassHeight=cover.mul(standing).mul(select(crops,cropHeight.mul(cropGain),(basal?rank.mul(.5).add(.56):rank).mul(bladeGain)));
-      const spread=ridge?site.z.mul(cover).mul(standing).mul(colony.mul(.49).add(1.48)).mul(cured.mul(-.13).add(1))
-        :seedLayer?width.mul(standing).mul(float(cured).mul(.23).add(1.24)):width.mul(float(cured).mul(.127).add(1));
-      gA.element(instanceIndex).assign(vec4(hG,grassHeight,ridge?spread:spread.mul(mix(1,colony.mul(.63).add(.59),cured)),dayG));
-      gB.element(instanceIndex).assign(vec4(ridge?lea.mul(r3.mul(.29).add(.752)):baseCol, r2));
-      gC.element(instanceIndex).assign(vec4(gxG, gzG, gS, gZ));
-    })().compute(NT);
-    // Lambert: a blade field reads as a soft diffuse surface
-    const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
-    const cell=compact(geo,NT,ridge?ridgeCull:seedLayer?seedCull:grassCull,()=>{
-      const a=gA.element(instanceIndex),cell=gC.element(instanceIndex);
-      const band:any=offsets.element(instanceIndex);
-      const d=ridge?surveyDistance(cell.zw,a.x):length(relativeTo(cell.zw,uCamS));
-      const inside=ridge?d.greaterThan(band.w.sub(2)).and(d.lessThan(band.z.mul(57.6).add(2))):d.lessThan(rOut+.5);
-      return {root:bend(cell.z,a.x,cell.w),radius:a.y.mul(2.6).add(a.z.mul(.84)).add(ridge?15:.6),alive:a.y.greaterThan(.005).and(inside)};
-    },ridge);
-    const A4 = gA.element(cell), B4 = gB.element(cell), C4 = gC.element(cell);
-    const hG=A4.x,gxG=C4.x,gzG=C4.y,gS=C4.z,gZ=C4.w;
-    // Survey infrequently, but taper continuously with the actual eye.
-    const dist=length(relativeTo(C4.zw,uCamS));
-    const distance=seedLayer?surveyDistance(C4.zw,hG):dist;
-    const band:any=offsets.element(cell);
-    const end=ridge?select(band.z.lessThan(2),81,band.z.mul(57.6)):float(rOut);
-    const entrance=ridge?smoothstep(band.w,band.w.add(select(band.z.lessThan(2),19,end.mul(.15))),distance)
-      :rIn?smoothstep(rIn-3,rIn+3,dist):float(1);
-    const fade=ridge?smoothstep(end,end.mul(.73),distance).mul(entrance)
-      :smoothstep(rOut,rOut*.72,distance).mul(entrance).mul(uGrassFade);
-    const height=A4.y.mul(fade),width=A4.z.mul(fade);
-    // blade frame in strip space: facing a random direction, bent by a gentle gust field
-    const ang = ridge?B4.w.sub(.5).mul(2.94).add(.31):B4.w.mul(6.2832);
-    const ca = cos(ang), sa = sin(ang);
-    const pl = positionGeometry,blade=attribute('blade','vec4');
-    const gust = blown(gS,gZ,uTime);
-    // Vary maturity independently within a small fraction of a turn.
-    // The angle itself would line up all the exposed seed heads.
-    const maturity=fract(B4.w.mul(97));
-    const stretch=maturity.sub(.5).mul(blade.z.min(1.2).sub(.46)).mul(.93).add(1);
-    let sway=heading(gS,gZ,uTime).mul(gust.mul(.34).add(.032)),rise=height.mul(stretch);
-    if(tracks){
-      const foot=tracks.element(cell);
-      const {push,touch}=brush(gS,gZ,hG,uFeet);
-      const pressed=smoothstep(2.8,0,uTime.sub(foot.y)).mul(smoothstep(7.52,5.5,dist));
-      const flat=max(touch,pressed);
-      const dragged=vec2(cos(foot.x),sin(foot.x)).mul(pressed.mul(touch.oneMinus()));
-      rise=rise.mul(flat.mul(-.67).add(1));
-      sway=sway.add(push.mul(.79)).add(dragged.mul(.65));
-    }
-    const drift=sway.mul(pl.y.mul(pl.y)).mul(height).mul(seedLayer?1.45:1);
-    // Split mature tufts radially; suppress identical upright spears.
-    // A patch has several distinct roots. Do not magnify their offsets
-    // at the tips; vary whole stems and keep the slope under each base.
-    const spread=ridge?width.mul(maturity.mul(.56).add(.72)):seedLayer?width.mul(fract(blade.z.mul(7.13).add(maturity)).mul(.46).add(.77))
-      :width.mul(blade.x.mul(maturity.mul(.97).add(.18)).add(1));
-    const lx=pl.x.mul(spread),lz=pl.z.mul(spread),ly=pl.y.mul(rise);
-    // the tuft turned to a random heading, all of it pushed down-wind (along +s) by the gusts
-    const dS = ca.mul(lx).sub(sa.mul(lz)).add(drift.x), dZ = sa.mul(lx).add(ca.mul(lz)).add(drift.y);
-    const grade=gxG.mul(dS).add(gzG.mul(dZ));
-    const sP = gS.add(dS), zP = gZ.add(dZ);
-    // A wide stand can straddle a crest. Do not extrapolate the
-    // central root's tangent across the neighbouring triangles.
-    const base=ridge?ridgeRoot(vec2(sP,zP),v=>texture(hTex,stripUV(v.x,v.y)).level(float(0)).r,band.z).x
-      :hG.add(seedLayer?grade:grade.mul(blade.x.oneMinus()));
-    const hP=base.add(ly).sub(ridge?blade.x.oneMinus().mul(.19).add(.029):.017);
-    m.setupPositionView=stripView;
-    m.positionNode = bend(sP, hP, zP);
-    (m as any).receivedShadowPositionNode = varying(bend(sP, hP, zP), 'vWorldG' + grid);
-    // lit as if facing up (a blade field reads as a soft surface), darker at the root
-    const frG = frame(gS);
-    // Resolve the lit edge only while it covers a pixel. At grazing
-    // distance the opposite sides contribute the average blade colour.
-    const pixel=length(vec2(dist,hG.sub(uEyeHeight))).mul(uPx);
-    const resolved=smoothstep(.19,seedLayer?4.75:2.21,width.mul(blade.w).div(pixel.max(.0001)));
-    const tilt=ridge?blade.y.mul(.41):blade.y.mul(.47).add(blade.z.mul(.3)).mul(resolved);
-    const nUp=normalize(fr2(frG,vec3(ca.mul(tilt).sub(gxG.mul(.52)),1,sa.mul(tilt).sub(gzG.mul(.52)))));
-    m.normalNode = transformNormalToView(varying(nUp, 'vNG' + grid));
-    const baseCol = B4.xyz;
-    const rim=blade.y.mul(.32).add(.96).add(gust.sub(.5).mul(.19).mul(blade.x));
-    const ear=smoothstep(1.21,1.46,blade.z).mul(smoothstep(.43,.94,maturity));
-    const straw=smoothstep(.76,.99,blade.z.add(maturity.sub(.5).mul(.23))).mul(blade.x);
-    // Let the surveyed leaf supply the pigment all the way down to
-    // the root. The old green sheath recoloured even a fully dry culm.
-    const sheath=seedLayer?vec3(.62,.58,.49):vec3(.22,.194,.147);
-    const tip=vec3(1.29,1.31,1.16);
-    const age=smoothstep(.27,.96,blade.z);
-    const fresh=baseCol.mul(mix(sheath,tip,blade.x)).mul(mix(vec3(.94,1,.97),vec3(1.11,.87,.71),age));
-    const awn=baseCol.mul(vec3(1.46,1.36,1.17));
-    const core=mix(fresh,awn,straw.mul(.64)).mul(rim);
-    // A subpixel tuft includes light from adjacent blades. Its
-    // triangular area weights the root twice as much as the tip.
-    const mean=baseCol.mul(blade.x.mul(seedLayer?.69:.42).add(seedLayer?.78:.84));
-    // When several stems share a pixel the pointed ends occupy much
-    // less projected area than the broad shaded roots. Preserve the
-    // bright fringe of tall heads without lifting the whole hillside.
-    const crown=blade.x.mul(.9).add(.564).add(blade.z.mul(.11));
-    const thin=ridge?smoothstep(.097,.26,pixel).mul(smoothstep(.69,1.62,height)):float(0);
-    const colG=ridge?baseCol.mul(crown.add(blade.x.mul(thin).mul(.69))):mix(mean,core.mul(ear.mul(.21).add(1)),resolved);
-    // A thin leaf passes skylight. Use the local sun angle rather than
-    // a permanent noon tint even when looking into the evening light.
-    const lightUp=dot(frG.up,uSun);
-    const scatter=ambient(A4.w,float(.86),uSunE,lightUp,dot(nUp,uSun));
-    // Sun behind a stand catches the free tips, not the sockets.
-    // Apply transmission in the shadowed direct path, never emission.
-    const eye=normalize(uCamPos.sub(bend(gS,hG,gZ)));
-    const through=dot(eye,uSun).negate().max(0);
-    const glint=through.mul(through).mul(smoothstep(-.05,.28,lightUp));
-    const head=pl.y.mul(pl.y).mul(glint).mul(ridge?.64:1);
-    const shade=blade.x.oneMinus().mul(lightUp.clamp(0,1).mul(-.24).add(.38));
-    const lit=colG.mul(vec3(1.03,.84,.38).mul(head).add(shade.oneMinus()));
-    m.colorNode = varying(lit, 'vColG' + grid);
-    const fill=ridge?scatter:scatter.add(lampLight(positionWorld,A4.w));
-    m.emissiveNode = varying(colG.mul(fill), 'vAmbG' + grid);
-    const mesh = new THREE.Mesh(geo, m);
-    mesh.name=ridge?"Grass stands":"Grass "+grid;
-    mesh.frustumCulled = false; mesh.receiveShadow = true;
-    scene.add(mesh);grassLayers.push({meshes:[mesh],reach:rOut,compute,outer:seedLayer});
-    return {mesh,compute};
-  };
-  grassLayer(112,GSP,tuftGeometry(6,2,.044),0,16.5,1.09,.81);
-  // Overlapping rosettes occupy the intervals between the upright
-  // stems. Their leaves turn outwards below ankle height.
-  grassLayer(72,.158,tuftGeometry(9,2,.027,false,true),0,5.4,.91,.34,false,true);
-  grassLayer(156,.55,tuftGeometry(5,1,.079),12.5,42,1.13,.97);
-  const {mesh:seedMesh}=grassLayer(outerStand.grid,outerStand.pitch,tuftGeometry(14,1,.146,true),
-    outerStand.inner,outerStand.reach,1.32,1.02,true);
-  const {mesh:ridgeMesh,compute:surveyStands}=grassLayer('Ridge',0,hummockGeometry(),13,pastureReach,1,1,true);
-  const lastRidge=new THREE.Vector2(Infinity,Infinity);
-  const lastGrassCell=new THREE.Vector2(Infinity,Infinity);
-  let lastRidgeSun=Infinity,lastGrassSun=Infinity,lastSteps=0,lastGrassHeight=Infinity;
+  const planting=createPlanting({
+    scene,roots,grassCentre,surveyDistance,meadowAt,soles,printCount:traces.prints.length,hTex,
+    frame,fr2,bend,shadowFn,uSun,uSunE,uCamPos,uCamS,uTime,uPx,uEyeHeight,uFeet,uGrassFade,
+  });
   // Bilinear climate samples need all four corners. Gardens, roof soil
   // and irrigated crops take precedence, exactly as in meadowAt.
   const supportsGrass=(s:number,z:number)=>{
@@ -1517,7 +1351,6 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     },
     day:(s,h,z)=>shadowFn({P:bend(s,h,z),L:uSun}),
   });
-  grassLayers.push(flowers);
   scene.add(...flowers.meshes);
 
   // ---- lamp-reeds (docs/WORLD.md): stands of tall reeds along marsh and lake shallows whose
@@ -1568,7 +1401,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const plantedRoots=instancedArray(count,'vec4'),habit=instancedArray(count,'vec4');
     g.instanceCount=count;
     const m=new THREE.MeshLambertNodeMaterial({side:THREE.DoubleSide});
-    const index=compact(g,count,reedCull,()=>{
+    const index=planting.compact(g,count,planting.reedCull,()=>{
       const {gs,r1,r2,r3}=meadowPoint(grassCentre,offsets.element(instanceIndex),RSP);
       const uv=stripUV(gs.x,gs.y);
       const footing=roots.at(gs),bed=footing.x,shore=texture(sTex,uv).level(float(0)).rg,water=shore.g;
@@ -1630,6 +1463,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     reedMesh.frustumCulled = false; reedMesh.receiveShadow = true;
     scene.add(reedMesh);
   }
+
+  const plants=planting.finish(flowers,reedMesh,reedReach,supportsGrass);
 
   // Resolve the broad pressure pulse on the mesh. Shorter concentric
   // waves live in its normal field, not in a decal attached to the boat.
@@ -2132,18 +1967,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const surveyChanged=!camW.equals(previousEye)||camera.fov!==previousFov||camera.fov<62;
     previousEye.copy(camW); previousClip.copy(clipMatrix);previousFov=camera.fov;
     eyeFrustum.setFromProjectionMatrix(clipMatrix,camera.coordinateSystem,camera.reversedDepth);
-    // Reuse only inside 0.4 m and 0.5 degrees. A metre of padding
-    // covers translation and rotation even at the 51 m reed limit.
-    if(plantEye.distanceToSquared(camW)>.16||Math.abs(plantAim.dot(camera.quaternion))<.9999905||
-       camera.projectionMatrix.elements[0]!==plantProjection.x||camera.projectionMatrix.elements[5]!==plantProjection.y){
-      grassViewChanged=true;
-      plantEye.copy(camW);plantAim.copy(camera.quaternion);
-      plantProjection.set(camera.projectionMatrix.elements[0],camera.projectionMatrix.elements[5]);
-      for(let i=0;i<grassPlanes.length;i++){
-        const p=eyeFrustum.planes[i];
-        grassPlanes[i].set(p.normal.x,p.normal.y,p.normal.z,p.constant+1);
-      }
-    }
+    planting.view(camW,camera,eyeFrustum);
     if(surveyChanged)cuts=cover(camW,eyeFrustum,camera.fov);
     let refract=false;
     for(const q of cuts){
@@ -2285,17 +2109,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       uSkyLight.value=availableSky(sCam,hc,camW.z,L)*THREE.MathUtils.smoothstep(el,-.14,.46);
       const agl=hc-gl;
       uGrassFade.value=1-THREE.MathUtils.smoothstep(agl,60,160);
-      // The distance transform overestimates by at most 8.3%; include
-      // the half-cell error plus the horizontal reach of each plant.
-      planted=uGrassFade.value>.001&&bank> -(outerStand.reach*1.09+4)&&supportsGrass(sCam,camW.z);
-      for(const {meshes,reach,outer} of grassLayers){
-        const show=meshes[0]===ridgeMesh?agl<pastureReach+400:planted&&(!outer||agl<reach+24)&&bank> -(reach*1.09+4);
-        if(show&&!meshes[0].visible)lastGrassSun=Infinity;
-        for(const mesh of meshes)mesh.visible=show;
-      }
-      const reeds=planted&&(regionAt(sCam).basins>.09||waterMeadow(sCam,camW.z)>.04)&&Math.abs(bank)<reedReach*1.09+4;
-      if(reeds&&!reedMesh.visible)grassViewChanged=true;
-      reedMesh.visible=reeds;
+      plants.visible(sCam,camW.z,agl,bank,uGrassFade.value);
       uInvProj.value.copy(camera.projectionMatrixInverse); uCamWorld.value.copy(camera.matrixWorld); uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
       {
         const wl=skyPoolAt(sCam,camW.z,hc)??channelAt(sCam,camW.z,hc)??sampleField(world.water,sCam,camW.z);
@@ -2314,42 +2128,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       pipeline.needsUpdate = true;
     },
     render() {
-      // Wind, the direct light and cast shadows are live in the material.
-      // Recompute planting on a move, a footfall, or a change in sky fill.
-      // A moving sun or fresh print changes the blades but cannot
-      // move the triangle under them. Refresh heights only on travel
-      // or on entry into a newly visible planting band.
-      const moved=lastGrassSun===Infinity||!lastGrassCell.equals(uGrassCell.value)||
-        Math.abs(lastGrassHeight-uEyeHeight.value)>.25;
-      if(planted&&(moved||lastSteps!==traces.steps||Math.abs(uPhi.value-lastGrassSun)>.00032)){
-        const survey:THREE.ComputeNode[]=[];
-        if(moved){
-          survey.push(seedMesh.visible?roots.wide:roots.survey);
-          grassViewChanged=true;
-          lastGrassCell.copy(uGrassCell.value);lastGrassHeight=uEyeHeight.value;
-        }
-        for(const layer of grassLayers)if(layer.meshes[0].visible&&layer.meshes[0]!==ridgeMesh)
-          survey.push(layer.compute);
-        if(survey.length)renderer.compute(survey);
-        lastGrassSun=uPhi.value;lastSteps=traces.steps;
-      }
-      // Coarse stands also run in flight, independently of the costly
-      // footstep and blade survey. A change of pitch is not a new draw.
-      const u=Math.round(uGrassCell.value.x*GSP/pastureSnap),v=Math.round(uGrassCell.value.y*GSP/pastureSnap);
-      const shifted=u!==lastRidge.x||v!==lastRidge.y;
-      if(ridgeMesh.visible&&(shifted||Math.abs(uPhi.value-lastRidgeSun)>.00032)){
-        renderer.compute(surveyStands);
-        // Light changes radiance, not coverage. Recompacting an
-        // unchanged disc can reorder nearly coplanar distant tips.
-        lastRidge.set(u,v);lastRidgeSun=uPhi.value;grassViewChanged||=shifted;
-      }
-      if((planted||ridgeMesh.visible)&&grassViewChanged){
-        if(planted)renderer.compute(grassCull);
-        if(seedMesh.visible)renderer.compute(seedCull);
-        if(ridgeMesh.visible)renderer.compute(ridgeCull);
-        if(reedMesh.visible)renderer.compute(reedCull);
-        grassViewChanged=false;
-      }
+      plants.run(renderer,uGrassCell.value,uEyeHeight.value,uPhi.value,traces.steps);
       // The world root stays at identity. Pose descendants once after
       // movement, not again for each light camera and the main pass.
       scene.matrixWorldAutoUpdate=false;

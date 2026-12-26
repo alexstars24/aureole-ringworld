@@ -22,6 +22,7 @@ export function shop(B:Builder,body:Masonry,s:number,z:number,heading:number,w:n
 export function furnish(B:Builder,q:House,wall:number[],code:number){
   const {w,d,s,z,heading,floor:f,seed}=q,plan=q.room!,fit=plan.fit!,a=w/2,b=d/2;
   const {front,door,doorX,trade}=fit,cottage=trade==='cottage';
+  const joineryCount=plan.trim.length;
   const local=nearKey(s,z),area=Math.floor(s/3000)%8,regional=threads[area];
   const pigment=dyes[Math.floor(seed*419+area)%5];
   const wash=area===0?[.176,.267,.246]:area===3?[.206,.108,.066]:regional;
@@ -88,9 +89,16 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
         // Keep the aperture and shutters in the silhouette, not the thin
         // crosspieces, side reveals and inner sill at the opposite shore.
         const x=k*(a-.08);
-        if(cottage)for(const side of [-1,1])block(k*(a+.056),1.04,t+side*.79,.095,1.31,.35,dye);
+        if(cottage)for(const side of [-1,1]){
+          const shutter=k*(a+.0475),centre=t+side*.846;
+          block(shutter,1.066,centre,.095,1.284,.35,dye);
+          plan.trim.push([shutter-.0475,shutter+.0475,1.066,2.35,centre-.175,centre+.175]);
+        }
         B.at(s,z,heading,local);
-        for(const h of [.956,2.35])block(x,h,t,.36,.11,1.32,ash);
+        for(const h of [.956,2.35]){
+          block(x,h,t,.36,.11,1.32,ash);
+          plan.trim.push([x-.18,x+.18,h,h+.11,t-.66,t+.66]);
+        }
         for(const side of [-1,1]){
           block(x,1.05,t+side*.56,.215,1.31,.077,oak);
         }
@@ -143,7 +151,7 @@ export function furnish(B:Builder,q:House,wall:number[],code:number){
   // A single sill bridges the stone and the sawn ends of the floor.
   // Recess the post feet into it; do not lay end grain flush on a floor.
   block(doorX,-.101,front-.036,door*2+.19,.113,.255,ash);
-  for(const [l,r,y,top,u,v] of plan.trim)
+  for(const [l,r,y,top,u,v] of plan.trim.slice(0,joineryCount))
     B.box(l,r,f+y-(y===0?.018:0),f+top,u,v,y===0?oak:ash,JOINERY,true);
   // Register the stone after emitting the timber trim: the same boxes
   // define the collision, but must never be rendered as a second wood skin.

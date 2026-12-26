@@ -48,9 +48,11 @@ function stairHeight(q:Block,s:number,z:number){
   return Math.max(f.low,Math.min(q.top,y+Math.min(f.nose,(y-f.low)*.5)));
 }
 // Walking can take a stair, not snap from beneath a thin roof to its top.
-function stepUp(q:Block){
+function stepUp(q:Block,top:number){
   if(q.rake)return Math.min(.29,q.rake.thickness);
-  if(q.stair)return q.stair.thickness&&!q.stair.nose?Math.min(.29,q.stair.thickness):.76;
+  // A run can be climbable from its landing, but not from
+  // underneath the first riser of a raised platform.
+  if(q.stair)return q.stair.thickness&&!q.stair.nose?Math.min(.29,q.stair.thickness):Math.min(.76,top-q.bottom);
   // A narrow lintel or coping is not a stair. Never step through its underside.
   return Math.min(q.deck&&Math.min(q.a,q.b)>=.65?.76:.29,q.top-q.bottom);
 }
@@ -208,7 +210,7 @@ export class Masonry {
       const x=delta(s-q.x),d=z-q.z;
       if(!inside(q,x,d))continue;
       const top=q.curve?sweepHeight(q.curve,s,z,1):q.rake?railTop(q,s,z):q.stair?stairHeight(q,s,z):q.top-q.rise*Math.abs(x)/q.a;
-      if(h>=top-stepUp(q))y=Math.max(y,top);
+      if(h>=top-stepUp(q,top))y=Math.max(y,top);
     }
     return y;
   }
@@ -311,7 +313,7 @@ export class Masonry {
         continue;
       }
       const top=q.rake?railTop(q,s,z,r):q.stair?stairHeight(q,s,z):q.top-q.rise*Math.min(1,Math.abs(delta(s-q.x))/q.a);
-      if(h+height<underside(q,s,z,r)||h>=top-stepUp(q))continue;
+      if(h+height<underside(q,s,z,r)||h>=top-stepUp(q,top))continue;
       if(q.axes){
         const a=q.axes,x=delta(s-q.x),d=z-q.z;
         const point=clearBox(x*a.c+d*a.s,d*a.c-x*a.s,r,-q.a,q.a,-q.b,q.b);

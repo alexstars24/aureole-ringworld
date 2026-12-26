@@ -325,22 +325,32 @@ function buildIslandGrass(item:BuiltSkyIsland):THREE.BufferGeometry|null{
     // the bench, leaving the fillet, arcades and landing clear. Use
     // a separate seed so the older meadow outside it stays in place.
     const cut=mulberry(249918);
-    for(const side of [-1,1])for(let i=0;i<6100;i++){
-      const x=-99+cut()*66,z=side*(5.98+cut()*8.1);
-      if(Math.hypot(x-royalGarden.arrival,z)<12.5||Math.hypot(x,z)<33)continue;
-      const patch=fbm(x,z,1540,2,58);
-      const length=(.14+.075*cut()+.092*patch)*ss(5.95,6.53+.41*patch,Math.abs(z));
-      if(length<.035)continue;
-      for(let j=0;j<5;j++){
-        const a=2.4*j+cut(),c=Math.cos(a),s=Math.sin(a);
-        const u=x+c*cut()*.23,w=z+s*cut()*.23,q=st.at(u,w);
-        if(!q)continue;
-        const h=length*(.64+.88*cut()),r=h*(.29+cut()*.6);
-        root=q.high-.017;
-        const blade=(t:number,b:number)=>[u+c*r*t*t-s*b+.18*t*h,root+t*h,w+s*r*t*t+c*b];
-        const tone=.66+cut()*.62+.16*patch;
-        bladeMesh(blade(0,-.026),blade(0,.026),blade(.57,-.015),blade(.57,.015),blade(1,0),
-          [.121*tone,.196*tone,.045*tone]);
+    // One cut across each traverse, reversing on the return.
+    // Sow by area. Only the cut direction follows the traverse:
+    // roots and leaf headings must not reveal parallel nursery rows.
+    for(const side of [-1,1])for(let i=0;i<33152;i++){
+      const x=-99+cut()*66,z=side*(5.91+cut()*8.1);
+      if(Math.hypot(x-royalGarden.arrival,z)<12.17||Math.hypot(x,z)<32.2)continue;
+      const q=st.at(x,z);
+      if(!q)continue;
+      const stroke=Math.tanh(3*Math.sin((Math.abs(z)-5.8)*Math.PI/1.85));
+      const grade=((st.at(x+.2,z)?.high??q.high)-q.high)*5;
+      root=q.high-.009;
+      const h=.073+.021*cut(),heading=cut()*Math.PI*2;
+      for(let k=0;k<3;k++){
+        const a=heading+2.15*k+.68*cut(),c=Math.cos(a),sn=Math.sin(a);
+        const u=x+c*.039,w=z+sn*.039;
+        const dx=.054*c+.038*stroke,dz=.051*sn;
+        const tone=.89+.23*cut(),base=pos.length/3;
+        for(const t of [-1,0,1]){
+          const along=u-x+(t?sn*.016*t:dx);
+          pos.push(x+along,root+grade*along+(t?0:h),w+(t?-c*.016*t:dz));
+          roots.push(x,root,z);
+          nrm.push(-grade+.29*c-.16*stroke,.94,.29*sn);
+          const light=tone*(t?.76:1.32);
+          col.push(.102*light,.184*light,.044*light);
+        }
+        idx.push(base,base+1,base+2);
       }
     }
     for(let i=0;i<2600;i++){
@@ -357,11 +367,11 @@ function buildIslandGrass(item:BuiltSkyIsland):THREE.BufferGeometry|null{
         const u=x+(rand()-.5)*3,w=z+(rand()-.5)*1.6;
         const q=st.at(u,w);
         if(!q||q.edge<4||Math.abs(Math.abs(w)-court.stairZ)<5||
-           Math.abs(w)<6||Math.hypot(u,w)<34)continue;
+           Math.abs(w)<14.3||Math.hypot(u,w)<34)continue;
         const dx=(st.at(u+.2,w)?.high??q.high)-q.high;
         const dz=(st.at(u,w+.2)?.high??q.high)-q.high;
         if(Math.hypot(dx,dz)>.1)continue;
-        const h=(.14+rand()*.22)*(.87+.57*patch);
+        const h=(.092+rand()*.092)*(.93+.25*patch);
         root=q.high-.024;
         for(let k=0;k<6;k++){
           const a=k*2.4+rand(),c=Math.cos(a),s=Math.sin(a);
@@ -637,7 +647,13 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const [red,green,blue]=C.means[L.grass];
       const sod=dot(sampleSod(C.ground).div(vec3(red,green,blue)),vec3(.31,.55,.14)).clamp(.34,1.81);
       const ears=smoothstep(.18,.76,nFine.add(nMid.mul(.41)));
-      const turfCol=turfBase.mul(mix(float(1),sod,.87)).mul(vec3(.22,.16,.09).mul(ears).add(1));
+      // Below a pixel the row still scatters sunlight according to
+      // the direction of the cut. Ease into the rough behind the trees.
+      const lawn=spec===court.island?smoothstep(16,13,abs(lz)).mul(smoothstep(-106,-98,lx))
+        .mul(smoothstep(-30,-34,lx)):float(0);
+      const lay=sin(abs(lz).sub(5.8).mul(Math.PI/1.85)).mul(lawn)
+        .mul(smoothstep(1.72,.28,abs(dFdx(lz)).add(abs(dFdy(lz)))));
+      const turfCol=turfBase.mul(mix(float(1),sod,lawn.mul(-.49).add(.87))).mul(vec3(.22,.16,.09).mul(ears).add(1));
       const isTopBiome = smoothstep(0.5, 0.8, vKind).mul(smoothstep(1.5, 1.2, vKind));
       const grassMask = isTopBiome
         .mul(smoothstep(0.72, 0.89, vNy.add(nMid.mul(0.08))))
@@ -677,7 +693,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const verge=radius.sub(32).min(lane).min(crossWay).min(avenue).min(landing).min(wings).min(lodge).min(fork).min(port).min(turn);
       const fringe=abs(dFdx(verge)).add(abs(dFdy(verge))).mul(.54).max(.055);
       const paved=spec===court.island?smoothstep(fringe,fringe.negate(),verge).mul(isTopBiome):float(0);
-      const localSlope=mix(rockSlope,vec3(sodSlope.x,0,sodSlope.y).mul(.54),grassMask.mul(paved.oneMinus()))
+      const localSlope=mix(rockSlope,vec3(sodSlope.x.sub(lay.mul(.25)),0,sodSlope.y).mul(.54),grassMask.mul(paved.oneMinus()))
         .mul(paved.mul(-.55).add(1));
       const baseNormal=normalize(face);
       const tangential=localSlope.sub(baseNormal.mul(dot(localSlope,baseNormal)));

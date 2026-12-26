@@ -29,6 +29,14 @@ function spar(b:Builder,p:number[],q:number[],r:number,t:number,col:number[],cod
   }
 }
 
+function rigidSpar(b:Builder,body:Masonry,s:number,d:number){
+  return function limb(p:number[],q:number[],a:number,t:number,c:number[],code=WOOD,n=6){
+    spar(b,p,q,a,t,c,code,n);
+    body.sweep({s:s+p[0],z:d+p[2],h:p[1],x:q[0]-p[0],d:q[2]-p[2],y:q[1]-p[1],
+      r:a,dr:t-a,low:Math.min(p[1]-a,q[1]-t),high:Math.max(p[1]+a,q[1]+t)});
+  };
+}
+
 type Kind='soil'|'plank';
 function emit(b:Builder,body:Masonry,bed:Stratum,kind:Kind){
   body.strata.push(bed);
@@ -139,9 +147,10 @@ function limestone(b:Builder,body:Masonry,bed:Stratum,shelf:boolean){
 // The exposed roots follow only the two valley mouths, inside the damp
 // half of the cut. Start in the solid seam, bend out into the opening,
 // then descend freely. Keep the long strands above head height.
-function rootlets(b:Builder,cap:Stratum,ground:(s:number,z:number)=>number){
+function rootlets(b:Builder,body:Masonry,cap:Stratum,ground:(s:number,z:number)=>number){
   const r=mulberry(5198),umber=[.127,.061,.019],flax=[.235,.165,.069];
   b.at(vault.s,vault.z,Math.PI/2,-18271);
+  const root=rigidSpar(b,body,vault.s,vault.z);
   cap.faces((_,cut)=>{
     if(!cut||r()>.24)return;
     const [a,c]=cut;
@@ -162,8 +171,8 @@ function rootlets(b:Builder,cap:Stratum,ground:(s:number,z:number)=>number){
         const t=i/8,w=(1-.7*t)*Math.sin(phase+4.6*t)*(.068+.37*r());
         const d=.33+.12*Math.sin(5*t)+r()*.24;
         const q=[x+out[0]*d-out[2]*w,base-.26-t*long,z+out[2]*d+out[0]*w];
-        spar(b,p,q,h*(1-t)+.008,h*(.88-.86*t),color,WOOD,4);
-        if(!j&&r()<.53)spar(b,q,[q[0]+.26*r(),q[1]-.23-r()*.82,q[2]-.36*r()],h*.46,.004,color,WOOD,4);
+        root(p,q,h*(1-t)+.008,h*(.88-.86*t),color,WOOD,4);
+        if(!j&&r()<.53)root(q,[q[0]+.26*r(),q[1]-.23-r()*.82,q[2]-.36*r()],h*.46,.004,color,WOOD,4);
         p=q;
       }
     }
@@ -174,7 +183,7 @@ function vaults(b:Builder,body:Masonry,ground:(s:number,z:number)=>number){
   const cap=caveCap(),bridge=upperPassage();
   limestone(b,body,cap,false);
   limestone(b,body,bridge,true);
-  rootlets(b,cap,ground);
+  rootlets(b,body,cap,ground);
   mineralGrowth(b,body,cap,bridge,ground);
   talus(body,ground,cap,bridge);
 }
@@ -254,11 +263,7 @@ function whiteOrchard(b:Builder,body:Masonry,ground:(s:number,z:number)=>number)
     const fork=[lean,h,.14],chest=[0,Math.max(y+.47,25.05),0];
     // These trees grow outside the normal woodland survey. Give each
     // limb its own taper rather than a single, upright proxy trunk.
-    function limb(p:number[],q:number[],a:number,t:number,c:number[],code=WOOD,n=6){
-      spar(b,p,q,a,t,c,code,n);
-      body.sweep({s:s+p[0],z:d+p[2],h:p[1],x:q[0]-p[0],d:q[2]-p[2],y:q[1]-p[1],
-        r:a,dr:t-a,low:Math.min(p[1]-a,q[1]-t),high:Math.max(p[1]+a,q[1]+t)});
-    }
+    const limb=rigidSpar(b,body,s,d);
     limb([0,y,0],chest,.59*k,.38*k,[.108,.087,.053]);
     limb(chest,fork,.4*k,.28*k,tone(bone,.93+r()*.33));
     for(let a=0;a<5;a++){

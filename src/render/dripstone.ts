@@ -11,7 +11,7 @@ const tint=(c:number[],k:number)=>c.map(x=>x*k);
 
 // Ring sections share vertices on a flute. A faceted crystal instead
 // changes normal across a growth edge. Both have actual taper and relief.
-function spire(b:Builder,r:Rand,x:number,y:number,z:number,h:number,radius:number,
+function spire(b:Builder,body:Masonry,s:number,d:number,r:Rand,x:number,y:number,z:number,h:number,radius:number,
   lean:number,angle:number,color:number[],crystal=false){
   const n=crystal?6:radius>.26?14:8;
   const phase=r()*6.283,side=Array.from({length:n},()=>r()*.18+.91);
@@ -19,6 +19,15 @@ function spire(b:Builder,r:Rand,x:number,y:number,z:number,h:number,radius:numbe
     [[0,1.24],[.14,1.08],[.26,.86],[.48,.55],[.66,.42],[.76,.27],[.93,.158],[1,.016]];
   const flute=r()*5,az=Math.cos(angle)*lean,bz=Math.sin(angle)*lean;
   const bend=(t:number)=>crystal?t:t*(.73+.27*t);
+  // Follow the broad socket and narrow free end independently.
+  // Keep clearance through the gaps between pendant blades.
+  for(const [a,c] of [[0,crystal?.76:.48],[crystal?.76:.48,1]]){
+    const ra=radius*(a===0?(crystal?1:1.24):crystal?.95:.58);
+    const rb=radius*(c===1?.022:crystal?.95:.58);
+    const run=bend(c)-bend(a),lo=y+h*a,hi=y+h*c;
+    body.sweep({s:s+x+az*bend(a),z:d+z+bz*bend(a),h:lo,x:az*run,d:bz*run,y:hi-lo,
+      r:ra,dr:rb-ra,low:Math.min(lo-ra,hi-rb),high:Math.max(lo+ra,hi+rb)});
+  }
   let last:number[]=[];
   for(let j=0;j<profile.length;j++){
     const [t,width]=profile[j],ring:number[]=[];
@@ -66,7 +75,7 @@ export function mineralGrowth(b:Builder,body:Masonry,cap:Stratum,bridge:Stratum,
       const reach=Math.min(roof.low-floor-2.36,taper*(r()*.68+.51-.33*Math.abs(p/length)));
       if(reach<.16)continue;
       const w=.039+.14*reach*(.88+r()*.53);
-      spire(b,r,u,roof.low+.73*w+.14,v,-reach-.73*w-.14,w,.093*reach,a,
+      spire(b,body,s,t,r,u,roof.low+.73*w+.14,v,-reach-.73*w-.14,w,.093*reach,a,
         [.548*tint,.487*tint,.343*tint]);
     }
   }
@@ -82,7 +91,6 @@ export function mineralGrowth(b:Builder,body:Masonry,cap:Stratum,bridge:Stratum,
     const size=.36+.33*r(),height=Math.min(roof.low-floor-.36,.81+1.43*r()**2);
     const key=-17000-Math.floor((x+164)/54);
     b.at(s,t,Math.PI/2,key);
-    body.add(s,t,2*size,2*size,floor-.49,floor+height*.91,true);
     body.chimes.push({s,z:t,h:floor+Math.min(height*.67,1.15),r:size,length:height});
     const a=6.28*r();
     const green=r(),jade=[.188+.117*green,.396+.126*green,.36+.19*green];
@@ -90,7 +98,7 @@ export function mineralGrowth(b:Builder,body:Masonry,cap:Stratum,bridge:Stratum,
       const angle=a+2.4*j,ratio=Math.sqrt(j/15),length=(1-ratio*.83)*(.88+r()*.29)*height;
       const c=size*.79*ratio,radius=size*(.35-.208*ratio);
       const tone=.68+.68*r();
-      spire(b,r,c*Math.cos(angle),floor-.178,c*Math.sin(angle),length+.178,
+      spire(b,body,s,t,r,c*Math.cos(angle),floor-.178,c*Math.sin(angle),length+.178,
         radius,.068+ratio*length*.53,angle,j<9?tint(jade,tone):tint([.445,.511,.423],tone),j<12);
     }
   }

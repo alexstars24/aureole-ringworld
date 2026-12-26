@@ -76,7 +76,9 @@ export function groundRelief(world:WorldData,villages:Village[]){
           const x=(i+.5)*DX-q.s,z=(j+.5)*DX-HW-q.z,t=j*NX+(i+NX)%NX;
           // Grade the margin in the footprint's own frame. The old full
           // extra grid cell cleared rectangular lawns around every cabin.
-          const gap=Math.max(Math.abs(x*v-z*c)-q.w/2,Math.abs(x*c+z*v)-q.d/2);
+          // A round house has no bare, flattened square at its corners.
+          const gap=q.round?Math.hypot(x,z)-q.w/2:
+            Math.max(Math.abs(x*v-z*c)-q.w/2,Math.abs(x*c+z*v)-q.d/2);
           if(gap<DX&&q.floor-world.height[t]<5)
             growth[t*2+1]=Math.max(growth[t*2+1],Math.round(255*(1-THREE.MathUtils.smoothstep(gap,0,DX))));
         }

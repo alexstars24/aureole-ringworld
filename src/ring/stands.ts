@@ -5,7 +5,7 @@ import { sampleField, type WorldData } from './field.ts';
 import { growingRegion } from './regions.ts';
 import { fbm, hash, ss } from './noise.ts';
 import { cinder, floodwood, glade, springBank } from './habitats.ts';
-import { granite, rainShadow, savanna } from './rain-shadow.ts';
+import { granite, rainShadow, savanna, dryWash } from './rain-shadow.ts';
 import { RootSites } from './root-sites.ts';
 import { groves } from './groves.ts';
 import type { Stratum } from './strata.ts';
@@ -72,6 +72,16 @@ export function shadeRoot(ground:Uint8Array,s:number,z:number,radius:number){
   }
 }
 
+// Broken shelter belts develop along shallow folds. Evaluate only
+// candidates in otherwise open country; never seed by camera position.
+export function shelter(s:number,z:number,grass:number){
+  const fold=fbm(s,z,93,3,641);
+  const edge=ss(.122,.014,Math.abs(fold));
+  if(!edge)return 0;
+  const patch=ss(-.22,.17,fbm(s,z,172,2,753));
+  return edge*patch*(grass>0?1-grass*(.91-.91*dryWash(s,z).fringe):1);
+}
+
 // Placement is evaluated once, before either the shadow field or the
 // distance batches are populated. Never hide an intersecting tree only
 // in the walking mesh.
@@ -115,11 +125,13 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     const s=(col+(a&65535)/65536)*DS,z=(row+(a>>>16)/65536)*DZ-HW;
     const f=density(s,z);
     const chance=(b&65535)/65536;
-    if(chance>f+.012||Math.abs(z)>HW-4)continue;
+    if(chance>Math.max(f+.012,.205)||Math.abs(z)>HW-4)continue;
     const gap=f>.09?canopyGap(s,z):0;
     const grass=savanna(s,z);
     const isolated=.012*(1-.87*grass);
-    if(chance>f*(.96-.87*gap)+isolated||grass>0&&granite(s,z)>.32)continue;
+    const copse=chance>f*(.96-.87*gap)+isolated;
+    if(copse&&(f>.13||chance>.205*shelter(s,z,grass)))continue;
+    if(grass>0&&granite(s,z)>.32)continue;
     if(rainShadow(s,z)>.68||glade(s,z)>.72||cinder(s,z)>.71)continue;
     const alder=floodwood(s,z)>.43;
     const spring=s>14300&&s<15060&&springBank(s,z)<137;
@@ -130,6 +142,29 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     const c=hash(col,row,503);
     if(grade>(f<.05?.64:1.24)||!allow(s,z,(c>>>20)/4096))continue;
     const {climate:region,cedar}=growingRegion(s,z), cold=region.cold+Math.max(0,(h-200)/250);
+    if(copse){
+      // A few older stools with a tapering skirt of young growth.
+      // Follow the terrain tangent, keeping each individual root on
+      // surveyed soil, outside buildings, water and stone.
+      if(grade>.34||h>302-115*cold||region.arid>.54||alder||spring)continue;
+      const along=Math.atan2(sampleField(world.height,s+9,z)-sampleField(world.height,s-9,z),
+        sampleField(world.height,s,z-9)-sampleField(world.height,s,z+9));
+      const age=(c&255)/255;
+      const spread=grass>.45,form=spread?BROKEN_THORN:cedar>.54?0:4;
+      for(let j=0;j<4;j++){
+        const seed=hash(col,row,637+j),v=(seed&65535)/65536;
+        const reach=j?(2.4+j*1.91)*(j===1?-1:1):0,across=j?((seed>>>16)/65536-.5)*8:0;
+        const x=(s+Math.cos(along)*reach-Math.sin(along)*across+CIRC)%CIRC;
+        const y=z+Math.sin(along)*reach+Math.cos(along)*across;
+        const bed=sampleField(world.height,x,y);
+        if(j&&(Math.abs(y)>HW-4||Math.abs(bed-h)>.34*Math.hypot(reach,across)
+          ||sampleField(world.water,x,y)>bed-.55||!allow(x,y,v)||grass>0&&granite(x,y)>.25))continue;
+        const size=(j?1.56+v*2.87:3.72+age*5.3)*(1-grass*.26);
+        plant(x,y,bed+detailAt(x,y)-.18-.31*grade,size,v*6.28,
+          (j?1.28:1.02)+v*.55,(seed>>>16)/65536,form);
+      }
+      continue;
+    }
     const cohort=fbm(s,z,244,2,531);
     // Mature, grazed trees branch above browsing height. Leave the
     // ground open between broad, spreading crowns even at long range.

@@ -126,9 +126,17 @@ function pastureGrowth(lie:{ridge:any;hollow:any},water:any,wet:any){
 
 // One field for the exposed soil between clumps and the living stands.
 // Grass compute and the ground shader evaluate the same physical address.
-// The same 20 m stands and 2.5 m tufts drive blade height, seed colour
+// The same broad stands and metre-scale tufts drive blade height, seed colour
 // and the normal of the unresolved canopy. Filter the two bands separately.
-export const growthRates={stand:.05,tuft:.4};
+// A 2.5 m lattice locked to a 25 m terrain cut samples the same
+// phase at every corner. Shear the two habitats across the strip
+// in opposite directions. Keep the exact longitudinal period and
+// transform the gradient back to the world frame for lighting.
+export function growthProfile(p:any,band:'stand'|'tuft'){
+  const [rate,shear,stretch]=band==='stand'?[.04325,.52,1.51]:[.356125,-.39,1.24];
+  const v=ringProfile(vec2(p.x.add(p.y.mul(shear)),p.y.mul(stretch)),rate);
+  return vec3(v.x,v.y,v.z.mul(stretch).add(v.y.mul(shear)));
+}
 export function tussock(tuft:any,stand:any,lie:{ridge:any;hollow:any}){
   const t=tuft.mul(.82).add(stand.mul(.55)).add(lie.hollow.mul(.16)).sub(lie.ridge.mul(.14))
     .add(.36).div(.68).clamp(0,1);
@@ -138,10 +146,10 @@ export function canopyProfile(p:any,footprint:any,lie:any,amount:any){
   return Fn(()=>{
     const result=vec3(.5,0,0).toVar();
     If(amount.greaterThan(.018).and(footprint.lessThan(9)),()=>{
-      const stand=ringProfile(p,growthRates.stand).mul(smoothstep(9,1.95,footprint));
+      const stand=growthProfile(p,'stand').mul(smoothstep(9,1.95,footprint));
       const tuft=vec3(0).toVar();
       If(footprint.lessThan(1.18),()=>{
-        tuft.assign(ringProfile(p,growthRates.tuft).mul(smoothstep(1.18,.23,footprint)));
+        tuft.assign(growthProfile(p,'tuft').mul(smoothstep(1.18,.23,footprint)));
       });
       const {density,slope}=tussock(tuft.x,stand.x,lie);
       const shape=tuft.yz.mul(.82).add(stand.yz.mul(.55)).mul(float(slope));

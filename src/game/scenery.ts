@@ -53,15 +53,18 @@ export function timberClearance(m:Masonry,houses:House[]){
   return (s:number,z:number,h:number,H:number,width:number,make:()=>Timber)=>{
     const reach=H*(.68*width+.24)+.3;
     const plots=rooms(s,z);
-    if(!plots.length&&!m.nearConstruction(s,z,reach))return true;
+    // The room index pads each footprint by 22 m. A long limb
+    // can reach the next cell even when the trunk has no neighbours.
+    const wide=reach>22;
+    if(!wide&&!plots.length&&!m.nearConstruction(s,z,reach))return true;
     for(const v of make().build()){
       const n=Math.max(1,Math.ceil(Math.hypot(v.x,v.d,v.y)/.19));
       for(let j=0;j<=n;j++){
         const t=j/n,y=v.h+v.y*t;
-        if(y<h+.24)continue;
+        if(y<h)continue;
         const u=v.s+v.x*t,w=v.z+v.d*t,r=v.r+v.dr*t+.065;
         if(m.eyeGap(u,w,y,r,true)<=0)return false;
-        for(const q of plots)if(nearRoom(q,u,w)){
+        for(const q of wide?rooms(u,w):plots)if(nearRoom(q,u,w)){
           const [x,d]=roomLocal(q,u,w);
           const [a,b]=pushRoom(q,x,d,r,y-r-q.floor,2*r);
           if(a!==x||b!==d)return false;

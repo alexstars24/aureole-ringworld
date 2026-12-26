@@ -1,10 +1,13 @@
 import {it,expect} from 'vitest';
+import {shelter} from '../src/ring/stands.ts';
 import {CIRC} from '../src/ring/const.ts';
 import {RootSites} from '../src/ring/root-sites.ts';
 import {savanna,dryWash} from '../src/ring/rain-shadow.ts';
 import {growingRegion,REGION_LEN,REGIONS} from '../src/ring/regions.ts';
-import {pastureCells,pastureBeds,hummockGeometry,outerStand} from '../src/render/meadow-cells.ts';
+import {pastureCells,pastureBeds,hummockGeometry,crestPairs,outerStand} from '../src/render/meadow-cells.ts';
 import {Neighbours} from '../src/game/neighbours.ts';
+import {household,pushRoom} from '../src/ring/rooms.ts';
+import type {House} from '../src/ring/villages.ts';
 import {Masonry} from '../src/ring/masonry.ts';
 import {timberClearance,timber} from '../src/game/scenery.ts';
 
@@ -61,18 +64,45 @@ it('overlaps the beds, wraps exactly and gives each crest two rooted flanks',()=
   }
   expect(previous).toBeGreaterThan(1000);
   expect(pastureCells().length/4).toBeLessThan(68000);
-  const p=hummockGeometry().attributes.position;
-  let peaks=0;
-  for(let i=0;i<p.count;i+=4){
-    expect(p.getY(i)).toBe(0);
-    expect(p.getY(i+2)).toBe(0);
-    expect(p.getY(i+3)).toBe(0);
-    const dx=p.getX(i+2)-p.getX(i), dz=p.getZ(i+2)-p.getZ(i);
-    const area=dx*(p.getZ(i+3)-p.getZ(i))-dz*(p.getX(i+3)-p.getX(i));
-    expect(Math.abs(area)).toBeGreaterThan(.0001);
-    if(p.getY(i+1)>.45)peaks++;
+  const g=hummockGeometry(),p=g.attributes.position;
+  const stride=2*crestPairs;
+  expect(p.count%stride).toBe(0);
+  expect(p.count).toBeLessThanOrEqual(84);
+  expect(g.index!.count/3).toBeLessThanOrEqual(60);
+  // Each crest has a continuous toe, distinct ends, and actual
+  // projected area both looking across the rise and from above.
+  for(let start=0;start<p.count;start+=stride){
+    let area=0,high=0;
+    for(let j=start;j<start+stride;j+=2){
+      expect(p.getY(j)).toBe(0);
+      expect(p.getY(j+1)).toBeGreaterThan(0);
+      high=Math.max(high,p.getY(j+1));
+      if(j===start)continue;
+      const x=p.getX(j)-p.getX(j-2),z=p.getZ(j)-p.getZ(j-2);
+      area+=Math.abs(x*(p.getZ(j+1)-p.getZ(j))-z*(p.getX(j+1)-p.getX(j)));
+    }
+    expect(high).toBeGreaterThan(.7);
+    expect(area).toBeGreaterThan(.015);
+    expect(p.getY(start+1)).toBeLessThan(high*.5);
+    expect(p.getY(start+stride-1)).toBeLessThan(high*.5);
   }
-  expect(peaks).toBeGreaterThan(3);
+  for(let k=0;k<g.index!.count;k+=3){
+    const i=g.index!.getX(k),j=g.index!.getX(k+1),l=g.index!.getX(k+2);
+    expect(Math.floor(i/stride)).toBe(Math.floor(l/stride));
+    expect([i,j,l].some(n=>p.getY(n)===0)).toBe(true);
+    expect([i,j,l].some(n=>p.getY(n)>0)).toBe(true);
+  }
+});
+
+it('recovers into the room instead of wedging a shoulder between a chimney and the back shelf',()=>{
+  const q:House={s:100,z:0,heading:0,floor:7,w:6.057,d:6.13,round:false,loft:false,ground:6,stilts:0,seed:.84};
+  q.room=household(q,'cottage',6.86);
+  const [l,,,,a,b]=q.room.furniture[2];
+  const [x,z]=pushRoom(q,l,(2*a+b)/3,.35,.6,1.8);
+  expect(z).toBeGreaterThanOrEqual(b+.35);
+  expect(pushRoom(q,x,z,.35,.6,1.8)).toEqual([x,z]);
+  // The smaller gap is still usable by a much narrower object.
+  expect(pushRoom(q,l-.15,(a+b)/2,.09,.6,.25)).toEqual([l-.15,(a+b)/2]);
 });
 
 it('blocks the side of the head at a branch and a rock overhang without closing adjacent air',()=>{
@@ -93,11 +123,13 @@ it('blocks the side of the head at a branch and a rock overhang without closing 
 it('tests a bough against construction without clearing the whole canopy radius',()=>{
   const m=new Masonry();
   m.add(1,10,.07,4,2,5);
+  m.add(1,10,.07,4,0,.18);
   const clear=timberClearance(m,[]);
   const fits=(h:number)=>clear(CIRC-2,10,0,8,1,()=>({
     s:CIRC-2,z:10,h:0,r:.23,extent:6,top:8,build:()=>[
       {s:CIRC-2,z:10,h,x:5,d:0,y:0,r:.09,dr:-.04,low:h-.09,high:h+.09}]
   }));
+  expect(fits(.12)).toBe(false);
   expect(fits(4)).toBe(false);
   expect(fits(5.5)).toBe(true);
   expect(fits(1)).toBe(true);
@@ -116,4 +148,32 @@ it('follows an inclined rail while leaving space below and beside it',()=>{
     expect(m.push(s,z,h-.3,.08,.12)).toEqual([s,z]);
     expect(m.push(s,z,h-.3,.08,.35)).not.toEqual([s,z]);
   }
+});
+
+it('keeps shelter belts local, open between folds and continuous across the ring seam',()=>{
+  let open=0,young=0,cluster=0;
+  for(let j=-800;j<=800;j+=16){
+    expect(shelter(0,j,0)).toBeCloseTo(shelter(CIRC,j,0),8);
+    for(let i=9000;i<9800;i+=8){
+      const h=shelter(i,j,0);
+      if(h===0)open++;
+      if(h>.5){
+        young++;
+        if(shelter(i+8,j,0)>.25)cluster++;
+      }
+    }
+  }
+  expect(open).toBeGreaterThan(5000);
+  expect(young).toBeGreaterThan(100);
+  expect(cluster).toBeGreaterThan(young*.42);
+});
+
+it('lets feet climb a raised first tread but never lifts a head through its underside',()=>{
+  const m=new Masonry();
+  m.stairs(true,10,12,13.92,10,20,20.72,4,20);
+  expect(m.push(12,10,19.29,.35,1.8)[0]).toBeLessThan(12);
+  expect(m.support(12,10,19.29)).toBe(-Infinity);
+  expect(m.push(12.1,10,20,.35,1.8)[0]).toBeCloseTo(12.1);
+  expect(m.support(12.1,10,20)).toBeGreaterThan(20);
+  expect(m.soffit(12.1,10,19)).toBe(20);
 });

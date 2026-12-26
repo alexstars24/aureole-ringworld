@@ -5,7 +5,7 @@ import { courtSite } from '../ring/sky-islands.ts';
 import type { Masonry } from '../ring/masonry.ts';
 import { CEILING } from '../ring/rooms.ts';
 import { mulberry } from '../ring/noise.ts';
-import { type Builder, nearKey, LANTERN, WALL, ROOF, STONE, METAL, JOINERY, GLAZE, LINEN, PAPER, EARTH } from './masonry-kit.ts';
+import { type Builder, nearKey, LANTERN, WALL, ROOF, SHOOT, STONE, METAL, JOINERY, GLAZE, LINEN, PAPER, EARTH } from './masonry-kit.ts';
 import { shop } from './household.ts';
 import { hanging,threads } from './weavings.ts';
 import type { Stair,Seat } from './palace.ts';
@@ -174,8 +174,8 @@ export function courtWings(B:Builder,body:Masonry,stair:Stair,seat:Seat){
         const a=cut+(j+.5)*2*Math.PI/n,q=rim[j],p=rim[(j+1)%n];
         const normal=[Math.cos(a)*.8,.6,Math.sin(a)*.8];
         const c=colour.map(m=>m*(.74+rand()*.53));
-        B.tri([p,q,[u+.16*r,b+t,v]],[[0,0],[r,0],[r*.5,t]],normal,c,STONE);
-        B.tri([q,p,[u,b-.38*r,v]],[[0,0],[r,0],[r*.5,r]], [normal[0],-.6,normal[2]],c,STONE);
+        B.tri([p,q,[u+.16*r,b+t,v]],[[0,0],[r,0],[r*.5,t]],normal,c,SHOOT);
+        B.tri([q,p,[u,b-.38*r,v]],[[0,0],[r,0],[r*.5,r]], [normal[0],-.6,normal[2]],c,SHOOT);
       }
     };
     const height=(front?5.4:3.1)+rand()*1.63;
@@ -199,11 +199,11 @@ export function courtWings(B:Builder,body:Masonry,stair:Stair,seat:Seat){
         const theta=j*1.047+rand(),c=Math.cos(theta),s=Math.sin(theta),tip=.28+rand()*.32;
         const pt=(r:number,t:number,y:number)=>[u+c*r-s*t,a+y,v+s*r+c*t];
         B.quad([pt(0,0,0),pt(.21,.047,tip*.58),pt(radius,0,tip),pt(.21,-.047,tip*.58)],
-          [[0,0],[0,.5],[1,1],[1,.5]],[0,1,0],[.09+rand()*.046,.173+rand()*.121,.062],STONE);
+          [[0,0],[0,.5],[1,1],[1,.5]],[0,1,0],[.09+rand()*.046,.173+rand()*.121,.062],SHOOT);
       }
       if(i%3===0){
         const y=a+.45+rand()*.22;
-        B.cyl(u,v,.013,a+.16,y,4,[.085,.184,.028],STONE);
+        B.cyl(u,v,.013,a+.16,y,4,[.085,.184,.028],SHOOT);
         for(let j=0;j<5;j++){
           const theta=j*1.257;
           leaf(u+.068*Math.cos(theta),v+.068*Math.sin(theta),y,.067,.071,side<0?[.71,.441,.73]:[.94,.652,.193],4);

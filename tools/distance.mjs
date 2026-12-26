@@ -185,6 +185,24 @@ async function pasture(p){
 
 }
 
+// Keep the rooted sward and soil. Isolate only the moving crests,
+// otherwise sharpening a ground texture could pass for distant grass.
+async function crestSignal(p,frame){
+  const saved=await p.evaluate(async()=>{
+    const d=window.__dbg,layer=d.RS.scene.getObjectByName('Grass stands').layers;
+    const mask=layer.mask;
+    layer.disableAll();
+    await d.renderShot(5,18);
+    return mask;
+  });
+  const strip=img=>sharp(img).extract({left:376,top:202,width:400,height:300}).removeAlpha().raw().toBuffer();
+  const [a,b]=await Promise.all([strip(frame),strip(await p.screenshot())]);
+  await p.evaluate(mask=>{window.__dbg.RS.scene.getObjectByName('Grass stands').layers.mask=mask;},saved);
+  let changed=0;
+  for(let j=0;j<a.length;j+=3)if(Math.max(Math.abs(a[j]-b[j]),Math.abs(a[j+1]-b[j+1]),Math.abs(a[j+2]-b[j+2]))>3)changed++;
+  return +(changed/1200).toFixed(1);
+}
+
 async function materials(p){
   await p.addStyleTag({content:'#title,#keys,#hud,#markers,#help,#codex,.ui{display:none!important}'});
   await pasture(p);
@@ -218,7 +236,13 @@ async function materials(p){
         console.log('ridge / wash',height,dry.tenth,dry.median,whole.tenth,whole.median);
         assert(whole.median>=dry.median*.78,label+' green substrate in seasonal drainage');
       }
-      const row={label,...await frequencies(frame),whole};
+      const crest=(land==='grass'||land==='straw')&&fov===60&&scale===1&&height>=104
+        ?await crestSignal(p,frame):undefined;
+      if(crest!==undefined){
+        console.log('crest signal',label,crest);
+        if(crest<23)missing.push(label+' crests');
+      }
+      const row={label,...await frequencies(frame),whole,crest};
       // A loose floor, not a target for maximising high-frequency noise.
       // The centre of these frames is land even at the widest lens.
       const limit=scale*(land==='snow'?1.62:(land==='grass'||land==='straw'||land==='wash')?2.26:1);

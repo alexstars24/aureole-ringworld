@@ -5,7 +5,7 @@ import { CIRC } from './const.ts';
 export const DOOR = 1.12, LINTEL = 2.65, CEILING = 3.35;
 // x0,x1,y0,y1,z0,z1. A raked board has parallel upper and lower
 // faces. Heights are measured at the low-coordinate end of its span.
-export type Box = [number,number,number,number,number,number] & {slope?:{axis:0|2;grade:number}};
+export type Box = [number,number,number,number,number,number] & {step?:number;slope?:{axis:0|2;grade:number}};
 export function rakeBox(box:Box,axis:0|2,rise:number){
   box.slope={axis,grade:rise/(box[axis*2+1]-box[axis*2])};
   return box;
@@ -317,16 +317,20 @@ export function clearBox(x:number,z:number,r:number,x0:number,x1:number,z0:numbe
   return Math.abs(a-x)<Math.abs(b-z)?[a,z]:[x,b];
 }
 export function pushRoom(q: House,x: number,z: number,r: number,y: number,bodyHeight: number) {
+  let blocked:Box|undefined;
   const solve = (boxes: Box[],step=0,reverse=false) => { for(let i=0;i<boxes.length;i++){
     const box=boxes[reverse?boxes.length-1-i:i];
     const [x0,x1,y0,y1,z0,z1]=box;
     const lift=rakeHeight(box,Math.max(x0,Math.min(x1,x)),Math.max(z0,Math.min(z1,z)));
-    if(y>=y1+lift-step-1e-5||y+bodyHeight<=y0+lift)continue;
+    if(y>=y1+lift-(box.step??step)-1e-5||y+bodyHeight<=y0+lift)continue;
     // Test the cheek at the foot, not the riser two steps ahead.
     // A body below the entire plinth cannot climb the first riser.
     if(step&&z>z1+1e-5&&y>=y0)continue;
     const point=clearBox(x,z,r,x0,x1,z0,z1);
-    if(point)[x,z]=point;
+    if(point){
+      if(boxes===q.room!.furniture)blocked=box;
+      [x,z]=point;
+    }
   } };
   // Resolve fittings first. A bench squeezed against an exterior wall
   // must never be the last constraint that places a shoulder in the wall.
@@ -349,6 +353,29 @@ export function pushRoom(q: House,x: number,z: number,r: number,y: number,bodyHe
   // Give the shell the final projection: a cupboard near the back corner
   // otherwise shoves the shoulder back inside the masonry on every pass.
   solve(q.room!.walls,0,true);
+  // A shelf can be closer than a shoulder diameter to a stove.
+  // Opposing projections into that slot used to cancel exactly. Only
+  // recover an unresolved interior contact, never cross the shell.
+  if(blocked&&!q.round&&insideRoom(q,x,z)){
+    const [l,u,,,a,b]=blocked;
+    const pad=r-.0001;
+    if(clearBox(x,z,pad,l,u,a,b)){
+      let best=Infinity,px=x,pz=z;
+      const free=(boxes:Box[],s:number,t:number)=>!boxes.some(box=>{
+        const [L,U,low,high,A,B]=box;
+        const lift=rakeHeight(box,Math.max(L,Math.min(U,s)),Math.max(A,Math.min(B,t)));
+        return y<high+lift-(box.step??0)&&y+bodyHeight>low+lift&&clearBox(s,t,pad,L,U,A,B);
+      });
+      for(const [s,t] of [[l-r,z],[u+r,z],[x,a-r],[x,b+r]]){
+        const d=Math.hypot(s-x,t-z);
+        if(d>=best||d>2*r||!insideRoom(q,s,t))continue;
+        if(free(q.room!.walls,s,t)&&free(q.room!.trim,s,t)&&free(q.room!.furniture,s,t)){
+          best=d;px=s;pz=t;
+        }
+      }
+      x=px;z=pz;
+    }
+  }
   // A closed gable is still a wall above the eaves. Use the pitch and
   // orientation of the roof; do not cap a stairwell or a flat terrace.
   const style=q.room!.fit?.style;

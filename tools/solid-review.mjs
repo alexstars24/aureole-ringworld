@@ -13,7 +13,7 @@ try{
     const houses=r.villages.flatMap(v=>v.houses).concat(m.rooms);
     const seen=new Set(),hits=[],errors=[];
     const delta=x=>x-Math.round(x/24000)*24000;
-    let fittings=0;
+    let fittings=0,roomPairs=0;
     function check(name,s,z,h,solid=true){
       fittings++;
       if((m.eyeGap(s,z,h,.035,true)<=0)!==solid)errors.push([name,s,z,h]);
@@ -35,6 +35,15 @@ try{
       }
     }
     for(const q of houses){
+      // Check model against model, not only the walking capsule.
+      // An end grain may touch the wall; a shelf may not occupy it.
+      const furniture=q.room.furniture,objects=furniture.concat(q.room.walls);
+      for(let i=0;i<furniture.length;i++)for(let j=i+1;j<objects.length;j++){
+        const a=furniture[i],b=objects[j];
+        roomPairs++;
+        if([0,2,4].every(k=>Math.min(a[k+1],b[k+1])-Math.max(a[k],b[k])>.001))
+          errors.push(['interior overlap',q.s,q.z,i,j]);
+      }
       r.prepareScenery(q.s,q.z,q.floor);
       for(const t of r.trunks){
         const key=t.s+':'+t.z;
@@ -44,7 +53,7 @@ try{
           const n=Math.max(1,Math.ceil(Math.hypot(v.x,v.d,v.y)/.23));
           for(let j=0;j<=n;j++){
             const f=j/n,h=v.h+v.y*f,rad=v.r+v.dr*f;
-            if(h<t.h+.62)continue;
+            if(h<t.h+.10)continue;
             const s=v.s+v.x*f,z=v.z+v.d*f;
             const [a,b]=d.collideHouses(s,z,rad,h-rad,2*rad);
             if(Math.hypot(delta(s-a),z-b)>.001){
@@ -55,10 +64,10 @@ try{
         }
       }
     }
-    return {rooms:houses.length,plants:seen.size,fittings,hits,errors};
+    return {rooms:houses.length,plants:seen.size,fittings,roomPairs,hits,errors};
   });
   console.log(result);
-  assert.ok(result.rooms&&result.plants&&result.fittings);
+  assert.ok(result.rooms&&result.plants&&result.fittings&&result.roomPairs);
   assert.deepEqual(result.hits,[]);
   assert.deepEqual(result.errors,[]);
 }finally{await browser.close();}

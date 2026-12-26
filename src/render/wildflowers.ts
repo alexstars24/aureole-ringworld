@@ -65,7 +65,7 @@ export function stalk(near:boolean){
 type Garden={
   centre:any;feet:any;clock:any;px:any;fade:any;sun:any;
   flower:(s:any,z:any)=>{dens:any;sp:any};
-  meadow:(s:any,z:any)=>{hG:any;dens:any;inField:any};
+  meadow:(s:any,z:any)=>{hG:any;dens:any;inField:any;cut:any};
   day:(s:any,h:any,z:any)=>any;
   frame:(s:any)=>{up:any;t:any};
   bend:(s:any,h:any,z:any)=>any;
@@ -81,7 +81,7 @@ export function wildflowers(site:Garden){
     const bed=vec3(0).toVar();
     If(r3.lessThan(field.dens.mul(select(field.sp.equal(5),.57,.87))),()=>{
       const m=site.meadow(gs.x,gs.y);
-      If(m.dens.greaterThan(.35).and(m.inField.not()),()=>{
+      If(m.dens.mul(m.cut.oneMinus()).greaterThan(.35).and(m.inField.not()),()=>{
         bed.assign(vec3(m.hG,field.sp.add(1),site.day(gs.x,m.hG.add(.6),gs.y)));
       });
     });
