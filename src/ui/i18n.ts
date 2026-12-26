@@ -15,6 +15,10 @@ const ZH: Record<string, string> = {
   'Pause': '暂停',
   'Paused': '已暂停',
   'Map': '地图',
+  'Journal': '任务',
+  'Active': '进行中',
+  'Completed': '已完成',
+  'No field notes yet. Speak with Bellhaven folk to pick up errands and leads.': '尚无任务记录。与钟湾村居民交谈即可接取委托与线索。',
   'Resume': '继续',
   'Back': '返回',
   'Free flight': '自由飞行',
@@ -129,6 +133,10 @@ const ZH: Record<string, string> = {
   'Stroke coat': '抚摸皮毛',
   'Open shutters': '打开百叶窗',
   'Close shutters': '关上百叶窗',
+  'Inspect waterline': '勘测旧水位线',
+  'Free green skiff': '拖出绿船',
+  'Clear intake grate': '清理检修口',
+  'Open copper tube': '打开铜管',
 
   // Toasts & sound captions
   'Local saves unavailable in this window': '当前窗口无法保存本地存档',

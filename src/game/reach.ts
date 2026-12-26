@@ -11,6 +11,8 @@ import { registers, type Register } from '../ring/dispatch.ts';
 import { vault } from '../ring/formations.ts';
 import { offset } from '../ring/country.ts';
 import { P,type Body } from './player.ts';
+import { BELLHAVEN_SPOTS, type SpotLabel } from './quest-spots.ts';
+import type { SpotId } from './quests.ts';
 
 type Target =
   | {label:'Read record';record:typeof archive[number]}
@@ -27,6 +29,7 @@ type Target =
   | {label:'Tap stem';s:number;z:number}
   | {label:'Stroke coat';animal:{s:number;z:number;calm:number;size:number}}
   | {label:'Open shutters'|'Close shutters';window:RingScene['windows'][number]}
+  | {label:SpotLabel;spot:SpotId}
   | {label:'Greet'|'Talk';person:Walker};
 
 // A doorway is an opening for both voices and hands. In the round houses
@@ -174,6 +177,12 @@ export function withinReach(st:Body,look:{pitch:number;yaw:number},scene:RingSce
   }
   for(const well of scene.wells)if(!well.busy&&Math.abs(s-well.s)<3)
     consider({label:'Draw water',well},well.s,well.z,well.h+1.42,2.85);
+  for(const spot of BELLHAVEN_SPOTS){
+    if(Math.abs(offset(spot.s-s))>spot.range+1||Math.abs(spot.z-z)>spot.range+1)continue;
+    const sh=scene.groundAt(spot.s,spot.z);
+    if(Math.abs(sh-st.h)>2.2)continue;
+    consider({label:spot.label,spot:spot.id},spot.s,spot.z,sh+spot.aimHeight,spot.range);
+  }
   for(const person of scene.residents.people){
     if(person.task==='rest'||person.sleep||Math.abs(s-person.s)>3.6||Math.abs(st.h-person.height)>1.64)continue;
     consider({label:scene.residents.talk.greeted===person?'Talk':'Greet',person},person.s,person.z,person.height+1.42*person.scale,3.6);

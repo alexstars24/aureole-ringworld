@@ -35,6 +35,8 @@ import { createFollow } from './game/follow.ts';
 import { $,createHud } from './ui/hud.ts';
 import { folio } from './game/folio.ts';
 import { fieldAtlas } from './game/atlas.ts';
+import { completeSpot } from './game/quests.ts';
+import { createQuestSpotVisuals } from './game/quest-spots.ts';
 import fontUrl from './claude-serif.woff2?inline';
 const ss=(a:number,b:number,x:number)=>THREE.MathUtils.smoothstep(x,a,b);
 const options=settings(),controls=new Controls(options),book=resume();
@@ -47,7 +49,7 @@ const mouse=new MouseLook();
 let lastTurn=-Infinity;
 const orbit={yaw:opening.yaw,pitch:-.155,dist:4.8};
 let tracking:ReturnType<typeof createFollow>;
-let world:WorldData,RS:RingScene,rooms:ReturnType<typeof roomIndex>,player:Player,hero:ReturnType<typeof createMaren>,grappleVis:ReturnType<typeof createGrappleVisual>;
+let world:WorldData,RS:RingScene,rooms:ReturnType<typeof roomIndex>,player:Player,hero:ReturnType<typeof createMaren>,grappleVis:ReturnType<typeof createGrappleVisual>,questVisuals:ReturnType<typeof createQuestSpotVisuals>;
 
 let menus:ReturnType<typeof folio>,soundtrack:ReturnType<typeof soundscape>|null=null;
 const sound=createSound();
@@ -61,6 +63,7 @@ function daylight(s:number,h:number,z:number){
  return sunLit(stripToWorld(s,h,z),L)*ss(-.04,.12,L[1]*Math.cos(angle)-L[0]*Math.sin(angle));
 }
 const display=createHud(controls),{caption,toast}=display;
+const toastMs=(d?:number,fallback=5600)=>d===undefined?fallback:d<100?d*1000:d;
 function signal(msg:string){if(msg==='turn')soundtrack?.cue('turn');else toast(msg);}
 let warned=false;
 let aboard:Voyage|null=null,mounted:Mount|null=null;
@@ -744,9 +747,21 @@ function interact(){
    soundtrack?.cue('land');return;
  }
  if(target.label==='Stand up'){stand();return;}
+ if('spot' in target){
+   const res=completeSpot(book.ink,target.spot,options.lang);
+   soundtrack?.cue(res.changed?'strike':'turn');
+   if(res.toast)toast(res.toast,toastMs(res.duration,6200));
+   if(res.changed){questVisuals.sync(book.ink);save();}
+   hudAcc=1;return;
+ }
  if(target.label==='Talk'){
    toast('');
-   RS.residents.talk.talk(target.person,RS.masonry.bridge,options.lang);hudAcc=1;return;
+   RS.residents.talk.talk(target.person,RS.masonry.bridge,options.lang,book.ink,(msg,dur)=>{
+     questVisuals.sync(book.ink);
+     save();
+     if(msg)toast(msg,toastMs(dur,5600));
+   });
+   hudAcc=1;return;
  }
  hero.gesture(target.label==='Greet');
  if(target.label==='Board skiff'||target.label==='Take oars'){
@@ -974,6 +989,7 @@ async function boot(){
    RS.residents.restore(dawn);
    for(const key of Object.keys(book))Reflect.deleteProperty(book,key);
    Object.assign(book,blank());
+   questVisuals.sync(book.ink);
    display.reset();saveAcc=hudAcc=simTime=0;orbit.dist=4.8;
    player=createPlayer(physics,opening.s,opening.z);
    enter(lastPlace);updateExposure(0,true);
@@ -1009,6 +1025,8 @@ async function boot(){
  player=createPlayer(physics,opening.s,opening.z);
  hero=createMaren(RS.scene,RS.uSunE,RS.surfaces.cloth);
  grappleVis=createGrappleVisual(RS.scene,physics.solidGap);
+ questVisuals=createQuestSpotVisuals(RS.scene,RS.groundAt);
+ questVisuals.sync(book.ink);
  restore();hero.update(.02,player.st,0);
  menus=folio(book,controls,{
    chart:fieldAtlas(world,book,RS.villages,houses,RS.masonry,RS.canopyAt,RS.boats.dinghies.map(v=>v.route),RS.mounts.animals),

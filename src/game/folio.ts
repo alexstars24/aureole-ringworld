@@ -10,7 +10,9 @@ import { skyStations } from '../ring/sky-islands.ts';
 import { locality } from '../ring/atlas.ts';
 import { $,distance } from '../ui/hud.ts';
 import { applyTitleLang, formatPinSet, tr } from '../ui/i18n.ts';
-type Sheet='sound'|'map'|'settings'|'break'|'confirm'|'keys'|'pad';
+import { questEntries } from './quests.ts';
+type Sheet='sound'|'map'|'journal'|'settings'|'break'|'confirm'|'keys'|'pad';
+const esc=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 export function folio(book:RecordBook,controls:Controls,game:{
    chart:ReturnType<typeof fieldAtlas>;
    pose:()=>Pose; flying:()=>boolean; sun:()=>number;
@@ -86,12 +88,13 @@ export function folio(book:RecordBook,controls:Controls,game:{
    if(first){controls.capture=null;$('panel').scrollTop=0;}
    const t=(s:string)=>tr(o.lang,s);
    const playing=document.body.classList.contains('playing');
-   const tabs=[['break',t('Pause')],['map',t('Map')],['settings',t('Settings')]] as const;
-   let html=playing&&page==='map'?'<nav>'+tabs.map(([p,name])=>button(name,()=>open(p),'',next===p?'active':'')).join('')+'</nav>':'';
+   const tabs=[['break',t('Pause')],['map',t('Map')],['journal',t('Journal')],['settings',t('Settings')]] as const;
+   let html=playing&&(page==='map'||page==='journal')?'<nav>'+tabs.map(([p,name])=>button(name,()=>open(p),'',next===p?'active':'')).join('')+'</nav>':'';
    const firstItem=html?tabs.length:0;
    const exit=()=>button(t(playing?'Resume':'Back'),close);
    if(page==='break'){
      let rows=exit()+button(t('Map'),()=>open('map'),controls.name('atlas'))+
+       button(t('Journal'),()=>open('journal'))+
        button(t('Settings'),()=>open('settings'))+
        button(t(flying?'Exit flight here':'Free flight'),switchFlight,controls.name('survey'));
      if(!flying)rows+=button(t('Return to safe ground'),()=>{restore();close();})+
@@ -147,6 +150,19 @@ export function folio(book:RecordBook,controls:Controls,game:{
      if(book.pin)footer+=button(t('Clear pin'),()=>{book.pin=null;close();});
      html+=`<div class="spread"><canvas class="map" id="field" aria-label="${t('Field map')}"></canvas>`+
        list(current+places.join(''))+bar+'</div><footer>'+footer+exit()+'</footer>';
+     if(first)which=firstItem;
+   }else if(page==='journal'){
+     const entries=questEntries(book.ink,o.lang);
+     const body=entries.length?list(entries.map(e=>{
+       const badge=t(e.status==='done'?'Completed':'Active');
+       const note=e.note?`<blockquote style="margin:.65em 0 .1em;padding:.6em .95em;border-left:2px solid var(--brass);color:var(--linen);font-style:italic;line-height:1.5;font-size:.9em;background:#0a181c77">${esc(e.note)}</blockquote>`:'';
+       return `<article style="padding-block:.72em;border-bottom:1px solid #eadcb52b">`+
+         `<div style="display:flex;justify-content:space-between;gap:1em;align-items:baseline">`+
+         `<strong style="font-weight:600;color:var(--linen)">${esc(e.title)}</strong>`+
+         `<span style="color:${e.status==='done'?'var(--paper)':'var(--brass)'};font-size:.86em;white-space:nowrap">${esc(badge)}</span></div>`+
+         `<p style="margin:.35em 0 0;color:var(--paper);font-size:.92em;line-height:1.45">${esc(e.summary)}</p>${note}</article>`;
+     }).join('')):`<aside>${esc(t('No field notes yet. Speak with Bellhaven folk to pick up errands and leads.'))}</aside>`;
+     html+=`<h2>${t('Journal')}</h2>${body}<footer>${exit()}${button(t('Map'),()=>open('map'))}</footer>`;
      if(first)which=firstItem;
    }
    stage.innerHTML=html;

@@ -1,4 +1,12 @@
 import type { Language } from '../game/controls.ts';
+import {
+  getQuestStage,
+  hasFlag,
+  questToast,
+  setFlag,
+  setQuestStage,
+  type QuestId,
+} from '../game/quests.ts';
 
 export type Bilingual = { en: string; zh: string };
 export type ExchangeBeat = { open: Bilingual; ask: Bilingual; reply: Bilingual };
@@ -7,6 +15,26 @@ export type ResidentScript = {
   first: ExchangeBeat;
   second: ExchangeBeat;
   loops: [Bilingual, Bilingual];
+};
+
+export type TopicEffect = {
+  run?: (ink: string[], lang: Language) => { changed?: boolean; toast?: string; duration?: number } | void;
+  next?: DialogueChoice[];
+  exclusive?: boolean;
+};
+
+export type DialogueChoice = {
+  ask: Bilingual;
+  reply: Bilingual;
+  effect?: TopicEffect;
+};
+
+export type ResolvedDialogue = {
+  line: string;
+  topics: [string, string][];
+  effects: (TopicEffect | undefined)[];
+  /** True when this exchange is a dedicated quest beat that should not advance base visit tier. */
+  questOnly?: boolean;
 };
 
 // Approved Bellhaven (village index 0) everyday 3-tier scripts, indexed by Walker.slot (0..28 = #1..#29).
@@ -1068,4 +1096,586 @@ export function speakerName(name: string, villageIndex: number, slot: number | u
     if (s) return s.nameZh;
   }
   return name;
+}
+
+const TRIGGER_QUEST: Partial<Record<number, QuestId>> = {
+  0: 'bh-skiff',   // #1 Ana
+  1: 'bh-gauge',   // #2 Lew
+  6: 'bh-tide',    // #7 Val
+  9: 'bh-gravel',  // #10 Grey
+  23: 'bh-lament', // #24 Wren
+};
+
+function startQuestEffect(id: QuestId): TopicEffect {
+  return {
+    run: (ink, lang) => {
+      if (getQuestStage(ink, id) === 'idle') {
+        setQuestStage(ink, id, 'active');
+        return { changed: true, toast: questToast(id, 'started', lang) };
+      }
+    },
+  };
+}
+
+function packChoices(choices: DialogueChoice[], lang: Language): {
+  topics: [string, string][];
+  effects: (TopicEffect | undefined)[];
+} {
+  return {
+    topics: choices.map((c) => [c.ask[lang], c.reply[lang]]),
+    effects: choices.map((c) => c.effect),
+  };
+}
+
+function questCompletionExchange(slot: number, ink: string[], lang: Language): ResolvedDialogue | null {
+  // Q1 Completion (#2 Lew, slot 1)
+  if (slot === 1 && getQuestStage(ink, 'bh-gauge') === 'capped') {
+    const open: Bilingual = {
+      zh: '哟，你回来啦——新水尺弄妥了？',
+      en: 'Hey, back already—got that fresh gauge rod sorted?',
+    };
+    const choices: DialogueChoice[] = [
+      {
+        ask: {
+          zh: '卢师傅，新水尺送到了——多夫师傅给包的回炉铜头，还让我带话，说您欠他两块特夫的脆皮面包。',
+          en: "Master Lew, fresh gauge rod—capped in recycled brass by Dove. Oh, and he says you owe him two of Tev's crusty loaves.",
+        },
+        reply: {
+          zh: '哈哈，这铜箍打得真严实！多夫那小子就知道敲我竹杠——行，两块就两块！谢啦姑娘，这下新船龙骨能放心封板了。',
+          en: "Ha, tight brass work! Dove's always shaking me down—fine, two loaves it is! Much obliged, lass. Now I can seal this hull proper.",
+        },
+        effect: {
+          run: (b, l) => {
+            setQuestStage(b, 'bh-gauge', 'done');
+            return { changed: true, toast: questToast('bh-gauge', 'done', l) };
+          },
+          next: [
+            {
+              ask: {
+                zh: '客气！看来这艘新船下水，总算不用叫“浅尝辄止”号了。',
+                en: "Anytime! Guess you won't have to name her the 'Shallow Ambition' after all.",
+              },
+              reply: {
+                zh: '哈哈，可不是嘛！回头下水了我请你头一个试划！',
+                en: "Ha, damn right! First test row's yours when she hits the water!",
+              },
+            },
+          ],
+        },
+      },
+    ];
+    return { line: open[lang], ...packChoices(choices, lang), questOnly: true };
+  }
+
+  // Q2 Completion (#1 Ana, slot 0) — 2-branch player choice (cover vs truth)
+  if (slot === 0 && getQuestStage(ink, 'bh-skiff') === 'freed') {
+    const open: Bilingual = {
+      zh: '哟，回来了？怎么，真在白垩岬角那边瞅见我的绿船了？',
+      en: "Hey, back already? Don't tell me you actually spotted my green skiff out by the headland?",
+    };
+    const branchChoices: DialogueChoice[] = [
+      {
+        ask: {
+          zh: '就卡在岬角浅水礁石边上，估摸是昨天系绳没系紧，让潮水带过去的。',
+          en: 'Found her wedged on the headland rocks—reckon the knot slipped and the tide took her.',
+        },
+        reply: {
+          zh: '哼，绳子自己松了还能顺带把两支桨摆得整整齐齐？行吧，看你面子我不深究——反正船回来就行，谢啦！',
+          en: "Hmph, tide untied a knot and tucked the oars neat, did it? Fine, I'll let it slide for your sake—boat's back, that's what counts. Thanks!",
+        },
+        effect: {
+          exclusive: true,
+          run: (b, l) => {
+            setFlag(b, 'bh-skiff-cover');
+            setQuestStage(b, 'bh-skiff', 'done');
+            return { changed: true, toast: questToast('bh-skiff', 'done', l) };
+          },
+        },
+      },
+      {
+        ask: {
+          zh: '是森和特恩划去岬角捡铁片，退潮给卡住了——人我给你领回来了，怎么罚你说了算。',
+          en: "Sen and Tern took her to the headland for scrap iron and got caught by low tide—brought the culprits with me, they're all yours.",
+        },
+        reply: {
+          zh: '好啊，我就知道是这两个皮猴子！明天起给我连刷三天码头绿船底，刷不亮不准吃饭！——姑娘，谢你跑这一趟！',
+          en: 'Aha, knew it was those two brats! Three days scrubbing green hulls on the steps, starting tomorrow! Much obliged, lass!',
+        },
+        effect: {
+          exclusive: true,
+          run: (b, l) => {
+            setFlag(b, 'bh-skiff-truth');
+            setQuestStage(b, 'bh-skiff', 'done');
+            return { changed: true, toast: questToast('bh-skiff', 'done', l) };
+          },
+        },
+      },
+    ];
+    const choices: DialogueChoice[] = [
+      {
+        ask: {
+          zh: '安娜，船和桨全完好无损带回来了——真没自己长腿跑掉。',
+          en: "Ana, got your green skiff back in one piece, both oars aboard—turns out she didn't grow arms after all.",
+        },
+        reply: {
+          zh: '真给找回来了？！卡在哪儿的——老实说，是谁干的？',
+          en: "You really brought her back?! Where'd you find her—and come on, who took her?",
+        },
+        effect: { next: branchChoices },
+      },
+    ];
+    return { line: open[lang], ...packChoices(choices, lang), questOnly: true };
+  }
+
+  // Q3 Completion (#24 Wren, slot 23)
+  if (slot === 23 && getQuestStage(ink, 'bh-lament') === 'bren') {
+    const open: Bilingual = {
+      zh: '你回来啦！怎么样，打听出养蜂人隔壁那户人家了吗？',
+      en: "You're back! Any luck finding who lived next to the beekeeper?",
+    };
+    const choices: DialogueChoice[] = [
+      {
+        ask: {
+          zh: '雷恩，查清楚了——养蜂人隔壁那户叫布兰布尔（Bramble），这是当年拆下来的旧门牌。搬家那晚她病倒了，被七泉修院先拉走照料，所以连挽歌都没把她家唱进去。',
+          en: "Wren, found them—the family next to the beekeeper was Bramble, and here's their old doorplate. She fell ill the night of the move and Seven Wells took her straight up by cart, so even the lament missed them.",
+        },
+        reply: {
+          zh: '布兰布尔……祖母临走前念叨的就是这个姓！太谢谢你了，我这就把这块门牌擦干净，再拿去给艾达奶奶看看。',
+          en: "Bramble… that's the name Gran was trying to remember! Thank you so much—I'm wiping this plate clean and taking it straight down to Granny Ada.",
+        },
+        effect: {
+          run: (b, l) => {
+            setQuestStage(b, 'bh-lament', 'done');
+            return { changed: true, toast: questToast('bh-lament', 'done', l) };
+          },
+        },
+      },
+    ];
+    return { line: open[lang], ...packChoices(choices, lang), questOnly: true };
+  }
+
+  // Q4 Completion (#10 Grey, slot 9)
+  if (slot === 9 && getQuestStage(ink, 'bh-gravel') === 'cleared') {
+    const open: Bilingual = {
+      zh: '姑娘，外湾那边怎么说？我没听岔吧？',
+      en: "Well, lass—how's the outer bay? Tell me my ears weren't playing tricks.",
+    };
+    const choices: DialogueChoice[] = [
+      {
+        ask: {
+          zh: '格雷大爷，您耳朵真没老糊涂——外湾检修口被塌下来的碎石堵了，还卡住一只上古清理小机器。我把石头挪开、帮它脱身了，这会儿水底抽水声顺畅多啦。',
+          en: "Old Grey, your ears are sharp as ever—a rockfall jammed the outer intake grate and trapped one of the old cleaning crawlers. Cleared the stone and freed it; the hum down below's steadied right out.",
+        },
+        reply: {
+          zh: '嘿，我就说我没听岔吧！那帮笑话我的毛小子这下该闭嘴喽！……不过姑娘，我打了半辈子鱼，水底下那老家伙这两年喘气越来越费劲，堵石头是小事，怕只怕里头真老了。',
+          en: "Ha, knew my ears weren't lying! That'll shut those cocky lads up! …Still, lass, I've fished this bay half my life—clearing one rock helps, sure, but the old works down there have been wheezing harder every year.",
+        },
+        effect: {
+          run: (b, l) => {
+            setQuestStage(b, 'bh-gravel', 'done');
+            return { changed: true, toast: questToast('bh-gravel', 'done', l) };
+          },
+          next: [
+            {
+              ask: {
+                zh: '您说得对，格雷大爷。这次算是治了标——往上游走的时候，我会继续留神水脉动静的。',
+                en: "You're right, Grey. That was just a patch—I'll keep an eye on the works as I head upriver.",
+              },
+              reply: {
+                zh: '嗯，有你留心我就踏实喽。往上游走一路当心。',
+                en: "Good—glad someone's keeping watch. Safe travels upriver, lass.",
+              },
+            },
+          ],
+        },
+      },
+    ];
+    return { line: open[lang], ...packChoices(choices, lang), questOnly: true };
+  }
+
+  // Q5 Completion (#7 Val, slot 6)
+  if (slot === 6 && getQuestStage(ink, 'bh-tide') === 'found') {
+    const open: Bilingual = {
+      zh: '哟，回来了？白垩岬角那边……真让你找着埃琳留下的东西了？',
+      en: "Oh, you're back—don't tell me you actually found something Elin left on the chalk headland?",
+    };
+    const choices: DialogueChoice[] = [
+      {
+        ask: {
+          zh: '瓦尔，我找到埃琳留在岬角岩缝里的铜管了——里面有张她当年手绘的白垩湾草图。这张图我抄了一份副本留给村簿，原件……我想自己收着。',
+          en: "Val, I found Elin's copper tube up in the headland cleft—had her old hand-drawn chart of the bay inside. Made a clean copy for your village rolls; the original… I'd like to keep.",
+        },
+        reply: {
+          zh: '哎呀，居然真保存得这么完好！副本收进村簿就够珍贵了，原件你尽管带着——看你刚才看着那张图的眼神，这位埃琳测绘员，对你来说一定很重要吧？',
+          en: 'My word, it survived all these years intact! A copy for the village roll is treasure enough; keep the original. Way you looked at that chart—this surveyor Elin must mean a great deal to you?',
+        },
+        effect: {
+          run: (b, l) => {
+            setQuestStage(b, 'bh-tide', 'done');
+            return { changed: true, toast: questToast('bh-tide', 'done', l) };
+          },
+          next: [
+            {
+              ask: {
+                zh: '嗯，老朋友了。几百年不见，她吐槽我冷笑话的本事倒是一点没退步。',
+                en: "Yeah. Old friend. Centuries later, and she still hasn't lost her knack for groaning at my jokes.",
+              },
+              reply: {
+                zh: '呵呵，那位埃琳姑娘听着倒真像个有意思的人。往上游走一路顺风啊，测绘员。',
+                en: "Heh, sounds like someone I'd have liked to meet. Fair roads upriver, surveyor.",
+              },
+            },
+          ],
+        },
+      },
+    ];
+    return { line: open[lang], ...packChoices(choices, lang), questOnly: true };
+  }
+
+  return null;
+}
+
+function questProgressChoice(slot: number, ink: string[]): DialogueChoice | null {
+  // Q1 In-Progress (#2 Lew reminder when active, or nudge to Dove when measured)
+  if (slot === 1) {
+    const s = getQuestStage(ink, 'bh-gauge');
+    if (s === 'active') {
+      return {
+        ask: {
+          zh: '卢师傅，白垩崖下头那几道旧水位线，具体看哪一道来着？',
+          en: 'Master Lew, which of those chalk stripes down the cliff was I checking again?',
+        },
+        reply: {
+          zh: '数水面往上第二道！最底那道早淹水里了，湿滑得很，别一脚踩空。',
+          en: "Second shelf up from the water! The lowest one's drowned and slick—don't slip.",
+        },
+      };
+    }
+    if (s === 'measured') {
+      return {
+        ask: {
+          zh: '卢师傅，白垩崖下第二道旧水位线我量好了！',
+          en: 'Master Lew, I measured the second chalk waterline shelf!',
+        },
+        reply: {
+          zh: '利索！快拿去铺子找多夫给新水尺包个铜头，省得过两天又泡烂喽。',
+          en: "Quick work! Take the fresh rod over to Dove for a brass cap first so it won't rot again.",
+        },
+      };
+    }
+  }
+
+  // Q1 In-Progress (#5 Dove brass capping)
+  if (slot === 4 && getQuestStage(ink, 'bh-gauge') === 'measured') {
+    return {
+      ask: {
+        zh: '多夫师傅！我帮老卢把旧水位线量回来了，麻烦您给这根新木尺包个铜头——省得下回再泡烂。',
+        en: "Master Dove! Got the old waterline measure for Lew—mind capping this fresh gauge rod in brass so it doesn't rot again?",
+      },
+      reply: {
+        zh: '哟，你真帮那老倔头跑了一趟啊？拿来吧——两分钟，套两枚回炉铜箍，泡十年海水都不带松的。回头替我带句话，就说他欠我两块特夫的脆皮面包。',
+        en: "Huh, you actually ran that errand for the stubborn old goat? Hand it over—two minutes, couple of recycled brass ferrules, won't budge in ten years of brine. Tell him he owes me two of Tev's crusty loaves.",
+      },
+      effect: {
+        run: (b, l) => {
+          setQuestStage(b, 'bh-gauge', 'capped');
+          return { changed: true, toast: questToast('bh-gauge', 'updated', l) };
+        },
+      },
+    };
+  }
+
+  // Q2 In-Progress (#11 Sen confession)
+  if (slot === 10 && getQuestStage(ink, 'bh-skiff') === 'active') {
+    return {
+      ask: {
+        zh: '森，安娜婶婶刚才数绿船少了一条——该不会是“船到桥头”没自然直，卡礁石里了吧？',
+        en: "Sen, Auntie Ana's missing a green skiff—let me guess, you're in a bit of… hot water over a boat?",
+      },
+      reply: {
+        zh: '你怎么知道的？！嘘——小点声！我那叫借，不是偷！我就拉着特恩去白垩岬角捡铁片，谁知道退潮那么快，船一下卡暗礁缝里了……姐，你背着钩爪那么威风，帮我们把船拉出来呗？求你别告诉安娜婶婶！',
+        en: "How'd you know?! Shh—keep it down! Borrowing isn't stealing! I just talked Tern into rowing to the headland for fallen sky-iron, and the tide dropped right out from under us—wedged her in the rocks! Please, you've got a proper grapple—help us haul her free before Auntie Ana skins us?",
+      },
+      effect: {
+        run: (b, l) => {
+          if (setFlag(b, 'bh-skiff-sen')) return { changed: true, toast: questToast('bh-skiff', 'updated', l) };
+        },
+      },
+    };
+  }
+
+  // Q2 In-Progress (#18 Tern directions)
+  if (slot === 17 && getQuestStage(ink, 'bh-skiff') === 'active') {
+    return {
+      ask: {
+        zh: '特恩，别抖啦——绿船卡在岬角哪块暗礁里了，老实交代。',
+        en: 'Quit shaking, Tern—which rocks by the headland is that green skiff wedged in?',
+      },
+      reply: {
+        zh: '就在玻璃墙底下拐弯那片白石头缝里！我就说别去吧，森非要捡那两块破铁片……姐姐你力气大，千万帮我们拉回来，要是桨真折了，咱俩这辈子都别想碰船了！',
+        en: "Right round the bend under the glass, between the pale rocks! I told Sen not to go! Please haul her back—if an oar snapped, Auntie Ana won't let us near water till we're forty!",
+      },
+      effect: {
+        run: (b, l) => {
+          if (setFlag(b, 'bh-skiff-tern')) return { changed: true, toast: questToast('bh-skiff', 'updated', l) };
+        },
+      },
+    };
+  }
+
+  // Q3 In-Progress Step 1 (#14 Dale)
+  if (slot === 13 && getQuestStage(ink, 'bh-lament') === 'active') {
+    return {
+      ask: {
+        zh: '戴尔大爷，听说以前在老椴树镇旧泉阶，您家跟门边画小蜜蜂的养蜂人共用一个烤炉？',
+        en: 'Old Dale, heard your folks shared an oven on Old Spring Step with the beekeeper who painted a little bee by her door?',
+      },
+      reply: {
+        zh: '哟，连这你也打听着了？可不是！她烤面包总爱偷偷抹勺蜜，香得我爹量布手都能抖半尺。她隔壁确实还借住着一户人家，姓氏我老糊涂忘了——搬家那晚是佩尔家帮着扛的蜂箱，你去杂货铺问佩尔吧。',
+        en: "Huh, how'd you hear about that? Sure did—she sneaked honey onto her loaves; smelled so good my dad's measuring hand slipped half a foot. Someone did lodge right beside her shed, though my old head's lost the name. Pell's folks helped carry her hives that night—go ask Pell.",
+      },
+      effect: {
+        run: (b, l) => {
+          setQuestStage(b, 'bh-lament', 'dale');
+          return { changed: true, toast: questToast('bh-lament', 'updated', l) };
+        },
+      },
+    };
+  }
+
+  // Q3 In-Progress Step 2 (#15 Pell)
+  if (slot === 14 && getQuestStage(ink, 'bh-lament') === 'dale') {
+    return {
+      ask: {
+        zh: '佩尔大爷，戴尔说搬家那晚您家帮养蜂人扛过蜂箱——您还记得她隔壁那户人家吗？',
+        en: "Old Pell, Dale says your folks helped carry the beekeeper's hives the night Linden moved—remember who lived right next door?",
+      },
+      reply: {
+        zh: '哎呀，真亏你还惦记着！当年搬家乱糟糟的，我顺手把养蜂人隔壁拆下来的旧木门牌收起来了，就在顶层那只木盒里。来，你手长帮我够下来——街号我早认不全了，拿去给布伦看看，他准认得！',
+        en: "My word, you're really digging into it! In all the rush I tucked away a wooden doorplate from right beside her shed—it's in that box on the top shelf. Reach it down for me—I can't make out the old street numbers anymore, take it over to Bren!",
+      },
+      effect: {
+        run: (b, l) => {
+          setQuestStage(b, 'bh-lament', 'pell');
+          return { changed: true, toast: questToast('bh-lament', 'updated', l) };
+        },
+      },
+    };
+  }
+
+  // Q3 In-Progress Step 3 (#26 Bren)
+  if (slot === 25 && getQuestStage(ink, 'bh-lament') === 'pell') {
+    return {
+      ask: {
+        zh: '布伦大爷，麻烦您帮我认认这块从老椴树镇拆下来的木门牌——“旧泉阶七号”。',
+        en: "Old Bren, could you read this old wooden doorplate from Linden for me—'Old Spring Step, No. 7'?",
+      },
+      reply: {
+        zh: '让我凑光亮处瞅瞅……旧泉阶七号！哎呀，那是布兰布尔（Bramble）家的门牌！一位老寡妇带着学徒借住在养蜂人棚子后头，地契上没地、搬家那天又病倒了，直接被七泉修院的车先拉去治病，连钟湾的挽歌都阴差阳错把她家给漏了！',
+        en: "Hold it to the light… Old Spring Step, No. 7! Bless me—that's the Bramble house! A widow and her apprentice lodging behind the beekeeper's shed. No land on the deed, and she fell ill the night of the move, so Seven Wells took her straight up by cart. Even our harbour lament accidentally left them out!",
+      },
+      effect: {
+        run: (b, l) => {
+          setQuestStage(b, 'bh-lament', 'bren');
+          return { changed: true, toast: questToast('bh-lament', 'updated', l) };
+        },
+      },
+    };
+  }
+
+  // Q3 Optional Follow-Up Easter Egg (#9 Ashe)
+  if (slot === 8 && getQuestStage(ink, 'bh-lament') === 'done' && !hasFlag(ink, 'bh-lament-ashe')) {
+    return {
+      ask: {
+        zh: '阿什老板，替你留着线头呢——除了你们阿什家，当年其实还漏了第七户，姓布兰布尔。',
+        en: 'Hey Ashe, looping you in like I promised—turns out beside your folks, there was a seventh household missed: the Brambles.',
+      },
+      reply: {
+        zh: '……谢啦。哼，算你说话算数。回头买绳子给你打个折。',
+        en: "…Thanks. Hmph, you actually kept your word. Next coil of rope's half off.",
+      },
+      effect: {
+        run: (b) => {
+          if (setFlag(b, 'bh-lament-ashe')) return { changed: true };
+        },
+      },
+    };
+  }
+
+  // Q4 In-Progress (#20 Bram witness)
+  if (slot === 19 && getQuestStage(ink, 'bh-gravel') === 'active') {
+    return {
+      ask: {
+        zh: '布拉姆大爷，格雷说您昨晚拿望远镜看见外湾有动静？',
+        en: 'Old Bram, Grey says you spotted something odd in the outer bay through your glass last night?',
+      },
+      reply: {
+        zh: '可不是嘛！村里小伙子总笑老格雷耳背，我昨晚看得清清楚楚——外湾靠礁石那片水自己冒热泡呢！总不能是银鱼在底下烧开水吧？你划船往北边白岩脚下绕过去，一眼就能瞅见那块旧铁栅栏口。',
+        en: "Sure did! Young folks laugh at old Grey's ears, but I saw it plain as day—water bubbling warm off the outer rocks! Unless silver fish started boiling tea down there, something's off. Row round the north chalk shelf and you'll spot an old iron grate.",
+      },
+      effect: {
+        run: (b, l) => {
+          if (setFlag(b, 'bh-gravel-bram')) return { changed: true, toast: questToast('bh-gravel', 'updated', l) };
+        },
+      },
+    };
+  }
+
+  // Q5 In-Progress (#7 Val reminder)
+  if (slot === 6 && getQuestStage(ink, 'bh-tide') === 'active') {
+    return {
+      ask: {
+        zh: '瓦尔，那块十字石头指着白垩岬角哪一侧来着？',
+        en: 'Val, which side of the chalk headland did that cross-stone sight toward again?',
+      },
+      reply: {
+        zh: '背风那侧的岩缝！迎风坡风太大，纸可藏不住——你顺着旧护墙边那道十字刻痕抬头望，准能找着。',
+        en: "The leeward cleft! Wind's too fierce on the bay face to stash paper—sight straight up from the cross-mark by the sea wall and you'll find it.",
+      },
+    };
+  }
+
+  return null;
+}
+
+function effectiveLoops(slot: number, base: [Bilingual, Bilingual], ink?: string[]): [Bilingual, Bilingual] {
+  if (!ink) return base;
+  let [a, b] = base;
+
+  // Q1 Post-Completion
+  if (getQuestStage(ink, 'bh-gauge') === 'done') {
+    if (slot === 1) {
+      b = {
+        zh: '新水尺包了铜头就是顺手，封板快了一倍。',
+        en: "That brass-capped gauge sits nice in the hand—planking's going twice as fast.",
+      };
+    } else if (slot === 3) {
+      b = {
+        zh: '老卢总算不念叨他那破水尺了，耳根清静多了。',
+        en: 'Old Lew finally stopped grumbling about his gauge—my ears are grateful.',
+      };
+    } else if (slot === 4) {
+      b = {
+        zh: '嘿，老卢真把两块热面包给我送过来了，难得这么大方。',
+        en: 'Heh, Lew actually brought those two warm loaves over. Generous for once.',
+      };
+    }
+  }
+
+  // Q2 Post-Completion
+  if (getQuestStage(ink, 'bh-skiff') === 'done') {
+    if (slot === 0) {
+      b = {
+        zh: '绿船全齐了，看着真舒心。',
+        en: 'Every green skiff back in its slot—much better.',
+      };
+    } else if (slot === 10) {
+      const line: Bilingual = {
+        zh: '以后打死我也不乱碰公用绿船了……',
+        en: 'Never touching a loan skiff without asking again…',
+      };
+      a = line;
+      b = line;
+    } else if (slot === 17) {
+      a = {
+        zh: '总算能正大光明路过码头不用绕远路了，呼——',
+        en: "Finally don't have to detour three lanes to avoid the quay. Phew.",
+      };
+    }
+  }
+
+  // Q3 Post-Completion
+  if (getQuestStage(ink, 'bh-lament') === 'done') {
+    if (slot === 2) {
+      a = {
+        zh: '雷恩、阿什、塔姆、芬恩、洛威、林恩……还有布兰布尔。嗯，这回一个也没落下了。',
+        en: 'Wren, Ash, Tam, Fenn, Lowe, Linn… and Bramble. Mm. Nobody left behind now.',
+      };
+    } else if (slot === 23) {
+      a = {
+        zh: '旧门牌挂在墙上了，祖母要是知道，肯定能安心喽。',
+        en: "Hung the old doorplate on the wall—Gran'd be glad.",
+      };
+    } else if (slot === 13) {
+      b = {
+        zh: '雷恩那丫头今天居然笑眯眯跟我道了谢，太阳打西边出来喽。',
+        en: 'Young Wren actually smiled and thanked me today—must be snowing in the bay.',
+      };
+    }
+  }
+
+  // Q4 Post-Completion
+  if (getQuestStage(ink, 'bh-gravel') === 'done') {
+    if (slot === 9) {
+      b = {
+        zh: '早起看见外湾又聚起银鱼群了，真好。',
+        en: 'Spotted silver fish schooling in the outer bay again this morning. Good sign.',
+      };
+    } else if (slot === 19) {
+      b = {
+        zh: '老格雷今早神气得很，见人就夸自己耳朵尖。',
+        en: "Old Grey's strutting round this morning, bragging about his sharp ears to anyone who'll listen.",
+      };
+    }
+  }
+
+  // Q5 Post-Completion
+  if (getQuestStage(ink, 'bh-tide') === 'done') {
+    if (slot === 6) {
+      b = {
+        zh: '把埃琳那张海湾草图副本装订进村簿了，画得真细啊。',
+        en: "Bound Elin's bay chart copy into the village roll—what a steady hand she had.",
+      };
+    }
+  }
+
+  return [a, b];
+}
+
+export function resolveBellhavenDialogue(
+  slot: number | undefined,
+  lang: Language,
+  visit: number,
+  ink?: string[],
+): ResolvedDialogue | null {
+  const custom = bellhavenScript(slot);
+  if (!custom || slot === undefined) return null;
+
+  if (ink) {
+    const completion = questCompletionExchange(slot, ink, lang);
+    if (completion) return completion;
+  }
+
+  const triggerId = TRIGGER_QUEST[slot];
+  const needsTrigger = !!(ink && triggerId && getQuestStage(ink, triggerId) === 'idle');
+  const progress = ink ? questProgressChoice(slot, ink) : null;
+
+  // If the player previously walked away from a quest-giver's First Meet without
+  // choosing their reply, keep offering First Meet so the quest can never be missed.
+  const effectiveVisit = needsTrigger && visit >= 2 ? 0 : visit;
+
+  let line: string;
+  const topics: [string, string][] = [];
+  const effects: (TopicEffect | undefined)[] = [];
+
+  if (effectiveVisit === 0) {
+    line = custom.first.open[lang];
+    topics.push([custom.first.ask[lang], custom.first.reply[lang]]);
+    effects.push(needsTrigger && triggerId ? startQuestEffect(triggerId) : undefined);
+  } else if (effectiveVisit === 1) {
+    line = custom.second.open[lang];
+    topics.push([custom.second.ask[lang], custom.second.reply[lang]]);
+    effects.push(needsTrigger && triggerId ? startQuestEffect(triggerId) : undefined);
+  } else {
+    const loops = effectiveLoops(slot, custom.loops, ink);
+    line = loops[(effectiveVisit - 2) % loops.length][lang];
+  }
+
+  if (progress) {
+    // Offer the active quest topic first (E / 'use'), keeping any base topic as option 2 (F / 'grab').
+    topics.unshift([progress.ask[lang], progress.reply[lang]]);
+    effects.unshift(progress.effect);
+  }
+
+  return { line, topics, effects };
 }

@@ -2,7 +2,7 @@
 // or cut to a dialogue camera. The questions belong to the street and job.
 import type {Walker} from './townsfolk.ts';
 import type {Language} from '../game/controls.ts';
-import {bellhavenScript} from './bellhaven-dialogue.ts';
+import {resolveBellhavenDialogue,type TopicEffect} from './bellhaven-dialogue.ts';
 
 type Topic=[question:string,answer:string];
 type Work=[remark:string,...Topic];
@@ -95,18 +95,11 @@ const palace:Topic[]=[
   ['How do you get above the arches?', 'Go past the last table towards the lodgings. The outside stairs climb back towards the meadow.'],
 ];
 
-export function conversation(w:Walker,bridge:boolean,lang:Language='en',visit=0){
+export function conversation(w:Walker,bridge:boolean,lang:Language='en',visit=0,ink?:string[]){
   if(w.v.index===0){
-    const custom=bellhavenScript(w.slot);
-    if(custom){
-      if(visit===0){
-        return {person:w,line:custom.first.open[lang],topics:[[custom.first.ask[lang],custom.first.reply[lang]]] as Topic[]};
-      }
-      if(visit===1){
-        return {person:w,line:custom.second.open[lang],topics:[[custom.second.ask[lang],custom.second.reply[lang]]] as Topic[]};
-      }
-      const loop=custom.loops[(visit-2)%custom.loops.length];
-      return {person:w,line:loop[lang],topics:[] as Topic[]};
+    const resolved=resolveBellhavenDialogue(w.slot,lang,visit,ink);
+    if(resolved){
+      return {person:w,line:resolved.line,topics:resolved.topics as Topic[],effects:resolved.effects,questOnly:resolved.questOnly};
     }
   }
   const [line,question,answer]=atWork(w,bridge),local=w.post==='scribe'||w.post==='steward'?palace:street[w.v.index];
@@ -131,26 +124,49 @@ export class StreetTalk{
   private requested:Phrase|null=null;
   private ear:{s:number;z:number}|null=null;
   private visits=new WeakMap<Walker,number>();
+  private effects:(TopicEffect|undefined)[]=[];
+  private lang:Language='en';
+  private ink:string[]|undefined;
+  private onQuestChange?:(toast?:string,duration?:number)=>void;
 
   greet(w:Walker){
     if(w.task==='rest'||w.sleep||this.active)return;
     this.greeted=w;this.remaining=5.4;this.requested='hello';
   }
-  talk(w:Walker,bridge:boolean,lang:Language='en'){
+  talk(w:Walker,bridge:boolean,lang:Language='en',ink?:string[],onQuestChange?:(toast?:string,duration?:number)=>void){
     if(this.greeted!==w||w.task==='rest'||w.sleep)return;
     const count=this.visits.get(w)??0;
-    this.visits.set(w,count+1);
-    this.active=conversation(w,bridge,lang,count);this.remaining=22;this.requested='say';
+    const chat=conversation(w,bridge,lang,count,ink);
+    if(!chat.questOnly)this.visits.set(w,count+1);
+    this.active=chat;
+    this.effects=chat.effects?[...chat.effects]:[];
+    this.lang=lang;
+    this.ink=ink;
+    this.onQuestChange=onQuestChange;
+    this.remaining=22;this.requested='say';
   }
   ask(index:number){
     const chat=this.active;
     if(!chat)return;
     if(!chat.topics[index]){this.end();return;}
     chat.line=chat.topics.splice(index,1)[0][1];
+    const effect=this.effects.splice(index,1)[0];
+    if(effect?.exclusive){
+      chat.topics.length=0;
+      this.effects.length=0;
+    }else if(effect?.next){
+      chat.topics=effect.next.map(c=>[c.ask[this.lang],c.reply[this.lang]] as Topic);
+      this.effects=effect.next.map(c=>c.effect);
+    }
+    if(effect?.run&&this.ink){
+      const res=effect.run(this.ink,this.lang);
+      if(res&&(res.changed||res.toast))this.onQuestChange?.(res.toast,res.duration);
+    }
     this.remaining=22;this.requested='say';
   }
   end(){
     this.active=null;this.greeted=null;this.requested=null;
+    this.effects=[];this.onQuestChange=undefined;
   }
   step(dt:number,ear:{s:number;z:number}|null){
     this.ear=ear;this.onsets.length=0;
