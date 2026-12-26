@@ -1,7 +1,7 @@
 // A heightfield alone cannot carry a person over someone else's head.
 // Interpolate a second, finite bed on triangles. A positive margin is
 // solid. Emitting and probing the same cut triangles keeps entrances open.
-import { garden, vault, vaultRidge, rockMargin, sump, passage, gallery, balcony, balconyRise, dryBed } from './formations.ts';
+import { garden, vault, vaultWater, rockMargin, sump, passage, gallery, balcony, balconyRise, dryBed } from './formations.ts';
 import { fbm, ss } from './noise.ts';
 import type { Point } from './country.ts';
 
@@ -114,7 +114,7 @@ export class Stratum {
   }
 }
 
-export function caveCap(){
+export function caveCap(surface:(s:number,z:number)=>number){
   return new Stratum(vault,408,174,1.5,(x,z)=>{
     const seam=fbm(x+vault.s,z,488,3,73),chips=fbm(x+vault.s,z,2214,3,37);
     const tooth=fbm(x+vault.s,z,5337,2,169);
@@ -122,9 +122,7 @@ export function caveCap(){
     const {dry,wet,loft,chamber}=passage(x,z);
     // The upper skin terminates inside the uncut flank. Only a valley
     // incision can expose a cut face, never the ends of the watercourse.
-    const portal=ss(141,174,Math.abs(x))*ss(18,4,Math.abs(z-gallery(x)));
-    const shoulder=ss(37,2,edge);
-    const high=vaultRidge(x,z)-1.35*shoulder-portal*(1.3+.59*chips);
+    const high=surface(vault.s+x,vault.z+z);
     const floor=dryBed(x,z),level=balconyRise(x);
     // Bedding divisions cut a scalloped lip into a slanted roof. A given
     // metre of headroom comes from one branch, not their sum at a junction.
@@ -134,14 +132,14 @@ export function caveCap(){
     const ceiling=Math.max(
       floor-3+(3+dryArch)*arch(dry),
       floor-3+(6.67+level)*arch(loft),
-      8+(5.47+.74*Math.cos(x/11))*arch(wet));
+      vaultWater-2+(5.47+.74*Math.cos(x/11))*arch(wet));
     const nose=ss(145,173,Math.abs(x));
     const breakLine=(z-gallery(x))*(x<0?1:-1);
     const apex=Math.max(0,1-Math.abs(breakLine+.65)*.15);
     const drowned=sump(x,z);
     const air=ceiling+9.23*chamber+ripple+nose*(1.12+2.1*apex+.44*tooth);
-    const low=air+(8.28+.46*ripple-air)*drowned;
-    return {edge,low,high:Math.max(high,low+2)};
+    const low=air+(vaultWater-1.72+.46*ripple-air)*drowned;
+    return {edge,low:Math.min(low,high-2),high};
   });
 }
 

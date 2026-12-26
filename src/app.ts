@@ -142,7 +142,7 @@ function enter(lastPlace?:Point){
  if(fresh)book.rest=quay?{...opening}:newLanding(lastPlace);
  sound.start();if(!soundtrack)soundtrack=soundscape(sound.context(),(s,z,h)=>({
    interior:roomAt(rooms(s,z),s,z,h),
-   soffit:RS.masonry.soffit(s,z,h),ground:RS.groundAt(s,z),bank:RS.bankAt(s,z),canopy:RS.canopyAt(s,z),
+   soffit:RS.masonry.soffit(s,z,h),ground:RS.groundAt(s,z),bank:RS.bankAt(s,z),dry:RS.dryAt(s,z),canopy:RS.canopyAt(s,z),
    paved:(villageMaskAt(RS.villages,s,z)?.[0]??0)>101||Math.abs(h-RS.masonry.support(s,z,h))<.04,
  }));
  document.body.classList.add('playing');cameraMode='body';override=null;
@@ -233,7 +233,7 @@ function trackNeighbours(p:Point&{h:number;mode?:string}=player.st,range=12){
       nearby.add(s+d*Math.cos(a),z+d*Math.sin(a),shell.base+bottom*size,(top-bottom)*size,r*size);
     }
   }
-  nearby.scenery(p.s,p.z,p.h,RS.trunks,RS.boulders,range);
+  nearby.scenery(p.s,p.z,p.h,RS.trunks,RS.boulders,range,surveying());
   nearby.sealScenery();
   for(const w of RS.residents.people){
     if(Math.abs(offset(w.s-p.s))>21||Math.abs(w.z-p.z)>21)continue;

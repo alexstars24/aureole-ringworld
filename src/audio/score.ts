@@ -1,4 +1,5 @@
-import type { Voice } from './ensemble.ts';
+// Original listening study, retained outside the live programme.
+type Voice=keyof typeof seats;
 
 // One choice per journey, never per region boundary. Time here is active
 // listening time, not AudioContext time (which can advance in the menu).

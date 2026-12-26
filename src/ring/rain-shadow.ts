@@ -73,9 +73,11 @@ export function granite(s:number,z:number){
 
 // Continuous moisture masks used by the plant scatter, relief and atlas.
 export function saltPan(s:number,z:number){
-  if(s<13800||s>16000||z> -505)return 0;
-  const rim=Math.max(Math.abs((s-14910)/1060),Math.abs((z+846)/320));
-  return ss(1,.65,rim+fbm(s,z,89,4,910)*.057);
+  if(s<13500||s>16300||z> -380)return 0;
+  // A shallow evaporating basin, not a box in map coordinates.
+  const bend=fbm(s,z,39,3,174);
+  const rim=Math.hypot((s-14910+119*bend)/1040,(z+846+83*bend)/320);
+  return ss(1.08,.61,rim+fbm(s,z,89,4,910)*.088);
 }
 export function waterMeadow(s:number,z:number){
   if(s>19700&&s<20940)return ss(1,.63,Math.hypot((s-20322)/620,(z+838)/245));
@@ -91,18 +93,33 @@ export function rainShadow(s:number,z:number,bed?:ReturnType<typeof valley>){
   if(s<=10800||s>=16100)return 0;
   // The air is dry on both banks below the head lake. Sand blows
   // across the towpath but a narrow green strip follows the stream.
-  if(z<0){
+  if(z<90){
     const lee=s+fbm(s,z,37,4,49)*410;
     const drift=ss(13840,14370,lee)*ss(15980,15360,lee);
     if(!drift)return saltPan(s,z);
     const {centre,width}=bed??valley(s);
-    return Math.max(saltPan(s,z),drift*ss(9,113,centre-width-z+fbm(s,z,129,3,424)*48));
+    return Math.max(saltPan(s,z),drift*ss(90,-60,z)*ss(9,113,centre-width-z+fbm(s,z,129,3,424)*48));
   }
-  if(z<90)return 0;
   const {centre,width}=bed??valley(s);
   const eddy=fbm(s,z,49,3,800)*124;
   const town=1-ss(100,262,Math.abs(s-12800));
   const lee=s+eddy*2.2+fbm(s,z,28,3,114)*362;
-  return ss(10800,11750,lee)*ss(16100,15440,lee)*ss(83,137,springBank(s,z))*(1-town*(1-ss(395,590,z)))*
+  // Water spreads farther along the hollow than up the outer scarp.
+  // Keep the basin floor moist; vary the drying front, not the waterline.
+  const bank=springBank(s,z);
+  const fringe=bank>340?1:ss(32,222,bank+ss(48,148,bank)*(eddy*.58+fbm(s,z,251,3,441)*42));
+  return ss(10800,11750,lee)*ss(16100,15440,lee)*ss(10800,11050,s)*ss(16100,15900,s)*fringe*(1-town*(1-ss(395,590,z)))*
     ss(80,325,z-centre-width+eddy)*ss(90,230,z);
+}
+
+// The water table reaches farther under a low shelf than up a steep bank.
+// Only redistribute marginal cover. Do not green salt crust, wet rock or
+// the dry interior, and never draw a new lake just to mask a boundary.
+export function marginDryness(dry:number,reach:number,rise:number,flow:number){
+  if(dry<=0||dry>=1)return dry;
+  const access=ss(118,6,reach)*ss(14,1,Math.abs(rise));
+  const channel=ss(3,9,flow);
+  const exposure=ss(1,13,rise);
+  const balance=.44*exposure-.61*access-.27*channel;
+  return dry+dry*(1-dry)*balance;
 }

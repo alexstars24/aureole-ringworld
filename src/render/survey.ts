@@ -2,8 +2,9 @@ import {toHalfFloat} from 'three/src/extras/DataUtils.js';
 import {NX,NZ,DX,CIRC,HW} from '../ring/const.ts';
 import {forestMap,FX,FZ} from '../ring/forest.ts';
 import {shoreField} from '../ring/shore.ts';
-import {granite,rainShadow,savanna,waterMeadow} from '../ring/rain-shadow.ts';
+import {granite,marginDryness,rainShadow,savanna,waterMeadow} from '../ring/rain-shadow.ts';
 import {cinder,glade,quarry} from '../ring/habitats.ts';
+import {originalSurface,sampleField} from '../ring/field.ts';
 import {openRock,blueIce,mineral,vault} from '../ring/formations.ts';
 import {sandSea} from '../ring/dunes.ts';
 import {growingRegion} from '../ring/regions.ts';
@@ -15,34 +16,40 @@ import type {WorldData} from '../ring/field.ts';
 
 // Derived grids are independent of the settlement mesh. Never transfer
 // the live terrain out of the simulation; only the results change owners.
-export type SurveyInput=Pick<WorldData,'height'|'water'|'flow'>;
+export type SurveyInput=Pick<WorldData,'height'|'water'|'flow'|'overburden'>;
 export function survey(world:SurveyInput){
   // the shore: distance to the waterline and the level of the nearest water (src/ring/shore.ts)
   const shore = shoreField(world.height, world.water, NX, NZ, DX), shoreData = new Float32Array(NX * NZ * 2);
   for (let i = 0; i < NX * NZ; i++) { shoreData[i * 2] = shore.dist[i]; shoreData[i * 2 + 1] = shore.level[i]; }
-  // region character, with the same meandering borders the bake used
-  const RW = 1024, RH = 128, reg = new Uint8Array(RW * RH * 4);
-  for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
-    const s = (x + 0.5) / RW * CIRC, z = -HW + (y + 0.5) / RH * 2 * HW;
-    const r = growingRegion(s,z).climate, o = (y * RW + x) * 4;
-    const dry=rainShadow(s,z);
-    reg[o] = (r.arid+(1-r.arid)*dry)*255; reg[o + 1] = r.cold*(1-dry)*255; reg[o + 2] = Math.max(r.terrace,dry)*255; reg[o + 3] = Math.max(r.basins,waterMeadow(s,z))*(1-dry)*(1-mineral(s,z))*255;
-  }
-  const forest = forestMap(world);
+  // Colour, foliage and land cover share texel centres. One sample of
+  // the rain shadow per site, not two independently filtered boundaries.
+  const RW=FX,RH=FZ,reg=new Uint8Array(RW*RH*4);
+  const dryness=new Uint8Array(FX*FZ);
   // Reuse the coarse canopy grid. The close grass pass samples it
   // directly; carry substrate to the land in a vertex varying.
   const coverData=new Uint8Array(FX*FZ*4);
-  for(let i=0;i<forest.length;i++){
+  for(let i=0;i<dryness.length;i++){
     const s=(i%FX+.5)*CIRC/FX,z=(Math.floor(i/FX)+.5)*2*HW/FZ-HW;
-    coverData[4*i]=forest[i];
+    const climate=growingRegion(s,z).climate,o=i*4;
+    const k=Math.floor((z+HW)/DX)*NX+Math.floor(s/DX);
+    const dry=marginDryness(rainShadow(s,z),shore.dist[k],world.height[k]-shore.level[k],world.flow[k]/12);
+    reg[o]=(climate.arid+(1-climate.arid)*dry)*255;
+    reg[o+1]=climate.cold*(1-dry)*255;
+    reg[o+2]=Math.max(climate.terrace,dry)*255;
+    reg[o+3]=Math.max(climate.basins,waterMeadow(s,z))*(1-dry)*(1-mineral(s,z))*255;
+    dryness[i]=Math.round(255*dry);
     // These mutually distant mineral beds all displace grass. Share
     // a channel and separate them by longitude, not another texture.
-    const limestone=Math.abs(s-vault.s)<265?openRock(s,z):0;
+    // The planar cave footprint includes the uncut hillside. Only
+    // the incision below the watershed exposes the limestone.
+    const below=Math.abs(s-vault.s)<265&&Math.abs(z-vault.z)<116
+      ?originalSurface(world.overburden,s,z)-sampleField(world.height,s,z):0;
+    const limestone=below>1?openRock(s,z)*ss(1,6,below):0;
     const sinter=Math.abs(s-15826)<260?mineral(s,z):0;
     coverData[4*i+1]=Math.round(255*Math.max(cinder(s,z),limestone,sinter,blueIce(s,z)));
     // Grass uses a coarse exclusion. The ground itself samples the
     // filtered deposit survey, independent of the size of a triangle.
-    coverData[4*i+2]=Math.round(255*Math.max(glade(s,z),sandSea(s,z)));
+    coverData[4*i+2]=Math.round(255*Math.max(glade(s,z),sandSea(s,z)*dry));
     // The quarry and the high pasture have disjoint footprints, with
     // kilometres of empty samples around their shared channel's split.
     coverData[4*i+3]=Math.round(255*(s<15500?savanna(s,z):quarry(s,z)));
@@ -82,5 +89,7 @@ export function survey(world:SurveyInput){
     packData[i * 4] = world.flow[i];
     // The tree survey fills green before the first upload.
   }
-  return {shore,shoreData,reg,RW,RH,forest,coverData,gradData,packData,grain};
+  const forest=forestMap(world,dryness);
+  for(let i=0;i<forest.length;i++)coverData[i*4]=forest[i];
+  return {shore,shoreData,reg,RW,RH,dryness,forest,coverData,gradData,packData,grain};
 }

@@ -393,8 +393,8 @@ export function conifer(seed:number,cut:number){
   return build(g);
 }
 
-// A few arched stems carry the same open lobes at either distance.
-// Use smaller leaves on a shrub than on a mature tree.
+// Basal sprays overlap the soil and the outer whorls in both cuts.
+// Woody saplings use tree skeletons; soft brush has no timber at all.
 export function bush(seed:number,cut:number,twig=false){
   const g=newGeo(),r=mulberry(seed),fine=mulberry(seed*2);
   g.curl=cut===WALK;
@@ -403,11 +403,9 @@ export function bush(seed:number,cut:number,twig=false){
   const ao=(p:number[])=>.47+.59*p[1]+.31*Math.hypot(p[0],p[2]);
   for(let i=0;i<10;i++){
     const a=i*2.4+.43*r(),l=.142+.314*r();
-    const toe=turn(a,l*.76,.31+r()*.22),tip=turn(a,l,.903-l*.66-.18*r());
-    if(cut===WALK){
-      limb(g,[0,-.092,0],toe,.023,.009,4);limb(g,toe,tip,.009,.003,3);
-    }else if(i%2===0)limb(g,[0,-.092,0],tip,.028,.012,3);
-    if(i<5)card(g,toe,turn(a+1.57,.62,0),turn(a,.39,.82),leaf,twig?3:2,nrm,ao);
+    const foot=turn(a,.06+.12*r(),-.105),tip=turn(a,l,.903-l*.66-.18*r());
+    const rise=tip.map((v,j)=>v-foot[j]);
+    card(g,between(foot,tip,.5),turn(a+1.57,.41+l*.43,0),rise,leaf,twig?3:2,nrm,ao);
     const sz=.4+.26*r(),tint=.67+.79*r(),c=leaf.map(x=>x*tint);
     for(const k of [-1,1])card(g,tip,turn(a+1.54+k*.32,sz,.084),
       turn(a,sz*k*.62,-sz*.76),c,twig?3:2,nrm,ao);
@@ -416,7 +414,6 @@ export function bush(seed:number,cut:number,twig=false){
       const b=a+j*2.4,q=sum(tip,turn(b,.181,.25*fine()-.121));
       const v=.23+fine()*.23;
       if(j%3===0){
-        limb(g,tip,q,.006,.0015,3);
         flush(g,tip,q,b,v*(twig?.24:.31),c);
         continue;
       }

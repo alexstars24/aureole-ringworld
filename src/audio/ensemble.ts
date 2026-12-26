@@ -2,15 +2,16 @@
 // notice travel with the offline build. See ASSETS.md for provenance.
 import bank from '../assets/score/airs.bin?inline';
 
-type Stop='Harp'|'Cello'|'Violin'|'Flute'|'Tin';
+type Stop=typeof stops[Voice];
 type Entry={stop:Stop;key:number;cents:number;a:number;b:number;size:number};
 type Sample=Entry & {buffer:AudioBuffer};
-const stops={cello:'Cello',violin:'Violin',harp:'Harp',whistle:'Tin',flute:'Flute'} as const;
+const stops={guitar:'Nylon',accordion:'Accordion',bells:'Celesta',bass:'Bass',cello:'Cello',violin:'Violin',harp:'Harp',whistle:'Tin',flute:'Flute'} as const;
 export type Voice=keyof typeof stops;
 
 // Vorbis decoders can trim the last few milliseconds. Clamping only the
 // end detunes short loops. Slide both markers and blend into the original
 // waveform just before the loop entrance, once per decoded mono sample.
+const rings=(stop:Stop)=>stop==='Harp'||stop==='Nylon'||stop==='Celesta';
 function sustain(entry:Entry,buffer:AudioBuffer){
   const rate=buffer.sampleRate;
   const span=(entry.b-entry.a)*rate;
@@ -35,7 +36,7 @@ async function decode(c:BaseAudioContext){
   let offset=4+size;
   for(const entry of entries){
     const buffer=await c.decodeAudioData(data.slice(offset,offset+entry.size));
-    samples.push(entry.stop==='Harp'?{...entry,buffer}:sustain(entry,buffer));
+    samples.push(rings(entry.stop)?{...entry,buffer}:sustain(entry,buffer));
     offset+=entry.size;
   }
   return samples;
@@ -60,18 +61,18 @@ export function ensemble(c:BaseAudioContext,bus:AudioNode){
     src.buffer=take.buffer;
     const speed=2**((m-take.key+take.cents/100)/12);
     src.playbackRate.value=speed;
-    const pluck=stop==='Harp';
+    const pluck=rings(stop);
     if(!pluck){
       src.loop=true;
       src.loopStart=take.a;
       src.loopEnd=take.b;
     }
-    const strings=stop==='Violin'||stop==='Cello';
+    const strings=stop==='Violin'||stop==='Cello'||stop==='Bass';
     const wind=!strings&&!pluck;
     const offset=stop==='Tin'?.028:0;
     const duration=pluck?Math.min(dur+.25,take.buffer.duration/speed):dur+(strings?.16:taper?0:.105);
     const attack=Math.min(duration*.24,pluck?.003:stop==='Violin'?.31:strings?.12:.042);
-    const gain=amp*({Harp:2.5,Cello:1.5,Violin:1.06,Tin:1.55,Flute:1.7}[stop]);
+    const gain=amp*({Nylon:1.3,Accordion:.74,Celesta:1.3,Bass:1.25,Harp:2.5,Cello:1.5,Violin:1.06,Tin:1.55,Flute:1.7}[stop]);
     env.gain.setValueAtTime(0,start);
     if(wind){
       // Carry the air across a change of fingering. Save the long

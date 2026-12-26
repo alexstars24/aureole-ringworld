@@ -2,6 +2,14 @@
 
 Build a plausible country around a single extraordinary sight: the landscape returning overhead. The opposite shore should read as air between two inhabited places. Preserve differences in height, haze and illumination. A flat blue band, a thin halo or uniform lights around the entire circuit loses that scale.
 
+## Field comparisons
+
+Left: previous local build. Right: revised game, same lens and sky. The east mouth uses the intermediate broken cut as the control. Images are observations, not proof that the entire world is free of defects.
+
+- [Banks and exposed surfaces](concepts/field-banks.jpg): compare the retreat of plants on the spring shelf, the scoria, sand in low light and a recovering timber slide. Trace periodic marks separately from stationary dark pigment. Keep the beach and the scarp distinct without a hard boundary at the last tree.
+- [Brush and passages](concepts/field-passages.jpg): two heights at the same plant, a valley seen overhead and the eastern mouth at eye level. Solid wood and clear space should be legible without trying to run into either.
+- [Water](concepts/field-estuary.jpg): compare the delta, grazing sun, high pool and bank to the [Sunburst study](concepts/estuary-study.jpg). The generated image is a direction for reflected sky and suspended fines, not an in-game texture or photograph. Compare movement and the underwater reverse separately.
+
 ## From observation to a playable place
 
 The [design principles](PRINCIPLES.md) describe the experience. Here the question is narrower: **what would have to remain true if we stepped sideways, walked under the subject or turned the light around?** An impressive still can conceal a missing volume, a building without a back or a route that nobody would take.

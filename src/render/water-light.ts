@@ -108,7 +108,10 @@ export function waveField(field:Spectrum,p:any,t:any,wind:any,fetch:any){
   const width=area.add(dot(x,x).add(dot(y,y)).mul(.057)).sqrt();
   const blur=smoothstep(.04,.82,width);
   const spread=blur.mul(.074);
-  return {slope:surfaceSlope(field,p,t,wind,fetch,width),blur,spread};
+  // A resolved capillary crest is a small mirror. Widen the GGX lobe
+  // as those slopes disappear into the filtered spectrum, not before.
+  const roughness=mix(float(.064),float(.143),smoothstep(.02,.23,width)).add(blur.mul(.103));
+  return {slope:surfaceSlope(field,p,t,wind,fetch,width),roughness,spread};
 }
 
 // Subsample the same spectrum analytically. Wet ground has no spare
@@ -166,12 +169,10 @@ export const refractionContext=context({
 });
 
 function reflectedLight(){
-  // Compress the solar reflection before adding the transmitted light.
-  const y=dot(output.rgb,vec3(.2126,.7152,.0722)),excess=y.sub(.15).max(0);
-  // Compress the entire solar lobe, including its core. A rational
-  // shoulder on sqrt radiance retains separation between bright facets.
-  const shoulder=excess.mul(3).add(1).sqrt().sub(1);
-  const mapped=y.sub(excess).add(shoulder.div(shoulder.mul(3.85).add(1.5)));
+  // Keep the reflected banks linear. Roll off only luminous facets,
+  // leaving room between the broad sky and a direct solar glint.
+  const y=dot(output.rgb,vec3(.2126,.7152,.0722)),excess=y.sub(.181).max(0);
+  const mapped=y.sub(excess).add(excess.div(excess.mul(3.43).add(1)));
   return output.rgb.mul(mapped.div(y.max(.00001)));
 }
 
@@ -278,7 +279,7 @@ export function column(depth:any,cosv:any,fres:any,density:any){
   // Suspended sediment is concentrated close to the bed. Integrate a
   // decaying layer instead of setting a minimum alpha: at zero depth it
   // vanishes, and the open-water extinction length stays independent.
-  const silt=path.div(path.add(.176)).mul(cosv.oneMinus().mul(.49).add(.61));
+  const silt=path.div(path.add(.132)).mul(cosv.oneMinus().mul(.39).add(.68).add(density.mul(.68)));
   const scatter=path.mul(density).add(silt).negate().exp().oneMinus().mul(fres.oneMinus());
   const alpha=scatter.add(fres).max(.001);
   return {path,alpha,body:scatter.div(alpha),mirror:fres.div(alpha)};
@@ -299,13 +300,15 @@ export function waterSurface(){
   return m;
 }
 
+export const BANK_RANGE=660;
+
 // The reflected segment is straight in screen space, including reversed
 // depth. Refine the first crossing; reject silhouettes and other water.
 // A miss retains the light from the surveyed shore and open sky.
 export function reflectBanks(field:Spectrum,pixel:any,uv:any,col:any,dep:any,project:any,eye:any,rd:any,distance:any,depth:any,time:any,under:any){
   return Fn(()=>{
     const result=vec4(0).toVar();
-    If(col.a.lessThan(.5).and(under.lessThan(.01)).and(distance.lessThan(660)).and(depth.greaterThan(0)),()=>{
+    If(col.a.lessThan(.5).and(under.lessThan(.01)).and(distance.lessThan(BANK_RANGE)).and(depth.greaterThan(0)),()=>{
       const p=eye.add(rd.mul(distance)),up:any=normalize(vec3(p.xy.negate(),0));
       const raw=float(mx_atan2(p.x,p.y.negate()) as any).mul(R);
       const s=raw.lessThan(0).select(raw.add(CIRC),raw);
@@ -352,14 +355,17 @@ export function reflectBanks(field:Spectrum,pixel:any,uv:any,col:any,dep:any,pro
           });
         });
         const border=min(hit.xy,hit.xy.oneMinus());
-        const sample=col.sample(hit.xy).level(0);
-        // Fade whole reflected objects at their source depth. Weighting
-        // only the reflecting pixel cuts the feet off distant trees.
+        // A miss, a silhouette rejection and a source beyond the fade
+        // contribute exactly zero. Do not fetch colour at the zero UV
+        // of a missed ray or read through the far bank.
         const sourceDistance=distance.mul(depth).div(hit.w.max(.000001));
         const confidence=smoothstep(0,.045,min(border.x,border.y)).mul(smoothstep(.29,.033,hit.z))
-          .mul(smoothstep(660,530,distance).mul(smoothstep(910,440,sourceDistance))).mul(smoothstep(.001,.033,rise)).mul(sample.a.clamp(0,1));
-        const strength=fres.mul(1.12).min(.94).mul(confidence).mul(col.a.oneMinus());
-        result.assign(vec4(sample.rgb.min(vec3(.69)).mul(strength),strength));
+          .mul(smoothstep(BANK_RANGE,530,distance).mul(smoothstep(910,440,sourceDistance))).mul(smoothstep(.001,.033,rise));
+        If(confidence.greaterThan(0),()=>{
+          const sample=col.sample(hit.xy).level(0).toVar();
+          const strength=fres.mul(1.12).min(.94).mul(confidence).mul(sample.a.clamp(0,1)).mul(col.a.oneMinus());
+          result.assign(vec4(sample.rgb.min(vec3(.69)).mul(strength),strength));
+        });
       });
     });
     return result;

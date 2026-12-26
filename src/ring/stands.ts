@@ -88,7 +88,7 @@ export function shelter(s:number,z:number,grass:number){
 export type FitsTimber=(s:number,z:number,h:number,height:number,heading:number,width:number,tint:number,form:number,scrub?:boolean)=>boolean;
 export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[],
   density:(s:number,z:number)=>number, detailAt:(s:number,z:number)=>number,
-  allow:(s:number,z:number,rnd:number)=>boolean, ground:Uint8Array,fits?:FitsTimber){
+  allow:(s:number,z:number,rnd:number)=>boolean, ground:Uint8Array,fits?:FitsTimber,dryAt:(s:number,z:number)=>number=rainShadow){
   const bins=new Map<number,{x:number;y:number;lo:number;hi:number;items:number[]}>();
   let total=0;
   const roots=new RootSites();
@@ -116,8 +116,8 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     const width=p.width*(form===1?1:Math.min(1,forms[form].w));
     plant(p.s,p.z,p.h,p.height,p.heading,width,p.tint,form+PLANTED);
   }
-  // The cultivated hedges have woody collars too, including those
-  // shorter than a young orchard tree. Give them priority over scatter.
+  // Keep planted leaf clusters out of masonry and rock. Reserving a
+  // planting site does not make it a movement obstacle.
   const shrubs=gardens.filter(p=>p.kind===2&&
     (!fits||fits(p.s,p.z,p.h,p.height,p.heading,p.width,p.tint,0,false))&&roots.claim(p.s,p.z,p.h-.15,p.h+p.height,.11*p.width*p.height));
   for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
@@ -132,9 +132,9 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     const copse=chance>f*(.96-.87*gap)+isolated;
     if(copse&&(f>.13||chance>.205*shelter(s,z,grass)))continue;
     if(grass>0&&granite(s,z)>.32)continue;
-    if(rainShadow(s,z)>.68||glade(s,z)>.72||cinder(s,z)>.71)continue;
+    if(dryAt(s,z)>.68||glade(s,z)>.72||cinder(s,z)>.71)continue;
     const alder=floodwood(s,z)>.43;
-    const spring=s>14300&&s<15060&&springBank(s,z)<137;
+    const spring=s>14300&&s<15060&&springBank(s,z)<201;
     const h=sampleField(world.height,s,z);
     if(sampleField(world.water,s,z)>h+(alder?.58:-.3)||h<2||h>401||s>80&&s<2820&&h<9.8)continue;
     const grade=Math.hypot(sampleField(world.height,s+3,z)-sampleField(world.height,s-3,z),
@@ -195,7 +195,7 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
       if(Math.abs(y)>HW-5||!allow(x,y,(seed>>>20)/4096))continue;
       const groundH=sampleField(world.height,x,y);
       if(Math.abs(groundH-h)>.32*reach||sampleField(world.water,x,y)>groundH-.58||
-        (grass>0&&granite(x,y)>.28)||rainShadow(x,y)>.65||cinder(x,y)>.64)continue;
+        (grass>0&&granite(x,y)>.28)||dryAt(x,y)>.65||cinder(x,y)>.64)continue;
       const age=(seed>>>16)/65536;
       plant(x,y,groundH+detailAt(x,y)-.2,2.4+age*Math.min(height*.46,4.8),
         angle,width*(.78+.29*age),age,form);

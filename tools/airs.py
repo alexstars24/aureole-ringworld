@@ -23,6 +23,10 @@ def chunk(key):
 
 # Sample IDs of MS Basic's orchestral harp, soft cello, violin and flute.
 stops = {
+    "Nylon": [947, 946, 945, 944, 943, 942],
+    "Accordion": [453, 451, 450],
+    "Celesta": [759, 754],
+    "Bass": [58, 57, 56, 55, 54, 53],
     "Harp": [826, 752, 751, 584, 580, 222, 225, 228, 232, 236, 240],
     "Cello": list(range(82, 75, -1)),
     "Violin": [482, 481, 479, 477, 475, 474, 472, 985, 111],
@@ -51,6 +55,17 @@ whistle = [
     (394735, 83, 11040, 30479, 1.60, 2.582),
     (394733, 84, 11064, 31779, -12.03, 2.578),
 ]
+# With no source folder, keep the licensed whistle recordings byte for byte.
+if len(sys.argv) == 2:
+    old = (out / "airs.bin").read_bytes()
+    pos = 4 + struct.unpack_from("<I", old)[0]
+    for entry in json.loads(old[4:pos]):
+        if entry["stop"] == "Tin":
+            index.append(entry)
+            payload.extend(old[pos:pos+entry["size"]])
+        pos += entry["size"]
+    assert sum(entry["stop"] == "Tin" for entry in index) == len(whistle)
+    whistle = []
 for number, key, a, b, cents, gain in whistle:
     recording = Path(sys.argv[2]) / f"{number}.ogg"
     clip = subprocess.check_output([

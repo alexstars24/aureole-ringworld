@@ -28,11 +28,15 @@ try{
       __dbg.placePilot({s,z,h:h+9,yaw:0,pitch:-.1,drift:undefined});
       return h;
     },lake);
-    await key.press('f');await wait(()=>!__dbg.surveying());
-    await key.down('c');
+    // Send descent immediately after the flight exit edge. Waiting on a
+    // browser round trip first can deliver C after splashdown on a busy GPU.
+    await key.press('f');await key.down('c');
+    await wait(()=>!__dbg.surveying());
+    assert.equal(await p.evaluate(()=>__dbg.player().st.mode),'air',view+' descent must start in air');
     await wait(()=>__dbg.player().st.mode==='swim');
     await p.waitForTimeout(240);
-    assert(Math.abs(await p.evaluate(()=>__dbg.player().st.h)-(surface-1.25))<.04);
+    const landing=await p.evaluate(()=>{const {h,submerged,mode}=__dbg.player().st;return {h,submerged,mode};});
+    assert(Math.abs(landing.h-(surface-1.25))<.04,JSON.stringify({view,surface,landing}));
     await key.up('c');await key.down('c');await key.down('w');
     await p.waitForFunction(h=>__dbg.player().st.submerged>2&&__dbg.cam.h<h-.6,surface,{timeout:12000});
     // Verify the rig rather than inferring a swimming pose from depth.

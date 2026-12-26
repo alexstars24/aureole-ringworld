@@ -10,7 +10,7 @@ A channel controls the direct path and its room sends together. A sound already 
 
 ## Score
 
-**Production paused.** Keep the current playback for comparison. The notation is editable, but the current performance sounds too rigid. The collaborator’s examples are not yet available for review. Compare phrasing, dynamics and continuity on a real journey before choosing a recording or a specialist music model. No new tool, assets or redistribution rights are assumed.
+**Final score production paused.** The owner supplied an interim Bellhaven MIDI sequence. Preserve it intact. Review phrasing and the space for ambient sound with the authors before choosing a final performance.
 
 ### Agreed direction
 
@@ -36,7 +36,11 @@ Most exploration passages need only two or three of these colours. The five are 
 
 ### Playback and release status
 
-Travel biases the next selection after a variable rest. A region change does not interrupt a piece. Let the environment be heard between pieces.
+The current game embeds [Bellhaven](../src/assets/score/bellhaven.mid) and plays the 1,439.986 s sequence on the Music bus. [cycle.ts](../src/audio/cycle.ts) reads this file’s conductor track and eight parts, scheduling the next 420 ms only. The sequence repeats; it does not change with the region or force the world clock. Its notes and tempo map are unchanged. Timbres are the game’s samples, not an imported recording.
+
+### Earlier listening studies (not the live programme)
+
+The earlier design biased the next selection after a variable rest. Keep the goal of letting the environment be heard between pieces when the final score resumes.
 
 The four 56-bar airs now use a simple arrangement for review. In [score.ts](../src/audio/score.ts), edit the eight bars of `water` once for the opening statement, harp echo and return. Each pair is a sounding MIDI pitch (zero for a rest) and length in eighths. Keep six eighths to a bar. A repeat should be recognisable before adding any ornament.
 

@@ -11,7 +11,8 @@ export type Joint={x:number;y:number;z:number;r:number;fixed:boolean;trunk?:bool
 export type Limb=[Joint,Joint];
 import type {Rod} from '../ring/sweep.ts';
 export {sweepContact as woodContact,sweepHeight as woodHeight} from '../ring/sweep.ts';
-export type Timber={s:number;z:number;h:number;r:number;top:number;extent:number;build:()=>Rod[];rods?:Rod[]};
+type TimberRod=Rod&{flexible?:boolean};
+export type Timber={s:number;z:number;h:number;r:number;top:number;extent:number;build:()=>TimberRod[];rods?:TimberRod[]};
 
 // Same growth transform as trees.ts. Generate only within contact range,
 // once per nearby stand refresh. Flexible shoots are not rigid barriers.
@@ -32,12 +33,12 @@ export function timber(s:number,z:number,h:number,H:number,angle:number,width:nu
         // Enclose the wider axis after the shader's unnormalised twist.
         r:p.r*H*width*(spread+Math.abs(skew))*Math.sqrt(1+twist*twist)};
     }
-    const rods:Rod[]=[];
+    const rods:TimberRod[]=[];
     for(const [base,tip] of plan){
-      if(!base.trunk&&Math.max(base.r,tip.r)*width*H<(bush?.035:.045)&&base.r<.018)continue;
+      if(!base.trunk&&Math.max(base.r,tip.r)*width*H<(bush?.035:.07))continue;
       const p=grow(base),q=grow(tip);
       if(bush&&Math.max(p.r,q.r)<.035&&base.r<.018)continue;
-      rods.push({...p,x:q.s-p.s,y:q.h-p.h,d:q.z-p.z,dr:q.r-p.r,
+      rods.push({...p,flexible:!base.trunk&&Math.max(p.r,q.r)<.13,x:q.s-p.s,y:q.h-p.h,d:q.z-p.z,dr:q.r-p.r,
         low:Math.min(p.h-p.r,q.h-q.r),high:Math.max(p.h+p.r,q.h+q.r)});
     }
     return rods;
@@ -50,13 +51,25 @@ export function timber(s:number,z:number,h:number,H:number,angle:number,width:nu
 // exclusion disc: a high bough can legitimately overhang a low wall.
 export function timberClearance(m:Masonry,houses:House[]){
   const rooms=roomIndex(houses.concat(m.rooms));
-  return (s:number,z:number,h:number,H:number,width:number,make:()=>Timber)=>{
+  return (s:number,z:number,h:number,H:number,width:number,make?:()=>Timber)=>{
     const reach=H*(.68*width+.24)+.3;
     const plots=rooms(s,z);
     // The room index pads each footprint by 22 m. A long limb
     // can reach the next cell even when the trunk has no neighbours.
     const wide=reach>22;
     if(!wide&&!plots.length&&!m.nearConstruction(s,z,reach))return true;
+    // Soft foliage has no limbs. Check its planting envelope against
+    // walls without adding that envelope to the player's collision set.
+    if(!make){
+      const radius=.46*H*width,y=h+.42*H;
+      if(m.eyeGap(s,z,y,radius,true)<=0)return false;
+      for(const q of plots)if(nearRoom(q,s,z)){
+        const [x,d]=roomLocal(q,s,z);
+        const [a,b]=pushRoom(q,x,d,radius,h-q.floor,H);
+        if(a!==x||b!==d)return false;
+      }
+      return true;
+    }
     for(const v of make().build()){
       const n=Math.max(1,Math.ceil(Math.hypot(v.x,v.d,v.y)/.19));
       for(let j=0;j<=n;j++){

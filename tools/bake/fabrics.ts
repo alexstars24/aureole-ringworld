@@ -10,12 +10,18 @@ const wrap=(x:number)=>x&(N-1);
 const at=(x:number,y:number)=>wrap(y)*N+wrap(x);
 const field=()=>new Float32Array(N*N);
 const byte=(v:number)=>Math.round(Math.max(0,Math.min(255,127.5+v)));
-const roll=(q:number)=>q*q*(3-2*q);
+const roll=(q:number)=>q*q*q*(q*(q*6-15)+10);
 // Independent periods across and along the wind. Only lattice addresses
 // wrap, so differentiation across a tile edge has no special case.
 function noise(seed:number,x:number,y:number,m:number,n=m){
-  const u=x*m/N,v=y*n/N,i=Math.floor(u),j=Math.floor(v);
-  const P=(a:number,b:number)=>hash((a+m*2)%m,(b+n*2)%n,seed)/2147483648-1;
+  // Integer shear closes both boundaries. Each frequency has its own
+  // basis: decouple the fine grains from the axes of the large eddies.
+  const A=Math.round(m*.34),B=Math.round(n*.29)*(seed%2?1:-1),period=m*n-A*B;
+  const u=(x*m+y*A)/N,v=(y*n+x*B)/N,i=Math.floor(u),j=Math.floor(v);
+  const P=(a:number,b:number)=>{
+    const u=(a*n-b*A),v=b*m-a*B;
+    return hash((u+period*4)%period,(v+period*4)%period,seed)/2147483648-1;
+  };
   const s=roll(u-i),t=roll(v-j);
   return ((1-s)*P(i,j)+s*P(i+1,j))*(1-t)+((1-s)*P(i,j+1)+s*P(i+1,j+1))*t;
 }

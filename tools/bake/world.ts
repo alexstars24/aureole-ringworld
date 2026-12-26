@@ -6,6 +6,7 @@ import { parseWorld } from '../../src/ring/field.ts';
 import { cinder, quarry } from '../../src/ring/habitats.ts';
 import { contributingArea, rootDrainage, shapeBanks, quantiseHeight as quant } from './watershed.ts';
 import { banks, backwater } from './banks.ts';
+import { carveVault } from './basins.ts';
 import { landforms } from './landmarks.ts';
 import fs from 'node:fs';
 import { escarpments, terraces, badlands, weatherSlopes, sealMargins } from './relief.ts';
@@ -257,9 +258,15 @@ const enc16 = (q: Uint16Array) => {
 };
 const qH = new Uint16Array(N), qW = new Uint16Array(N);
 for (let i = 0; i < N; i++) { qH[i] = quant(H[i]); qW[i] = W[i] > H[i] + 0.02 ? quant(W[i]) : 0; }
+// Drain the actual plain, not the submerged passages underneath it.
 const area=contributingArea(qH,qW,NX,NZ);
+const overburden=carveVault(H,W);
+for(let i=0;i<overburden.samples.length;i++){
+  const k=(overburden.y0+Math.floor(i/overburden.width))*NX+overburden.x0+i%overburden.width;
+  qH[k]=quant(H[k]);qW[k]=W[k]>H[k]+.02?quant(W[k]):0;
+}
 const flow=rootDrainage(area,NX);
-const header = Buffer.from(JSON.stringify({ v: 3, NX, NZ, DX, H_MIN, H_SCALE, coding: 'planar-u16-split', water0: 'dry', sections: ['height', 'water', 'flow'], towns: SITES }));
+const header = Buffer.from(JSON.stringify({ v: 4, overburden, NX, NZ, DX, H_MIN, H_SCALE, coding: 'planar-u16-split', water0: 'dry', sections: ['height', 'water', 'flow'], towns: SITES }));
 const raw = Buffer.concat([Buffer.from(new Uint32Array([header.length]).buffer), header, enc16(qH), enc16(qW), Buffer.from(flow.buffer)]);
 const z = zlib.deflateSync(raw, { level: 9 });
 fs.writeFileSync('src/assets/world.bin', z);

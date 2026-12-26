@@ -101,8 +101,7 @@ it('reuses fitted cells on steps, turns and jumps without stale or reordered ins
 
 it('closes physical ground at the cut without the old short tiles on either axis',()=>{
   const {detailAt,noiseTex}=groundRelief({
-    height:new Float32Array(NX*NZ).fill(24),water:new Float32Array(NX*NZ),
-    wet:new Uint8Array(0),flow:new Uint8Array(0),towns:[],places:[],embers:[]
+    height:new Float32Array(NX*NZ).fill(24),water:new Float32Array(NX*NZ)
   },[]);
   for(const z of [-765,-40,0,83,417])expect(detailAt(CIRC,z)).toBeCloseTo(detailAt(0,z),8);
   for(const d of [17,48])for(const [x,y] of [[0,d],[d,0]]){

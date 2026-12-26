@@ -77,18 +77,19 @@ export function groundCover(map:any,q:Field,k:Cover){
         const shape=id===BED.lea
           ? tips.xy.mul(resolved).add(stems.xy.mul(smoothstep(2.6,-.83,q.lod).mul(.57)))
               .add(cap.xy.mul(.05)).mul(.56).sub(k.profile.yz.mul(.39))
-          : tips.xy.add(stems.xy.mul(.68)).mul(resolved).add(cap.xy.mul(id===BED.wind?.62:.21));
+          : tips.xy.mul(resolved).add(stems.xy.mul(smoothstep(-5,-2,q.lod)).mul(.42))
+              .add(cap.xy.mul(smoothstep(-2,.6,q.lod)).mul(.15));
         const middle=smoothstep(-5.45,-3.03,q.lod);
         const wide=smoothstep(id===BED.wind?-3.71:-2.4,-.45,q.lod);
         const value=tips.z.mul(1.24).add(stems.z.mul(middle).mul(wide.mul(-.49).add(1)))
-          .add(cap.z.mul(wide).mul(id===BED.lea?1.05:1));
+          .add(cap.z.mul(wide).mul(id===BED.lea?.69:.11));
         result.addAssign(vec4(shape.mul(bump),value.mul(pigment),value.mul(rough)).mul(amount));
       });
     };
     take(BED.wind,sand.mul(k.slip.mul(-.52).add(1)).mul(k.lag.mul(-.27).add(1)),.234,.115,.059);
     take(BED.firn,fresh,.14,.216,-.083);
     take(BED.lea,sward.sub(crowns).mul(k.canopy),.303,.219,.05);
-    take(BED.shards,rubble.add(crowns.mul(.71)),.215,.211,.073);
+    take(BED.shards,rubble.add(crowns.mul(.71)),.138,.155,.073);
     return result.mul(exposed);
   })();
 }

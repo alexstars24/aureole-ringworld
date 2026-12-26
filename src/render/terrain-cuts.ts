@@ -168,9 +168,10 @@ export function tileBatch(extra=0){
   g.setAttribute('folds',new T.InterleavedBufferAttribute(stream,4,4));
   g.setIndex(index);g.instanceCount=0;
   let count=0;
-  function add(q:Patch){
+  // Negative span selects the underground copy of the same folded grid.
+  function write(q:Patch,below:boolean){
     const i=8*count++,a=stream.array;
-    a[i]=q.s;a[i+1]=q.z;a[i+2]=q.size;a[i+3]=q.morph;
+    a[i]=q.s;a[i+1]=q.z;a[i+2]=below?-q.size:q.size;a[i+3]=q.morph;
     a[i+4]=q.west;a[i+5]=q.east;a[i+6]=q.south;a[i+7]=q.north;
   }
   // A fixed rectangular water course above a second surface. Negative
@@ -184,5 +185,5 @@ export function tileBatch(extra=0){
     if(count){stream.addUpdateRange(0,count*8);stream.needsUpdate=true;}
     count=0;
   }
-  return {geometry:g,add,channel,submit};
+  return {geometry:g,add:(q:Patch)=>write(q,false),subsurface:(q:Patch)=>write(q,true),channel,submit};
 }

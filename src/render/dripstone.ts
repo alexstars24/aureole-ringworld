@@ -1,6 +1,6 @@
 // Deposition follows joints in the roof. A thin wet comb grows downward;
 // the few upstanding, sounding fans follow the old dry shore below it.
-import { vault, gallery, stream, hollow, balcony, returnPool, passage } from '../ring/formations.ts';
+import { vault, vaultWater, gallery, stream, hollow, balcony, returnPool, passage } from '../ring/formations.ts';
 import { mulberry } from '../ring/noise.ts';
 import type { Stratum } from '../ring/strata.ts';
 import type { Masonry } from '../ring/masonry.ts';
@@ -71,7 +71,7 @@ export function mineralGrowth(b:Builder,body:Masonry,cap:Stratum,bridge:Stratum,
       const p=(j/count-.5)*length,u=p*Math.cos(a),v=p*Math.sin(a)+r()*.24;
       const roof=cap.at(s+u,t+v),shelf=bridge.at(s+u,t+v);
       if(!roof||roof.edge<.81)continue;
-      const floor=Math.max(10,ground(s+u,t+v),shelf&&shelf.edge>0?shelf.high:0);
+      const floor=Math.max(vaultWater,ground(s+u,t+v),shelf&&shelf.edge>0?shelf.high:-Infinity);
       const reach=Math.min(roof.low-floor-2.36,taper*(r()*.68+.51-.33*Math.abs(p/length)));
       if(reach<.16)continue;
       const w=.039+.14*reach*(.88+r()*.53);
@@ -86,7 +86,7 @@ export function mineralGrowth(b:Builder,body:Masonry,cap:Stratum,bridge:Stratum,
     const x=-160+pitch()*320,z=(i%5?hollow:gallery)(x)+(i%2?1:-1)*(2.1+1.08*pitch());
     const s=vault.s+x,t=vault.z+z,roof=cap.at(s,t),shelf=bridge.at(s,t);
     const floor=ground(s,t),dist=passage(x,z);
-    if(!roof||roof.edge<1.21||roof.low-floor<1.58||floor<10.73||dist.distance<1.89||
+    if(!roof||roof.edge<1.21||roof.low-floor<1.58||floor<vaultWater+.73||dist.distance<1.89||
       shelf&&shelf.edge>-.84||body.chimes.some(v=>Math.hypot(v.s-s,v.z-t)<9.6))continue;
     const size=.36+.33*r(),height=Math.min(roof.low-floor-.36,.81+1.43*r()**2);
     const key=-17000-Math.floor((x+164)/54);

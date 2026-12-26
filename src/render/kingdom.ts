@@ -1,5 +1,6 @@
 // An original architectural kit. The silhouette is built from the same piers,
 // vaults and stairs that the player can stand on, not a painted distant city.
+import {originalSurface,type SurfacePatch} from '../ring/field.ts';
 import { upperGround } from './overhangs.ts';
 import { dividers, inlet, brink, raceFloor } from '../ring/spillway.ts';
 import { court, courtSite } from '../ring/sky-islands.ts';
@@ -26,8 +27,8 @@ const chalk=[.61,.55,.43], base=[.27,.245,.21], trim=[.75,.655,.48], slate=[.079
  ink=[.025,.033,.042], silk=[.48,.048,.027], moss=[.20,.236,.158],blue=[.05,.127,.20];
 const stone=WALL+8,sheet=ROOF+40;
 const cladding=(c:number[])=>c===base?stone:c===gold?METAL:c===slate?ROOF+24:sheet;
-export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place[],body:Masonry,surface=floor) {
- upperGround(B,body,surface);
+export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place[],body:Masonry,surface:typeof floor,plain:SurfacePatch) {
+ upperGround(B,body,surface,(s,z)=>originalSurface(plain,s,z));
  readingStands(B,body);
  buildQuarters(B,body,floor);
  fieldEdges(B,body,floor);

@@ -42,9 +42,9 @@ Bell partials, hearth sounds, footfalls and layered ambience use original Web Au
 
 ## Instrument samples · 2026-12-15
 
-The four compositions are original. The checked-in [note bank](src/assets/score/airs.bin) contains 42 mono notes. No external audio, MuseScore installation or network connection is required to play. [Credits and licences](src/assets/score/LICENSE.md) travel in the standalone HTML as `score-license`.
+The temporary [Bellhaven MIDI](src/assets/score/bellhaven.mid) was supplied by the project owner for this game; no separate sample licence applies to the composition. The four earlier original studies remain outside the live programme. The checked-in [note bank](src/assets/score/airs.bin) contains 59 mono notes. No external audio, MuseScore installation or network connection is required to play. [Credits and licences](src/assets/score/LICENSE.md) travel in the standalone HTML as `score-license`.
 
-- 35 original Ogg Vorbis streams from MuseScore 4’s MS Basic.sf3: orchestral harp, soft cello, violin and concert flute. Original tuning and loop points. See the MS Basic / MuseScore General / FluidR3 MIT notice above.
+- 52 original Ogg Vorbis streams from MuseScore 4’s MS Basic.sf3: orchestral harp, soft cello, violin, concert flute, accordion, guitar, celesta and bass. Original tuning and loop points. See the MS Basic / MuseScore General / FluidR3 MIT notice above.
 - Seven [Waltons Irish ThinWhistle in D](https://freesound.org/people/cernoel/packs/22189/) notes by cernoel, CC0 1.0. The sources are Freesound’s low-quality Ogg previews, not the uploaded WAVs. The builder trims the first sustained take, adjusts levels, encodes mono Opus and records corrected loop points and tuning. These are not low-whistle recordings.
 
 To recreate the bank use `python3 tools/airs.py "/path/to/MS Basic.sf3" /path/to/whistle-notes` with the adjacent MS Basic notice, FFmpeg and the seven Ogg files named by numeric ID from the script (source pattern `https://cdn.freesound.org/previews/394/{id}_6676530-lq.ogg`). Verify both sample rates with `node tools/score-check.mjs`.

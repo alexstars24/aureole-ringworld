@@ -2,8 +2,6 @@ import {it,expect} from 'vitest';
 import {bedForms,contributingArea,rootDrainage} from '../tools/bake/watershed.ts';
 import {coarseFraction} from '../src/ring/sediment.ts';
 import {triangleSampler} from '../src/ring/field.ts';
-import {caveCap} from '../src/ring/strata.ts';
-import {turfGeometry} from '../src/render/ground-relief.ts';
 
 it('splits runoff down both sides of the seam and conserves rain at a closed sink',()=>{
   const q=Uint16Array.of(5,3,1,2,3);
@@ -42,27 +40,6 @@ it('caches neighbouring probes only for the lifetime of a triangle sampler batch
   expect(t.at(.9,.8)).toBeCloseTo(1.7);
   expect(n).toBe(4);
   t.clear();t.at(.9,.8);expect(n).toBe(7);
-});
-
-it('emits one turf triangle per clipped cap triangle and leaves every opening unfilled',()=>{
-  const bed=caveCap(),g=turfGeometry(bed);
-  const tile=g.getAttribute('tile'),p=g.getAttribute('position'),index=g.index!.array;
-  let count=0,err=0,edge=Infinity;
-  bed.faces(poly=>{count+=poly.length-2;});
-  expect(index.length).toBe(count*3);
-  for(let i=0;i<index.length;i+=3){
-    let s=0,z=0,h=0;
-    for(let j=0;j<3;j++){
-      const k=index[i+j];
-      s+=tile.getX(k);z+=tile.getY(k);h+=p.getZ(k);
-    }
-    const sample=bed.at(s/3,z/3)!;
-    edge=Math.min(edge,sample.edge);
-    err=Math.max(err,Math.abs(h/3-sample.high));
-  }
-  expect(edge).toBeGreaterThan(-.001);
-  expect(err).toBeLessThan(.002);
-  g.dispose();
 });
 
 it('joins submerged tongues across survey cells and the ring cut without a line of sills',()=>{

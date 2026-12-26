@@ -1,5 +1,5 @@
 import { timber,timberClearance,type Timber } from '../game/scenery.ts';
-import { blown, heading } from './wind.ts';
+import { blown, heading, brush } from './wind.ts';
 import type { RootSites } from '../ring/root-sites.ts';
 import { brushSurvey, brushRadius as RB } from '../ring/understory.ts';
 // The survey owns sites and growth form. These are the nearby branching skeletons.
@@ -138,13 +138,13 @@ function foliageTextures(crowns:Uint8ClampedArray) {
 export interface TreeCtx {
   prints:Uint8ClampedArray; bark:THREE.DataArrayTexture;
   bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any };
-  shadowFn: any; uSun: any; uSunE: any; uTime: any; uCamS: any;
+  shadowFn: any; uSun: any; uSunE: any; uTime: any; uCamS: any; uFeet: any;
   /** render layers: detailed near models, cheap distance models (see shadows.ts) */
   layers: { near: number; far: number };
 }
 
 const REFRESH=20;
-export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, villages: Village[], detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: TreeCtx, masonry:Masonry, ground:Uint8Array) {
+export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, villages: Village[], detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: TreeCtx, masonry:Masonry, ground:Uint8Array,dryAt:(s:number,z:number)=>number) {
   const fol = foliageTextures(C.prints);
   const shape=uniformArray(forms.map((q,i)=>new THREE.Vector4(q.y,q.f,q.b,crownSpan(i))),'vec4');
   const paint=uniformArray(forms.map(q=>new THREE.Vector3(...q.leaf)),'vec3');
@@ -160,7 +160,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const flutter=sin(C.uTime.mul(2.61).add(ti.y.mul(.73)).add(p.x.mul(7)).sub(p.z.mul(4)));
     const windTime=C.uTime.sub(flex.mul(shrub?.08:.31));
     const ds=ti.x.sub(C.uCamS.x).abs(),range=length(vec2(ds.min(float(CIRC).sub(ds)),ti.y.sub(C.uCamS.y)));
-    const sway=blown(ti.x,ti.y,windTime).sub(.18).mul(shrub?.084:.031)
+    let sway=blown(ti.x,ti.y,windTime).sub(.18).mul(shrub?.084:.031)
       .add(flutter.mul(shrub?.013:.003)).mul(flex).mul(smoothstep(485,175,range)).mul(heading(ti.x,ti.y,windTime));
     const habit=(shape as any).element(tj.w.toInt());
     const a=shrub?float(0):habit.x.add(tj.z.sub(.5).mul(.124));
@@ -184,6 +184,10 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     // Only small undergrowth changes scale. Use the player camera even in the shadow pass.
     let scale: any = ti.w;
     if (shrub) {
+      // Rooted brush yields to a passing body; the moving camera
+      // alone cannot open a path. Keep the root collar stationary.
+      const {touch,push}=brush(ti.x,ti.y,ti.z,C.uFeet);
+      sway=sway.add(push.mul(touch.mul(.38)).mul(smoothstep(.04,.83,p.y)));
       const dist=range;
       const end=ti.w.mul(32).add(110).min(RB).sub(REFRESH);
       scale = ti.w.mul(float(1).sub(smoothstep(end.sub(38),end,dist)));
@@ -279,12 +283,10 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
   }
   const clear=timberClearance(masonry,villages.flatMap(v=>v.houses));
   const fits:import('../ring/stands.ts').FitsTimber=(s,z,h,H,angle,width,tint,form,scrub)=>
-    clear(s,z,h,H,width,()=>{
-      const tree=scrub===undefined?trees[WALK][treeSlot(form)]:bushes[0][+scrub];
-      return timber(s,z,h,H,angle,width,tint,profile(form),tree.geo.userData.wood,scrub!==undefined);
-    });
-  const survey=surveyStands(world,villages,masonry.strata,fAt,detailAt,allow,ground,fits);
-  const understory=brushSurvey(world,fAt,detailAt,allow,survey.roots,fits);
+    clear(s,z,h,H,width,scrub!==undefined?undefined:()=>
+      timber(s,z,h,H,angle,width,tint,profile(form),trees[WALK][treeSlot(form)].geo.userData.wood));
+  const survey=surveyStands(world,villages,masonry.strata,fAt,detailAt,allow,ground,fits,dryAt);
+  const understory=brushSurvey(world,fAt,detailAt,allow,survey.roots,fits,dryAt);
   const crowns=distantCrowns(scene,fol,C,survey,shape,paint);
   const trunks:Timber[]=[];
   let lastS=NaN,lastZ=NaN,lastH=NaN,lastLens=0;
@@ -326,8 +328,6 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         if(d>RB*RB||!stones.clear(p.s,p.z,p.h,p.h+p.height,.11*p.height*p.width))continue;
         const K=bushes[d<NEAR_B*NEAR_B?0:1][0];if(K.n>=K.limit)continue;
         const o=4*K.n++;
-        if(d<80**2)
-          trunks.push(timber(p.s,p.z,p.h,p.height,p.heading,p.width,p.tint,0,bushes[0][0].geo.userData.wood,true));
         K.inst.set([p.s,p.z,p.h,p.height],o);K.inst2.set([p.heading,p.width,p.tint,0],o);
       }
       understory(camS,camZ,camH,(p,d2)=>{
@@ -335,8 +335,6 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const K=bushes[d2<NEAR_B**2?0:1][+p.scrub];
         if(K.n>=K.limit)return;
         const j=4*K.n++;
-        if(d2<80**2)
-          trunks.push(timber(p.s,p.z,p.h,p.height,p.angle,p.width,p.tint,0,bushes[0][+p.scrub].geo.userData.wood,true));
         K.inst[j]=p.s;K.inst[j+1]=p.z;K.inst[j+2]=p.h;K.inst[j+3]=p.height;
         K.inst2[j]=p.angle;K.inst2[j+1]=p.width;K.inst2[j+2]=p.tint;K.inst2[j+3]=p.grass;
       });

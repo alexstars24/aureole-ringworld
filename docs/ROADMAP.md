@@ -86,7 +86,7 @@ Let a player learn by observation, use an object and return to see a consequence
 
 ### 7. Music
 
-Keep current playback and the [score brief](AUDIO.md#score). Return to composition last. Compare complete performances with the collaborators: sparse exploration cues separated by real quiet, a simple recurring melody, Celtic colour within an orchestral palette, no vocals. This does not defer physical sound fixes.
+Keep the temporary Bellhaven loop separate from the [score brief](AUDIO.md#score). Return to composition last. Compare complete performances with the collaborators: sparse exploration cues separated by real quiet, a simple recurring melody, Celtic colour within an orchestral palette, no vocals. This does not defer physical sound fixes.
 
 ### Ark maintenance machines — collaborator proposal, on hold
 

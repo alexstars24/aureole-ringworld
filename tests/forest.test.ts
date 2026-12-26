@@ -67,7 +67,7 @@ it('keeps roots below grade and registers bark and leaf coordinates on every cut
   for(const cut of [WALK,BANK,RIDGE]){
     const wood=[...spruceSeed.map(q=>conifer(q,cut)),...[...oakSeed,...thornSeeds].map(q=>broadleaf(q,cut)),
       broadleaf(alderSeed,cut,true),bush(5,cut),bush(43,cut,true)];
-    for(const g of wood){
+    for(const [i,g] of wood.entries()){
       const {position,normal,uvc}=g.attributes;
       expect([position.count,normal.count]).toEqual([uvc.count,uvc.count]);
       for(const a of [position,normal,uvc])expect(a.array.every(Number.isFinite)).toBe(true);
@@ -82,7 +82,11 @@ it('keeps roots below grade and registers bark and leaf coordinates on every cut
         else if(layer>=1&&layer<=foliageLayers)green++;
         else throw Error('Invalid branch texture');
       }
-      expect(Math.min(stem,green)).toBeGreaterThan(0);
+      expect(green).toBeGreaterThan(0);
+      if(i>=wood.length-2){
+        expect(stem).toBe(0);
+        expect(g.userData.wood).toHaveLength(0);
+      }else expect(stem).toBeGreaterThan(0);
       g.computeBoundingBox();
       expect(g.boundingBox!.min.y).toBeLessThan(0);
       expect(g.boundingBox!.max.y).toBeGreaterThan(.86);

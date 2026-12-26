@@ -4,7 +4,7 @@ import {chromium} from 'playwright-core';
 import {pathToFileURL} from 'node:url';
 import {mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {gallery,stream,crossings,balcony,hollow,returnPool,garden,vault,keels,ice,orchard,springs,flowLine,tarns,divideLine,snowPass} from '../src/ring/formations.ts';
+import {vaultWater,gallery,stream,crossings,balcony,hollow,returnPool,garden,vault,keels,ice,orchard,springs,flowLine,tarns,divideLine,snowPass} from '../src/ring/formations.ts';
 const out=process.argv[2]||'captures/wonders';mkdirSync(out,{recursive:true});
 const b=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist']});
 const p=await b.newPage({viewport:{width:1152,height:704}}),issues=[];
@@ -83,8 +83,8 @@ try{
       assert(Math.abs(await p.evaluate(()=>__dbg.player().st.h)-110)<.04,'kept upper support after reload');
     }
     if(name==='underground-water')assert(end.swimming>1000);
-    if(name==='siphon')assert(end.swimming>500&&end.min<6&&end.max>8);
-    if(name==='balcony')assert(end.max>19.5);
+    if(name==='siphon')assert(end.swimming>500&&end.min<vaultWater-4&&end.max>vaultWater-2);
+    if(name==='balcony')assert(end.max>vaultWater+9.5);
     if(name.startsWith('crosscut'))assert(end.swimming>0,'did not enter the stream');
     points.reverse();
     check(await inspect(0,points.length-1,false));
@@ -104,17 +104,17 @@ try{
   console.log('Cave ascent',contact);
   assert(contact.head<=contact.soffit+.01&&contact.head>contact.soffit-.41&&contact.view<contact.soffit);
   await p.keyboard.press('f');await p.waitForFunction(()=>__dbg.player().st.mode==='ground',null,{timeout:6500});
-  const crystal=await p.evaluate(()=>{
+  const crystal=await p.evaluate(level=>{
     const d=__dbg,pl=d.player(),st=pl.st;
     for(const q of d.RS.masonry.chimes)for(let i=0;i<24;i++){
       const yaw=i*Math.PI/12,s=q.s-Math.cos(yaw)*(1.72+q.r),z=q.z-Math.sin(yaw)*(1.72+q.r);
       const h=d.RS.groundAt(s,z);
-      if(h<11||Math.abs(q.h-h-1.4)>1.1||d.RS.masonry.eyeGap(s,z,h+1,.4)<0)continue;
+      if(h<level+1||Math.abs(q.h-h-1.4)>1.1||d.RS.masonry.eyeGap(s,z,h+1,.4)<0)continue;
       pl.resetMotion();Object.assign(st,{s,z,h,yaw,mode:'ground'});
       Object.assign(d.orbit,{yaw,pitch:Math.atan2(q.h-h-1.59,1.72+q.r)});
       if(d.action()?.crystal===q)return q;
     }
-  });
+  },vaultWater);
   assert(crystal);
   await frames(14);
   console.log('Chime:',crystal,await p.evaluate(()=>__dbg.action()?.label));

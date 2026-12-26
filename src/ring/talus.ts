@@ -3,7 +3,7 @@
 // never rests on the centre of the first. All positions use the same
 // survey as the walking and swimming routes.
 import type { Masonry } from './masonry.ts';
-import { vault, gallery, stream, hollow, returnPool, balcony, passage } from './formations.ts';
+import { vault, vaultWater, gallery, stream, hollow, returnPool, balcony, passage } from './formations.ts';
 import type { Stratum } from './strata.ts';
 import { mulberry } from './noise.ts';
 
@@ -23,7 +23,7 @@ export function talus(body:Masonry,ground:(s:number,z:number)=>number,cap:Stratu
     const roof=cap.at(s,v);
     const half=radius*(.61*thick*Math.cos(tilt)+.81*Math.abs(Math.sin(tilt)));
     const h=floor-half*(.11+r()*.32);
-    if(roof&&roof.edge>0&&roof.low<floor+.16||floor<8.2)return;
+    if(roof&&roof.edge>0&&roof.low<floor+.16||floor<vaultWater-1.8)return;
     add(s,v,h,radius,thick,angle,tilt,-.14-.57*r());
     // The rendered fracture now supplies both sides of the contact.
   };
@@ -84,9 +84,9 @@ export function talus(body:Masonry,ground:(s:number,z:number)=>number,cap:Stratu
         const chip=(.044+r()**2*.51)*(1-t*.72);
         const base=ground(u,v),platform=raised?shelf.at(u,v):undefined;
         if(raised&&(!platform||platform.edge<.45))continue;
-        const bottom=Math.max(base,platform?.high??0);
+        const bottom=Math.max(base,platform?.high??-Infinity);
         const sl=raised?.21:Math.hypot(ground(u+.22,v)-base,ground(u,v+.22)-base)/.22;
-        if(sl>.86||bottom<8.1)continue;
+        if(sl>.86||bottom<vaultWater-1.9)continue;
         add(u,v,bottom-chip*(.046+.31*sl),chip,.24+.41*r(),pitch+2*r()-.9,(r()-.5)*.4,chalk);
       }
     }

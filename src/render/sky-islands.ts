@@ -994,7 +994,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const froth=smoothstep(fall.run-3,fall.run,flow.x).mul(.28).add(breaking.mul(.24)).add(churn.mul(.74)).min(.96);
       mat.outputNode=waterHighlights(n,up,flow.z);
       mat.colorNode=mix(body,vec3(.64,.76,.71),froth);
-      mat.roughnessNode=waves.blur.mul(.127).add(.138).add(froth.mul(.32));
+      mat.roughnessNode=waves.roughness.add(froth.mul(.32));
       const diffuse=ambient(day,float(1),C.uSunE);
       mat.emissiveNode=mix(body,vec3(.56,.71,.69),froth).mul(diffuse).mul(.67)
         .add(sky.mul(bank).mul(light.mirror).mul(select(frontFacing,1,.04)));

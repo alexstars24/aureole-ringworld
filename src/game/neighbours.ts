@@ -73,11 +73,12 @@ export class Neighbours {
   private count=0;
   private wood:ReturnType<Timber['build']>=[];
   private stone:Stone[]=[];
-  scenery(s:number,z:number,h:number,trees:Timber[],rocks:Stone[],reach:number){
+  scenery(s:number,z:number,h:number,trees:Timber[],rocks:Stone[],reach:number,flight=false){
     for(const t of trees){
       if(Math.abs(offset(s-t.s))>reach+t.extent||Math.abs(z-t.z)>reach+t.extent||
          h>t.h+t.top+reach||h<t.h-reach-3)continue;
       for(const v of t.rods??=t.build()){
+        if(flight&&v.flexible)continue;
         if(v.low>h+reach+2||v.high<h-reach)continue;
         if(Math.abs(offset(s-v.s))>reach+Math.abs(v.x)+span(v)||Math.abs(z-v.z)>reach+Math.abs(v.d)+span(v))continue;
         this.wood.push(v);

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import sharp from 'sharp';
+import { marginDryness, rainShadow } from '../src/ring/rain-shadow.ts';
+import { sandSea } from '../src/ring/dunes.ts';
 import { acoustics } from '../src/audio/landscape.ts';
 import { windDeposit, windSurvey, duneSection, sandstone } from '../src/ring/dunes.ts';
 
@@ -11,6 +13,26 @@ async function plate(name:string) {
 }
 
 describe('Ground seen across the ring',()=>{
+  it('dries a high bank before a low shelf without cutting at the strip centre',()=>{
+    for(const dry of [.1,.4,.65,.9]){
+      const shelf=marginDryness(dry,12,.5,6);
+      const bank=marginDryness(dry,12,18,1);
+      expect(shelf).toBeLessThan(dry);
+      expect(bank).toBeGreaterThan(dry);
+      expect(shelf).toBeGreaterThanOrEqual(0);
+      expect(bank).toBeLessThanOrEqual(1);
+    }
+    for(let s=12900;s<16200;s+=17)for(const sample of [rainShadow,sandSea]){
+      expect(Math.abs(sample(s,-.01)-sample(s,.01))).toBeLessThan(.003);
+    }
+  });
+  it('lets the shared water table change footfall at a drying margin, not on paving',()=>{
+    const st={s:14680,z:836,h:278,mode:'ground',groundS:0,groundZ:0} as const;
+    const hear=(dry:number,paved=false)=>acoustics(st,4,()=>({canopy:0,bank:30,ground:278,dry,paved})).surface;
+    expect(hear(.1)).toBe('grass');
+    expect(hear(.72)).toBe('sand');
+    expect(hear(.72,true)).toBe('stone');
+  });
   it('keeps the mean neutral, including after filtering, and has no bright texture border',async()=>{
     const layers=await Promise.all(['wind','firn','lea','shards'].map(k=>plate(k+'_bed.jpg')));
     for(const p of layers){

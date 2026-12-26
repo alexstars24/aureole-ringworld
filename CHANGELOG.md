@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Cut the galleries beneath the original plain. Share dry margins across soil, planting, rocks and footsteps, break up repeated exposed grain and keep water readable from above. Walk through low brush without losing solid trunks. Embed the supplied temporary Bellhaven loop. [Field comparisons](docs/ART.md#field-comparisons) · [Checks](docs/DEVLOG.md). From `0d56765`, run `npm run bake` then `npm run build`.
+
 - 2026-12-15 · Codex · Keep shallow water visible from the bank and above while preserving submerged detail on a dive. Reshape scoured beds and gravel bars, break up distant wave trains and carry aeration down the spring steps and through falling water. [Comparisons](docs/ART.md#moving-water) · [Checks](docs/DEVLOG.md). From `17da4a6` run `npm run bake` then `npm run build`.
 
 - 2026-12-15 · Codex · Separate planting updates from scene assembly. Cut the royal lawns and village verges without thinning the grass. Replace repeating spikes with curved stands that retain width from above, break up grid repeats, carry small groves through the distant cuts, weather masonry by course, and give logs, hanging lamps, shutters, cave roots and mineral growth physical sections. Make lookout rails solid and recover from tight furniture gaps. Expand wall checks and retain walkable thresholds. [Game comparisons](docs/ART.md#pasture-across-distance) · [Checks and limits](docs/DEVLOG.md). No rebake from `b925f21`.

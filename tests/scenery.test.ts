@@ -2,7 +2,7 @@ import {expect,it} from 'vitest';
 import {timber,woodHeight,woodContact,rockIndex,type Joint} from '../src/game/scenery.ts';
 import {Neighbours} from '../src/game/neighbours.ts';
 import {rockCuts} from '../src/render/fracture.ts';
-import {bush,broadleaf,conifer,WALK} from '../src/render/tree-model.ts';
+import {broadleaf,conifer,WALK} from '../src/render/tree-model.ts';
 import {spruceSeed,oakSeed,thornSeeds,alderSeed} from '../src/render/branching.ts';
 import {CIRC} from '../src/ring/const.ts';
 
@@ -50,10 +50,9 @@ it('keeps a tapered stem solid even where the eye misses both end balls',()=>{
 
 it('retains solid wood on each walking model without hardening the foliage',()=>{
   const models=[...spruceSeed.map(s=>conifer(s,WALK)),...oakSeed.map(s=>broadleaf(s,WALK)),
-    ...thornSeeds.map(s=>broadleaf(s,WALK)),broadleaf(alderSeed,WALK,true),bush(5,WALK),bush(43,WALK,true)];
+    ...thornSeeds.map(s=>broadleaf(s,WALK)),broadleaf(alderSeed,WALK,true)];
   for(const [i,g] of models.entries()){
-    const small=i>=7;
-    const plan=timber(13,2,5,small?2:14,.61,1,.75,[0,1,4,5,7,10,8,0,0][i],g.userData.wood,small);
+    const plan=timber(13,2,5,14,.61,1,.75,[0,1,4,5,7,10,8][i],g.userData.wood);
     const n=new Neighbours();
     n.scenery(13,2,5,[plan],[],12);
     expect(plan.rods!.length).toBeGreaterThan(3);
@@ -133,4 +132,27 @@ it('keeps a slide between a post and a stone edge clear of both, with an open ex
     expect(Math.hypot(s-x,z-1)).toBeGreaterThanOrEqual(.62-1e-7);
     expect(n.slide(-.12,.6,.3,0,s,z)).toEqual([-.12,.6]);
   }
+});
+
+it('walks through fine side shoots without deleting a trunk of equal diameter',()=>{
+  const t=timber(0,0,0,5,0,1,.5,0,[
+    [{...joint(0,0,.011),trunk:true},joint(0,1,.011)],
+    [joint(.4,.2,.011),joint(.6,.2,.01)]
+  ]);
+  const wood=t.build();
+  expect(wood).toHaveLength(1);
+  expect(wood[0].y).toBeGreaterThan(4);
+});
+
+it('passes fine shoots in survey flight but retains a slender trunk and heavy fork',()=>{
+  const t=timber(0,0,0,5,0,1,.5,0,[
+    [{...joint(0,0,.014),trunk:true},joint(0,1,.014)],
+    [joint(.4,.6,.012),joint(.6,.6,.01)],
+    [joint(-.4,.6,.04),joint(-.6,.6,.03)]
+  ],true);
+  const n=new Neighbours();
+  n.scenery(0,0,3,[t],[],7,true);
+  expect(n.cameraGap(2.5,0,3,.01)).toBeGreaterThan(0);
+  expect(n.cameraGap(-2.5,0,3,.01)).toBeLessThan(0);
+  expect(n.cameraGap(0,0,3,.01)).toBeLessThan(0);
 });

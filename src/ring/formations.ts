@@ -1,18 +1,12 @@
 // Survey marks shared by the bed, the extra walkable surfaces and their
 // inhabitants. Coordinates are metres along and across the unrolled strip.
-import { ss, fbm } from './noise.ts';
+import { ss } from './noise.ts';
 
 export const vault={s:3010,z:-793};
-// A continuous dipping bed shared by the sculpted valley and its
-// load-bearing ceiling. Only the openings expose the broken rock.
-export function vaultRidge(x:number,z:number){
-  const s=vault.s+x,fold=fbm(s,z,166,3,73),grain=fbm(s,z,667,2,37);
-  const axis=z+19*fold-9*Math.sin(x/49);
-  const backbone=ss(148,29,Math.abs(axis+.09*x))*ss(241,99,Math.abs(x-.24*z));
-  // Raise the watershed itself, not a detached cap around every passage.
-  const shoulder=ss(252,154,Math.abs(x-.13*z))*ss(133,43,Math.abs(axis));
-  return 21+backbone*15+shoulder*10+5.4*fold+1.72*grain+.012*x-.021*z;
-}
+// The plain is independent of the passages below it. Both entrances
+// descend to the same aquifer; only the dry gallery rises at the ends.
+export const vaultWater=-11;
+export const galleryRise=(x:number)=>15*ss(96,228,Math.abs(x));
 export const garden={s:5760,z:792};
 export const tarns={s:10156,z:-894};
 export const ice={s:11022,z:-934};
@@ -42,7 +36,7 @@ export const balcony=(x:number)=>gallery(x)-16.3*bow(x,-154,-67)+12.4*bow(x,-67,
 export function dryBed(x:number,z:number){
   const descent=9.8*ss(103,193,-x)+7.9*ss(103,194,x);
   const benches=2.1*ss(-79,-40,x)*ss(32,-5,x)+1.53*ss(32,58,x)*ss(94,65,x);
-  return 13.22+descent+benches+.69*Math.sin(x/22)+.42*Math.sin(z/10+x/7)+.38*Math.cos(x/11-z/7);
+  return vaultWater+3.22+galleryRise(x)+descent+benches+.69*Math.sin(x/22)+.42*Math.sin(z/10+x/7)+.38*Math.cos(x/11-z/7);
 }
 export const balconyRise=(x:number)=>7.18*ss(-140,-108,x)*ss(-8,-42,x);
 export function rockMargin(x:number,z:number){

@@ -97,7 +97,10 @@ export function wetGround({uUnder,ground,gradTex,noiseTex,rTex,sTex,localStrip,c
       });
       return value;
     })();
-    const albedo=(layer:number,uv:any)=>sample(gC,layer,uv).rgb.div(vec3(...gMean[layer] as [number,number,number]));
+    const albedo=(layer:number,uv:any)=>{
+      const residual=sample(gC,layer,uv).rgb.div(vec3(...gMean[layer] as [number,number,number])).sub(1);
+      return residual.div(residual.abs().mul(1.48).add(1)).add(1);
+    };
     const sand=albedo(L.sand,fine).mul(vec3(.224,.193,.139));
     const gravel=albedo(L.gravel,coarse).min(1.76).mul(vec3(.153,.144,.124));
     const slab=albedo(L.rock,coarse).min(1.92).mul(vec3(.104,.102,.089));

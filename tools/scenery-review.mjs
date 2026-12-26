@@ -39,14 +39,24 @@ const targets=[['merlon',11030,470,574.31],['coping',11031.66,470,573.44],['belf
 targets.push(['copper slope',12725,-18,295-9.7*18/23.8],['field pupil',10950,420,586.2]);
 // Surveyed crown heights in the current lowland bake. Include an island
 // stone whose top stands above the continuous wading surface.
-targets.push(['granite',10433.8515625,699.4683837890625,152.639915],
-  ['scree',10245.9375,-497.61846923828125,209.377606],
+targets.push(['granite',10433.8515625,699.4683837890625,152.567634],
+  ['scree',10245.9375,-497.61846923828125,208.731229],
   // The near terrain triangle crosses above this small stone. Flight
   // must land on the visible slope, not on the buried stone centre.
-  ['scree slope',10272.677734375,-504.82427978515625,213.874493],
-  ['wash',10453.3994140625,693.9080810546875,155.298364],
-  ['cascade slab',13601.584637,163.97452343,516.361695]);
+  ['scree slope',10269.4560546875,-501.8833923339844,212.063614],
+  ['upper scree',10272.677734375,-504.82427978515625,214.538134],
+  ['wash',10453.3994140625,693.9080810546875,155.312127],
+  ['cascade slab',13601.584637,163.97452343,516.358649]);
 for(const [name,x,y,h] of targets){
+ // Verify both the stone anchor and the landing against surveyed facets.
+ if(['granite','scree','upper scree','wash','cascade slab','scree slope'].includes(name)){
+   const crown=await page.evaluate(([x,y,h])=>{
+     const r=__dbg.RS;
+     r.prepareScenery(x,y,h);
+     return Math.max(...r.boulders.map(b=>b.at(x,y)?.high??-Infinity));
+   },[x,y,h]);
+   assert.ok(Number.isFinite(crown)&&(name==='scree slope'?crown<h-.05:Math.abs(crown-h)<.01),name+' displaced rock');
+ }
  await page.evaluate(({x,y,h})=>__dbg.placePilot({s:x,z:y,h:h+1.59+.55,yaw:0,pitch:-.16}),{x,y,h});
  await frames(8);
  const read=()=>page.evaluate(()=>{const {s,z,h}=__dbg.player().st;return [s,z,h]});
@@ -68,12 +78,75 @@ for(const [s,z,h,H,a,t,ground] of trees){
  await page.evaluate(({x,y,eye})=>__dbg.placePilot({s:x-2.4,z:y,h:eye,yaw:0,pitch:0}),{x,y,eye});
  await frames(9);
  const registered=await page.evaluate(([s,z])=>__dbg.RS.trunks.some(q=>Math.hypot(q.s-s,q.z-z)<.01),[s,z]);
- await page.keyboard.down('w');await frames(18);await page.keyboard.up('w');
- const xyz=await page.evaluate(()=>{const {s,z,h}=__dbg.player().st;return [s,z,h]});
+ // Stop on contact, not after a fixed frame count: a slower GPU gives
+ // the body more real time to slide along the trunk and emerge beyond it.
+ await page.keyboard.down('w');
+ const xyz=await page.evaluate(([x,y])=>new Promise(resolve=>{
+   let n=0;
+   function probe(){
+     const {s,z,h}=__dbg.player().st;
+     if(++n>=35||s>=x||Math.abs(z-y)>.09)resolve([s,z,h]);
+     else requestAnimationFrame(probe);
+   }
+   probe();
+ }),[x,y]);
+ await page.keyboard.up('w');
  console.log('root',s,'high',high,'registered',registered,'dx',xyz[0]-x,'dz',xyz[1]-y,'dh',xyz[2]+1.59-eye);
  assert.ok(registered&&xyz[0]<x&&xyz[0]>x-2.35,'missed trunk '+s);
  }
 }
+// Walk through real, rendered leaf clusters, not a proxy collision mask.
+// Skip trees and stones at the test site; those remain positive controls above.
+await page.keyboard.press('f');
+await page.waitForFunction(()=>!__dbg.surveying());
+// Check all visible leaf clusters around both entrances and the plain,
+// not only the few unobstructed ones selected for the walk below.
+const margins=await page.evaluate(()=>{
+  const r=__dbg.RS;
+  return [2845,3010,3175].map(s=>{
+    const z=-793,heights=[];
+    r.prepareScenery(s,z,__dbg.solidGround(s,z,55));
+    r.scene.traverse(m=>{
+      const g=m.geometry,t=g?.attributes?.ti;
+      if(!t||g.userData.wood?.length!==0)return;
+      for(let i=0;i<g.instanceCount;i++)if(Math.hypot(s-t.getX(i),z-t.getY(i))<55)heights.push(t.getW(i));
+    });
+    return {s,count:heights.length,tallest:Math.max(0,...heights)};
+  });
+});
+console.log('Portal brush',margins);
+assert.ok(margins.every(q=>q.count>0&&q.tallest<.9),'Missing or overgrown portal brush');
+const brush=await page.evaluate(()=>{
+  const d=__dbg,r=d.RS,pl=d.player(),st=pl.st;
+  const sites=[];
+  for(const [x,y] of [[6315,-139],[6630,-657],[10438,700]]){
+    r.prepareScenery(x,y,r.groundAt(x,y));
+    const batch=[];
+    r.scene.traverse(m=>{
+      const g=m.geometry,t=g?.attributes?.ti;
+      if(!t||g.userData.wood?.length!==0)return;
+      for(let i=0;i<g.instanceCount;i++){
+        const s=t.getX(i),z=t.getY(i),height=t.getW(i);
+        if(Math.hypot(s-x,z-y)<50)batch.push({s,z,height});
+      }
+    });
+    batch.sort((a,b)=>b.height-a.height);
+    let n=0;
+    for(const {s,z,height} of batch){
+      const ground=r.groundAt(s,z);
+      if(Math.abs(r.groundAt(s-1,z)-r.groundAt(s+1,z))>.35||
+        Math.abs(ground-d.solidGround(s,z,ground+.2))>.1)continue;
+      if([...r.trunks,...r.boulders].some(t=>Math.hypot(s-t.s,z-t.z)<2+t.r))continue;
+      pl.resetMotion();Object.assign(st,{s:s-1,z,h:r.groundAt(s-1,z),yaw:0,mode:'ground'});
+      for(let i=0;i<95&&st.s<s+.9;i++)pl.update(1/60,{moveX:0,moveY:1,camYaw:0,sprint:false,walk:false,jump:false,jumpPressed:false,down:false,downPressed:false});
+      sites.push({s,z,height,crossed:st.s>=s+.9&&Math.abs(st.z-z)<.18});
+      if(++n===6)break;
+    }
+  }
+  return sites;
+});
+console.log('Brush walk',brush.length,brush[0],brush.filter(q=>!q.crossed));
+assert.ok(brush.length>=6&&brush.every(q=>q.crossed&&q.height<.9),'Blocked or overgrown brush');
 // Sample only exposed intersections: roots buried in soil and leaf contact
 // aren't evidence that a trunk grew through solid rock. The rock query is
 // the actual tilted fracture cut, not its bounding circle.

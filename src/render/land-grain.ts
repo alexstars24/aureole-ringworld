@@ -182,7 +182,7 @@ export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,wate
   // On convex ground the short turf goes to seed first. Change hue
   // more than luminance so the same ridge still reads under moving sun.
   const seed=lie.ridge.mul(.58).add(growth.oneMinus().mul(.32)).mul(watered.oneMinus());
-  const pasture=mix(green,vec3(.156,.194,.055),seed.mul(smoothstep(.72,.32,dry)));
+  const pasture=mix(green,vec3(.112,.186,.051),seed.mul(smoothstep(.72,.32,dry)));
   // Cured grass holds amber on the exposed shoulders. Seed in the
   // gullies stands taller and paler; live meadow survives at wet toes.
   // A few metres of relief do not change a whole stand from dry
@@ -222,7 +222,7 @@ export function windGrass(q:Surface,gust:any,cured:any){
   // Where blades still cover the ground, the lay contributes to their
   // silhouette already. Avoid counting the broad self-shading twice.
   const fresh=comb.add(turn).mul(smoothstep(.025,.094,q.pixel).mul(.23).add(.77)).add(.972);
-  const field=vec3(fresh).add(vec3(.36,.229,.14).mul(seedShare).mul(smoothstep(.021,.147,q.pixel).mul(.78).add(.22))).toVar();
+  const field=vec3(fresh).add(vec3(.109,.115,.081).mul(seedShare).mul(smoothstep(.021,.147,q.pixel).mul(.78).add(.22))).toVar();
   If(cured.greaterThan(.008),()=>{
     const straw=grain(q,[.79,.613],.127,.48,tufts.ga.mul(.127).add(rows.rb.mul(.17)),.17);
     const cluster=tufts.a.mul(.42).add(rows.r.mul(.71)).add(lay.b.mul(.23));

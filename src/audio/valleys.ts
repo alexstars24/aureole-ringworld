@@ -1,13 +1,14 @@
-// Schedule the same score one bar ahead in play or in the listening study.
+// Use the same player and mix in the journey and the offline listening study.
 import { bearing, spatialBus, type Point } from './spatial.ts';
 import { ensemble } from './ensemble.ts';
-import { bars, programme, unfold, type Air } from './score.ts';
+import {readCycle,sequencer} from './cycle.ts';
+import bellhaven from '../assets/score/bellhaven.mid?url&inline';
 import { bell as registry, dispatchNumber } from '../ring/dispatch.ts';
 import { vents, discharge } from '../ring/formations.ts';
 import { cascadeAt, springSteps } from '../ring/sky-islands.ts';
 import { waveAt } from '../ring/water.ts';
 import { airAt } from '../ring/wind.ts';
-import { valley, gap, offset } from '../ring/country.ts';
+import { gap, offset } from '../ring/country.ts';
 import { workday,market } from '../ring/workday.ts';
 import { seats } from '../ring/country.ts';
 import { acoustics, resonances, type GroundProbe } from './landscape.ts';
@@ -91,8 +92,14 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    g.gain.exponentialRampToValueAtTime(.00001,start+dur+.27);pan.pan.value=pos;
    o.connect(g).connect(pan).connect(groups.effects);o.start(start);o.stop(start+dur+.28);
  }
- let beat=0,bar=0,begin=-1,night=false,lastStep=0,lastSound=-1,contact=0,wading=false;
- const programmeClock=programme();
+ let night=false,lastStep=0,lastSound=-1,contact=0,wading=false;
+ let schedule:ReturnType<typeof sequencer>|undefined;
+ const ready=Promise.all([players.ready,fetch(bellhaven).then(r=>r.arrayBuffer())])
+   .then(([loaded,data])=>{
+     if(!loaded)return false;
+     schedule=sequencer(readCycle(new Uint8Array(data)),players.play);
+     return true;
+   }).catch(error=>{console.warn('Bellhaven unavailable',error);return false;});
  let previousHit=-1,previousPaddle=-1,side=1,announced='',inMenu=false;
  const orient=(s:number,z:number,yaw:number,at:Listener)=>{
    const a=offset(s-at.s),b=z-at.z;
@@ -129,10 +136,6 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
      for(const t of [0,.19,.38,.57,1.15,1.39,1.63,1.87,2.11])hit(352+59*Math.sin(5*t),.13,.18,4,t);
      hit(780,.29,.43,.46,.74);hit(374,.23,.37,.72,.91);hit(244,.19,.21,1.2,2.89);
    }
- }
- let theme:Air='quay';
- function barAt(at:number,bar:number,area:number,theme:Air){
-   return unfold(players.play,at,bar,theme,area);
  }
  let footing:ReturnType<typeof acoustics>['surface']='grass';
  function hoof(side:number,row:number,speed:number){
@@ -184,18 +187,17 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  function mix(paused:boolean,volume:number,music:number){
    if(paused===inMenu&&volume===lastVolume&&music===lastMusic)return;
    lastVolume=volume;lastMusic=music;
-   if(paused!==inMenu){inMenu=paused;if(!paused&&beat<c.currentTime)beat=c.currentTime+.075;}
+   inMenu=paused;
    master.gain.setTargetAtTime(volume*(paused?.29:.84),c.currentTime,.07);
    bed.gain.setTargetAtTime(paused?.25:1,c.currentTime,.089);
    score.gain.setTargetAtTime(music*1.64,c.currentTime,.13);
  }
- return {levels,ready:players.ready,cue,barAt,mix,hoof,street,step(side:number,wet=false){contact=side;wading=wet;},update(st:Listener,yaw:number,area:number,day:number,muted:boolean,volume:number,music:number,caption?:(s:string)=>void,clock=c.currentTime,working=day>.46){
+ return {levels,ready,cue,preview:(seconds:number)=>schedule?.(.1,seconds),mix,hoof,street,step(side:number,wet=false){contact=side;wading=wet;},update(st:Listener,yaw:number,area:number,day:number,muted:boolean,volume:number,music:number,caption?:(s:string)=>void,clock=c.currentTime,working=day>.46){
    const now=c.currentTime,elapsed=Math.min(.25,now-lastSound);
    if(elapsed<.064&&!contact)return;lastSound=now;
    mix(muted,volume,music);
-   const flying=st.mode==='glide'||st.mode==='flight',swim=st.mode==='swim',v=valley(st.s);
+   const flying=st.mode==='glide'||st.mode==='flight',swim=st.mode==='swim';
    const distance=(s:number,z:number,h:number)=>Math.hypot(gap(st,{s,z}),st.h-h);
-   const d=Math.hypot(Math.max(0,Math.abs(st.z-v.centre)-v.width),Math.max(0,st.h-v.level));
    const skyFall=cascadeAt(clock,st.h);
    const nearSky=distance(skyFall.s,skyFall.z,skyFall.h);
    const impact=cascadeAt(clock);
@@ -363,16 +365,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
        for(let i=0;i<3;i++)hit(1200+Math.random()*2000+1100*env.straw,level*gain*(i===0?.7:.38),.088-.041*env.straw,1.6,.044+i*.019,shoe);
      }
    }
-   if(begin<0&&players.loaded()&&!muted&&music>0&&volume>0){
-     const water=day<.35||area===5||area===7||d<19&&area!==0;
-     const choice=programmeClock.listen(elapsed,st.speed>.42||Math.abs(st.vh)>.5,st.mode==='glide',
-       water,area===2||area===3||area===6);
-     if(choice){begin=area;theme=choice;bar=0;beat=now+.18;}
-   }
-   while(begin>=0&&!muted&&beat<now+.66){
-     beat=barAt(Math.max(beat,now+.02),bar++,begin,theme);
-     if(bar===bars){begin=-1;programmeClock.finish(beat-now);}
-   }
+   if(!muted&&music>0&&volume>0)schedule?.(now);
    if(day<.15&&!night){night=true;signalBell(57,now+.04,3,.069);}
    if(day>.35&&night){night=false;cue('dawn');}
  }};

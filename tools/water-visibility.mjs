@@ -25,7 +25,8 @@ try {
       for(let i=0;i<water.instanceCount;i++){
         const t=water.attributes.tile;
         if(t.getW(i)<0)channels.add(t.getY(i));
-        else present.add([t.getX(i),t.getY(i),t.getZ(i)].join('/'));
+        // Negative span selects the lower stratum, not a negative footprint.
+        else present.add([t.getX(i),t.getY(i),Math.abs(t.getZ(i))].join('/'));
       }
       let visible=0,far=0,missing=0; const {world,sampleField}=__dbgWorld,{camera}=__dbgRS,vec=camera.position.clone();
       for(const patch of terrain){

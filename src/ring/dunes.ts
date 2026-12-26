@@ -2,13 +2,14 @@
 // sandstone. Wind coordinate u points downwind; v runs along the crest.
 // Use the same section for the cut through the road, the high bank, the
 // mineral cover and the loose chips. All dimensions in strip metres.
-import { ss } from './noise.ts';
+import { rainShadow } from './rain-shadow.ts';
+import { fbm, ss } from './noise.ts';
 
 export function sandSea(s:number,z:number){
-  const south=z<0;
-  if(s<12900||s>16200)return 0;
-  return south?ss(13820,14330,s)*ss(15984,15570,s)*ss(-621,-460,z):
-    ss(13060,13740,s)*ss(16200,15400,s)*ss(117,365,z);
+  if(s<12800||s>16400)return 0;
+  const cross=fbm(s,z,65,3,202)*91,lee=s+cross+fbm(s,z,139,3,87)*43;
+  return z<0?ss(13820,14330,lee)*ss(15984,15570,lee)*ss(-621,-460,z+cross)*ss(0,-114,z):
+    ss(13060,13740,lee)*ss(16200,15400,lee)*ss(117,365,z+cross*.5);
 }
 
 // The survey is not a repeating material. Leave room beyond all four
@@ -25,8 +26,8 @@ export function duneSection(s:number,z:number,bank:'high'|'road'){
   return {height:Math.max(drift,rib)+base,drift,exposed:rib-drift};
 }
 
-export function windDeposit(s:number,z:number,dry=1){
-  const wind=dry>.2?sandSea(s,z):0;
+export function windDeposit(s:number,z:number,dry=rainShadow(s,z)){
+  const wind=sandSea(s,z)*ss(.07,.68,dry);
   if(!wind)return {wind:0,bare:0,mobile:0};
   const {drift,exposed}=duneSection(s,z,z<0?'road':'high');
   const bare=ss(1.7,9.6,exposed);

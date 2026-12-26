@@ -4,7 +4,15 @@ import { NX, NZ, DX, HW, CIRC, H_MIN, H_SCALE } from './const.ts';
 import type { TownSite } from './regions.ts';
 import type { Place, Ember } from './places.ts';
 
+export type SurfacePatch={x0:number;y0:number;width:number;samples:number[]};
+export function originalSurface(p:SurfacePatch,s:number,z:number){
+  const u=s/DX-.5-p.x0,v=(z+HW)/DX-.5-p.y0;
+  const x=Math.floor(u),y=Math.floor(v),k=y*p.width+x;
+  const a=u-x,b=v-y,t=p.samples;
+  return H_MIN+H_SCALE*((1-b)*(t[k]*(1-a)+t[k+1]*a)+b*(t[k+p.width]*(1-a)+t[k+p.width+1]*a));
+}
 export interface WorldData {
+  overburden: SurfacePatch;
   height: Float32Array;   // NX * NZ, metres above sea level
   water: Float32Array;    // surface extended under banks; always below dry samples
   wet: Uint8Array;        // 1 where there is open water
@@ -18,7 +26,7 @@ export interface WorldData {
 export function parseWorld(raw: Uint8Array, places: { places: Place[]; embers: Ember[] } = { places: [], embers: [] }): WorldData {
   const hl = new DataView(raw.buffer, raw.byteOffset).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + hl)));
-  if (head.NX !== NX || head.NZ !== NZ || head.DX !== DX) throw new Error('world.bin does not match the constants; run npm run bake');
+  if (!head.overburden || head.NX !== NX || head.NZ !== NZ || head.DX !== DX) throw new Error('world.bin does not match the constants; run npm run bake');
   const N = NX * NZ;
   let o = 4 + hl;
   const dec = () => {
@@ -39,7 +47,7 @@ export function parseWorld(raw: Uint8Array, places: { places: Place[]; embers: E
     if (qW[i]) { water[i] = H_MIN + qW[i] * H_SCALE; wet[i] = 1; }
   }
   extendWater(height,water,wet);
-  return { height, water, wet, flow, towns: head.towns ?? [], places: places.places, embers: places.embers };
+  return { overburden:head.overburden, height, water, wet, flow, towns: head.towns ?? [], places: places.places, embers: places.embers };
 }
 
 /** Use the same bank extension at bake and load. Never propagate a

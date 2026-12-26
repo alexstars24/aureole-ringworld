@@ -25,7 +25,11 @@ Use [What makes this world worth exploring?](docs/PRINCIPLES.md) to judge a prop
 
 **Land use is not a distance setting.** Read [the planting contract](docs/TECHNICAL_DESIGN.md#ownership) before changing vegetation. Compare the same walk through tended ground, its boundary and open country, then retreat. Preserve low cover where people cut the grass, not a bare patch or taller grass as a substitute for density. Compare uncovered slopes both across the horizon and from above. A profile that disappears from one direction is not volume. Check both the collision and the space that must remain usable.
 
-**Water across distance.** A shelf must be legible to a diver without every grain reading as dry land to someone on the bank. Compare [approaches and overhead exposures](docs/ART.md#moving-water) at fixed time, then move. Preserve draft and wet margins in the bake. Rebuild from `17da4a6` with `npm run bake` and `npm run build`. Use `tools/water-{motion,entry,visibility}.mjs` and the cascade landing in `tools/scenery-review.mjs`. The separate open-ground and landscape transition review is in the [roadmap](docs/ROADMAP.md#3-land-water-and-ecology).
+**Water across distance.** A shelf must be legible to a diver without every grain reading as dry land to someone on the bank. Compare [approaches and overhead exposures](docs/ART.md#moving-water) at fixed time, then move. Preserve draft and wet margins in the bake. Rebuild from `0d56765` with `npm run bake` and `npm run build`. Use `tools/water-{motion,entry,visibility}.mjs` and the cascade landing in `tools/scenery-review.mjs`. Check [the matched land and water views](docs/ART.md#field-comparisons).
+
+**One surface, two elevations.** Finish drainage and preserve the plain before cutting underground. Use the folded land grid for the upper grade. An opening must have a lower surface. Inspect both portals at eye level, not just the hill from above. Rebuild changed ground plates with `node tools/bake/fabrics.ts` and keep the generated assets with their source.
+
+**Passage follows construction.** Soft brush grows low from overlapping basal sprays. No bark, trunk collider or invisible obstacle. Check hand-placed groups and procedural stands alike, especially where the ground has more than one level. Keep the planting envelope separate from movement. Preserve actual trunks, including thin leaders. Test an unobstructed walk through brush as well as positive contacts on trunks, rock and masonry.
 
 ## Working cycle
 

@@ -7,7 +7,7 @@ import { vault } from '../ring/formations.ts';
 import type { Masonry } from '../ring/masonry.ts';
 import { cinder } from '../ring/habitats.ts';
 import { windDeposit } from '../ring/dunes.ts';
-import { granite, rainShadow } from '../ring/rain-shadow.ts';
+import { granite } from '../ring/rain-shadow.ts';
 // Rocks and boulders: a few procedurally cut stones, instanced around the camera on steep and
 // broken ground, scree below cliffs, river banks, and now and then in a meadow.
 import * as THREE from 'three/webgpu';
@@ -28,7 +28,7 @@ const MAXR = 3200, CELL = 5, RAD = 260;
 
 export interface RockCtx { hTex:THREE.DataTexture; bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; uCamS: any; layer: number }
 
-export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreField, ground: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; means: number[][] }, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: RockCtx, body:Masonry, islandStones:Stone[], roots:RootSites) {
+export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreField, ground: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; means: number[][] }, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: RockCtx, body:Masonry, islandStones:Stone[], roots:RootSites,dryAt:(s:number,z:number)=>number) {
   // The population is a horizontal disc (also used by collisions), but
   // visibility is three-dimensional. The light and the eye need the
   // same continuous fade, including during a vertical flight.
@@ -161,7 +161,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         const depth = wl - h;
         if (depth > 12) continue; // silt dominates beyond the littoral shelf
         if(Math.abs(z)>HW-2)continue;
-        const sl = slopeAt(s, z), dry=rainShadow(s,z),ash=cinder(s,z);
+        const sl = slopeAt(s, z), dry=dryAt(s,z),ash=cinder(s,z);
         if (sl > 1.27) continue; // loose scree cannot sit on a sheer wall
         // A strand follows the local water contour, including the far bank
         // at the wrap seam. Keep clear stretches between the gravel patches.

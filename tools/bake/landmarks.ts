@@ -161,7 +161,9 @@ export function landforms(H:Float32Array,W:Float32Array){
   // around a remnant plug. The outer aprons carry radial gullies.
   patch(17222,764,777,425,188,(u,v,n,g)=>{
     const x=u*.69,a=Math.atan2(v,x),r=Math.hypot(x,v);
-    const flutes=Math.sin(17*a+r/85)+.63*Math.cos(24*a-r/22);
+    // Sample along the radial drainage paths without repeating spokes.
+    const k=270/Math.max(90,r);
+    const flutes=fbm(x*k+24*n,v*k+15*g,322,3,674)*2.4;
     const d=r+(11*Math.cos(a*3)+16*Math.sin(a*5)+31*n+6*g)*ss(5,81,r);
     const notch=ss(99,8,Math.abs(v+u*.24+18*Math.sin(u/85)))*ss(54,143,-u);
     const cone=ss(142,219,d)*ss(425,209,d);

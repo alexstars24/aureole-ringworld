@@ -1,22 +1,23 @@
 // The north limestone gallery has an upper surface as well: see strata.ts.
 // All low routes, melt fissures, pond depths and the causeways are in the
 // ordinary terrain field. A skiff, foot and camera see the same shoreline.
-import { vault, vaultRidge, garden, ice, snowPass, keels, springs, orchard, vents, dryBed, balconyRise,
+import { vault, vaultWater, garden, ice, snowPass, keels, springs, orchard, vents, dryBed, balconyRise,
   passage, crossings, sump, gallery, flowLine, iceLevel, blueIce, bankRow } from '../../src/ring/formations.ts';
-import { ss } from '../../src/ring/noise.ts';
+import { DX, HW, NX } from '../../src/ring/const.ts';
+import { quantiseHeight } from './watershed.ts';
+import { fbm, ss } from '../../src/ring/noise.ts';
 
 type Patch=(x:number,y:number,a:number,b:number,level:number|((x:number,z:number)=>number),
   shape:(x:number,z:number,n:number,g:number,base:number)=>number,round?:boolean)=>void;
 const blend=(a:number,b:number,t:number)=>a+(b-a)*t;
-export function sculptBasins(patch:Patch){
+export function carveVault(H:Float32Array,W:Float32Array){
   // Keep the floor and headroom independent. The shelf crosses the path
   // overhead, then rests on the rising rock at both ends. A bypass opens
   // behind each of the two main passages.
-  patch(vault.s,vault.z,513,372,(x,z)=>Math.abs(x)<280&&Math.abs(z)<98?10:-100,(x,z,n,g)=>{
+  const cutFloor=(x:number,z:number,n:number,g:number,mass:number)=>{
     const {dry,wet,loft,distance,chamber}=passage(x,z);
     const cut=distance-chamber*4.3+.89*g+.52*n;
     const border=ss(296,229,Math.abs(x+11*n))*ss(155,94,Math.abs(z+17*n));
-    const mass=vaultRidge(x,z);
     // Cut a valley only along the fossil course. Dissolution away from
     // this path ends underground; it cannot trench the shoulder beyond it.
     const mouth=ss(149,174,Math.abs(x));
@@ -26,18 +27,34 @@ export function sculptBasins(patch:Patch){
     const deep=ss(9,3.58,wet);
     const base=dryBed(x,z)+.54*n+.36*g;
     const ledge=ss(4,8.4,dry)*ss(9,3.5,loft)*Math.max(0,balconyRise(x)-.86);
-    const basin=5.74+.76*g+.69*n-2.9*sump(x,z)-1.66*chamber;
+    const basin=vaultWater-4.26+.76*g+.69*n-2.9*sump(x,z)-1.66*chamber;
     let floor=blend(blend(base+ledge,basin,deep),mass,rim);
     // At a crosscut the old floor has slumped into the stream. Keep
     // both the descent and the climb out below the sliding angle. A
     // distance to the *nearest* bank is not monotonic around a bend.
     for(const {line,end} of crossings){
       const join=ss(13,5,Math.abs(x-line(z)))*ss(end-26,end-20,z)*ss(end+6,end,z);
-      floor=blend(floor,blend(base,6.14-.43*n,ss(end-20,end-1,z)),join);
+      floor=blend(floor,blend(base,vaultWater-3.86-.43*n,ss(end-20,end-1,z)),join);
     }
-    const apron=16+.009*x-.011*z+n*5+g*1.5+ss(192,99,Math.abs(z))*ss(392,160,Math.abs(x))*5;
-    return blend(apron,floor,border);
-  });
+    return Math.min(mass,blend(mass,floor,border));
+  };
+  // Preserve only this small rectangle of the finished watershed. Its
+  // uncut samples are the walkable upper surface, not a new height model.
+  const x0=Math.floor((vault.s-305)/DX),y0=Math.floor((vault.z+HW-170)/DX);
+  const width=Math.ceil(610/DX),rows=Math.ceil(340/DX),samples:number[]=[];
+  for(let j=0;j<rows;j++)for(let i=0;i<width;i++){
+    const k=(y0+j)*NX+x0+i,s=(x0+i+.5)*DX,z=(y0+j+.5)*DX-HW;
+    samples.push(quantiseHeight(H[k]));
+    const bed=cutFloor(s-vault.s,z-vault.z,fbm(s,z,89,4,910),fbm(s,z,386,3,333),H[k]);
+    if(bed<H[k]){
+      H[k]=bed;
+      W[k]=bed<vaultWater-.03?vaultWater:-100;
+    }
+  }
+  return {x0,y0,width,samples};
+}
+
+export function sculptBasins(patch:Patch){
   // Irrigation pond under the suspended seed bed. The haulway begins just
   // below the surviving west abutment, on entirely dry ground.
   patch(garden.s,garden.z,543,345,(x,z)=>Math.hypot(x*.67,z)<180?34:-100,(x,z,n,g)=>{

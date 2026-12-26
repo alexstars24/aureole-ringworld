@@ -117,7 +117,11 @@ function limestone(b:Builder,body:Masonry,bed:Stratum,shelf:boolean){
     if(shelf)skin(points,true,skinKey);
     skin(points,false,shelf?skinKey:-18200-patch);
     if(!cut)return;
-    const [a,c]=cut,first=section(a),last=section(c);
+    const [a,c]=cut;
+    // Only the valley mouths expose a face; the buried margin has
+    // neither a cliff nor a second edge poking through the meadow.
+    if(!shelf&&Math.abs(a.z-gallery(a.x))>25&&Math.abs(c.z-gallery(c.x))>25) return;
+    const first=section(a),last=section(c);
     const levels=shelf?4:21;
     b.at(s,z,Math.PI/2,skinKey);
     let v=first(0),w=last(0);
@@ -179,8 +183,8 @@ function rootlets(b:Builder,body:Masonry,cap:Stratum,ground:(s:number,z:number)=
   });
 }
 
-function vaults(b:Builder,body:Masonry,ground:(s:number,z:number)=>number){
-  const cap=caveCap(),bridge=upperPassage();
+function vaults(b:Builder,body:Masonry,ground:(s:number,z:number)=>number,plain:typeof ground){
+  const cap=caveCap(plain),bridge=upperPassage();
   limestone(b,body,cap,false);
   limestone(b,body,bridge,true);
   rootlets(b,body,cap,ground);
@@ -284,8 +288,8 @@ function whiteOrchard(b:Builder,body:Masonry,ground:(s:number,z:number)=>number)
   }
 }
 
-export function upperGround(b:Builder,body:Masonry,ground:(s:number,z:number)=>number){
-  vaults(b,body,ground);
+export function upperGround(b:Builder,body:Masonry,ground:(s:number,z:number)=>number,plain:typeof ground){
+  vaults(b,body,ground,plain);
   nursery(b,body);
   whiteOrchard(b,body,ground);
 }

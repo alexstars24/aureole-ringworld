@@ -4,7 +4,7 @@
 import * as T from 'three/webgpu';
 import { If,abs,dot,float,length,mix,smoothstep,texture,vec2,vec3 } from 'three/tsl';
 import { R } from '../ring/const.ts';
-import { vault } from '../ring/formations.ts';
+import { vault, vaultWater } from '../ring/formations.ts';
 import type { Masonry } from '../ring/masonry.ts';
 import { ss } from '../ring/noise.ts';
 
@@ -14,7 +14,7 @@ export function vaultLight(body:Masonry,ground:(s:number,z:number)=>number){
   const pixels=new Uint8Array(width*height*4),loss=new Float32Array(width*height),distance=loss.slice();
   for(let j=0;j<height;j++)for(let i=0;i<width;i++){
     const k=j*width+i,s=i+.5-width/2+vault.s,z=j+.5-height/2+vault.z;
-    const q=cap.at(s,z)!,floor=ground(s,z),gap=q.low-Math.max(10,floor);
+    const q=cap.at(s,z)!,floor=ground(s,z),gap=q.low-Math.max(vaultWater,floor);
     pixels[k*4]=Math.min(255,Math.round(q.high*4));
     // Only open air is a source. An edge buried in a hillside cannot
     // send light through a bank or along a flooded return.
@@ -23,7 +23,7 @@ export function vaultLight(body:Masonry,ground:(s:number,z:number)=>number){
     // core's darkness. Transport still starts at the true open boundary.
     pixels[k*4+1]=Math.round(255*ss(.94,4.15,q.edge));
     loss[k]=gap<=0?160:.65+ss(8,1.9,gap)*.97+ss(.87,0,gap)*24;
-    pixels[k*4+3]=Math.round(255*ss(13.2,7,floor));
+    pixels[k*4+3]=Math.round(255*ss(3.2,-3,floor-vaultWater));
   }
   // A low turn costs more than a high air shaft. Do not transmit a sky
   // opening through the solid rib separating two adjoining passages.
@@ -61,7 +61,7 @@ export function vaultLight(body:Masonry,ground:(s:number,z:number)=>number){
       const rim=sample.x.mul(63.75).sub(h);
       const shade=sample.y.mul(smoothstep(.17,4.8,rim));
       const near=smoothstep(.35,10,depth).oneMinus();
-      const glint=sample.z.mul(smoothstep(1.88,6,abs(h.sub(14))).oneMinus());
+      const glint=sample.z.mul(smoothstep(1.88,6,abs(h.sub(vaultWater+4))).oneMinus());
       const d=length(p.sub(blow.xyz)),age=time.sub(blow.w).sub(d.mul(.023));
       const pulse=smoothstep(-.091,.116,age).mul(smoothstep(.11,1.56,age).oneMinus())
         .mul(smoothstep(3,41,d).oneMinus());

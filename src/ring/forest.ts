@@ -12,7 +12,7 @@ export const FX = Math.ceil(NX / 4), FZ = Math.ceil(NZ / 4);
 const DS = CIRC / FX, DZ = 2 * HW / FZ;
 
 /** Forest density 0..1 on a 16 m grid: moderate slopes in moist country, broken into stands. */
-export function forestMap(world: Pick<WorldData,'height'|'water'|'flow'>) {
+export function forestMap(world: Pick<WorldData,'height'|'water'|'flow'>, dryness?:Uint8Array) {
   const f = new Uint8Array(FX * FZ);
   for (let y = 0; y < FZ; y++) for (let x = 0; x < FX; x++) {
     const s = (x + 0.5) * DS, z = -HW + (y + 0.5) * DZ;
@@ -29,7 +29,8 @@ export function forestMap(world: Pick<WorldData,'height'|'water'|'flow'>) {
     const sl = Math.min(1, Math.max(0, (slope - 0.02) / 0.1)) * Math.min(1, Math.max(0, (1.18 - slope) / .51));
     const snowLine = 495 - R.cold * 180;
     let d = sl * (1 - R.arid) * Math.min(1, Math.max(0, (stands + 0.05) / 0.25)) * Math.min(1, Math.max(0, (snowLine - 40 - h) / 60));
-    d*=Math.max(0,1-rainShadow(s,z)*1.45);
+    const dry=dryness?dryness[y*FX+x]/255:rainShadow(s,z);
+    d*=ss(.74,.02,dry);
     // The open bank of the downs is grazed; only the stream hollows
     // carry wood. In the vale the same sheltered flats close into canopy.
     const pasture=folds(s,z);
@@ -37,7 +38,7 @@ export function forestMap(world: Pick<WorldData,'height'|'water'|'flow'>) {
     d=Math.max(d,vale*ss(-.16,.26,stands)*ss(.48,.16,slope)*ss(284,220,h)*.74);
     if(bog>0)d=Math.max(d,bog*(.53+.39*ss(-.32,.21,stands)));
     if(s>14300&&s<15060&&z>0){
-      const spring=ss(129,79,springBank(s,z));
+      const spring=ss(201,68,springBank(s,z))*ss(.73,.08,dry);
       d=Math.max(d,spring*.87);
     }
     // Only the deep shaded folds carry copses. On the rolling bank,

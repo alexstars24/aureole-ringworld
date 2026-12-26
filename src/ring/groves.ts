@@ -26,7 +26,7 @@ export function groves(world:WorldData, villages:Village[], beds:Stratum[]=[]) {
       if(quarters[town].some(p=>onPlot(p,s,z,.6+spread)))return;
       if(villages[town].houses.some(p=>Math.hypot(p.s-s,p.z-z)<Math.hypot(p.w,p.d)/2+spread))return;
     }
-    items.push({s,z,h:(roof??h)-.32,height,kind,width,heading:r()*6.28,tint:r()});
+    items.push({s,z,h:(roof??h)-(kind===2?.065:.32),height,kind,width,heading:r()*6.28,tint:r()});
   }
   function copse(s:number,z:number,dx:number,dz:number,n:number,size:number){
     for(let i=0;i<n;i++){
@@ -87,7 +87,7 @@ export function groves(world:WorldData, villages:Village[], beds:Stratum[]=[]) {
         const m=villageMaskAt(villages,u,v);
         if(!m||m[0]>16||m[1]>115||m[2]||m[3])continue;
         if(k===0&&r()<(i===3?.12:.43))tree(u,v,4.8+7*r(),i===2||r()<.23?0:1,.72+r()*.25);
-        else tree(u,v,1.1+r()*1.38,2,1.15+r()*.7);
+        else tree(u,v,.42+r()*.33,2,1.15+r()*.7);
       }
     }
   }
@@ -101,7 +101,7 @@ export function groves(world:WorldData, villages:Village[], beds:Stratum[]=[]) {
     }
   }
   // Saplings are pricked out in rows on the suspended, walkable bed;
-  // roots on the limestone stop at the actual lips of the skylights.
+  // keep roots back from the open portals, on the surveyed upper grade.
   for(const bed of beds){
     if(bed.origin===garden){
       for(const sign of [-1,1])for(let j=0;j<3;j++)for(let i=-7;i<=7;i++){
@@ -109,13 +109,14 @@ export function groves(world:WorldData, villages:Village[], beds:Stratum[]=[]) {
         const section=bed.at(s,z);
         if(!section||section.edge<3)continue;
         const bush=j===0&&i%3!==0;
-        tree(s,z,(bush?2.6:7+j*3)*(.73+.51*r()),bush?2:i%4===0?0:1,.85+r()*.2,section.high);
+        tree(s,z,(bush?.64:7+j*3)*(.73+.51*r()),bush?2:i%4===0?0:1,.85+r()*.2,section.high);
       }
     }
-    if(bed.origin===vault)for(let i=0;i<158;i++){
+    if(bed.origin===vault)for(let i=0;i<204;i++){
       const s=vault.s+332*r()-166,z=vault.z+99*r()-50,section=bed.at(s,z);
-      if(!section||section.edge<4||ground(s,z)>section.high-.6||Math.abs(z-vault.z+18)<5)continue;
-      tree(s,z,r()<.82?2.7:7,i%5?2:1,.74+r()*.39,section.high);
+      if(!section||section.edge<4||ground(s,z)>section.high-.6)continue;
+      const shrub=i%4!==0;
+      tree(s,z,shrub?.4+r()*.32:5+r()*7,shrub?2:i%8?0:1,.74+r()*.39,section.high);
     }
   }
   // Exposed roots follow the two valley mouths, not the lower
@@ -127,13 +128,7 @@ export function groves(world:WorldData, villages:Village[], beds:Stratum[]=[]) {
       const q=lip.at(s,z);
       if(!q||q.edge<1.7||q.edge>13)continue;
       const y=Math.max(q.high,ground(s,z)),pine=i%8===1,oak=i%6===3;
-      tree(s,z,pine?6+5*r():oak?4.7+r()*1.6:1.17+1.03*r(),pine?0:oak?1:2,pine?.68+.26*r():1.24,y);
-    }
-    for(const [x,v,h,kind] of [[-162,-21,6,0],[-161,-4,7.8,1],[-167,9,8.1,1],[-164,12,7,0],
-       [-159,-27,5,1],[-188,-27,2.5,2],[-183,-25,2.8,2],[-171,-33,3.2,2],
-       [-187,3,2.2,2],[-183,5,4.7,1],[-188,-3,1.37,2],[-186,-24,1.48,2]]){
-      const s=vault.s+x,z=vault.z+v,q=lip.at(s,z);
-      tree(s,z,h,kind,kind===0?.85:1,Math.max(ground(s,z),q&&q.edge>0?q.high:0));
+      tree(s,z,pine?6+5*r():oak?4.7+r()*1.6:.45+.31*r(),pine?0:oak?1:2,pine?.68+.26*r():1.24,y);
     }
   }
   // Screen the final planted positions as well as wild vegetation. Filtering
@@ -167,7 +162,7 @@ export function islandGroves(beds:Stratum[]){
           trees.push({s,z,h:q.high-.29,height,kind:0,width:.49+.07*rand(),heading:rand()*6.28,tint:.16+.26*rand()});
           for(let i=-1;i<=1;i++){
             const u=s+i*2.3,v=z+side*2.9,foot=bed.at(u,v);
-            if(foot)trees.push({s:u,z:v,h:foot.high-.16,height:1.4+rand()*.69,kind:2,width:1.39,heading:rand()*6.28,tint:.37});
+            if(foot)trees.push({s:u,z:v,h:foot.high-.065,height:.41+rand()*.33,kind:2,width:1.39,heading:rand()*6.28,tint:.37});
           }
         }
       }
@@ -196,7 +191,7 @@ export function islandGroves(beds:Stratum[]){
         if(!near||near.edge<3||Math.abs(near.high-q.high)>1.1)continue;
         const f=spec.cascade!,u=(l-p.s-spec.pool.localS)*f.dirS+(w-p.z-spec.pool.localZ)*f.dirZ;
         if(near.high<p.h+spec.dropOffset+poolSection(spec,u).h+.1)continue;
-        trees.push({s:l,z:w,h:near.high-.16,height:.57+rand()*1.46,kind:2,width:.84+.72*rand(),heading:a,tint:rand()});
+        trees.push({s:l,z:w,h:near.high-.065,height:.36+rand()*.38,kind:2,width:.84+.72*rand(),heading:a,tint:rand()});
       }
     }
   }
@@ -212,7 +207,7 @@ export function islandGroves(beds:Stratum[]){
       const s=p.s+spec.pool.localS+u*f.dirS-v*f.dirZ,z=p.z+spec.pool.localZ+u*f.dirZ+v*f.dirS;
       const q=b.at(s,z),e=b.at(s+.7,z),n=b.at(s,z+.7);
       if(!q||!e||!n||q.high<p.h+cut.h+.16||Math.hypot(e.high-q.high,n.high-q.high)>.62)continue;
-      trees.push({s,z,h:q.high-.13,height:.51+.92*rnd(),kind:2,width:.75+.6*rnd(),heading:rnd()*6.28,tint:rnd()});
+      trees.push({s,z,h:q.high-.065,height:.33+.39*rnd(),kind:2,width:.75+.6*rnd(),heading:rnd()*6.28,tint:rnd()});
     }
   }
   return trees;

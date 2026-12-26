@@ -1,4 +1,3 @@
-import { vault } from '../../src/ring/formations.ts';
 import {incise} from './watershed.ts';
 // A geomorphic pass over the continuous strip. All horizontal noise periods
 // divide the circumference. Work from the unmodified valley so that a ridge
@@ -160,11 +159,9 @@ function settleLowlands(h:Float32Array,prev:Float32Array,weight:Float32Array,riv
   for(let i=NX;i<h.length-NX;i++){
     if(!weight[i])continue;
     const v=rivers[i%NX],rise=h[i]-v.level,z=(Math.floor(i/NX)+.5)*DX-HW;
-    // The dry passage is under a second walkable surface, not a scarp.
-    const cave=ss(0,37,Math.max(Math.abs((i%NX+.5)*DX-vault.s)-224,Math.abs(z-vault.z)-124));
     // Preserve both surveyed footways and the divider in the split gorge.
     const slot=ss(0,42,Math.max(Math.abs((i%NX+.5)*DX-11945)-615,Math.abs(z-732)-307));
-    weight[i]*=cave*slot*ss(2,13,rise)*ss(110,58,rise)*ss(12,52,Math.abs(z-v.centre)-v.width);
+    weight[i]*=slot*ss(2,13,rise)*ss(110,58,rise)*ss(12,52,Math.abs(z-v.centre)-v.width);
     if(weight[i])active.push(i);
   }
   function transfer(i:number,j:number){

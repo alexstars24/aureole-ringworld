@@ -2,7 +2,7 @@
 // outside while the person is still in a doorway, so use the feet for this.
 import { saddleHeight } from '../ring/bridle.ts';
 import { windDeposit } from '../ring/dunes.ts';
-import { vault as cap, mineral, garden, blueIce, stream, returnPool, rockMargin, vaultRidge } from '../ring/formations.ts';
+import { vault as cap, vaultWater, mineral, garden, blueIce, stream, returnPool } from '../ring/formations.ts';
 import { seats, offset } from '../ring/country.ts';
 import { homes } from '../ring/homes.ts';
 import { rainShadow, saltPan, savanna } from '../ring/rain-shadow.ts';
@@ -13,7 +13,7 @@ import type { Body } from '../game/player.ts';
 
 import type { roomAt } from '../ring/rooms.ts';
 
-export type GroundProbe=(s:number,z:number,h:number)=>{interior?:ReturnType<typeof roomAt>;canopy:number; bank?:number; ground:number; paved:boolean; soffit?:number};
+export type GroundProbe=(s:number,z:number,h:number)=>{interior?:ReturnType<typeof roomAt>;canopy:number; bank?:number; dry?:number; ground:number; paved:boolean; soffit?:number};
 export function acoustics(st:Pick<Body,'s'|'z'|'h'|'mode'|'groundS'|'groundZ'>,area:number,probe?:GroundProbe){
   const {s,z}=st,h=st.h-(st.mode==='ride'?saddleHeight:0), t=seats[area], cottage=homes[area], land=probe?.(s,z,h),interior=land?.interior;
   const inHouse=(x:number,d:number)=>Math.abs(offset(s-x))<4.88&&Math.abs(z-d)<3.91&&h>t.h-.2&&h<t.h+3.4;
@@ -24,14 +24,14 @@ export function acoustics(st:Pick<Body,'s'|'z'|'h'|'mode'|'groundS'|'groundZ'>,a
   const pier=Math.abs(s-1500)<13&&z> -477&&z< -410&&Math.abs(h-4.1)<.48;
   const x=s-cap.s,y=z-cap.z;
   const nearCave=Math.abs(x)<205&&Math.abs(y)<86;
-  const ceiling=land?.soffit??(nearCave&&rockMargin(x,y)>0&&h<vaultRidge(x,y)-2?34:Infinity);
+  const ceiling=land?.soffit??Infinity;
   const cave=nearCave&&ceiling>h&&ceiling<54;
   const headroom=cave?Math.max(0,ceiling-h):0;
   const river=nearCave?cap.z+stream(x):Infinity,pool=nearCave?cap.z+returnPool(x):Infinity;
   const channel=Math.abs(river-z)<=Math.abs(pool-z)?river:pool;
-  const torrent=cave?ss(157,144,Math.abs(x))/(1+((channel-z)/12)**2+((h-10)/8)**2):0;
-  const arid=rainShadow(s,z);
-  const {mobile:drift,bare}=windDeposit(s,z,arid>.5?1:0);
+  const torrent=cave?ss(157,144,Math.abs(x))/(1+((channel-z)/12)**2+((h-vaultWater)/8)**2):0;
+  const arid=land?.dry??rainShadow(s,z);
+  const {mobile:drift,bare}=windDeposit(s,z,arid);
   const grit=bare>.48;
   const stairs=st.h>53&&s>garden.s-300&&s<garden.s-76&&Math.abs(z-garden.z)<2.53;
   const boards=stairs||pier||Math.abs(s-4500)<3&&Math.abs(z)<53&&h>21||Math.abs(s-22500)<24&&Math.abs(z+111)<52&&h>2;

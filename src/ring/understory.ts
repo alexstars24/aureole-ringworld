@@ -16,7 +16,7 @@ const pitch=4,cols=CIRC/pitch,span=100; // divides cols, wider than one diameter
 type Bush={s:number;z:number;h:number;height:number;angle:number;width:number;tint:number;scrub:boolean;grass:number};
 type Sample=(s:number,z:number)=>number;
 export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:Sample,detail:Sample,
-    allow:(s:number,z:number,roll:number)=>boolean,roots?:RootSites,fits?:import('./stands.ts').FitsTimber){
+    allow:(s:number,z:number,roll:number)=>boolean,roots?:RootSites,fits?:import('./stands.ts').FitsTimber,dryAt:Sample=rainShadow){
   const tags=new Int32Array(span*span).fill(-1),plants=new Array<Bush|undefined>(tags.length);
   function grow(x:number,y:number):Bush|undefined{
     const seed=hash(x,y,521),choice=hash(x,y,522),roll=(choice&65535)/65536;
@@ -47,7 +47,7 @@ export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:
     const region=growingRegion(s,z).climate;
     if(h>380-region.cold*150||roll>chance*(1+1.2*wet)*(1-.65*region.arid))return;
     const light=f>.12?canopyGap(s,z):1;
-    if(roll>chance*(1+1.2*wet)*(1-.65*region.arid)*(1-.97*rainShadow(s,z))*(.48+.52*light)
+    if(roll>chance*(1+1.2*wet)*(1-.65*region.arid)*(1-.97*dryAt(s,z))*(.48+.52*light)
         ||cinder(s,z)>.67||glade(s,z)>.66)return;
     const form=hash(x,y,523);
     if(!allow(s,z,(form>>>20)/4096))return;
@@ -57,10 +57,12 @@ export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:
     if(slope>.9)return;
     const scrub=(form&255)/255<.15+.5*Math.min(1,region.cold+region.arid)+.72*grass;
     const age=((form>>>8)&65535)/65536;
-    const height=(.68+1.89*age*age+.65*nursery*age)*(1+.38*f+.11*wet)*(scrub?.8:1)*(1+grass*(.13+.47*shelter));
-    const width=.81+.72*hash(x,y,524)/4294967296+.44*grass;
+    // Low spreading plants, not scaled-down trees. The taller end is
+    // confined to older clumps in sheltered, moist openings.
+    const height=.33+.29*age*age+.12*nursery*age+.06*wet+.04*f;
+    const width=1.09+.68*hash(x,y,524)/4294967296+.35*grass;
     if(roots&&!roots.clear(s,z,h-.35,h+height,.11*height*width))return;
-    const foot=h+detail(s,z)-.12-slope*height*.3,angle=(form>>>24)/255*6.283;
+    const foot=h+detail(s,z)-.055-slope*height*.26,angle=(form>>>24)/255*6.283;
     const tint=Math.min(1,(choice>>>16)/65536*.7+region.arid*.6+grass*.32);
     if(fits&&!fits(s,z,foot,height,angle,width,tint,0,scrub))return;
     return {s,z,h:foot,height,scrub,grass,angle,width,tint};

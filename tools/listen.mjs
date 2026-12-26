@@ -5,8 +5,8 @@ import { chromium } from 'playwright-core';
 import { build } from 'vite';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { bars } from '../src/audio/score.ts';
 import { soundDefaults } from '../src/game/controls.ts';
+import { vaultWater, galleryRise } from '../src/ring/formations.ts';
 import { homes } from '../src/ring/homes.ts';
 const out=process.argv[2]||'captures/audio';mkdirSync(out,{recursive:true});
 const v=await build({configFile:false,assetsInclude:['**/*.bin'],logLevel:'error',build:{write:false,lib:{entry:'src/audio/valleys.ts',name:'AudioTest',formats:['iife']}}});
@@ -38,27 +38,22 @@ try{
   // for all full-length movements can exceed a browser transport limit.
   const raw=[];
   await p.exposeFunction('onTrack',({raw:pcm,...row})=>{raw.push({...row,raw:Buffer.from(pcm,'base64')});});
-  await p.evaluate(async({rate,sceneTime,home,bars})=>{
+  await p.evaluate(async({rate,sceneTime,home,water,rise})=>{
     const scenes=[['port',0,1500,-432,4.1,'ground'],['fire',0,home.s-1.5,home.z,27.18,'ground'],
       ['forest',2,7740,-307,140,'ground'],['gallery',5,16361,-30,150,'ground'],
-      ['lake',4,13503,-333,254.8,'swim'],['under',4,13503,-333,252,'swim'],['still',0,1500,-432,4.1,'ground'],['dry-chamber',1,2874,-805.6,13.5,'ground'],['river',1,2944,-776.6,8.75,'swim'],
-      ['brook',4,13606,163,516.5,'ground'],['lip',4,13518,94,516,'swim'],['impact',4,13524,93,256,'swim'],['sand',4,14330,1062,299,'ground'],['porch',0,1500,-580,27,'ground'],['closed',0,1500,-580,27,'ground'],['crossing',3,10600,0,530,'glide'],['music',5,16361,-30,150,'ground'],['muted',0,1500,-432,4.1,'ground']];
+      ['lake',4,13503,-333,254.8,'swim'],['under',4,13503,-333,252,'swim'],['still',0,1500,-432,4.1,'ground'],['dry-chamber',1,2874,-805.6,water+3.5+rise,'ground'],['river',1,2944,-776.6,water-1.25,'swim'],
+      ['brook',4,13606,163,516.5,'ground'],['lip',4,13518,94,516,'swim'],['impact',4,13524,93,256,'swim'],['sand',4,14330,1062,299,'ground'],['porch',0,1500,-580,27,'ground'],['closed',0,1500,-580,27,'ground'],['music',5,16361,-30,150,'ground'],['muted',0,1500,-432,4.1,'ground']];
     for(const [name,area,s,z,h,mode] of scenes){
       let seed=6241;Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
-      const music=name==='music'||name==='crossing', duration=music?168:sceneTime;
+      const music=name==='music', duration=music?168:sceneTime;
       const c=new OfflineAudioContext(2,rate*duration,rate);
-      const game=AudioTest.soundscape(c,()=>({ground:h,canopy:name==='forest'?.86:0,paved:false,soffit:name==='dry-chamber'?16.74:name==='river'?18:Infinity}));
+      const game=AudioTest.soundscape(c,()=>({ground:h,canopy:name==='forest'?.86:0,paved:false,soffit:name==='dry-chamber'?water+6.74+rise:name==='river'?water+8:Infinity}));
       const pose={s,z,h,mode,speed:0,groundS:0,groundZ:0,submerged:name==='under'?2:0,vh:0};
       let length=duration;
       if(music){
-        // Isolate the complete original air for the camera study. Use the
-        // same note scheduling as the game, without the waterfall bed.
         if(!await game.ready)throw Error('Score bank unavailable');
         game.mix(false,.82,.65);
-        let time=.18;
-        for(let bar=0;bar<bars;bar++)time=game.barAt(time,bar,area,name==='crossing'?'crossing':'water');
-        if(time<120||time>duration-3)throw Error('unexpected duration '+time);
-        length=Math.ceil(time+3);
+        game.preview(duration-3);
       }else{
         const adjust=t=>{
           if(name==='porch'||name==='closed'||name==='muted'){
@@ -97,7 +92,7 @@ try{
       await window.onTrack({name,length,peak:+max.toFixed(4),dB:+(10*Math.log10(Math.max(1e-16,energy/(rate*(length-1))))).toFixed(2),
         diff:+(lr/(energy||1)).toFixed(4),low:+(lo/(energy||1)).toFixed(4),high:+(hi/(energy||1)).toFixed(5),raw:btoa(str)});
     }
-  },{rate,sceneTime,bars,home:homes[0]});
+  },{rate,sceneTime,water:vaultWater,rise:galleryRise(-136),home:homes[0]});
   console.table(raw.map(({raw,...row})=>row));
   function wav(tracks,file){
   const track=Buffer.concat(tracks.map(q=>q.raw)),hdr=Buffer.alloc(44);
@@ -107,10 +102,9 @@ try{
   writeFileSync(`${out}/${file}.wav`,Buffer.concat([hdr,track]));
   }
   const named=Object.fromEntries(raw.map(s=>[s.name,s]));
-  wav(raw.slice(0,6),'Field-sound'); wav([named.music],'Across-the-water');
+  wav(raw.slice(0,6),'Field-sound'); wav([named.music],'Bellhaven');
   wav([named.brook,named.lip,named.impact],'Brook-lip-and-impact');
   assert(named.impact.low>named.lip.low);
-  wav([named.crossing],'Long-crossing');
   wav([named.porch],'At-the-door');
   assert(named.porch.dB>named.closed.dB+12&&named.porch.diff>.25);
   wav([named['dry-chamber'],named.river,named.sand],'Limestone-and-sand');
