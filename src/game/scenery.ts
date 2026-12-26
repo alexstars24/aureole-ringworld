@@ -2,6 +2,9 @@
 // current cut. All positions are in strip metres. Keep foliage permeable.
 import {offset} from '../ring/country.ts';
 import {forms} from '../ring/stands.ts';
+import {roomIndex,roomLocal,pushRoom,nearRoom} from '../ring/rooms.ts';
+import type {House} from '../ring/villages.ts';
+import type {Masonry} from '../ring/masonry.ts';
 import {ss} from '../ring/noise.ts';
 
 export type Joint={x:number;y:number;z:number;r:number;fixed:boolean;trunk?:boolean};
@@ -33,13 +36,40 @@ export function timber(s:number,z:number,h:number,H:number,angle:number,width:nu
     for(const [base,tip] of plan){
       if(!base.trunk&&Math.max(base.r,tip.r)*width*H<(bush?.035:.045)&&base.r<.018)continue;
       const p=grow(base),q=grow(tip);
-      if(bush&&Math.max(p.r,q.r)<.035)continue;
+      if(bush&&Math.max(p.r,q.r)<.035&&base.r<.018)continue;
       rods.push({...p,x:q.s-p.s,y:q.h-p.h,d:q.z-p.z,dr:q.r-p.r,
         low:Math.min(p.h-p.r,q.h-q.r),high:Math.max(p.h+p.r,q.h+q.r)});
     }
     return rods;
   };
   return {s,z,h,top:H,r:H*width*(bush?.11:fir?.036:.061),extent:H*(.68*width+.24),build};
+}
+
+// Far from construction, skip building the walking skeleton entirely.
+// Near a wall, inspect the actual angled branches, not a tree-sized
+// exclusion disc: a high bough can legitimately overhang a low wall.
+export function timberClearance(m:Masonry,houses:House[]){
+  const rooms=roomIndex(houses.concat(m.rooms));
+  return (s:number,z:number,h:number,H:number,width:number,make:()=>Timber)=>{
+    const reach=H*(.68*width+.24)+.3;
+    const plots=rooms(s,z);
+    if(!plots.length&&!m.nearConstruction(s,z,reach))return true;
+    for(const v of make().build()){
+      const n=Math.max(1,Math.ceil(Math.hypot(v.x,v.d,v.y)/.19));
+      for(let j=0;j<=n;j++){
+        const t=j/n,y=v.h+v.y*t;
+        if(y<h+.24)continue;
+        const u=v.s+v.x*t,w=v.z+v.d*t,r=v.r+v.dr*t+.065;
+        if(m.eyeGap(u,w,y,r,true)<=0)return false;
+        for(const q of plots)if(nearRoom(q,u,w)){
+          const [x,d]=roomLocal(q,u,w);
+          const [a,b]=pushRoom(q,x,d,r,y-r-q.floor,2*r);
+          if(a!==x||b!==d)return false;
+        }
+      }
+    }
+    return true;
+  };
 }
 
 // One index per rock cut, shared by all instances. Index along Z, which

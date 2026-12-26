@@ -1,4 +1,4 @@
-import { timber,type Timber } from '../game/scenery.ts';
+import { timber,timberClearance,type Timber } from '../game/scenery.ts';
 import { blown, heading } from './wind.ts';
 import type { RootSites } from '../ring/root-sites.ts';
 import { brushSurvey, brushRadius as RB } from '../ring/understory.ts';
@@ -14,7 +14,7 @@ import { CIRC, R } from '../ring/const.ts';
 import { type WorldData } from '../ring/data.ts';
 import { mulberry } from '../ring/noise.ts';
 
-import type { Stratum } from '../ring/strata.ts';
+import type { Masonry } from '../ring/masonry.ts';
 import { surveyStands, treeForm, profile, forms, range2, ALDER, FIR } from '../ring/stands.ts';
 import { distantCrowns, standTint } from './crowns.ts';
 import type { Village } from '../ring/villages.ts';
@@ -144,7 +144,7 @@ export interface TreeCtx {
 }
 
 const REFRESH=20;
-export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, villages: Village[], detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: TreeCtx, beds:Stratum[], ground:Uint8Array) {
+export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, villages: Village[], detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: TreeCtx, masonry:Masonry, ground:Uint8Array) {
   const fol = foliageTextures(C.prints);
   const shape=uniformArray(forms.map((q,i)=>new THREE.Vector4(q.y,q.f,q.b,crownSpan(i))),'vec4');
   const paint=uniformArray(forms.map(q=>new THREE.Vector3(...q.leaf)),'vec3');
@@ -273,8 +273,18 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
   const kinds=[...trees.flat(),...bushes.flat()];
   const NEAR_B=43;
   const fAt=forestSampler(forest);
-  const survey=surveyStands(world,villages,beds,fAt,detailAt,allow,ground);
-  const understory=brushSurvey(world,fAt,detailAt,allow,survey.roots);
+  function treeSlot(form:number){
+    const id=profile(form),kind=treeForm(form),thorn=thornIndex(id);
+    return thorn>=0?5+thorn:kind===ALDER?4:(kind===FIR?0:2)+id%2;
+  }
+  const clear=timberClearance(masonry,villages.flatMap(v=>v.houses));
+  const fits:import('../ring/stands.ts').FitsTimber=(s,z,h,H,angle,width,tint,form,scrub)=>
+    clear(s,z,h,H,width,()=>{
+      const tree=scrub===undefined?trees[WALK][treeSlot(form)]:bushes[0][+scrub];
+      return timber(s,z,h,H,angle,width,tint,profile(form),tree.geo.userData.wood,scrub!==undefined);
+    });
+  const survey=surveyStands(world,villages,masonry.strata,fAt,detailAt,allow,ground,fits);
+  const understory=brushSurvey(world,fAt,detailAt,allow,survey.roots,fits);
   const crowns=distantCrowns(scene,fol,C,survey,shape,paint);
   const trunks:Timber[]=[];
   let lastS=NaN,lastZ=NaN,lastH=NaN,lastLens=0;
@@ -294,14 +304,13 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
       crowns.split(eye,520,(a,i)=>{
         const s=a[i],z=a[i+1],h=a[i+2],height=a[i+3],angle=a[i+4],width=a[i+5],tint=a[i+6],form=a[i+7];
         const d2=range2(s,z,h+height*.48,camS,camZ,camH);
-        const kind=treeForm(form),id=profile(form);
+        const id=profile(form);
         // Several irregular boundaries instead of a whole row changing
         // shape at once. Keep the tallest silhouettes detailed longer.
         const reach=Math.min(462,(110+height*3.32+tint*38+(form>=forms.length?44:0))*lens);
         if(d2>reach*reach)return false;
         const cut=d2<((38+17*tint)*lens)**2?WALK:d2<((76+39*tint)*lens)**2?BANK:RIDGE;
-        const thorn=thornIndex(id);
-        const slot=thorn>=0?5+thorn:kind===ALDER?4:(kind===FIR?0:2)+id%2;
+        const slot=treeSlot(form);
         const K=trees[cut][slot];
         // A full batch falls back to the distant cut at the same root.
         if(d2<105**2)trunks.push(timber(s,z,h,height,angle,width,tint,id,trees[WALK][slot].geo.userData.wood));
@@ -317,7 +326,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         if(d>RB*RB||!stones.clear(p.s,p.z,p.h,p.h+p.height,.11*p.height*p.width))continue;
         const K=bushes[d<NEAR_B*NEAR_B?0:1][0];if(K.n>=K.limit)continue;
         const o=4*K.n++;
-        if(p.height*p.width>=1.55&&d<80**2)
+        if(d<80**2)
           trunks.push(timber(p.s,p.z,p.h,p.height,p.heading,p.width,p.tint,0,bushes[0][0].geo.userData.wood,true));
         K.inst.set([p.s,p.z,p.h,p.height],o);K.inst2.set([p.heading,p.width,p.tint,0],o);
       }
@@ -326,7 +335,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const K=bushes[d2<NEAR_B**2?0:1][+p.scrub];
         if(K.n>=K.limit)return;
         const j=4*K.n++;
-        if(p.height*p.width>=1.55&&d2<80**2)
+        if(d2<80**2)
           trunks.push(timber(p.s,p.z,p.h,p.height,p.angle,p.width,p.tint,0,bushes[0][+p.scrub].geo.userData.wood,true));
         K.inst[j]=p.s;K.inst[j+1]=p.z;K.inst[j+2]=p.h;K.inst[j+3]=p.height;
         K.inst2[j]=p.angle;K.inst2[j+1]=p.width;K.inst2[j+2]=p.tint;K.inst2[j+3]=p.grass;

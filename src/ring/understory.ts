@@ -16,7 +16,7 @@ const pitch=4,cols=CIRC/pitch,span=100; // divides cols, wider than one diameter
 type Bush={s:number;z:number;h:number;height:number;angle:number;width:number;tint:number;scrub:boolean;grass:number};
 type Sample=(s:number,z:number)=>number;
 export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:Sample,detail:Sample,
-    allow:(s:number,z:number,roll:number)=>boolean,roots?:RootSites){
+    allow:(s:number,z:number,roll:number)=>boolean,roots?:RootSites,fits?:import('./stands.ts').FitsTimber){
   const tags=new Int32Array(span*span).fill(-1),plants=new Array<Bush|undefined>(tags.length);
   function grow(x:number,y:number):Bush|undefined{
     const seed=hash(x,y,521),choice=hash(x,y,522),roll=(choice&65535)/65536;
@@ -60,9 +60,10 @@ export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:
     const height=(.68+1.89*age*age+.65*nursery*age)*(1+.38*f+.11*wet)*(scrub?.8:1)*(1+grass*(.13+.47*shelter));
     const width=.81+.72*hash(x,y,524)/4294967296+.44*grass;
     if(roots&&!roots.clear(s,z,h-.35,h+height,.11*height*width))return;
-    return {s,z,h:h+detail(s,z)-.12-slope*height*.3,height,scrub,grass,
-      angle:(form>>>24)/255*6.283,width,
-      tint:Math.min(1,(choice>>>16)/65536*.7+region.arid*.6+grass*.32)};
+    const foot=h+detail(s,z)-.12-slope*height*.3,angle=(form>>>24)/255*6.283;
+    const tint=Math.min(1,(choice>>>16)/65536*.7+region.arid*.6+grass*.32);
+    if(fits&&!fits(s,z,foot,height,angle,width,tint,0,scrub))return;
+    return {s,z,h:foot,height,scrub,grass,angle,width,tint};
   }
   return (s:number,z:number,h:number,visit:(p:Bush,d2:number)=>void)=>{
     const bottom=Math.max(0,Math.floor((z-brushRadius+HW)/pitch));

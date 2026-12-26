@@ -106,3 +106,15 @@ it('projects the lower edge of an inclined arch onto the shoulder, including its
     expect(m.eyeGap(...point(-1.2),1.65,.3)).toBeGreaterThan(0);
   }
 });
+
+it('uses the oriented bore, not the outer envelope, for a radial gallery',()=>{
+  const m=new Masonry(),b=new Builder(m);
+  const a=.61,point=(z:number)=>[450+z*Math.cos(a),-91+z*Math.sin(a)] as const;
+  b.at(450,-91,a);
+  vault(b,0,0,8,2,4,3,9,16);
+  expect(m.soffit(...point(0),0)).toBeCloseTo(7);
+  expect(m.eyeGap(...point(0),6,.05)).toBeGreaterThan(0);
+  expect(m.eyeGap(...point(3.85),6,.05)).toBeLessThan(0);
+  expect(m.eyeGap(...point(-3.85),6,.05)).toBeLessThan(0);
+  expect(m.support(...point(0),10)).toBe(9);
+});

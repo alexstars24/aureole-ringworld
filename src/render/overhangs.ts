@@ -252,20 +252,29 @@ function whiteOrchard(b:Builder,body:Masonry,ground:(s:number,z:number)=>number)
     const k=.47+r()*.84,h=y+5.2*k,lean=(r()-.5)*.88;
     b.at(s,d,Math.PI/2);
     const fork=[lean,h,.14],chest=[0,Math.max(y+.47,25.05),0];
-    spar(b,[0,y,0],chest,.59*k,.38*k,[.108,.087,.053]);
-    spar(b,chest,fork,.4*k,.28*k,tone(bone,.93+r()*.33));
-    body.add(s,d,.81*k,.81*k,y,h+.12,true);
+    // These trees grow outside the normal woodland survey. Give each
+    // limb its own taper rather than a single, upright proxy trunk.
+    function limb(p:number[],q:number[],a:number,t:number,c:number[],code=WOOD,n=6){
+      spar(b,p,q,a,t,c,code,n);
+      body.sweep({s:s+p[0],z:d+p[2],h:p[1],x:q[0]-p[0],d:q[2]-p[2],y:q[1]-p[1],
+        r:a,dr:t-a,low:Math.min(p[1]-a,q[1]-t),high:Math.max(p[1]+a,q[1]+t)});
+    }
+    limb([0,y,0],chest,.59*k,.38*k,[.108,.087,.053]);
+    limb(chest,fork,.4*k,.28*k,tone(bone,.93+r()*.33));
     for(let a=0;a<5;a++){
       const t=a*2.41+Math.sin(i)+r()*.63,u=k*Math.cos(t),v=k*Math.sin(t);
       const p=[lean+u*(.8+2*r()),h+(.38+1.9*r())*k,v*(.86+1.56*r())];
       const l=tone(bone,.75+.47*r());
-      spar(b,fork,p,.19*k,.09*k,l,WOOD,5);
-      spar(b,p,[p[0]+u*.57,p[1]+k*(.79+r()*2),p[2]+v*.87],.107*k,.018,l,WOOD,5);
-      if(r()<.77)spar(b,p,[p[0]+v*.87,p[1]+k*.62,p[2]-u*.67],.066*k,.006,l,WOOD,4);
-      spar(b,[0,y+1.02,0],[u*1.77,y-.4,v*1.77],.204*k,.064,heartwood,WOOD,5);
+      limb(fork,p,.19*k,.09*k,l,WOOD,5);
+      limb(p,[p[0]+u*.57,p[1]+k*(.79+r()*2),p[2]+v*.87],.107*k,.018,l,WOOD,5);
+      if(r()<.77)limb(p,[p[0]+v*.87,p[1]+k*.62,p[2]-u*.67],.066*k,.006,l,WOOD,4);
+      limb([0,y+1.02,0],[u*1.77,y-.4,v*1.77],.204*k,.064,heartwood,WOOD,5);
     }
     if(r()<.29){
-      for(let k=0;k<4;k++)b.cyl(lean,.14,.65+k*.1,h+.13*k,h+.135*(k+1),9,heartwood,WOOD);
+      for(let i=0;i<4;i++){
+        b.cyl(lean,.14,.65+i*.1,h+.13*i,h+.135*(i+1),9,heartwood,WOOD);
+        b.spindle(lean,.14,h+.13*i,h+.135*(i+1),.65+i*.1);
+      }
     }
   }
 }

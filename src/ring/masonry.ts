@@ -35,7 +35,7 @@ export function moveBoards(w:Shutter,night:boolean,dt:number){
   w.slide+=Math.sign(gap)*Math.min(Math.abs(gap),Math.max(0,dt)*1.17);
 }
 type Stair={across:boolean;grade:number;low:number;nose:number;thickness?:number};
-export interface Block {curve?:Rod;haunch?:{across:boolean;grade:number;span:number;shift:number};axes?:{c:number;s:number};stair?:Stair;bore?:number;lights?:Shutter[];indoor?:boolean;x:number;z:number;a:number;b:number;bottom:number;top:number;round:boolean;deck:boolean;rise:number}
+export interface Block {rake?:{grade:number;thickness:number};curve?:Rod;haunch?:{across:boolean;grade:number;span:number;shift:number};axes?:{c:number;s:number};stair?:Stair;bore?:number;lights?:Shutter[];indoor?:boolean;x:number;z:number;a:number;b:number;bottom:number;top:number;round:boolean;deck:boolean;rise:number}
 // One continuous walking line through the centres of the treads. Collision
 // probes can still clear the high nosings and the low soffit independently.
 function stairLine(q:Block,s:number,z:number){
@@ -49,13 +49,25 @@ function stairHeight(q:Block,s:number,z:number){
 }
 // Walking can take a stair, not snap from beneath a thin roof to its top.
 function stepUp(q:Block){
-  return q.stair?.thickness && !q.stair.nose ? Math.min(.29,q.stair.thickness) : q.deck?.76:.29;
+  if(q.rake)return Math.min(.29,q.rake.thickness);
+  if(q.stair)return q.stair.thickness&&!q.stair.nose?Math.min(.29,q.stair.thickness):.76;
+  // A narrow lintel or coping is not a stair. Never step through its underside.
+  return Math.min(q.deck&&Math.min(q.a,q.b)>=.65?.76:.29,q.top-q.bottom);
+}
+// Inclined rails are solid only between their two faces. Project onto
+// the actual run and clamp at the post rather than growing an AABB.
+function railTop(q:Block,s:number,z:number,r=0){
+  const {c,s:sn}=q.axes!,g=q.rake!.grade;
+  const x=delta(s-q.x)*c+(z-q.z)*sn+Math.sign(g)*r;
+  return q.top-Math.abs(g)*q.a+g*Math.max(-q.a,Math.min(q.a,x));
 }
 function underside(q:Block,s:number,z:number,r=0){
+  if(q.rake)return railTop(q,s,z,-r)-q.rake.thickness;
   const f=q.stair;
   if(q.haunch){
     const {across,grade,span,shift}=q.haunch;
-    const run=shift+(across?delta(s-q.x):z-q.z)-Math.sign(grade)*r;
+    const offset=q.axes?delta(s-q.x)*q.axes.c+(z-q.z)*q.axes.s:across?delta(s-q.x):z-q.z;
+    const run=shift+offset-Math.sign(grade)*r;
     // Project the reveal outside the springer without extrapolating
     // the steepest tangent down into the water passage.
     return q.bottom+Math.abs(grade)*span+grade*Math.max(-span,Math.min(span,run));
@@ -64,7 +76,8 @@ function underside(q:Block,s:number,z:number,r=0){
 }
 function inside(q:Block,x:number,z:number){
   if(q.axes){const {c,s}=q.axes;[x,z]=[x*c+z*s,z*c-x*s];}
-  if(Math.abs(x)>q.a||Math.abs(z)>q.b)return false;
+  // Two rotated wedges can disagree by a few ulps at the crown.
+  if(Math.abs(x)>q.a+1e-8||Math.abs(z)>q.b+1e-8)return false;
   if(!q.round)return true;
   const d=x*x+z*z;
   return d<=q.a*q.a&&(!q.bore||d>=q.bore*q.bore);
@@ -140,7 +153,20 @@ export class Masonry {
   beam(x:number,z:number,length:number,width:number,bottom:number,top:number,angle:number){
     const c=Math.cos(angle),s=Math.sin(angle);
     const q=this.add(x,z,Math.abs(length*c)+Math.abs(width*s),Math.abs(length*s)+Math.abs(width*c),bottom,top);
-    q.axes={c,s};q.a=length/2;q.b=width/2;
+    q.axes={c,s};q.a=length/2;q.b=width/2;return q;
+  }
+  // Around a drum the opening is tangent to the circle. Resolve each
+  // wedge along its own axis rather than a chain of overlapping discs.
+  archBeam(s:number,z:number,a:number,width:number,depth:number,mid:number,rise:number,top:number,skirt:number){
+    const shift=skirt*.5;
+    const q=this.beam(s+shift*Math.cos(a),z+shift*Math.sin(a),width+Math.abs(skirt),depth,mid-Math.abs(rise),top,a);
+    q.haunch={across:true,grade:2*rise/width,span:width*.5,shift};
+    return q;
+  }
+  rail(s:number,z:number,h:number,ds:number,dz:number,dh:number,width:number,thickness:number){
+    const length=Math.hypot(ds,dz);
+    const q=this.beam(s+ds/2,z+dz/2,length,width,h+Math.min(0,dh),h+Math.max(0,dh)+thickness,Math.atan2(dz,ds));
+    q.rake={grade:dh/length,thickness};
   }
   stairs(across:boolean,centre:number,start:number,end:number,width:number,low:number,high:number,count:number,bottom:number,thickness?:number){
     const mid=(start+end)/2,run=Math.abs(end-start),nose=count?(high-low)/(2*count):0;
@@ -159,6 +185,12 @@ export class Masonry {
     for(const list of this.grid.values())for(const q of list)if(q.deck&&!q.rise&&!q.indoor)result.add(q);
     return result;
   }
+  nearConstruction(s:number,z:number,r:number){
+    for(let i=Math.floor((s-r)/cell);i<=Math.floor((s+r)/cell);i++)
+      for(let j=Math.floor((z-r)/cell);j<=Math.floor((z+r)/cell);j++)
+        if(this.grid.has(key(i,j)))return true;
+    return false;
+  }
   local(s:number,z:number){return this.grid.get(key(Math.floor(wrap(s)/cell),Math.floor(z/cell)));}
   support(s:number,z:number,h:number){
     let y=-Infinity;
@@ -172,9 +204,10 @@ export class Masonry {
     }
     const list=this.local(s,z);if(!list)return y;
     for(const q of list){
+      if(h<q.bottom-.76)continue;
       const x=delta(s-q.x),d=z-q.z;
       if(!inside(q,x,d))continue;
-      const top=q.curve?sweepHeight(q.curve,s,z,1):q.stair?stairHeight(q,s,z):q.top-q.rise*Math.abs(x)/q.a;
+      const top=q.curve?sweepHeight(q.curve,s,z,1):q.rake?railTop(q,s,z):q.stair?stairHeight(q,s,z):q.top-q.rise*Math.abs(x)/q.a;
       if(h>=top-stepUp(q))y=Math.max(y,top);
     }
     return y;
@@ -203,7 +236,7 @@ export class Masonry {
   }
   // Walking tolerates small steps. A camera near plane must clear the actual
   // deck and roof, including their undersides, without the step allowance.
-  eyeGap(s:number,z:number,h:number,r:number){
+  eyeGap(s:number,z:number,h:number,r:number,builtOnly=false){
     let gap=Infinity;
     if(Math.abs(s-centre)<5 && Math.abs(z)<leaf+approach+2){
       const d=leaf-Math.abs(z),a=this.leafAngle,y=h-deckHeight;
@@ -211,7 +244,7 @@ export class Masonry {
         Math.min(Math.max(-d-approach,d,y-top,-thickness-y)-r,boardGap(d,y,a,r,top)));
       gap=Math.min(distance(Math.abs(s-centre)-half,0),distance(Math.abs(Math.abs(s-centre)-rail)-.09,1.12));
     }
-    for(const bed of this.strata){
+    if(!builtOnly)for(const bed of this.strata){
       const q=bed.at(s,z,true);
       if(q)gap=Math.min(gap,Math.max(-q.edge-r,h-q.high-r,q.low-h-r));
     }
@@ -222,10 +255,11 @@ export class Masonry {
         gap=Math.min(gap,sweepContact(q.curve,s,z,h,0,r).distance);
         continue;
       }
+      if(h<q.bottom-1||h>q.top+1)continue;
       let x=delta(s-q.x),d=z-q.z;
       if(q.axes){const a=q.axes;[x,d]=[x*a.c+d*a.s,d*a.c-x*a.s];}
       x=Math.abs(x);d=Math.abs(d);
-      if(x>q.a+2||d>q.b+2||h<q.bottom-1||h>q.top+1)continue;
+      if(x>q.a+2||d>q.b+2)continue;
       // Only the field glass (a single ray) passes through the actual
       // gap between boards and mullions. The orbit and body stay inside.
       if(r===0&&q.lights&&x<1.9&&Math.abs(x-.917*Math.round(x/.917))>.058&&
@@ -233,7 +267,7 @@ export class Masonry {
       const stair=q.stair,margin=stair?Math.abs(stair.grade)*r:0;
       // Use the leading edges, not the eased foot path, even on the
       // first tread.
-      const top=stair?Math.min(q.top,Math.max(stair.low,stairLine(q,s,z)+margin)+2*stair.nose):q.top-q.rise*Math.min(1,Math.max(0,x-r)/q.a);
+      const top=q.rake?railTop(q,s,z,r):stair?Math.min(q.top,Math.max(stair.low,stairLine(q,s,z)+margin)+2*stair.nose):q.top-q.rise*Math.min(1,Math.max(0,x-r)/q.a);
       const side=q.round?Math.max(Math.hypot(x,d)-q.a,q.bore?q.bore-Math.hypot(x,d):-Infinity):Math.max(x-q.a,d-q.b);
       gap=Math.min(gap,Math.max(side-r,(h-top-r)*3,(underside(q,s,z,r)-margin-h-r)*3));
     }
@@ -276,7 +310,7 @@ export class Masonry {
         if(len<radius){s+=hit.u*(radius/len-1);z+=hit.w*(radius/len-1);}
         continue;
       }
-      const top=q.stair?stairHeight(q,s,z):q.top-q.rise*Math.min(1,Math.abs(delta(s-q.x))/q.a);
+      const top=q.rake?railTop(q,s,z,r):q.stair?stairHeight(q,s,z):q.top-q.rise*Math.min(1,Math.abs(delta(s-q.x))/q.a);
       if(h+height<underside(q,s,z,r)||h>=top-stepUp(q))continue;
       if(q.axes){
         const a=q.axes,x=delta(s-q.x),d=z-q.z;

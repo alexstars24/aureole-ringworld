@@ -28,12 +28,15 @@ try{
       const a=local(idx[i]),b=local(idx[i+1]),c=local(idx[i+2]);
       const u=strip(b[0]-a[0]),v=b[1]-a[1],w=b[2]-a[2],e=strip(c[0]-a[0]),f=c[1]-a[1],k=c[2]-a[2];
       const nx=v*k-w*f,nz=w*e-u*k,area=Math.hypot(nx,nz)*.5;
-      if(area<1||Math.abs(u*f-e*v)>.003*area||Math.max(0,w,k)-Math.min(0,w,k)<1.6)continue;
+      // Include narrow posts, lintels, fascia boards and projecting
+      // stones. Walkable stair noses are support surfaces, not walls.
+      const tall=Math.max(0,w,k)-Math.min(0,w,k);
+      if(area<.045||Math.abs(u*f-e*v)>.01*area||tall<.22)continue;
       const s=wrap(a[0]+(u+e)/3),z=a[1]+(v+f)/3,h=a[2]+(w+k)/3;
-      if(h<scene.groundAt(s,z)+.1)continue;
+      if(h<scene.groundAt(s,z)+.09)continue;
       const material=g.attributes.bcol.array[idx[i]*4+3];
-      // The woven banners are drapery, not structural walls.
-      if(material===15)continue;
+      // Preserve the large-wall check even for new material codes.
+      if(material===15||(material===31||material===61)&&(tall<1.6||area<1))continue;
       samples++;
       const [x,y]=__dbg.collideHouses(s,z,.35,h-.8);
       if(Math.hypot(strip(x-s),y-z)<.001)gaps.push([area,s,z,h,...a,...b,...c,material].map(x=>+x.toFixed(2)));

@@ -185,10 +185,10 @@ export function windlass(B:Builder,y:number,part:(n:number)=>void){
   for(let j=0;j<16;j++){
     const a=j+.016,b=j+.984,h=.914+.009*Math.sin(j*35),c=tint([.43,.397,.337],.86+Math.cos(j*3.2)*.16);
     const uv=[[0,0],[.39,0],[.39,.32],[0,.32]];
-    B.quad([p(a,.724,h),p(b,.724,h),p(b,1.065,h),p(a,1.065,h)],uv,[0,1,0],c,STONE);
+    B.quad([p(a,.724,h),p(b,.724,h),p(b,1.065,h),p(a,1.065,h)],uv,[0,1,0],c,STONE,-1-j*.617);
     for(const k of [-1,1]){
       const r=k>0?1.065:.724,d=(j+.5)*Math.PI/8;
-      B.quad([p(b,r,.72),p(a,r,.72),p(a,r,h),p(b,r,h)],uv,[k*Math.cos(d),0,k*Math.sin(d)],c,STONE);
+      B.quad([p(b,r,.72),p(a,r,.72),p(a,r,h),p(b,r,h)],uv,[k*Math.cos(d),0,k*Math.sin(d)],c,STONE,-1-j*.617);
     }
   }
   B.cyl(0,0,.724,y+.15,y+.74,16,slate,WALL+8);

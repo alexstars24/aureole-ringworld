@@ -30,6 +30,14 @@ Preserve the old camera, lens, resolution, hour and sun. Compare both builds on 
 
 ## Pasture across distance
 
+**Look down, then look across.** A healthy meadow hides the soil at the feet. Short, outward-turning leaves close the space below taller clumps. A worn path and the bed of a seasonal feeder can stay bare. Preserve the openings and the relative height of the plants in the next view. Against the light, the bright edge belongs to the exposed heads, not a whole pale band across the slope.
+
+![Same green pasture from foot level to the brow, old build left](concepts/closed-meadow.jpg)
+
+![Dry leaves and swaths, then a single coping stone rather than a patch of paving](concepts/heads-and-coping.jpg)
+
+These are matched game views from `f33845a` and the following build. The near change is stronger than the distant one. Compare the contact between cap and wall as well as the top face. Mortar belongs between courses, not across the exposed face of a single stone.
+
 ![Generated studies of sheltered grass and an exposed pasture](concepts/pasture-briefs.jpg)
 
 **Sunburst studies, not game views.** Ask where grass can retain moisture after surface water has gone, and where a shorter neighbouring stand should still interrupt the skyline. These are composition studies; neither accurately predicts the apparent curvature of the ring.

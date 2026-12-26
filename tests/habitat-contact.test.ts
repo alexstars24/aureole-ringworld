@@ -5,7 +5,8 @@ import {savanna,dryWash} from '../src/ring/rain-shadow.ts';
 import {growingRegion,REGION_LEN,REGIONS} from '../src/ring/regions.ts';
 import {pastureCells,pastureBeds,hummockGeometry,outerStand} from '../src/render/meadow-cells.ts';
 import {Neighbours} from '../src/game/neighbours.ts';
-import {timber} from '../src/game/scenery.ts';
+import {Masonry} from '../src/ring/masonry.ts';
+import {timberClearance,timber} from '../src/game/scenery.ts';
 
 it('keeps the base of trees and the next boulder distinct across cell and ring boundaries',()=>{
   for(const s of [0,12,10440]){
@@ -87,4 +88,32 @@ it('blocks the side of the head at a branch and a rock overhang without closing 
     at:(s:number)=>s>=.12?{low:2.2,high:2.6}:undefined}],5);
   expect(n.soffit(0,0,0,.16)).toBeCloseTo(2.264);
   expect(n.soffit(-.1,0,0,.16)).toBe(Infinity);
+});
+
+it('tests a bough against construction without clearing the whole canopy radius',()=>{
+  const m=new Masonry();
+  m.add(1,10,.07,4,2,5);
+  const clear=timberClearance(m,[]);
+  const fits=(h:number)=>clear(CIRC-2,10,0,8,1,()=>({
+    s:CIRC-2,z:10,h:0,r:.23,extent:6,top:8,build:()=>[
+      {s:CIRC-2,z:10,h,x:5,d:0,y:0,r:.09,dr:-.04,low:h-.09,high:h+.09}]
+  }));
+  expect(fits(4)).toBe(false);
+  expect(fits(5.5)).toBe(true);
+  expect(fits(1)).toBe(true);
+});
+
+it('follows an inclined rail while leaving space below and beside it',()=>{
+  const m=new Masonry();
+  m.rail(300,100,1,3,4,2,.12,.09);
+  for(const t of [.1,.5,.9]){
+    const s=300+3*t,z=100+4*t,h=1+2*t;
+    expect(m.soffit(s,z,0)).toBeCloseTo(h);
+    expect(m.support(s,z,h+.15)).toBeCloseTo(h+.09);
+    expect(m.support(s,z,h-.04)).toBe(-Infinity);
+    expect(m.eyeGap(s,z,h+.04,.01)).toBeLessThan(0);
+    expect(m.eyeGap(s+.32,z-.24,h+.04,.01)).toBeGreaterThan(0);
+    expect(m.push(s,z,h-.3,.08,.12)).toEqual([s,z]);
+    expect(m.push(s,z,h-.3,.08,.35)).not.toEqual([s,z]);
+  }
 });

@@ -113,14 +113,15 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const cutUV=select(rise.greaterThan(max(pitch,abs(face.z))),vec2(east,positionWorld.z),
     vec2(across.add(level.mul(.087)),course));
   const rough=kind.equal(STONE).or(bcol.r.lessThan(.36));
+  const single=stone.and(len.lessThan(0));
   const rockScan=select(flat,2,select(rough,1,0));
-  const masonry=select(brick,5,select(plaster.or(tread),FISSURE_LAYER,rockScan));
+  const masonry=select(brick,5,select(plaster.or(tread).or(single),FISSURE_LAYER,rockScan));
   const sloping=select(tile,4,select(slate,SLATE,select(reed,REED,select(turf,SOD,select(sheet,FISSURE_LAYER,1)))));
   const built=select(timber,HEARTWOOD,select(linen.or(paper),FABRICS,select(roof,sloping,masonry)));
   const scan=select(rock.or(calcite),KARST_LAYER,select(soil,EARTH_LAYER,built));
   const scale=select(tile,4.35,select(slate,3.63,select(reed,2.9,select(turf,5.22,
     select(brick,1.95,select(plaster,3.29,select(flat,2.9,select(rough,3.5,3.74))))))));
-  const scale0=select(tread,4.86,select(rock,6.34,select(soil,3.17,select(calcite,1.6,scale))));
+  const scale0=select(tread.or(single),4.86,select(rock,6.34,select(soil,3.17,select(calcite,1.6,scale))));
   // Cut sod has straight joints; the wild cap must never use roof tiles.
   const strip=positionWorld.x.atan(positionWorld.y.negate()).mul(R);
   const wallU=select(pitch.greaterThan(abs(face.z)),positionWorld.z,strip);
@@ -136,7 +137,8 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   // Derive both the mip and tangent from continuous coordinates. Moving
   // a board to a different part of the scan never blurs its neighbour.
   const du=dFdx(uv).mul(1.18),dv=dFdy(uv).mul(1.18);
-  const shift=select(timber,wood.shift,select(paintedGlass.or(rock).or(soil).or(bonded),vec2(0),vec2(key.mul(.73),key.mul(.46))));
+  const stoneShift=select(single,vec2(len.mul(.83),len.mul(.59)),vec2(0));
+  const shift=select(timber,wood.shift,select(paintedGlass.or(rock).or(soil).or(bonded).or(single),stoneShift,vec2(key.mul(.73),key.mul(.46))));
   const photo=texture(map,uv.add(shift)).depth(int(select(rose,ROSE_LAYER,select(woven,WEAVE_LAYER,scan)))).grad(du,dv);
   // Where the lime has let go the second layer is actual underlying
   // rubble; it reads at street scale. On other surfaces it is fine relief.

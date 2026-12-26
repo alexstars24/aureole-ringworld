@@ -143,3 +143,16 @@ it('carries ceiling joists and lamp rims in the shop plan without closing the ai
   expect(pushRoom(q,0,-6,.32,0,1.8)).toEqual([0,-6]);
   expect(pushRoom(q,0,-6,.32,1,1.8)).not.toEqual([0,-6]);
 });
+
+it('keeps a single stone free of wall joints without breaking the adjoining course',()=>{
+  const b=new Builder(),lime=[.51,.47,.35];
+  b.at(118,27,Math.PI/2);
+  b.box(0,1,0,.24,0,.56,lime,WALL+8,true);
+  b.box(1,2,0,.24,0,.56,lime,WALL+8,true);
+  b.box(0,11,0,3,0,.4,lime,WALL+8);
+  const {meta2}=b.finish();
+  expect(meta2[0]).toBeLessThan(0);
+  expect(meta2[0]).not.toEqual(meta2[48]);
+  for(let i=0;i<48;i+=2)expect(meta2[i]).toBe(meta2[0]);
+  expect(meta2[96]).toBe(0);
+});

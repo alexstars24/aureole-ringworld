@@ -8,6 +8,8 @@ Use the [design principles](PRINCIPLES.md) to decide which relationships a gener
 
 **Grass across distance.** Keep mineral ground, the low sward and the exposed stems separate. The sward shares the folding land geometry, writes depth and leaves gaps according to the growth survey. Only the land supports a boot. The nearest water level applies at its bank, not across a drainage divide. `meadowAt` supplies rooted patches, individual blades and flowers. Share growth and curing, not a final tint.
 
+Close basal leaves reach 5.4 m on independent sites. Do not clear a disc at the camera. Limit transmittance by projected size and head height instead of boosting the brightness of complete colonies.
+
 Keep the detailed root survey within 77 m. Five overlapping spacings in `meadow-cells.ts` carry folded groups to 1,440 m in one indirect draw. Root each wide fold on the matching triangle grid, not the extrapolated tangent of its centre. Stable addresses alone do not settle equal-depth fragments: use the ordered visibility list for the far stand. The light can change without rebuilding that list. Test frozen light, clock-only motion and a return across the cell snap separately.
 
 **Follow a change from cause to effect.** The [roadmap](ROADMAP.md) sets the next playable test. [Game design](GAME_DESIGN.md) defines the behaviour. This document maps that behaviour to code. Setting proposals do not change a build.
@@ -91,19 +93,23 @@ Shape both banks in `tools/bake/banks.ts`. Keep the river, road and seats aligne
 
 Keep lots clear of paths and gardens. Share doors, walls, supports and fittings between `rooms.ts`, the masonry registry and `src/render/household.ts`. Round contact at rectangular corners; test glancing entries. Sweep from the previous body position after neighbour separation. Contact can slide along a wall but cannot eject a free body through the far face of a second obstacle. Use the shortest ring delta for both the sweep and local masonry. An arch has a signed grade, span and springing point; clamp a shoulder to the actual reveal. Test a vault landing at its own height, not by dragging that height backwards through the obstacle. Suppress fine relief under floors on CPU and GPU, not only in the bake. The counter, visitors, wear and sound share `src/ring/workday.ts`. Check every skiff course for depth and pier clearance.
 
+Use `Builder` with the active masonry registry. Rotated solid boxes, braces, turned fittings and vault wedges use its current local frame. Sloping members have two limits: keep the underside open, resolve a shoulder at its leading edge and take the centre height for a foot. Test the key where two inclined cuts meet. A negative face length on solid masonry identifies one cut of stone without borrowing the lighting seed. Never use that marker for wall bays.
+
 ### Wall and view sweeps
 
 Run these on the same disk build and GPU. Use separate capture directories. Do not run other captures during a timing pass.
 
 ```sh
+node tools/solid-review.mjs Ringworld.html
 node tools/wall-review.mjs captures/walls Ringworld.html
+node tools/free-roam.mjs captures/doors Ringworld.html --doors
 FAST=1 node tools/wall-review.mjs captures/fast Ringworld.html
 node tools/ring-review.mjs captures/ring Ringworld.html
 ROOMS=outside node tools/ring-review.mjs captures/entries Ringworld.html
 ROOMS=inside node tools/ring-review.mjs captures/exits Ringworld.html
 ```
 
-- Check the centres of large upright building triangles above ground (area ≥ 1 m², height ≥ 1.6 m, excluding hanging fabric). Independently drive room perimeters from clear starts at 44 cm spacing, straight and oblique, both ways. Fast mode attempts 1.5 m at once. Report obstructed starts separately. Use `free-roam`, `door-sight` and `presence` for the openings, camera and stairs.
+- Check upright triangle centres from 0.09 m above ground, projected area ≥ 0.045 m² and height ≥ 0.22 m. Keep the large-face pass for linen and stair noses (1 m² / 1.6 m); a short tread needs a landing check, not a wall response. Woven banners are flexible. Independently drive room perimeters from clear starts at 44 cm spacing, straight and oblique, both ways. Fast mode attempts 1.5 m at once. Report obstructed starts separately. Use `free-roam`, `door-sight` and `presence` for the openings, camera and stairs.
 - The ring sweep adds three eye heights every 500 m to the landmark list. The two room sweeps face the threshold from either side. At 800 × 500 with time held, turn −0.009°, 0°, +0.009°, 0°. `jump` counts centre luminances outside both neighbours by ≥12 levels; `max` is the largest connected group. `back` counts differences ≥8 on returning to exactly the same pose. Check the PNGs and amplified reversal maps, then replay the route. `ONLY=entry-15` selects one station within its mode. `MAX_CLUSTER` optionally gates a matched comparison. These are diagnostic pixels, not a count of bugs.
 
 ## Saves

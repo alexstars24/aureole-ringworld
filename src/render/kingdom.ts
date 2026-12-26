@@ -39,13 +39,13 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    B.box(x-w/2,x+w/2,b,t,d-l/2,d+l/2,color,material,deck||!solid&&t-b<.75);
    // Masonry, including recessed backs, parapets and transverse beams,
    // is structural by default. Thin relief and painted lights are not.
-   if(solid||material!==GLOW&&Math.min(w,l)>=.15&&
-     (t-b>=1.5||t-b>=.14&&Math.max(w,l)>=.88||t-b>=.58&&Math.min(w,l)>=.21))
+   if(solid||material!==GLOW&&Math.min(w,l)>=.05&&
+     (t-b>=.21||t-b>=.075&&Math.max(w,l)>=.27))
      body.add(s+x,z+d,w,l,b,t,false,deck);
  }
  function shaft(x:number,d:number,r:number,b:number,t:number,color=chalk,solid=false,n=12){
    B.cyl(x,d,r,b,t,n,color,color===gold?METAL:stone);
-   if(solid||r>=.18&&t-b>=.45)body.add(s+x,z+d,2*r,2*r,b,t,true);
+   if(solid||r>=.04&&t-b>=.12)body.add(s+x,z+d,2*r,2*r,b,t,true);
  }
  function taper(x:number,d:number,r:number,r2:number,y:number,t:number,c:number[],sides=12){
    const slope=(r-r2)/(t-y),norm=Math.hypot(1,slope);
@@ -157,6 +157,9 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    block(x+dir*.301,d,.74,2.28,y-.14,y+.023,base);
  }
  function lantern(x:number,d:number,b:number){
+   body.add(s+x,z+d,.398,.39,b,b+.542);
+   body.add(s+x,z+d,.222,.231,b+.539,b+.605);
+   body.add(s+x,z+d,.068,.067,b+.58,b+.814);
    block(x,d,.25,.26,b+.065,b+.466,[.77,.58,.26],GLOW);
    for(const h of [0,.46])block(x,d,.398,.39,b+h,b+h+.082,ink,WOOD);
    for(const f of [-1,1])for(const j of [-1,1])block(x+f*.132,d+j*.132,.036,.038,b,b+.535,oak,WOOD);
@@ -300,18 +303,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  // A radial voussoir arch with a closed soffit, tapered limestone trim and
  // masonry spandrels. Runs north-south in the unrolled world.
  function arch(x:number,d:number,span:number,depth:number,spring:number,rise:number,top:number,n=28){
-   vault(B,x,d,span,depth,spring,rise,top,n,(centre,width,bottom,halfRise,skirt)=>{
-     // Use both ends of the sloping intrados, not a rectangular plug.
-     body.arch(s+x,z+centre,false,width,depth,bottom,halfRise,top);
-     // Include the projecting archivolt, not an extrusion of the whole wall.
-     const lip=span>32?1.64:.167,band=Math.min(top-spring-rise,Math.max(.28,rise*.074));
-     for(const sign of [-1,1]){
-       // The outer contour follows a second ellipse. The moulding
-       // extends sideways at the springers, vertically at the crown.
-       body.arch(s+x+sign*(depth+lip)*.5,z+centre,false,width,lip,
-         bottom,halfRise,bottom+Math.abs(halfRise)+band,skirt);
-     }
-   });
+   vault(B,x,d,span,depth,spring,rise,top,n);
  }
  // The aqueduct's 16 m bays and the street's 20 m bays coincide at
  // every fourth shop. Mirror those doors to the clear side of the pier.
@@ -677,6 +669,12 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    // One continuous field of coloured panes sunk behind the limestone.
    // The radial ribs return to the wall. The inner bevel catches light
    // from below as the sun moves along the river.
+   // Resolve the projecting rose in horizontal chords; leave
+   // the outside corners of the gable clear.
+   for(let j=-12;j<12;j++){
+     const half=r*Math.sqrt(1.092**2-((j+.5)*1.092/12)**2);
+     B.bearing(x-.19,d,.38,2*half,y+j*r*1.092/12,y+(j+1)*r*1.092/12);
+   }
    const n=80,point=(a:number,t:number)=>[.5+.5*Math.cos(a)*t,.5+.5*Math.sin(a)*t];
    const moulding=[[.109,.147,.27,gold,METAL],[.369,.425,.224,trim,stone],
      [.844,.88,.16,gold,METAL],[.963,1.038,.38,trim,stone],[1.038,1.092,.21,sand,stone]] as const;
@@ -715,11 +713,15 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      B.quad([p(-1,b),p(1,b),p(1,y),p(-1,y)],[[0,0],[w,0],[w,h],[0,h]],[-1,0,0],c,mat);
      B.tri([p(-1,y),p(1,y),p(0,y+1.77*r)],[[0,h],[w,h],[w/2,h+1.77*r]],[-1,0,0],c,mat);
    };
-   body.add(s+x-.16,z+d,.32,w*1.26,b,y);
+   // The belfry repeats these on four rotated fronts. Its street
+   // origin is not the origin of a window in the upper builder frame.
+   B.bearing(x-.16,d,.32,w*1.26,b,y);
+   const trimBox=(u:number,W:number,D:number,lo:number,hi:number)=>
+     B.solidBox(u-W/2,u+W/2,lo,hi,d-D/2,d+D/2,trim,stone);
    draw(.14,w*.63,trim,stone);draw(.27,w*.51,ink,METAL);draw(.31,w*.445,[.072,.118,.147],GLASS);
-   block(x-.37,d,.21,w*.059,b,y+w*.64,trim,stone);
-   block(x-.39,d,.27,w*.92,y-w*.17,y-w*.08,trim,stone);
-   block(x-.31,d,.84,w*1.47,b-.41,b+.06,trim);
+   trimBox(x-.37,.21,w*.059,b,y+w*.64);
+   trimBox(x-.39,.27,w*.92,y-w*.17,y-w*.08);
+   trimBox(x-.31,.84,w*1.47,b-.41,b+.06);
  }
  // The council chamber has a gable perpendicular to the lower halls.
  block(-61,0,39,45,251,272.21,sand,stone,true,true);
@@ -782,9 +784,9 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      taper(x,u,1.34,.15,325,328,patina,8);
      body.add(s+x,u,1.55,1.55,325,328,true);
    }
-   vault(B,x,0,15.1,3.14,311,6,319,14,(d,w,h)=>body.add(s+x,d,3.14,w,h,319));
+   vault(B,x,0,15.1,3.14,311,6,319,14);
    B.at(s-61,k*9.2,0);
-   vault(B,0,0,15.1,3.14,311,6,319,14,(d,w,h)=>body.add(s-61+d,k*9.2,w,3.14,h,319));
+   vault(B,0,0,15.1,3.14,311,6,319,14);
    B.at(s,z,Math.PI/2);
  }
  for(const y of [302,318.9]){
@@ -1015,7 +1017,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  // rotation puts their spans parallel to the shore instead of the channel.
  function crossArch(x:number,d:number,span:number,depth:number,spring:number,rise:number,top:number){
    B.at(s+x,z+d,0);
-   vault(B,0,0,span,depth,spring,rise,top,12,(u,w,h,r)=>body.arch(s+x+u,z+d,true,w,depth,h,r,top));
+   vault(B,0,0,span,depth,spring,rise,top,12);
    B.at(s,z,Math.PI/2);
  }
  // Paired abutments. The dark domes of the two water courts sit above
@@ -1089,8 +1091,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    // Side curtains with open gates below the parapet.
    for(const x of [103.5,132.5]){
      B.at(s+x,z+k*59,0);
-     vault(B,0,0,17,4,seat.h-7,7,seat.h+9,14,
-       (d,w,y)=>body.add(s+x+d,z+k*59,w,4,y,seat.h+9));
+     vault(B,0,0,17,4,seat.h-7,7,seat.h+9,14);
      at(seat.s,seat.z);
      for(const a of [-1,1])block(x+a*9.5,k*59,2.4,4.2,seat.h-16,seat.h+9,base,stone,true);
      block(x,k*59,20,4.55,seat.h+8.7,seat.h+9,trim,stone,true);
@@ -1196,8 +1197,12 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      const u=x+q*2.71;
      block(u,0,.37,11,h+7.78,h+8.21,oak,WOOD);
      shaft(u,0,.123,h+5.91,h+7.86,oak);
-     for(const [bottom,top,r0,r1] of [[3.64,3.88,1.72,1.72],[3.88,4.47,1.72,1.13],[4.47,5.91,1.13,.91],[5.91,6.31,.91,.15]])
+     for(const [bottom,top,r0,r1] of [[3.64,3.88,1.72,1.72],[3.88,4.47,1.72,1.13],[4.47,5.91,1.13,.91],[5.91,6.31,.91,.15]]){
        taper(u,0,r0,r1,h+bottom,h+top,[.319,.181,.06],16);
+       const cuts=Math.max(1,Math.ceil(Math.abs(r1-r0)/.132));
+       for(let i=0;i<cuts;i++)B.spindle(u,0,h+bottom+(top-bottom)*i/cuts,
+         h+bottom+(top-bottom)*(i+1)/cuts,r0+(r1-r0)*(i+.5)/cuts);
+     }
      shaft(u,0,.17,h+3.27,h+3.81,base);
    }
    block(x,0,13.23,13.1,h+11.49,h+12.24,trim,stone,true,true);
@@ -1219,7 +1224,9 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
        block(i*centre,d,w,1.73,f-16,f+.58,base,stone,true);
        block(i*centre,d,w+.18,1.99,f+.55,f+.84,trim);
        for(let q=-2;q<=2;q++){
-         const x=i*(centre+q*7.25);
+         // Turn the last buttress out to the pier end. Its cap must
+         // not project into the townhouse steps on the other side.
+         const x=i*(centre+q*7.25+(q===2?1.38:0));
          block(x,d+1.02,1.17,1.38,f-14,f+.55,grey,stone,true);
          block(x,d+1.02,1.45,1.63,f-.42,f+.26,chalk);
        }
@@ -1295,7 +1302,9 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
    for(const u of [-6,0,6])for(const v of [-7.5,0,7.5])h=Math.max(h,floor(s+x+u,d+v)-1.47);
    hall(x,d,12,15,h+1.65,h+7.8,oak,slate);
    for(const a of [-1,1])for(const b of [-1,0,1])shaft(x+a*5,d+b*6,.51,h-7,h+1.73,base,true);
-   block(x,d,13,16,h+1.44,h+1.71,base,WOOD,true,true);
+   // Stop the bearer behind the sill instead of projecting it through
+   // the first two risers. Keep the overhang on the rear of the store.
+   block(x+side*.33,d,12.34,16,h+1.44,h+1.71,base,WOOD,true,true);
  }
  for(const d of [-50,50])for(const i of [-1,1]){
    block(i*3.1,d,.76,.76,14,27,oak,WOOD,true);block(i*3.1,d,.85,.88,26,26.59,trim,WOOD);
@@ -1644,7 +1653,6 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
  }
  for(const t of seats){
    at(t.s,t.z);
-   body.add(t.s-5.8,t.z+2,2.15,2.15,t.h-.5,t.h+2.45,true);
    // Market drives around the central well rather than across the door.
    for(const side of [-1,1]){
      const x=side*market.back,y=floor(t.s+x,t.z+market.z);

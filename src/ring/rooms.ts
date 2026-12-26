@@ -323,7 +323,8 @@ export function pushRoom(q: House,x: number,z: number,r: number,y: number,bodyHe
     const lift=rakeHeight(box,Math.max(x0,Math.min(x1,x)),Math.max(z0,Math.min(z1,z)));
     if(y>=y1+lift-step-1e-5||y+bodyHeight<=y0+lift)continue;
     // Test the cheek at the foot, not the riser two steps ahead.
-    if(step&&z>z1)continue;
+    // A body below the entire plinth cannot climb the first riser.
+    if(step&&z>z1+1e-5&&y>=y0)continue;
     const point=clearBox(x,z,r,x0,x1,z0,z1);
     if(point)[x,z]=point;
   } };

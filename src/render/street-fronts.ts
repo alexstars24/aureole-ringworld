@@ -49,6 +49,7 @@ export function eaves(B:Builder,q:House,heading:number,w:number,d:number,y:numbe
     }
     const top=y-.214,t=k*(d*.5+.083),h=top-.25,foot=q.floor+.092;
     B.cyl(x,t,.064,foot,h+.043,8,metal,METAL);
+    B.spindle(x,t,foot,h+.043,.064);
     for(const level of [foot+.162,h-.21,h-.72])B.cyl(x,t,.081,level,level+.063,8,edge,METAL);
     const start=k*(z+.148);
     // Fit the pitch of the return; no disconnected or floating spout.
@@ -241,6 +242,10 @@ export function pendant(b:Builder,x:number,top:number,z:number,size:number,power
   if(power)b.lamp(x,top-2.11*size,z,power);
   const iron=[.075,.063,.045],brass=[.347,.182,.047],horn=[.491,.332,.162];
   const r=size,h=top-3.46*r;
+  // Share the local frame with the mesh, including rotated balconies.
+  b.spindle(x,z,h,h+2.41*r,1.16*r);
+  b.spindle(x,z,h+2.41*r,h+2.58*r,1.39*r);
+  b.spindle(x,z,h+2.58*r,top,.34*r);
   const cap:Course[]=[[1.1*r,.27*r,iron,METAL],[.96*r,.39*r,brass,METAL],
     [1.16*r,2.41*r,horn,LANTERN],[1.39*r,2.48*r,brass,METAL],
     [1.37*r,2.58*r,iron,METAL],[.34*r,3.11*r,iron,METAL],[.16*r,3.12*r,brass,METAL],[0,3.24*r,iron,METAL]];

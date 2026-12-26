@@ -63,7 +63,10 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
     function box(x:number,t:number,w:number,d:number,y:number,end:number,c:Tint,mat=sandstone,solid=false){
       if(y>=end)return;
       B.box(x-w/2,x+w/2,y,end,t-d/2,t+d/2,c,mat,!solid||y>base+.01);
-      if(solid)body.add(s+x,z+t,w,d,y,end);
+      // Narrow hoist posts, projecting knees and stored planks have
+      // physical sections. Leave the hanging cloth flexible.
+      if(solid||mat!==LINEN&&end-y>=.12&&Math.min(w,d)>=.06)
+        body.add(s+x,z+t,w,d,y,end);
     }
     // A closed ridge with raked flashings and a deep eave. Sloped planes
     // have metre UVs even where a shallow turf roof meets the verge.
@@ -92,7 +95,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
       if(cover===lichen){
         turfRoof(B,s+x,z+t,0,y,h,length,run,length,c);
         B.at(s,z,Math.PI/2);
-      }else box(x,t,.29,2*length+.38,y+h-.17,y+h+.11,c,mat);
+      }else box(x,t,.29,2*length+.38,y+h-.17,y+h+.11,c,mat,true);
     }
     // The dock sheds are open clear through to the water. Mooring piles
     // carry two narrow walks; there is no invisible building in the channel.
@@ -119,6 +122,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
           for(let j=0;j<6;j++)box(k*(a-.73-.37*j),face,.46,.42,e-2.11+j*.329,e-1.62+j*.329,oak,WOOD);
           const x=k*(a-1.16);
           for(let j=0;j<4;j++)box(x,face-side*5,.65,4.67,base+.16*j,base+.16*j+.14,j%2?reed:oak,WOOD);
+          B.spindle(x,face-side*2,base,base+.766,.32);
           for(const h of [0,.18,.41,.59])B.cyl(x,face-side*2,.32,base+h,base+h+.176,10,h===.18||h===.41?reed:oak,WOOD);
         }
         const drop=seed<.4?1.72:.71;
@@ -142,7 +146,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         if(soil>cap-.18)continue;
         const belt=cap-.29*Math.floor((cap-soil-.14)/.29);
         const block=(lo:number,hi:number,size:number,c:Tint)=>
-          box(x,t,side?size:pitch-.016,side?pitch-.016:size,lo,hi,c,sandstone);
+          box(x,t,side?size:pitch-.016,side?pitch-.016:size,lo,hi,c,sandstone,true);
         block(soil-.57,belt,.245,toe);
         block(belt,cap,.139,tint(marl,.81+.13*Math.sin(j+3*seed)));
         block(cap,base-.19,.207,marl);
@@ -360,11 +364,11 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         box(0,front+k*.38,w+1.8,.37,e-.51,e-.12,oak,WOOD,true);
         const rail=front+k*.405;
         for(const sign of signs){
-          B.rake(sign*(a-.13),e+.15,sign*1.28,e+rise*.812,rail-.144,rail+.144,.36,oak);
-          B.rake(sign*(a*.22),e+.074,sign*a*.59,e+rise*.337,rail-.114,rail+.114,.254,oak);
+          B.solidRake(sign*(a-.13),e+.15,sign*1.28,e+rise*.812,rail-.144,rail+.144,.36,oak);
+          B.solidRake(sign*(a*.22),e+.074,sign*a*.59,e+rise*.337,rail-.114,rail+.114,.254,oak);
           for(let j=0;j<storeys;j++){
             const y=base+story*j;
-            B.rake(sign*(a-.26),y+story-1.81,sign*(a-1.8),y+story-.26,rail-.242,rail-.071,.223,oak);
+            B.solidRake(sign*(a-.26),y+story-1.81,sign*(a-1.8),y+story-.26,rail-.242,rail-.071,.223,oak);
           }
         }
       }
@@ -427,7 +431,7 @@ export function buildQuarters(B:Builder,body:Masonry,floor:(s:number,z:number)=>
         B.at(s,z,Math.PI);
         for(let j=-2;j<=2;j++){
           const u=j*w*.192;
-          B.rake(b+.04,h-1.39,b+1.19,h-.32,-u-.095,-u+.095,.21,oak);
+          B.solidRake(b+.04,h-1.39,b+1.19,h-.32,-u-.095,-u+.095,.21,oak);
         }
         B.at(s,z,Math.PI/2);
         trim(true);

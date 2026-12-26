@@ -35,7 +35,7 @@ const shelf=await page.evaluate(()=>{
 assert(shelf[0]>0&&shelf[1]>0,'Missing solid pool ledges');
 console.log('Cascade stones / raised centres',shelf);
 console.log('Wall cap and coping contacts:',caps);
-const targets=[['merlon',11030,470,574.31],['coping',11031.66,470,573.44],['belfry',1514.29,-619,45.91],['hanger',11060,413.35,593.73],['archive',11016,380.42,575.99],['balustrade',1483,-612.9,38.85]];
+const targets=[['merlon',11030,470,574.31],['coping',11031.66,470,573.44],['belfry',1514.29,-619,45.91],['hanger',11060,413.35,593.73],['archive bar',11016,380.42,578.174],['archive case',11017.24,380.42,575.99],['balustrade',1483,-612.9,38.85]];
 targets.push(['copper slope',12725,-18,295-9.7*18/23.8],['field pupil',10950,420,586.2]);
 // Surveyed crown heights in the current lowland bake. Include an island
 // stone whose top stands above the continuous wading surface.

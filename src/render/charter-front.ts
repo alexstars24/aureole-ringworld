@@ -10,8 +10,10 @@ const stone=WALL+8;
 // jambs (±1.03 m); only the fanlight spans the path below the great window.
 export function charterFront(B:Builder,body:Masonry,s:number,z:number){
   const X=-61,Y=272.32,Z=-22.5;
-  const block=(x:number,y:number,w:number,h:number,projection:number,c=chalk,m=c===bronze?METAL:stone)=>
+  const block=(x:number,y:number,w:number,h:number,projection:number,c=chalk,m=c===bronze?METAL:stone)=>{
     B.box(X+x-w/2,X+x+w/2,Y+y,Y+y+h,Z-projection,Z+.02,c,m,true);
+    if(y>2.6)body.add(s+X+x,z+Z-projection/2,w,projection,Y+y,Y+y+h);
+  };
   // Register continuous envelopes around the projecting stonework rather
   // than climbable slabs for each narrow band. Stay outside the door cut.
   const pier=(x:number,w:number,depth:number,h:number)=>
@@ -24,12 +26,18 @@ export function charterFront(B:Builder,body:Masonry,s:number,z:number){
       const key=!full&&i===(n-1)/2,rad=r+thick*(key?1.18:1),front=depth+(key?.098:0);
       const u=Math.cos(mid),v=Math.sin(mid),a=p(lo,r,front),b=p(hi,r,front),e=p(hi,rad,front),f=p(lo,rad,front);
       const uv=[[0,0],[span*r,0],[span*r,thick],[0,thick]];
-      B.quad([a,b,e,f],uv,[0,0,-1],c.map(q=>q*(.94+.08*Math.sin(i*14))),stone);
-      B.quad([b,a,p(lo,r,0),p(hi,r,0)],uv,[-u,-v,0],grey,STONE);
-      B.quad([f,e,p(hi,rad,0),p(lo,rad,0)],uv,[u,v,0],c,STONE);
+      const lx=Math.min(a[0],b[0],e[0],f[0]),rx=Math.max(a[0],b[0],e[0],f[0]);
+      body.add(s+(lx+rx)/2,z+Z-front/2,rx-lx,front,Math.min(a[1],b[1],e[1],f[1]),Math.max(a[1],b[1],e[1],f[1]));
+      B.quad([a,b,e,f],uv,[0,0,-1],c.map(q=>q*(.94+.08*Math.sin(i*14))),stone,-1-i*.617);
+      B.quad([b,a,p(lo,r,0),p(hi,r,0)],uv,[-u,-v,0],grey,STONE,-1-i*.617);
+      B.quad([f,e,p(hi,rad,0),p(lo,rad,0)],uv,[u,v,0],c,STONE,-1-i*.617);
     }
   }
   function wheel(x:number,h:number,r:number,depth:number,n:number){
+    for(let i=-8;i<8;i++){
+      const width=2*r*Math.sqrt(1-((i+.5)/8)**2);
+      body.add(s+X+x,z+Z-(depth+.075)/2,width,depth+.075,Y+h+r*i/8,Y+h+r*(i+1)/8);
+    }
     const p=(a:number,k:number,d:number)=>[X+x+r*k*Math.cos(a),Y+h+r*k*Math.sin(a),Z-d];
     for(let i=0;i<n;i++){
       const a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n,m=(a+b)*.5;

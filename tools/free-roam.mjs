@@ -70,7 +70,7 @@ try{
        st.vs=st.vz=0;
      }
    }
-   const fences=new Set([...d.RS.masonry.grid.values()].flat().filter(q=>q.x>4664&&q.x<4786&&Math.abs(q.a-1.34)<.01));
+   const fences=new Set([...d.RS.masonry.grid.values()].flat().filter(q=>q.x>4664&&q.x<4786&&q.rake&&Math.abs(q.a*q.axes.c-1.34)<.01));
    let vaulted=0;
    for(const q of fences){
      const z=q.z+q.b+.43;

@@ -72,14 +72,19 @@ export function shadeRoot(ground:Uint8Array,s:number,z:number,radius:number){
   }
 }
 
+// Placement is evaluated once, before either the shadow field or the
+// distance batches are populated. Never hide an intersecting tree only
+// in the walking mesh.
+export type FitsTimber=(s:number,z:number,h:number,height:number,heading:number,width:number,tint:number,form:number,scrub?:boolean)=>boolean;
 export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[],
   density:(s:number,z:number)=>number, detailAt:(s:number,z:number)=>number,
-  allow:(s:number,z:number,rnd:number)=>boolean, ground:Uint8Array){
+  allow:(s:number,z:number,rnd:number)=>boolean, ground:Uint8Array,fits?:FitsTimber){
   const bins=new Map<number,{x:number;y:number;lo:number;hi:number;items:number[]}>();
   let total=0;
   const roots=new RootSites();
   function plant(s:number,z:number,h:number,height:number,heading:number,width:number,tint:number,form:number){
     const collar=height*width*(treeForm(form)===FIR?.036:.061);
+    if(fits&&!fits(s,z,h,height,heading,width,tint,form))return;
     if(!roots.claim(s,z,h-.1,h+height,collar))return;
     const x=Math.floor(s/BLOCK),y=Math.floor((z+HW)/BLOCK);
     const id=y*CIRC/BLOCK+x;
@@ -103,7 +108,8 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
   }
   // The cultivated hedges have woody collars too, including those
   // shorter than a young orchard tree. Give them priority over scatter.
-  const shrubs=gardens.filter(p=>p.kind===2&&roots.claim(p.s,p.z,p.h-.15,p.h+p.height,.11*p.width*p.height));
+  const shrubs=gardens.filter(p=>p.kind===2&&
+    (!fits||fits(p.s,p.z,p.h,p.height,p.heading,p.width,p.tint,0,false))&&roots.claim(p.s,p.z,p.h-.15,p.h+p.height,.11*p.width*p.height));
   for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
     const a=hash(col,row,501), b=hash(col,row,502);
     const s=(col+(a&65535)/65536)*DS,z=(row+(a>>>16)/65536)*DZ-HW;

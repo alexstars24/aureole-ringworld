@@ -160,7 +160,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
   const doorLamp = (x:number,wall:number,hall=false)=>{
     if(!hall&&hashU(h.seed*9.7e5)>.65)return;
     const size=hall?.182:.116,top=fl+(hall?2.59:2.356),z=wall+(hall?.376:.22);
-    B.box(x-.039,x+.039,top,top+.063,wall-.048,z+.058,wood,WOOD,true);
+    B.solidBox(x-.039,x+.039,top,top+.063,wall-.048,z+.058,wood,WOOD,true);
     B.box(x-.066,x+.066,top-.211,top+.076,wall-.061,wall+.068,wood,WOOD);
     pendant(B,x,top,z,size);
     const [ls,lz]=localToStrip(h.s,h.z,f,x,z);
@@ -175,7 +175,10 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
   // Two crossheads carry the deck. Their shoulders and all six piles
   // stop a swimmer or camera without closing the water between them.
   if(h.stilts>0){
-    const px=h.round?h.w*.34:h.w/2-.3,pz=h.round?h.w*.34:h.d/2-.3;
+    // The door cuts a chord out of a round hut. Keep the load-bearing
+    // crosshead and its piles behind that chord by one shoulder radius.
+    const px=h.round?h.w*.34:h.w/2-.3;
+    const pz=h.round?Math.min(h.w*.34,h.room!.fit!.front-.53):h.d/2-.3;
     const beam=(l:number,r:number,b:number,t:number,a:number,d:number)=>{
       B.box(l,r,b,t,a,d,wood,WOOD);
       h.room!.trim.push([l,r,b-fl,t-fl,a,d]);
@@ -396,9 +399,9 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
   const hip = st.roofKind === 'hip', rx = hip ? Math.max(0, W / 2 - D / 2) : W / 2 + o;
   const ex = W / 2 + o;
   if(st.roofPat===2)turfRoof(B,h.s,h.z,st.streetGable?f+Math.PI/2:f,eaveY,rise,ex,D/2+o,rx,roofC);
-  else if(rx>.09)B.box(-rx-.07,rx+.07,ridge-.09,ridge+.145,-.145,.145,roofC.map(c=>c*.69),roofCode);
+  else if(rx>.09)B.solidBox(-rx-.07,rx+.07,ridge-.09,ridge+.145,-.145,.145,roofC.map(c=>c*.69),roofCode);
   for(const sign of [-1,1]){
-    B.box(-ex-.044,ex+.044,eaveY-.128,eaveY+.029,sign*(D/2+o)-.073,sign*(D/2+o)+.073,oak,JOINERY);
+    B.solidBox(-ex-.044,ex+.044,eaveY-.128,eaveY+.029,sign*(D/2+o)-.073,sign*(D/2+o)+.073,oak,JOINERY);
     if(!simple||h.loft)for(let j=0;j<7;j++){
       const u=(j/6-.5)*(W-.4);
       B.box(u-.065,u+.065,eaveY-.18,eaveY+.02,Math.min(sign*(D/2-.043),sign*(D/2+o-.031)),Math.max(sign*(D/2-.043),sign*(D/2+o-.031)),wood,JOINERY);
@@ -439,8 +442,8 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
     if (st.roofPat === 1 || st.roofPat === 4) {
       // The thatcher binds a thick bundle at the eaves.
       const edge=roofC.map(x=>x*.75),ec=roofCode,et=.35;
-      B.box(-ex, ex, eaveY - et, eaveY, D / 2 + o - 0.25, D / 2 + o, edge, ec);
-      B.box(-ex, ex, eaveY - et, eaveY, -D / 2 - o, -D / 2 - o + 0.25, edge, ec);
+      B.solidBox(-ex, ex, eaveY - et, eaveY, D / 2 + o - 0.25, D / 2 + o, edge, ec);
+      B.solidBox(-ex, ex, eaveY - et, eaveY, -D / 2 - o, -D / 2 - o + 0.25, edge, ec);
     }
   }
   if(st.streetGable){
@@ -456,14 +459,14 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
       // Purlin ends between the roof and the gable wall.
       for(const fraction of [.29,.64,.88]){
         const x=run*fraction,y=ridge-rise*fraction;
-        B.box(x-.073,x+.073,y-.161,y-.01,front-.04,front+o-.051,wood,JOINERY,true);
+        B.solidBox(x-.073,x+.073,y-.161,y-.01,front-.04,front+o-.051,wood,JOINERY,true);
       }
       if(peak>1.65){
         const x=sign*w*.245;
         B.box(x-.053,x+.053,top,top+peak*.506,front,front+.08,oak,JOINERY);
       }
     }
-    B.box(-.094,.094,top,ridge,front-.02,front+.128,oak,JOINERY);
+    B.solidBox(-.094,.094,top,ridge,front-.02,front+.128,oak,JOINERY);
     if(peak>1.26){
       const base=top+peak*.45;
       B.box(-.296,.296,base,base+.376,front+.127,front+.16,[.048,.038,.027],WOOD);
@@ -501,7 +504,7 @@ function house(B: Builder, h: House, v: Village, rnd: () => number, lights: Ligh
 
 /** extra: more buildings in the same mesh and material (the places between the towns) */
 export async function createVillages(scene: THREE.Scene, villages: Village[], C: { masonry:Masonry; contacts:ReturnType<typeof softContacts>; stone: THREE.DataArrayTexture; shadowFn: any; uSun: any; uSunE: any; uTime:any; layer: number }, groundAt: (s: number, z: number) => number, extra?: (B: Builder) => void) {
-  const B = new Builder(),wells:ReturnType<typeof well>[]=[];
+  const B = new Builder(C.masonry),wells:ReturnType<typeof well>[]=[];
   const looms=new Map<House,ReturnType<typeof shuttle>>();
   const lightsOf: Light[][] = [],flues:number[]=[];
   for (const v of villages) {
@@ -516,10 +519,24 @@ export async function createVillages(scene: THREE.Scene, villages: Village[], C:
     // the well on the green: a stone ring, two posts and a little roof
     const [ws, wz] = v.well, g = groundAt(ws, wz);
     B.at(ws, wz, 0);
+    // In the well frame +X points toward -z. A single tall cylinder
+    // blocked air beside the spindle but left the eaves permeable.
+    const body=C.masonry;
+    body.add(ws,wz,2,2,g-.3,g+.8,true).bore=.724;
+    body.add(ws,wz,1.448,1.448,g-.3,g+.42,true);
+    body.add(ws,wz,2.13,2.13,g+.72,g+.922,true).bore=.724;
+    for(const side of [-1,1])body.add(ws,wz+side*.975,.16,.15,g,g+2.4);
+    body.add(ws,wz-.055,.164,2.224,g+1.746,g+1.91);
+    body.add(ws,wz,.314,1.38,g+1.671,g+1.985);
+    for(const side of [-1,1]){
+      const a=g+2.2,b=g+2.8;
+      body.rail(ws+side*.9,wz,a-.075,-side*.9,0,.6,2.6,.075);
+      B.at(ws,wz,Math.PI/2);
+      B.rake(side*.9,a,0,b,-1.3,1.3,.075,v.style.roof,ROOF+8*v.style.roofPat);
+      B.at(ws,wz,0);
+    }
     B.cyl(0, 0, 1.0, g - 0.3, g + 0.8, 12, [0.27, 0.25, 0.22], STONE + 8);
     B.box(-1.05, -0.9, g, g + 2.4, -0.08, 0.08, [0.2, 0.14, 0.09], WOOD); B.box(0.9, 1.05, g, g + 2.4, -0.08, 0.08, [0.2, 0.14, 0.09], WOOD);
-    B.quad([[-1.3, g + 2.2, 0.9], [1.3, g + 2.2, 0.9], [1.3, g + 2.8, 0], [-1.3, g + 2.8, 0]], [[0, 0], [2.6, 0], [2.6, 1.1], [0, 1.1]], [0, 0.83, 0.55], v.style.roof, ROOF + 8 * v.style.roofPat);
-    B.quad([[1.3, g + 2.2, -0.9], [-1.3, g + 2.2, -0.9], [-1.3, g + 2.8, 0], [1.3, g + 2.8, 0]], [[0, 0], [2.6, 0], [2.6, 1.1], [0, 1.1]], [0, 0.83, -0.55], v.style.roof, ROOF + 8 * v.style.roofPat);
     const mechanism=well(ws,wz,g,v.index);wells.push(mechanism);
     B.at(ws,wz,0,nearKey(ws,wz));
     windlass(B,g,n=>B.at(ws,wz,0,mechanism.base-n));
@@ -527,6 +544,8 @@ export async function createVillages(scene: THREE.Scene, villages: Village[], C:
     for (const L of v.lanterns) {
       B.at(L.s, L.z, 0);
       const y = groundAt(L.s, L.z);
+      C.masonry.add(L.s,L.z,.14,.14,y-.3,y+2.5);
+      C.masonry.add(L.s,L.z-.275,.08,.65,y+2.35,y+2.45);
       B.box(-0.07, 0.07, y - 0.3, y + 2.5, -0.07, 0.07, [0.17, 0.12, 0.08], WOOD);
       B.box(-0.05, 0.6, y + 2.35, y + 2.45, -0.04, 0.04, [0.17, 0.12, 0.08], WOOD);
       pendant(B,.55,y+2.35,0,.137);

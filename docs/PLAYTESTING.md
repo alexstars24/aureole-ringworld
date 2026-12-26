@@ -26,6 +26,8 @@ Only first Explore and confirmed New game reroll dry footing across the ring. Co
 
 **Scenery checks.** Keep structural contact independent of the visible distance cut. Use the planted wood skeleton, fracture section and built dimensions; leave flexible foliage open. Run `node tools/scenery-review.mjs Ringworld.html` for the wall caps, rock landings and planted stems. Check the actual interactions too: if a shelf blocks a record, aim at the open page rather than bypassing obstruction tests.
 
+**Check what the old wall pass missed.** Run `node tools/solid-review.mjs Ringworld.html` for branches near rooms, village lights, the well roof and the open shaft. It samples rigid wood from 0.62 m up, not every twig or leaf. Follow the expanded wall checks with `node tools/free-roam.mjs captures/doors Ringworld.html --doors`. Test the approach from both jambs and cross sloped rails. The archive crossbar and the free end of the shelf require different landings.
+
 **Wall and surface review.** Keep one outer face per joint. Reuse the actual foundation, opening, raked member and arch section for body and lens. Keep palette IDs and seeds constant across each face. Run the [wall and view sweeps](TECHNICAL_DESIGN.md#wall-and-view-sweeps), including both sides of every door, before signing off a building-kit change. Pair blocked wall approaches with successful door and stair travel. Diagnose fixed-eye mismatches separately from the connected flashes on a pan; a still return alone misses competing faces.
 
 **Continuity in motion.** A traversable doorway or stair can still flicker or shake. Check the visible surfaces against the collision profile and measure the moving eye in both directions and both views. Run `tools/door-sight.mjs`, `tools/presence.mjs` and `tools/close-pass.mjs` on the rebuilt file.
@@ -47,6 +49,8 @@ Run `node tools/shadow-motion.mjs` across all three shadow ranges (frozen, movin
 **Light and working crossings.** Compare the same sun, eye and hour before changing exposure. Check [two evenings](ART.md#two-evenings), `tools/light-study.mjs` and the return journey; one lit hall at midday cannot establish the night balance. At the mill use `node tools/crossing.mjs captures/crossing Ringworld.html` to test both banks, the saved position and an occupied skiff. The mill history mark is not the present position of a leaf.
 
 ## Ground, habitats and distance
+
+Compare `green-feet`, `green-walk` and `green-brow` at the same site and sun. Repeat with `straw-`. On the way down check grass against the horizon, then underfoot and across an actual track. Inspect the curing edge and the cropped foreground independently. A stronger distant contrast is not progress if it brings back dirty swaths.
 
 Use the [visual audit](VISUAL_AUDIT.md) as samples, not a limit. Read the [land pipeline](TECHNICAL_DESIGN.md#land-pipeline) and [savanna comparison](ART.md#dry-grass-table). Match CPU elevation, GPU relief, sediment bounds and nearby triangle roots. Derive wet margins from signed depth. Bake runoff offline; use the sediment survey for plants and stones. Use the clipped upper meadow, not a second masonry surface. Rebuild all three crown projections with `node tools/bake/crowns.ts` after branch or form changes; share their span with projected geometry.
 

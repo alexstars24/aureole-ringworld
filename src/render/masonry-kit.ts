@@ -26,6 +26,26 @@ function page(n:number){
 }
 export function nearKey(s:number,z:number){return -1000000-Math.floor(s/40)*64-Math.floor((z+1200)/40);}
 export class Builder {
+  constructor(private readonly bodies?:import('../ring/masonry.ts').Masonry){}
+  // Rotated street fittings share the exact local frame of the visible box.
+  bearing(x:number,z:number,w:number,d:number,low:number,high:number){
+    const [s,t]=localToStrip(this.s0,this.z0,this.f,x,z);
+    this.bodies?.beam(s,t,w,d,low,high,this.f-Math.PI/2);
+  }
+  solidBox(x0:number,x1:number,low:number,high:number,z0:number,z1:number,c:number[],code:number,soffit=true){
+    this.box(x0,x1,low,high,z0,z1,c,code,soffit);
+    this.bearing((x0+x1)/2,(z0+z1)/2,x1-x0,z1-z0,low,high);
+  }
+  arch(x:number,z:number,width:number,depth:number,mid:number,rise:number,top:number,skirt=0){
+    const [s,d]=localToStrip(this.s0,this.z0,this.f,x,z);
+    if(this.f===0||this.f===Math.PI/2)
+      this.bodies?.arch(s,d,!this.f,width,depth,mid,rise,top,skirt);
+    else this.bodies?.archBeam(s,d,this.f,width,depth,mid,rise,top,skirt);
+  }
+  spindle(x:number,z:number,base:number,top:number,r:number){
+    const [s,d]=localToStrip(this.s0,this.z0,this.f,x,z);
+    this.bodies?.add(s,d,2*r,2*r,base,top,true);
+  }
   cloth:Sheet[]=[];
   // Light maps on raised decks need their own floor, not the valley
   // underneath. Fixtures register the actual wick, in the builder frame.
@@ -124,6 +144,11 @@ export class Builder {
   }
   // A sloping member cut plumb at both ends. The broad face and its
   // underside stay visible when walking beneath a verge or a truss.
+  solidRake(x:number,y:number,X:number,Y:number,z:number,Z:number,h:number,c:number[],code=JOINERY){
+    this.rake(x,y,X,Y,z,Z,h,c,code);
+    const [s,d]=localToStrip(this.s0,this.z0,this.f,x,(z+Z)/2);
+    this.bodies?.rail(s,d,y-h,(X-x)*this.sf,-(X-x)*this.cf,Y-y,Z-z,h);
+  }
   rake(x:number,y:number,X:number,Y:number,z:number,Z:number,h:number,c:number[],code=JOINERY){
     const d=Math.hypot(X-x,Y-y),dy=(Y-y)*Math.sign(X-x)/d,dx=Math.abs(X-x)/d;
     const wood=code===WOOD||code===JOINERY;
@@ -144,12 +169,16 @@ export class Builder {
     // Preserve negative room seeds. A structural block uses one cut
     // across all faces and floor subdivisions, not one per building.
     const mark=wood||code===WALL+8||code===STONE||code===STONE+8||code===METAL?this.saw(x0,y0,z0):0;
+    // A single cut has mineral grain, not another wall of small bricks.
+    // Negative face length is available only on solid masonry (no windows).
+    const cut=(code===WALL+8||code===STONE||code===STONE+8)&&
+      Math.min(W,D,H)<=.48&&Math.max(W,D,H)<=4;
     const floor=this.room&&y1===this.room.floor&&Math.max(W,D)>8;
     // Use one direction throughout the cut, not the longest dimension
     // on each separate face. A floor keeps its pitch across subdivisions.
     const axis=floor?2:H>=W&&H>=D?1:W>=D?0:2;
     const face=(p:number[][],uv:number[][],n:number[])=>{
-      if(!wood){this.quad(p,uv,n,c,code,0,mark);return;}
+      if(!wood){this.quad(p,uv,n,c,code,cut?-1-mark:0,mark);return;}
       const cross=axis===0?(n[1]!==0?2:1):axis===1?(n[0]!==0?2:0):n[1]!==0?0:1;
       const width=cross===0?W:cross===1?H:D;
       const end=n[axis]!==0;

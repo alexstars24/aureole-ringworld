@@ -156,15 +156,16 @@ export function hummockGeometry(){
   for(let clump=0;clump<6;clump++){
     const a=clump*2.4,r=.39*Math.sqrt((clump+.3)/6);
     const x=r*Math.cos(a),z=r*Math.sin(a);
-    const size=.58+.47*rng(),angle=clump*2.14;
+    const size=.54+.67*rng(),angle=clump*2.14;
     for(let j=0;j<7;j++){
       const k=pos.length/3,turn=angle+2.4*j;
       const u=Math.cos(turn),v=Math.sin(turn),radius=.045+.057*rng();
       const rx=x+u*radius,rz=z+v*radius;
       const age=rng(),height=size*(.87+.36*rng()-.27*age);
-      const reach=radius*(.57+1.38*age);
+      // Broad low fans and a few taller, narrower wind-combed heads.
+      const reach=radius*(.44+1.26*age),lean=.056*height;
       const half=.023+.036*rng(),dx=half*Math.cos(turn+.49),dz=half*Math.sin(turn+.49);
-      pos.push(rx-dx,0,rz-dz,rx+u*reach,height,rz+v*reach,rx+dx,0,rz+dz,
+      pos.push(rx-dx,0,rz-dz,rx+u*reach+lean,height,rz+v*reach,rx+dx,0,rz+dz,
         rx-dz*.83,0,rz+dx*.83);
       fold.push(0,-1,age,half,1,.13,age,half,0,1,age,half,0,-.24,age,half);
       idx.push(k,k+1,k+3,k+3,k+1,k+2);
@@ -250,7 +251,7 @@ export function lastStep(p:any,eye:any,onSoil:any,prints:any,count:number,now:an
 // Mix upright young shoots, arching old leaves and a dry tip or two.
 // Store the blade cross-section as well as height so even the simplest
 // distant strand can turn from light to dark along its length.
-export function tuftGeometry(blades:number,segments:number,breadth:number,colony=false){
+export function tuftGeometry(blades:number,segments:number,breadth:number,colony=false,basal=false){
   const pos:number[]=[],fold:number[]=[],idx:number[]=[];
   const rng=mulberry(416+blades);
   for(let b=0;b<blades;b++){
@@ -262,12 +263,12 @@ export function tuftGeometry(blades:number,segments:number,breadth:number,colony
     const reach=colony?.46*Math.sqrt((b+.5)/blades):0;
     const dx=reach*Math.cos(angle),dz=reach*Math.sin(angle);
     const root=colony?.012+.052*age*rng():.015+.086*rng();
-    const lean=colony?.042+.186*age:.048+.285*age;
+    const lean=basal?.088+.126*age:colony?.042+.186*age:.048+.285*age;
     const tall=1-.26*age+.24*(rng()-.5),w=breadth*(.6+.57*rng());
     const twist=1.7*(rng()-.5);
     // One bent culm per close tuft. Lower joints have a fine stem;
     // the narrow head stands above the blades in mature stands.
-    if(segments>1&&b===blades-1){
+    if(!basal&&segments>1&&b===blades-1){
       const heading=a+.87;
       const joint=(u:number,w:number,part:number)=>{
         const r=.042+u*(.052+.115*u*u);
@@ -287,7 +288,7 @@ export function tuftGeometry(blades:number,segments:number,breadth:number,colony
       const r=root+lean*u*(.47+.67*u);
       const x=dx+Math.cos(a)*r,z=dz+Math.sin(a)*r,t=a+twist*(.32+u);
       const width=w*side*(1-.67*u);
-      pos.push(x-Math.sin(t)*width,tall*u*(1-.34*age*u*u),z+Math.cos(t)*width);
+      pos.push(x-Math.sin(t)*width,tall*u*(1-(basal?.72:.34)*age*u*u),z+Math.cos(t)*width);
       fold.push(u,side,age,w*(1-.67*u));
     }
     for(let j=0;j<segments;j++){

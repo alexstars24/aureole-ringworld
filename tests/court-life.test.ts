@@ -12,7 +12,7 @@ import {palace} from '../src/render/palace.ts';
 
 const site=courtSite();
 const masonry=new Masonry();
-palace(new Builder(),masonry,()=>{},()=>{});
+palace(new Builder(masonry),masonry,()=>{},()=>{});
 
 it('keeps eight public cases on the dry side, reachable from the aisle',()=>{
   expect(archive.map(q=>q.name)).toEqual(seats.map(q=>q.name));

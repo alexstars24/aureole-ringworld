@@ -235,7 +235,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   const {color:gC,normal:gN,means:gMean}=ground;
   // Finish the street before choosing homes; only then dress the sleeping bays.
   let walkers!: ReturnType<typeof townsfolk>;
-  const vill = await createVillages(scene, villages, { masonry,contacts,stone:surfaces.stone, shadowFn, uSun, uSunE, uTime, layer: MID_CASTER }, (ts, tz) => sampleField(world.height, ts, tz), B => {
+  const vill = await createVillages(scene, villages, { masonry,contacts,stone:surfaces.stone, shadowFn, uSun, uSunE, uTime, layer: MID_CASTER }, groundAt, B => {
     kingdom(B,(x,z)=>sampleField(world.height,x,z),world.places,masonry,groundAt);
     fitFloors(masonry);
     performance.mark('ring:streets');
@@ -1254,7 +1254,9 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const close=smoothstep(19,2.5,range);
     const take=site.dens.mul(select(site.inField,0,1)).mul(smoothstep(.62,.29,length(grade)));
     const stems=take.mul(colony.mul(.29).add(.78));
-    const height=stems.mul(vigour).mul(.146).mul(close.mul(-.75).add(1));
+    // The basal leaves survive under the flowering stems. The
+    // viewer approaching a colony must not mow it down.
+    const height=stems.mul(vigour.mul(.128).add(.047)).mul(close.mul(-.63).add(1));
     const gap=smoothstep(.51,.17,stems).mul(.35).add(.006);
     const level:any=height.sub(gap);
     const top=bend(snapS,hV.add(level),zV);
@@ -1280,14 +1282,14 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // The leaf bed has its own normals. The coarse footprint averages
     // bunches, not a photograph projected on the soil below it.
     const fibres=standFibres(gN,surface);
-    const edge=canopy.z.sub(canopy.w.mul(.105)).add(fibres.z.mul(.055))
+    const edge=canopy.z.add(fibres.z.mul(.022))
       .add(tuft.x.sub(.5).mul(.019));
     turf.maskNode=edge.greaterThan(.006);
     // Light reaches the foot of short turf more easily than a deep
     // stand. The loss is strongest at a low sun, not an overhead stain.
     const high=dot(n,uSun).clamp(0,1);
     const shade=tuft.x.mul(high.mul(-.11).add(.18)).mul(smoothstep(.045,.21,canopy.z));
-    const light=smoothstep(.006,.057,edge).mul(.08).add(.948).mul(canopy.w.mul(-.19).add(1));
+    const light=smoothstep(.006,.057,edge).mul(.08).add(.948).mul(canopy.w.mul(-.32).add(1));
     const tips=fibres.z.mul(.281).add(1).clamp(.61,1.48);
     const local=normalize(n.add(varying(fr.t,'vFibreS').mul(fibres.x.mul(.178)))
       .add(vec3(0,0,fibres.y.mul(.178))));
@@ -1318,7 +1320,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   // the ring shades it) is worked out once per tuft per frame in a compute pass and read by the
   // vertex shader, instead of in every vertex.
   const grassLayer = (grid: number | 'Ridge', SP: number, geo: THREE.InstancedBufferGeometry,
-      rIn: number, rOut: number, cropGain: number, bladeGain: number, seedLayer=false) => {
+      rIn: number, rOut: number, cropGain: number, bladeGain: number, seedLayer=false,basal=false) => {
     const ridge=grid==='Ridge';
     const cells=ridge?pastureCells():meadowCells(grid,SP,rOut,rIn-3), NT=cells.length/(ridge?4:2);
     const offsets=ridge?instancedArray(cells,'vec4').toReadOnly():instancedArray(cells,'vec2').toReadOnly();
@@ -1356,16 +1358,19 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       // Mature clumps occupy whole swaths. Wind, trees and exposure
       // shorten or lift those swaths together across the draw cuts.
       const mature=smoothstep(-.34,.37,nG.add(lie.hollow.mul(.21)).sub(lie.ridge.mul(.16)));
-      const tall=mature.mul(.58).add(.91);
+      // Keep waves of mature heads together, surrounded by grazed
+      // lower plants. Carry the same distribution through all five cuts.
+      const rush=smoothstep(.12,.86,colony).mul(mature);
+      const tall=rush.mul(.65).add(mature.mul(.43)).add(.751);
       // One distribution for near blades and far bundles. A change
       // in representation must not grow a ring of waist-high stalks.
       const age=r3.mul(.43).add(.48).add(wetG.mul(.21));
-      const rank=age.mul(tall).mul(stature.mul(.71).add(.24)).min(1.63);
-      const grassHeight=cover.mul(standing).mul(select(crops,cropHeight.mul(cropGain),rank.mul(bladeGain)));
-      const spread=ridge?site.z.mul(cover).mul(standing).mul(colony.mul(.34).add(1.46)).mul(cured.mul(-.13).add(1))
+      const rank=age.mul(tall).mul(stature.mul(.77).add(.22)).min(1.98);
+      const grassHeight=cover.mul(standing).mul(select(crops,cropHeight.mul(cropGain),(basal?rank.mul(.5).add(.56):rank).mul(bladeGain)));
+      const spread=ridge?site.z.mul(cover).mul(standing).mul(colony.mul(.49).add(1.48)).mul(cured.mul(-.13).add(1))
         :seedLayer?width.mul(standing).mul(float(cured).mul(.23).add(1.24)):width.mul(float(cured).mul(.127).add(1));
       gA.element(instanceIndex).assign(vec4(hG,grassHeight,ridge?spread:spread.mul(mix(1,colony.mul(.63).add(.59),cured)),dayG));
-      gB.element(instanceIndex).assign(vec4(ridge?lea.mul(r3.mul(.24).add(.87)):baseCol, r2));
+      gB.element(instanceIndex).assign(vec4(ridge?lea.mul(r3.mul(.29).add(.752)):baseCol, r2));
       gC.element(instanceIndex).assign(vec4(gxG, gzG, gS, gZ));
     })().compute(NT);
     // Lambert: a blade field reads as a soft diffuse surface
@@ -1390,7 +1395,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       :smoothstep(rOut,rOut*.72,distance).mul(entrance).mul(uGrassFade);
     const height=A4.y.mul(fade),width=A4.z.mul(fade);
     // blade frame in strip space: facing a random direction, bent by a gentle gust field
-    const ang = ridge?B4.w.sub(.5).mul(3.56).add(.31):B4.w.mul(6.2832);
+    const ang = ridge?B4.w.sub(.5).mul(2.94).add(.31):B4.w.mul(6.2832);
     const ca = cos(ang), sa = sin(ang);
     const pl = positionGeometry,blade=attribute('blade','vec4');
     const gust = blown(gS,gZ,uTime);
@@ -1433,7 +1438,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // distance the opposite sides contribute the average blade colour.
     const pixel=length(vec2(dist,hG.sub(uEyeHeight))).mul(uPx);
     const resolved=smoothstep(.19,seedLayer?4.75:2.21,width.mul(blade.w).div(pixel.max(.0001)));
-    const tilt=ridge?blade.y.mul(.27):blade.y.mul(.47).add(blade.z.mul(.3)).mul(resolved);
+    const tilt=ridge?blade.y.mul(.41):blade.y.mul(.47).add(blade.z.mul(.3)).mul(resolved);
     const nUp=normalize(fr2(frG,vec3(ca.mul(tilt).sub(gxG.mul(.52)),1,sa.mul(tilt).sub(gzG.mul(.52)))));
     m.normalNode = transformNormalToView(varying(nUp, 'vNG' + grid));
     const baseCol = B4.xyz;
@@ -1451,7 +1456,12 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // A subpixel tuft includes light from adjacent blades. Its
     // triangular area weights the root twice as much as the tip.
     const mean=baseCol.mul(blade.x.mul(seedLayer?.69:.42).add(seedLayer?.78:.84));
-    const colG=ridge?baseCol.mul(blade.x.mul(.84).add(.59).add(blade.z.mul(.11))):mix(mean,core.mul(ear.mul(.21).add(1)),resolved);
+    // When several stems share a pixel the pointed ends occupy much
+    // less projected area than the broad shaded roots. Preserve the
+    // bright fringe of tall heads without lifting the whole hillside.
+    const crown=blade.x.mul(.9).add(.564).add(blade.z.mul(.11));
+    const thin=ridge?smoothstep(.097,.26,pixel).mul(smoothstep(.69,1.62,height)):float(0);
+    const colG=ridge?baseCol.mul(crown.add(blade.x.mul(thin).mul(.69))):mix(mean,core.mul(ear.mul(.21).add(1)),resolved);
     // A thin leaf passes skylight. Use the local sun angle rather than
     // a permanent noon tint even when looking into the evening light.
     const lightUp=dot(frG.up,uSun);
@@ -1461,7 +1471,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const eye=normalize(uCamPos.sub(bend(gS,hG,gZ)));
     const through=dot(eye,uSun).negate().max(0);
     const glint=through.mul(through).mul(smoothstep(-.05,.28,lightUp));
-    const head=pl.y.mul(pl.y).mul(glint);
+    const head=pl.y.mul(pl.y).mul(glint).mul(ridge?.64:1);
     const shade=blade.x.oneMinus().mul(lightUp.clamp(0,1).mul(-.24).add(.38));
     const lit=colG.mul(vec3(1.03,.84,.38).mul(head).add(shade.oneMinus()));
     m.colorNode = varying(lit, 'vColG' + grid);
@@ -1474,7 +1484,9 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     return {mesh,compute};
   };
   grassLayer(112,GSP,tuftGeometry(6,2,.044),0,16.5,1.09,.81);
-  grassLayer(36,.27,tuftGeometry(11,2,.014),0,4.6,.91,.51);
+  // Overlapping rosettes occupy the intervals between the upright
+  // stems. Their leaves turn outwards below ankle height.
+  grassLayer(72,.158,tuftGeometry(9,2,.027,false,true),0,5.4,.91,.34,false,true);
   grassLayer(156,.55,tuftGeometry(5,1,.079),12.5,42,1.13,.97);
   const {mesh:seedMesh}=grassLayer(outerStand.grid,outerStand.pitch,tuftGeometry(14,1,.146,true),
     outerStand.inner,outerStand.reach,1.32,1.02,true);
@@ -1975,7 +1987,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   };
   // Survey the upper beds with the same tree models and distance cuts as the valley.
   const islands=createSkyIslands(scene, masonry, { spectrum, wakeAt, wakeLift, uCascade, bend, frame, shadowFn, uSun, uSunE, uTime, ground: gC, normal: gN, means: gMean });
-  const trees = createTrees(scene, world, forest, villages, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && wildGround(ts,tz) && !nearBellcap(ts, tz), { prints:surfaces.crowns, bark:surfaces.stone, bend, frame, shadowFn, uSun, uSunE, uTime, uCamS, layers: { near: NEAR_CASTER, far: MID_CASTER } },masonry.strata,packData);
+  const trees = createTrees(scene, world, forest, villages, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && wildGround(ts,tz) && !nearBellcap(ts, tz), { prints:surfaces.crowns, bark:surfaces.stone, bend, frame, shadowFn, uSun, uSunE, uTime, uCamS, layers: { near: NEAR_CASTER, far: MID_CASTER } },masonry,packData);
   const rocks = createRocks(scene, world, shore, { color: gC, normal:gN,means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && wildGround(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, hTex, layer: MID_CASTER },masonry,islands.blocks,trees.roots);
 
   const wood=woodland(scene,groundAt,(s,z)=>sampleField(world.water,s,z),fSampler,

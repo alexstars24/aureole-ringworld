@@ -11,7 +11,7 @@ const great=[
 const small=[[0,0],[0,.167],[.83,.167],[1,.108],[1,0]];
 
 export function vault(B:Builder,x:number,d:number,span:number,depth:number,spring:number,rise:number,top:number,n:number,
-  support:(centre:number,width:number,bottom:number,halfRise:number,skirt:number)=>void){
+  support?:(centre:number,width:number,bottom:number,halfRise:number,skirt:number)=>void){
   const radius=span/2, grand=span>32,section=grand?great:small;
   const band=Math.min(top-spring-rise,Math.max(.28,rise*.074));
   const l=x-depth/2,r=x+depth/2;
@@ -36,14 +36,23 @@ export function vault(B:Builder,x:number,d:number,span:number,depth:number,sprin
         const uv=[[run,v],[run+dist,v],[run+dist,v+len],[run,v+len]];
         if(side>0){p.reverse();uv.reverse();}
         const normal=[side*dr/len,-dx*(z1-z0)/(len*dist),dx*(t-b)/(len*dist)];
-        B.quad(p,uv,normal,dr===0||j===4?reveal:j===2||j===8?lime:colour,ashlar);
+        B.quad(p,uv,normal,dr===0||j===4?reveal:j===2||j===8?lime:colour,ashlar,-1-i*.617);
         v+=len;
       }
     }
     B.quad([[l,b,z0],[r,b,z0],[r,t,z1],[l,t,z1]],[[0,run],[depth,run],[depth,run+dist],[0,run+dist]],
-      [0,-(z1-z0)/dist,(t-b)/dist],reveal,ashlar);
+      [0,-(z1-z0)/dist,(t-b)/dist],reveal,ashlar,-1-i*.617);
     const skirt=-band*Math.cos(i<n/2?A:C);
-    support((z0+z1)/2,z1-z0,(b+t)/2,(t-b)/2,skirt);
+    const centre=(z0+z1)/2,width=z1-z0,mid=(b+t)/2,halfRise=(t-b)/2;
+    if(support)support(centre,width,mid,halfRise,skirt);
+    else{
+      // The soffit, two projecting mouldings and bearing wall share
+      // the same local frame in straight streets and circular galleries.
+      B.arch(x,centre,width,depth,mid,halfRise,top);
+      const lip=grand?1.64:.167;
+      for(const side of [-1,1])B.arch(x+side*(depth+lip)/2,centre,width,lip,
+        mid,halfRise,Math.max(b,t)+band,skirt);
+    }
     run+=dist;
   }
 }

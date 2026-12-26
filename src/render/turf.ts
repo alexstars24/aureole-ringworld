@@ -38,10 +38,10 @@ export function turfRoof(b:Builder,s:number,z:number,heading:number,y:number,ris
   function slope(f:number,w:number,edge:number,run:number,top:number){
     const pitch=rise/run;
     b.at(s,z,f);
-    b.box(-w-.026,w+.026,y-.128,y+.099,edge+.036,edge+.108,oak,WOOD,true);
+    b.solidBox(-w-.026,w+.026,y-.128,y+.099,edge+.036,edge+.108,oak,WOOD,true);
     if(steep&&top>.1){
       const t=.313+.176*r(),u=w+(top-w)*t-.061,a=edge-run*t,h=y+rise*t;
-      b.box(-u,u,h-.051,h+.056,a-.018,a+.063,oak,WOOD);
+      b.solidBox(-u,u,h-.051,h+.056,a-.018,a+.063,oak,WOOD);
     }
     // Give each plug its own cut and let some of the outer clods
     // overhang the board. The opening between pegs remains visible.

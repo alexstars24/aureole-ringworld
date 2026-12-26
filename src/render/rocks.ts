@@ -295,7 +295,10 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
             a[i+2]=Math.min(a[i+2],seatHeight-.04*size);
           }
           if(size>=.12)occupied.reserve(a[i],a[i+1],a[i+2]-size,a[i+2]+size*1.45,size*1.18);
-          if((a[i+3]<.34&&a[i+3]*b[i+1]<.22)||offset(a[i]-camS)**2+(a[i+1]-camZ)**2>112**2)continue;
+          // Keep small stones in the same surface queries. The disc
+          // includes a 40 m streaming margin, even for the tiniest chip.
+          const range=size<.34?76:112;
+          if(offset(a[i]-camS)**2+(a[i+1]-camZ)**2>range**2)continue;
           blocks.push(k.stone(a[i],a[i+1],a[i+2],a[i+3],b[i],b[i+1],b[i+3]>1?b[i+3]-2:0));
         }
         k.a1.needsUpdate = true; k.a2.needsUpdate = true;
