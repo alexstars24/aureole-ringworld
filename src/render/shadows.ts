@@ -219,7 +219,7 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
   const ex=new THREE.Vector3(),ey=new THREE.Vector3(),up=new THREE.Vector3(0,0,1);
   const centre=new THREE.Vector3(),basis=new THREE.Vector3();
   const farEye=new THREE.Vector3(),farAim=new THREE.Vector3(),lastEye=new THREE.Vector3();
-  let farFov=0,turn=0;
+  let farFov=0,turn=0,deferred=false;
   function update(L:THREE.Vector3,cam:THREE.Vector3,fwd:THREE.Vector3,fov:number){
     const angle=Math.atan2(L.y,L.x)/(2*Math.PI),radius=Math.hypot(L.x,L.y);
     // A relocation can cross a grid boundary without leaving the old
@@ -246,9 +246,6 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
         const target=m.l.target.position;
         if(key===m.key && (b===close?!relocated:!cut&&!(b===local&&relocated)) &&
            (b===ring||target.distanceToSquared(cam)<=margin**2)){
-          // Redraw moving casters into the same texels. Re-aiming an
-          // unchanged endpoint introduced a new phase on a small turn.
-          if(b===close&&i===turn)m.s.needsUpdate=true;
           continue;
         }
         // While this endpoint is still visible, shifting the district or
@@ -279,7 +276,22 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
       }
     }
     refresh(close,4);refresh(local,72);refresh(ring,0);
-    turn=1-turn;
+    // Never defer a changed matrix. If a distant map is being rebuilt,
+    // move only the optional animated-caster redraw to the next frame.
+    // Advance the round robin on actual work, not on clock parity.
+    const busy=mid.s.needsUpdate||midPartner.s.needsUpdate||far.s.needsUpdate||farPartner.s.needsUpdate;
+    if(near.s.needsUpdate||partner.s.needsUpdate){
+      turn=near.s.needsUpdate?1:0;
+      // A one-sided crossing already delayed the shared endpoint.
+      // Do not defer that endpoint again on the next busy frame.
+      deferred=near.s.needsUpdate!==partner.s.needsUpdate;
+    }else if(busy&&!deferred){
+      deferred=true;
+    }else{
+      close.maps[turn].s.needsUpdate=true;
+      turn=1-turn;
+      deferred=false;
+    }
     ex.crossVectors(up,L).normalize();ey.crossVectors(L,ex);
     // The two endpoints share a conservative caster list. Cover both
     // angular offsets across the ring plus their allowed camera travel.

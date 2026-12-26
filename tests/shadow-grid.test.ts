@@ -25,3 +25,24 @@ it('keeps the light-space grid across district boundaries and zoom cuts',()=>{
     });
   }
 });
+
+it('spreads optional animation across far refreshes without delaying a camera cut',()=>{
+  const shadows=createSunShadows(new Scene(),new DirectionalLight(),new PerspectiveCamera(),null,null);
+  const eye=new Vector3(3100,-1200,30),forward=new Vector3(1,0,0);
+  const {near,partner,mid,midPartner,far,farPartner}=shadows.layers;
+  function step(cell:number){
+    for(const m of Object.values(shadows.layers))m.s.needsUpdate=false;
+    shadows.update(new Vector3(...sunDir(cell*2*Math.PI/8192)),eye,forward,64);
+    return [near,partner,mid,midPartner,far,farPartner].map(m=>m.s.needsUpdate);
+  }
+  expect(step(.1)).toEqual(Array(6).fill(true));
+  const crossing=step(.6);
+  expect(crossing.slice(0,2)).toEqual([false,false]);
+  expect(crossing.slice(4).some(Boolean)).toBe(true);
+  const second=step(1.1);
+  expect(second.slice(0,2).filter(Boolean)).toHaveLength(1);
+  expect(second.slice(2,4).some(Boolean)).toBe(true);
+  expect(step(1.2).slice(0,2)).toEqual(second.slice(0,2).reverse());
+  eye.z+=220;
+  expect(step(1.6)).toEqual(Array(6).fill(true));
+});

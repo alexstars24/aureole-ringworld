@@ -261,25 +261,27 @@ export function createPlanting({scene,roots,grassCentre,surveyDistance,meadowAt,
       if(reeds&&!reedMesh.visible)grassViewChanged=true;
       reedMesh.visible=reeds;
     }
+    // A compute pass is ordered: roots, traits, then their indirect lists.
+    // Submit once, even when all vegetation bands move together.
+    const batch:THREE.ComputeNode[]=[];
     function run(renderer:THREE.WebGPURenderer,cell:THREE.Vector2,height:number,sun:number,steps:number){
       // Wind, the direct light and cast shadows are live in the material.
       // Recompute planting on a move, a footfall, or a change in sky fill.
       // A moving sun or fresh print changes the blades but cannot
       // move the triangle under them. Refresh heights only on travel
       // or on entry into a newly visible planting band.
+      batch.length=0;
       const moved=lastGrassSun===Infinity||!lastGrassCell.equals(cell)||
         Math.abs(lastGrassHeight-height)>.25;
       if(planted&&(moved||lastSteps!==steps||Math.abs(sun-lastGrassSun)>.00032)){
-        const survey:THREE.ComputeNode[]=[];
         if(moved){
-          survey.push(seedMesh.visible?roots.wide:roots.survey);
+          batch.push(seedMesh.visible?roots.wide:roots.survey);
           grassViewChanged=true;
           lastGrassCell.copy(cell);lastGrassHeight=height;
         }
         const resample=moved||Math.abs(sun-lastGrassSun)>.00032;
         for(const layer of grassLayers)if((resample||layer.tracked)&&layer.meshes[0].visible)
-          survey.push(layer.compute);
-        if(survey.length)renderer.compute(survey);
+          batch.push(layer.compute);
         if(resample)lastGrassSun=sun;
         lastSteps=steps;
       }
@@ -288,18 +290,19 @@ export function createPlanting({scene,roots,grassCentre,surveyDistance,meadowAt,
       const u=Math.round(cell.x*GSP/pastureSnap),v=Math.round(cell.y*GSP/pastureSnap);
       const shifted=u!==lastRidge.x||v!==lastRidge.y;
       if(ridgeMesh.visible&&(shifted||Math.abs(sun-lastRidgeSun)>.00032)){
-        renderer.compute(surveyStands);
+        batch.push(surveyStands);
         // Light changes radiance, not coverage. Recompacting an
         // unchanged disc can reorder nearly coplanar distant tips.
         lastRidge.set(u,v);lastRidgeSun=sun;grassViewChanged||=shifted;
       }
       if((planted||ridgeMesh.visible)&&grassViewChanged){
-        if(planted)renderer.compute(grassCull);
-        if(seedMesh.visible)renderer.compute(seedCull);
-        if(ridgeMesh.visible)renderer.compute(ridgeCull);
-        if(reedMesh.visible)renderer.compute(reedCull);
+        if(planted)batch.push(...grassCull);
+        if(seedMesh.visible)batch.push(...seedCull);
+        if(ridgeMesh.visible)batch.push(...ridgeCull);
+        if(reedMesh.visible)batch.push(...reedCull);
         grassViewChanged=false;
       }
+      if(batch.length)renderer.compute(batch);
     }
     return {visible,run};
   }

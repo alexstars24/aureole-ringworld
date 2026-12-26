@@ -33,11 +33,27 @@ export function plantCulling(grassPlanes:Vector4[]){
       const mark=Fn(()=>{
         If(keepRoot(),()=>{atomicOr(bits.element(word),flag);});
       })().compute(count);
+      // Scan disjoint runs in parallel; only their totals are serial.
+      // Preserve cell order even for the last incomplete word and run.
+      const shift=5,span=1<<shift,runs=Math.ceil(words/span);
+      const base=instancedArray(runs,'uint');
+      const local=Fn(()=>{
+        const n=uint(0).toVar(),start=instanceIndex.shiftLeft(uint(shift));
+        Loop(span,({i})=>{
+          const k=start.add(uint(i));
+          If(k.lessThan(uint(words)),()=>{
+            offset.element(k).assign(n);
+            n.addAssign(pop(atomicLoad(bits.element(k))));
+          });
+        });
+        base.element(instanceIndex).assign(n);
+      })().compute(runs);
       const scan=Fn(()=>{
         const n=uint(0).toVar();
-        Loop(words,({i})=>{
-          offset.element(i).assign(n);
-          n.addAssign(pop(atomicLoad(bits.element(i))));
+        Loop(runs,({i})=>{
+          const total=base.element(i).toVar();
+          base.element(i).assign(n);
+          n.addAssign(total);
         });
         atomicStore(draw.element(1),n);
       })().compute(1);
@@ -45,10 +61,10 @@ export function plantCulling(grassPlanes:Vector4[]){
         const mask=atomicLoad(bits.element(word)).toVar();
         If(mask.bitAnd(flag).notEqual(uint(0)),()=>{
           const lower=mask.bitAnd(flag.sub(uint(1)));
-          visible.element(offset.element(word).add(pop(lower))).assign(instanceIndex);
+          visible.element(base.element(word.shiftRight(uint(shift))).add(offset.element(word)).add(pop(lower))).assign(instanceIndex);
         });
       })().compute(count);
-      queue.push(reset,mark,scan,emit);
+      queue.push(reset,mark,local,scan,emit);
       return visible.element(instanceIndex);
     }
     const reset=Fn(()=>{atomicStore(draw.element(1),uint(0));})().compute(1);

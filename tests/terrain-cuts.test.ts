@@ -215,3 +215,31 @@ it('pairs every submitted edge through a change of lens, the rims and longitude 
   expect(joined).toBeGreaterThan(100000);
   expect(folding).toBeGreaterThan(500);
 });
+
+it('reuses identical packed shadow rows but uploads changed folds and underground spans',()=>{
+  const b=tileBatch(),tile=b.geometry.getAttribute('tile');
+  if(!('data' in tile))throw Error('Expected an interleaved tile stream');
+  const q={s:112.5,z:0,size:37.5,morph:.3,west:0,east:1,south:.5,north:.1} as Parameters<typeof b.add>[0];
+  const submit=(lower=false)=>{
+    if(lower)b.subsurface(q);else b.add(q);
+    b.submit();
+    return tile.data.version;
+  };
+  const version=submit();
+  expect(submit()).toBe(version);
+  q.north+=1e-12;expect(submit()).toBe(version);
+  q.east=.1;expect(submit()).toBe(version+1);
+  expect(submit(true)).toBe(version+2);
+  b.submit();expect(b.geometry.instanceCount).toBe(0);
+  expect(submit(true)).toBe(version+2);
+  expect(b.geometry.instanceCount).toBe(1);
+});
+
+it('keeps pending rows across a shorter batch before the next draw',()=>{
+  const b=tileBatch(),tile=b.geometry.getAttribute('tile');
+  if(!('data' in tile))throw Error('Expected an interleaved tile stream');
+  const add=(x:number)=>b.channel(x,0,1,1,1,1,1,1);
+  add(0);add(1);b.submit();
+  add(2);b.submit();
+  expect(tile.data.updateRanges).toEqual([{start:0,count:16}]);
+});

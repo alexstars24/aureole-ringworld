@@ -1978,6 +1978,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   const camW = new THREE.Vector3();
   const previousEye = new THREE.Vector3(Infinity, Infinity, Infinity);
   let cuts:Patch[]=[],previousFov=0;
+  let lastCuts=-1,cutVersion=0;
+  const lastBeam=new THREE.Vector3(Infinity,Infinity,Infinity);
   const previousClip = new THREE.Matrix4();
   const selectTiles = () => {
     camera.getWorldPosition(camW);
@@ -1991,7 +1993,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     previousEye.copy(camW); previousClip.copy(clipMatrix);previousFov=camera.fov;
     eyeFrustum.setFromProjectionMatrix(clipMatrix,camera.coordinateSystem,camera.reversedDepth);
     planting.view(camW,camera,eyeFrustum);
-    if(surveyChanged)cuts=cover(camW,eyeFrustum,camera.fov);
+    if(surveyChanged){cuts=cover(camW,eyeFrustum,camera.fov);cutVersion++;}
     let refract=false;
     for(const q of cuts){
       if(eyeFrustum.intersectsSphere(q.land)){
@@ -2057,16 +2059,20 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       const beam=sunShadows.column;
       // The middle camera used to draw the whole strip. Cull against
       // its own frozen light column, never against the eye or the bank.
-      const {mid,midPartner,far,farPartner}=sunShadows.layers;
+      const {near,partner,mid,midPartner,far,farPartner}=sunShadows.layers;
       const refresh=mid.s.needsUpdate||midPartner.s.needsUpdate;
       const distant=far.s.needsUpdate||farPartner.s.needsUpdate;
-      // A depth snapshot only consumes geometry on its refresh frame.
-      for(const q of cuts){
+      // Only an eye translation, a new terrain cut or a changed
+      // light column can alter the near shadow tile list.
+      const redraw=near.s.needsUpdate||partner.s.needsUpdate;
+      const nearChanged=redraw&&(lastCuts!==cutVersion||!lastBeam.equals(vL));
+      if(nearChanged){lastBeam.copy(vL);lastCuts=cutVersion;}
+      if(nearChanged||refresh||distant)for(const q of cuts){
         if(distant)landSun.add(q);
-        if(beam.intersectsSphere(q.land))landNear.add(q);
+        if(nearChanged&&beam.intersectsSphere(q.land))landNear.add(q);
         if(refresh&&sunShadows.midColumn.intersectsSphere(q.land))landMid.add(q);
       }
-      landNear.submit();
+      if(nearChanged)landNear.submit();
       if(refresh)landMid.submit();
       if(distant)landSun.submit();
       const th=Math.atan2(camW.x,-camW.y),sCam=((th*R)%CIRC+CIRC)%CIRC;
@@ -2083,7 +2089,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         if(speed>1)traces.splash(b.s-2.36*Math.cos(b.yaw),b.z-2.36*Math.sin(b.yaw),time,Math.min(.88,.27+.1*speed),b.h,b);
       }
       vill.roomsNear(camW,dt);works(sCam,time);rocks.update(sCam,camW.z);trees.update(sCam,camW.z,camW,camera.fov,rocks.occupied);
-      trees.trim(viewChanged?eyeFrustum:null,beam,refresh?sunShadows.midColumn:null,camW,camera.fov);rocks.trim(eyeFrustum,beam,camW);
+      trees.trim(viewChanged?eyeFrustum:null,beam,refresh?sunShadows.midColumn:null,camW,camera.fov);
+      rocks.trim(eyeFrustum,redraw?beam:undefined,camW,refresh?sunShadows.midColumn:undefined);
       bellcaps.trim(viewChanged?eyeFrustum:null,beam,refresh?sunShadows.midColumn:undefined,camW,camera.fov);
       const el=-L[0]*Math.sin(th)+L[1]*Math.cos(th);
       boards.update(sCam,camW.z);

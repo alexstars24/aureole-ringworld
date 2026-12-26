@@ -117,10 +117,10 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     const inst = new Float32Array(MAXR * 4), inst2 = new Float32Array(MAXR * 4);
     const a1 = new THREE.InstancedBufferAttribute(inst, 4), a2 = new THREE.InstancedBufferAttribute(inst2, 4);
     geo.setAttribute('ri', a1); geo.setAttribute('rj', a2); geo.instanceCount = 0;
-    const eye=visibleInstances(scene,geo,m,C.layer,'ri','rj',{cuts,bands:rockBands,active});
+    const eye=visibleInstances(scene,geo,m,C.layer,'ri','rj',{cuts,bands:rockBands,active},'column');
     const near=cuts[cuts.length-1];
     const stone=rockIndex(near.attributes.position.array,near.index!.array);
-    return { geo, inst, inst2, a1, a2, eye, stone, n: 0 };
+    return { geo, inst, inst2, eye, stone, n: 0 };
   });
 
   const blocks:Stone[]=[];
@@ -301,14 +301,13 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
           if(offset(a[i]-camS)**2+(a[i+1]-camZ)**2>range**2)continue;
           blocks.push(k.stone(a[i],a[i+1],a[i+2],a[i+3],b[i],b[i+1],b[i+3]>1?b[i+3]-2:0));
         }
-        k.a1.needsUpdate = true; k.a2.needsUpdate = true;
-        k.a1.clearUpdateRanges(); k.a1.addUpdateRange(0, k.n * 4); k.a2.clearUpdateRanges(); k.a2.addUpdateRange(0, k.n * 4);
+        // All three passes read compact lists. The untrimmed source stays on the CPU.
         k.geo.instanceCount = k.n;k.eye.populate();
       }
     },
-    trim(frustum:THREE.Frustum,column:THREE.Frustum,eye:THREE.Vector3){
+    trim(frustum:THREE.Frustum,column:THREE.Frustum|undefined,eye:THREE.Vector3,mid?:THREE.Frustum){
       eyeHeight.value=R-Math.hypot(eye.x,eye.y);
-      for(const k of kinds)k.eye.trim(frustum,column,eye);
+      for(const k of kinds)k.eye.trim(frustum,column,eye,mid);
     },
     count: () => kinds.reduce((a, k) => a + k.n, 0),
   };

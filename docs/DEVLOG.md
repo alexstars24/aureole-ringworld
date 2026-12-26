@@ -2,6 +2,54 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Moving frame budget · Codex
+
+**From `061debe`:** `npm run build`, no terrain rebake. Performance only. Run the graphics checks one at a time. Keep the 4× coverage pass: a trial without it was inconsistent and risks losing leaf and step edges. No changes to world density, camera reach, physics, saves or score.
+
+**Work removed.** Submit planting surveys and culling together, with stable distant grass order via parallel 32-word counts and a short prefix scan. Reuse packed terrain rows, preserving pending uploads across a shrink. Trim middle-light rock lists like the eye and near lists. Reuse the near terrain list when its inputs are unchanged. On a heavy shadow frame defer only a redundant animated-caster refresh, never a changed light matrix, a camera cut or a shared endpoint already waiting after a crossing.
+
+**Adaptive cost.** In `src/render/frame-budget.ts` short slow windows can spend the reserve below the normal floor; restore detail in steps with headroom. At 1280 × 832, DPR 2, scale 0.35 is 896 × 582 internal, not full display resolution. This costs sharpness; scale is reported per view at the end, not a constant. Pauses over 250 ms reset the meter, not the benchmark. HUD and simulation do not scale.
+
+**Field check.** M4, 16 GB, Chrome WebGPU, moving camera on the standalone disk build. A development scan of 402 views (225 ms warm-up, 420 ms sample, 1 m) flagged 39 below 30 fps. A longer development run on those and six controls (1.8 s + 2.25 s, 4 m) left nine misses. They and seven controls form the final circuit below. Machine load varied substantially: an earlier busy run of this circuit missed nine of sixteen. Do not attribute changes between runs entirely to the patch. The full circuit was a screen, not 402 long measurements on the final build.
+
+`ADAPT=1 MOVE=1 WARMUP_MS=2300 ONLY=brush-eye,vault-east,rose,desert-rib,slot-twin,open-downs,pasture-line,sand-rill,dune-sea,red-walls,waterline,sky-pool,lake-noon,bridge-village,river-arches,falls node tools/fps.mjs 3.4`
+
+Final circuit: **16/16** averages at or above 30, median 42.85 fps, 27 frames over 50 ms. Long frames remain; not a 30 fps minimum. Check cold entry, competing load and sustained travel again. The performance gate stays open.
+
+| Moving view | fps | p95 ms | >50 ms | End scale |
+| --- | ---: | ---: | ---: | ---: |
+| brush-eye | 50.6 | 27.4 | 0 | 0.560 |
+| vault-east | 43.1 | 38.5 | 3 | 0.365 |
+| rose | 44.3 | 35.7 | 0 | 0.350 |
+| desert-rib | 38.9 | 47.9 | 4 | 0.350 |
+| slot-twin | 40.8 | 31.0 | 0 | 0.350 |
+| open-downs | 44.9 | 35.4 | 1 | 0.350 |
+| pasture-line | 60.1 | 22.3 | 0 | 0.393 |
+| sand-rill | 40.2 | 43.0 | 4 | 0.350 |
+| dune-sea | 38.1 | 41.7 | 2 | 0.350 |
+| red-walls | 32.8 | 46.2 | 4 | 0.350 |
+| waterline | 47.8 | 31.5 | 1 | 0.350 |
+| sky-pool | 59.0 | 22.1 | 0 | 0.371 |
+| lake-noon | 59.9 | 21.4 | 0 | 0.417 |
+| bridge-village | 42.6 | 42.1 | 2 | 0.353 |
+| river-arches | 40.7 | 41.4 | 0 | 0.353 |
+| falls | 42.5 | 43.8 | 6 | 0.353 |
+
+**Fixed 1920 × 1248**, same camera movement (1.5 s warm-up, 2 s sample). First pair old → candidate before the shared-endpoint fix; reverse pair final → old. Medians 17.9 → 25.6 and 17.6 → 16.4. These short sequential runs are load-sensitive, not an isolated speedup estimate. Keep fixed and adaptive numbers separate.
+
+| View | Old → candidate | Final → old |
+| --- | ---: | ---: |
+| brush-eye | 26.0 → 26.8 | 24.4 → 25.5 |
+| vault-east | 15.5 → 16.2 | 23.2 → 15.9 |
+| slot-twin | 11.7 → 11.1 | 13.9 → 11.9 |
+| pasture-line | 23.5 → 26.6 | 23.8 → 24.0 |
+| waterline | 16.8 → 24.5 | 14.0 → 14.0 |
+| sky-pool | 19.0 → 28.4 | 15.8 → 16.9 |
+| lake-noon | 22.9 → 35.3 | 19.5 → 22.0 |
+| river-arches | 14.6 → 19.9 | 13.9 → 13.9 |
+
+**Validation.** Build and 354 tests passed, including the existing solar crossing regression, optional shadow scheduling, packed tiles and budget recovery. Six rendered candidate views checked for grass, rock and terrain presence, including cave mouth, falls and desert. No zero-size rock draws in that check. Further priorities are in [Roadmap](ROADMAP.md), not implemented here.
+
 ## 2026-12-15 · One surface above the galleries, readable water and passable brush · Codex
 
 **From `0d56765`:** run `npm run bake`, then `npm run build`. The v4 terrain header carries the uncut elevation patch; do not reuse an earlier world.bin. The four ground plates and wind survey are tracked (`node tools/bake/fabrics.ts`); refresh the illustrated atlas with `node tools/atlas-map.mjs`. The supplied MIDI is tracked separately from the instrument samples. No dialogue or quest edits. [Matched exposures](ART.md#field-comparisons).

@@ -1,3 +1,4 @@
+import {frameBudget,FrameMeter} from './render/frame-budget.ts';
 import { currentAt } from './ring/water.ts';
 // Thin desktop entry: the simulation, atlas, input, score and land keep
 // separate state. Survey flight is independent of developer render overrides.
@@ -476,33 +477,33 @@ function render(dt: number) {
 // monitor. Fixed-scale studies deliberately bypass the live budget.
 const pixels=()=>Math.max(1,innerWidth*innerHeight);
 const density=()=>Math.min(2,devicePixelRatio);
-let renderScale = Math.min(1,1.16/density(),Math.sqrt(1600000/pixels())/density()), perfT = 0, perfFrames = 0, calm = 0, slow = 0, failedAt = 9;
+const meter=new FrameMeter();
+let budget=frameBudget(pixels(),density());
+let renderScale=budget.start,failedAt=9;
 const failedEye=new THREE.Vector3(),failedAim=new THREE.Vector3(),aimDir=new THREE.Vector3();
-// with hysteresis: every change resamples the whole picture, so flipping up and down every few
-// seconds read as the image shimmering even when standing still. Lower quickly when slow; raise
-// only after sustained headroom. Retry a rejected scale after changing scenery, not on a timer.
-function adaptResolution(dt: number) {
-  if ((window as any).__noAdapt) return;
-  if(dt>.25){perfFrames=calm=slow=perfT=0;return;}
-  perfT += dt; perfFrames++;
-  // A long burst of missed frames needs relief before two full seconds.
-  if(perfT<1&&(perfT<.48||perfFrames/perfT>=38))return;
-  const fpsNow = perfFrames / perfT; perfT = 0; perfFrames = 0;
+function adaptResolution(dt:number){
+  if((window as any).__noAdapt)return;
+  const decision=meter.sample(dt,renderScale<budget.normal);
+  if(!decision)return;
+  const {low,normal,high}=budget;
   const lens=RS.camera;
   lens.getWorldDirection(aimDir);
   if(lens.position.distanceToSquared(failedEye)>55**2||aimDir.dot(failedAim)<.68)failedAt=9;
-  let next = renderScale;
-  if (fpsNow < 52) { slow++; calm = 0; } else if (fpsNow >= 57) { calm++; slow = 0; } else { calm = 0; slow = 0; }
-  if (slow>=2||fpsNow<38) {
-    failedAt=renderScale;failedEye.copy(lens.position);failedAim.copy(aimDir);
-    next=renderScale*Math.max(.76,Math.min(.93,Math.sqrt(fpsNow/52)));
-    slow=0;
+  let next=renderScale*decision.factor;
+  if(decision.factor<1){
+    // Once in the reserve, never jump back to the normal floor just
+    // because the previous downshift worked. Recover in small steps.
+    next=Math.max(next,decision.reserve?low:Math.min(normal,renderScale));
+    if(next<renderScale-.01){
+      failedAt=renderScale;failedEye.copy(lens.position);failedAim.copy(aimDir);
+    }
+  }else{
+    if(next>=failedAt-.01)return;
+    if(renderScale<normal)next=Math.min(next,normal);
+    else if(performance.now()-lastTurn<900)return;
   }
-  else if (calm >= 8 && performance.now()-lastTurn>900 && renderScale * 1.06 < failedAt - 0.01) { next = renderScale * 1.06; calm = 0; }
-  const floor=Math.min(.92/density(),Math.sqrt(1000000/pixels())/density());
-  const ceiling=Math.min(devicePixelRatio<=1?1.15:.86,Math.sqrt(2600000/pixels())/density());
-  next=Math.min(ceiling,Math.max(floor,next));
-  if (Math.abs(next - renderScale) > 0.01) { renderScale = next; resize(); }
+  next=Math.max(low,Math.min(high,next));
+  if(Math.abs(next-renderScale)>.01){renderScale=next;resize();}
 }
 function resize() {
   // Setting pixel ratio and then size separately clears the canvas twice.
@@ -1009,7 +1010,15 @@ async function boot(){
  rooms=roomIndex(houses);
  for(const key of book.unlit??[])RS.lamps.set(key,false);
  (window as any).__dbgRS=RS;(window as any).__dbgWorld={world,sampleField,sunDir,getPhi:()=>phi};
- resize();addEventListener('resize',resize);RS.masonry.bridge=book.bridgeDown??book.ink.includes('mill');
+ resize();addEventListener('resize',()=>{
+   if(!(window as any).__noAdapt){
+     budget=frameBudget(pixels(),density());
+     const {low,high}=budget;
+     failedAt=9;
+     renderScale=Math.max(low,Math.min(high,renderScale));
+   }
+   resize();
+ });RS.masonry.bridge=book.bridgeDown??book.ink.includes('mill');
  tracking=createFollow({nearSpacing,rooms,terrain:(s,z)=>RS.groundAt(s,z),water,
    eyeGap:(s,z,h,r)=>Math.min(RS.masonry.eyeGap(s,z,h,r),nearby.cameraGap(s,z,h,r))});
  for(const [i,m] of RS.mounts.animals.entries()){

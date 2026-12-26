@@ -167,23 +167,36 @@ export function tileBatch(extra=0){
   g.setAttribute('tile',new T.InterleavedBufferAttribute(stream,4,0));
   g.setAttribute('folds',new T.InterleavedBufferAttribute(stream,4,4));
   g.setIndex(index);g.instanceCount=0;
-  let count=0;
+  let count=0,dirty=false;
   // Negative span selects the underground copy of the same folded grid.
   function write(q:Patch,below:boolean){
     const i=8*count++,a=stream.array;
+    // Compare the bytes that reach the GPU, not double precision
+    // morph weights. An unchanged light column needs no buffer write.
+    if(!dirty&&a[i]===q.s&&a[i+1]===q.z&&a[i+2]===(below?-q.size:q.size)&&
+      a[i+3]===Math.fround(q.morph)&&a[i+4]===Math.fround(q.west)&&a[i+5]===Math.fround(q.east)&&
+      a[i+6]===Math.fround(q.south)&&a[i+7]===Math.fround(q.north))return;
+    dirty=true;
     a[i]=q.s;a[i+1]=q.z;a[i+2]=below?-q.size:q.size;a[i+3]=q.morph;
     a[i+4]=q.west;a[i+5]=q.east;a[i+6]=q.south;a[i+7]=q.north;
   }
   // A fixed rectangular water course above a second surface. Negative
   // morph stores its width and the four edge weights become the section.
   function channel(s:number,z:number,run:number,width:number,start:number,crest:number,end:number,bed:number){
+    dirty=true;
     stream.array.set([s,z,run,-width,start,crest,end,bed],8*count++);
   }
   function submit(){
     g.instanceCount=count;
-    stream.clearUpdateRanges();
-    if(count){stream.addUpdateRange(0,count*8);stream.needsUpdate=true;}
-    count=0;
+    if(dirty&&count){
+      // A culled batch can shrink and grow again before its pending
+      // upload is consumed. Keep the largest still-dirty prefix.
+      const pending=stream.updateRanges[0];
+      if(pending)pending.count=Math.max(pending.count,count*8);
+      else stream.addUpdateRange(0,count*8);
+      stream.needsUpdate=true;
+    }
+    count=0;dirty=false;
   }
   return {geometry:g,add:(q:Patch)=>write(q,false),subsurface:(q:Patch)=>write(q,true),channel,submit};
 }

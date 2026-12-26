@@ -32,9 +32,11 @@
 
 **Repeatable journey:** keep a controlled 15–30 minute route alongside random starts. Walk from a furnished house through a village, cross a working bridge, follow a stream into the woods, go below ground, emerge to the first clear view of the court, then approach by wing and walk inside. Stop and look back at every change of surface. Repeat in different light and from the reverse direction.
 
-**Performance and architecture apply to every stage.** Compare the same moving routes on the same device, in both orders after equal warm-up. At fixed 1920 × 1248 the first target is **40 fps in each scene**, then 60. Record slow frames, first entry, long stays and adaptive play separately. Include dense woodland, crowded streets, palace, pasture and falls. Never trade away a landmark or reduce test resolution to pass. Share the source of shape, time and movement across rendering, physical contact and sound. Profile before adding caches. Load the immediate route first; fill in distant detail without a visible switch or a second simulation.
+**Performance and architecture apply to every stage.** Each moving view should sustain at least **30 fps** in normal adaptive play. A median is not a pass: revisit every slow site, inspect 95th-percentile intervals and report resolution and first-entry hitches separately. Compare the same moving routes on the same device, in both orders after equal warm-up. At fixed 1920 × 1248 the first target is **40 fps in each scene**, then 60. Record slow frames, first entry, long stays and adaptive play separately. Include dense woodland, crowded streets, palace, pasture and falls. Never trade away a landmark or reduce test resolution to pass. Share the source of shape, time and movement across rendering, physical contact and sound. Profile before adding caches. Load the immediate route first; fill in distant detail without a visible switch or a second simulation.
 
 ## Next — make places convincing
+
+**Order of work after the frame budget.** Verify real contact on both sides of every boundary first: stairs against walls, bridge feet, hillside foundations, buried roots and soft brush beside solid trunks. Include older hand placements. For the visual pass, prioritise **spatial lighting over adding more mid-distance geometry**. Establish separation with light first, then refine ecological succession and spatial organisation against the same exposures. Avoid compensating for missing depth by adding objects indiscriminately.
 
 ### 2. Light, depth and materials
 
@@ -43,6 +45,8 @@ Establish a day, dusk and night reference from identical viewpoints. Separate di
 Build structural depth before surface wear. From across the valley keep volume, material grain and the large light pattern; across a street keep joints and recesses; at arm’s length add edge wear, wet lines and tool marks. Compare moving views, not concept art alone.
 
 ### 3. Land, water and ecology
+
+Follow a continuous transect from wet meadow through seasonally dry grass, drought-tolerant scrub, mixed sand and soil to mobile dunes. Ask where each species can survive, not where one colour fades into another. From across a valley, drainage lines, age groups, outcrops, grazing and paths should organise the open spaces as well as the planted ones.
 
 **Next field pass (not part of the water change):** survey the full circuit by air in matched light, then descend on representative failures and controls. Separate two problems before changing the renderer:
 
@@ -83,6 +87,8 @@ Let a player learn by observation, use an object and return to see a consequence
 **Ideas to test, not approved features:** a hand lantern revealing mineral seams; a seasonal underground branch; a return cargo line between previously reached ledges. Prototype one useful journey before adding a binding or an inventory system. A line never holds an island aloft.
 
 ## Deferred
+
+**Distinctive assets.** Trial reference-led Blender modelling on a flying animal, then consider reusable vehicles, the core and exceptional architectural pieces. Compare silhouette, contact, motion, LOD cost and reuse against a procedural version before commissioning a set. This does not release the hold on the core redesign.
 
 ### 7. Music
 
