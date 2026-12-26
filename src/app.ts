@@ -746,7 +746,7 @@ function interact(){
  if(target.label==='Stand up'){stand();return;}
  if(target.label==='Talk'){
    toast('');
-   RS.residents.talk.talk(target.person,RS.masonry.bridge);hudAcc=1;return;
+   RS.residents.talk.talk(target.person,RS.masonry.bridge,options.lang);hudAcc=1;return;
  }
  hero.gesture(target.label==='Greet');
  if(target.label==='Board skiff'||target.label==='Take oars'){

@@ -1,6 +1,8 @@
 // A short exchange has one speaker. There is no progress flag, story tree
 // or cut to a dialogue camera. The questions belong to the street and job.
 import type {Walker} from './townsfolk.ts';
+import type {Language} from '../game/controls.ts';
+import {bellhavenScript} from './bellhaven-dialogue.ts';
 
 type Topic=[question:string,answer:string];
 type Work=[remark:string,...Topic];
@@ -93,7 +95,20 @@ const palace:Topic[]=[
   ['How do you get above the arches?', 'Go past the last table towards the lodgings. The outside stairs climb back towards the meadow.'],
 ];
 
-export function conversation(w:Walker,bridge:boolean){
+export function conversation(w:Walker,bridge:boolean,lang:Language='en',visit=0){
+  if(w.v.index===0){
+    const custom=bellhavenScript(w.slot);
+    if(custom){
+      if(visit===0){
+        return {person:w,line:custom.first.open[lang],topics:[[custom.first.ask[lang],custom.first.reply[lang]]] as Topic[]};
+      }
+      if(visit===1){
+        return {person:w,line:custom.second.open[lang],topics:[[custom.second.ask[lang],custom.second.reply[lang]]] as Topic[]};
+      }
+      const loop=custom.loops[(visit-2)%custom.loops.length];
+      return {person:w,line:loop[lang],topics:[] as Topic[]};
+    }
+  }
   const [line,question,answer]=atWork(w,bridge),local=w.post==='scribe'||w.post==='steward'?palace:street[w.v.index];
   const turn=(Math.floor(w.seed*37)+w.homeLife.index)%local.length;
   return {person:w,line,topics:[[question,answer],local[turn],local[(turn+1)%local.length]] as Topic[]};
@@ -115,14 +130,17 @@ export class StreetTalk{
   private remaining=0;
   private requested:Phrase|null=null;
   private ear:{s:number;z:number}|null=null;
+  private visits=new WeakMap<Walker,number>();
 
   greet(w:Walker){
     if(w.task==='rest'||w.sleep||this.active)return;
     this.greeted=w;this.remaining=5.4;this.requested='hello';
   }
-  talk(w:Walker,bridge:boolean){
+  talk(w:Walker,bridge:boolean,lang:Language='en'){
     if(this.greeted!==w||w.task==='rest'||w.sleep)return;
-    this.active=conversation(w,bridge);this.remaining=22;this.requested='say';
+    const count=this.visits.get(w)??0;
+    this.visits.set(w,count+1);
+    this.active=conversation(w,bridge,lang,count);this.remaining=22;this.requested='say';
   }
   ask(index:number){
     const chat=this.active;

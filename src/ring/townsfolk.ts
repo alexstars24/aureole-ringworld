@@ -11,7 +11,7 @@ import { mulberry } from './noise.ts';
 export type TownClock={layout:number;people:number[][];stock:number[]};
 type Task='travel'|'sort'|Destination|Craft;
 export interface Walker{
-  name:string; saying:number; inflection:number;
+  name:string; slot?:number; saying:number; inflection:number;
   house:House; v:Village; homeLife:Household; post:Post;
   trip:Trip; path:Trip['path']; cum:number[]; t:number; b:number; dir:number;
   task:Task; rounds:number; pause:number; pace:number; speed:number; moving:number;
@@ -130,7 +130,7 @@ function handover(w:Walker){
 function create(v:Village,home:Household,i:number,counters:Counter[]):Walker{
   const {post,house,porch}=home,r=mulberry(4242+v.index*397+i*61),seed=r();
   const robe=+((['marsh','lake','forest'].includes(v.site.kind)?.6:.35)>r());
-  const w:Walker={name:givenName(v.index,i),saying:0,inflection:0,house,v,post,homeLife:home,trip:porch,path:porch.path,cum:porch.cum,t:0,b:0,dir:1,
+  const w:Walker={name:givenName(v.index,i),slot:i,saying:0,inflection:0,house,v,post,homeLife:home,trip:porch,path:porch.path,cum:porch.cum,t:0,b:0,dir:1,
     task:'travel',rounds:0,pause:0,pace:0,speed:.97+.48*r(),moving:0,
     occupied:false,crossed:false,draw:false,cargo:0,handed:false,
     s:house.s,z:house.z,height:house.floor,f:house.heading,look:0,ds:0,dz:0,

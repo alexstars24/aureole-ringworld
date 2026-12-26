@@ -4,6 +4,7 @@ import type { StreetTalk } from '../ring/conversation.ts';
 import type { Pin } from '../game/shelf.ts';
 import { offset, type Point } from '../ring/country.ts';
 import { tr } from './i18n.ts';
+import { speakerName } from '../ring/bellhaven-dialogue.ts';
 
 export const $=(id:string)=>document.getElementById(id)!;
 export const distance=(d:number)=>d>999?`${(d/1000).toFixed(1)} km`:`${Math.round(d)} m`;
@@ -98,7 +99,7 @@ export function createHud(input:Controls){
     if(!chat){if(!exchange.hidden)exchange.hidden=true;return;}
     if(!exchange.hidden&&chat.line===spoken&&device===input.pad)return;
     exchange.hidden=false;device=input.pad;
-    $('speaker').textContent=chat.person.name;
+    $('speaker').textContent=speakerName(chat.person.name,chat.person.v.index,chat.person.slot,input.opts.lang);
     $('reply').textContent=spoken=chat.line;
     const choices=$('questions');
     choices.replaceChildren();
