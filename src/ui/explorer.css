@@ -51,8 +51,8 @@ button.selected::before { content: ''; position: absolute; top: 50%; left: -1.03
   text-align: center; background: linear-gradient(transparent, #071417c9 40%, #071417ee);
 }
 #exchange > :first-child {
-  margin: auto; max-width: 36em; font-size: clamp(18px,1.64vw,26px);
-  line-height: 1.36; text-wrap: balance;
+  margin: auto; max-width: 34em; font-size: clamp(18px,1.58vw,25px);
+  line-height: 1.52; text-wrap: balance;
 }
 #speaker { color: var(--brass); font-style: italic; margin-right: .7em }
 #questions { margin-top: .92em; display: flex; gap: .32em 2em; justify-content: center; flex-wrap: wrap }

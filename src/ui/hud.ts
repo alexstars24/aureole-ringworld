@@ -94,11 +94,12 @@ export function createHud(input:Controls){
     if(!input.opts.captions&&$('subtitle').textContent)$('subtitle').textContent='';
   }
   const exchange=$('exchange');
-  let spoken='',device=false;
+  let spoken='',device=false,lastPages=-1;
   function conversation(chat:StreetTalk['active']){
     if(!chat){if(!exchange.hidden)exchange.hidden=true;return;}
-    if(!exchange.hidden&&chat.line===spoken&&device===input.pad)return;
-    exchange.hidden=false;device=input.pad;
+    const pagesLeft=chat.pages?.length??0;
+    if(!exchange.hidden&&chat.line===spoken&&device===input.pad&&pagesLeft===lastPages)return;
+    exchange.hidden=false;device=input.pad;lastPages=pagesLeft;
     $('speaker').textContent=speakerName(chat.person.name,chat.person.v.index,chat.person.slot,input.opts.lang);
     $('reply').textContent=spoken=chat.line;
     const choices=$('questions');
@@ -107,6 +108,11 @@ export function createHud(input:Controls){
       const span=document.createElement('span'),key=document.createElement('kbd');
       key.textContent=input.name(action);span.append(key,text);choices.append(span);
     };
+    if(pagesLeft>0){
+      offer('use',input.opts.lang==='zh'?'继续':'Continue');
+      offer('down',t('Farewell'));
+      return;
+    }
     if(chat.topics[0])offer('use',chat.topics[0][0]);
     if(chat.topics[1])offer('grab',chat.topics[1][0]);
     offer(chat.topics.length?'down':'use',t('Farewell'));

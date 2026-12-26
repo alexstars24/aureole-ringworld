@@ -9,7 +9,7 @@ import {
   setFlag,
   setQuestStage,
 } from '../src/game/quests.ts';
-import { StreetTalk, conversation } from '../src/ring/conversation.ts';
+import { StreetTalk, conversation, splitBeats } from '../src/ring/conversation.ts';
 import type { Walker } from '../src/ring/townsfolk.ts';
 
 function resident(slot: number): Walker {
@@ -30,6 +30,16 @@ function resident(slot: number): Walker {
   } as Walker;
 }
 
+function drainPages(talk: StreetTalk) {
+  let guard = 0;
+  while (talk.active?.pages?.length && guard++ < 12) talk.ask(0);
+}
+
+function choose(talk: StreetTalk, index: number) {
+  drainPages(talk);
+  talk.ask(index);
+}
+
 function chatWith(
   talk: StreetTalk,
   w: Walker,
@@ -42,6 +52,7 @@ function chatWith(
   talk.talk(w, false, lang, ink, (msg) => {
     if (msg) toasts.push(msg);
   });
+  drainPages(talk);
 }
 
 describe('quests.ts state helpers', () => {
@@ -102,10 +113,10 @@ describe.each<Language>(['en', 'zh'])('Bellhaven 5 side quests (%s)', (lang) => 
 
     // Lew 2-beat completion
     chatWith(talk, lew, lang, ink, toasts);
-    talk.ask(0);
+    choose(talk, 0);
     expect(getQuestStage(ink, 'bh-gauge')).toBe('done');
     expect(talk.active!.topics.length).toBe(1); // Beat 2 follow-up
-    talk.ask(0);
+    choose(talk, 0);
     expect(talk.active!.line).toContain(lang === 'zh' ? '试划' : 'test row');
 
     // Post-completion loop updates on Lew, Neve, Dove
@@ -156,9 +167,9 @@ describe.each<Language>(['en', 'zh'])('Bellhaven 5 side quests (%s)', (lang) => 
 
     // Turn in to Ana -> Opening -> Branch A (cover, index 0)
     chatWith(talk, ana, lang, ink, toasts);
-    talk.ask(0);
+    choose(talk, 0);
     expect(talk.active!.topics.length).toBe(2); // Cover vs Truth
-    talk.ask(0);
+    choose(talk, 0);
     expect(talk.active!.topics.length).toBe(0); // Mutually exclusive
     expect(getQuestStage(ink, 'bh-skiff')).toBe('done');
     expect(hasFlag(ink, 'bh-skiff-cover')).toBe(true);
@@ -186,9 +197,9 @@ describe.each<Language>(['en', 'zh'])('Bellhaven 5 side quests (%s)', (lang) => 
     completeSpot(ink, 'bh-skiff-spot', lang);
 
     chatWith(talk, ana, lang, ink, toasts);
-    talk.ask(0);
+    choose(talk, 0);
     expect(talk.active!.topics.length).toBe(2);
-    talk.ask(1); // Branch B: truth
+    choose(talk, 1); // Branch B: truth
     expect(talk.active!.topics.length).toBe(0);
     expect(getQuestStage(ink, 'bh-skiff')).toBe('done');
     expect(hasFlag(ink, 'bh-skiff-truth')).toBe(true);
@@ -270,10 +281,10 @@ describe.each<Language>(['en', 'zh'])('Bellhaven 5 side quests (%s)', (lang) => 
     expect(getQuestStage(ink, 'bh-gravel')).toBe('cleared');
 
     chatWith(talk, grey, lang, ink, toasts);
-    talk.ask(0);
+    choose(talk, 0);
     expect(getQuestStage(ink, 'bh-gravel')).toBe('done');
     expect(talk.active!.topics.length).toBe(1); // Beat 2
-    talk.ask(0);
+    choose(talk, 0);
 
     expect(conversation(grey, false, lang, 3, ink).line).toContain(lang === 'zh' ? '银鱼群' : 'silver fish');
     expect(conversation(bram, false, lang, 3, ink).line).toContain(lang === 'zh' ? '耳朵尖' : 'sharp ears');
@@ -308,10 +319,11 @@ describe.each<Language>(['en', 'zh'])('Bellhaven 5 side quests (%s)', (lang) => 
 
     // Turn in to Val (2-beat completion)
     chatWith(talk, val, lang, ink, toasts);
-    talk.ask(0);
+    choose(talk, 0);
     expect(getQuestStage(ink, 'bh-tide')).toBe('done');
     expect(talk.active!.topics.length).toBe(1);
-    talk.ask(0);
+    choose(talk, 0);
+    drainPages(talk);
     expect(talk.active!.line).toContain(lang === 'zh' ? '测绘员' : 'surveyor');
 
     expect(conversation(val, false, lang, 3, ink).line).toContain(lang === 'zh' ? '埃琳' : 'Elin');
@@ -364,5 +376,25 @@ describe.each<Language>(['en', 'zh'])('Bellhaven 5 side quests (%s)', (lang) => 
       expect(e.title.length).toBeGreaterThan(0);
       expect(e.summary.length).toBeGreaterThan(0);
     }
+  });
+
+  it('splits long speeches into short 1-2 line beats and advances cleanly before choices', () => {
+    const ink: string[] = [];
+    const talk = new StreetTalk();
+    const ana = resident(0);
+    talk.greet(ana);
+    talk.talk(ana, false, lang, ink);
+    expect(talk.active!.pages!.length).toBeGreaterThan(0);
+    const firstBeat = talk.active!.line;
+    talk.ask(0); // advances to next beat without consuming topic
+    expect(talk.active!.line).not.toBe(firstBeat);
+    expect(talk.active!.topics.length).toBe(1);
+    const beats = splitBeats(
+      lang === 'zh'
+        ? '耳朵真灵。晴天抬头看，天上那片发白的水下面就是老椴树镇。当年搬家仓促，冠桥村的地契漏写了六户人；可咱们钟湾人的《港口挽歌》，把那六个姓氏一字不落唱到了今天。'
+        : 'Sharp ears you have got. Look straight up on a bright day—that pale water covers old Linden. The deed missed six families, so our harbour lament has sung their names ever since.',
+      lang,
+    );
+    expect(beats.length).toBeGreaterThanOrEqual(2);
   });
 });

@@ -104,6 +104,7 @@ const ZH: Record<string, string> = {
   'Rise': '上浮',
   'Let go': '松手',
   'Climb': '攀爬',
+  'Next line': '继续',
   'Farewell': '告辞',
   'Greet': '打招呼',
   'Talk': '交谈',

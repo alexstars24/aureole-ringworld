@@ -95,16 +95,54 @@ const palace:Topic[]=[
   ['How do you get above the arches?', 'Go past the last table towards the lodgings. The outside stairs climb back towards the meadow.'],
 ];
 
+// Split long dialogue into 1-2 line rhythm beats (Genshin / HSR style) at natural punctuation.
+export function splitBeats(text:string,lang:Language='en'):string[]{
+  const trimmed=text.trim();
+  if(!trimmed)return [''];
+  const maxLen=lang==='zh'?40:108;
+  if(trimmed.length<=maxLen)return [trimmed];
+  const rawParts=lang==='zh'
+    ? trimmed.match(/[^。！？]+[。！？]+|[^。！？]+$/g)??[trimmed]
+    : trimmed.match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g)??[trimmed];
+  const atoms:string[]=[];
+  for(const part of rawParts){
+    const s=part.trim();
+    if(!s)continue;
+    if(s.length<=maxLen){atoms.push(s);continue;}
+    // Split an overly long single sentence at a natural pause (em-dash or semicolon).
+    const clauses=lang==='zh'
+      ? s.split(/(?<=[；;])|(?=——)/).map(x=>x.trim()).filter(Boolean)
+      : s.split(/(?<=;\s)|(?<=—)/).map(x=>x.trim()).filter(Boolean);
+    if(clauses.length>1)atoms.push(...clauses);
+    else atoms.push(s);
+  }
+  const beats:string[]=[];
+  let cur='';
+  for(const atom of atoms){
+    if(!cur){cur=atom;continue;}
+    const joiner=lang==='zh'?'':' ';
+    if(cur.length+joiner.length+atom.length<=maxLen){
+      cur+=joiner+atom;
+    }else{
+      beats.push(cur);
+      cur=atom;
+    }
+  }
+  if(cur)beats.push(cur);
+  return beats.length?beats:[trimmed];
+}
+
 export function conversation(w:Walker,bridge:boolean,lang:Language='en',visit=0,ink?:string[]){
   if(w.v.index===0){
     const resolved=resolveBellhavenDialogue(w.slot,lang,visit,ink);
     if(resolved){
-      return {person:w,line:resolved.line,topics:resolved.topics as Topic[],effects:resolved.effects,questOnly:resolved.questOnly};
+      const [first,...rest]=splitBeats(resolved.line,lang);
+      return {person:w,line:first,pages:rest,topics:resolved.topics as Topic[],effects:resolved.effects,questOnly:resolved.questOnly};
     }
   }
   const [line,question,answer]=atWork(w,bridge),local=w.post==='scribe'||w.post==='steward'?palace:street[w.v.index];
   const turn=(Math.floor(w.seed*37)+w.homeLife.index)%local.length;
-  return {person:w,line,topics:[[question,answer],local[turn],local[(turn+1)%local.length]] as Topic[]};
+  return {person:w,line,pages:[] as string[],topics:[[question,answer],local[turn],local[(turn+1)%local.length]] as Topic[]};
 }
 export function givenName(area:number,lot:number){
   return names[(area*17+lot*13)%names.length];
@@ -148,8 +186,18 @@ export class StreetTalk{
   ask(index:number){
     const chat=this.active;
     if(!chat)return;
+    // Advance queued multi-beat lines before revealing/picking dialogue choices.
+    if(chat.pages?.length){
+      if(index!==0){this.end();return;}
+      chat.line=chat.pages.shift()!;
+      this.remaining=22;this.requested='say';
+      return;
+    }
     if(!chat.topics[index]){this.end();return;}
-    chat.line=chat.topics.splice(index,1)[0][1];
+    const reply=chat.topics.splice(index,1)[0][1];
+    const [first,...rest]=chat.person.v.index===0&&chat.person.slot!==undefined?splitBeats(reply,this.lang):[reply];
+    chat.line=first;
+    chat.pages=rest;
     const effect=this.effects.splice(index,1)[0];
     if(effect?.exclusive){
       chat.topics.length=0;
