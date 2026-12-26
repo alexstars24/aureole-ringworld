@@ -34,6 +34,15 @@ function band(q:Field,pitch:number,x:number,y:number,shear:any){
   };
 }
 
+export function standFibres(map:any,q:Field){
+  const flow=vec2(q.n1.mul(.042).add(q.n2.mul(.006)),q.n1.mul(-.028));
+  const tips=band(q,11,.963,.269,flow)(map,BED.lea);
+  const stems=band(q,51,.894,.448,flow.mul(.51))(map,BED.lea);
+  const swath=band(q,263,.996,.089,flow.mul(.37))(map,BED.lea);
+  return tips.mul(1.37).add(stems.mul(smoothstep(-6,-3.8,q.lod).mul(1.26)))
+    .add(swath.mul(smoothstep(-4.2,-.6,q.lod).mul(1.46).add(smoothstep(-.4,.5,q.lod).mul(.62))));
+}
+
 export function groundCover(map:any,q:Field,k:Cover){
   const fresh=k.snow,open=fresh.oneMinus();
   const lag=k.lag.mul(.18).min(1);

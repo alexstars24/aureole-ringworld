@@ -32,7 +32,7 @@ Only first Explore and confirmed New game reroll dry footing across the ring. Co
 
 Preserve mixed post/ledge escape and rounded lens tests. Include overlapping starts in `tools/wall-review.mjs`; resolve built-ins without losing the outer shell. Keep the zero contour in the cut-rock source grid and interpolate the conversion to metres for contact. Test two adjacent obstacles and a real gap, passing bodies beside trees, rock landings in shallow water and the live island floor, not the old shaft elevation.
 
-The scenery review also samples tree bases against actual stone sections. Inspect both the trunk centre and the outer samples. A result of zero excludes neither unresolved branches nor unsampled overlaps. Keep [paired dry and damp ground](ART.md#pasture-across-distance) in distance tests; the dry control must retain gold without making the whole drainage channel gold too.
+The scenery review also samples tree bases against actual stone sections. Inspect both the trunk centre and the outer samples. A result of zero excludes neither unresolved branches nor unsampled overlaps. Compare [dry beds, watered banks and inland hollows](ART.md#pasture-across-distance). A dry feeder can support living shrubs without turning all the grass green. At `pasture-line` the downs below the nearest river level are dry, not a lake. Watch the crest and the intervals between colonies through a turn and return.
 
 ## Light and motion
 

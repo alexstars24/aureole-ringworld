@@ -2,7 +2,7 @@ import {toHalfFloat} from 'three/src/extras/DataUtils.js';
 import {NX,NZ,DX,CIRC,HW} from '../ring/const.ts';
 import {forestMap,FX,FZ} from '../ring/forest.ts';
 import {shoreField} from '../ring/shore.ts';
-import {granite,rainShadow,curedCover,waterMeadow} from '../ring/rain-shadow.ts';
+import {granite,rainShadow,savanna,waterMeadow} from '../ring/rain-shadow.ts';
 import {cinder,glade,quarry} from '../ring/habitats.ts';
 import {openRock,blueIce,mineral,vault} from '../ring/formations.ts';
 import {sandSea} from '../ring/dunes.ts';
@@ -45,7 +45,7 @@ export function survey(world:SurveyInput){
     coverData[4*i+2]=Math.round(255*Math.max(glade(s,z),sandSea(s,z)));
     // The quarry and the high pasture have disjoint footprints, with
     // kilometres of empty samples around their shared channel's split.
-    coverData[4*i+3]=Math.round(255*(s<15500?curedCover(s,z):quarry(s,z)));
+    coverData[4*i+3]=Math.round(255*(s<15500?savanna(s,z):quarry(s,z)));
   }
   // drainage, actual tree cover and the lie of the land in one texture: B the height over the mean
   // within 16 m (hollow or knoll), A over the mean within 120 m (valley floor or ridge)

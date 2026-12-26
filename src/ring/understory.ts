@@ -58,9 +58,10 @@ export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:
     const scrub=(form&255)/255<.15+.5*Math.min(1,region.cold+region.arid)+.72*grass;
     const age=((form>>>8)&65535)/65536;
     const height=(.68+1.89*age*age+.65*nursery*age)*(1+.38*f+.11*wet)*(scrub?.8:1)*(1+grass*(.13+.47*shelter));
-    if(roots&&!roots.clear(s,z,h-.35,h+height,.11*height))return;
+    const width=.81+.72*hash(x,y,524)/4294967296+.44*grass;
+    if(roots&&!roots.clear(s,z,h-.35,h+height,.11*height*width))return;
     return {s,z,h:h+detail(s,z)-.12-slope*height*.3,height,scrub,grass,
-      angle:(form>>>24)/255*6.283,width:.81+.72*hash(x,y,524)/4294967296+.44*grass,
+      angle:(form>>>24)/255*6.283,width,
       tint:Math.min(1,(choice>>>16)/65536*.7+region.arid*.6+grass*.32)};
   }
   return (s:number,z:number,h:number,visit:(p:Bush,d2:number)=>void)=>{

@@ -40,13 +40,23 @@ Preserve the old camera, lens, resolution, hour and sun. Compare both builds on 
 
 **Production references.** [NVIDIA, GPU Gems ch. 7](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-7-rendering-countless-blades-waving-grass) discusses grouping blades and lighting the group coherently from different directions. Keep the group, not the intersecting image planes: use distributed, rooted triangle tips. [Guerrilla, GPU-Based Procedural Placement](https://www.guerrilla-games.com/read/gpu-based-procedural-placement-in-horizon-zero-dawn) describes rule-driven placement as the player travels (session overview, not a viewing of the talk). Here structural reservations must also work when a draw batch is full. Keep the trunk survey independent of transient visibility.
 
-**Game, same positions and lighting.** Left is the previous build. Compare the course of the seasonal wash and the intervals between green folds, not just the average colour.
+**Game, current comparison.** Same camera and light across each row. The left column is `0ffe5b7`. Follow the grass in profile beyond the flowers, the changing direction across the downs and the dry bed winding between living shrubs.
+
+![Walking height, green downs and the dry wash](concepts/pasture-depth.jpg)
+
+**From trial to final.** Left: original dry country, then two intermediate failures. A distant river erased a whole meadow. The formal approach had a painted-looking verge. Right: the same views after correcting the bank rule and rooting cropped plants along the walk.
+
+![Dry country, the inland hollow and the palace verge](concepts/pasture-banks.jpg)
+
+[Golden Line](https://github.com/StarKnightt/golden-line/tree/HEAD/src/vegetation) was a source study, not an asset source. The useful distinction was between the light reaching a root and the light passing through an exposed tip. Here the tip response belongs to direct light, so it does not glow in cast shadow. The distant stand uses folded bunches rather than turning a card to face the camera.
+
+**Earlier comparison, through `0ffe5b7`.** Compare the course of the seasonal wash and the intervals between green folds, not just the average colour.
 
 ![Before and after, three matched cameras](concepts/pasture-crossing.jpg)
 
 ![Walking and approach captures](concepts/pasture-approach.jpg)
 
-**Still missing:** on the real build the distant green slope is less articulated than the second study. Thorn crowns still repeat, and some leaf fans reveal their construction when seen from below. Check where small trees and shrubs disappear as a group before increasing density. The grass clumps bridge a middle range; the ground still carries the visible structure beyond them. These are not photographic results.
+**Still missing:** on the real build the distant green slope is less articulated than the second study. Thorn crowns still repeat, and some leaf fans reveal their construction when seen from below. Check where small trees and shrubs disappear as a group before increasing density. At high angles the distant stands still merge too evenly; compare the intervals between colonies and the outline on a shallow crest before raising the contrast again. These are not photographic results.
 
 ## Living ground and the western court
 

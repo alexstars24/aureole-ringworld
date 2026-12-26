@@ -1,5 +1,6 @@
 import { timber,type Timber } from '../game/scenery.ts';
 import { blown, heading } from './wind.ts';
+import type { RootSites } from '../ring/root-sites.ts';
 import { brushSurvey, brushRadius as RB } from '../ring/understory.ts';
 // The survey owns sites and growth form. These are the nearby branching skeletons.
 import * as THREE from 'three/webgpu';
@@ -279,7 +280,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
   let lastS=NaN,lastZ=NaN,lastH=NaN,lastLens=0;
   return {
     trunks,roots:survey.roots,
-    update(s:number,z:number,eye:THREE.Vector3,fov:number) {
+    update(s:number,z:number,eye:THREE.Vector3,fov:number,stones:RootSites) {
       // Snap the survey, not the eye. Returning to a spot from either
       // direction selects the same cut. Height matters in free flight.
       const camS=Math.round(s/REFRESH)*REFRESH%CIRC,camZ=Math.round(z/REFRESH)*REFRESH;
@@ -313,7 +314,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
       for(const p of survey.shrubs){
         if(Math.abs(p.s-camS)>RB&&Math.abs(p.s-camS)<CIRC-RB)continue;
         const d=range2(p.s,p.z,p.h,camS,camZ,camH);
-        if(d>RB*RB)continue;
+        if(d>RB*RB||!stones.clear(p.s,p.z,p.h,p.h+p.height,.11*p.height*p.width))continue;
         const K=bushes[d<NEAR_B*NEAR_B?0:1][0];if(K.n>=K.limit)continue;
         const o=4*K.n++;
         if(p.height*p.width>=1.55&&d<80**2)
@@ -321,6 +322,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         K.inst.set([p.s,p.z,p.h,p.height],o);K.inst2.set([p.heading,p.width,p.tint,0],o);
       }
       understory(camS,camZ,camH,(p,d2)=>{
+        if(!stones.clear(p.s,p.z,p.h,p.h+p.height,.11*p.height*p.width))return;
         const K=bushes[d2<NEAR_B**2?0:1][+p.scrub];
         if(K.n>=K.limit)return;
         const j=4*K.n++;

@@ -25,14 +25,21 @@ export class RootSites {
     }
     return true;
   }
+  reset(){
+    this.cells.clear();
+    this.largest=0;
+  }
   claim(s:number,z:number,low:number,high:number,r:number){
     if(!this.clear(s,z,low,high,r))return false;
+    this.reserve(s,z,low,high,r);
+    return true;
+  }
+  reserve(s:number,z:number,low:number,high:number,r:number){
     const k=key(Math.floor(s/step),Math.floor((z+HW)/step));
     const bucket=this.cells.get(k);
     const root={s,z,low,high,r};
     if(bucket)bucket.push(root);
     else this.cells.set(k,[root]);
     this.largest=Math.max(this.largest,r);
-    return true;
   }
 }

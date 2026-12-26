@@ -1,4 +1,4 @@
-import { atomicAdd, atomicStore, storage, vec4, uniformArray, Fn, If, Loop, dot, float, hash, instanceIndex, instancedArray, select, uint, vec2, vec3 } from 'three/tsl';
+import { atomicAdd, atomicStore, atomicLoad, atomicOr, wgslFn, storage, vec4, uniformArray, Fn, If, Loop, dot, float, hash, instanceIndex, instancedArray, select, uint, vec2, vec3 } from 'three/tsl';
 import { nearSpacing } from './terrain-cuts.ts';
 import { type ComputeNode, type Vector4, IndirectStorageBufferAttribute, InstancedBufferGeometry, Float32BufferAttribute } from 'three/webgpu';
 import { mulberry } from '../ring/noise.ts';
@@ -9,17 +9,51 @@ export function plantCulling(grassPlanes:Vector4[]){
   // Both the bank and the meadow submit only live plants. Keep the cell
   // index: wind, footprints and colour must never depend on draw order.
   return function compact(geo:InstancedBufferGeometry,count:number,queue:ComputeNode[],
-      site:()=>{root:any;radius:any;alive:any}){
+      site:()=>{root:any;radius:any;alive:any},ordered=false){
     const args=new IndirectStorageBufferAttribute(new Uint32Array([geo.index!.count,0,0,0,0]),1);
     geo.setIndirect(args);
     const draw=storage(args,'uint',5).toAtomic(),visible=instancedArray(count,'uint');
-    const reset=Fn(()=>{atomicStore(draw.element(1),uint(0));})().compute(1);
-    const selectRoots=Fn(()=>{
+    const keepRoot=()=>{
       const {root,radius,alive}=site();
       let keep=alive;
       for(let i=0;i<grassPlanes.length;i++)
         keep=keep.and(dot(planes.element(i),vec4(root,1)).greaterThan(radius.negate()));
-      If(keep,()=>{
+      return keep;
+    };
+    if(ordered){
+      // Folded bunches can share a depth sample at a kilometre. Emit
+      // the same order on every visit, regardless of workgroup order.
+      // One bit per cell, one exclusive prefix per 32 cells.
+      const words=Math.ceil(count/32);
+      const bits=instancedArray(words,'uint').toAtomic(),offset=instancedArray(words,'uint');
+      const pop:any=wgslFn('fn pop(bits:u32)->u32 { return countOneBits(bits); }');
+      const word=instanceIndex.shiftRight(uint(5));
+      const flag=uint(1).shiftLeft(instanceIndex.bitAnd(uint(31)));
+      const reset=Fn(()=>{atomicStore(bits.element(instanceIndex),uint(0));})().compute(words);
+      const mark=Fn(()=>{
+        If(keepRoot(),()=>{atomicOr(bits.element(word),flag);});
+      })().compute(count);
+      const scan=Fn(()=>{
+        const n=uint(0).toVar();
+        Loop(words,({i})=>{
+          offset.element(i).assign(n);
+          n.addAssign(pop(atomicLoad(bits.element(i))));
+        });
+        atomicStore(draw.element(1),n);
+      })().compute(1);
+      const emit=Fn(()=>{
+        const mask=atomicLoad(bits.element(word)).toVar();
+        If(mask.bitAnd(flag).notEqual(uint(0)),()=>{
+          const lower=mask.bitAnd(flag.sub(uint(1)));
+          visible.element(offset.element(word).add(pop(lower))).assign(instanceIndex);
+        });
+      })().compute(count);
+      queue.push(reset,mark,scan,emit);
+      return visible.element(instanceIndex);
+    }
+    const reset=Fn(()=>{atomicStore(draw.element(1),uint(0));})().compute(1);
+    const selectRoots=Fn(()=>{
+      If(keepRoot(),()=>{
         const slot=atomicAdd(draw.element(1),uint(1)).toVar();
         visible.element(slot).assign(instanceIndex);
       });
@@ -76,15 +110,75 @@ export const bedWidth=72;
 // The outer band must retire before the finest cut starts folding.
 // Leave room for jitter, both ends of a triangle and the survey step.
 export const outerStand={grid:102,pitch:1.55,reach:77,inner:31};
-// Beyond the individually planted heads, a clump covers several metres.
-// Use the next terrain spacing instead of growing the fine square to 350 m.
-export const ridgeStand={grid:92,pitch:3.92,inner:55,reach:172};
 export const seedBedWidth=110;
 
-// Three samples of the 75 m terrain patch, with its actual diagonal.
-// Skip small creases that cannot anchor an entire clump at this spacing.
-export function ridgeRoot(p:any,height:(v:any)=>any){
-  const step=nearSpacing*2;
+// The coarse bed is a single draw. Double the root pitch each time the
+// terrain can drop another set of vertices. Retire the stand BEFORE the
+// matching cut starts to fold (150 * 1.71 * .71 = 182 m on flat land).
+// Use discs, not annuli: flying above a stand must not open a hole below.
+export const pastureBeds=[-1,0,1,2,3].map(i=>({
+  step:nearSpacing*2**(i+1),start:i===-1?13:i===0?52:113*2**(i-1),end:i===-1?81:180*2**i,
+}));
+export const pastureReach=pastureBeds.at(-1)!.end;
+export const pastureSnap=12.5;
+export function pastureCells(){
+  const cells:number[]=[];
+  for(const {step,start,end} of pastureBeds){
+    const margin=(2*step+pastureSnap)*Math.SQRT1_2+1;
+    const n=Math.ceil((end+margin)/step);
+    for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){
+      if(Math.hypot(i,j)*step<=end+margin)cells.push(i,j,step,start);
+    }
+  }
+  return new Float32Array(cells);
+}
+
+export function pasturePoint(camera:any,site:any){
+  const pitch=site.z;
+  const centre=camera.div(pastureSnap).round().mul(pastureSnap);
+  const cell=centre.div(pitch).round().add(site.xy);
+  const cols=float(CIRC).div(pitch);
+  const x=cell.x.sub(cell.x.div(cols).floor().mul(cols));
+  const id=cell.y.add(2048).toUint().mul(uint(8192)).add(x.toUint())
+    .add(pitch.mul(64).toUint().mul(uint(524287)));
+  const r1=hash(id),r2=hash(id.add(uint(53457041))),r3=hash(id.add(uint(93551031)));
+  const point=vec2(x,cell.y).add(vec2(r1,r2).sub(.5).mul(.96)).mul(pitch);
+  const gs=vec2(point.x.sub(point.x.div(CIRC).floor().mul(CIRC)),point.y);
+  return {gs,r1,r2,r3};
+}
+
+// Folded bundles of culms, not cones or flat cards. Several fans
+// occupy a colony. Keep the lower fold open and vary lean, reach and
+// the gap to the next fan. The vertex shader bends just the free ends.
+export function hummockGeometry(){
+  const pos:number[]=[],fold:number[]=[],idx:number[]=[];
+  const rng=mulberry(3851);
+  for(let clump=0;clump<6;clump++){
+    const a=clump*2.4,r=.39*Math.sqrt((clump+.3)/6);
+    const x=r*Math.cos(a),z=r*Math.sin(a);
+    const size=.58+.47*rng(),angle=clump*2.14;
+    for(let j=0;j<7;j++){
+      const k=pos.length/3,turn=angle+2.4*j;
+      const u=Math.cos(turn),v=Math.sin(turn),radius=.045+.057*rng();
+      const rx=x+u*radius,rz=z+v*radius;
+      const age=rng(),height=size*(.87+.36*rng()-.27*age);
+      const reach=radius*(.57+1.38*age);
+      const half=.023+.036*rng(),dx=half*Math.cos(turn+.49),dz=half*Math.sin(turn+.49);
+      pos.push(rx-dx,0,rz-dz,rx+u*reach,height,rz+v*reach,rx+dx,0,rz+dz,
+        rx-dz*.83,0,rz+dx*.83);
+      fold.push(0,-1,age,half,1,.13,age,half,0,1,age,half,0,-.24,age,half);
+      idx.push(k,k+1,k+3,k+3,k+1,k+2);
+    }
+  }
+  const geo=new InstancedBufferGeometry();
+  geo.setAttribute('position',new Float32BufferAttribute(pos,3));
+  geo.setAttribute('blade',new Float32BufferAttribute(fold,4));
+  geo.setIndex(idx);
+  return geo;
+}
+
+// Barycentric height and tangent of the triangle carrying this stand.
+export function ridgeRoot(p:any,height:(v:any)=>any,step:any){
   const grid=p.div(step),cell=grid.floor(),f=grid.sub(cell);
   const flip=f.x.add(f.y).greaterThan(1);
   const a=height(cell.add(select(flip,1,0)).mul(step));

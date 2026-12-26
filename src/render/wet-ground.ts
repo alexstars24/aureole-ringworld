@@ -41,7 +41,10 @@ export function wetGround({ground,gradTex,noiseTex,rTex,sTex,localStrip,coarseSh
       .mul(gentle.mul(.48).add(.52)).mul(beach.oneMinus());
     const wetBand=smoothstep(retention.mul(.43).add(.19),.018,above)
       .mul(smoothstep(widthMud.add(.86),0,d));
-    return { d, above, beach, bank, wetBand, sea, marsh, level:sh.g };
+    // The nearest wet sample may be a reservoir hundreds of metres
+    // uphill. Only its bank can inherit that water table.
+    const inland=smoothstep(widthMud,widthMud.add(8),d);
+    return { d, above, beach, bank, wetBand, sea, marsh, inland, level:sh.g };
   };
   function riverBed(p:any,uv:any,depth:any){
     const grad=texture(gradTex,uv).rg;

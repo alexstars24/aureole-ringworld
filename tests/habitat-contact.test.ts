@@ -1,9 +1,9 @@
 import {it,expect} from 'vitest';
 import {CIRC} from '../src/ring/const.ts';
 import {RootSites} from '../src/ring/root-sites.ts';
-import {curedCover,savanna,dryWash} from '../src/ring/rain-shadow.ts';
+import {savanna,dryWash} from '../src/ring/rain-shadow.ts';
 import {growingRegion,REGION_LEN,REGIONS} from '../src/ring/regions.ts';
-import {ridgeStand,meadowCells,plantingGrid,outerStand} from '../src/render/meadow-cells.ts';
+import {pastureCells,pastureBeds,hummockGeometry,outerStand} from '../src/render/meadow-cells.ts';
 import {Neighbours} from '../src/game/neighbours.ts';
 import {timber} from '../src/game/scenery.ts';
 
@@ -16,6 +16,16 @@ it('keeps the base of trees and the next boulder distinct across cell and ring b
     expect(sites.clear(s+.3,.2,26,27,1.6)).toBe(true);
     expect(sites.clear(s+3.2,.25,8,14,2.5)).toBe(true);
   }
+});
+
+it('keeps overlapping stone claims until the next placement survey',()=>{
+  const sites=new RootSites();
+  sites.reserve(CIRC-1,0,3,6,2);
+  sites.reserve(1,0,4,7,2);
+  expect(sites.clear(2.9,0,6,8,.3)).toBe(false);
+  expect(sites.clear(.1,0,8,10,.3)).toBe(true);
+  sites.reset();
+  expect(sites.claim(2.9,0,6,8,.3)).toBe(true);
 });
 
 it('changes habitat proportions continuously even where the region name flips',()=>{
@@ -31,28 +41,37 @@ it('changes habitat proportions continuously even where the region name flips',(
   expect(first.standBias).toBeCloseTo(last.standBias,12);
 });
 
-it('keeps the exposed table gold and the irregular drainage greener without changing tree habit',()=>{
-  for(let z=610;z<=940;z+=20){
-    let min=1;
-    for(let s=10420;s<10900;s+=4){
-      const fraction=curedCover(s,z);
-      if(dryWash(s,z).run>.9)min=Math.min(min,fraction);
-      expect(fraction).toBeLessThanOrEqual(savanna(s,z));
-      expect(fraction).toBeGreaterThanOrEqual(0);
-    }
-    expect(min).toBeLessThan(.7);
+it('keeps the seasonal feeders in the same dry grassland as their shoulders',()=>{
+  let runs=0;
+  for(let z=610;z<=940;z+=20)for(let s=10540;s<10900;s+=4){
+    if(dryWash(s,z).run<.9)continue;
+    expect(savanna(s,z)).toBeCloseTo(1);
+    runs++;
   }
-  expect(curedCover(11068,892)).toBeCloseTo(1);
-  expect(curedCover(9200,845)).toBe(0);
+  expect(runs).toBeGreaterThan(20);
 });
 
-it('overlaps the close grass cut, closes around the ring and bounds the coarse survey',()=>{
-  const {grid,pitch,inner,reach}=ridgeStand;
-  const layout=plantingGrid(pitch);
-  expect(inner+20).toBeLessThan(outerStand.reach);
-  expect(layout.cols*layout.step).toBeCloseTo(CIRC);
-  expect((grid/2-1)*layout.step).toBeGreaterThan(reach);
-  expect(meadowCells(grid,pitch,reach).length/2).toBeLessThan(6700);
+it('overlaps the beds, wraps exactly and gives each crest two rooted flanks',()=>{
+  let previous=outerStand.reach;
+  for(const {step,start,end} of pastureBeds){
+    expect(start).toBeLessThan(previous*.75);
+    expect(CIRC%step).toBe(0);
+    previous=end;
+  }
+  expect(previous).toBeGreaterThan(1000);
+  expect(pastureCells().length/4).toBeLessThan(68000);
+  const p=hummockGeometry().attributes.position;
+  let peaks=0;
+  for(let i=0;i<p.count;i+=4){
+    expect(p.getY(i)).toBe(0);
+    expect(p.getY(i+2)).toBe(0);
+    expect(p.getY(i+3)).toBe(0);
+    const dx=p.getX(i+2)-p.getX(i), dz=p.getZ(i+2)-p.getZ(i);
+    const area=dx*(p.getZ(i+3)-p.getZ(i))-dz*(p.getX(i+3)-p.getX(i));
+    expect(Math.abs(area)).toBeGreaterThan(.0001);
+    if(p.getY(i+1)>.45)peaks++;
+  }
+  expect(peaks).toBeGreaterThan(3);
 });
 
 it('blocks the side of the head at a branch and a rock overhang without closing adjacent air',()=>{

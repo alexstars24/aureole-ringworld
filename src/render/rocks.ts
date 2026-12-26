@@ -1,4 +1,4 @@
-import type { RootSites } from '../ring/root-sites.ts';
+import { RootSites } from '../ring/root-sites.ts';
 import {rockIndex,type Stone} from '../game/scenery.ts';
 import { stripView } from './surfaces.ts';
 import { wrap, offset } from '../ring/country.ts';
@@ -19,6 +19,8 @@ import { CIRC, HW, DX, NX, NZ, R } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { growingRegion, regionAt } from '../ring/regions.ts';
 import { hash, mulberry, fbm } from '../ring/noise.ts';
+import {triangleSampler} from '../ring/field.ts';
+import {nearSpacing} from './terrain-cuts.ts';
 import {stripUV} from './ground-relief.ts';
 import { L as GL } from './ground.ts';
 
@@ -88,7 +90,10 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     col=col.mul(rj.w.min(0).mul(.69).add(1));
     const mossW=smoothstep(.34,.81,nS.y.add(lichen)).mul(select(tilted,0,rj.w.max(0)));
     const ledge=smoothstep(-.12,.67,nS.y.add(lichen));
-    const cover=smoothstep(.49,.012,above.sub(lichen.mul(.52))).mul(ledge);
+    // Thin chips can only collect a thin collar. Vary the line
+    // with fissures and retain clean stone on steep, shedding faces.
+    const apron=varying(ri.w.mul(.31).clamp(.026,.41),'vDebrisLip');
+    const cover=smoothstep(apron,0,above.sub(lichen.mul(apron))).mul(ledge);
     const wet=select(tilted,0,rj.w.clamp(0,1));
     const loam=mix(vec3(.17,.116,.064),vec3(.317,.18,.073),rj.z.clamp(0,1));
     const rooted=mix(loam,vec3(.094,.147,.046),wet);
@@ -119,15 +124,21 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
   });
 
   const blocks:Stone[]=[];
+  // Prioritise established trunks, then exposed stone, then new scrub.
+  // The whole draw population matters here, not just walkable blocks.
+  const occupied=new RootSites();
   let lastS = NaN, lastZ = NaN;
   const H = world.height;
+  // A loose stone can bridge a depression, but must touch the ground
+  // drawn under it. Seat small chips on the same triangles as boots.
+  const seat=triangleSampler(nearSpacing,(s,z)=>sampleField(H,s,z)+detailAt(s,z));
   const slopeAt = (s: number, z: number) => Math.hypot((sampleField(H, s + DX, z) - sampleField(H, s - DX, z)) / (2 * DX), (sampleField(H, s, z + DX) - sampleField(H, s, z - DX)) / (2 * DX));
   return {
-    blocks,
+    blocks,occupied,
     update(camS: number, camZ: number) {
       let ds = Math.abs(camS - lastS); ds = Math.min(ds, CIRC - ds);
       if (Math.hypot(ds, camZ-lastZ) < 40) return;
-      lastS = camS; lastZ = camZ;blocks.length=0;
+      lastS = camS; lastZ = camZ;blocks.length=0;occupied.reset();seat.clear();
       for(const b of islandStones)if(Math.abs(camZ-b.z)<112&&Math.abs(offset(camS-b.s))<112)blocks.push(b);
       for (const k of kinds) k.n = 0;
       if(Math.abs(camS-vault.s)<495&&Math.abs(camZ-vault.z)<368)for(const q of rubble){
@@ -164,7 +175,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
             const scale=.063+.245*rnd()**2,squash=.36+rnd()*.28,yaw=along+rnd()-.5;
             if(Math.abs(t)>HW-2||Math.hypot(offset(x-camS),t-camZ)>scale*78+111)continue;
             const y=sampleField(H,x,t)+detailAt(x,t),rise=y-sampleField(shore.level,x,t),q=kinds[(h2+j)%kinds.length];
-            if(rise<-.54||rise>.84||q.n>=MAXR||!allow(x,t,.71)||!roots.clear(x,t,y-scale,y+scale,scale))continue;
+            if(rise<-.54||rise>.84||q.n>=MAXR||!allow(x,t,.71)||!roots.clear(x,t,y-scale,y+scale,1.45*scale))continue;
             const base=q.n++*4;
             q.inst.set([x,t,y-scale*(.055+.42*sl),scale],base);
             q.inst2.set([yaw,squash,.09+.27*(j%3),ash>.05?-ash:rise>0?.18:0],base);
@@ -184,7 +195,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
             const a=(.24+.89*rnd()**2)*(salt?.6:1),thick=.12+.09*rnd(),q=kinds[(j+h2)%kinds.length];
             if(q.n>=MAXR||d>a*78+108||!allow(x,t,.51))continue;
             const y=sampleField(H,x,t)+detailAt(x,t);
-            if(y<sampleField(world.water,x,t)-.11||!roots.clear(x,t,y-a,y+a,a))continue;
+            if(y<sampleField(world.water,x,t)-.11||!roots.clear(x,t,y-a,y+a,1.45*a))continue;
             const base=q.n++*4;
             q.inst.set([x,t,y-a*(.023+.27*sl),a],base);
             q.inst2.set([angle+.39*(rnd()-.5),thick,-.45-.54*rnd(),0],base);
@@ -248,7 +259,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
             const scale=(.094+.46*rnd()**2)*(1-.47*j/count),yaw=rnd()*6,squash=.64+.26*rnd();
             if(q.n>=MAXR||Math.abs(t)>HW-1||Math.hypot(offset(x-camS),t-camZ)>scale*78+111)continue;
             const y=sampleField(H,x,t),grade=slopeAt(x,t);
-            if(grade>.74||y<sampleField(world.water,x,t)+.1||!allow(x,t,.51)||!roots.clear(x,t,y-scale,y+scale,scale))continue;
+            if(grade>.74||y<sampleField(world.water,x,t)+.1||!allow(x,t,.51)||!roots.clear(x,t,y-scale,y+scale,1.45*scale))continue;
             const at=q.n++*4;
             q.inst.set([x,t,y+detailAt(x,t)-scale*(.093+.39*grade),scale],at);
             q.inst2.set([yaw,squash,.59+.39*(j%3)/2,0],at);
@@ -278,6 +289,12 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         // ordinary stones. No centre-height rejection on sloping ground.
         const a=k.inst,b=k.inst2;
         for(let i=0;i<4*k.n;i+=4){
+          const size=a[i+3];
+          if(size<.84&&a[i+2]<sampleField(H,a[i],a[i+1])+1){
+            const seatHeight=seat.at(a[i],a[i+1]);
+            a[i+2]=Math.min(a[i+2],seatHeight-.04*size);
+          }
+          if(size>=.12)occupied.reserve(a[i],a[i+1],a[i+2]-size,a[i+2]+size*1.45,size*1.18);
           if((a[i+3]<.34&&a[i+3]*b[i+1]<.22)||offset(a[i]-camS)**2+(a[i+1]-camZ)**2>112**2)continue;
           blocks.push(k.stone(a[i],a[i+1],a[i+2],a[i+3],b[i],b[i+1],b[i+3]>1?b[i+3]-2:0));
         }

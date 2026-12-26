@@ -86,22 +86,22 @@ const substrate=await page.evaluate(()=>{
       r.prepareScenery(s,z,h);
       sites++;stones+=r.boulders.length;
       for(const tree of r.trunks){
-        if(tree.top<3.5)continue;
+        if(tree.top<.7)continue;
         const key=tree.s+':'+tree.z;
         if(seen.has(key))continue;
         seen.add(key);
         const floor=r.groundAt(tree.s,tree.z);
         for(const b of r.boulders){
           const dx=Math.abs(b.s-tree.s),dz=b.z-tree.z;
-          const radius=tree.r*.67;
+          const radius=tree.r;
           if(Math.min(dx,24000-dx)**2+dz*dz>(b.r+radius)**2)continue;
           pairs++;
-          for(let j=-1;j<8;j++){
-            const x=tree.s+(j<0?0:radius*Math.cos(j*Math.PI/4)),y=tree.z+(j<0?0:radius*Math.sin(j*Math.PI/4));
+          for(let j=-1;j<12;j++){
+            const x=tree.s+(j<0?0:radius*Math.cos(j*Math.PI/6)),y=tree.z+(j<0?0:radius*Math.sin(j*Math.PI/6));
             const q=b.at(x,y);
-            if(q&&q.high>(j<0?floor:r.groundAt(x,y))+.24&&q.low<tree.h+tree.top*.3){
+            if(q&&q.high>Math.max(tree.h,(j<0?floor:r.groundAt(x,y))+.14)&&q.low<tree.h+tree.top*.3){
               if(j<0)cores++;
-              failures.push([tree.s,tree.z,tree.h,tree.top,q.high-floor]);
+              failures.push([tree.s,tree.z,tree.h,tree.top,q.high-floor,q.high,q.low]);
               break;
             }
           }

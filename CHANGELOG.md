@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Separate rooted grass from soil, carry folded bunches across the downs and plant the court verge. Keep distant water from clearing inland hollows, stabilise draw order and separate more woody bases from stone. [Matched views](docs/ART.md#pasture-across-distance) · [Measurements](docs/DEVLOG.md). No rebake from `0ffe5b7`.
+
 - 2026-12-15 · Codex · Carry grass clumps farther, follow seasonal drainage and soften habitat transitions. Reshape thorn forks and scrub, separate tree bases from rock placements and check head clearance beside overhangs. Add a 600-position tree/rock review. [Matched views](docs/ART.md#pasture-across-distance) · [Checks and remaining limits](docs/DEVLOG.md). No terrain rebake from `5260c75`.
 
 - 2026-12-15 · Codex · Separate [design judgement](docs/PRINCIPLES.md), [current priorities](docs/ROADMAP.md) and [field checks](docs/PLAYTESTING.md). Judge the whole journey, including why someone might choose a route, how it changes with distance and what happens on return. Documentation only.

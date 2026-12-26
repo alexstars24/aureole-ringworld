@@ -311,7 +311,8 @@ function buildIslandGrass(item:BuiltSkyIsland):THREE.BufferGeometry|null{
     for(const p of [l,b,m,n,tip]){
       const normal=p===tip?upper:p===l||p===b?lower:bend;
       roots.push((l[0]+b[0])*.5,root,(l[2]+b[2])*.5);
-      pos.push(...p);nrm.push(...normal);col.push(...rgb);
+      const light=spec!==court.island?1:p===tip?1.29:(p===l||p===b)?.54:1;
+      pos.push(...p);nrm.push(...normal);col.push(rgb[0]*light,rgb[1]*light,rgb[2]*light);
     }
     idx.push(base,base+1,base+2,base+2,base+1,base+3,base+2,base+3,base+4);
   }
@@ -320,6 +321,28 @@ function buildIslandGrass(item:BuiltSkyIsland):THREE.BufferGeometry|null{
   // depth, leaving both worn paths and the landing ledge open. Give each
   // blade its own contact rather than hanging a plane across a slope.
   if(spec===court.island){
+    // Cropped banks beside the processional way. Set each root on
+    // the bench, leaving the fillet, arcades and landing clear. Use
+    // a separate seed so the older meadow outside it stays in place.
+    const cut=mulberry(249918);
+    for(const side of [-1,1])for(let i=0;i<6100;i++){
+      const x=-99+cut()*66,z=side*(5.98+cut()*8.1);
+      if(Math.hypot(x-royalGarden.arrival,z)<12.5||Math.hypot(x,z)<33)continue;
+      const patch=fbm(x,z,1540,2,58);
+      const length=(.14+.075*cut()+.092*patch)*ss(5.95,6.53+.41*patch,Math.abs(z));
+      if(length<.035)continue;
+      for(let j=0;j<5;j++){
+        const a=2.4*j+cut(),c=Math.cos(a),s=Math.sin(a);
+        const u=x+c*cut()*.23,w=z+s*cut()*.23,q=st.at(u,w);
+        if(!q)continue;
+        const h=length*(.64+.88*cut()),r=h*(.29+cut()*.6);
+        root=q.high-.017;
+        const blade=(t:number,b:number)=>[u+c*r*t*t-s*b+.18*t*h,root+t*h,w+s*r*t*t+c*b];
+        const tone=.66+cut()*.62+.16*patch;
+        bladeMesh(blade(0,-.026),blade(0,.026),blade(.57,-.015),blade(.57,.015),blade(1,0),
+          [.121*tone,.196*tone,.045*tone]);
+      }
+    }
     for(let i=0;i<2600;i++){
       const x=rand()*117-119,z=rand()*162-81;
       const bank=Math.abs(Math.abs(z)-court.stairZ);

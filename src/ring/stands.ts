@@ -101,6 +101,9 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     const width=p.width*(form===1?1:Math.min(1,forms[form].w));
     plant(p.s,p.z,p.h,p.height,p.heading,width,p.tint,form+PLANTED);
   }
+  // The cultivated hedges have woody collars too, including those
+  // shorter than a young orchard tree. Give them priority over scatter.
+  const shrubs=gardens.filter(p=>p.kind===2&&roots.claim(p.s,p.z,p.h-.15,p.h+p.height,.11*p.width*p.height));
   for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
     const a=hash(col,row,501), b=hash(col,row,502);
     const s=(col+(a&65535)/65536)*DS,z=(row+(a>>>16)/65536)*DZ-HW;
@@ -175,7 +178,7 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     });
     return {...bound,radius:bound.radius+27,trees,scores};
   });
-  return {stands,total,roots,shrubs:gardens.filter(p=>p.kind===2)};
+  return {stands,total,roots,shrubs};
 }
 
 // Exact chord on the cylinder, not the distance walked along its floor.

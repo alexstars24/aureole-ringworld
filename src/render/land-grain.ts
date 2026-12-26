@@ -182,12 +182,9 @@ export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,wate
   // A sheltered, taller stand is paler, not more orange. In
   // particular dry native grass does not turn grey in a shaded wash.
   const hay=mix(vec3(.372,.225,.071),vec3(.421,.264,.097),growth);
-  // Retain olive leaves only in concave, watered runs. The intervening
-  // table stays straw even after the individual clumps leave the view.
-  // Collected runoff alone does not turn dry grass green. Regrowth
-  // needs both a converging hollow and a persistent supply of water.
-  const wash=lie.hollow.mul(wet).mul(smoothstep(210,32,water)).mul(.27);
-  const cured=straw.mul(edge.mul(wet.mul(.73).add(.13)).max(wash).oneMinus());
+  // Runoff is not standing water. Restrict fresh growth to the lip
+  // of an actual bank. The dry feeders sustain scrub, not green soil.
+  const cured=straw.mul(smoothstep(21,3,water).mul(wet.mul(.63).add(.19)).oneMinus());
   return {colour:mix(pasture,hay,cured),growth,cured};
 }
 

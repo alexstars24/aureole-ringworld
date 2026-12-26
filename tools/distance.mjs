@@ -108,7 +108,9 @@ async function country(frame,land,label,height){
   colour.sort((a,b)=>a-b);
   const tenth=colour[15],median=colour[76];
   if(land==='grass')assert(tenth>12,label+' lost green cover');
-  else if(land==='wash')assert(median>10,label+' lost the surrounding dry table');
+  // Live shrubs legitimately occupy some tiles in the wash. Check
+  // their surroundings against the dry control too (below).
+  else if(land==='wash')assert(tenth>12&&median>20,label+' lost the dry bed');
   else if(land==='straw')assert(tenth>10&&tenth>median*.65,label+' lost the standing gold');
   else assert(tenth>30&&tenth>median*.78,label+' lost the warm sand mantle');
   if(height!==104)return {tenth,median};
@@ -166,15 +168,28 @@ async function pasture(p){
   const rms=Math.sqrt(near.reduce((sum,v,i)=>sum+(v-far[i])**2,0)/near.length);
   console.log('open-downs mid-scale contrast',rms.toFixed(2));
   assert(rms<2.85,'Broad patches returned beneath the grass');
+
+  // The enclosed low ground is below the nearest river but not
+  // flooded. Compare that pocket with its shoulders in the same shot.
+  const divide=VANTAGES.find(v=>v.name==='pasture-line');
+  await p.evaluate(`(async()=>{${divide.code}
+    d.fixScale(1);d.RS.camera.fov=62;d.RS.camera.updateProjectionMatrix();
+    d.hero().group.visible=false;await d.renderShot(6,18);
+  })()`);
+  const slope=await p.screenshot({path:out+'/pasture-line.png'});
+  const cells=await sharp(slope).extract({left:133,top:466,width:420,height:132})
+    .resize(10,3,{fit:'fill'}).removeAlpha().raw().toBuffer();
+  const growth=Array.from({length:30},(_,i)=>cells[3*i+1]-cells[3*i]).sort((a,b)=>a-b);
+  console.log('dry hollow',growth[2],growth[15]);
+  assert(growth[2]>growth[15]*.55&&growth[15]>12,'The uphill river stripped an inland hollow');
+
 }
 
 async function materials(p){
   await p.addStyleTag({content:'#title,#keys,#hud,#markers,#help,#codex,.ui{display:none!important}'});
   await pasture(p);
   const rows=[],missing=[];
-  // Compare the exposed table with the original mixed drainage site.
-  // Keep the dry-colour floor off the watercourse but test both for
-  // filtered detail, repetition and the colour of the living stand.
+  // Both seasonal beds and high ground carry dry grass, not green soil.
   const gold=new Map();
   for(const [land,s,z,light] of [['sand',15183,664,.61],['crest',14260,644,-.69],['snow',10427,-861,-.59],['grass',9200,845,.83],['straw',11068,892,.83],['wash',10650,790,.83]]){
     for(const [height,fov,scale=1] of [[42,60],[104,60],[252,60],[555,60],[870,60],[555,24],[555,60,.65]]){
@@ -201,7 +216,7 @@ async function materials(p){
       if(whole&&land==='wash'){
         const dry=gold.get(height);
         console.log('ridge / wash',height,dry.tenth,dry.median,whole.tenth,whole.median);
-        if(height<=252)assert(whole.tenth+3<dry.tenth,label+' missing sheltered regrowth');
+        assert(whole.median>=dry.median*.78,label+' green substrate in seasonal drainage');
       }
       const row={label,...await frequencies(frame),whole};
       // A loose floor, not a target for maximising high-frequency noise.
