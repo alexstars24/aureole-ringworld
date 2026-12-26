@@ -1,7 +1,7 @@
 // Offline only. No per-frame probes, particles or additional world sections.
 import {NX,NZ,DX,HW,H_MIN,H_SCALE} from '../../src/ring/const.ts';
 import {seats,type valley} from '../../src/ring/country.ts';
-import {ss,fbm} from '../../src/ring/noise.ts';
+import {ss,fbm,hash} from '../../src/ring/noise.ts';
 import {extendWater} from '../../src/ring/field.ts';
 import {springs,vault} from '../../src/ring/formations.ts';
 import {shoreField} from '../../src/ring/shore.ts';
@@ -78,11 +78,34 @@ function bedSection(s:number,across:number,width:number,channel:number,bend:numb
   return channel*reach+1.39*shelf+.64*sediment;
 }
 
-// Short reaches are a sequence of scoops and intervening cross-bars.
-// Work in metres along the current and across the bed. On a drowned
-// margin the old drainage cuts obliquely down the shelf. Use the actual
-// water depth to leave a wading lip and preserve existing boat lanes.
-function bedCuts(s:number,z:number,cross:number,channel:number,run:number,bend:number){
+// Each submerged gravel tongue has a long upstream ramp, a short
+// slip face and a plunge hollow just beyond it. Scatter in world space:
+// neither a turn of the river nor a changing bank distance may stretch
+// a formation into a row of parallel contour lines.
+export function bedForms(s:number,z:number,river:number,slope:number){
+  const cell=40,x=Math.floor(s/cell),y=Math.floor(z/cell);
+  let relief=0;
+  for(let j=y-1;j<=y+1;j++)for(let i=x-1;i<=x+1;i++){
+    const column=(i+NX*DX/cell)%(NX*DX/cell);
+    const id=hash(column,j,1114);
+    const direction=column*cell<13500?-1:1;
+    const dx=s-cell*(i+((id&255)+.5)/256),dz=z-cell*(j+(((id>>>8)&255)+.5)/256);
+    if(dx*dx+dz*dz>cell*cell)continue;
+    const skew=((id>>>16)&255)/255-.5;
+    const angle=Math.atan(slope)*river+skew*(2.95-1.31*river);
+    const c=Math.cos(angle),d=Math.sin(angle);
+    const across=direction*(c*dz-d*dx)/(9+(id>>>28)*.88);
+    if(Math.abs(across)>=1)continue;
+    const u=direction*(c*dx+d*dz)+across*(7*across+skew*10);
+    const ramp=ss(-23,0,u)*ss(7,.5,u);
+    const hollow=ss(1,10,u)*ss(26,10,u);
+    relief+=ss(cell*cell,31*31,dx*dx+dz*dz)*ss(1,.08,Math.abs(across))*(ramp-hollow*.83)*(.63+((id>>>24)&15)*.075);
+  }
+  return relief;
+}
+
+// Transverse pools incised into the rock remain visible between bars.
+function scouredReach(s:number,z:number,cross:number,channel:number,run:number,bend:number){
   const across=channel*cross+(1-channel)*z;
   const deflection=fbm(s,across,379,2,1113);
   const axis=across+8*deflection+channel*6*bend;
@@ -90,9 +113,8 @@ function bedCuts(s:number,z:number,cross:number,channel:number,run:number,bend:n
   const chute=fbm(s,axis*1.84,657,2,1115);
   const step=ss(-.32,.32,reach+.43*deflection);
   const groove=ss(.267,.035,Math.abs(chute+.37*reach));
-  const lip=ss(.11,.37,chute-.18*reach);
   const strength=ss(1.5,8,run)*ss(145,54,run);
-  return strength*((step-.5)*1.33+lip*.45-groove*(.52+.91*(1-step)));
+  return strength*((step-.5)*1.33-groove*(.52+.91*(1-step)));
 }
 
 export function shapeBanks(h:Float32Array,w:Float32Array,rivers:ReturnType<typeof valley>[]){
@@ -138,13 +160,17 @@ export function shapeBanks(h:Float32Array,w:Float32Array,rivers:ReturnType<typeo
       const shallow=ss(1,5,depth)*(2.7*lens+.91*rib+.83*ledge-1.76*notch);
       const deep=depth>2.2?1.76*lens+.81*rib+bedSection(s,cross,v.width,channel,bend,run):0;
       const delta=toe+terrace*(1.23*bar-.53)+shallow+ss(2.2,3.75,depth)*(deep-shallow);
-      const cut=d<0&&depth>.45&&run<145?bedCuts(s,z,cross,channel,run,bend):0;
-      // The old additive shelf tended to clamp long strips to exactly
-      // the same draft. Erode those strips before allowing deposition.
-      // Keep scour on a wading route. Only a deep section has room
-      // to accumulate the head of a new bar without sealing that route.
-      const fill=cut>0?cut*ss(2.2,3.2,depth):cut;
-      const change=free*(delta+ss(.45,2.45,depth)*(fill-.19));
+      // Cut the channel first. Do not let a depositing bar cancel
+      // scour on a navigation sill. Keep the deepest slip faces out
+      // of the broad still estuary where the two reaches meet.
+      const wet=d<0&&depth>.14&&run<150;
+      const cut=wet?scouredReach(s,z,cross,channel,run,bend):0;
+      const tongue=wet?bedForms(s,z,channel,(r.centre-l.centre)/(32*DX))*ss(150,68,run):0;
+      const deposit=ss(2.2,3.2,depth);
+      const bedrock=(cut<0?cut:cut*deposit)-.19;
+      const load=ss(.14,1.36,depth)*(.31+.69*deposit)
+        *(tongue<0?tongue:tongue*Math.max(ss(1.35,.56,depth),deposit));
+      const change=free*(delta+ss(.45,2.45,depth)*bedrock+load*ss(15,71,Math.min(s,NX*DX-s)));
       if(d<0){
         // Keep even the thinnest wet sample above the encoder threshold.
         const shoal=Math.min(.29*depth,Math.max(0,depth-.04),Math.max(0,1.45-depth)*.56);

@@ -2,6 +2,15 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Water from shore, in flight and below · Codex
+
+**From `17da4a6`:** `npm run bake`, then `npm run build`. No save conversion. [Matched frames and references](ART.md#moving-water).
+
+- The first shelf pass lost the transverse lake sill. Combining scour and deposition before testing draft also shoaled the mill lane and exaggerated the estuary seam. Separate the two; let the slip faces settle before the cut. Across 3.6 M baked cells, 277,512 wet heights changed, no dry heights, wet bits or open-water levels changed. Check the mill lane and island ford again after any rebake.
+- The first stream trial looked painted white. Break up the air by release time, carry it through the narrow channel and lose it in slack water. Keep crests clipped against displaced depth. Filter crossing wave groups and skip unresolved slopes, deep refraction and hidden grain. Scattering is an approximation, not a transport solver. The high fall still reads as separate strands from some angles.
+- Built and passed 321 tests. Reviewed 32 matched disk-build views. Chrome/WebGPU: `water-motion` fixed-time deltas zero, reflected jet change 18.43 and return zero. `water-visibility`: 16,139 projected wet samples, 57 beyond 6 km, none missing. `water-entry`: both views, swim/dive/return, upper ford and outlet with/without wing. `scenery-review`: cascade slab landing within 4 mm; no flagged tree/stone overlap on 600 sites. Sample coverage only.
+- Moving 4 m out and back, fixed 1920×1248, 1.45 s warm-up and 2.5 s samples. FPS before → after: waterline 46.3 → 47.8, sky-brook 60.2 → 60.1, lake-noon 60.0 → 60.2, lake-sill 59.9 → 59.9. Brook JS 3.1 → 3.6 ms. Short runs, not a general speedup. Revisit spray overdraw at the dam and [the separate terrain pass](ROADMAP.md#3-land-water-and-ecology).
+
 ## 2026-12-15 · Open slopes, tended plots and solid lookout rails · Codex
 
 **Setup from `b925f21`:** `npm run build`. No rebake or save conversion. [Matched in-game views and native crops](ART.md#pasture-across-distance).

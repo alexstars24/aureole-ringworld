@@ -53,10 +53,10 @@ function rippleBand(u:number,v:number,low:number,high:number,count:number,rms:nu
   });
   return {u,v,period,waves};
 }
-export const chop=rippleBand(479,151,1.04,7.3,16,.029*Math.SQRT1_2,314,.56);
-export const catspaw=rippleBand(1739,-769,7.3,32,20,.039*Math.SQRT1_2,159,.54);
-export const crossChop=rippleBand(433,-416,1.04,7.3,16,.029*Math.SQRT1_2,853,-.27);
-export const crossRipples=rippleBand(1861,1297,7.3,32,20,.039*Math.SQRT1_2,371,-.31);
+export const chop=rippleBand(479,151,1.04,7.3,44,.029*Math.SQRT1_2,314,.56);
+export const catspaw=rippleBand(1739,-769,7.3,32,28,.039*Math.SQRT1_2,159,.54);
+export const crossChop=rippleBand(433,-416,1.04,7.3,44,.029*Math.SQRT1_2,853,-.27);
+export const crossRipples=rippleBand(1861,1297,7.3,32,28,.039*Math.SQRT1_2,371,-.31);
 export const rippleBands=[chop,catspaw,crossChop,crossRipples];
 
 // Finite-depth gravity waves. The group carries the impulse envelope,

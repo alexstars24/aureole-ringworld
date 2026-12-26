@@ -25,6 +25,8 @@ Use [What makes this world worth exploring?](docs/PRINCIPLES.md) to judge a prop
 
 **Land use is not a distance setting.** Read [the planting contract](docs/TECHNICAL_DESIGN.md#ownership) before changing vegetation. Compare the same walk through tended ground, its boundary and open country, then retreat. Preserve low cover where people cut the grass, not a bare patch or taller grass as a substitute for density. Compare uncovered slopes both across the horizon and from above. A profile that disappears from one direction is not volume. Check both the collision and the space that must remain usable.
 
+**Water across distance.** A shelf must be legible to a diver without every grain reading as dry land to someone on the bank. Compare [approaches and overhead exposures](docs/ART.md#moving-water) at fixed time, then move. Preserve draft and wet margins in the bake. Rebuild from `17da4a6` with `npm run bake` and `npm run build`. Use `tools/water-{motion,entry,visibility}.mjs` and the cascade landing in `tools/scenery-review.mjs`. The separate open-ground and landscape transition review is in the [roadmap](docs/ROADMAP.md#3-land-water-and-ecology).
+
 ## Working cycle
 
 1. **Find the failure and its reach.** Trace the journey before, during and after it. Check a different place using the same rule and a place that should behave differently. Look for whole classes of mistakes, including lost access, false barriers, confusing recovery and work done twice. Triage by consequences; keep a reproducer if a low-impact case stalls wider review.

@@ -181,6 +181,12 @@ const routes=[
  ['evening-arch',1500,-412,9,0,81,2.95,true],
  ['star-field',1500,-540,7,96,46,3.06],
  ['chalk-treads',1220,490,119,17,-17,.72],
+ // Check exposure of the submerged shelves, including near-vertical
+ // incidence where there is little sky reflection to conceal the bed.
+ ['fen-water',4640,860,352,90,-88,-.46,true],
+ ['fen-night',4640,860,352,90,-88,2.72,true],
+ ['delta-water',22230,706,488,90,-88,-.39,true],
+ ['delta-night',22230,706,488,90,-88,2.72,true],
  ['oxbow',3950,484,193,-4,-22,-.64,true],
  ['barley-bank',4506,187,4,20,0,-.69],
  ['cedar-ridges',7292,340,177,13,-21,.72],

@@ -1,9 +1,10 @@
 import * as T from 'three/webgpu';
 import {R,CIRC,HW} from '../ring/const.ts';
+import {ringUV} from './land-grain.ts';
 import {blown} from './wind.ts';
 import {cameraProjectionMatrix,cameraProjectionMatrixInverse,positionView,transformNormalToView,frontFacing,
   viewportTexture,context,refract} from 'three/tsl';
-import {Break,Fn,If,Loop,rtt,mx_atan2,screenUV,min,abs,cos,dFdx,dFdy,dot,float,length,mix,normalize,output,positionWorld,pow,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl';
+import {texture,Break,Fn,If,Loop,rtt,mx_atan2,screenUV,min,abs,cos,dFdx,dFdy,dot,float,length,mix,normalize,output,positionWorld,pow,sin,smoothstep,vec2,vec3,vec4} from 'three/tsl';
 import {swells,chop,catspaw,crossChop,crossRipples,rippleBands} from '../ring/water.ts';
 
 function phase(p:any,t:any,w:typeof swells[number]){
@@ -38,7 +39,7 @@ export function lift(p:any,t:any,wind:any){
 // never colour. Mips integrate the slope under a growing pixel footprint.
 // At least three cells across each shortest projected wavelength.
 const GRID=192;
-export function waveSpectrum(t:any){
+export function waveSpectrum(t:any,noise:T.DataTexture){
   const solve=({waves}:typeof chop)=>{
     const p=screenUV.mul(2*Math.PI),slope=vec2(0).toVar();
     for(const w of waves){
@@ -55,26 +56,47 @@ export function waveSpectrum(t:any){
     field.name='Wave slopes '+a.period;
     return {field,a,b,size};
   }
-  return [pair(chop,catspaw,GRID),pair(crossChop,crossRipples,168)];
+  return {noise,bands:[pair(chop,catspaw,GRID),pair(crossChop,crossRipples,168)]};
 }
 
 type Spectrum=ReturnType<typeof waveSpectrum>;
 
 function surfaceSlope(field:Spectrum,p:any,t:any,wind:any,fetch:any,width:any){
+  // At range a fragment can cover whole wave groups. Avoid the slope
+  // solver and four tiled reads once even the longest crest is lost.
+  return Fn(()=>{
+    const slope=vec2(0).toVar();
+    If(width.lessThan(7),()=>{slope.assign(resolvedSlope(field,p,t,wind,fetch,width));});
+    return slope;
+  })();
+}
+
+function resolvedSlope(field:Spectrum,p:any,t:any,wind:any,fetch:any,width:any){
   const {q,ds,dz,long}=carried(p,t);
+  // A train has finite coherence. Drift the two crossing groups through
+  // different parts of a common gust field, rather than letting a single
+  // Fourier mode rule a whole reach as the short waves retire. The two
+  // transforms close at the ring seam; both optical passes use this map.
+  const swell=texture(field.noise,ringUV(p,191,.8,-.6).sub(t.mul(vec2(.005,.001)))).level(width.mul(1.4).max(1).log2()).sub(.5);
+  const eddy=texture(field.noise,ringUV(p,53,.6,.8).add(swell.rg.mul(.079))
+    .sub(t.mul(vec2(.003,.005)))).level(width.mul(5).max(1).log2()).sub(.5);
+  const shift=swell.mul(4.8).add(eddy.mul(1.19));
   // Each pair integrates separate directions and dispersion rates.
   // Sample continuous derivatives, not a repeating colour or normal map.
-  function slopes({field,a,b,size}:Spectrum[number]){
+  function slopes({field,a,b,size}:Spectrum["bands"][number],q:any){
     const sample=({u,v,period}:typeof chop)=>{
       const uv=q.x.mul(vec2(u/CIRC,-v/CIRC)).add(q.y.mul(vec2(v/CIRC,u/CIRC)));
       return field.sample(uv).level(width.mul(size/period).max(1).log2());
     };
     return sample(a).xy.add(sample(b).zw);
   }
-  const small=slopes(field[0]).add(slopes(field[1]));
+  const small=slopes(field.bands[0],q.add(shift.xy)).mul(swell.w.mul(.82).add(1))
+    .add(slopes(field.bands[1],q.add(shift.zw)).mul(swell.x.mul(.82).add(1)));
   const gradient=vec2(dot(small,ds),dot(small,dz));
+  // Do not cut reflected swells at the vertex tessellation limit.
+  // Filter the last crests too once a pixel covers several metres.
   return long.mul(wind.mul(.46).add(.54)).mul(fetch)
-    .add(gradient.mul(wind.mul(.98).add(.38)));
+    .add(gradient.mul(wind.mul(.98).add(.38))).mul(smoothstep(7,.72,width));
 }
 
 export function waveField(field:Spectrum,p:any,t:any,wind:any,fetch:any){
@@ -92,18 +114,18 @@ export function waveField(field:Spectrum,p:any,t:any,wind:any,fetch:any){
 // Subsample the same spectrum analytically. Wet ground has no spare
 // texture binding; fine curvature disperses rapidly at depth.
 const focusing=rippleBands.flatMap(({waves},band)=>waves.filter((_,i)=>
-  band%2===0?i%4===2:i<7&&i%3===1));
+  band%2===0?i%11===5:i<10&&i%5===2));
 
 // Follow a sun ray from a shallow bed back to the refracting surface.
 // To first order, variations in irradiance are minus the divergence of
 // horizontal ray displacement. A crest concentrates light, a trough
 // spreads it. Discard unresolved wavelengths and deep, scattered light.
 // This is a weak-lens approximation, not a texture projected on the bed.
-export function bedFocus(p:any,t:any,depth:any,sun:any,frame:any,range:any){
+export function bedFocus(p:any,t:any,depth:any,sun:any,frame:any,range:any,visibility:any=float(1)){
   const mu=dot(sun,frame.up);
   return Fn(()=>{
     const gain=float(1).toVar();
-    If(depth.lessThan(8).and(range.lessThan(38)).and(mu.greaterThan(.12)),()=>{
+    If(visibility.greaterThan(0).and(depth.lessThan(8)).and(range.lessThan(38)).and(mu.greaterThan(.12)),()=>{
       const eta=1/1.333;
       const vertical=mu.mul(mu).sub(1).mul(eta*eta).add(1).sqrt();
       const intercept=p.add(vec2(dot(sun,frame.t),sun.z).mul(depth.mul(eta).div(vertical)));
@@ -118,7 +140,7 @@ export function bedFocus(p:any,t:any,depth:any,sun:any,frame:any,range:any){
       const focus=curvature.mul(depth).mul(mu.mul(eta).div(vertical).oneMinus())
         .mul(wind.mul(.98).add(.38));
       const visible=smoothstep(38,19,range).mul(smoothstep(8,3.3,depth)).mul(smoothstep(.12,.43,mu));
-      gain.addAssign(visible.mul(focus.div(abs(focus).mul(1.6).add(1))));
+      gain.addAssign(visible.mul(visibility).mul(focus.div(abs(focus).mul(1.6).add(1))));
     });
     return gain;
   })();
@@ -181,7 +203,7 @@ export function waterHighlights(n:any,up:any,depth:any){
   return Fn(()=>{
     const result=vec4(surface,output.a).toVar();
     const range=length(positionView);
-    If(frontFacing.and(range.lessThan(REFRACTION_RANGE)).and(depth.greaterThan(.025)).and(depth.lessThan(8)),()=>{
+    If(frontFacing.and(range.lessThan(REFRACTION_RANGE)).and(depth.greaterThan(.025)).and(depth.lessThan(5)).and(output.a.lessThan(.975)),()=>{
       const ray=refract(normalize(positionView),normal,1/1.333);
       const down=dot(ray,vertical).negate().max(.34);
       const project=(d:any)=>{
@@ -200,10 +222,10 @@ export function waterHighlights(n:any,up:any,depth:any){
       const actual=probe(uv,bed),border=min(uv,uv.oneMinus());
       const weight=smoothstep(0,.056,min(border.x,border.y)).mul(smoothstep(.015,.18,actual))
         .mul(smoothstep(.73,.12,abs(actual.sub(step)).div(depth.add(.38))))
-        .mul(smoothstep(REFRACTION_RANGE,35,range)).mul(smoothstep(8,4,depth)).mul(smoothstep(.025,.1,depth));
+        .mul(smoothstep(REFRACTION_RANGE,35,range)).mul(smoothstep(5,2.5,depth)).mul(smoothstep(.025,.1,depth));
       // Retain ordinary source-alpha blending for a miss. Only replace
       // the transmitted fraction, without attenuating the reflection.
-      const incoming=weight.mul(output.a.oneMinus());
+      const incoming=weight.mul(output.a.oneMinus()).mul(smoothstep(.975,.92,output.a));
       const alpha=output.a.add(incoming);
       const colour=surface.mul(output.a).add(bed.rgb.mul(incoming));
       result.assign(vec4(colour.div(alpha.max(.00001)),alpha));
@@ -253,7 +275,11 @@ export function waterView(n:any,incident:any,spread:any=float(0)){
 export function column(depth:any,cosv:any,fres:any,density:any){
   const transmitted=cosv.mul(cosv).sub(1).div(1.333**2).add(1).sqrt();
   const path=depth.max(0).div(transmitted);
-  const scatter=path.mul(density).negate().exp().oneMinus().mul(fres.oneMinus());
+  // Suspended sediment is concentrated close to the bed. Integrate a
+  // decaying layer instead of setting a minimum alpha: at zero depth it
+  // vanishes, and the open-water extinction length stays independent.
+  const silt=path.div(path.add(.176)).mul(cosv.oneMinus().mul(.49).add(.61));
+  const scatter=path.mul(density).add(silt).negate().exp().oneMinus().mul(fres.oneMinus());
   const alpha=scatter.add(fres).max(.001);
   return {path,alpha,body:scatter.div(alpha),mirror:fres.div(alpha)};
 }
@@ -285,14 +311,14 @@ export function reflectBanks(field:Spectrum,pixel:any,uv:any,col:any,dep:any,pro
       const s=raw.lessThan(0).select(raw.add(CIRC),raw);
       const q=vec2(s,p.z);
       // Resolve the optical slope from the same dispersion modes as the
-      // lit surface. Long waves die out with the displaced grid.
+      // lit surface, even beyond the displaced grid.
       const wind=blown(s,p.z,time);
       // The half-rate ray spans two screen pixels. Use the same
       // area + long-axis footprint as waveField, including the severe
       // foreshortening close to the horizon.
       const stretch=abs(dot(up,rd)).max(.012).reciprocal();
       const width=distance.mul(pixel).mul(2).mul(stretch.add(stretch.mul(stretch).add(1).mul(.057)).sqrt());
-      const slope=surfaceSlope(field,q,time,wind,smoothstep(105,45,distance),width);
+      const slope=surfaceSlope(field,q,time,wind,float(1),width);
       const normal=normalize(vec3(up.x.add(up.y.mul(slope.x)),up.y.sub(up.x.mul(slope.x)),float(slope.y)));
       const scatter=smoothstep(.04,.82,width);
       const {ray,fres}=waterView(normal,rd,scatter.mul(.074));

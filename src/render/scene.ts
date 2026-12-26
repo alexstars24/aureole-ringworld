@@ -421,7 +421,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   // One deposit across the wet margin and the cheaper submerged pass.
   // Evaluate depth on the same folded triangle as the interface.
   const bedDepth=varying(fold(wTex).sub(hV),'vBedDepth');
-  const {shoreAt,riverBed}=wetGround({
+  const uUnder=uniform(0);
+  const {shoreAt,riverBed}=wetGround({uUnder,
     ground,gradTex,noiseTex,rTex,sTex,localStrip,coarseShare:surfaceSurvey.r,uTime,uSun,uSunE,frame,shadowFn
   });
   // Shared with the physical tufts below, including during aerial travel.
@@ -1511,7 +1512,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     return ripple;
   })();
   // ---- water: same tiles, displaced to the water surface ----
-  const spectrum=waveSpectrum(uTime);
+  const spectrum=waveSpectrum(uTime,noiseTex);
   const waterEye=tileBatch(races.length);
   const channelBounds=new THREE.Sphere(new THREE.Vector3(...stripToWorld((inlet+brink)/2,200,0)),61);
   const cover=terrainCuts(world);
@@ -1554,7 +1555,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const surveyed=varying(vec3(gW.mul(wet).clamp(-.17,.17),wet),'vGrade');
     const allWet=surveyed.z;
     const wDist=length(positionWorld.sub(cameraPosition));
-    const resolution=varying(select(race,0,fetch),'vWaveDepth');
+    const resolution=varying(select(race,0,smoothstep(.015,.63,wV.sub(hV))),'vWaveDepth');
     const waves=waveField(spectrum,pN,t,ruffle,resolution);
     const wake=wakeAt(pN,wDist,t).mul(smoothstep(27,16,wDist));
     const pool=plungeResponse(pN,vW.y,t,uCascade.xy,waves.slope);
@@ -1573,9 +1574,9 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // pick up tannins from the drowned banks. Keep deeper water dark.
     const high=smoothstep(392,431,vW.y);
     const peat=smoothstep(3040,3550,s).mul(smoothstep(5830,5330,s)).mul(smoothstep(580,763,z));
-    const shoal=mix(mix(vec3(.053,.127,.104),vec3(.079,.092,.044),peat),vec3(.091,.211,.223),high);
+    const shoal=mix(mix(vec3(.024,.091,.086),vec3(.056,.071,.039),peat),vec3(.039,.136,.159),high);
     const {cosv,fres,ray}=waterView(nW,positionWorld.sub(cameraPosition),waves.spread);
-    const light=column(depth,cosv,fres,course.mul(.19).add(.215).add(peat.mul(.13)).add(high.mul(.071)));
+    const light=column(depth,cosv,fres,course.mul(.19).add(.32).add(peat.mul(.13)).add(high.mul(.071)));
     // Blue survives longer than red. Broad shallow shelves still
     // transmit light; the shadow of the hanging lake receives skylight.
     const extinction=exp(vec3(.284,.141,.081).mul(light.path.negate()));
@@ -1657,7 +1658,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // submerged view. Neither face should write depth through dry ground.
     // Branch only on a scalar. A branch around the expressions emits
     // the entire wave and wake twice, then again for the reflection.
-    waterMat.opacityNode = mix(underside,topOpacity,select(frontFacing,1,0)).mul(smoothstep(0,.086,depth));
+    waterMat.opacityNode = mix(underside,topOpacity,select(frontFacing,1,0)).mul(smoothstep(0,.045,depth));
     waterMat.maskNode = depth.greaterThan(.001).and(level.greaterThan(0));
   }
   // Shade the wet bed first with the same folded vertices. With strict
@@ -1685,7 +1686,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   const updateBed=pondweed(scene,world,masonry,groundAt,growth,{bend,frame,uTime,uSun,uSunE,shadowFn,uCamPos,ground:gC,rock:L.rock,mean:gMean[L.rock]});
   const distantWater=farSurface(waterMat);
   const water = new THREE.Mesh(waterEye.geometry,waterMat);
-  createFalls(scene, world, { bend, frame, uTime, shadowFn, uSun, uSunE });
+  createFalls(scene, world, noiseTex, { bend, frame, uTime, shadowFn, uSun, uSunE });
   const jets=pressureLine(scene,{bend,frame,uTime});
   water.frustumCulled = false; water.receiveShadow = true;
   scene.add(water);
@@ -1868,7 +1869,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   // the scene camera's matrices, explicitly: inside a post pass the built-in camera nodes
   // refer to the pass's own full-screen camera
   const uInvProj = uniform(new THREE.Matrix4()), uCamWorld = uniform(new THREE.Matrix4());
-  const uUnder = uniform(0), uUnderDepth = uniform(0), uUnderLight = uniform(1);
+  const uUnderDepth = uniform(0), uUnderLight = uniform(1);
   const shadeVault=vaultLight(masonry,groundAt);
   const project=uniform(clipMatrix);
   // Trace only the reflected field at half pitch. Its rough surface

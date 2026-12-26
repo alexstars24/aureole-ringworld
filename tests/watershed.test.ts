@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest';
-import {contributingArea,rootDrainage} from '../tools/bake/watershed.ts';
+import {bedForms,contributingArea,rootDrainage} from '../tools/bake/watershed.ts';
 import {coarseFraction} from '../src/ring/sediment.ts';
 import {triangleSampler} from '../src/ring/field.ts';
 import {caveCap} from '../src/ring/strata.ts';
@@ -63,4 +63,19 @@ it('emits one turf triangle per clipped cap triangle and leaves every opening un
   expect(edge).toBeGreaterThan(-.001);
   expect(err).toBeLessThan(.002);
   g.dispose();
+});
+
+it('joins submerged tongues across survey cells and the ring cut without a line of sills',()=>{
+  let lo=0,hi=0;
+  for(const s of [0,40,4480,13500,13520,22520,24000]){
+    for(let z=-173;z<173;z+=2){
+      const at=(x:number)=>bedForms(x,z,.67,.16);
+      const h=at(s);
+      expect(at(s-.001)).toBeCloseTo(at(s+.001),2);
+      if(!s)expect(h).toBeCloseTo(at(24000),8);
+      lo=Math.min(lo,h);hi=Math.max(hi,h);
+    }
+  }
+  expect(lo).toBeLessThan(-.5);
+  expect(hi).toBeGreaterThan(.5);
 });

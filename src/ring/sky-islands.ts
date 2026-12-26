@@ -427,7 +427,12 @@ function cascadeShape(spec: SkyIslandSpec): (x: number, z: number) => Section {
       const scour=.54+.46*ss(1.6,.4,cut.speed);
       const width=1.46+.67*ss(1.9,.42,cut.speed)+.29*n2;
       const toe=ss(width*.35,width+1,rock);
-      const bench=cut.h-scour+toe*(scour+.51)+.19*rib;
+      // The current spills over oblique ribs and undercuts the toe.
+      // Fade the sill at the banks, well before the dry mesh boundary.
+      const lip=ss(.56,1.87,cut.speed);
+      const ribLine=fbm(r+.73*v,v,3971,2,384);
+      const riffle=ss(width+.67,.3,rock)*(.21*ribLine+.19*lip*ss(-.42,.34,ribLine+.37*v));
+      const bench=cut.h-scour+toe*(scour+.51)+.19*rib+riffle;
       const side=ss(width+1,v>0?16:10,rock);
       const ledge=ss(.35,.88,Math.sin(1.36*cut.h+v*.71+2.23*rib));
       const ravine=bench+(high-bench)*side+side*(1-side)*(rib*3.1+3.3*ledge+.16*v);

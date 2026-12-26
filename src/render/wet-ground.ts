@@ -11,10 +11,10 @@ import {bedFocus} from './water-light.ts';
 type BankInputs={
   ground:Awaited<ReturnType<typeof loadGround>>;
   gradTex:DataTexture;noiseTex:DataTexture;rTex:DataTexture;sTex:DataTexture;
-  localStrip:import('three/webgpu').Node<'vec3'>;coarseShare:any;uTime:any;uSun:any;uSunE:any;
+  uUnder:any;localStrip:import('three/webgpu').Node<'vec3'>;coarseShare:any;uTime:any;uSun:any;uSunE:any;
   frame:(s:any)=>any;shadowFn:(args:{P:any;L:any})=>any;
 };
-export function wetGround({ground,gradTex,noiseTex,rTex,sTex,localStrip,coarseShare,uTime,uSun,uSunE,frame,shadowFn}:BankInputs){
+export function wetGround({uUnder,ground,gradTex,noiseTex,rTex,sTex,localStrip,coarseShare,uTime,uSun,uSunE,frame,shadowFn}:BankInputs){
   const {color:gC,normal:gN,means:gMean}=ground;
   /** Shore character at a strip point of height h: beach (sand), bank (dark wet earth and mud,
    *  along rivers and where no beach forms) and the wet band at the waterline; above is the
@@ -81,7 +81,10 @@ export function wetGround({ground,gradTex,noiseTex,rTex,sTex,localStrip,coarseSh
     const stoneCover=gravelCover.add(rock);
     // Once the pixel covers a whole blend cell, use the scan mean.
     // The local sediment mix, bed silhouette and grades remain active.
-    const resolve=smoothstep(.58,.18,footprint);
+    // Stop sampling individual grains through a scattering column, not
+    // when the diver approaches those same grains from below the surface.
+    const visibility=mix(smoothstep(3.6,.12,depth),1,uUnder);
+    const resolve=smoothstep(.58,.18,footprint).mul(visibility);
     const sample=(map:any,layer:number,uv:any)=>Fn(()=>{
       const project=(v:any)=>layer===L.sand?ringUV(v,1.65,.8,.6):ringUV(v,2.76,.96,-.28);
       const weight=layer===L.sand?stoneCover.oneMinus():layer===L.rock?rock:gravelCover;
@@ -104,7 +107,7 @@ export function wetGround({ground,gradTex,noiseTex,rTex,sTex,localStrip,coarseSh
       .mul(quiet.mul(-.17).add(1));
     const brine=smoothstep(.55,.96,texture(rTex,uv).r).mul(smoothstep(-532,-650,p.y));
     const colour=mix(soil,soil.mul(vec3(1.42,2.34,2.45)),brine).mul(exp(depth.min(32).mul(vec3(-.13,-.069,-.045))));
-    const focus=bedFocus(p,uTime,depth,uSun,frame(p.x),length(positionWorld.sub(cameraPosition)));
+    const focus=bedFocus(p,uTime,depth,uSun,frame(p.x),length(positionWorld.sub(cameraPosition)),visibility);
     const fr=frame(p.x);
     const sandN=sample(gN,L.sand,fine).rg.sub(.5);
     const stoneN=sample(gN,L.gravel,coarse).rg.sub(.5).mul(gravelCover)

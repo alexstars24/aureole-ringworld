@@ -6,7 +6,7 @@
 import * as THREE from 'three/webgpu';
 import { discharge, springs, vents } from '../ring/formations.ts';
 import { blown } from './wind.ts';
-import { Fn, If, abs, fract, positionGeometry, dot, attribute, uniform, select, sin, vec2, vec3, float, varying, smoothstep, mx_noise_float, transformNormalToView, mix, normalize, length, positionWorld, cameraPosition } from 'three/tsl';
+import { Fn, If, abs, texture, fwidth, fract, positionGeometry, dot, attribute, uniform, select, sin, vec2, vec3, float, varying, smoothstep, mx_noise_float, transformNormalToView, mix, normalize, length, positionWorld, cameraPosition } from 'three/tsl';
 import { NX, NZ, DX, HW, stripToWorld } from '../ring/const.ts';
 import { races, brink, raceLevel } from '../ring/spillway.ts';
 import { PILOT_ISLANDS } from '../ring/sky-islands.ts';
@@ -21,11 +21,23 @@ function sprayLight(C:FallLight,p:any,s:any){
   return varying(float(day.mul(.83).add(.12).mul(C.uSunE.mul(.2))),'vSprayLight');
 }
 
-export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) {
+// Work in metres across the flow and seconds since release. As the
+// current accelerates one packet stretches, rather than sliding a
+// constant-speed pattern down the face. Both generations of eddies
+// filter into their own mean beyond the resolved footprint.
+export function entrainment(noise:THREE.DataTexture,lane:any,release:any){
+  const base=vec2(lane.mul(.061),release.mul(.39));
+  const fold=texture(noise,base).sub(.5);
+  const strand=texture(noise,base.mul(vec2(4.73,3.19)).add(fold.gb.mul(.31))).sub(.5);
+  const span=length(fwidth(base)),resolved=smoothstep(.23,.024,span);
+  return fold.mul(1.74).add(strand.mul(resolved.mul(1.24))).mul(smoothstep(.68,.12,span));
+}
+
+export function createFalls(scene: THREE.Scene, world: WorldData, noise:THREE.DataTexture, C: FallLight) {
   const { water: W, wet } = world;
   const at = (x: number, y: number) => y * NX + ((x % NX) + NX) % NX;
   const pos: number[] = [], uv: number[] = [], nrm: number[] = [], idx: number[] = [];
-  const age:number[]=[],phase:number[]=[];
+  const age:number[]=[],phase:number[]=[],margin:number[]=[];
   const nb = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
   let lips = 0;
   for (let y = 6; y < NZ - 6; y++) for (let x = 0; x < NX; x++) {
@@ -61,7 +73,7 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) 
         pos.push(s0+px*spread+fx*run,h,z0+pz*spread+fz*run);
         uv.push(s0*-fz+z0*fx+spread*hw,h);
         nrm.push(fx-fz*rake,fz+fx*rake,run);
-        age.push(u*duration);phase.push(seed+side);
+        age.push(u*duration);phase.push(seed+side);margin.push(side);
         const k=pos.length/3-1;
         if(lane&&j)idx.push(k-6,k-5,k-1,k-5,k,k-1);
       }
@@ -79,8 +91,10 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) 
       const edge=(i:number)=>step*(i+(i===0||i===count?0:.19*Math.sin(7.3*i+centre)));
       const offset=(edge(strand)+edge(strand+1)-width)*.5;
       const span=edge(strand+1)-edge(strand);
-      const throwS = reach*(.89+.24*rand()), drift = offset*.23 + (rand()-.5)*1.63;
-      const angle = 6.28*rand(), breadth = .06+.16*rand();
+      const tongue=Math.sin(offset*.87+centre)+.46*Math.cos(offset*1.72-centre);
+      const throwS=reach*(.97+.088*tongue+.17*(rand()-.5));
+      const drift=offset*.19+1.17*tongue+(rand()-.5)*1.04;
+      const angle = 6.28*rand(), breadth = .45+.67*rand();
       // Shared edges until the stream is clear of the masonry. The old
       // first chord fell *through* the deck; only bright rectangles at
       // its upstream end and the dangling tails were visible.
@@ -93,7 +107,7 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) 
           const bow=.22*span*u*(1+.32*Math.sin(angle+u*6));
           pos.push(x+side*.09*u+(1-side*side)*bow,h,d);uv.push(d,h);
           nrm.push(1,(side*bow*2-.09*u)/span,x-brink);
-          age.push(u*Math.sqrt(2*55.1/9.81));phase.push(angle);
+          age.push(u*Math.sqrt(2*55.1/9.81));phase.push(angle);margin.push(side);
         }
         if(j){
           const k=pos.length/3-3;
@@ -108,6 +122,7 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) 
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));   // (s, h, z) on the strip
   g.setAttribute('fuv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('margin',new THREE.Float32BufferAttribute(margin,1));
   g.setAttribute('travel',new THREE.Float32BufferAttribute(age,1));
   g.setAttribute('jetPhase',new THREE.Float32BufferAttribute(phase,1));
   g.setAttribute('fallN', new THREE.Float32BufferAttribute(nrm, 3));
@@ -133,19 +148,19 @@ export function createFalls(scene: THREE.Scene, world: WorldData, C: FallLight) 
   // The stream thins as it accelerates. Aeration starts inside each
   // falling jet and spreads through the broken lower third.
   const parcel=varying(seed,'vJet');
-  const comb=sin(vUV.x.mul(2.71).add(parcel).add(released.mul(4.36))).mul(.54)
-    .add(sin(vUV.x.mul(4.7).sub(released.mul(7.2)).sub(parcel)).mul(.29));
-  const chop=sin(vUV.x.mul(11.9).add(released.mul(13.8)).add(comb.mul(2.2)));
-  const film=normalize(fr.up.add(fr.t.mul(chop.mul(.08))).add(vec3(0,0,comb.mul(.076))));
-  const falling=normalize(fr.t.mul(fnA.x).add(vec3(0,0,fnA.y.add(chop.mul(.24)))).add(fr.up.mul(.13)));
+  const edge=abs(varying(attribute('margin','float'),'vFallEdge'));
+  const bubbles=entrainment(noise,vUV.x.add(sin(parcel).mul(air).mul(.37)),released);
+  const film=normalize(fr.up.add(fr.t.mul(bubbles.x.mul(.09))).add(vec3(0,0,bubbles.y.mul(.13))));
+  const falling=normalize(fr.t.mul(fnA.x).add(vec3(0,0,fnA.y.add(bubbles.g.mul(.47)))).add(fr.up.mul(.13)));
   m.normalNode=transformNormalToView(normalize(mix(film,falling,turn)));
-  const spray=smoothstep(2.71,3.36,elapsed.add(sin(parcel).mul(.31)));
-  const froth=smoothstep(.52,2.89,elapsed.add(comb.mul(.54)).add(chop.mul(.19))).mul(air);
-  const body=mix(vec3(.035,.118,.128),vec3(.38,.506,.523),froth);
+  const spray=smoothstep(2.36,3.33,elapsed.add(bubbles.z.mul(.34)));
+  const froth=smoothstep(.25,1.93,elapsed.add(bubbles.x.mul(.81)).add(bubbles.y.mul(.46))).mul(air);
+  const body=mix(vec3(.035,.118,.128),vec3(.52,.65,.66),froth);
   m.colorNode=body;
-  m.emissiveNode=body.mul(froth.mul(.25).add(.21).add(spray.mul(.12))).mul(sprayLight(C,m.positionNode,P.x));
-  const density=comb.mul(.27).add(chop.mul(.12)).add(.59).sub(elapsed.mul(.082)).add(spray.mul(.22));
-  m.opacityNode=mix(float(.88),density.clamp(.09,.82),air);
+  m.emissiveNode=body.mul(froth.mul(.21).add(.19).add(spray.mul(.2))).mul(sprayLight(C,m.positionNode,P.x));
+  const veil=smoothstep(1,.26,edge.add(bubbles.g.mul(.23)));
+  const density=bubbles.r.mul(.47).add(bubbles.a.mul(.23)).add(.64).sub(elapsed.mul(.084)).add(spray.mul(.12));
+  m.opacityNode=mix(float(.88),density.clamp(.035,.91).mul(veil),smoothstep(.16,1.32,elapsed));
   const mesh = new THREE.Mesh(g, m);
   mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.renderOrder = 1;   // casts no shadow
   scene.add(mesh);
@@ -201,7 +216,7 @@ export function plungeResponse(p:any,h:any,t:any,landing:any,slope:any){
         .add(dot(slope,vec2(8,13)));
       const energy=smoothstep(23,2,r);
       const pressure=sin(r.mul(2.1).sub(t.mul(4.54)).add(churn)).mul(energy.mul(.081));
-      response.assign(vec3(offset.div(r.max(.8)).mul(pressure),smoothstep(7.4,1.4,r.add(churn)).mul(force)));
+      response.assign(vec3(offset.div(r.max(.8)).mul(pressure),smoothstep(10.8,1.7,r.add(churn.mul(1.82))).mul(force).mul(churn.mul(.28).add(1).clamp(.3,1.47))));
     };
     const delta=p.sub(landing);
     If(dot(delta,delta).lessThan((fall.width*.77+24)**2).and(h.lessThan(265)),()=>{

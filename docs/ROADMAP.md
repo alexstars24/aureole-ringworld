@@ -44,6 +44,11 @@ Build structural depth before surface wear. From across the valley keep volume, 
 
 ### 3. Land, water and ecology
 
+**Next field pass (not part of the water change):** survey the full circuit by air in matched light, then descend on representative failures and controls. Separate two problems before changing the renderer:
+
+- Trace abrupt grass, bare earth and sand boundaries back through drainage, slope, soil, grazing and stand placement. Reconcile ground and vegetation decisions before tuning colours. Check how a short green sward reads from above; reserve tall and cured stands for sites that support them. A new lake is not a remedy for a broken transition.
+- Isolate repeated rows, grey clumps and large-scale pigment breaks on exposed dunes, rock, wetland mud, volcanic ground and submerged beds. Compare relief alone, material, normals and light at several distances against real terrain. Correct shared generators rather than hiding repeats with new layers. Recheck contacts and frame time on the same route.
+
 Keep plains and rolling hills each more extensive than any other single landscape. Let drainage, exposure, soil and erosion shape irregular boundaries. Distinguish green meadow from dry savanna by growth, tree form and ground cover. Test dunes, ice, wooded hills, wetlands and caves from both shores and on foot. Forests need gaps, regeneration, fallen wood and a feeding layer, not repeated trees.
 
 Trace water from spring through pool, mill and falls to the lake bed. Let current, small wind waves, broken reflections, shoreline response and floating bodies agree. No repeated scrolling fronts, bright sheets or flat spray. Use air movement to explain cloth, leaves and ripples, not a continuous noise track.

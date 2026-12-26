@@ -8,7 +8,7 @@ import * as THREE from 'three/webgpu';
 import {fieldMaterial,fieldSkin} from './field-core.ts';
 import {fieldBodies,courtField} from '../ring/lift-engine.ts';
 import {buildLift} from './lift-engine.ts';
-import { sprayFlight } from './falls.ts';
+import { entrainment, sprayFlight } from './falls.ts';
 import { stripToWorld } from '../ring/const.ts';
 import {
   frontFacing, select, texture, int, attribute, uniform, vec2, vec3, float, sin, cos, abs, dot, mix,
@@ -443,22 +443,38 @@ function buildPoolGeometry(spec:SkyIslandSpec,bed:Stratum){
     const u=fall.run-(rows-i-.5)*ds;
     tau[i]=tau[i+1]-ds/poolSection(spec,u).speed;
   }
+  // Transport aerated water down each streamline. Bank edges move as
+  // the pool widens, so follow metres from the centre, not column index.
+  const white:number[]=[];
+  let upstream=new Float32Array(cols+1),next=upstream.slice(),lastWidth=1;
   for(let i=0;i<=rows;i++){
     const u=ds*i-springReach;
     const {halfWidth,h,centre,speed}=poolSection(spec,u);
     const before=poolSection(spec,u-.5),after=poolSection(spec,u+.5);
+    const decay=Math.exp(-ds/(speed*.98)),grade=Math.max(0,before.h-after.h);
     for(let j=0;j<=cols;j++){
       const v=centre+halfWidth*(2*j/cols-1),k=pos.length/3;
       const x=pool.localS+u*fall.dirS-v*fall.dirZ,z=pool.localZ+u*fall.dirZ+v*fall.dirS;
       const sample=bed.at(x,z);
       pos.push(x,h,z);
-      flow.push(u,v-centre,sample?h-sample.high:0);
+      const depth=sample?h-sample.high:0;
+      flow.push(u,v-centre,depth);
+      const prev=cols*.5*(1+(v-centre)/lastWidth),a=Math.floor(prev);
+      const incoming=prev<0||prev>cols?0:upstream[a]*(1-prev+a)+upstream[Math.min(cols,a+1)]*(prev-a);
+      // Dissipation at a steep step or a shallow, fast constriction.
+      // Air clears in slack pools and never crosses a dry bar.
+      const loss=ss(.56,1.61,speed)*ss(.04,.23,depth)
+        *Math.max(ss(.055,.48,grade),ss(1.03,.22,depth)*.76);
+      next[j]=depth<=.01?0:Math.max(loss,incoming*decay);
+      white.push(next[j]);
       travel.push(tau[i],speed,after.h-before.h,after.centre-before.centre);
       if(i&&j)idx.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1);
     }
+    [upstream,next]=[next,upstream];lastWidth=halfWidth;
   }
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('aAir',new THREE.Float32BufferAttribute(white,1));
   geo.setAttribute('aTravel',new THREE.Float32BufferAttribute(travel,4));
   geo.setAttribute('aPool',new THREE.Float32BufferAttribute(flow,3));
   geo.setIndex(idx);
@@ -925,7 +941,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const geo=buildPoolGeometry(spec,item.localStrata[0].stratum);
       const mat=waterSurface();
       const p:any=positionGeometry, sp=applyIslandPose(p);
-      const section:any=attribute('aPool','vec3'),flow:any=varying(section,'vPoolFlow');
+      const section:any=attribute('aPool','vec3');
       const travel:any=attribute('aTravel','vec4');
       const energy=blown(sp.s,sp.z,C.uTime);
       const reach=smoothstep(.01,.63,section.z).mul(smoothstep(spec.cascade!.run,55,section.x));
@@ -935,12 +951,18 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       // Where the shelves crowd the surface, steepen the short train.
       // Use its actual slope for reflected light and breaking crests.
       const shoal=smoothstep(.03,.24,section.z).mul(smoothstep(1.27,.34,section.z));
-      const rapid=shoal.mul(smoothstep(.6,1.18,travel.y)).mul(live);
+      const air:any=attribute('aAir','float');
+      const rapid=shoal.mul(smoothstep(.6,1.18,travel.y)).max(air).mul(live);
+      const plume=varying(float(air),'vAir');
       const c=lag.mul(5.42).add(across.mul(2.79)).add(sin(b).mul(.52));
       const crest=sin(a).mul(.012).add(sin(b).mul(.007)).add(sin(c).mul(rapid).mul(.033));
       const dist=length(C.bend(sp.s,sp.h,sp.z).sub(cameraPosition));
       const impulse=C.wakeLift(vec2(sp.s,sp.z),dist,C.uTime,true);
       const dy=lift(vec2(sp.s,sp.z),C.uTime,energy).add(impulse).mul(reach).add(crest.mul(live));
+      // Do not refract through a dry ledge as a crest recedes. Classify
+      // the displaced interface against the same triangle as the ford.
+      const flow=varying(vec3(section.xy,section.z.add(dy)),'vPoolFlow');
+      const bubbles=entrainment(C.spectrum.noise,flow.y.mul(3.7),varying(float(lag.mul(1.65)),'vPacketTime'));
       const worldP=C.bend(sp.s,sp.h.add(dy),sp.z);
       mat.setupPositionView=stripView;
       mat.positionNode=worldP;
@@ -956,19 +978,20 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const packetSlope=varying(derivative.add(ripple).mul(live).add(down.mul(travel.z)),'vPacketSlope');
       const waves=waveField(C.spectrum,q,t,varying(energy),varying(reach));
       const wake=C.wakeAt(q,length(positionWorld.sub(cameraPosition)),t,true);
-      const slope=waves.slope.add(wake).sub(packetSlope);
+      const turbulent=down.mul(bubbles.r).add(side.mul(bubbles.g)).mul(plume.mul(.29));
+      const slope=waves.slope.add(wake).sub(packetSlope).add(turbulent);
       const n=normalize(fr.up.add(fr.t.mul(slope.x)).add(vec3(0,0,slope.y)));
       mat.normalNode=transformNormalToView(n);
       const up=fr.up, day=C.shadowFn({P:positionWorld,L:C.uSun}).mul(smoothstep(-.07,.15,dot(up,C.uSun)));
-      const {ray,fres,cosv}=waterView(n,positionWorld.sub(cameraPosition));
+      const {ray,fres,cosv}=waterView(n,positionWorld.sub(cameraPosition),waves.spread);
       const sky=waterSky(ray,up,C.uSun,C.uSunE,day);
       const bank=mix(vec3(.21,.34,.26),vec3(1),smoothstep(.02,.49,dot(ray,up)));
-      const light=column(flow.z,cosv,fres,float(.32));
+      const light=column(flow.z,cosv,fres,float(.43));
       const deep=smoothstep(0,3.6,light.path);
-      const body=mix(vec3(.061,.182,.149),vec3(.007,.045,.068),deep).mul(light.body);
+      const body=mix(vec3(.025,.109,.105),vec3(.007,.045,.068),deep).mul(light.body);
       const breaking=varying(rapid.mul(smoothstep(.38,.97,sin(c))),'vBreak');
-      const churn=varying(smoothstep(.22,.68,abs(travel.z)).mul(live).mul(sin(a).mul(.13).add(.2)));
-      const froth=smoothstep(fall.run-3,fall.run,flow.x).mul(.28).add(breaking.mul(.51)).add(churn);
+      const churn=plume.mul(smoothstep(.025,.84,bubbles.b.add(bubbles.a.mul(.71)).add(plume.mul(.12))));
+      const froth=smoothstep(fall.run-3,fall.run,flow.x).mul(.28).add(breaking.mul(.24)).add(churn.mul(.74)).min(.96);
       mat.outputNode=waterHighlights(n,up,flow.z);
       mat.colorNode=mix(body,vec3(.64,.76,.71),froth);
       mat.roughnessNode=waves.blur.mul(.127).add(.138).add(froth.mul(.32));
@@ -979,8 +1002,8 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       // view into the basin has a longer path even at night.
       const surface=light.alpha.add(froth).min(.98);
       const below=mix(.86,.055,smoothstep(.62,.76,cosv));
-      mat.opacityNode=select(frontFacing,surface,below).mul(smoothstep(0,.21,flow.z));
-      mat.maskNode=flow.z.greaterThan(.003);
+      mat.opacityNode=select(frontFacing,surface,below).mul(smoothstep(0,.045,flow.z));
+      mat.maskNode=flow.z.greaterThan(.001);
       const mesh=new THREE.Mesh(geo,mat);
       bound(geo);
       const distant=farSurface(mat);
@@ -1016,11 +1039,12 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       mat.setupPositionView=stripView;
       mat.positionNode=C.bend(sp.s,sp.h,sp.z);
       const flight:any=varying(u,'vFlight'),edge:any=varying(parcel.z,'vJetEdge');
-      const rough:any=varying(gust.add(breakup.mul(.46)),'vJetRough');
+      const airJet=entrainment(C.spectrum.noise,varying(parcel.w.add(parcel.z.mul(.14))),varying(float(released)));
+      const rough:any=varying(gust.add(breakup.mul(.46)),'vJetRough').mul(.41).add(airJet.r.mul(.83));
       const broken=smoothstep(.025,.34,flight);
       const scatter=smoothstep(.15,1,flight);
-      const density=smoothstep(1,.03,abs(edge)).mul(rough.mul(.42).add(.38).clamp(.005,.81))
-        .mul(scatter.mul(-.71).add(1));
+      const density=smoothstep(1,.03,abs(edge).add(airJet.g.mul(.23))).mul(rough.mul(.49).add(.43).clamp(.005,.88))
+        .mul(scatter.mul(-.54).add(1));
       const mist=smoothstep(.62,1,flight);
       const air=smoothstep(.003,.105,flight).mul(rough.mul(.19).add(.81));
       const col=mix(vec3(.083,.205,.194),vec3(.79,.873,.892),air);
