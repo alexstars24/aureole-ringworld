@@ -2,6 +2,16 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Isolated herbarium and build boundaries · Codex
+
+From `0e7e060`: build only, no rebake. [Plate](concepts/herbarium.jpg) · [Instructions](../art/README.md). No world planting, new downloads or new image generation. The supplied habitat studies guide proportions, not pixel matching.
+
+- Moved the shared land survey and print/wake history out of the scene assembler without changing their math. Removed 2,114 old reproducible test cache files (223,870,939 bytes before rerunning tests); retained mixed captures, music, source and prior work. Local exports are ignored. The file check counted 47 files under src/assets (17,426,725 bytes, including non-playing content), not GPU usage.
+- First cuts dropped supporting twigs and separated grass seeds. Reattach each lateral socket along the simplified parent, grow connected panicles, and reserve a green strip for pliant stems. The conifer retains more distant sprays than the broadleaf. A clip mask replaces blended leaf sorting. Increased supporting geometry is intentional.
+- Blender reopened the packed file with 18 marked objects and three textures. GLB: 6,690,640 bytes, two shared materials, about 21.3 MiB estimated RGBA with mipmaps. Triangle counts near / middle / far: Bower 25,315 / 8,437 / 3,768; Spire 19,496 / 6,534 / 3,612; Canopy 17,814 / 6,030 / 2,630; Briar 1,376 / 518 / 322; Hart 440 / 228 / 108; Tuft 2,088 / 608 / 184. No growth warnings. Chrome checked the offline WebGL viewer at 1050 × 960, all cuts, foliage at increased range, selection, orbit and zoom. Not a WebGPU population benchmark.
+- Three asset tests, 367 game tests and production build passed. Disk walk review at 960 × 600: 4.07 m each at wheat-eye, seed-bridge and ground-meadow-eye. No return pixels over threshold; lateral reversals 1,452 / 2 / 139 respectively. These are flags, not distinct bugs or evidence that shimmer is solved.
+- Await owner review. Watch twig joints, side-on cards, conifer density and grass overdraw. One exemplar per form; no age variants, wind, habitat placement, collisions or automatic range blending in this study. Do not claim a frame-rate gain. Prior fixed-pixel misses remain open.
+
 ## 2026-12-15 · Cultivated edges and the nursery crossing · Codex
 
 - [Six matched views](concepts/field-crossings.jpg), left 81cfb33, right this change. Two periodic bands and a cracked default sample were independent of the actual planting. Replace the bands with filtered crop area and granular loam. Keep individual crop centres stable through width changes; calculate the wild edge at the fragment, not by cutting the sheet on grid vertices. Local garden area layers trade roughly 19 MiB net GPU storage for filtered weights across eight villages; skip reads outside their extent. This does not solve all shore contours or the broader ecological succession.

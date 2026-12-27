@@ -1,5 +1,9 @@
 # Asset provenance
 
+## Herbarium · 2026-12-15
+
+Original procedural geometry, foliage drawings, bark colour and normal in [art/plants](art/plants/). The [review plate](docs/concepts/herbarium.jpg) pairs crops of existing [grass scale](docs/concepts/grass-scale-studies.jpg), [savanna](docs/concepts/savanna-studies.jpg) and [wild country](docs/concepts/wilds.jpg) studies with renders of the exported GLB. The studies are visual references, not texture inputs or photographs. No imported third-party plant, downloaded texture or new runtime asset.
+
 ## Grass scale · 2026-12-15
 
 [Six landscape frames](docs/concepts/grass-scale-studies.jpg) in two original text-only Sunburst triptychs, not photographs or runtime assets. [Matched captures](docs/concepts/grass-scale-game.jpg) are from the game.

@@ -7,3 +7,7 @@ captures/
 /Ringworld-Blocks.html
 /src/assets/world.bin
 /src/assets/places.json
+
+# Local, reproducible asset previews and exports (never art sources).
+/art/build/
+/art/**/__pycache__/

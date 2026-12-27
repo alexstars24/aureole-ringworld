@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Separate land sampling and surface traces from scene assembly. Add a [rebuildable art workshop](art/README.md) and [six isolated plant studies](docs/concepts/herbarium.jpg), with checked geometry, shared materials and an offline viewer. [Review limits](docs/DEVLOG.md). Game build only from `0e7e060`; no habitat replacement or rebake.
+
 - 2026-12-15 · Codex · Filter crop margins, remove painted rows and cracked ordinary soil, keep stalks rooted through distance changes, align nursery paving and filter deck joints. Protect clarity under load. [Before and after](docs/concepts/field-crossings.jpg) · [Tests and limits](docs/DEVLOG.md). Record physical interactions, travel handoffs and sky review in the [roadmap](docs/ROADMAP.md). Build only from `81cfb33`.
 
 - 2026-12-15 · Codex · Remove the height stain and district wash from closed pasture; keep resolvable clumps in flight. [Three versions](docs/concepts/pasture-light.jpg) · [Measurements and open failures](docs/DEVLOG.md). Schedule an engine comparison and four protagonist reviews [after plants](docs/ROADMAP.md#delivery-order). Build only from `f16caca`.

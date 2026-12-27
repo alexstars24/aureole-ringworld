@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Herbarium · Ringworld</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;color:#223c32;background:#eeeade;font:15px system-ui,sans-serif}
+canvas{display:block;touch-action:none;width:100%;height:100%;cursor:grab}canvas:active{cursor:grabbing}
+header,aside,footer{position:fixed;z-index:1;left:4vw;right:4vw}header{top:5vh;pointer-events:none}
+small,#stats{font:12px ui-monospace,monospace;letter-spacing:.105em;text-transform:uppercase}
+h1{font:normal clamp(30px,4.5vw,76px)/1.09 Georgia,serif;letter-spacing:-.051em;margin:.25em 0 .12em}
+aside{top:40%;display:grid;right:auto;gap:3px}
+button{font:inherit;cursor:pointer;text-align:left;border:0;border-radius:5px;padding:10px 16px;background:#f6f3e9c7;color:#304437}
+button:hover{background:#fffdf5}button[aria-pressed=true]{color:#fffdf3;background:#284334}
+footer{bottom:5vh;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+nav{display:flex;gap:3px}#stats{background:#f6f3e9ca;padding:9px;border-radius:4px}#help{font-size:13px}
+@media(max-width:900px){aside{display:flex;flex-wrap:wrap;top:auto;bottom:17vh}button{padding:7px 9px;font-size:13px}#help{display:none}footer{bottom:3vh}}
+</style>
+<header><small>Ringworld &nbsp;/&nbsp; Herbarium &nbsp;·&nbsp; <span id="page"></span></small><h1>Field studies</h1><div id="note">Loading specimens…</div></header>
+<aside aria-label="Specimen"></aside>
+<footer><nav aria-label="Geometry"></nav><span id="help">Drag to orbit · Scroll to approach · Right drag to pan</span><div id="stats"></div></footer>
+<script id="model" type="application/octet-stream">GLB_DATA</script>
+<script>VIEWER_CODE</script>
+</html>

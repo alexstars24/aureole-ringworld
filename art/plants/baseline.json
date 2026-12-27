@@ -1,0 +1,62 @@
+{
+  "bytes": 6690640,
+  "models": {
+    "Bower_0": {
+      "triangles": 25315
+    },
+    "Bower_1": {
+      "triangles": 8437
+    },
+    "Bower_2": {
+      "triangles": 3768
+    },
+    "Briar_0": {
+      "triangles": 1376
+    },
+    "Briar_1": {
+      "triangles": 518
+    },
+    "Briar_2": {
+      "triangles": 322
+    },
+    "Canopy_0": {
+      "triangles": 17814
+    },
+    "Canopy_1": {
+      "triangles": 6030
+    },
+    "Canopy_2": {
+      "triangles": 2630
+    },
+    "Hart_0": {
+      "triangles": 440
+    },
+    "Hart_1": {
+      "triangles": 228
+    },
+    "Hart_2": {
+      "triangles": 108
+    },
+    "Spire_0": {
+      "triangles": 19496
+    },
+    "Spire_1": {
+      "triangles": 6534
+    },
+    "Spire_2": {
+      "triangles": 3612
+    },
+    "Tuft_0": {
+      "triangles": 2088
+    },
+    "Tuft_1": {
+      "triangles": 608
+    },
+    "Tuft_2": {
+      "triangles": 184
+    }
+  },
+  "materials": 2,
+  "meshBytes": 4889368,
+  "rgbaMipEstimate": 22369621
+}

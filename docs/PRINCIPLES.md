@@ -51,6 +51,8 @@ This is a design test, not a scripted itinerary. A player who never reaches the 
 
 These are defaults for judgement. A concrete counterexample is a reason to revisit them. A named reference, a single striking frame or a frequently repeated complaint does not by itself settle the choice.
 
+**Preserve identity through a change of scale.** A fork should still carry its leaves after the branch is simplified. Decide what must survive before reducing work. Compare the same subject twice: first without moving the eye to see what the representation lost, then by moving away to see whether the loss matters. A beautiful isolated asset and a playable landscape are separate judgements.
+
 ## How to make a decision
 
 **Read the report at three scales.** Recover the exact experience that failed. Find other places where the same assumption matters. Then ask what might still be wrong if the reported symptom vanished tomorrow. A perfect grass shader cannot give an undifferentiated plain a memorable route. Keep the original failure as a test; independent judgement is not permission to ignore it.

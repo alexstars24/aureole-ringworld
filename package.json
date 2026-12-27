@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "node --test art/check.test.mjs && vitest run",
+    "art:check": "node art/check.mjs",
+    "art:plants": "sh art/plants/build.sh",
     "shots": "node tools/shots.mjs",
     "bake": "node tools/bake/world.ts 0.6 && node tools/bake/places.ts"
   },

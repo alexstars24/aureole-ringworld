@@ -12,7 +12,7 @@ Explore the inside of a continuous 24 km × 2.4 km ring. The road overhead is th
 | How should the game play? | [Game design](docs/GAME_DESIGN.md) · [Development roadmap](docs/ROADMAP.md) |
 | What is the setting? | [World — working draft and review](docs/WORLD.md) · [Story — on hold](docs/STORY.md) |
 | How is the country lived in? | [Landscapes](docs/LANDSCAPES.md) · [Sky islands](docs/SKY_ISLANDS_DESIGN.md#playable-layout) · [Settlements](docs/SETTLEMENTS.md) · [Life](docs/LIFE.md) |
-| What should it look and sound like? | [Art and reference studies](docs/ART.md) · [Audio](docs/AUDIO.md) · [Concepts](docs/concepts/) |
+| What should it look and sound like? | [Art and reference studies](docs/ART.md) · [Plant workshop](art/README.md) · [Audio](docs/AUDIO.md) · [Concepts](docs/concepts/) |
 | What changed and why? | [Changelog](CHANGELOG.md) · [Development log and evidence](docs/DEVLOG.md) |
 | Where do I work? | [Technical design and tests](docs/TECHNICAL_DESIGN.md) · [Credits](ASSETS.md) · [Collaboration](AGENTS.md) |
 

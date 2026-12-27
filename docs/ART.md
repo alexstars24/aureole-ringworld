@@ -4,6 +4,17 @@
 
 Build a plausible country around a single extraordinary sight: the landscape returning overhead. The opposite shore should read as air between two inhabited places. Preserve differences in height, haze and illumination. A flat blue band, a thin halo or uniform lights around the entire circuit loses that scale.
 
+## Herbarium review
+
+[Habitat references and three distances](concepts/herbarium.jpg) · [Rebuild the editable library and interactive viewer](../art/README.md). These are working labels, not new species in the lore. Each row starts at its own framing. The next two cameras are 1.8× and 3.6× as far from that subject. Use Cuts.jpg or toggle geometry in the viewer to isolate the change in mesh alone.
+
+- Bower: look up into the irregular valley crown. Does the low fork carry its weight? Check the density through the middle and the visible bark seams at arm's length.
+- Spire: look across drooping needle fans towards the leader. Check thin tips against the sky for lost connections at distance.
+- Canopy: look under a wide, low, divided crown. Keep openings beneath its windward rim; avoid an even parasol or a lattice of identical forks.
+- Briar: distinguish a low spread of fruiting shoots from a miniature tree. Hart: look for arching fronds and negative space between pinnae. Tuft: read the low green mass separately from the few tall seed heads.
+
+The cards are curved, not individual volumetric leaves. Check edge-on and backlit views before approving the cuts. Do not propagate these six forms unchanged across the map.
+
 ## Grass scale review
 
 [Three matched versions](concepts/pasture-light.jpg): early wind grain at left, the rejected soft wash in the middle, current canopy at right. Read the grassy gaps between trees at native size, then the whole slope. Stand height alone must not darken a closed meadow. Retire individual stems separately from the groups they form. Keep tree shadows, bank aspect and the dry-front change of species. Check the two clearings with the plain route in `tools/distance.mjs`.
