@@ -2,6 +2,16 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Pasture drainage and quiet intervals · Codex
+
+From `8f5cd7c`: build only, no rebake or change to pixel policy. Build and 363 tests passed. [Three matched views](concepts/pasture-drainage.jpg).
+
+- **Isolation.** At pasture-line, removing fine wind grain reduced thin streaks, not the wide bands. Simplifying slope lighting affected the latter. Filter both by scale without changing contacts or suppressing projected shadows. Use local runoff relative to the basin, relative elevation and tree litter from the existing survey for growth. A flatter trial lost the channels. Nine views checked; broad patches and a sharp river shadow still merit review.
+- **Motion.** Four controller walks (ground-meadow-eye, hill-pasture, wet-meadow, village-green-eye), 4.07 m each, no return differences at threshold. Two 81-frame fixed-sky flights at (9600,953) and (10863,-415), 23 m horizontal travel and 365 / 115 m rise from eye height, returned with 1 / 0 pixels of 400,000 at luma delta ≥8. This checks repeatability, not visual acceptance.
+- **Moving cost.** Chrome WebGPU, 1280 × 832 CSS at 2×. `ONLY=ground-meadow-eye,hill-pasture,high-pasture,pasture-line,wet-meadow,waterline MOVE=1 WARMUP_MS=3100 ADAPT=1 TRAVEL_METRES=8 node tools/fps.mjs 6 Ringworld.html`. Median of six site means 45.6 → 47.4 fps. Intervals above 50 ms: 19 → 11. End scales .439–.554 → .439–.587. Waterline 37.0 → 36.4 fps, p95 41.4 → 43.6 ms.
+- **Equal pixels.** 1920 × 1248, same moving arc, 2.8 s warm, 5 s per site, new/old/old/new. Grouped old → new: pasture-line 42.7/44.1 → 49.5/50.3 fps; high pasture 27.9/27.5 → 29.5/28.8; hill 24.2/24.5 → 23.8/23.7; waterline 20.5/20.4 → 19.6/20.5. Faster aerial grass does not establish a 30 fps floor. Profile sustained hill and waterline stalls separately.
+- **Music.** [Bellhaven](AUDIO.md) now rests between whole movements in play. `node tools/score-check.mjs` passed continuous previews at 44.1 and 48 kHz. A separate 215 s offline render of the live plan at 44.1 kHz with the first movement and minimum opening delay gave RMS 0 at 0–11 s, .036 at 30–42 s, .0042 at 203–205 s and 0 at 210–215 s.
+
 ## 2026-12-15 · Grass scale · Codex
 
 From `5b76730`: build only. No rebake, audio, pixel-budget or save change. Removed the 5.4 m basal disc, eye-dependent sward lift and five enlarged crest grids reaching 1,440 m. Fixed the middle/outer gap in the first trial; the denser trial exceeded the triangle budget. Keep bends on silhouette leaves, skip unresolved fibre reads. 361 tests and build passed. [Studies and actual captures](ART.md#grass-scale-review).

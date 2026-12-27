@@ -6,6 +6,8 @@ Build a plausible country around a single extraordinary sight: the landscape ret
 
 ## Grass scale review
 
+[Matched views: pasture boundary, river and high pasture](concepts/pasture-drainage.jpg). Left: `8f5cd7c`. Right: filtered slope light, wind grain and drainage. These are game captures. Compare diagonal streaks between trees, not just the saturation. Watch for broad soft patches on the slope and the hard shadow by the river; do not erase real cast shadows to clean the ground.
+
 [Six generated studies](concepts/grass-scale-studies.jpg) · [Game comparison](concepts/grass-scale-game.jpg), previous build left. Compare the tree meadow, hillside, high pasture and dry river in order. The studies suggest a scale hierarchy, not a colour grade: individual leaves at the foot, grouped sweeps down a slope, then drainage, woods and terrain. The old crest studies below document a superseded approach. Distant meadows still need stronger organisation by land use and forest age; do not substitute oversized blades. An independent photographic check is still owed.
 
 ## Field comparisons

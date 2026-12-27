@@ -1269,7 +1269,12 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const soil=roof?roof.not():bed.x.equal(hG),grade=bed.zw;
     const cut=select(soil.and(inField.not()),VGg.tended.max(smoothstep(.006,.14,cover.g)).max(skid.mul(.72)),0);
     const lie=lieOf(select(soil,packed,vec4(.5)));
-    const climate=meadow(lie,rgG.r,rgG.g,select(soil,wetG,0),select(soil,SHg.d,160),bed.x,select(soil.and(inField.not()),pasture,0));
+    // Average a neighbourhood, not the exact noisy root. The packed
+    // survey already holds runoff, tree litter and height above the
+    // 120 m mean. Never project a valley through a raised garden.
+    const district=texture(packTex,stripUV(gS,gZ)).level(float(3.25));
+    const wild=select(soil.and(inField.not()),cut.oneMinus(),0);
+    const climate=meadow(lie,rgG.r,rgG.g,select(soil,wetG,0),select(soil,SHg.d,160),bed.x,select(soil.and(inField.not()),pasture,0),district,wild);
     const colony=tussock(nG2,nG,lie).density;
     const stature=standHeight(colony,climate.growth,climate.cured);
     // A grazed ridge, mature swale and regularly cut lawn differ in
@@ -1285,7 +1290,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const curedEdge=smoothstep(.18,.6,stress).mul(drying);
     const colour=mix(climate.colour,vec3(.305,.204,.08),curedEdge)
       .mul(mix(fresh,vec3(1),climate.cured));
-    return {hG:bed.x,cut,lie,colony,rank,drying,...climate,colour,soil,gxG:grade.x,gzG:grade.y,dens:bed.y,wheat,greens,inField,wetG:select(soil,wetG,0),nG,nG2};
+    return {hG:bed.x,supply:vec2(district.r,wild),cut,lie,colony,rank,drying,...climate,colour,soil,gxG:grade.x,gzG:grade.y,dens:bed.y,wheat,greens,inField,wetG:select(soil,wetG,0),nG,nG2};
   };
 
   // Low shoots form a connected sward where rooting conditions allow.
@@ -1313,7 +1318,14 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     turf.positionNode=top;
     (turf as any).receivedShadowPositionNode=varying(top,'vCrownTop');
     const fr=frame(snapS);
-    const normal=normalize(fr2(fr,vec3(grade.x.negate(),1,grade.y.negate())));
+    // Light a distant canopy by its hillside, not every 4 m grade
+    // sampled at the corners of a much coarser triangle. Preserve
+    // the exact local slope for growth, collision and raised surfaces.
+    const range=surveyDistance(vec2(snapS,zV),hV);
+    const broad=smoothstep(50,405,range).mul(surfaceCover.oneMinus());
+    const hill=texture(gradTex,uv).level(float(2.75)).rg;
+    const facing=mix(grade,hill,broad.mul(.87));
+    const normal=normalize(fr2(fr,vec3(facing.x.negate(),1,facing.y.negate())));
     const n=varying(normal,'vTurfN');
     const daylight=shadowFn({P:top,L:uSun});
     const fill=ambient(daylight,float(.95),uSunE,dot(fr.up,uSun),dot(normal,uSun));
@@ -1321,19 +1333,31 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const canopy=varying(vec3(site.nG,site.nG2,level),'vStems');
     const p=vStrip.xz,dq=vec4(dFdx(localStrip.xz),dFdy(localStrip.xz));
     const pixel=length(positionWorld.sub(cameraPosition)).mul(uPx);
-    const lod=max(pixel,max(length(dq.xy),length(dq.zw)).mul(.68)).max(.002).log2();
+    const footprint=max(pixel,max(length(dq.xy),length(dq.zw)).mul(.68)).max(.002);
+    const lod=footprint.log2();
     // Interleave exposed earth and the root mat before the last
     // resolved leaves. Break the edges in the same two growth fields
     // as the clumps instead of exposing a polygonal tile boundary.
-    const tuft=canopyProfile(p,lod.exp2(),{hollow:varying(lie.hollow),ridge:varying(lie.ridge)},float(1));
     const surface={p,h:vStrip.y,dq,noise:noiseTex,n1:canopy.x,n2:canopy.y,pixel,lod};
-    const grain=Fn(()=>windGrass(surface,blown(p.x,p.y,uTime),state.a))();
-    // The leaf bed has its own normals. The coarse footprint averages
-    // bunches, not a photograph projected on the soil below it.
-    // Skip the three fibre samples once only the stand is resolved.
-    // At the fringe, attenuate coverage as well as the normal; otherwise
-    // the same unresolved grain cuts holes into the field at altitude.
-    const detail=smoothstep(.38,.032,lod.exp2());
+    // Integrate subpixel seed heads into the surveyed stand. The
+    // same weight retires cutout, tint and normal detail. Avoid the
+    // gradient noise and fibre lookups altogether on distant slopes.
+    const detail=smoothstep(.49,.064,footprint);
+    const relief={hollow:varying(lie.hollow),ridge:varying(lie.ridge)};
+    const tuft=Fn(()=>{
+      const result=vec3(.5,0,0).toVar();
+      If(detail.greaterThan(0),()=>{
+        result.assign(mix(result,canopyProfile(p,footprint,relief,growth.x),detail));
+      });
+      return result;
+    })();
+    const grain=Fn(()=>{
+      const result=vec3(1).toVar();
+      If(detail.greaterThan(0),()=>{
+        result.assign(mix(result,windGrass(surface,blown(p.x,p.y,uTime),state.a),detail));
+      });
+      return result;
+    })();
     const fibres=Fn(()=>{
       const f=vec3(0).toVar();
       If(detail.greaterThan(0),()=>{f.assign(standFibres(gN,surface).mul(detail));});
@@ -1382,7 +1406,14 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const slope=fibres.xy.mul(.135).sub(fold.mul(1.4));
     const local=normalize(n.add(varying(fr.t,'vFibreS').mul(slope.x)).add(vec3(0,0,slope.y)));
     turf.normalNode=transformNormalToView(local);
-    const leaf=state.rgb.mul(grain).mul(light).mul(tips);
+    // A tributary concentrates growth relative to its own catchment.
+    // Integrate narrow channels at the actual footprint; never repeat
+    // a decorative wind texture to supply this missing middle scale.
+    const localRunoff=texture(packTex,stripUV(p.x,p.y)).level(lod.sub(2).max(.68)).r;
+    const supply=varying(site.supply,'vSupply');
+    const draw=smoothstep(.013,.162,localRunoff.sub(supply.x)).mul(supply.y);
+    const bladeColour=mix(state.rgb,state.rgb.mul(vec3(.76,.945,.97)),draw);
+    const leaf=bladeColour.mul(grain).mul(light).mul(tips);
     turf.colorNode=leaf.mul(shade.oneMinus());
     turf.emissiveNode=leaf.mul(varying(fill,'vGrassFill'));
     for(const batch of [landEye,distantEye]){

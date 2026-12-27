@@ -6,7 +6,7 @@
 
 ## Delivery order
 
-**01 — first pass delivered for review.** [Motion evidence and remaining limits](DEVLOG.md): keep the west approach cold start, high-load frame times and native detail under review. **02 — camera and contact delivered for review.** [Evidence and limits](DEVLOG.md). **03 — [grass scale](ART.md#grass-scale-review) in review.** Fixed-resolution slow frames and independent aerial photo comparison remain open. Next after review: 04, isolated plant samples. The numbered rounds below set the order of work. The topic sections further down are acceptance checks and design constraints, not competing queues. Update the active round, evidence and outstanding failures together; an implementation or a passing test is not visual sign-off. Keep the next round separate until review.
+**01 — first pass delivered for review.** [Motion evidence and remaining limits](DEVLOG.md): keep the west approach cold start, high-load frame times and native detail under review. **02 — camera and contact delivered for review.** [Evidence and limits](DEVLOG.md). **03 — [grass scale](ART.md#grass-scale-review) in review.** The slope and drainage follow-up and interim music gaps are ready for review; keep the final score in 20. Fixed-resolution slow frames and independent aerial photo comparison remain open. Next after review: 04, isolated plant samples. The numbered rounds below set the order of work. The topic sections further down are acceptance checks and design constraints, not competing queues. Update the active round, evidence and outstanding failures together; an implementation or a passing test is not visual sign-off. Keep the next round separate until review.
 
 | Round | Delivery and review gate |
 | --- | --- |

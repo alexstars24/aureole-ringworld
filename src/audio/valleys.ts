@@ -94,10 +94,12 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
  }
  let night=false,lastStep=0,lastSound=-1,contact=0,wading=false;
  let schedule:ReturnType<typeof sequencer>|undefined;
+ let source:ReturnType<typeof readCycle>|undefined;
  const ready=Promise.all([players.ready,fetch(bellhaven).then(r=>r.arrayBuffer())])
    .then(([loaded,data])=>{
      if(!loaded)return false;
-     schedule=sequencer(readCycle(new Uint8Array(data)),players.play);
+     source=readCycle(new Uint8Array(data));
+     schedule=sequencer(source,players.play,Math.random);
      return true;
    }).catch(error=>{console.warn('Bellhaven unavailable',error);return false;});
  let previousHit=-1,previousPaddle=-1,side=1,announced='',inMenu=false;
@@ -192,7 +194,7 @@ export function soundscape(c:BaseAudioContext,probe?:GroundProbe){
    bed.gain.setTargetAtTime(paused?.25:1,c.currentTime,.089);
    score.gain.setTargetAtTime(music*1.64,c.currentTime,.13);
  }
- return {levels,ready,cue,preview:(seconds:number)=>schedule?.(.1,seconds),mix,hoof,street,step(side:number,wet=false){contact=side;wading=wet;},update(st:Listener,yaw:number,area:number,day:number,muted:boolean,volume:number,music:number,caption?:(s:string)=>void,clock=c.currentTime,working=day>.46){
+ return {levels,ready,cue,preview:(seconds:number)=>{if(source)sequencer(source,players.play)(.1,seconds);},mix,hoof,street,step(side:number,wet=false){contact=side;wading=wet;},update(st:Listener,yaw:number,area:number,day:number,muted:boolean,volume:number,music:number,caption?:(s:string)=>void,clock=c.currentTime,working=day>.46){
    const now=c.currentTime,elapsed=Math.min(.25,now-lastSound);
    if(elapsed<.064&&!contact)return;lastSound=now;
    mix(muted,volume,music);

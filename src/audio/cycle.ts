@@ -58,19 +58,57 @@ export function readCycle(bytes:Uint8Array){
   return {notes:notes.sort((a,b)=>a.at-b.at),duration,tempos};
 }
 
-export function sequencer(cycle:ReturnType<typeof readCycle>,
-  play:(key:number,at:number,length:number,gain:number,voice:Voice,pan:number)=>void){
-  let index=0,origin=0,until:number|undefined;
-  // Schedule only the next fraction of a second. Pauses and a sleeping tab
-  // resume from the next unscheduled instant rather than dumping a backlog.
+type Cycle=ReturnType<typeof readCycle>;
+type Play=(key:number,at:number,length:number,gain:number,voice:Voice,pan:number)=>void;
+
+// Bellhaven's six named movements coincide with the conductor changes.
+// All parts release before each boundary. Preserve complete movements
+// and note lengths; taper the players' attacks, not the ambience bus.
+export function listeningPlan(cycle:Cycle,random:()=>number,previous=-1){
+  const {tempos,notes,duration}=cycle;
+  // Vary the opening; do not repeat the previous closing movement.
+  const pick=Math.floor(random()*(tempos.length-(previous>=0?1:0)));
+  const first=previous>=0&&pick>=previous?pick+1:pick;
+  const start=tempos.map(t=>notes.findIndex(n=>n.at>=t.at));
+  let at=12+random()*18;
+  const sections=tempos.map((_,i)=>{
+    const k=(first+i)%tempos.length;
+    const from=tempos[k].at,to=tempos[k+1]?.at??duration;
+    const end=at+to-from;
+    const section={movement:k,at,end,from,start:start[k],stop:start[k+1]??notes.length};
+    // Six independent gaps of 6–11 minutes: about 32% music across
+    // the complete programme, including the 400-second final movement.
+    at=end+360+random()*300;
+    return section;
+  });
+  return {sections,duration:at};
+}
+
+export function sequencer(cycle:Cycle,play:Play,random?:()=>number){
+  // Offline previews retain the uninterrupted source for listening tests.
+  const plan=(last=-1)=>random?listeningPlan(cycle,random,last):{
+    sections:[{movement:0,at:0,end:cycle.duration,from:0,start:0,stop:cycle.notes.length}],duration:cycle.duration};
+  let programme=plan(),part=0,index=programme.sections[0].start;
+  let origin=0,until:number|undefined;
+  const ease=(t:number)=>{const x=Math.max(0,Math.min(1,t));return x*x*(3-2*x);};
   return (now:number,span=.42)=>{
     if(until===undefined)origin=now+.035;
     else if(now>until)origin+=now-until+.035;
     until=now+span;
-    while(origin+cycle.notes[index].at<until){
-      const n=cycle.notes[index++], [voice,pan,gain]=parts[n.program];
-      play(n.key,origin+n.at,n.duration,gain*n.velocity/80,voice,pan);
-      if(index===cycle.notes.length){index=0;origin+=cycle.duration;}
+    for(;;){
+      const section=programme.sections[part],note=cycle.notes[index];
+      const offset=note.at-section.from,at=section.at+offset;
+      if(origin+at>=until)break;
+      const [voice,pan,gain]=parts[note.program];
+      const swell=random ? .08+.92*ease(offset/6)*ease((section.end-at)/9):1;
+      play(note.key,origin+at,note.duration,gain*note.velocity/80*swell,voice,pan);
+      if(++index===section.stop){
+        if(++part===programme.sections.length){
+          origin+=programme.duration;
+          programme=plan(section.movement);part=0;
+        }
+        index=programme.sections[part].start;
+      }
     }
   };
 }

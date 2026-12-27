@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Filter distant grass and hillside light by scale, follow drainage and let [Bellhaven](docs/AUDIO.md) rest between complete movements. [Three slope comparisons](docs/concepts/pasture-drainage.jpg) · [Moving tests and limits](docs/DEVLOG.md). Build only from `8f5cd7c`.
+
 - 2026-12-15 · Codex · Replace the short basal disc and kilometre-wide grass system with shared tufts, overlapping ranges and filtered low cover. [Comparison](docs/ART.md#grass-scale-review) · [Moving tests and limits](docs/DEVLOG.md). Schedule background music for round 20. Build only from `5b76730`.
 
 - 2026-12-15 · Codex · Move camera and contact ahead of landscape studies. Clear the empty-hand view, extend scenery checks to full orbit and protect the near plane at wide aspect ratios. [Tests](docs/DEVLOG.md) · [Delivery order](docs/ROADMAP.md#delivery-order). Build only; no rebake from `3f1100d`.
