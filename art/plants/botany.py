@@ -99,13 +99,19 @@ def crown(flat=False):
                 end=ray(c)*r(.43,1.22)
                 end.z=(5.81-fork.z+.57*sin(a*2)+r(-.31,.47)) if flat else r(.39,1.39)
                 twig=p.branch(fork,end,.037,.006,ray(c+1.57)*.103-UP*.079,.058,4)
-                for m in range(12 if flat else 14):
+                # Expose secondary branches between asymmetric leaf clusters.
+                # Draw from the existing plan so removing a spray never
+                # changes the next limb or the shape of its shadow.
+                count=12 if flat else 14
+                keep=(7 if flat else 6)+round(2*sin(c*3.1+a))
+                for m in range(count):
                     d=c+m*TURN+r(-.5,.5)
                     loc=p.at(twig,r(.23,1))
                     length=r(.56,1.11) if flat else r(.61,1.13)
                     p.spray(loc,d,r(-.17,.66) if flat else r(-.5,1.37),length,
                             2 if flat else (1 if r(0,1)<.8 else 6),
                             r(.68,1.08),r(-.19,.04))
+                    if (5*m+k)%count>=keep:p.sprays.pop()
         if j%3==0:
             snag=p.branch(p.at(limb,.38),ray(a+1,-.52)*1.24,.057,.009,UP*.18)
             p.branch(p.at(snag,.63),ray(a,.09)*.38,.028,.004,UP*.043)

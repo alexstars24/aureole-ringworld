@@ -23,6 +23,11 @@ def displacements(specimen, coarse):
                 target=socket
             elif key<0:
                 continue # Keep the surviving seed stem at its full length.
+            elif specimen.columns[start]==3:
+                # Two wings become the matching flat edge on the next cut.
+                row,col=divmod(i-start,3)
+                edge=lo+2*row
+                target=Vector(coarse.xyz[edge]).lerp(Vector(coarse.xyz[edge+1]),col*.5)
             else:
                 j=(i-start)//2
                 t=j*((hi-lo)//2-1)/((end-start)//2-1)

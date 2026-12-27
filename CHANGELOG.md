@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · [Separate overlapping sprays and fold close foliage along a central vein](docs/concepts/leaf-structure.jpg). Compare one Poly Haven tree without packaging it. Dry valley still below 30 fps. Build only from `11c40ab`.
+
 - 2026-12-15 · Codex · Bring the six plant studies into [living stands and undergrowth](docs/concepts/plant-habitats.jpg). Share meshes, root placement, close contact and distant crown projection. [Review and timing limits](docs/DEVLOG.md). Build only from `e2e922d`; field exports tracked, no terrain or places rebake.
 
 - 2026-12-15 · Codex · Separate land sampling and surface traces from scene assembly. Add a [rebuildable art workshop](art/README.md) and [six isolated plant studies](docs/concepts/herbarium.jpg), with checked geometry, shared materials and an offline viewer. [Review limits](docs/DEVLOG.md). Game build only from `0e7e060`; no habitat replacement or rebake.

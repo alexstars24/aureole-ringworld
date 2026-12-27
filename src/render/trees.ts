@@ -235,16 +235,19 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const col=branch.rgb;
     // Turning a leaf edge-on should filter its width, not spend four
     // samples reconstructing a twig which is now narrower than a pixel.
-    const ft=texture(fol,uvc.xy).depth(uvc.z.sub(1).max(0).round().toInt());
     const dCam=length(positionWorld.sub(cameraPosition));
+    // A grazing spray otherwise samples the blurred level of its long
+    // axis. Keep the original footprint once a crown recedes.
+    const drawn=uvc.z.greaterThan(sprayStart);
+    const leafBias=varying(select(drawn,smoothstep(3,26,travel).sub(1).mul(.67),0));
+    const ft=texture(fol,uvc.xy).depth(uvc.z.sub(1).max(0).round().toInt()).bias(leafBias);
     // Retire only the fine shoots before the CPU replaces a cut.
     // Shared fans stay opaque. Both colour and shadow use the eye,
     // not the light camera; no second copy of the tree is drawn.
     const limit=shrub?float(NEAR_B):select(uvc.w.lessThan(-1.5),
       tj.z.mul(39).add(76),tj.z.mul(17).add(38)).mul(zoom);
     const retained=varying(select(uvc.w.lessThan(0),smoothstep(limit.sub(1.5),limit.mul(.74),travel),1),'shootArea');
-    const drawn=uvc.z.greaterThan(sprayStart);
-    const coverage=select(isLeaf,ft.a.mul(retained).mul(select(drawn,1.24,1)),1);
+    const coverage=select(isLeaf,ft.a.mul(retained).mul(select(drawn,mix(1.05,1.24,smoothstep(6,32,dCam)),1)),1);
     leafCoverage(m,coverage,mix(.494,.215,smoothstep(27,130,dCam)),branch.w);
     // The light camera is kilometres away even for a nearby branch.
     // Do not give every caster the eye's most permissive distant cut.

@@ -56,6 +56,7 @@ class Specimen:
         self.soft=plan.soft
         self.rods,self.seams=[],[]
         self.strips={}
+        self.columns={}
         # Walk the parent tree once. Move a socket with the simplified
         # centreline; neither dropping twigs nor floating sprays is acceptable.
         reduced={}
@@ -175,6 +176,12 @@ class Specimen:
             if pick>[1,.62,.37][n]:return
             length*=[1,1.08,1.17][n]
             width*=[1,1.16,1.32][n]
+        elif tile==2:
+            # Keep the flat canopy low at distance: widen the spray along
+            # its plane, not beyond the upright tips of the walking tree.
+            if pick>[1,.58,.25][n]:return
+            length*=[1,1.04,1.12][n]
+            width*=[1,1.10,1.18][n]
         elif tile in (3,5):
             if pick>[1,.70,.41][n]:return
             width*=[1,1.19,1.4][n]
@@ -187,20 +194,30 @@ class Specimen:
         other=axis.cross(side)
         # Curve the rachis, turn each strip towards a different patch of sky.
         cuts=([10,6,3] if tile==4 else [4,2,1] if tile==5 else [2,1,1])[n]
+        # Spend the same four close triangles on two distinct wings.
+        # The central vein stays attached even when seen edge-on.
+        cols=3 if not n and tile in (0,1,2,3,6) else 2
+        if cols==3:cuts=1
         start=len(self.xyz)
+        self.columns[start]=cols
         for j in range(cuts+1):
             t=j/cuts
             angle=roll+.28*t
             cross=side*cos(angle)+other*sin(angle)
             centre=pos+length*(axis*t+UP*bend*t*t+side*(.036*sin(pi*t)))
-            for k in (0,1):
+            for i in range(cols):
+                k=i/(cols-1)
                 v=centre+cross*((k-.5)*length*width)
+                if cols==3 and i!=1:
+                    fold=(.19+.105*sin(roll*4+a))*(1-.36*t)
+                    v-=(other*cos(angle)-side*sin(angle))*(fold*length*width)
                 uv=((tile%4+.012+.976*k)/4,(1-tile//4+.012+.976*t)/2)
                 self.point(v,uv,min(1,light*(.70+.30*t)))
             if j:
-                q=start+j*2
-                self.faces.append((q-2,q-1,q+1,q))
-                self.slots.append(1)
+                for i in range(cols-1):
+                    q=start+j*cols+i
+                    self.faces.append((q-cols,q-cols+1,q+1,q))
+                    self.slots.append(1)
 
 scene=bpy.context.scene
 scene.unit_settings.system='METRIC'

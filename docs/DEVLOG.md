@@ -2,6 +2,13 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Leaf structure and imported control · Codex
+
+From `11c40ab`: build only. [Game cameras and reference](concepts/leaf-structure.jpg). The first field version still read as blurry planes. Give each near spray two angled wings for the same four triangles, fold them onto the next cut, reduce overlap on the same seeded branches and sample sharper levels close to the viewer. Individual leaves still share a surface. The first open canopy grew 6.96% taller at distance; shorten its coarse fans instead of widening the test tolerance.
+
+- Inspected the owner's approved [single sample](../ASSETS.md#single-tree-comparison--2026-12-15) in Blender with auto-execution disabled. Its 1K package totals 84,114,593 bytes. The 2,062,487-triangle source and 495,533-triangle reduced cut are not in the game. Only the latter was previewed at the 13.07 m meadow root in a scratch build, scaled from 4.56 m, with a temporary material and the old shadow. This is a shape comparison, not a performance or lighting comparison. Bower walking triangles: 24,221 → 18,557. The standalone build went from 20,781,106 to 20,249,678 bytes.
+- Rebuilt Blender exports, promoted field assets, 3 + 371 tests, build, matched captures and six ascent/return routes passed. Fixed 1920 × 1248 Chrome, 7.2 s warmup, 6 s moving: wood hollow 34.0 fps / p95 39.4 ms / 3 frames over 50 ms; thorn fork 28.3 / 45.0 / 5; meadow 34.3 / 42.4 / 5. Thorn fork also missed in the earlier trial (28.7). Lower mesh cost is not evidence of a frame rate gain. Inspect isolated tips against the sky, overdraw at the dry fork, and compare a purpose-built lower-cost reference derivative before any wider replacement.
+
 ## 2026-12-15 · Six plants in the field · Codex
 
 From `e2e922d`: build only. The owner requested placement. [Four matched game views and three low cameras](concepts/plant-habitats.jpg) · [Authoring and promotion](../art/README.md#promote-to-the-game). Only the tracked crown projection changed in the bake tools. No new map, placement bake, external asset, save change or resolution adjustment.

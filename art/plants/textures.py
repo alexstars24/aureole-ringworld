@@ -87,7 +87,7 @@ def spray(slot):
         return
     line((256,511),(256,499),wood,7)
     p=(256,499)
-    count=[17,10,11,8,15,0,9][slot]
+    count=[17,7,8,7,15,0,7][slot]
     for i in range(count):
         u=i/count
         a=.14*m.sin(u*7.1)
@@ -102,12 +102,12 @@ def spray(slot):
                 reach*=(.34+.78*m.sin(min(1,u*1.8)*1.57))*(1-.29*u)
             b=move(origin,angle,reach)
             line(origin,b,rgb(c,.75) if slot==4 else wood,2.9-1.6*u)
-            steps=[26,5,9,5,14,0,6][slot]
+            steps=[26,4,6,4,14,0,4][slot]
             for j in range(steps):
                 f=(j+.4)/steps
                 loc=move(origin,angle,reach*f)
                 tilt=angle+(-1)**j*r(.54,1.28)
-                shade=rgb(c,r(.68,1.25)*(.93+.13*f))
+                shade=rgb(c,r(.60,1.32)*(.91+.18*f))
                 if slot==4:
                     for direction in [-1,1]:
                         leaf(loc,angle+direction*(1.14-.54*f),reach*(.117-.075*f),1.6+1.94*(1-f),shade)
@@ -117,7 +117,7 @@ def spray(slot):
                     for k in range(8):
                         leaf(move(loc,tilt,k*5.5),tilt+(-1)**k,16,3.6,shade)
                 else:
-                    leaf(loc,tilt,r(39,67),r(11,21),shade,slot==1)
+                    leaf(loc,tilt,r(49,78),r(14,22),shade,slot==1)
                     if slot==3 and rng.random()<.12:
                         for h in range(3):
                             x,y=move(loc,h*2.094,7)
