@@ -1,5 +1,7 @@
 # What makes this world worth exploring?
 
+**Keep scale believable.** Planting determines cover; the observer determines which structure is resolvable. Let blades merge into a stand, stands into a meadow, and meadows into a watershed. Neither enlarging distant blades nor erasing their cover is a substitute for that change of scale.
+
 **The player should be able to notice something, form an idea about it, act on that idea and come away knowing the country better.** A wonderful view can start that process. What happens after the player leaves the viewpoint determines whether the world earns their trust.
 
 This is the project's design judgement, not a list of features, a claim about the build or new canon. Use it when two reasonable solutions disagree. The [game design](GAME_DESIGN.md) describes play, the [roadmap](ROADMAP.md) chooses current work and the [development log](DEVLOG.md) records what survived contact with the game.

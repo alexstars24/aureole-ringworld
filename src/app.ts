@@ -479,7 +479,7 @@ const pixels=()=>Math.max(1,innerWidth*innerHeight);
 const density=()=>Math.min(2,devicePixelRatio);
 const meter=new FrameMeter();
 let budget=frameBudget(pixels(),density());
-let renderScale=budget.start,failedAt=9;
+let renderScale=budget.start,failedAt=9,retryAfter=0;
 const failedEye=new THREE.Vector3(),failedAim=new THREE.Vector3(),aimDir=new THREE.Vector3();
 function adaptResolution(dt:number){
   if((window as any).__noAdapt)return;
@@ -495,10 +495,12 @@ function adaptResolution(dt:number){
     // because the previous downshift worked. Recover in small steps.
     next=Math.max(next,decision.reserve?low:Math.min(normal,renderScale));
     if(next<renderScale-.01){
-      failedAt=renderScale;failedEye.copy(lens.position);failedAim.copy(aimDir);
+      failedAt=renderScale;retryAfter=performance.now()+12000;failedEye.copy(lens.position);failedAim.copy(aimDir);
     }
   }else{
-    if(next>=failedAt-.01)return;
+    // A temporary stall must not lock a stationary player at low
+    // density forever. Only a sustained calm period requests a retry.
+    if(next>=failedAt-.01&&performance.now()<retryAfter)return;
     if(renderScale<normal)next=Math.min(next,normal);
     else if(performance.now()-lastTurn<900)return;
   }

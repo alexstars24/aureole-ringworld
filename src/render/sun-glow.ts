@@ -40,12 +40,14 @@ export function resolveEdges(colour:any){
     const luma=vec3(.299,.587,.114);
     const dx=l.add(r).mul(.5).sub(c),dy=u.add(d).mul(.5).sub(c);
     const x=abs(dot(dx,luma)),y=abs(dot(dy,luma));
-    // Integrate the two axes independently. A thin line covering
-    // two pixels must not change weight abruptly as it moves onto
-    // one. Use the whole three-sample contrast, not a peak detector.
+    // Resolved silhouettes tend to change along one axis. A pixel
+    // alternating with its neighbours in both directions (speckled
+    // leaves and highlights) needs more support, even at low contrast.
+    // The symmetric term is bounded and continuous at an axis change.
+    const across=x.mul(y).mul(4).div(x.add(y).add(.012).pow(2));
     const weight=(bend:any,endpoints:any)=>{
       const contrast=bend.add(abs(dot(endpoints,luma)).mul(.5));
-      return contrast.mul(.32).div(contrast.add(.059));
+      return contrast.mul(across.mul(.20).add(.225)).div(contrast.add(.045));
     };
     const filtered=c.add(dx.mul(weight(x,l.sub(r)))).add(dy.mul(weight(y,u.sub(d))));
     return vec4(filtered,1);

@@ -729,9 +729,17 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         const span=(v:any)=>abs(dFdx(v)).add(abs(dFdy(v)));
         const offset=lz.div(1.2).floor().mul(1.2);
         const joint=stoneJoint(lx.add(offset),2.4,.021,span(lx)).max(stoneJoint(lz,1.2,.018,span(lz)));
-        const edge=smoothstep(1.13,.76,abs(verge.add(1.47)));
-        const circuit=smoothstep(.89,.69,abs(radius.sub(19))).max(smoothstep(.48,.21,abs(landing.add(4))));
-        const fillet=smoothstep(fringe.add(.122),fringe,abs(verge.add(3.16)));
+        // Integrate both sides of each inlay over the pixel on
+        // the ground. Widening the stripe with the footprint used to
+        // turn a fine fillet into a full dark pixel at grazing angles.
+        const band=(distance:any,half:number,bevel:number,footprint:any)=>{
+          const w=footprint.max(bevel),d=abs(distance);
+          return w.mul(.5).add(half).sub(d).div(w).clamp(0,1).min(float(2*half).div(w));
+        };
+        const pathSpan=span(verge);
+        const edge=band(verge.add(1.47),.945,.37,pathSpan);
+        const circuit=band(radius.sub(19),.79,.20,span(radius)).max(band(landing.add(4),.345,.27,span(landing)));
+        const fillet=band(verge.add(3.16),.116,.122,pathSpan);
         const border=edge.max(circuit).max(fillet);
         const limestone=mix(vec3(.54,.445,.31),vec3(.61,.568,.456),smoothstep(-.53,.62,nMid));
         const course=mix(limestone,vec3(.055,.117,.139),border);

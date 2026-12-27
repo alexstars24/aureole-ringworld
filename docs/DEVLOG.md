@@ -2,6 +2,16 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Clarity and moving edges · Codex
+
+**From `596c103`:** run `npm run build`; no bake or save migration. 359 tests passed across 44 files. No change to visibility, foliage models, grass cuts, atmospheric transmission or camera controls. See the [delivery order](ROADMAP.md#delivery-order).
+
+- Keep more samples when travel is already smooth. The old meter shed pixels below 49 fps and a failed scale could stay barred for a stationary viewer. Test actual backing pixels. Keep a fast response to overload, slower recovery, and a bounded retry. An intermediate first view fell to 6.5 fps; trimming initial work and retesting produced 49.0 and 43.3 fps, not proof that startup stalls are gone.
+- The court fillet widened with grazing pixel size. Integrate the physical strip over that footprint instead. Pair cubic shadow weights at the same four comparisons. In display space, use the curvature on both axes rather than softening all strong edges equally. Rejected a sharper needle sampler: it increased cedar reversals. Do not judge a moving pass by the better still.
+- `tools/edge-motion.mjs`: fixed 960 × 624, one pixel in eighths, six views, both axes. Count pixels whose greyscale variation exceeds net travel by at least 24, not visible flicker events. Vertical 65,203 → 56,093, horizontal 73,606 → 64,545; lower in every pair. Zero return pixels differing by at least 8. At 800 × 500, six continuity paths had no return differences above 12; actual bridge controller 223.08 m each way.
+- Ten-view sun sequence twice: no frozen or return differences; two steps of at least 8 at 10789 on the western approach. Starting that view in isolation also produced a transient first-frame difference (17 pixels at least 8). Keep first-entry checks separate from the warmed route.
+- `MOVE=1 ADAPT=1 WARMUP_MS=2200` at 1280 × 832 CSS, 2× display, 3.5 s each: brush-eye, seed-bridge, hill-pasture, high-pasture, cedar-shade, waterline, court-axis, court-shadow. Median/minimum of view means 53.0/46.0 → 46.6/35.6 fps. End scales .400–.460 → .481–.589. A separate 6 s six-view sweep including desert and wet meadow had a minimum mean of 39.3; desert still had ten frames over 50 ms. Fixed 1920 × 1248: brush 36.6, hill 25.1, waterline 22.6, court 35.6. Neither a sustained 30 fps floor nor the fixed-resolution goal has been established.
+
 ## 2026-12-15 · Moving crowns, receivers and air · Codex
 
 **From `e349340`:** run `npm run build`; no rebake or save migration. 358 tests passed in 44 files. No change to the scale policy, four-sample coverage, collisions, planting sites or draw distance.

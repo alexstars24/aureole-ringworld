@@ -95,7 +95,7 @@ export const SUN_LAND=2, SUN_NEAR=4, SUN_MID=5;
 
 // A fixed tent in light space keeps the shadow still under a moving
 // eye. Pair adjacent taps using the hardware's linear depth comparison.
-// Near and middle detail use a 3x3 tent. A ring texel can cover a whole
+// Near and middle use smooth cubic weights. A ring texel can cover a whole
 // pillar. Integrate a wider 5x5 tent there, not a binary shadow from
 // a sliver of the roof. Adjacent depth comparisons share a tap.
 function tent(size:number,wide:boolean,local:boolean) {
@@ -112,17 +112,19 @@ function tent(size:number,wide:boolean,local:boolean) {
       }
       return sum.mul(1/81);
     }
-    // At 66 cm per texel the old 3x3 kernel blurred a narrow bole
-    // across two metres. Integrate the central bilinear footprint with
-    // a light shoulder to preserve gaps without snapping to texel centres.
-    const shoulder=local?.56:1;
-    const l=f.oneMinus().mul(1+shoulder).add(shoulder);
-    const r=f.mul(1+shoulder).add(shoulder);
-    const a=p.xy.sub(f.add(f.oneMinus().mul(shoulder).div(l)).div(size));
-    const b=p.xy.add(f.oneMinus().add(f.mul(shoulder).div(r)).div(size));
+    // Four continuous cubic weights at offsets -1,0,1,2. Match
+    // the slope at either side of a texel boundary, with unit mass
+    // and first moment f. A linear tent had a kink at every crossing.
+    // Fold adjacent pairs into four hardware comparisons, as before.
+    const wing=local ? .21 : .20;
+    const tail=(x:any)=>x.mul(x).mul(x.oneMinus().mul(2*wing-.5).add(wing));
+    const left=tail(f.oneMinus()),right=tail(f);
+    const r=f.add(left).sub(right),l=r.oneMinus();
+    const a=p.xy.sub(f.add(left.div(l)).div(size));
+    const b=p.xy.add(f.oneMinus().add(right.div(r)).div(size));
     const see=(x:any,y:any)=>texture(depthTexture,vec2(x,y)).compare(p.z);
     const row=(y:any)=>see(a.x,y).mul(l.x).add(see(b.x,y).mul(r.x));
-    return row(a.y).mul(l.y).add(row(b.y).mul(r.y)).mul(1/(1+3*shoulder)**2);
+    return row(a.y).mul(l.y).add(row(b.y).mul(r.y));
   };
 }
 

@@ -1,5 +1,7 @@
 # Art direction
 
+**Clarity review.** Compare the same camera and sun at live density and a fixed buffer before attributing softness to art. Inspect a grazing inlay, backlit needles, foliage shadow and a valley together. Display both at the same size. Preserve atmospheric loss of contrast, not an indiscriminate blur. Check slow yaw and reverse travel for shimmer before accepting a sharper still.
+
 Build a plausible country around a single extraordinary sight: the landscape returning overhead. The opposite shore should read as air between two inhabited places. Preserve differences in height, haze and illumination. A flat blue band, a thin halo or uniform lights around the entire circuit loses that scale.
 
 ## Field comparisons
