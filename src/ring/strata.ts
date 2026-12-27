@@ -184,8 +184,11 @@ export function footbridge():Stratum{
   const {start,end}=nurseryWalk,mid=(start+end)/2;
   return new Deck({s:garden.s+mid,z:garden.z},end-start+8,12,2,(u,z)=>deckSection(u+mid,z));
 }
+export const gardenHalfPath=4;
 export function seedBed(){
-  return new Stratum(garden,184,106,2,(x,z)=>{
+  // Centre the grid on a vertex row: both paving edges must also
+  // be vertex rows, even where the oculus clips a triangle.
+  return new Stratum(garden,184,108,2,(x,z)=>{
     const bend=z-5*Math.sin(x/39)+.12*x;
     const outline=Math.hypot(x*.49,bend);
     const oculus=Math.hypot((x-18)*.83,z+5)-9;
@@ -195,7 +198,7 @@ export function seedBed(){
     const join=ss(10,4,Math.abs(z))*ss(-64,-74,x);
     const edge=natural+(x-nurseryWalk.end-natural)*join;
     const rim=ss(0,9,edge);
-    const high=110+rim*(1.12+1.78*Math.sin(x/19)*Math.sin(z/13))*ss(4,15,Math.abs(z));
+    const high=110+rim*(1.12+1.78*Math.sin(x/19)*Math.sin(z/13))*ss(gardenHalfPath,15,Math.abs(z));
     const low=108.6-rim*(3.9+6.8*ss(37,7,outline));
     return {edge,high,low};
   });

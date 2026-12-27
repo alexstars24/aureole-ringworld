@@ -157,8 +157,8 @@ export function lastStep(p:any,eye:any,onSoil:any,prints:any,count:number,now:an
 // Mix upright young shoots, arching old leaves and a dry tip or two.
 // Store the blade cross-section as well as height so even the simplest
 // distant strand can turn from light to dark along its length.
-export function tuftGeometry(blades:number,segments:number,breadth:number,colony=false){
-  const pos:number[]=[],fold:number[]=[],idx:number[]=[];
+export function tuftGeometry(blades:number,segments:number,breadth:number,colony=false,pitch=1){
+  const pos:number[]=[],fold:number[]=[],crop:number[]=[],idx:number[]=[];
   const rng=mulberry(416+blades);
   for(let b=0;b<blades;b++){
     const i=pos.length/3,a=b*2.4+.73*rng(),age=rng();
@@ -166,6 +166,14 @@ export function tuftGeometry(blades:number,segments:number,breadth:number,colony
     // strips across its area rather than radiating from one black hub.
     // Root azimuth is independent from the direction the stem leans.
     const angle=b*2.4+1.26;
+    // Crops stand across the whole cell, not in a bouquet at its
+    // centre. Keep the centreline separate from the half-width so a
+    // retiring blade does not slide sideways or collapse to its root.
+    const radius=.54*pitch*Math.sqrt((b+.5)/blades);
+    const stalk=(r:number,heading:number,width:number)=>{
+      crop.push(radius*Math.cos(angle)+r*Math.cos(a),radius*Math.sin(angle)+r*Math.sin(a),
+        -Math.sin(heading)*width,Math.cos(heading)*width);
+    };
     const reach=colony?.46*Math.sqrt((b+.5)/blades):0;
     const dx=reach*Math.cos(angle),dz=reach*Math.sin(angle);
     const root=colony?.012+.052*age*rng():.015+.086*rng();
@@ -183,6 +191,7 @@ export function tuftGeometry(blades:number,segments:number,breadth:number,colony
         const r=.042+u*(.052+.115*u*u);
         for(const side of [-1,1]){
           pos.push(Math.cos(a)*r-Math.sin(heading)*w*side,u,Math.sin(a)*r+Math.cos(heading)*w*side);
+          stalk(r,heading,w*side);
           fold.push(Math.min(1,u),side*.61,part,w*2);
         }
         if(u){
@@ -198,6 +207,7 @@ export function tuftGeometry(blades:number,segments:number,breadth:number,colony
       const x=dx+Math.cos(a)*r,z=dz+Math.sin(a)*r,t=a+twist*(.32+u);
       const width=w*side*(1-.67*u);
       pos.push(x-Math.sin(t)*width,tall*u*(1-(basal?.48:.34)*age*u*u),z+Math.cos(t)*width);
+      stalk(r,t,width);
       fold.push(u,side,age,w*(1-.67*u));
     }
     // The low leaf sits inside the canopy; reserve the bend for the silhouette.
@@ -212,6 +222,7 @@ export function tuftGeometry(blades:number,segments:number,breadth:number,colony
   }
   const g=new InstancedBufferGeometry();
   g.setAttribute('position',new Float32BufferAttribute(pos,3));
+  g.setAttribute('stalk',new Float32BufferAttribute(crop,4));
   g.setAttribute('blade',new Float32BufferAttribute(fold,4));
   g.setIndex(idx);
   return g;

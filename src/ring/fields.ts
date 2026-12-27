@@ -15,7 +15,8 @@ export function longFields(world:WorldData,shore:Float32Array,canopy:(s:number,z
     const drift=28*Math.sin(s/249)+9*Math.sin(s/94);
     for(let y=1;y<NZ-1;y++){
       const z=(y+.5)*DX-HW,i=x+start/DX+y*NX;
-      if(shore[i]<24||canopy(s,z)>.16||Math.abs(z-road)<37||Math.hypot(s-4500,z+148)<306)continue;
+      const path=Math.abs(z-road),town=Math.hypot(s-4500,z+148);
+      if(shore[i]<24||path<37||town<306)continue;
       const a=Math.abs(z),d=Math.abs(z-centre);
       if(a>1010||d<96)continue;
       const slope=Math.hypot(world.height[i+1]-world.height[i-1],world.height[i+NX]-world.height[i-NX])/(2*DX);
@@ -27,11 +28,15 @@ export function longFields(world:WorldData,shore:Float32Array,canopy:(s:number,z
       const span=53+(seed%74);
       const u=s+seed%283+((seed%101)/200-.25)*z+9*Math.sin(z/121);
       const col=Math.floor(u/span),lot=hash(row,col,16);
-      if(fit<.21+(lot%31)*.014)continue;
+      // Integrate suitability across the margin instead of classifying
+      // whole four-metre squares at a single slope or tree threshold.
+      const threshold=.21+(lot%31)*.014;
+      const margin=ss(threshold-.15,threshold+.14,fit)*ss(37,48,path)*ss(306,324,town);
+      if(!margin)continue;
       const lane=Math.min(u-col*span,(col+1)*span-u,v-row*161,(row+1)*161-v);
       const crop=lot%11<6?1:lot%11<9?2:3;
       const j=(y*width+x)*2;
-      data[j]=Math.round(255*ss(2,9,lane)*ss(.06,.55,fit));
+      data[j]=Math.round(255*ss(1,10,lane)*margin*ss(.17,.04,canopy(s,z)));
       data[j+1]=crop*64+((lot>>8)&63);
     }
   }

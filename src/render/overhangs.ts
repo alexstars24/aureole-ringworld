@@ -4,9 +4,9 @@ import { talus } from '../ring/talus.ts';
 import { mineralGrowth } from './dripstone.ts';
 import { garden, orchard, vault, gallery } from '../ring/formations.ts';
 import type { Masonry } from '../ring/masonry.ts';
-import { bridgeTop, nurseryWalk, caveCap, upperPassage, footbridge, seedBed, type Corner, type Stratum } from '../ring/strata.ts';
+import { gardenHalfPath, bridgeTop, nurseryWalk, caveCap, upperPassage, footbridge, seedBed, type Corner, type Stratum } from '../ring/strata.ts';
 import { mulberry } from '../ring/noise.ts';
-import { type Builder, STONE, WOOD, JOINERY, KARST, EARTH } from './masonry-kit.ts';
+import { type Builder, DECK, STONE, WOOD, JOINERY, KARST, EARTH } from './masonry-kit.ts';
 
 const brass=[.619,.331,.076],verdigris=[.072,.241,.222],bone=[.73,.686,.522],
   heartwood=[.255,.112,.04],metal=[.071,.107,.115];
@@ -50,8 +50,9 @@ function emitBed(b:Builder,body:Masonry,bed:Stratum){
   bed.faces((points,cut)=>{
     const x=points.reduce((a,p)=>a+p.x,0)/points.length,z=points.reduce((a,p)=>a+p.z,0)/points.length;
     const strata=.91+.12*Math.sin(x/13+z/18)+.065*Math.sin(.41*z-.2*x);
-    const lawn=Math.abs(z)<4?[.603,.449,.283]:[.247,.289,.092];
-    face(points.map(top),tone(lawn,strata),Math.abs(z)>=4?EARTH:STONE);
+    const paved=points.every(p=>Math.abs(p.z)<=gardenHalfPath);
+    const lawn=paved?[.603,.449,.283]:[.247,.289,.092];
+    face(points.map(top),tone(lawn,strata),paved?STONE:EARTH);
     face(points.map(bottom).reverse(),tone(verdigris,strata),STONE);
     if(cut){
       const [a,c]=cut;
@@ -198,20 +199,14 @@ export function nurseryDeck(b:Builder,body:Masonry){
   b.at(garden.s,garden.z,Math.PI/2);
   for(let x=start;x<end;x+=board){
     const h=bridgeTop(x),y=bridgeTop(x+board),id=b.saw(x,h,-half);
-    const tint=tone([.391,.232,.118],.94+.072*Math.cos(x*29));
-    const section=(u:number,recess:number)=>[x+u,h+(y-h)*u/board-recess];
-    const rim=[section(0,x===start?0:.006),section(.013,0),section(board-.013,0),
-      section(board,x+board===end?0:.006)];
-    for(let j=1;j<rim.length;j++){
-      const [a,A]=rim[j-1],[c,C]=rim[j];
-      const n=unit([A-C,c-a,0]);
-      b.quad([[a,A,-half],[a,A,half],[c,C,half],[c,C,-half]],
-        [[0,a-x],[2*half,a-x],[2*half,c-x],[0,c-x]],n,tint,WOOD,id);
-      for(const z of [-half,half]){
-        const lo=bridgeTop(a)-thickness,hi=bridgeTop(c)-thickness;
-        b.quad([[a,lo,z],[c,hi,z],[c,C,z],[a,A,z]],[[0,0],[c-a,0],[c-a,C-hi],[0,A-lo]],
-          [0,0,Math.sign(z)],heartwood,WOOD,id);
-      }
+    const tint=tone([.391,.232,.118],.96+.032*Math.cos(x*29));
+    // A single continuous support surface. Filter the millimetre joint
+    // in the timber shader rather than rasterising opposed bevels.
+    b.quad([[x,h,-half],[x,h,half],[x+board,y,half],[x+board,y,-half]],
+      [[0,0],[2*half,0],[2*half,board],[0,board]],unit([h-y,board,0]),tint,DECK,id);
+    for(const z of [-half,half]){
+      b.quad([[x,h-thickness,z],[x+board,y-thickness,z],[x+board,y,z],[x,h,z]],
+        [[0,0],[board,0],[board,thickness],[0,thickness]],[0,0,Math.sign(z)],heartwood,WOOD,id);
     }
     b.quad([[x,h-thickness,-half],[x+board,y-thickness,-half],[x+board,y-thickness,half],[x,h-thickness,half]],
       [[0,0],[0,board],[2*half,board],[2*half,0]],unit([y-h,-board,0]),heartwood,WOOD,id);

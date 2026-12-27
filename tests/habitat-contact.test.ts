@@ -171,3 +171,18 @@ it('lets feet climb a raised first tread but never lifts a head through its unde
   expect(m.support(12.1,10,20)).toBeGreaterThan(20);
   expect(m.soffit(12.1,10,19)).toBe(20);
 });
+
+it('retires crop width around fixed stem centres at every sampling pitch',()=>{
+  for(const cut of grassCuts){
+    const g=tuftGeometry(cut.blades,cut.segments,cut.breadth,cut.pitch===grassCuts[2].pitch,cut.pitch);
+    const pos=g.getAttribute('position'),pair=g.getAttribute('blade'),stalk=g.getAttribute('stalk');
+    expect(stalk.count).toBe(pos.count);
+    for(let i=0;i<pos.count;i++){
+      if(pair.getY(i)>=0)continue;
+      expect(stalk.getX(i)).toBe(stalk.getX(i+1));
+      expect(stalk.getY(i)).toBe(stalk.getY(i+1));
+      expect(stalk.getZ(i)).toBeCloseTo(-stalk.getZ(i+1),6);
+      expect(stalk.getW(i)).toBeCloseTo(-stalk.getW(i+1),6);
+    }
+  }
+});

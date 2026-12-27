@@ -16,6 +16,10 @@ const bridge=(start,dir=1)=>t=>{
     (dir>0?0:180)+11*Math.sin(t*4),-27+9*t,true];
 };
 const paths={
+  wheat:t=>[3702+16*t,-710+3*t,1.67,-8+16*t,-21],
+  cropRise:t=>[3706+16*t,-710,2+82*t*t,1,-39-36*t],
+  shoots:t=>[3537+13*t,-546+8*t,1.7+5*t,35,-31-15*t],
+  margin:t=>[3710+28*t,-710+38*t,72-61*t,20,-54],
   approach:bridge(-299),boards:bridge(-195),landing:bridge(-76,-1),
   quay:t=>[12660,-33.8+3*t,174.6+1.5*t,90+12*t,-19,true],
   meadow:t=>[4935+5*t,-151+4*t,1.7,41+12*t,-54+23*t],

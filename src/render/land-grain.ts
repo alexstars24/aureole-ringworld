@@ -1,7 +1,7 @@
 // Metre-scale material detail between footprints and whole landforms.
 // Project transport along the wind, melt and harvest directions. Use
 // metres per pixel to retire a frequency, not a radius around the player.
-import { Fn, If, abs, cos, dot, float, fract, mix, sin, smoothstep, step, texture, vec2, vec3, wgslFn } from 'three/tsl';
+import { Fn, If, abs, dot, float, fract, mix, sin, smoothstep, step, texture, vec2, vec3, wgslFn } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import { CIRC } from '../ring/const.ts';
 import { ice } from '../ring/formations.ts';
@@ -238,17 +238,6 @@ export function windGrass(q:Surface,gust:any,cured:any){
     field.assign(mix(field,stems.mul(shade),cured));
   });
   return field;
-}
-
-// Several harvester passes between headlands remain visible after
-// individual rows can no longer be distinguished. Filter before wrapping.
-export function swaths(p:any,code:any,vi:any,angle:any,spacing:any){
-  const dir=vec2(cos(angle),sin(angle));
-  const coord=dot(p,dir).mul(code.mod(6).mul(.009).add(.097)).add(vi);
-  const line=sin(coord.mul(6.283)).mul(.5).add(.5);
-  const t=smoothstep(.06,.63,line).mul(.078).add(.97);
-  const track=smoothstep(.91,1,line).mul(.134).mul(smoothstep(1.93,.38,spacing));
-  return mix(1,t.sub(track),smoothstep(6.8,.92,spacing));
 }
 
 export function cliffLayers(q:Surface,steep:any,raw:any){

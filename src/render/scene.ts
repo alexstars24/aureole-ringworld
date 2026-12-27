@@ -1,7 +1,7 @@
 import {wetGround} from './wet-ground.ts';
 import { pondweed } from './pondweed.ts';
 import { refractionContext, farSurface, BANK_RANGE, REFRACTION_RANGE, waterSurface, column, reflectBanks, waterSky, waterView, waveField, waveSpectrum, lift, waterHighlights } from './water-light.ts';
-import { snowFlutes, cliffLayers, duneGrain, glacierGrain, ringUV, soilSamples, swaths, meadow, tussock, growthProfile, canopyProfile, standHeight, windGrass } from './land-grain.ts';
+import { snowFlutes, cliffLayers, duneGrain, glacierGrain, ringUV, soilSamples, meadow, tussock, growthProfile, canopyProfile, standHeight, windGrass } from './land-grain.ts';
 import { desertBed, groundCover, standFibres } from './ground-cover.ts';
 import { vaultLight } from './vault-light.ts';
 import { packStock } from './pack-animal.ts';
@@ -261,29 +261,34 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   }
 
   const NV = Math.max(1, villages.length);
-  const vData = new Uint8Array(MASK * MASK * 4 * (NV+1)), vCode = new Uint8Array(MASK * MASK * (NV+1));
-  villages.forEach((v, k) => {
-    for (let i = 0; i < MASK * MASK; i++) {
-      const o = (k * MASK * MASK + i) * 4, c = v.mask[i * 4 + 2];
-      vData[o] = v.mask[i * 4]; vData[o + 1] = v.mask[i * 4 + 1]; vData[o + 2] = c ? 255 : 0; vData[o + 3] = v.mask[i * 4 + 3];
-      vCode[k * MASK * MASK + i] = c;
+  // A crop is area, not a nearest byte ID. The same mip chain supplies
+  // individual roots, the top of the sward and distant ground. Pack
+  // wheat, leaf and tilth into RGB; alpha is their combined coverage.
+  const size=MASK*MASK;
+  const vData=new Uint8Array(size*4*(2*NV+1));
+  const sow=(i:number,code:number,weight:number)=>{
+    if(!weight)return;
+    vData[4*i+(code>>6)-1]=weight;
+    vData[4*i+3]=weight;
+  };
+  villages.forEach((v,k)=>{
+    const offset=k*size;
+    vData.set(v.mask,4*offset);
+    for(let i=0;i<size;i++){
+      const code=v.mask[i*4+2];
+      if(!code)continue;
+      vData[4*(offset+i)+2]=255;
+      sow((NV+1+k)*size+i,code,255);
     }
   });
-  // One extra layer in the same arrays: the land pass already uses all
-  // sixteen portable texture slots. Padding is empty, never wrapped.
   const crofts=longFields(world,shore.dist,fSampler);
   for(let y=0;y<NZ;y++)for(let x=0;x<crofts.width;x++){
-    const src=2*(y*crofts.width+x),dest=(NV*MASK+y)*MASK+x;
-    vData[4*dest+2]=crofts.data[src];vCode[dest]=crofts.data[src+1];
+    const src=2*(y*crofts.width+x);
+    sow(NV*size+y*MASK+x,crofts.data[src+1],crofts.data[src]);
   }
-  // R path, G yard and green, B field, A roof (linear, mipmapped)
-  const villTex = new THREE.DataArrayTexture(vData, MASK, MASK, NV+1);
+  const villTex = new THREE.DataArrayTexture(vData, MASK, MASK, 2*NV+1);
   villTex.format = THREE.RGBAFormat; villTex.type = THREE.UnsignedByteType; villTex.colorSpace = THREE.NoColorSpace;
   villTex.wrapS = villTex.wrapT = THREE.ClampToEdgeWrapping; villTex.magFilter = THREE.LinearFilter; villTex.minFilter = THREE.LinearMipmapLinearFilter; villTex.generateMipmaps = true; villTex.needsUpdate = true;
-  // Exact indices are data, not images. Four crop bytes per word and
-  // the original road polyline leave the terrain within 16 sampled
-  // textures even when all three shadow ranges interpolate.
-  const codes=instancedArray(new Uint32Array(vCode.buffer),'uint').toReadOnly();
   const roadLine=instancedArray(towpath,'float').toReadOnly();
   // These immutable upload copies are not the simulation fields. Keep
   // dimensions for texture queries, but do not retain a second atlas in
@@ -298,14 +303,26 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const x=s.div(DX).sub(.5),index=uint(x.floor().add(NX)).mod(uint(NX));
     return mix(roadLine.element(index),roadLine.element(index.add(uint(1)).mod(uint(NX))),fract(x));
   };
-  /** village ground at strip (s, z): { m: path, yard, field, roof; code: field code; pc: path colour } */
+  /** village ground at strip (s, z): { m: path, yard, field, roof; plots: crop areas; pc: path colour } */
   const villageAt = (s: any, z: any, lod = false, crops=true) => {
     const vi = s.div(REGION_LEN).floor().add(NV).mod(NV), ii = int(vi);
     const P = (uVill as any).element(ii);
     const uv = vec2(s.sub(P.x), z.sub(P.y)).div(P.z.mul(2)).add(0.5);
     const inside = step(0.0, uv.x).mul(step(uv.x, 1.0)).mul(step(0.0, uv.y)).mul(step(uv.y, 1.0));
-    const t = texture(villTex, uv).depth(ii);
-    const base = (lod ? t.level(float(0)) : t).mul(inside);
+    // A village occupies only part of its district. Do not sample
+    // the edge texel across the remaining kilometres (including on
+    // the grass sheet). Take the derivatives before either branch.
+    const footprint=lod?null:vec4(dFdx(vec2(s,z)),dFdy(vec2(s,z)));
+    const sample=(coord:any,layer:any,metres:any,active:any)=>Fn(()=>{
+      const value=vec4(0).toVar();
+      if(footprint)footprint.toConst();
+      If(active,()=>{
+        const t=texture(villTex,coord).depth(layer);
+        value.assign(footprint?t.grad(footprint.xy.div(metres),footprint.zw.div(metres)):t.level(float(0)));
+      });
+      return value;
+    })();
+    const base=sample(uv,ii,P.z.mul(2),inside.greaterThan(0));
     // Same half-cell origin and seam as roadAt().
     const pathZ=roadCentre(s);
     // Integrate the four-metre strip across the projected pixel. At
@@ -315,21 +332,23 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const road=smoothstep(width.negate(),width,delta.add(2))
       .sub(smoothstep(width.negate(),width,delta.sub(2)));
     const fieldUV=vec2(s.sub(crofts.start),z.add(HW)).div(DX*MASK);
-    const plots=texture(villTex,fieldUV).depth(int(NV));
-    const weight=crops?(lod?plots.level(float(0)):plots).b:float(0);
-    const m=vec4(max(base.r,road),base.g,max(base.b,weight),base.a);
-    const outside=weight.greaterThan(base.b);
-    const cell=select(outside,fieldUV,uv).mul(MASK).floor().clamp(0,MASK-1);
-    const offset=uint(select(outside,int(NV),ii)).mul(uint(MASK*MASK))
-      .add(uint(cell.y).mul(uint(MASK))).add(uint(cell.x));
-    const word=codes.element(offset.div(uint(4)));
-    const code=float(word.shiftRight(offset.mod(uint(4)).mul(uint(8))).bitAnd(uint(255))).mul(select(outside,1,inside));
+    const onFarm=s.greaterThan(crofts.start).and(s.lessThan(crofts.start+crofts.width*DX));
+    const valley=sample(fieldUV,int(NV),DX*MASK,onFarm);
+    const gardens=sample(uv,ii.add(int(NV+1)),P.z.mul(2),base.b.greaterThan(0));
+    // Shape the metre-scale verge only while it is resolved. At
+    // distance retain area, even when a pixel straddles two fields.
+    const raw=valley.a;
+    const resolved=footprint?float(1).sub(smoothstep(.8,6,
+      max(length(footprint.xy),length(footprint.zw)))):float(1);
+    const vergeArea=mix(raw,smoothstep(.29,.71,raw),resolved);
+    const m=vec4(max(base.r,road),base.g,crops?max(base.b,vergeArea):base.b,base.a);
+    const fields=select(vergeArea.greaterThan(base.b),valley.rgb.mul(vergeArea.div(raw.max(.001))),gardens.rgb);
     // The wider footprint sees the path shoulder and connected
     // gardens, not merely the stamped soil under the blades.
     const verge=texture(villTex,uv).depth(ii).level(float(3.6)).mul(inside);
     const tended=smoothstep(.045,.38,max(base.g,max(verge.g,verge.r.mul(.81))))
       .max(smoothstep(4.4,2.25,abs(delta)).mul(.63));
-    return { m, localPath:base.r, code, pathZ,tended, masonry:P.w.lessThan(3).or(inside.lessThan(.5)), rc: (uRoofC as any).element(ii).xyz, vi };
+    return { m, localPath:base.r, plots:fields, pathZ,tended, masonry:P.w.lessThan(3).or(inside.lessThan(.5)), rc: (uRoofC as any).element(ii).xyz };
   };
   // The stone on the road changes with the nearest quarries, not at
   // a district line. The two banks also meet through the last district.
@@ -338,12 +357,6 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const path=(i:any)=>(uPathC as any).element(int(i.mod(NV))).xyz;
     return mix(path(b.add(NV-1)),path(b),smoothstep(.39,.61,t.sub(b)));
   };
-  const cropAngle=(code:any,vi:any)=>hash(code.mod(64).add(vi.mul(64)).add(0.5)).mul(3.1416);
-  const cropRows = (pN: any, code: any, vi: any) => {
-    const a=cropAngle(code,vi);
-    return sin(dot(pN, vec2(cos(a), sin(a))).mul(6.2832 / 0.9)).mul(0.5).add(0.5);
-  };
-
   // ---- strip helpers in TSL ----
   /** How the land lies at (s, z): ridge (knolls and upper slopes, dry, thin) and hollow (dips and
    *  valley floors, where water and shade gather), each 0..1, from the packed texture's B and A. */
@@ -693,7 +706,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         const humus=vec3(.125,.083,.046);
         const dust=vec3(.281,.144,.058);
         const soil=mix(humus,dust,straw.max(arid.mul(.66))).mul(wet.mul(-.19).add(1));
-        const grit=detailG(col1(L.dry,pN,dq,turfScale),1.04);
+        const grit=detailG(col1(L.gravel,pN,dq,turfScale),1.04);
         const litter=soil.mul(grit).mul(n2.mul(.16).add(1));
         alb.assign(litter);
         // A 7 cm cup on a 45 cm pitch covers less than 2% of the soil.
@@ -857,15 +870,15 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       });
       // village ground: strip fields, trodden yards, dirt lanes
       If(VG.m.b.greaterThan(ON), () => {
-        const rows = mix(float(0.5),cropRows(pN,VG.code,VG.vi),smoothstep(.57,.12,spacing));
-        const type = VG.code.div(64).floor();
-        const soil = vec3(0.14, 0.10, 0.065);
-        let fa: any = mix(vec3(0.27, 0.21, 0.085), vec3(0.42, 0.33, 0.13), rows);                 // wheat
-        fa = select(type.equal(2), mix(soil, vec3(0.065, 0.115, 0.03), smoothstep(0.3, 0.7, rows)), fa);   // greens
-        fa = select(type.equal(3), soil.mul(rows.mul(0.35).add(0.8)), fa);                      // ploughed
-        const headland=swaths(pN,VG.code,VG.vi,cropAngle(VG.code,VG.vi),spacing);
-        const harvest=hash(VG.code).mul(.28).add(.83).add(n2.mul(.12)).mul(headland);
-        alb.assign(mix(alb,fa.mul(harvest).mul(detail(col1(L.dry,pN,dq,4.0),.8)),VG.m.b.mul(.91)));
+        // Keep the integrated colour of the standing crop as stalks
+        // become subpixel. No periodic colour bands on the soil.
+        const tilth=vec3(.124,.076,.042).mul(wet.mul(-.25).add(1));
+        const heads=vec3(.327,.249,.086).mul(VG.plots.r);
+        const leaf=vec3(.062,.107,.031).mul(VG.plots.g);
+        const clods=detailG(col1(L.gravel,pN,dq,turfScale),.97);
+        const stand=heads.add(leaf).add(tilth.mul(VG.plots.b));
+        const grain=clods.mul(n2.mul(.13).add(n3f.mul(.085)).add(1));
+        alb.assign(alb.mul(VG.m.b.oneMinus()).add(stand.mul(grain)));
       });
       If(VG.m.g.add(VG.m.r).add(VG.m.a).greaterThan(ON), () => {
         // Paired wheel runs wander together. Broken turf survives between
@@ -932,7 +945,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         alb.assign(mix(alb,bed.mul(vein).mul(floor.mul(.53).add(.47)).mul(drip),marble.mul(top.oneMinus())));
       });
       If(sinter.greaterThan(ON),()=>{
-        const grain=detailG(col1(L.dry,pN,dq,2.34),.78);
+        const grain=detailG(col1(L.gravel,pN,dq,2.34),.78);
         const run=wet.mul(-.057).add(n2.mul(.031)).add(1);
         const lip=smoothstep(0,.92,SH.bank.add(SH.beach).add(n2.mul(.38)));
         const chalk=mix(vec3(.632,.548,.399),vec3(.429,.195,.051),lip);
@@ -960,7 +973,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const detailNormal = remote?vec3(0,0,1):Fn(() => {
       const nd = vec3(0, 0, 1).toVar();
       If(groundFade.greaterThan(ON).or(rockW.greaterThan(ON).and(farFade.greaterThan(ON))), () => {
-        If(dryW.lessThan(.99).and(rockW.lessThan(.99)),()=>{nd.assign(mix(nd,nrm1(L.dry,pN,dq,turfScale),canopy));});
+        If(dryW.lessThan(.99).and(rockW.lessThan(.99)),()=>{nd.assign(mix(nd,nrm1(L.gravel,pN,dq,turfScale),canopy));});
         If(chalk.greaterThan(ON),()=>{nd.assign(mix(nd,nrm1(L.gravel,pN,dq,1.85),chalk));});
         If(dryW.greaterThan(ON), () => {
           const dn=vec3(0,0,1).toVar();
@@ -1226,23 +1239,30 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       .add(nG.mul(drying.mul(.23).add(.14))).add(nG2.mul(.14));
     let dens: any = float(1)
       .mul(float(1).sub(chalkAt(gS,hG))).mul(smoothstep(.99,.28,rooting).max(limestoneTufts.mul(smoothstep(1.21,.61,slopeG)))).mul(float(1).sub(SHg.beach)).mul(float(1).sub(SHg.bank.mul(0.7))).mul(SHg.inland.max(smoothstep(0.1, 0.5, SHg.above))).mul(smoothstep(snowLineG, snowLineG.sub(30), hG))
-      .mul(smoothstep(1.01,.28,stress)).mul(smoothstep(1,.65,rgG.r)).mul(step(wG, hG.sub(0.2)))
+      .mul(smoothstep(1.01,.28,stress)).mul(smoothstep(1,.65,rgG.r)).mul(smoothstep(.1,.43,hG.sub(wG)))
       .mul(mix(.64,1,smoothstep(-.75,-.1,nG.add(nG2.mul(.35)))))
       .mul(float(1).sub(wood.r.mul(.75))).mul(float(1).sub(wood.g.mul(limestoneTufts.mul(-.84).add(1)))).mul(deposit.oneMinus());
     const pasture=strawAt(gS,wood.a);
     const tor=cover.r.mul(smoothstep(40,83,SHg.d));
     dens=dens.mul(pasture.mul(tor.max(smoothstep(.21,.53,slopeG).mul(.78))).oneMinus());
     const wetG = smoothstep(4.0, 11.0, flowG);
-    // villages: no grass on lanes or under roofs, worn yards; wheat stands in rows, greens
-    // are short, ploughed land is bare
+    // Keep the wild bed continuous at vertices. Its exact boundary
+    // is evaluated on the surface below, not on the folded mesh grid.
     const VGg = villageAt(gS, gZ, true);
-    const gType = VGg.code.div(64).floor(), inField = VGg.m.b.greaterThan(0.5);
-    const rowsG = cropRows(vec2(gS, gZ), VGg.code, VGg.vi);
-    const wheat = inField.and(gType.equal(1)), greens = inField.and(gType.equal(2));
-    dens = select(inField, select(wheat, smoothstep(0.25, 0.55, rowsG), select(greens, smoothstep(0.45, 0.75, rowsG).mul(0.9), float(0))).mul(step(wG, hG.sub(0.2))), dens);
+    // A stable root, not the moving camera, decides which species
+    // occupies the fractional margin. A bed vertex is never a stalk.
+    const rootHash=hash(gS.mul(127).add(gZ.mul(73)).add(100000));
+    const inField=VGg.m.b.greaterThan(bedVertex?1:rootHash);
+    const dominant=max(VGg.plots.r,max(VGg.plots.g,VGg.plots.b));
+    const wheat=inField.and(VGg.plots.r.equal(dominant));
+    const greens=inField.and(VGg.plots.g.equal(dominant)).and(wheat.not());
+    if(!bedVertex){
+      const crop=select(wheat,1,select(greens,.92,0)).mul(smoothstep(.12,.4,hG.sub(wG)));
+      dens=select(inField,crop,dens);
+    }
     dens = dens.mul(smoothstep(.46,.025,cover.g)).mul(smoothstep(.8,2.6,float(HW).sub(abs(gZ)))).mul(float(1).sub(bedVertex?VGg.localPath:VGg.m.r)).mul(float(1).sub(VGg.m.a)).mul(float(1).sub(VGg.m.g.mul(.045)));
     // The three isolated works stand outside the town planting masks.
-    const clear=(s:number,z:number,w:number,l:number)=>step(1,max(abs(gS.sub(s)).div(w),abs(gZ.sub(z)).div(l)));
+    const clear=(s:number,z:number,w:number,l:number)=>smoothstep(1,1+1.4/Math.min(w,l),max(abs(gS.sub(s)).div(w),abs(gZ.sub(z)).div(l)));
     dens=dens.mul(clear(1690,-1170,7.6,30)).mul(clear(11418,-467,10,20)).mul(clear(13500,-372,8,61));
     dens=dens.mul(clear(1500,-517,4.35,36)).mul(clear(1447.2,-510,2.86,46)).mul(clear(1552.8,-510,2.86,46));
     // At a mineral outcrop, plants follow pockets of soil rather
@@ -1295,15 +1315,15 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
 
   // Low shoots form a connected sward where rooting conditions allow.
   // Fit it to the exact folded vertices, including relief. This is an
-  // independent depth-writing stand: where its top falls below soil,
-  // the mineral surface is exposed. It never replaces collision ground.
+  // independent depth-writing stand: partial coverage reveals soil
+  // without cutting the edge on grid diagonals. It never supports feet.
   {
     const turf=new THREE.MeshLambertNodeMaterial();
     const uv=stripUV(snapS,zV);
     const grade=mix(texture(gradTex,uv).level(float(0)).rg,surfaceGrade,surfaceCover);
     const site=meadowAt(snapS,zV,vec3(hV,grade));
     const {lie,colour,cured,colony,rank:vigour}=site;
-    const take=site.dens.mul(select(site.inField,0,1));
+    const take=site.dens;
     const stems:any=take.mul(colony.mul(.24).add(.84));
     // The basal leaves survive under the flowering stems. The
     // viewer approaching a colony must not mow it down.
@@ -1311,7 +1331,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // through the soil clips every margin on the terrain diagonals.
     // A rooted canopy doesn't rise when the camera backs away.
     const height=stems.mul(vigour.mul(.031).add(.029).min(.093));
-    const level:any=height.max(.022).mul(smoothstep(0,.09,stems)).sub(.003);
+    const level:any=height.max(.019);
     const growth=varying(vec3(stems,surfaceCover,site.drying),'vRooting');
     const top=bend(snapS,hV.add(level),zV);
     turf.setupPositionView=stripView;
@@ -1363,7 +1383,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // full-bright green cutout against exposed soil.
     // Reconstruct the actual strip here, even when a single distant
     // triangle spans both shoulders. An upper meadow owns its own path.
-    const lane=abs(p.y.sub(roadCentre(p.x)));
+    const use=villageAt(p.x,p.y);
+    const lane=abs(p.y.sub(use.pathZ));
     const clump=tuft.x.sub(.5);
     const margin=lane.add(clump.mul(.43)).add(fibres.z.mul(.17));
     const shoulder=mix(smoothstep(1.66,2.65,margin),1,growth.y);
@@ -1374,15 +1395,23 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // multisamples instead of punching sharp brown holes in the sand.
     const threshold=clump.mul(-.115).sub(fibres.z.mul(.06)).mul(fringe)
       .add(.153).add(growth.z.mul(.17)).max(.085);
-    const density=smoothstep(threshold.sub(.075),threshold.add(.19),rooted);
+    // Preserve the integrated edge when several metres fall in a
+    // pixel. Do not threshold the vertex grid a second time.
+    const span=dFdx(growth.x).abs().add(dFdy(growth.x).abs()).mul(.5).min(.28);
+    const density=smoothstep(threshold.sub(.075).sub(span),threshold.add(.19).add(span),rooted);
+    const uncropped=use.m.b.mul(growth.y.oneMinus()).oneMinus();
     turf.alphaToCoverage=true;
     const area=Fn(()=>{
-      // A completely barren triangle cannot reach the minimum threshold
-      // (.085 - .075), even at full shoulder coverage. Keep derivatives
-      // outside this branch; avoid the fibre and tuft reads on bare soil.
+      // Keep derivatives outside this branch. Avoid tuft and fibre
+      // reads where there is no rooting or a field owns the surface.
       dq.toConst();
+      uncropped.toConst();span.toConst();
       const live=float(0).toVar();
-      If(growth.x.greaterThan(.009).and(upper.w.greaterThanEqual(0)),()=>{live.assign(density);});
+      If(growth.x.greaterThan(.009).and(upper.w.greaterThanEqual(0)).and(uncropped.greaterThan(0)),()=>{
+        const edge=uncropped.mul(uncropped.oneMinus());
+        const cover=uncropped.add(edge.mul(clump.mul(1.46).add(fibres.z.mul(.57)))).clamp(0,1);
+        live.assign(density.mul(cover));
+      });
       return live;
     })();
     turf.opacityNode=area;

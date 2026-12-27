@@ -6,7 +6,7 @@
 
 ## Delivery order
 
-**01 — first pass delivered for review.** [Motion evidence and remaining limits](DEVLOG.md): keep the west approach cold start, high-load frame times and native detail under review. **02 — camera and contact delivered for review.** [Evidence and limits](DEVLOG.md). **03 — [grass scale](ART.md#grass-scale-review) in review.** The first drainage pass lost too much pasture structure. Compare its successor against both earlier builds. The interim music gaps are separate from the final score in 24. Fixed-resolution slow frames and independent aerial photo comparison remain open. Next after review: 04, isolated plant samples. The numbered rounds below set the order of work. The topic sections further down are acceptance checks and design constraints, not competing queues. Update the active round, evidence and outstanding failures together; an implementation or a passing test is not visual sign-off. Keep the next round separate until review.
+**01 — first pass delivered for review.** [Motion evidence and remaining limits](DEVLOG.md): keep the west approach cold start, high-load frame times and native detail under review. **02 — camera and contact delivered for review.** [Evidence and limits](DEVLOG.md). **03 — [grass scale](ART.md#grass-scale-review) in review.** The first drainage pass lost too much pasture structure. Compare its successor against both earlier builds. The interim music gaps are separate from the final score in 24. Fixed-resolution slow frames and independent aerial photo comparison remain open. Review [cultivated margins and the lower deck](concepts/field-crossings.jpg) in motion as well. Next after review: 04, isolated plant samples. The numbered rounds below set the order of work. The topic sections further down are acceptance checks and design constraints, not competing queues. Update the active round, evidence and outstanding failures together; an implementation or a passing test is not visual sign-off. Keep the next round separate until review.
 
 | Round | Delivery and review gate |
 | --- | --- |
@@ -26,13 +26,13 @@
 | 13 | Mountain, cliff and underground structure. Continuous grade over descending caves, flooded routes and real relief. |
 | 14 | Rivers, shallows, beds, lake, falls, streams, wetlands and groundwater. Check flow and depth from bank and below. |
 | 15 | Architectural parts. Construct backs, undersides, openings and joints as carefully as facades. |
-| 16 | Settlements, fields, bridges, docks, hydraulics and roads. Walk the connections to the land. |
-| 17 | Boats and vehicles. Review build, detail and motion at human scale. |
-| 18 | Flight creatures. Review anatomy, rig, silhouette and flight. |
+| 16 | Settlements, fields, bridges, docks, hydraulics and roads. Walk the connections to the land. Stage the bridge as a physical action: reach, grip, sustained effort, mechanism travel and release. Check interruption, sound, safe passage and state on reload. |
+| 17 | Boats and vehicles. Review build, detail and motion at human scale. Test a land mount and watercraft from ordinary play. Improve access along inhabited shores and across the map. Let a swimmer hail an occupied boat: notice, slow, wait safely for boarding, speak to the operator, request the helm, transfer control and return it. Never require a speed tie or free flight. |
+| 18 | Flight creatures. Review anatomy, rig, silhouette and flight. A rideable creature supplies the third travel mode, distinct from the traveller’s own glider. |
 | 19 | Land and aquatic animals. Review motion, behaviour and habitat. |
 | 20 | Distinctive engineering and final court core art. Does not release the deferred machine proposal. |
 | 21 | Light transport and material response, indirect fill, contact, translucency and reflections. |
-| 22 | Sky, weather, air, shafts and time of day. |
+| 22 | Sky, weather, air, shafts and time of day. Resolve sharp, stable star points. Check the apparent drift of an inertial sky over one 24-minute ring turn from a fixed point on the ground; apply relative rotation only once. Separate stellar glare from atmospheric depth: keep distant ridges readable in backlight. |
 | 23 | Exposure, colour and photographic continuity across environments. |
 | 24 | Background music rework. Revisit the exploration score, quiet intervals, transitions and uninterrupted playback during travel. |
 | 25 | Compare with photography and travel continuously across regions. Check image, sound, movement and frame times together. |

@@ -1,7 +1,7 @@
 import {expect,it} from 'vitest';
 import {garden} from '../src/ring/formations.ts';
 import {Masonry} from '../src/ring/masonry.ts';
-import {bridgeTop,nurseryWalk,seedBed} from '../src/ring/strata.ts';
+import {gardenHalfPath,bridgeTop,nurseryWalk,seedBed} from '../src/ring/strata.ts';
 import {Builder} from '../src/render/masonry-kit.ts';
 import {nurseryDeck} from '../src/render/overhangs.ts';
 
@@ -22,7 +22,7 @@ it('joins one board skin to the garden without a step, overlap or invisible corn
   const ramp=body.strata[0];
   body.strata.push(bed);
   expect(area).toBeCloseTo((end-start)*2*half,6);
-  expect(maxGap).toBeLessThan(.00601);
+  expect(maxGap).toBeLessThan(.00001);
   for(const d of [-half,-1.8,0,1.8,half]){
     const s=garden.s+end,z=garden.z+d;
     expect(bed.at(s-.01,z)!.edge).toBeLessThan(0);
@@ -47,4 +47,16 @@ it('joins one board skin to the garden without a step, overlap or invisible corn
       expect(body.eyeGap(garden.s+x,garden.z+d,h+.87,.04)).toBeGreaterThan(0);
     }
   }
+});
+
+it('keeps both edges of the paving on mesh rows even at the clipped skylight',()=>{
+  let crossings=0,inside=0,outside=0;
+  seedBed().faces(points=>{
+    const z=points.map(p=>p.z);
+    for(const line of [-gardenHalfPath,gardenHalfPath])
+      if(Math.min(...z)<line && Math.max(...z)>line)crossings++;
+    if(z.every(v=>Math.abs(v)<=gardenHalfPath))inside++;else outside++;
+  });
+  expect(crossings).toBe(0);
+  expect(Math.min(inside,outside)).toBeGreaterThan(100);
 });

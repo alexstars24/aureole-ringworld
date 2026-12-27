@@ -11,7 +11,7 @@ export const GLASS = GLOW+8, ROSE = GLOW+32, LANTERN = GLOW+40, CALCITE = STONE+
 // Flexible stems are neither mortar nor solid roof boards.
 export const SHOOT=ROOF+48;
 export const JOINERY = 6, CLOTH = 7, EMBER=GLOW+16, WICK=GLOW+24;
-export const ENDGRAIN=WOOD+8, METAL=STONE+16, GLAZE=STONE+24, LINEN=CLOTH+24, PAPER=CLOTH+32;
+export const DECK=WOOD+16, ENDGRAIN=WOOD+8, METAL=STONE+16, GLAZE=STONE+24, LINEN=CLOTH+24, PAPER=CLOTH+32;
 
 // Append directly into fixed-size typed pages. At city scale, growing five
 // arrays of JS doubles and then copying all five into GPU attributes made

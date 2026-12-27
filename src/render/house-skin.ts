@@ -6,7 +6,8 @@ import { Fn, varying, attribute, vec2, vec3, abs, sin, float, int, step, dot, fr
   smoothstep, dFdx, dFdy, max, min, hash, clamp, round, floor, texture, positionWorld, cameraPosition, length } from 'three/tsl';
 import { R } from '../ring/const.ts';
 import { vault } from '../ring/formations.ts';
-import { COPPER_PAN, FRONT, WOOD, JOINERY, STONE, TREAD, ROOF, CLOTH, CALCITE, GLASS, ROSE, LANTERN, KARST, EARTH,
+import { nurseryWalk } from '../ring/strata.ts';
+import { DECK, COPPER_PAN, FRONT, WOOD, JOINERY, STONE, TREAD, ROOF, CLOTH, CALCITE, GLASS, ROSE, LANTERN, KARST, EARTH,
   ENDGRAIN, METAL, GLAZE, LINEN, PAPER, SHOOT } from './masonry-kit.ts';
 import { WEAVE, RUNNER } from './weavings.ts';
 import { WEAVE_LAYER, KARST_LAYER, EARTH_LAYER, FISSURE_LAYER, HEARTWOOD, SLATE, REED,
@@ -231,7 +232,8 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const pale=drip.mul(.108).add(lichen.mul(.095)).add(slope.max(0).mul(.146))
     .add(wood.value.sub(1).mul(.34)).mul(exposed);
   const timberTone=mix(vec3(.82,.771,.701),vec3(1.089,1.22,1.43),pale)
-    .mul(wood.value).mul(rain.mul(.43).add(key.mul(.181)).add(.903));
+    .mul(wood.value).mul(select(code.equal(DECK),seam(vv,nurseryWalk.board,.009,foot.y).mul(-.43).add(1),1))
+    .mul(rain.mul(.43).add(key.mul(.181)).add(.903));
   const chalk=vec3(.841,.812,.779).mul(select(isWall,vec3(1),striped));
   const lime=mix(vec3(1.026,1.014,.998),vec3(.634,.619,.574),bare);
   const finish=select(timber,timberTone,select(stone,select(flat,vec3(.58,.556,.531),chalk),

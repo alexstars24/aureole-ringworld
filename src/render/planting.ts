@@ -39,7 +39,7 @@ export function createPlanting({scene,roots,grassCentre,surveyDistance,meadowAt,
     const {pitch:SP,inner:rIn,full,retire,reach:rOut,blades,segments,breadth}=cutPlan;
     const seedLayer=SP===outerStand.pitch;
     const grid=grassGrid(rOut,SP);
-    const geo=tuftGeometry(blades,segments,breadth,seedLayer);
+    const geo=tuftGeometry(blades,segments,breadth,seedLayer,SP);
     const cells=meadowCells(grid,SP,rOut), NT=cells.length/2;
     const offsets=instancedArray(cells,'vec2').toReadOnly();
     geo.instanceCount=NT;
@@ -71,9 +71,13 @@ export function createPlanting({scene,roots,grassCentre,surveyDistance,meadowAt,
       const shoot=growth.mul(.32).add(.126).min(.46).add(rankHead.mul(.18));
       const stem=mix(shoot,r3.mul(.036).add(.093),cut);
       const crops=wheat.or(greens);
-      const grassHeight=cover.mul(select(crops,cropHeight.mul(1.09),stem));
-      const spread=width.mul(seedLayer?1.19:1).mul(mix(1,colony.mul(.63).add(.59),cured));
-      gA.element(instanceIndex).assign(vec4(hG,grassHeight,spread,dayG));
+      // A dense crop thins by projected leaf area, not by cutting
+      // every plant at the same distance down to its root. Store
+      // crop membership in the sign of the spread, no new buffer.
+      const grassHeight=select(crops,cropHeight.mul(smoothstep(0,.42,cover)),cover.mul(stem));
+      const wildSpread=width.mul(seedLayer?1.19:1).mul(mix(1,colony.mul(.63).add(.59),cured));
+      const spread=select(crops,width.mul(seedLayer?1.4:tracks?1:1.32),wildSpread);
+      gA.element(instanceIndex).assign(vec4(hG,grassHeight,select(crops,spread.negate(),spread),dayG));
       gB.element(instanceIndex).assign(vec4(baseCol,turn));
       gC.element(instanceIndex).assign(vec4(gxG, gzG, gS, gZ));
     })().compute(NT);
@@ -83,7 +87,7 @@ export function createPlanting({scene,roots,grassCentre,surveyDistance,meadowAt,
       const a=gA.element(instanceIndex),cell=gC.element(instanceIndex);
       const d=max(length(relativeTo(cell.zw,uCamS)),surveyDistance(cell.zw,a.x));
       const inside=d.lessThan(rOut+1).and(d.greaterThan(rIn-1));
-      return {root:bend(cell.z,a.x,cell.w),radius:a.y.mul(2.6).add(a.z.mul(.84)).add(.6),alive:a.y.greaterThan(.005).and(inside)};
+      return {root:bend(cell.z,a.x,cell.w),radius:a.y.mul(2.6).add(a.z.abs().mul(.84)).add(.6),alive:a.y.greaterThan(.005).and(inside)};
     });
     const A4 = gA.element(cell), B4 = gB.element(cell), C4 = gC.element(cell);
     const hG=A4.x,gxG=C4.x,gzG=C4.y,gS=C4.z,gZ=C4.w;
@@ -101,7 +105,9 @@ export function createPlanting({scene,roots,grassCentre,surveyDistance,meadowAt,
     const entrance=rIn?smoothstep(0,enter*(1-stagger),distance.sub(phase.mul(enter).add(rIn))):float(1);
     const loss=smoothstep(0,exit*(1-stagger),distance.sub(phase.mul(exit).add(retire)));
     const fade=loss.oneMinus().mul(entrance).mul(uGrassFade);
-    const height=A4.y.mul(smoothstep(0,.58,fade)),width=A4.z.mul(fade);
+    const crop=A4.z.lessThan(0);
+    const height=A4.y.mul(select(crop,1,smoothstep(0,.58,fade)));
+    const width=A4.z.abs().mul(fade);
     // blade frame in strip space: facing a random direction, bent by a gentle gust field
     const ang = B4.w.mul(6.2832);
     const ca = cos(ang), sa = sin(ang);
@@ -127,12 +133,15 @@ export function createPlanting({scene,roots,grassCentre,surveyDistance,meadowAt,
     // at the tips; vary whole stems and keep the slope under each base.
     const spread=seedLayer?width.mul(fract(blade.z.mul(7.13).add(maturity)).mul(.46).add(.77))
       :width.mul(blade.x.mul(maturity.mul(.97).add(.18)).add(1));
-    const lx=pl.x.mul(spread),lz=pl.z.mul(spread),ly=pl.y.mul(rise);
+    const stalk=attribute('stalk','vec4');
+    const culm=stalk.xy.add(stalk.zw.mul(width).mul(seedLayer?1.16:1));
+    const offset=select(crop,culm,pl.xz.mul(spread));
+    const lx=offset.x,lz=offset.y,ly=pl.y.mul(rise);
     // the tuft turned to a random heading, all of it pushed down-wind (along +s) by the gusts
     const dS = ca.mul(lx).sub(sa.mul(lz)).add(drift.x), dZ = sa.mul(lx).add(ca.mul(lz)).add(drift.y);
     const grade=gxG.mul(dS).add(gzG.mul(dZ));
     const sP = gS.add(dS), zP = gZ.add(dZ);
-    const base=hG.add(seedLayer?grade:grade.mul(blade.x.oneMinus()));
+    const base=hG.add(seedLayer?grade:grade.mul(select(crop,1,blade.x.oneMinus())));
     const hP=base.add(ly).sub(.012);
     m.setupPositionView=stripView;
     m.positionNode = bend(sP, hP, zP);
@@ -152,7 +161,7 @@ export function createPlanting({scene,roots,grassCentre,surveyDistance,meadowAt,
     const straw=smoothstep(.76,.99,blade.z.add(maturity.sub(.5).mul(.23))).mul(blade.x);
     // Let the surveyed leaf supply the pigment all the way down to
     // the root. The old green sheath recoloured even a fully dry culm.
-    const sheath=seedLayer?vec3(.62,.58,.49):vec3(.22,.194,.147);
+    const sheath=select(crop,vec3(.42,.38,.29),seedLayer?vec3(.62,.58,.49):vec3(.22,.194,.147));
     const tip=vec3(1.39,1.43,1.27);
     const age=smoothstep(.27,.96,blade.z);
     const fresh=baseCol.mul(mix(sheath,tip,blade.x)).mul(mix(vec3(.94,1,.97),vec3(1.11,.87,.71),age));

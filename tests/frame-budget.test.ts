@@ -7,7 +7,8 @@ it('reserves the lowest tier for sustained load, ignores pauses and waits before
   expect(run(27,5)).toHaveLength(0);
   expect(meter.sample(.8)).toBeUndefined();
   expect(run(27,6)).toHaveLength(0);
-  expect(run(27,6)[0]?.reserve).toBe(true);
+  expect(run(27,6)).toHaveLength(0);
+  expect(run(27,11)[0]?.reserve).toBe(true);
   expect(run(45,100).every(s=>!s?.reserve)).toBe(true);
   expect(run(60,170)).toHaveLength(0);
   expect(run(60,160)[0]?.factor).toBeGreaterThan(1);
@@ -25,8 +26,8 @@ it('bounds actual pixel cost on laptop and high density displays',()=>{
 it('recovers from emergency density even below display refresh but not during overload',()=>{
   const meter=new FrameMeter();
   const run=(hz:number)=>Array.from({length:hz*4},()=>meter.sample(1/hz,true));
-  expect(run(43).some(x=>x&&x.factor>1)).toBe(false);
-  expect(run(52).some(x=>x&&x.factor>1)).toBe(true);
+  expect(run(37).some(x=>x&&x.factor>1)).toBe(false);
+  expect(run(41).some(x=>x&&x.factor>1)).toBe(true);
 });
 
 it('keeps detail at playable rates and uses reserve only under sustained pressure',()=>{
@@ -37,6 +38,12 @@ it('keeps detail at playable rates and uses reserve only under sustained pressur
   const meter=new FrameMeter();
   const run=(hz:number)=>Array.from({length:hz*3},()=>meter.sample(1/hz)).filter(x=>x!==undefined);
   expect(run(42)).toHaveLength(0);
-  expect(run(36)[0]?.reserve).toBe(false);
-  expect(run(33)[0]?.reserve).toBe(true);
+  expect(run(36)).toHaveLength(0);
+  expect(run(33)[0]?.reserve).toBe(false);
+  // The trailing 33 Hz window must not authorise emergency pixels.
+  const falling=run(29);
+  expect(falling[0]?.reserve).toBe(false);
+  expect(falling.at(-1)?.reserve).toBe(true);
+  expect(b.low*2).toBeGreaterThan(1);
+  expect(run(15).every(x=>x.factor>=.92)).toBe(true);
 });

@@ -6,7 +6,7 @@ export function frameBudget(cssPixels:number,dpr:number){
   // view is not an emergency. Bound total work on large monitors.
   return {
     start:Math.min(1,limit(1.30,1840000)),
-    low:limit(.88,820000),
+    low:limit(dpr<=1 ? .96 : 1.06,1260000),
     normal:limit(dpr<=1 ? .98 : 1.18,1480000),
     high:Math.min(dpr<=1?1.15:.86,limit(Infinity,2600000))
   };
@@ -16,19 +16,21 @@ export class FrameMeter {
   private elapsed=0;
   private count=0;
   private slow=0;
+  private overload=0;
   private calm=0;
   sample(dt:number,inReserve=false){
     // A background tab or a scene load is not a measure of GPU throughput.
-    if(dt<=0||dt>.25){this.elapsed=this.count=this.slow=this.calm=0;return;}
+    if(dt<=0||dt>.25){this.elapsed=this.count=this.slow=this.overload=this.calm=0;return;}
     this.elapsed+=dt;this.count++;
     if(this.elapsed<.4||this.elapsed<.95&&this.count>=this.elapsed*32)return;
     const fps=this.count/this.elapsed;
     this.elapsed=this.count=0;
-    this.slow=fps<39?this.slow+1:0;
-    this.calm=fps>=(inReserve?46:51)?this.calm+1:0;
-    if(fps<32||this.slow>=2){
+    this.overload=fps<30?this.overload+1:0;
+    this.slow=fps<35?this.slow+1:0;
+    this.calm=fps>=(inReserve?39:51)?this.calm+1:0;
+    if(this.slow>=2){
       this.slow=0;
-      return {factor:Math.max(.76,Math.min(.93,Math.sqrt(fps/40))),reserve:fps<35};
+      return {factor:Math.max(.92,Math.min(.96,Math.sqrt(fps/37))),reserve:this.overload>=2};
     }
     if(this.calm>=(inReserve?2:4)){
       this.calm=0;
