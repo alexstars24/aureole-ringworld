@@ -157,20 +157,43 @@ export function upperPassage(){
   });
 }
 
-export const bridgeTop=(x:number)=>54.15+55.85*ss(-296,-84,x);
-export function footbridge(){
-  return new Stratum({s:garden.s-183,z:garden.z},252,12,2,(u,z)=>{
-    const x=u-183,high=bridgeTop(x);
-    const edge=Math.min(2.52-Math.abs(z),x+301,-65-x);
-    return {edge,high,low:high-.56};
-  });
+// Walk and deck share a two-metre chord. Stop the deck at the edge
+// of the landing, not thirteen metres inside the growing bed.
+export const nurseryWalk={start:-300,end:-76,half:2.52,thickness:.56,board:.5};
+const riseAt=(x:number)=>54.15+55.85*ss(-296,-84,x);
+export function bridgeTop(x:number){
+  const a=2*Math.floor(x/2);
+  return riseAt(a)+(riseAt(a+2)-riseAt(a))*(x-a)*.5;
+}
+// Unlike an eroded shelf, a milled board ends in square corners.
+// Interpolating a signed distance over a diagonal clips one corner and
+// invents support beyond the rail at the other.
+function deckSection(x:number,z:number){
+  const {start,end,half,thickness}=nurseryWalk;
+  const high=bridgeTop(x);
+  return {edge:Math.min(x-start,end-x,half-Math.abs(z)),high,low:high-thickness};
+}
+class Deck extends Stratum {
+  override at(s:number,z:number){
+    const x=s-garden.s,d=z-garden.z;
+    if(x<nurseryWalk.start-4||x>nurseryWalk.end+4||Math.abs(d)>6)return;
+    return deckSection(x,d);
+  }
+}
+export function footbridge():Stratum{
+  const {start,end}=nurseryWalk,mid=(start+end)/2;
+  return new Deck({s:garden.s+mid,z:garden.z},end-start+8,12,2,(u,z)=>deckSection(u+mid,z));
 }
 export function seedBed(){
-  return new Stratum(garden,182,106,2,(x,z)=>{
+  return new Stratum(garden,184,106,2,(x,z)=>{
     const bend=z-5*Math.sin(x/39)+.12*x;
     const outline=Math.hypot(x*.49,bend);
     const oculus=Math.hypot((x-18)*.83,z+5)-9;
-    const edge=Math.min(38.5-outline,oculus);
+    // A square-cut receiving lip, blended back into the oval outside
+    // the rail ends. The zero contour lands on an actual vertex row.
+    const natural=Math.min(38.5-outline,oculus);
+    const join=ss(10,4,Math.abs(z))*ss(-64,-74,x);
+    const edge=natural+(x-nurseryWalk.end-natural)*join;
     const rim=ss(0,9,edge);
     const high=110+rim*(1.12+1.78*Math.sin(x/19)*Math.sin(z/13))*ss(4,15,Math.abs(z));
     const low=108.6-rim*(3.9+6.8*ss(37,7,outline));

@@ -22,10 +22,10 @@ type Inputs={
   meadowAt:(s:any,z:any,pitch?:any)=>any;
   frame:(s:any)=>any;fr2:(frame:any,v:any)=>any;bend:(s:any,h:any,z:any)=>any;shadowFn:(point:any)=>any;
   grassCentre:any;soles:any;uSun:any;uSunE:any;uCamPos:any;uCamS:any;
-  uTime:THREE.Node<"float">;uPx:THREE.Node<"float">;uEyeHeight:THREE.Node<"float">;uFeet:any;uGrassFade:THREE.Node<"float">;
+  uTime:THREE.Node<"float">;uPx:THREE.Node<"float">;uFeet:any;uGrassFade:THREE.Node<"float">;
 };
 export function createPlanting({scene,roots,grassCentre,surveyDistance,meadowAt,soles,printCount,hTex,
-  frame,fr2,bend,shadowFn,uSun,uSunE,uCamPos,uCamS,uTime,uPx,uEyeHeight,uFeet,uGrassFade}:Inputs){
+  frame,fr2,bend,shadowFn,uSun,uSunE,uCamPos,uCamS,uTime,uPx,uFeet,uGrassFade}:Inputs){
   // Cull tufts after planting, not when shading each blade. Keep the
   // address of the original cell for gusts, bent stems and footprints.
   // Keep a conservative envelope around the last plant submission.
@@ -45,7 +45,7 @@ export function createPlanting({scene,roots,grassCentre,surveyDistance,meadowAt,
       rIn: number, rOut: number, cropGain: number, bladeGain:number,kind:'stem'|'basal'|'seed'|'ridge'}) => {
     const basal=kind==='basal',seedLayer=kind==='seed'||kind==='ridge';
     const ridge=kind==='ridge';
-    const cells=ridge?pastureCells():meadowCells(grid,SP,rOut,rIn-3), NT=cells.length/(ridge?4:2);
+    const cells=ridge?pastureCells():meadowCells(grid,SP,rOut), NT=cells.length/(ridge?4:2);
     const offsets=ridge?instancedArray(cells,'vec4').toReadOnly():instancedArray(cells,'vec2').toReadOnly();
     geo.instanceCount=NT;
     const gA = instancedArray(NT, 'vec4'), gB = instancedArray(NT, 'vec4'), gC = instancedArray(NT, 'vec4');
@@ -54,15 +54,19 @@ export function createPlanting({scene,roots,grassCentre,surveyDistance,meadowAt,
       const site:any=offsets.element(instanceIndex);
       const {gs,r1,r3,turn}=ridge?pasturePoint(grassCentre,site):meadowPoint(grassCentre,site,SP);
       const gS=gs.x,gZ=gs.y;
-      const { hG, gxG, gzG, dens, wheat, greens, wetG, nG2, soil, cut, colony, rank, colour:lea, cured } = meadowAt(gS,gZ,ridge?site.z:undefined);
+      const { hG, gxG, gzG, dens, drying, wheat, greens, wetG, nG2, soil, cut, colony, rank, colour:lea, cured } = meadowAt(gS,gZ,ridge?site.z:undefined);
       if(tracks)tracks.element(instanceIndex).assign(lastStep(gs,grassCentre,soil.and(dens.greaterThan(.02)),soles,printCount,uTime));
       // Thin sparse stands by address, not by shrinking a full field
       // below a pixel. Do not correlate survival with the blade angle.
       const seed=fract(r1.add(r3));
+      const survivor=smoothstep(seed.mul(.59).add(.083),seed.mul(.59).add(.29),dens);
       const cover:any=select(soil.and(wheat.or(greens).not()),
-        smoothstep(seed.mul(.59).add(.083),seed.mul(.59).add(.29),dens).mul(dens.mul(.56).add(.44)),dens);
+        survivor.mul(mix(dens.mul(.56).add(.44),1,drying.mul(.65))),dens);
       const cropHeight=select(wheat,r3.mul(.25).add(.85),r3.mul(.1).add(.25));
-      const width = cover.mul(float(0.9).add(r1.mul(0.5)));
+      // Short basal leaves spread laterally below the taller stems.
+      // Preserve the last isolated clumps and all cultivated row widths.
+      const breadth=basal?cover.mul(select(wheat.or(greens),1,smoothstep(.33,.91,dens).mul(.31).add(1))):cover;
+      const width = breadth.mul(float(0.9).add(r1.mul(0.5)));
       const pigment=mix(vec3(.99,1.01,.957),mix(vec3(.69,.56,.48),vec3(1.19,1.18,1.32),r1),cured);
       const leaf=lea.mul(pigment).mul(r3.mul(.49).add(.71).add(nG2.mul(.12)));
       const baseCol=select(wheat,vec3(.34,.26,.09),select(greens,vec3(.049,.115,.026),leaf));
@@ -95,25 +99,29 @@ export function createPlanting({scene,roots,grassCentre,surveyDistance,meadowAt,
     const cell=compact(geo,NT,ridge?ridgeCull:seedLayer?seedCull:grassCull,()=>{
       const a=gA.element(instanceIndex),cell=gC.element(instanceIndex);
       const band:any=offsets.element(instanceIndex);
-      const d=ridge?surveyDistance(cell.zw,a.x):length(relativeTo(cell.zw,uCamS));
-      const inside=ridge?d.greaterThan(band.w.sub(2)).and(d.lessThan(standEnd(band.z).add(2))):d.lessThan(rOut+.5);
+      const d=surveyDistance(cell.zw,a.x);
+      const inside=ridge?d.greaterThan(band.w.sub(2)).and(d.lessThan(standEnd(band.z).add(2))):d.lessThan(rOut+1).and(d.greaterThan(rIn-4));
       return {root:bend(cell.z,a.x,cell.w),radius:a.y.mul(2.6).add(a.z.mul(.84)).add(ridge?15:.6),alive:a.y.greaterThan(.005).and(inside)};
     },ridge);
     const A4 = gA.element(cell), B4 = gB.element(cell), C4 = gC.element(cell);
     const hG=A4.x,gxG=C4.x,gzG=C4.y,gS=C4.z,gZ=C4.w;
     // Survey infrequently, but taper continuously with the actual eye.
     const dist=length(relativeTo(C4.zw,uCamS));
-    const distance=seedLayer?surveyDistance(C4.zw,hG):dist;
+    // A band is a shell around the eye, not a ring on a map. A plant
+    // directly under a flying eye can be in the middle or outer band.
+    const distance=surveyDistance(C4.zw,hG);
     const band:any=offsets.element(cell);
     const end=ridge?standEnd(band.z):float(rOut);
+    // Stagger the handoff by stable root address within the overlap.
+    const phase=fract(B4.w.mul(17.37));
     const entrance=ridge?smoothstep(band.w,band.w.add(select(band.z.lessThan(2),19,end.mul(.15))),distance)
-      :rIn?smoothstep(rIn-3,rIn+3,dist):float(1);
+      :rIn?smoothstep(phase.mul(2).add(rIn-3),phase.mul(2).add(rIn+2),distance):float(1);
     const fade=ridge?smoothstep(end,end.mul(.73),distance).mul(entrance)
-      :smoothstep(rOut,rOut*.72,distance).mul(entrance).mul(uGrassFade);
+      :smoothstep(rOut,phase.mul(.12).add(.66).mul(rOut),distance).mul(entrance).mul(uGrassFade);
     // Keep the spread as the tips retreat through the lower leaves.
     // Collapse the last submerged triangles so that a coarser slope
     // cannot leave a floating shelf at zero height.
-    const height=A4.y.mul(fade),width=A4.z.mul(ridge?smoothstep(0,.17,fade):fade);
+    const height=A4.y.mul(fade),width=A4.z.mul(smoothstep(0,ridge?.17:.49,fade));
     // blade frame in strip space: facing a random direction, bent by a gentle gust field
     const ang = B4.w.mul(6.2832);
     const ca = cos(ang), sa = sin(ang);
@@ -157,7 +165,7 @@ export function createPlanting({scene,roots,grassCentre,surveyDistance,meadowAt,
     const frG = frame(gS);
     // Resolve the lit edge only while it covers a pixel. At grazing
     // distance the opposite sides contribute the average blade colour.
-    const pixel=length(vec2(dist,hG.sub(uEyeHeight))).mul(uPx);
+    const pixel=distance.mul(uPx);
     const resolved=smoothstep(.19,seedLayer?4.75:2.21,width.mul(blade.w).div(pixel.max(.0001)));
     const tilt=ridge?blade.y.mul(.62):blade.y.mul(.47).add(blade.z.mul(.3)).mul(resolved);
     const nUp=normalize(fr2(frG,vec3(ca.mul(tilt).sub(gxG.mul(.52)),1,sa.mul(tilt).sub(gzG.mul(.52)))));

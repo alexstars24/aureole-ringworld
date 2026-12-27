@@ -220,11 +220,22 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
   const centre=new THREE.Vector3(),basis=new THREE.Vector3();
   const farEye=new THREE.Vector3(),farAim=new THREE.Vector3(),lastEye=new THREE.Vector3();
   let farFov=0,turn=0,deferred=false;
+  const closeCell=new THREE.Vector3(),previousCell=new THREE.Vector3(Infinity,Infinity,Infinity);
   function update(L:THREE.Vector3,cam:THREE.Vector3,fwd:THREE.Vector3,fov:number){
     const angle=Math.atan2(L.y,L.x)/(2*Math.PI),radius=Math.hypot(L.x,L.y);
     // A relocation can cross a grid boundary without leaving the old
     // map's coverage. Do not inherit an unrelated pose's middle grid.
-    const relocated=lastEye.distanceToSquared(cam)>16**2;
+    // A fast climb is not a trip to another district. Keep the light
+    // grid phase on the same patch of ground when flying up and back.
+    // Map coverage still follows the full 3D camera below.
+    // Never inherit the coverage centre of the last approach. The
+    // furthest corner of this cell is 3.47 m from the live receiver.
+    closeCell.copy(cam).multiplyScalar(.25).round().multiplyScalar(4);
+    const recenter=!previousCell.equals(closeCell);
+    previousCell.copy(closeCell);
+    const jump=lastEye.distanceToSquared(cam);
+    const climb=Math.hypot(cam.x,cam.y)-Math.hypot(lastEye.x,lastEye.y);
+    const relocated=jump>256**2||jump-climb*climb>16**2;
     lastEye.copy(cam);
     const cut=cam.distanceToSquared(farEye)>180**2||Math.abs(fov-farFov)>9||
       (fov<53&&fwd.dot(farAim)<.88);
@@ -244,7 +255,7 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
       for(let i=0;i<2;i++){
         const m=b.maps[i],key=(cell+((cell^i)&1))&(b.cells-1);
         const target=m.l.target.position;
-        if(key===m.key && (b===close?!relocated:!cut&&!(b===local&&relocated)) &&
+        if(key===m.key && (b===close?!recenter&&!relocated:!cut&&!(b===local&&relocated)) &&
            (b===ring||target.distanceToSquared(cam)<=margin**2)){
           continue;
         }
@@ -260,9 +271,10 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
         if(b!==ring){
           ex.crossVectors(up,basis).normalize();ey.crossVectors(basis,ex);
           const unit=2*m.half/m.size;
-          centre.copy(cam);
+          const focus=b===close?closeCell:cam;
+          centre.copy(focus);
           for(const axis of [ex,ey,basis]){
-            const d=cam.dot(axis)-origin.dot(axis);
+            const d=focus.dot(axis)-origin.dot(axis);
             centre.addScaledVector(axis,Math.round(d/unit)*unit-d);
           }
         }

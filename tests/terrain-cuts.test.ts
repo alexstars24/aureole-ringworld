@@ -119,8 +119,10 @@ it('keeps every possible jittered root inside the shared bed, including its thre
   }
 });
 it('keeps green and dry outer stands inside the unfurled triangle survey',()=>{
-  const {grid,pitch,inner,reach:radius}=outerStand;
-  const points=meadowCells(grid,pitch,radius,inner-3);
+  const {grid,pitch,reach:radius}=outerStand;
+  const points=meadowCells(grid,pitch,radius);
+  // A vertical flight surveys roots inside the former ground annulus.
+  expect(points.some((x,i)=>!(i%2)&&x===0&&points[i+1]===0)).toBe(true);
   expect(radius+nearSpacing*2).toBeLessThan(cutReach(75,0,false,1)*.71);
   expect((grid/2-1)*plantingGrid(pitch).step).toBeGreaterThan(radius);
   expect((seedBedWidth-bedWidth)%2).toBe(0);
@@ -129,7 +131,7 @@ it('keeps green and dry outer stands inside the unfurled triangle survey',()=>{
   for(const c of points)reach=Math.max(reach,(Math.abs(c)+1.5)*Math.max(pitch,plantingGrid(pitch).step));
   expect(reach).toBeGreaterThan(radius);
   expect(reach).toBeLessThan(safe);
-  expect(points.length/2).toBeLessThan(7600);
+  expect(points.length/2).toBeLessThan(8300);
 });
 it('spreads the outer patch over the bed without multiplying its triangles',()=>{
   const patch=tuftGeometry(9,1,.144,true),p=patch.getAttribute('position');

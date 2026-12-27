@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Stop the Hanging Nursery ramp at the landing. Keep low cover across roadsides and dry fringes, preserve tree fans and vertical planting bands, and stabilise the light grid on ascent. [Moving checks](docs/ART.md#motion-and-ground-contact) · [Results and remaining issues](docs/DEVLOG.md). No terrain rebake from `2d9b888`.
+
 - 2026-12-15 · Codex · Batch vegetation work, reuse terrain uploads, trim shadow casters and spread optional shadow updates. Add an adaptive pixel reserve and report slow moving views separately from fixed-size checks. [Measurements and limits](docs/DEVLOG.md) · [Priorities](docs/ROADMAP.md). No rebake from `061debe`.
 
 - 2026-12-15 · Codex · Cut the galleries beneath the original plain. Share dry margins across soil, planting, rocks and footsteps, break up repeated exposed grain and keep water readable from above. Walk through low brush without losing solid trunks. Embed the supplied temporary Bellhaven loop. [Field comparisons](docs/ART.md#field-comparisons) · [Checks](docs/DEVLOG.md). From `0d56765`, run `npm run bake` then `npm run build`.

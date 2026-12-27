@@ -7,10 +7,10 @@ import {broadPlan,thornSeeds,firPlan,between,sum,turn,type Point} from './branch
 
 export const WALK=0,BANK=1,RIDGE=2;
 export const foliageLayers=5; // four cut-outs and a solid blade with a rib
-type Geo = { wood:Limb[]; pos: number[]; nrm: number[]; col: number[]; uvc: number[]; idx: number[]; curl?: boolean; fixed?: boolean };
+type Geo = { wood:Limb[]; pos: number[]; nrm: number[]; col: number[]; uvc: number[]; idx: number[]; curl?: boolean; fixed?: boolean; detail?: 0|1|2 };
 const newGeo = (): Geo => ({ wood:[], pos: [], nrm: [], col: [], uvc: [], idx: [] });
-/** uvc: UV, foliage layer + 1 (0 = wood) and whether rooted below the moving crown. */
-const pushV = (g: Geo, p: number[], n: number[], c: number[], uvc = [0, 0, 0]) => { g.pos.push(...p); g.nrm.push(...n); g.col.push(...c); g.uvc.push(...uvc,g.fixed?1:0); return g.pos.length / 3 - 1; };
+/** uvc: UV, foliage layer + 1 (0 = wood) and anchoring: +1 fixed, 0 shared, -1 walk-only, -2 bank detail. */
+const pushV = (g: Geo, p: number[], n: number[], c: number[], uvc = [0, 0, 0]) => { g.pos.push(...p); g.nrm.push(...n); g.col.push(...c); g.uvc.push(...uvc,g.fixed?1:g.detail?-g.detail:0); return g.pos.length / 3 - 1; };
 const norm = (v: number[]) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 const BARK = [.121, .086, .061];
 
@@ -203,7 +203,7 @@ function card(g: Geo, c: number[], ax: number[], ay: number[], col: number[], la
   }
   // Curl terminal sprays about their supporting twig. A shoot seen
   // from the path should not vanish into a single edge on a side step.
-  const bent=layer===2||g.curl&&layer===0;
+  const bent=layer===2||g.curl&&layer===0&&g.detail!==2;
   const rake=bent?Math.sin(c[0]*39+c[2]*27+c[1]*63):0;
   for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
     const P = [c[0] + ax[0] * (u - 0.5) + ay[0] * (v - 0.5), c[1] + ax[1] * (u - 0.5) + ay[1] * (v - 0.5), c[2] + ax[2] * (u - 0.5) + ay[2] * (v - 0.5)];
@@ -260,10 +260,10 @@ export function broadleaf(seed:number,cut:number,alder=false){
     g.fixed=false;
   }
   const colour=alder?[.061,.102,.049]:[.066,.097,.034];
-  const fine=mulberry(seed+611);
+  let sprayIndex=0;
   function spray(p:Point,radius:number,dye:number,core=false){
     const angle=6.283*r(),leaf=colour.map(c=>c*dye);
-    const size=radius*(cut===WALK?2.11:2.47),sy=size*(thorn?.487:.772);
+    const size=radius*2.32,sy=size*(thorn?.487:.772);
     // Light the envelope of the branch, not each intersecting leaf.
     // A thorn table is flatter than an alder spray.
     const outward=(q:number[])=>norm([p[0]*2.7+(q[0]-p[0])/radius,
@@ -276,15 +276,19 @@ export function broadleaf(seed:number,cut:number,alder=false){
       card(g,p,turn(a,size,sy*(r()-.5)*.51),turn(a+1.571,size*Math.cos(tilt),sy*Math.sin(tilt)),leaf,2,outward,ao);
     }
     if(cut===RIDGE)return;
+    // Keep the same outer four shoots in both cuts. Consuming random
+    // numbers for a near-only twig must not rearrange the next bough.
+    const fine=mulberry(seed+611+sprayIndex++*131);
     const count=cut===BANK?(core?0:4):(core?3:thorn?14:10);
     for(let i=0;i<count;i++){
       const a=angle+i*2.4,tilt=fine()*1.88-.94;
       const tip=sum(p,turn(a,radius*.86*Math.cos(tilt),radius*(thorn?.35:.705)*Math.sin(tilt)));
       const h=radius*(.91+fine()*.58),b=a+fine()*1.22,lean=fine()*1.13-.84;
       const tint=leaf.map(v=>v*(.96+.25*fine()));
+      g.detail=!core&&i<4?2:1;
       if(cut===WALK&&!core&&i%2===0){
         limb(g,p,tip,.0036,.0011,3);
-        if(i===2||i===6||i===0||i===8){
+        if(i===4||i===6||i===8){
           flush(g,p,tip,b,thorn?.019:.027,tint);
           continue;
         }
@@ -292,6 +296,7 @@ export function broadleaf(seed:number,cut:number,alder=false){
       card(g,tip,turn(b+.9,h,.17*h),turn(b-.64,h*Math.sin(lean),h*Math.cos(lean)),
         tint,0,outward,ao);
     }
+    g.detail=0;
   }
   for(const {from,shoulder,fork,pair} of arms){
     const heavy=thorn&&from[1]>head[1] ? .74 : 1;
@@ -368,12 +373,15 @@ export function conifer(seed:number,cut:number){
       const c=between(root,tip,.514);
       c[1]+=.009*(1-f);
       const tilt=Math.sin(angle*4.3);
+      g.detail=long?0:2;
       card(g,c,turn(angle,reach,-drop),turn(side,wide,wide*(tilt*.56-.14)),twigs,3,outward,ao);
       if(cut===RIDGE)continue;
       const q=between(elbow,tip,.08);
       q[1]-=wide*.138;
+      g.detail=2;
       card(g,q,turn(angle,reach*.87,-drop*.8),turn(side,-wide*.43*tilt,wide*.68),twigs,3,outward,ao);
       if(cut!==WALK||!long||f>.71)continue;
+      g.detail=1;
       for(let j=0;j<6;j++){
         const t=(j+.65+r()*.61)/7;
         const sag=wide*(.25+.42*r())*(1-.49*t),outer=(j%2?1:-1)*wide*(.39+.25*r())*(1.23-.56*t);
@@ -385,6 +393,7 @@ export function conifer(seed:number,cut:number){
       }
     }
   }
+  g.detail=0;
   for(let i=0;i<5;i++){
     const a=i*2.4,t=i/5;
     card(g,turn(a,.009,.919+.053*t),turn(a,.062-.042*t,.094-.036*t),
@@ -405,11 +414,13 @@ export function bush(seed:number,cut:number,twig=false){
     const a=i*2.4+.43*r(),l=.142+.314*r();
     const foot=turn(a,.06+.12*r(),-.105),tip=turn(a,l,.903-l*.66-.18*r());
     const rise=tip.map((v,j)=>v-foot[j]);
+    g.detail=0;
     card(g,between(foot,tip,.5),turn(a+1.57,.41+l*.43,0),rise,leaf,twig?3:2,nrm,ao);
     const sz=.4+.26*r(),tint=.67+.79*r(),c=leaf.map(x=>x*tint);
     for(const k of [-1,1])card(g,tip,turn(a+1.54+k*.32,sz,.084),
       turn(a,sz*k*.62,-sz*.76),c,twig?3:2,nrm,ao);
     if(cut!==WALK)continue;
+    g.detail=1;
     for(let j=0;j<6;j++){
       const b=a+j*2.4,q=sum(tip,turn(b,.181,.25*fine()-.121));
       const v=.23+fine()*.23;

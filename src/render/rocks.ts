@@ -136,8 +136,11 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
   return {
     blocks,occupied,
     update(camS: number, camZ: number) {
-      let ds = Math.abs(camS - lastS); ds = Math.min(ds, CIRC - ds);
-      if (Math.hypot(ds, camZ-lastZ) < 40) return;
+      // The same eye must see the same seats and shrub exclusions from
+      // either approach. A 50 m cell fits inside the 40 m radial spare.
+      camS=Math.round(camS/50)*50%CIRC;
+      camZ=Math.round(camZ/50)*50;
+      if(camS===lastS&&camZ===lastZ)return;
       lastS = camS; lastZ = camZ;blocks.length=0;occupied.reset();seat.clear();
       for(const b of islandStones)if(Math.abs(camZ-b.z)<112&&Math.abs(offset(camS-b.s))<112)blocks.push(b);
       for (const k of kinds) k.n = 0;
@@ -193,12 +196,14 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
             const u=(rnd()-.5)*5,v=(rnd()-.5)*1.18;
             const x=s+Math.cos(angle)*u-Math.sin(angle)*v,t=z+Math.sin(angle)*u+Math.cos(angle)*v;
             const a=(.24+.89*rnd()**2)*(salt?.6:1),thick=.12+.09*rnd(),q=kinds[(j+h2)%kinds.length];
+            // Consume the whole chip record before distance rejection.
+            const yaw=angle+.39*(rnd()-.5),chalkTint=-.45-.54*rnd();
             if(q.n>=MAXR||d>a*78+108||!allow(x,t,.51))continue;
             const y=sampleField(H,x,t)+detailAt(x,t);
             if(y<sampleField(world.water,x,t)-.11||!roots.clear(x,t,y-a,y+a,1.45*a))continue;
             const base=q.n++*4;
             q.inst.set([x,t,y-a*(.023+.27*sl),a],base);
-            q.inst2.set([angle+.39*(rnd()-.5),thick,-.45-.54*rnd(),0],base);
+            q.inst2.set([yaw,thick,chalkTint,0],base);
           }
         }
         const flow = world.flow[Math.min(NZ - 1, Math.floor((z + HW) / DX)) * NX + Math.floor(s / DX) % NX] / 12;

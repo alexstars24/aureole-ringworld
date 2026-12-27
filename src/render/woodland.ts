@@ -2,7 +2,7 @@
 // Rebuild the local cast from fixed cells. Time, not entry to a cell,
 // determines which end of a feeding run a returning visitor sees.
 import * as T from 'three/webgpu';
-import { attribute } from 'three/tsl';
+import { attribute,positionWorld,cameraPosition,length,smoothstep } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CIRC,HW,R,stripToWorld } from '../ring/const.ts';
 import { vault,gallery } from '../ring/formations.ts';
@@ -27,8 +27,16 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
   }
   const mat=new T.MeshStandardNodeMaterial({side:T.DoubleSide,roughness:.95,vertexColors:true});
   mat.emissiveNode=attribute('color','vec3').mul(.147);
+  // The cell cache extends beyond the last visible frond. Account for
+  // the ring radius at altitude, the 7.1 m cell corner and rhizome spread.
+  // Use sample coverage, not a second translucent draw or a shrinking hare.
+  const litter=mat.clone();
+  litter.alphaToCoverage=true;
+  const reach=smoothstep(35,26,length(positionWorld.sub(cameraPosition)));
+  litter.opacityNode=reach;
+  litter.maskNode=reach.greaterThan(.06);
   function batch(limit:number,shadow=false){
-    const mesh=new T.InstancedMesh(mergeGeometries(parts),mat,limit);
+    const mesh=new T.InstancedMesh(mergeGeometries(parts),shadow?mat:litter,limit);
     for(const p of parts)p.dispose();parts.length=0;
     mesh.frustumCulled=false;mesh.count=0;
     mesh.receiveShadow=true;mesh.castShadow=shadow;
@@ -51,7 +59,7 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
     blade.setAttribute('position',new T.Float32BufferAttribute(p,3));blade.setIndex(idx);blade.computeVertexNormals();
     paint(blade.rotateY(a),[0x687a33,0x576835,0x849445,0x58642a][i%4]);
   }
-  const ferns=batch(330);
+  const ferns=batch(450);
   // A rosette of arching sedge among the low fronds. Each tapered
   // blade has a folded midrib and a different outward bend.
   for(let i=0;i<16;i++){
@@ -66,7 +74,7 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
     leaf.setIndex(faces);leaf.computeVertexNormals();
     paint(leaf.rotateY(i*2.4),[0x8b923b,0x777835,0x9e9648,0x56652a][i%4]);
   }
-  const sedges=batch(260);
+  const sedges=batch(420);
   // The little fruiting bodies follow the edge of a decaying branch.
   paint(new T.CylinderGeometry(.069,.105,1.48,8).rotateZ(1.48).translate(0,.043,0),0x553720);
   for(let i=0;i<6;i++){
@@ -74,7 +82,7 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
     paint(new T.CylinderGeometry(.014,.023,h+.05,6).translate(x,h*.5-.026,z),0xdac699);
     ellipsoid(x,h,z,h*.46,h*.246,h*.46,i%3?0xb75220:0xd38b3a);
   }
-  const branches=batch(68);
+  const branches=batch(105);
   // Russet backs, white scuts and paired black ear tips are legible down
   // a dim aisle. The haunches rise before an animal bolts into cover.
   ellipsoid(0,.254,-.026,.196,.217,.371,0x976140);
@@ -106,10 +114,10 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
     a=s;b=z;ferns.count=branches.count=sedges.count=0;
     const keep=new Set<number>();
     // Exact 3 m lattice around the ring including its seam.
-    for(let u=Math.floor(s/3)-15;u<=Math.floor(s/3)+15;u++)for(let v=Math.floor(z/3)-15;v<=Math.floor(z/3)+15;v++){
+    for(let u=Math.floor(s/3)-18;u<=Math.floor(s/3)+18;u++)for(let v=Math.floor(z/3)-18;v<=Math.floor(z/3)+18;v++){
       const i=(u+CIRC/3)%(CIRC/3),id=hash(i,v,973);
       const x=3*i+3*(id&65535)/65536,y=3*v+3*(id>>>16)/65536;
-      if(Math.abs(y)>HW-12||Math.hypot(offset(x-s),y-z)>43)continue;
+      if(Math.abs(y)>HW-12||Math.hypot(offset(x-s),y-z)>52)continue;
       const density=cover(x,y);
       if(density<.18)continue;
       const r=mulberry(id);
@@ -132,7 +140,7 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
         }
       }
       // Feed near the cover line in small groups, not at every log.
-      if(r()>.016+.045*gap*(1-gap)*4)continue;
+      if(r()>.016+.045*gap*(1-gap)*4||Math.hypot(offset(x-s),y-z)>43)continue;
       const c=Math.cos(angle),f=Math.sin(angle);
       // Reject a blocked *run*, not the animal halfway through its hop.
       // The trunk list covers this disk plus the tree refresh distance.
@@ -171,10 +179,11 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
         const r=mulberry(n*305+side*19);
         const dx=(171+r()*43)*side,x=vault.s+dx;
         const dz=(2.41+r()**2*8)*(n%2?1:-1),y=vault.z+gallery(dx)+dz;
-        if(Math.hypot(s-x,z-y)>40)continue;
-        const h=ground(x,y),size=.34+.59*r();
+        const size=.34+.59*r(),angle=r()*6.28;
+        if(Math.hypot(s-x,z-y)>52)continue;
+        const h=ground(x,y);
         if(h<12||Math.abs(ground(x,y+.41)-h)>.43)continue;
-        place(ferns,x,y,h-.06,r()*6.28,size,1.3);
+        place(ferns,x,y,h-.06,angle,size,1.3);
       }
     }
     for(const id of runs.keys())if(!keep.has(id))runs.delete(id);
@@ -182,7 +191,8 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
   }
   let last=0;
   return {near,runs,ferns,branches,update(s:number,z:number,t:number,visitor:Visitor|null,trunks:Trunk[],sun:number[]){
-    if(Math.hypot(offset(s-a),z-b)>8||!Number.isFinite(a))refresh(s,z,trunks);
+    const u=Math.round(s/10)*10%CIRC,v=Math.round(z/10)*10;
+    if(u!==a||v!==b)refresh(u,v,trunks);
     const seek=t<last||t-last>1,dt=Math.max(0,Math.min(t-last,.1));last=t;hares.count=near.length=0;
     // Only animals directly startled by the body warn neighbours.
     // A second-hand alarm never relays back or extends its own clock.

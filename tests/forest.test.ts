@@ -95,6 +95,30 @@ it('keeps roots below grade and registers bark and leaf coordinates on every cut
     }
   }
 });
+it('keeps the same broadleaf fans when individual twigs retire',()=>{
+  for(const seed of [...oakSeed,...thornSeeds,alderSeed]){
+    const fans=(cut:number)=>{
+      const g=broadleaf(seed,cut,seed===alderSeed);
+      const {uvc,position}=g.attributes;
+      const shared:number[]=[],bank:number[]=[];
+      for(let i=0;i<uvc.count;i++){
+        const layer=uvc.getZ(i);
+        if(layer!==3&&!(layer===1&&uvc.getW(i)===-2))continue;
+        const out=layer===3?shared:bank;
+        out.push(position.getX(i),position.getY(i),position.getZ(i));
+      }
+      g.dispose();
+      return {shared,bank};
+    };
+    const near=fans(WALK),mid=fans(BANK),far=fans(RIDGE);
+    expect(mid.bank.length).toBeGreaterThan(0);
+    expect(near.bank).toEqual(mid.bank);
+    expect(near.shared).toEqual(mid.shared);
+    expect(mid.shared).toEqual(far.shared);
+    expect(far.bank).toHaveLength(0);
+  }
+});
+
 it('preserves bark, normals, open sky and uncut silhouettes in the distant prints',async()=>{
   const {data,info}=await sharp('src/assets/surfaces/branching.png').ensureAlpha().raw().toBuffer({resolveWithObject:true});
   const size=info.width,n=size*size;

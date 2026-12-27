@@ -7,7 +7,7 @@ import * as THREE from 'three/webgpu';
 import {WALK,BANK,RIDGE,broadleaf,conifer,bush,foliageLayers} from './tree-model.ts';
 import {alderSeed,crownSpan,thornSeeds,thornIndex,oakSeed,spruceSeed,projections} from './branching.ts';
 import {leafCoverage, stripView,RIND} from './surfaces.ts';
-import { attribute, uniformArray, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, length, positionGeometry, normalGeometry, cross, Fn, If, int, dFdx, dFdy, vec2, dot, texture, select, positionWorld, cameraPosition } from 'three/tsl';
+import { attribute, uniform, uniformArray, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, length, positionGeometry, normalGeometry, cross, Fn, If, int, dFdx, dFdy, vec2, dot, texture, select, positionWorld, cameraPosition } from 'three/tsl';
 import { visibleInstances } from './visible.ts';
 import { ambient,leafLight } from './light.ts';
 import { CIRC, R } from '../ring/const.ts';
@@ -138,13 +138,17 @@ function foliageTextures(crowns:Uint8ClampedArray) {
 export interface TreeCtx {
   prints:Uint8ClampedArray; bark:THREE.DataArrayTexture;
   bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any };
-  shadowFn: any; uSun: any; uSunE: any; uTime: any; uCamS: any; uFeet: any;
+  shadowFn: any; uSun: any; uSunE: any; uTime: any; uCamS: any; uEyeHeight:any; uFeet: any;
   /** render layers: detailed near models, cheap distance models (see shadows.ts) */
   layers: { near: number; far: number };
 }
 
-const REFRESH=20;
+// Subdivide the survey, not the draw distance. With a 20 m step a
+// millimetre of travel could replace an entire hillside at once.
+const REFRESH=1;
+const BRUSH_MARGIN=20;
 export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, villages: Village[], detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: TreeCtx, masonry:Masonry, ground:Uint8Array,dryAt:(s:number,z:number)=>number) {
+  const NEAR_B=43,zoom=uniform(1);
   const fol = foliageTextures(C.prints);
   const shape=uniformArray(forms.map((q,i)=>new THREE.Vector4(q.y,q.f,q.b,crownSpan(i))),'vec4');
   const paint=uniformArray(forms.map(q=>new THREE.Vector3(...q.leaf)),'vec3');
@@ -170,7 +174,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const y=p.y.clamp(0,1);
     const vc=attribute('vcol','vec3');
     const isLeaf=uvc.z.greaterThan(.5);
-    const grown=uvc.w.oneMinus().mul(evergreen?smoothstep(0,.17,y):smoothstep(.01,.286,y));
+    const grown=uvc.w.max(0).oneMinus().mul(evergreen?smoothstep(0,.17,y):smoothstep(.01,.286,y));
     const ly=p.y.add(a.mul(grown).mul(y.oneMinus()));
     const bend=shrub?float(0):habit.z.mul(tj.z.mul(.46).add(.77));
     const spread=shrub?float(1):habit.y.mul(y).add(1);
@@ -188,8 +192,8 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
       // alone cannot open a path. Keep the root collar stationary.
       const {touch,push}=brush(ti.x,ti.y,ti.z,C.uFeet);
       sway=sway.add(push.mul(touch.mul(.38)).mul(smoothstep(.04,.83,p.y)));
-      const dist=range;
-      const end=ti.w.mul(32).add(110).min(RB).sub(REFRESH);
+      const dist=length(vec2(range,ti.z.sub(C.uEyeHeight)));
+      const end=ti.w.mul(32).add(110).min(RB).sub(BRUSH_MARGIN);
       scale = ti.w.mul(float(1).sub(smoothstep(end.sub(38),end,dist)));
     }
     const dS = ca.mul(lx).sub(sa.mul(lz)).add(sway.x).mul(scale), dZ = sa.mul(lx).add(ca.mul(lz)).add(sway.y).mul(scale), dH = ly.mul(scale);
@@ -210,7 +214,15 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     // samples reconstructing a twig which is now narrower than a pixel.
     const ft=texture(fol,uvc.xy).depth(uvc.z.sub(1).max(0).round().toInt());
     const dCam=length(positionWorld.sub(cameraPosition));
-    const coverage=select(isLeaf,ft.a,1);
+    // Retire only the fine shoots before the CPU replaces a cut.
+    // Shared fans stay opaque. Both colour and shadow use the eye,
+    // not the light camera; no second copy of the tree is drawn.
+    const centre=shrub?ti.z:ti.z.add(ti.w.mul(.48));
+    const travel=length(vec2(range,centre.sub(C.uEyeHeight)));
+    const limit=shrub?float(NEAR_B):select(uvc.w.lessThan(-1.5),
+      tj.z.mul(39).add(76),tj.z.mul(17).add(38)).mul(zoom);
+    const retained=varying(select(uvc.w.lessThan(0),smoothstep(limit.sub(1.5),limit.mul(.74),travel),1),'shootArea');
+    const coverage=select(isLeaf,ft.a.mul(retained),1);
     leafCoverage(m,coverage,mix(.494,.215,smoothstep(27,130,dCam)));
     // The light camera is kilometres away even for a nearby branch.
     // Do not give every caster the eye's most permissive distant cut.
@@ -275,7 +287,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
   ]);
   const bushes=[WALK,RIDGE].map(cut=>[batch(bush(5,cut),scrub,cut),batch(bush(43,cut,true),scrub,cut)]);
   const kinds=[...trees.flat(),...bushes.flat()];
-  const NEAR_B=43;
+
   const fAt=forestSampler(forest);
   function treeSlot(form:number){
     const id=profile(form),kind=treeForm(form),thorn=thornIndex(id);
@@ -301,6 +313,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
       // zooming so a smooth lens does not rebuild the whole grove per frame.
       const lens=fov<31?1.58:fov<46?1.25:1;
       if(camS===lastS&&camZ===lastZ&&camH===lastH&&lens===lastLens)return;
+      zoom.value=lens;
       lastS=camS;lastZ=camZ;lastH=camH;lastLens=lens;trunks.length=0;
       for(const k of kinds)k.n=0;
       crowns.split(eye,520,(a,i)=>{

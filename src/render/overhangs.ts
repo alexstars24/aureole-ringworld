@@ -4,7 +4,7 @@ import { talus } from '../ring/talus.ts';
 import { mineralGrowth } from './dripstone.ts';
 import { garden, orchard, vault, gallery } from '../ring/formations.ts';
 import type { Masonry } from '../ring/masonry.ts';
-import { bridgeTop, caveCap, upperPassage, footbridge, seedBed, type Corner, type Stratum } from '../ring/strata.ts';
+import { bridgeTop, nurseryWalk, caveCap, upperPassage, footbridge, seedBed, type Corner, type Stratum } from '../ring/strata.ts';
 import { mulberry } from '../ring/noise.ts';
 import { type Builder, STONE, WOOD, JOINERY, KARST, EARTH } from './masonry-kit.ts';
 
@@ -37,11 +37,9 @@ function rigidSpar(b:Builder,body:Masonry,s:number,d:number){
   };
 }
 
-type Kind='soil'|'plank';
-function emit(b:Builder,body:Masonry,bed:Stratum,kind:Kind){
+function emitBed(b:Builder,body:Masonry,bed:Stratum){
   body.strata.push(bed);
   b.at(bed.origin.s,bed.origin.z,Math.PI/2);
-  const walk=kind==='plank';
   const face=(p:number[][],col:number[],code:number,side=false)=>{
     const n=unit(cross(delta(p[1],p[0]),delta(p[2],p[0])));
     const uv=p.map(([x,y,z])=>side?[Math.abs(n[0])>.65?z:x,y]:[x+y*.21,z+y*.11]);
@@ -53,12 +51,12 @@ function emit(b:Builder,body:Masonry,bed:Stratum,kind:Kind){
     const x=points.reduce((a,p)=>a+p.x,0)/points.length,z=points.reduce((a,p)=>a+p.z,0)/points.length;
     const strata=.91+.12*Math.sin(x/13+z/18)+.065*Math.sin(.41*z-.2*x);
     const lawn=Math.abs(z)<4?[.603,.449,.283]:[.247,.289,.092];
-    face(points.map(top),walk?heartwood:tone(lawn,strata),walk?WOOD:Math.abs(z)>=4?EARTH:STONE);
-    face(points.map(bottom).reverse(),walk?heartwood:tone(verdigris,strata),walk?WOOD:STONE);
+    face(points.map(top),tone(lawn,strata),Math.abs(z)>=4?EARTH:STONE);
+    face(points.map(bottom).reverse(),tone(verdigris,strata),STONE);
     if(cut){
       const [a,c]=cut;
-      face([bottom(a),bottom(c),top(c),top(a)],walk?heartwood:bone,walk?WOOD:STONE,true);
-      if(!walk){
+      face([bottom(a),bottom(c),top(c),top(a)],bone,STONE,true);
+      if(a.x!==nurseryWalk.end||c.x!==nurseryWalk.end){
         spar(b,top(a),top(c),.179,.179,brass,JOINERY);
         spar(b,bottom(a),bottom(c),.186,.186,metal,JOINERY);
       }
@@ -192,28 +190,52 @@ function vaults(b:Builder,body:Masonry,ground:(s:number,z:number)=>number,plain:
   talus(body,ground,cap,bridge);
 }
 
-function nursery(b:Builder,body:Masonry){
-  const soil=seedBed(),ramp=footbridge();
-  emit(b,body,soil,'soil');emit(b,body,ramp,'plank');
+// A single skin, including a V joint rather than a crack above a
+// second drawable surface. In strip coordinates the bevel is 6 mm.
+export function nurseryDeck(b:Builder,body:Masonry){
+  const {start,end,half,board,thickness}=nurseryWalk;
+  body.strata.push(footbridge());
   b.at(garden.s,garden.z,Math.PI/2);
-  // An access walk, not a suspension rig. Both rails have finger-width
-  // return strips. The stanchions start under, not on top of, the deck.
-  for(let x=-300;x< -76;x+=4){
-    const h=bridgeTop(x),y=bridgeTop(x+4);
-    for(const sign of [-1,1]){
-      const z=sign*2.29;
-      spar(b,[x,h-.66,z],[x+4,y-.66,z],.27,.27,metal,JOINERY,5);
-      spar(b,[x,h-.21,z],[x,h+1.15,z],.087,.079,heartwood);
-      spar(b,[x,h+1.13,z],[x+4,y+1.13,z],.083,.083,brass,JOINERY);
-      spar(b,[x,h+.62,z],[x+4,y+.62,z],.036,.036,metal,JOINERY);
-      body.add(garden.s+x,garden.z+z,.18,.18,h-.22,h+1.15,true);
+  for(let x=start;x<end;x+=board){
+    const h=bridgeTop(x),y=bridgeTop(x+board),id=b.saw(x,h,-half);
+    const tint=tone([.391,.232,.118],.94+.072*Math.cos(x*29));
+    const section=(u:number,recess:number)=>[x+u,h+(y-h)*u/board-recess];
+    const rim=[section(0,x===start?0:.006),section(.013,0),section(board-.013,0),
+      section(board,x+board===end?0:.006)];
+    for(let j=1;j<rim.length;j++){
+      const [a,A]=rim[j-1],[c,C]=rim[j];
+      const n=unit([A-C,c-a,0]);
+      b.quad([[a,A,-half],[a,A,half],[c,C,half],[c,C,-half]],
+        [[0,a-x],[2*half,a-x],[2*half,c-x],[0,c-x]],n,tint,WOOD,id);
+      for(const z of [-half,half]){
+        const lo=bridgeTop(a)-thickness,hi=bridgeTop(c)-thickness;
+        b.quad([[a,lo,z],[c,hi,z],[c,C,z],[a,A,z]],[[0,0],[c-a,0],[c-a,C-hi],[0,A-lo]],
+          [0,0,Math.sign(z)],heartwood,WOOD,id);
+      }
     }
-    for(let j=0;j<8;j++){
-      const u=x+.5*j;
-      b.rake(u,bridgeTop(u)+.024,u+.48,bridgeTop(u+.48)+.024,-2.54,2.54,.08,
-        tone([.391,.232,.118],.88+.134*Math.cos(u*29)),WOOD);
+    b.quad([[x,h-thickness,-half],[x+board,y-thickness,-half],[x+board,y-thickness,half],[x,h-thickness,half]],
+      [[0,0],[0,board],[2*half,board],[2*half,0]],unit([y-h,-board,0]),heartwood,WOOD,id);
+  }
+  const h=bridgeTop(start);
+  b.quad([[start,h,-half],[start,h-thickness,-half],[start,h-thickness,half],[start,h,half]],
+    [[0,0],[0,thickness],[2*half,thickness],[2*half,0]],[-1,0,0],heartwood,WOOD);
+  const rail=rigidSpar(b,body,garden.s,garden.z);
+  for(const z of [-2.29,2.29]){
+    for(let x=start;x<=end;x+=4){
+      const h=bridgeTop(x),y=bridgeTop(x+4);
+      rail([x,h,z],[x,h+1.13,z],.087,.079,heartwood);
+      if(x===end)break;
+      rail([x,h-.76,z],[x+4,y-.76,z],.21,.21,metal,JOINERY,6);
+      rail([x,h+1.13,z],[x+4,y+1.13,z],.083,.083,brass,JOINERY);
+      rail([x,h+.62,z],[x+4,y+.62,z],.036,.036,metal,JOINERY);
     }
   }
+}
+
+function nursery(b:Builder,body:Masonry){
+  const soil=seedBed();
+  emitBed(b,body,soil);
+  nurseryDeck(b,body);
   // Drainage ribs end at the shell. Two field housings sit under solid
   // growing beds, leaving the rain opening and both shores clear.
   for(const sign of [-1,1]){

@@ -36,6 +36,14 @@ Prefer a shared procedural plan for recurring forms. Use geometry for silhouette
 
 Preserve the old camera, lens, resolution, hour and sun. Compare both builds on foot, at middle distance, in retreat, across a habitat boundary and in reverse. Separate a pigment stain from cast shadow and slope light. Test where obstacles meet and where passage must remain open. Measure the moving route and a control; use the [field checks](PLAYTESTING.md). If extra noise, decals or props leave the same symptom, retire the failed approach instead of stacking another correction. Record useful sources, rejected alternatives, matched views, cost and the remaining difference in the [development log](DEVLOG.md). Neither a passing threshold nor a generated image is a visual verdict.
 
+## Motion and ground contact
+
+Run `PROBE=1 WALK=1 DIFF=1 node tools/continuity.mjs Ringworld.html /tmp/ring-travel` after building. Use `ONLY=boards,lip,marsh,sand,rise` for a subset. Use the same script on both builds. It drives the real renderer with a fixed clock, then uses the normal controller for the long crossing. A return difference counts pixels with any colour channel changing by more than 12/255. The separate probe counts green-channel changes above 32/255 in three equal 4 mm steps, including the crossing. Inspect at play speed too: a sweep statistic includes ordinary parallax.
+
+- On the Hanging Nursery, follow the grain across the seam, then look back towards the slope. One board skin, shallow bevels, a recessed underside and open space between the rail members. The island takes over at the end of the final board.
+- On wet ground, the shoulder belongs to the path, not a triangle in the terrain mesh. On dry ground, individual clumps outlive the connected bed. The last clumps should not turn into a freckled brown coating. Compare `marsh`, `hill`, `sand`, `lee` and `wash` from both directions.
+- Keep broad fans on their actual branch when fine shoots retire. Preserve the centre of a stand during a vertical flight. Revisit the same root after turning and after the light changes. Compare the quay as a control. A still pair cannot show a one-frame change.
+
 ## Pasture across distance
 
 **Read the work, not just the species.** Short leaves lean with the return cut along the processional walk. At a market, the wheelway is bare, the verge cropped and the fields independent. Outside town, a taller swale can cross a low grazed area. From a ridge look for broken groups of different ages, grass between them, and long gaps through which the next rise is visible.
