@@ -107,19 +107,19 @@ fn skyRadiance(dir: vec3f, phi: f32, time: f32, px: f32, day: f32) -> vec3f {
 // Air: layered density inside the cylinder r < R between the walls. Returns inscattered
 // radiance (rgb) and mean transmittance (a) along the ray from ro, length tmax.
 export const ATMO = `
-fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32) -> vec4f {
+fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32, surface: vec3f, night: f32) -> vec3f {
   // ray segment inside the cylinder
   let a = dot(rd.xy, rd.xy); let b = dot(ro.xy, rd.xy); let c = dot(ro.xy, ro.xy) - RR * RR;
   let disc = b * b - a * c;
-  if (disc <= 0.0 || a < 1e-12) { return vec4f(0.0, 0.0, 0.0, 1.0); }
+  if (disc <= 0.0 || a < 1e-12) { return surface; }
   let sq = sqrt(disc);
   var t0 = max((-b - sq) / a, 0.0); var t1 = min((-b + sq) / a, tmax);
   // between the walls (air spills a little over their tops)
   if (abs(rd.z) > 1e-6) {
     let za = (-HW - ro.z) / rd.z; let zb = (HW - ro.z) / rd.z;
     t0 = max(t0, min(za, zb)); t1 = min(t1, max(za, zb));
-  } else if (abs(ro.z) > HW) { return vec4f(0.0, 0.0, 0.0, 1.0); }
-  if (t1 <= t0) { return vec4f(0.0, 0.0, 0.0, 1.0); }
+  } else if (abs(ro.z) > HW) { return surface; }
+  if (t1 <= t0) { return surface; }
   // thinner than Earth's air at sea level (the Veil holds a lower pressure): across the ring,
   // 7.6 km of air, the far side keeps its shapes instead of drowning in blue
   let sR = vec3f(5.8e-6, 13.5e-6, 33.1e-6) * 1.58;
@@ -134,7 +134,8 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32) -> vec4f {
   var S = vec3f(0.0); var T = vec3f(1.0);
   // The same ray can cross a sunlit bank and the shadow of the rim.
   // Integrate a warm forward lobe through the low air; high air stays blue.
-  let forward = pow(max(0.,mu), 6.);
+  let solar = max(0.,mu)*max(0.,mu);
+  let forward = solar*solar*solar;
   // Project the view ray along the sun onto the sunward opening. Inside
   // its circle the air is lit. The sun's fixed tilt keeps sun.z positive.
   let slope = sun.xy / sun.z;
@@ -153,8 +154,9 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32) -> vec4f {
   // Integrate the damp valley layer separately from the thin high air.
   // Only spend a short path in it when looking across the axis. Sample
   // density at the ends too: a long ray can skip both valley floors.
+  var start = ro + rd*t0;
+  var radius = length(start.xy);
   for (var i = 0; i < n; i++) {
-    let start = ro + rd * (t0 + f32(i) * dt);
     let P = start + rd * (0.5 * dt);
     // Average visibility on each half-step, rather than picking a random
     // shadow sample per pixel. For signed margins a,b the lit fraction is
@@ -169,7 +171,9 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32) -> vec4f {
     let lit = .5 + .25 * dot((edge.xy + edge.yz) / (soft.xy + soft.yz), vec2f(1.0));
     rim += stride;
     entry = edge.z;
-    let r = vec3f(length(start.xy),length(P.xy),length((start + rd*dt).xy));
+    start += rd*dt;
+    let r = vec3f(radius,length(P.xy),length(start.xy));
+    radius = r.z;
     let air = smoothstep(vec3f(RR-490.),vec3f(RR-39.),r);
     let valley = dot(air,vec3f(.167,.666,.167));
     // A damp layer just above the low meadows. The long view across
@@ -186,7 +190,6 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32) -> vec4f {
     let pollen = max(0.,valley-moisture)*.000041;
     let fog = (.000048+.000042*low)*valley + moisture*(.000062+.000174*low*low);
     let warm = mix(vec3f(1.,.964,.91),vec3f(1.,.514,.229),low*(.53+.47*valley));
-    let solar = max(0.,mu)*max(0.,mu);
     let mist = mix(vec3f(.163,.298,.502),warm*.77,solar*.76)*fog*(.052+lit*.948);
     let dust = warm * (fog+.000011) * (.05+forward*(.32+low*.87)) * lit;
     let scat = (sR*phR + sM*phM*warm) * sunE * lit + mix(sR*sunE*.011,diffuse,lit) + mist + dust;
@@ -196,6 +199,11 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32) -> vec4f {
     S += T * (scat+suspended) * (1.0 - Ts) / extinction;
     T *= Ts;
   }
-  return vec4f(S, dot(T, vec3f(.2126,.7152,.0722)));
+  // The same column which scatters blue light into the view removes
+  // it from distant stone. A grey transmission loses this separation.
+  // Compress only the far solid surface seen from the night side.
+  let transmitted=surface*T;
+  let Y=dot(transmitted,vec3f(.21,.72,.07));
+  return S+transmitted/(1.+night*min(1.28,1.52*Y));
 }
 `;

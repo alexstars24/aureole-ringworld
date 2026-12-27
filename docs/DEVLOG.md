@@ -2,6 +2,22 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Moving crowns, receivers and air · Codex
+
+**From `e349340`:** run `npm run build`; no rebake or save migration. 358 tests passed in 44 files. No change to the scale policy, four-sample coverage, collisions, planting sites or draw distance.
+
+- **Tree handoff.** Within the last 18 m of the detailed range, prepare both cuts from one root. Fade with the live eye, not the rounded survey; retain a full crown if a detailed batch is full. The mixed list alone tags paired forms. Pack the weight with existing varyings: adding a new location exceeded the device limit. Preserve the independent light silhouette.
+- **Shadows.** Replaying the dry margin with only the near maps forced current removed a directional return error that extra held frames did not. Refresh both above three near texels of eye motion (about 22 cm), otherwise retain the staggered updates. `PROBE=1 WALK=1 DIFF=1 node tools/continuity.mjs Ringworld.html <out>` at 800 × 500: across 32 probes the worst middle 4 mm step fell from 66 to 21 green deltas >32. At 90.5 / 150.5 m: 66 / 18 to 0 / 0. Of 19 forward/return routes, 14 had no pixels changing by >12 in any channel; the other five had one each (grove 59 → 1, sand 109 → 1, lip 19 → 0). The controller crossed 223.08 m each way, maximum step 0.031 m. Ten sun-only views: zero steps or return pixels ≥8; one frozen pair at 10995 summed to 216 grey levels. Added peak and count diagnostics and repeated all ten: zero frozen differences. Keep this view in the suite.
+- **Cost and light.** Skipping the land draw in a diagnostic copy saved roughly 30 ms at the dune, not a prediction of achievable speedup. Hoisting repeated cell hashes did not help there; removing portal masks or forcing all distant material after 25 m is not safe. Keep one material generator. Fade small scans by projected size (last scan at 0.38 m/pixel); only omit the fine graph when every point is outside its reach. Retain structural layers, folded vertices and portal masks. Skip empty grass samples and bank tracing without a receiver. Twelve water views, 16,139 projected wet samples, none missing. Rocks and both tree cuts use directional sky fill. Apply colour-dependent transmission before adding scattered light, reusing the previous segment endpoint.
+- **Frame survey.** Chrome WebGPU, 1280 × 832 at 2×. Same ten views as the entry below; `MOVE=1 WARMUP_MS=1800`, 2.4 s per view, old then new. Adaptive median/minimum of view means 51.7/33.4 → 55.4/38.1 fps; new end scales .350–.455, worst p95 46.0 ms, frames >50 ms 11 → 5. Fixed 1920 × 1248 median/minimum 33.7/19.3 → 36.8/22.6, frames >50 ms 71 → 19. Reverse-order retest below: 4 s warm-up and 4 s movement each. No fixed pass yet. Isolate high-percentile hill frames before changing the refresh policy; no cold-entry or thermal endurance claim.
+
+| Fixed retest | fps old → new | p95 ms old → new | >50 ms old → new |
+|---|---:|---:|---:|
+| desert-rib | 19.5 → 22.1 | 91.0 → 81.6 | 45 → 21 |
+| wet-meadow | 28.2 → 28.6 | 51.1 → 47.5 | 6 → 4 |
+| hill-pasture | 22.7 → 22.6 | 63.6 → 79.8 | 17 → 12 |
+| waterline | 18.9 → 22.3 | 79.5 → 54.1 | 37 → 17 |
+
 ## 2026-12-15 · Nursery crossing and moving vegetation · Codex
 
 **From `2d9b888`:** `npm run build`; no terrain or places rebake. See [motion and ground contact](ART.md#motion-and-ground-contact) for the reproducible checks. No change to the save format, controls or rendering scale policy.

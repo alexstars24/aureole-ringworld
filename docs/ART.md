@@ -44,6 +44,9 @@ Run `PROBE=1 WALK=1 DIFF=1 node tools/continuity.mjs Ringworld.html /tmp/ring-tr
 - On wet ground, the shoulder belongs to the path, not a triangle in the terrain mesh. On dry ground, individual clumps outlive the connected bed. The last clumps should not turn into a freckled brown coating. Compare `marsh`, `hill`, `sand`, `lee` and `wash` from both directions.
 - Keep broad fans on their actual branch when fine shoots retire. Preserve the centre of a stand during a vertical flight. Revisit the same root after turning and after the light changes. Compare the quay as a control. A still pair cannot show a one-frame change.
 
+- Cross the last branch-to-crown change both vertically and sideways. At (4935, −151), bracket absolute heights 90.5 and 150.5 m. A full tree batch must retain a complete far silhouette. Test the shadow separately: cross the sand verge and landing in steps larger than three near shadow texels, then repeat at walking pace. `tools/shadow-motion.mjs` distinguishes total frozen variation, largest frozen delta and pixels changing by at least eight grey levels.
+- Inspect the same cliff on both sides of the last ground scan. Fine grain should die away continuously, not remove geological bedding or leave a tile-shaped transition. Check sky and ground in the same exposure: atmospheric transmission is per colour channel; transmitted surface light and scattered light must stay separate.
+
 ## Pasture across distance
 
 **Read the work, not just the species.** Short leaves lean with the return cut along the processional walk. At a market, the wheelway is bare, the verge cropped and the fields independent. Outside town, a taller swale can cross a low grazed area. From a ridge look for broken groups of different ages, grass between them, and long gaps through which the next rise is visible.

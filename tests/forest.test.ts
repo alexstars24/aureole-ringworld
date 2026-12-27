@@ -1,3 +1,4 @@
+import {treeCut,treeReach} from '../src/render/crowns.ts';
 import {brushSurvey,brushRadius} from '../src/ring/understory.ts';
 import { expect, it } from 'vitest';
 import sharp from 'sharp';
@@ -6,6 +7,17 @@ import {spruceSeed,oakSeed,thornSeeds,alderSeed,projections} from '../src/render
 import { CIRC, HW, NX, NZ, stripToWorld } from '../src/ring/const.ts';
 import { ALDER, BROAD, FIR, PLANTED, crownCount, forms, habit, range2, shadeRoot, treeForm } from '../src/ring/stands.ts';
 import { FX, FZ, forestSampler } from '../src/ring/forest.ts';
+it('keeps both representations at the same root while crossing the last tree cut',()=>{
+  for(const lens of [1,1.25,1.58])for(const form of [0,PLANTED-1,PLANTED]){
+    const end=treeReach(13,.6,form,lens);
+    const sample=(d:number)=>treeCut(range2(CIRC-.2,0,30,.2,0,30+d),end);
+    const cuts=[end-20,end-16,end-9,end-1,end+1].map(sample);
+    expect(cuts).toEqual(['near','overlap','overlap','overlap','far']);
+    expect(treeReach(99,1,form,lens)).toBeLessThanOrEqual(462);
+  }
+  expect(treeReach(11,.4,PLANTED,1)-treeReach(11,.4,0,1)).toBeCloseTo(44);
+});
+
 it('allocates whole texture rows, including a complete far rim',()=>{
   expect(Number.isInteger(FX) && Number.isInteger(FZ)).toBe(true);
 });

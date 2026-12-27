@@ -7,7 +7,7 @@ import * as THREE from 'three/webgpu';
 import {WALK,BANK,RIDGE,broadleaf,conifer,bush,foliageLayers} from './tree-model.ts';
 import {alderSeed,crownSpan,thornSeeds,thornIndex,oakSeed,spruceSeed,projections} from './branching.ts';
 import {leafCoverage, stripView,RIND} from './surfaces.ts';
-import { attribute, uniform, uniformArray, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, length, positionGeometry, normalGeometry, cross, Fn, If, int, dFdx, dFdy, vec2, dot, texture, select, positionWorld, cameraPosition } from 'three/tsl';
+import { attribute, uniform, uniformArray, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, length, positionGeometry, normalGeometry, cross, Fn, If, int, dFdx, dFdy, vec2, vec4, dot, texture, select, positionWorld, cameraPosition } from 'three/tsl';
 import { visibleInstances } from './visible.ts';
 import { ambient,leafLight } from './light.ts';
 import { CIRC, R } from '../ring/const.ts';
@@ -16,7 +16,7 @@ import { mulberry } from '../ring/noise.ts';
 
 import type { Masonry } from '../ring/masonry.ts';
 import { surveyStands, treeForm, profile, forms, range2, ALDER, FIR } from '../ring/stands.ts';
-import { distantCrowns, standTint } from './crowns.ts';
+import { distantCrowns, standTint, treeReach, treeCut, crownBlend } from './crowns.ts';
 import type { Village } from '../ring/villages.ts';
 import { forestSampler } from '../ring/forest.ts';
 
@@ -166,7 +166,8 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const ds=ti.x.sub(C.uCamS.x).abs(),range=length(vec2(ds.min(float(CIRC).sub(ds)),ti.y.sub(C.uCamS.y)));
     let sway=blown(ti.x,ti.y,windTime).sub(.18).mul(shrub?.084:.031)
       .add(flutter.mul(shrub?.013:.003)).mul(flex).mul(smoothstep(485,175,range)).mul(heading(ti.x,ti.y,windTime));
-    const habit=(shape as any).element(tj.w.toInt());
+    const kind=shrub?tj.w:tj.w.mod(forms.length).round();
+    const habit=(shape as any).element(kind.toInt());
     const a=shrub?float(0):habit.x.add(tj.z.sub(.5).mul(.124));
     // A crowded tree loses its low branches. A windward crown grows
     // sideways after it has cleared the trunk. Moving all the vertices
@@ -206,10 +207,12 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const nS = normalize(vec3(ca.mul(nx).sub(sa.mul(nz)),ny,sa.mul(nx).add(ca.mul(nz))));
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
     const tint0=mix(vec3(.84,.94,.85),vec3(1.18,1.08,.96),tj.z);
-    const dye=shrub?mix(vec3(1),vec3(1.63,1.01,.64),tj.w):(paint as any).element(tj.w.toInt());
+    const dye=shrub?mix(vec3(1),vec3(1.63,1.01,.64),tj.w):(paint as any).element(kind.toInt());
     const leaves=standTint(ti.x,ti.y,evergreen?.4:1).mul(tint0).mul(dye);
     const bark=mix(vec3(.8,.74,.68),vec3(1.19,1.16,1.08),tj.z);
-    const col=varying(vc.mul(select(isLeaf,leaves,bark)),'treeColour');
+    const weight=shrub?float(1):crownBlend(C,ti,tj,tj.w,zoom,false);
+    const branch=varying(vec4(vc.mul(select(isLeaf,leaves,bark)),weight),'treeColour');
+    const col=branch.rgb;
     // Turning a leaf edge-on should filter its width, not spend four
     // samples reconstructing a twig which is now narrower than a pixel.
     const ft=texture(fol,uvc.xy).depth(uvc.z.sub(1).max(0).round().toInt());
@@ -223,7 +226,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
       tj.z.mul(39).add(76),tj.z.mul(17).add(38)).mul(zoom);
     const retained=varying(select(uvc.w.lessThan(0),smoothstep(limit.sub(1.5),limit.mul(.74),travel),1),'shootArea');
     const coverage=select(isLeaf,ft.a.mul(retained),1);
-    leafCoverage(m,coverage,mix(.494,.215,smoothstep(27,130,dCam)));
+    leafCoverage(m,coverage,mix(.494,.215,smoothstep(27,130,dCam)),branch.w);
     // The light camera is kilometres away even for a nearby branch.
     // Do not give every caster the eye's most permissive distant cut.
     m.maskShadowNode=coverage.greaterThan(.5);
@@ -264,7 +267,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     const through=varying(dot(nW,fr.up).mul(.375).add(.625),'leafUp');
     const incident=leafLight(C.uSun,normalize(cameraPosition.sub(C.bend(ti.x,ti.z,ti.y))),dot(fr.up,C.uSun));
     const glow=varying(select(isLeaf,incident,vec3(0)),'leafLight').mul(through).mul(day);
-    m.emissiveNode=colour.mul(ambient(day,through,C.uSunE,varying(dot(fr.up,C.uSun),'vSunHeight')).add(glow));
+    m.emissiveNode=colour.mul(ambient(day,through,C.uSunE,dot(sky,C.uSun),dot(normal,C.uSun)).add(glow));
     return m;
   }
 
@@ -299,7 +302,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
       timber(s,z,h,H,angle,width,tint,profile(form),trees[WALK][treeSlot(form)].geo.userData.wood));
   const survey=surveyStands(world,villages,masonry.strata,fAt,detailAt,allow,ground,fits,dryAt);
   const understory=brushSurvey(world,fAt,detailAt,allow,survey.roots,fits,dryAt);
-  const crowns=distantCrowns(scene,fol,C,survey,shape,paint);
+  const crowns=distantCrowns(scene,fol,C,survey,shape,paint,zoom);
   const trunks:Timber[]=[];
   let lastS=NaN,lastZ=NaN,lastH=NaN,lastLens=0;
   return {
@@ -322,18 +325,18 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         const id=profile(form);
         // Several irregular boundaries instead of a whole row changing
         // shape at once. Keep the tallest silhouettes detailed longer.
-        const reach=Math.min(462,(110+height*3.32+tint*38+(form>=forms.length?44:0))*lens);
-        if(d2>reach*reach)return false;
+        const band=treeCut(d2,treeReach(height,tint,form,lens));
+        if(band==='far')return band;
         const cut=d2<((38+17*tint)*lens)**2?WALK:d2<((76+39*tint)*lens)**2?BANK:RIDGE;
         const slot=treeSlot(form);
         const K=trees[cut][slot];
         // A full batch falls back to the distant cut at the same root.
         if(d2<105**2)trunks.push(timber(s,z,h,height,angle,width,tint,id,trees[WALK][slot].geo.userData.wood));
-        if(K.n>=K.limit)return false;
+        if(K.n>=K.limit)return 'far';
         const o=4*K.n++;
         K.inst[o]=s;K.inst[o+1]=z;K.inst[o+2]=h;K.inst[o+3]=height;
-        K.inst2[o]=angle;K.inst2[o+1]=width;K.inst2[o+2]=tint;K.inst2[o+3]=profile(form);
-        return true;
+        K.inst2[o]=angle;K.inst2[o+1]=width;K.inst2[o+2]=tint;K.inst2[o+3]=form;
+        return band;
       });
       for(const p of survey.shrubs){
         if(Math.abs(p.s-camS)>RB&&Math.abs(p.s-camS)<CIRC-RB)continue;

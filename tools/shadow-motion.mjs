@@ -53,10 +53,13 @@ try {
     shots.push(await sharp(shot).greyscale().raw().toBuffer());
    }
    const first=shots[1],last=shots.at(-1);
-   let fixed=0,net=0,variation=0,jumps=0;
+   let fixed=0,fixedPeak=0,fixedJumps=0,net=0,variation=0,jumps=0;
    const diff=Buffer.alloc(first.length);
    for(let j=0;j<first.length;j++){
-     fixed+=Math.abs(first[j]-shots[0][j]);
+     const frozen=Math.abs(first[j]-shots[0][j]);
+     fixed+=frozen;
+     fixedPeak=Math.max(fixedPeak,frozen);
+     if(frozen>=8)fixedJumps++;
      net+=Math.abs(first[j]-last[j]);
      let path=0;
      for(let k=2;k<shots.length;k++){
@@ -84,7 +87,7 @@ try {
    assert(returned<first.length*.01,'Did not return to the same projected view');
    assert(fixed<first.length*.02,'Frozen view changed');
    assert(net>1000,'Missing sunlight motion');
-   console.log(s,{fixed,variation,net,reversals:variation-net,jumps,returned});
+   console.log(s,{fixed,fixedPeak,fixedJumps,variation,net,reversals:variation-net,jumps,returned});
    await sharp(diff,{raw:{width:800,height:500,channels:1}}).png().toFile(`${out}/${s}-reverse.png`);
  }
  assert.deepEqual(errors,[]);

@@ -435,19 +435,24 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   });
   // Shared with the physical tufts below, including during aerial travel.
   const uGrassFade=uniform(1);
-  const terrainMat = new THREE.MeshStandardNodeMaterial();
   const landPosition=bend(snapS,hV,zV);
-  terrainMat.setupPositionView=stripView;
-  terrainMat.positionNode=landPosition;
   // The sun needs the exact same cut and relief, but land is opaque.
   // Using the eye material made the depth pass build the entire ground
   // colour graph just to recover an alpha of one.
   const reliefOnly=new THREE.MeshBasicNodeMaterial();
   reliefOnly.positionNode=landPosition;
-  terrainMat.maskNode=reliefOnly.maskNode=upper.w.greaterThanEqual(0);
-  reliefOnly.shadowSide=terrainMat.shadowSide;
-  (terrainMat as any).receivedShadowPositionNode=varying(landPosition,'vWorldT');
-  {
+  reliefOnly.maskNode=upper.w.greaterThanEqual(0);
+  // Specialise the same surface graph, not a second palette. On a
+  // whole patch beyond the final scan footprint even the widest soil
+  // photograph contributes exactly its mean. Keep the geological cuts.
+  const scanLimit=.38;
+  function landMaterial(remote:boolean){
+    const terrainMat=new THREE.MeshStandardNodeMaterial();
+    terrainMat.setupPositionView=stripView;
+    terrainMat.positionNode=landPosition;
+    terrainMat.depthFunc=THREE.LessDepth;
+    if(!remote)terrainMat.maskNode=reliefOnly.maskNode;
+    (terrainMat as any).receivedShadowPositionNode=varying(landPosition,'vWorldT');
     // Cost-conscious terrain shading: slope, drainage, forest and noise come from precomputed
     // textures (one sample each), and material layers with no weight here are not sampled at all.
     const s = vStrip.x, h = vStrip.y, z = vStrip.z;
@@ -528,10 +533,10 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       if(q===qZH)return across(at,uv);
       return at(uv);
     };
-    const farFade = smoothstep(1.12,.24,pixel);
+    const farFade = smoothstep(scanLimit,.12,pixel);
     // Skip a photograph only when its contribution is exactly zero.
     // The physical ground cover beneath it remains at every distance.
-    const photo=(fade:any)=>(c:any,amount:number)=>Fn(()=>{
+    const photo=(fade:any)=>(c:any,amount:number)=>remote?vec3(1):Fn(()=>{
       const v=vec3(1).toVar();
       If(fade.greaterThan(0),()=>{
         const mean=dot(c,vec3(.3,.55,.15));
@@ -693,7 +698,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         alb.assign(litter);
         // A 7 cm cup on a 45 cm pitch covers less than 2% of the soil.
         // Let small flecks carry that area past the last whole flower.
-        If(dist.lessThan(134).and(dist.greaterThan(16)),()=>{
+        if(!remote)If(dist.lessThan(134).and(dist.greaterThan(16)),()=>{
           const ffT=flowerField(pN,cold,arid,wet,straw,dq);
           const tint=select(ffT.sp.equal(1),vec3(.66,.46,.03),select(ffT.sp.equal(3),vec3(.62,.05,.025),vec3(.62,.20,.4)));
           const blooming=ffT.sp.equal(1).or(ffT.sp.equal(3)).or(ffT.sp.equal(4));
@@ -705,7 +710,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       });
       If(dryW.greaterThan(ON), () => {
         const dryAlb = vec3(.34,.28,.2).toVar();
-        If(terr.lessThan(.99).and(groundFade.greaterThan(ON)),()=>{
+        if(!remote)If(terr.lessThan(.99).and(groundFade.greaterThan(ON)),()=>{
           dryAlb.mulAssign(detailG(col1(L.dry,pN,dq,4),1.1));
         });
         // canyon country is not one ground: red gravel for the most part, drifts of paler sand,
@@ -719,7 +724,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
           sand.mulAssign(mix(vec3(1),vec3(1.129,1.172,1.223),stoss.mul(lee)));
           const fragments=smoothstep(.036,.193,cover.z.negate().add(n3f.mul(.054)));
           const shingle=lag.mul(fragments.mul(.55).add(.058));
-          If(groundFade.greaterThan(ON),()=>{
+          if(!remote)If(groundFade.greaterThan(ON),()=>{
             If(lee.lessThan(.99).or(lag.greaterThan(ON)),()=>{
               gravel.mulAssign(detailG(col1(L.gravel,pN,dq,3.2),1));
               crust.mulAssign(detailG(col1(L.dry,pN,dq,4),.9));
@@ -745,7 +750,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         // Retire the small rock photograph as soon as it no longer
         // survives filtering. Sides turn around corners without a seam.
         const raw=vec3(1).toVar();
-        If(groundFade.greaterThan(ON),()=>{
+        if(!remote)If(groundFade.greaterThan(ON),()=>{
           If(sideW.lessThan(.99),()=>{raw.assign(col1(L.rock,pN,dq,8));});
           If(sideW.greaterThan(ON),()=>{
             const side=wallTexture(col1,L.rock,8).toVar();
@@ -951,8 +956,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       // its pigment. Otherwise one stain spans grass, snow and buildings.
       return alb;
     })();
-    const kd = smoothstep(1.12,.084,footprint).mul(1.1).mul(max(groundFade,rockW.mul(farFade)));
-    const detailNormal = Fn(() => {
+    const kd = smoothstep(scanLimit,.084,footprint).mul(1.1).mul(max(groundFade,rockW.mul(farFade)));
+    const detailNormal = remote?vec3(0,0,1):Fn(() => {
       const nd = vec3(0, 0, 1).toVar();
       If(groundFade.greaterThan(ON).or(rockW.greaterThan(ON).and(farFade.greaterThan(ON))), () => {
         If(dryW.lessThan(.99).and(rockW.lessThan(.99)),()=>{nd.assign(mix(nd,nrm1(L.dry,pN,dq,turfScale),canopy));});
@@ -1016,7 +1021,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // A separate heel and forefoot, with a raised lip of displaced grain.
     // The terrain already accounts for the bank, leeward sand and snowline.
     const soft=max(max(snowW,lee.mul(crust.oneMinus())),max(shoreW,max(SH.wetBand,SH.bank.mul(.66))));
-    const tread=Fn(()=>{
+    const tread=remote?float(1):Fn(()=>{
       const pressed=float(0).toVar(),rim=float(0).toVar();
       If(dist.lessThan(17).and(soft.greaterThan(.1)),()=>{
         const cell=pN.mul(.5).floor();
@@ -1049,7 +1054,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const dyed=pigment.mul(mix(vec3(1.08,1,.65),vec3(1.22,1.04,.74),max(snowW,ice))).add(1).clamp(.72,1.6);
     // Evaluate the common deposit before any biome branch needs a
     // component of it; otherwise the sand pass also inlines every layer.
-    const shaded=dyed.mul(albedo).mul(tread).mul(contacts.factor(positionWorld,dist));
+    const shaded=dyed.mul(albedo).mul(tread).mul(remote?float(1):contacts.factor(positionWorld,dist));
     // The split at BED_DEPTH only changes draw cost. Finish the entire
     // material transition before it, including the specular lobe and
     // indirect light. Keep bed texture reads out of dry fragments.
@@ -1068,7 +1073,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       // Schedule gradients on both sides of material boundaries. Leaving
       // them in a selective branch can sample a different mip at its edge.
       dq.toConst();footprint.toConst();
-      dZH.toConst();dSH.toConst();dStrike.toConst();dShear.toConst();
+      if(!remote){dZH.toConst();dSH.toConst();}
+      dStrike.toConst();dShear.toConst();
       return shoreMix(shaded,bed.direct);
     })();
     // slope of the fine relief, by central differences over 0.7 m
@@ -1139,17 +1145,23 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       // The mask follows the rotated walls, not the wider garden plots.
       .mul(float(1).sub(VG.m.a.mul(.48).mul(smoothstep(88,28,dist))));
     terrainMat.emissiveNode=shoreMix(shaded.mul(fill.add(lampLight(P,day))).add(villGlow).add(reedGlow),bed.indirect);
+    return terrainMat;
   }
   // The height field behind the viewer is needed only in the sun passes.
   const landEye=tileBatch(256),landSun=tileBatch(),landNear=tileBatch(),landMid=tileBatch();
-  const terrain=new THREE.Mesh(landEye.geometry,terrainMat),caster=new THREE.Mesh(landSun.geometry,reliefOnly);
-  terrain.frustumCulled=false;terrain.receiveShadow=true;terrain.renderOrder=1;
+  const distantEye=tileBatch();
+  for(const batch of [landEye,distantEye]){
+    const terrain=new THREE.Mesh(batch.geometry,landMaterial(batch===distantEye));
+    terrain.frustumCulled=false;terrain.receiveShadow=true;terrain.renderOrder=1;
+    scene.add(terrain);
+  }
+  const caster=new THREE.Mesh(landSun.geometry,reliefOnly);
   caster.frustumCulled=false;caster.castShadow=true;caster.layers.set(SUN_LAND);
   const localCaster=new THREE.Mesh(landNear.geometry,reliefOnly);
   localCaster.layers.set(SUN_NEAR);localCaster.castShadow=true;localCaster.frustumCulled=false;
   const midCaster=new THREE.Mesh(landMid.geometry,reliefOnly);
   midCaster.layers.set(SUN_MID);midCaster.castShadow=true;midCaster.frustumCulled=false;
-  scene.add(terrain,caster,localCaster,midCaster);
+  scene.add(caster,localCaster,midCaster);
 
   // Close shoots also query the supporting bed under the roots.
   const roofs=masonry.strata.filter(q=>q.origin===garden||q.origin===vault);
@@ -1339,8 +1351,17 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const density=smoothstep(threshold.sub(.075),threshold.add(.19),rooted);
     const edge=canopy.z.mul(density);
     turf.alphaToCoverage=true;
-    turf.opacityNode=density;
-    turf.maskNode=density.greaterThan(.08).and(upper.w.greaterThanEqual(0));
+    const area=Fn(()=>{
+      // A completely barren triangle cannot reach the minimum threshold
+      // (.085 - .075), even at full shoulder coverage. Keep derivatives
+      // outside this branch; avoid the fibre and tuft reads on bare soil.
+      dq.toConst();
+      const live=float(0).toVar();
+      If(growth.x.greaterThan(.009).and(upper.w.greaterThanEqual(0)),()=>{live.assign(density);});
+      return live;
+    })();
+    turf.opacityNode=area;
+    turf.maskNode=area.greaterThan(.08);
     // Light reaches the foot of short turf more easily than a deep
     // stand. The loss is strongest at a low sun, not an overhead stain.
     const high=dot(n,uSun).clamp(0,1);
@@ -1357,9 +1378,11 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const leaf=state.rgb.mul(grain).mul(light).mul(tips);
     turf.colorNode=leaf.mul(shade.oneMinus());
     turf.emissiveNode=leaf.mul(varying(fill,'vGrassFill'));
-    const mat=new THREE.Mesh(landEye.geometry,turf);
-    mat.name='Grass understorey';mat.frustumCulled=false;mat.receiveShadow=true;
-    scene.add(mat);
+    for(const batch of [landEye,distantEye]){
+      const mat=new THREE.Mesh(batch.geometry,turf);
+      mat.name='Grass understorey';mat.frustumCulled=false;mat.receiveShadow=true;
+      scene.add(mat);
+    }
   }
 
   const planting=createPlanting({
@@ -1725,7 +1748,6 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   const bedEye=tileBatch();
   const sediment=new THREE.Mesh(bedEye.geometry,bottom);
   sediment.name='Submerged shelf';sediment.frustumCulled=false;sediment.receiveShadow=true;
-  terrainMat.depthFunc=THREE.LessDepth;
   scene.add(sediment);
   const updateBed=pondweed(scene,world,masonry,groundAt,growth,{bend,frame,uTime,uSun,uSunE,shadowFn,uCamPos,ground:gC,rock:L.rock,mean:gMean[L.rock]});
   const distantWater=farSurface(waterMat);
@@ -1918,6 +1940,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   const project=uniform(clipMatrix);
   // Trace only the reflected field at half pitch. Its rough surface
   // filters fine detail. Reapply full-resolution coverage at every edge.
+  const bankVisible=uniform(1);
   const reflection=rtt(Fn(()=>{
     // A half-rate centre lies on a four-way depth boundary. Reconstruct
     // from the actual texel centre instead of pairing the depth of one
@@ -1935,7 +1958,6 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // The perspective ray is already reconstructed for surface distance.
     const rd = normalize(uCamWorld.mul(vec4(vpos, 0)).xyz);
     const tmax = select(d.lessThanEqual(0.0), float(1e7), length(vpos));
-    const a = atmoFn({ ro: uCamPos, rd, tmax, sun: uSun, sunE: uSunE });
     // The eye in a dark valley is also looking into the far shore's
     // noon. Compress only that bright solid arch, not stars, the solar disc
     // or lamps beside the eye. Retain colour in the pale sand and snow.
@@ -1947,7 +1969,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const image=col.rgb.toVar();
     // Match the ray pass. Beyond the fade, retain the sky and
     // surveyed bank without gathering four zero-weight neighbours.
-    If(col.a.lessThan(1).and(tmax.lessThan(BANK_RANGE)).and(uUnder.lessThan(.01)),()=>{
+    If(bankVisible.greaterThan(0).and(col.a.lessThan(1)).and(tmax.lessThan(BANK_RANGE)).and(uUnder.lessThan(.01)),()=>{
       const grazing=dot(rd,upEye).abs();
       const radius=mix(vec2(.54),vec2(1.16,.94),smoothstep(.32,.035,grazing)).div(screenSize);
       const sum=vec4(0).toVar();
@@ -1958,13 +1980,11 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       }
       image.addAssign(sum.rgb.sub(col.rgb.mul(sum.a)).mul(col.a.oneMinus().mul(.25)));
     });
-    const surface=image.mul(a.w);
     const farSide=smoothstep(2450,6240,tmax).mul(step(.0000001,d));
-    const radiance=dot(surface,vec3(.21,.72,.07));
-    const gain=float(1).div(float(1).add(farSide.mul(darkEye).mul(radiance.mul(1.52).min(1.28))));
+    const air=atmoFn({ro:uCamPos,rd,tmax,sun:uSun,sunE:uSunE,surface:image,night:farSide.mul(darkEye)});
     const shaft=sunShafts(sunShadows,uCamPos,rd,tmax,uSun,
       discFn({P:uCamPos,L:uSun}).mul(uUnder.oneMinus()));
-    const above = surface.mul(gain).add(a.xyz).add(shaft);
+    const above = air.add(shaft);
     const result = above.toVar();
     If(uUnder.greaterThan(0), () => {
       // under water: light is absorbed (red first) and scattered into a blue-green haze; it dims with depth
@@ -2001,7 +2021,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   // ---- level of detail: quadtree over the strip, distances measured on the bent ring ----
   const camW = new THREE.Vector3();
   const previousEye = new THREE.Vector3(Infinity, Infinity, Infinity);
-  let cuts:Patch[]=[],previousFov=0;
+  let cuts:Patch[]=[],previousFov=0,previousPixel=0;
   let lastCuts=-1,cutVersion=0;
   const lastBeam=new THREE.Vector3(Infinity,Infinity,Infinity);
   const previousClip = new THREE.Matrix4();
@@ -2010,7 +2030,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     clipMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     // A stationary view (reading, surveying, pausing) need not traverse/sort/re-upload
     // the same terrain and water every animation frame. A turn or zoom invalidates the view.
-    if (camW.equals(previousEye) && clipMatrix.equals(previousClip)) return false;
+    if (camW.equals(previousEye) && clipMatrix.equals(previousClip)&&uPx.value===previousPixel) return false;
+    previousPixel=uPx.value;
     // Normal-lens cuts depend only on eye position. Turning still
     // rebuilds the visible subsets, but not the whole-ring survey.
     const surveyChanged=!camW.equals(previousEye)||camera.fov!==previousFov||camera.fov<62;
@@ -2018,29 +2039,37 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     eyeFrustum.setFromProjectionMatrix(clipMatrix,camera.coordinateSystem,camera.reversedDepth);
     planting.view(camW,camera,eyeFrustum);
     if(surveyChanged){cuts=cover(camW,eyeFrustum,camera.fov);cutVersion++;}
-    let refract=false;
+    let waterRange=Infinity;
     for(const q of cuts){
       if(eyeFrustum.intersectsSphere(q.land)){
         const hollow=q.s<passage.s+passage.width&&q.s+q.size>passage.s
           &&q.z<passage.z+passage.height&&q.z+q.size>passage.z;
-        if(!q.deep||hollow)landEye.add(q);
+        // q.d bounds every receiver; never classify by the tile centre.
+        // Portal floors and openings always use the masked programme.
+        if(!hollow&&q.d>134&&q.d*uPx.value>scanLimit+.001){
+          if(!q.deep)distantEye.add(q);
+        }else if(!q.deep||hollow)landEye.add(q);
         if(hollow&&!q.deep)landEye.subsurface(q);
         if(q.sediment)bedEye.subsurface(q);
       }
       if(q.water&&eyeFrustum.intersectsSphere(q.water)){
         waterEye.subsurface(q);
-        refract ||= q.water.distanceToPoint(camW)<REFRACTION_RANGE;
+        waterRange=Math.min(waterRange,q.water.distanceToPoint(camW));
       }
     }
     if(eyeFrustum.intersectsSphere(channelBounds)){
-      refract ||= channelBounds.distanceToPoint(camW)<REFRACTION_RANGE;
+      waterRange=Math.min(waterRange,channelBounds.distanceToPoint(camW));
       for(const [centre,width] of races)waterEye.channel(inlet,centre-width/2,brink-inlet,width,
         raceLevel(inlet),raceLevel(inlet+2),raceLevel(brink),raceFloor);
     }
-    landEye.submit();waterEye.submit();bedEye.submit();
+    landEye.submit();distantEye.submit();waterEye.submit();bedEye.submit();
     // Do not request an opaque scene snapshot for an empty water draw.
     water.visible=waterEye.geometry.instanceCount>0;
-    water.material=refract?waterMat:distantWater;
+    water.material=waterRange<REFRACTION_RANGE?waterMat:distantWater;
+    // Without a potential receiver, skip both the trace and the gather.
+    // The explicit gather guard prevents reuse of a previous bank on a cut.
+    reflection.autoUpdate=waterRange<BANK_RANGE+2;
+    bankVisible.value=reflection.autoUpdate?1:0;
     islands.selectView(camW,camera.fov);
     sediment.visible=bedEye.geometry.instanceCount>0;
     return true;

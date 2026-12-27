@@ -26,6 +26,22 @@ it('keeps the light-space grid across district boundaries and zoom cuts',()=>{
   }
 });
 
+it('pairs the near maps during a stride without refreshing a stationary district',()=>{
+  const shadows=createSunShadows(new Scene(),new DirectionalLight(),new PerspectiveCamera(),null,null);
+  const {near,partner,mid,midPartner,far,farPartner}=shadows.layers;
+  const eye=new Vector3(3100,-1200,32),forward=new Vector3(1,0,0),sun=new Vector3(...sunDir(.44));
+  function step(z:number){
+    for(const m of Object.values(shadows.layers))m.s.needsUpdate=false;
+    eye.z=z;
+    shadows.update(sun,eye,forward,64);
+    return [near,partner,mid,midPartner,far,farPartner].map(m=>m.s.needsUpdate);
+  }
+  step(32);
+  expect(step(32.05).filter(Boolean)).toHaveLength(1);
+  for(const z of [32.55,32.05])expect(step(z)).toEqual([true,true,false,false,false,false]);
+  expect(step(32.05).filter(Boolean)).toHaveLength(1);
+});
+
 it('spreads optional animation across far refreshes without delaying a camera cut',()=>{
   const shadows=createSunShadows(new Scene(),new DirectionalLight(),new PerspectiveCamera(),null,null);
   const eye=new Vector3(3100,-1200,30),forward=new Vector3(1,0,0);

@@ -34,6 +34,8 @@
 
 **Performance and architecture apply to every stage.** Each moving view should sustain at least **30 fps** in normal adaptive play. A median is not a pass: revisit every slow site, inspect 95th-percentile intervals and report resolution and first-entry hitches separately. Compare the same moving routes on the same device, in both orders after equal warm-up. At fixed 1920 × 1248 the first target is **40 fps in each scene**, then 60. Record slow frames, first entry, long stays and adaptive play separately. Include dense woodland, crowded streets, palace, pasture and falls. Never trade away a landmark or reduce test resolution to pass. Share the source of shape, time and movement across rendering, physical contact and sound. Profile before adding caches. Load the immediate route first; fill in distant detail without a visible switch or a second simulation.
 
+**Open frame checks.** At fixed pixels repeat `desert-rib,wet-meadow,hill-pasture,waterline` with movement after warm-up. Separate the cost of the paired near shadow updates from terrain shading on the hill; its long-frame tail still needs work. The [last moving survey](DEVLOG.md) is not a sustained frame floor.
+
 ## Next — make places convincing
 
 **Order of work after the frame budget.** Verify real contact on both sides of every boundary first: stairs against walls, bridge feet, hillside foundations, buried roots and soft brush beside solid trunks. Include older hand placements. For the visual pass, prioritise **spatial lighting over adding more mid-distance geometry**. Establish separation with light first, then refine ecological succession and spatial organisation against the same exposures. Avoid compensating for missing depth by adding objects indiscriminately.

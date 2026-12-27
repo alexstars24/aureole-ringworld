@@ -29,15 +29,16 @@ export function stripView(){
 }
 // Shade the covered samples of a leaf, not the entire pixel. Single-sample
 // light maps still need an explicit silhouette; they have no coverage mask.
-export function leafCoverage(m:T.NodeMaterial,ink:any,threshold:any){
+export function leafCoverage(m:T.NodeMaterial,ink:any,threshold:any,weight?:any){
   m.alphaToCoverage=true;
   m.maskShadowNode=ink.greaterThan(threshold);
   const width=threshold.min(.27);
   const coverage=ink.sub(threshold).div(width.mul(2)).add(.5).clamp(0,1);
   // Cut only the fully empty parts of the spray before shading. Retain
   // hardware sample coverage at every partial edge.
-  m.maskNode=coverage.greaterThan(0);
-  m.opacityNode=coverage;
+  const area=weight?coverage.mul(weight):coverage;
+  m.maskNode=area.greaterThan(0);
+  m.opacityNode=area;
 }
 export const WEAVE_LAYER=6, KARST_LAYER=7, EARTH_LAYER=8, FISSURE_LAYER=9;
 export const HEARTWOOD=10, SLATE=11, REED=12, WEATHER=13, FABRICS=14, ROSE_LAYER=15, RIND=16, CAP=17, GILLS=18, SOD=19;

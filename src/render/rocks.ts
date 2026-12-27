@@ -80,7 +80,8 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     const grit=vec3(fine.x,fine.x.mul(.46).sub(fine.y.mul(.66)),fine.y).mul(.36).mul(hand);
     const raised=gradient.add(grit);
     const lithic=normalize(nS.add(raised.sub(nS.mul(dot(nS,raised))).mul(.83)));
-    const nW=normalize(varying(vec3(fr.t)).mul(lithic.x).add(varying(vec3(fr.up)).mul(lithic.y)).add(vec3(0,0,lithic.z)));
+    const sky=varying(vec3(fr.up));
+    const nW=normalize(varying(vec3(fr.t)).mul(lithic.x).add(sky.mul(lithic.y)).add(vec3(0,0,lithic.z)));
     m.normalNode=transformNormalToView(nW);
     const grey=vec3(.166,.148,.126),red=vec3(.316,.127,.059);
     const detail=mix(vec3(dot(photo,vec3(.3,.55,.15))),photo,.48);
@@ -103,7 +104,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     m.roughnessNode=float(.84).add(stain.sub(1).mul(.26)).add(lichen.mul(.2)).clamp(.47,.97);
     m.metalnessNode=float(0);
     const day=varying(C.shadowFn({P:C.bend(ri.x,ri.z.add(2),ri.y),L:C.uSun}),'vDayRk');
-    m.emissiveNode=col.mul(ambient(day,lithic.y.mul(.5).add(.5),C.uSunE));
+    m.emissiveNode=col.mul(ambient(day,lithic.y.mul(.5).add(.5),C.uSunE,dot(sky,C.uSun),dot(nW,C.uSun)));
   }
   // Population extends 40 m past the last possible rock. Suppress
   // only the zero-scale tail, never the band in which stones shrink.

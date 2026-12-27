@@ -4,7 +4,7 @@
 import { leafCoverage, stripView } from './surfaces.ts';
 import * as T from 'three/webgpu';
 import {Fn,attribute,cameraPosition,cameraProjectionMatrix,select,cross,dot,float,mix,normalize,positionGeometry as p,
-  smoothstep,texture,transformNormalToView,varying,vec2,vec3,vec4} from 'three/tsl';
+  length,smoothstep,texture,transformNormalToView,varying,vec2,vec3,vec4} from 'three/tsl';
 import {foliageLayers} from './tree-model.ts';
 import {sidebearing,plateSpan} from './branching.ts';
 import { ringNoise } from './land-grain.ts';
@@ -25,7 +25,27 @@ export function standTint(s: any, z: any, k: any) {
 }
 
 type Survey=ReturnType<typeof surveyStands>;
-export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,survey:Survey,shape:any,paint:any){
+// One small overlap, entirely inside the old detailed-tree budget.
+// Both lists are prepared on a metre grid, but coverage follows the
+// continuous eye. A full batch must still give a complete distant tree.
+const margin=1.25, overlap=18;
+export function treeReach(height:number,tint:number,form:number,lens:number){
+  return Math.min(462,(110+height*3.32+tint*38+(form>=PLANTED?44:0))*lens);
+}
+export function treeCut(d2:number,end:number){
+  return d2>end*end?'far':d2<(end-overlap)**2?'near':'overlap';
+}
+export function crownBlend(C:TreeCtx,root:any,form:any,kind:any,zoom:any,far:boolean){
+  const centre=C.bend(root.x,root.z.add(root.w.mul(.48)),root.y);
+  const range=length(centre.sub(cameraPosition));
+  const end=root.w.mul(3.32).add(form.z.mul(38)).add(select(kind.greaterThanEqual(PLANTED),154,110)).mul(zoom).min(462);
+  const start=end.sub(overlap-margin),finish=end.sub(margin),mid=end.sub(overlap*.5);
+  // Fill the common silhouette before retiring the old one. Two
+  // half-covered shapes can otherwise expose the sky between leaves.
+  return far?smoothstep(start,mid,range):smoothstep(finish,mid,range);
+}
+
+export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,survey:Survey,shape:any,paint:any,zoom:any){
   const grid=new T.Float32BufferAttribute([-1,-1,0, 1,-1,0, 1,1,0, -1,1,0],3);
   const crown=new T.Float32BufferAttribute([...grid.array,0,.24,1],3);
   // The overhead print contains the top of a tree, never the length
@@ -41,7 +61,11 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
     return {geo,data};
   };
   const root=attribute('root','vec4'),form=attribute('form','vec4');
-  const id=form.w.mod(PLANTED).round(),broad=smoothstep(3,4,id);
+  // Negative form codes exist only in the eye's mixed list; the
+  // original survey (including the shadow pass) stays immutable.
+  const mixed=form.w.lessThan(0);
+  const kind=select(mixed,form.w.negate().sub(1),form.w);
+  const id=kind.mod(PLANTED).round(),broad=smoothstep(3,4,id);
   const habit=shape.element(id.toInt());
   const {t,up}=C.frame(root.x),base=C.bend(root.x,root.z,root.y);
   // Each ray in the sunlight pass is parallel. A perspective-facing
@@ -86,7 +110,8 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   const arc=vec2(dot(side,u),dot(side,v).negate());
   const signs=varying(arc.sign(),'boughSigns');
   const turn=varying(smoothstep(-.55,.55,arc.y.abs().sub(arc.x.abs())),'boughTurn');
-  const pitch=varying(elevated,'crownPitch');
+  const view=varying(vec2(elevated,select(mixed,crownBlend(C,root,form,kind,zoom,true),1)),'crownView');
+  const pitch=view.x;
   const uv=(sign:typeof signs.x)=>vec2(p.x.mul(sign),p.y).mul(.5).add(.5);
   const front=texture(fol,uv(signs.x)).depth(id.add(foliageLayers).toInt());
   const flank=texture(fol,uv(signs.y)).depth(id.add(foliageLayers+PLANTED).toInt());
@@ -94,7 +119,8 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   const plan=varying(vec2(dot(lateral,u),dot(lateral,v)).mul(.5).add(.5),'crownPlan');
   const topInk=texture(fol,plan).depth(id.add(foliageLayers+2*PLANTED).toInt());
   const ink=mix(sideInk,topInk,pitch);
-  leafCoverage(material,ink.a,float(.322));
+  const weight=view.y;
+  leafCoverage(material,ink.a,float(.322),weight);
   // Evaluate coverage before the shadow tent. An eye mip averages
   // gaps between sprays to opaque discs when reused for the coarser
   // sun camera. Resolve a half-texel footprint for each comparison.
@@ -136,7 +162,7 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   material.colorNode=Fn((builder:any)=>builder.material?.isShadowPassMaterial?vec3(1):colour)();
   const elevation=dot(C.uSun,up);
   const glow=varying(leafLight(C.uSun,ray,elevation),'leafLight').mul(bark.oneMinus());
-  material.emissiveNode=colour.mul(ambient(day,light,C.uSunE,varying(elevation))
+  material.emissiveNode=colour.mul(ambient(day,light,C.uSunE,varying(elevation),dot(normal,C.uSun))
     .add(glow.mul(light).mul(day)));
   const {geo,data:buffer}=geometry();buffer.setUsage(T.DynamicDrawUsage);
   const mesh=new T.Mesh(geo,material);
@@ -182,20 +208,22 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   }
 
   return {
-    split(eye:T.Vector3,reach:number,near:(a:Float32Array,i:number)=>boolean){
+    split(eye:T.Vector3,reach:number,near:(a:Float32Array,i:number)=>ReturnType<typeof treeCut>){
       for(const g of groups){
         if(g.sphere.center.distanceToSquared(eye)>(reach+g.sphere.radius)**2){
           if(g.cut!==g.trees){g.at=-1;g.cut=g.trees;}
           continue;
         }
         const a=g.trees;
-        let n=0;
+        let n=0,paired=false;
         const far=g.mixed??=new Float32Array(a.length);
         for(let i=0;i<a.length;i+=STRIDE){
-          if(near(a,i))continue;
+          const cut=near(a,i);
+          if(cut==='near')continue;
           for(let j=0;j<STRIDE;j++)far[n++]=a[i+j];
+          if(cut==='overlap'){far[n-1]=-far[n-1]-1;paired=true;}
         }
-        g.cut=n===a.length?a:far.subarray(0,n);g.at=-1;
+        g.cut=!paired&&n===a.length?a:far.subarray(0,n);g.at=-1;
       }
     },
     trim(view:T.Frustum|null,mid:T.Frustum|null,eye:T.Vector3,fov:number){

@@ -292,6 +292,9 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
     // move only the optional animated-caster redraw to the next frame.
     // Advance the round robin on actual work, not on clock parity.
     const busy=mid.s.needsUpdate||midPartner.s.needsUpdate||far.s.needsUpdate||farPartner.s.needsUpdate;
+    // Do not carry a stale caster through a large translation. A
+    // stride wider than three shadow texels can change a whole branch.
+    if(jump>(3*2*near.half/near.size)**2)near.s.needsUpdate=partner.s.needsUpdate=true;
     if(near.s.needsUpdate||partner.s.needsUpdate){
       turn=near.s.needsUpdate?1:0;
       // A one-sided crossing already delayed the shared endpoint.
