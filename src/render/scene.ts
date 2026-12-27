@@ -6,7 +6,7 @@ import { desertBed, groundCover, standFibres } from './ground-cover.ts';
 import { vaultLight } from './vault-light.ts';
 import { packStock } from './pack-animal.ts';
 import { shutters } from './shutters.ts';
-import { printBuckets, meadowBed, meadowCells, outerStand, ridgeRoot, relativeTo, meadowPoint } from './meadow-cells.ts';
+import { printBuckets, meadowBed, meadowCells, outerStand, relativeTo, meadowPoint } from './meadow-cells.ts';
 import {createPlanting,GSP} from './planting.ts';
 import { woodland } from './woodland.ts';
 import { longFields } from '../ring/fields.ts';
@@ -1191,9 +1191,9 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   // Water retention, not a second biome border, determines both
   // the exposed sediment and which grasses can stay rooted in it.
   /** Where grass grows, and what kind: the rules shared by grass blades and wildflowers. */
-  const meadowAt = (gS: any, gZ: any, pitch?:any, bedVertex?:any) => {
+  const meadowAt = (gS: any, gZ: any, bedVertex?:any) => {
     const p=vec2(gS,gZ);
-    const anchor=bedVertex??(pitch?ridgeRoot(p,v=>texture(hTex,stripUV(v.x,v.y)).level(float(0)).r,pitch):roots.at(p));
+    const anchor=bedVertex??roots.at(p);
     const hG=anchor.x;
     const wG = texture(wTex, stripUV(gS, gZ)).level(float(0)).r;
     const slopeG=length(anchor.yz);
@@ -1255,7 +1255,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const roof=bedVertex?surfaceCover.greaterThan(.5):null;
     if(roof)dens=select(below,0,mix(dens,smoothstep(.99,.28,rooting),surfaceCover));
     const bed=vec4(hG,dens,anchor.yz).toVar();
-    if(!pitch&&!bedVertex)for(const {q,offset} of shelves){
+    if(!bedVertex)for(const {q,offset} of shelves){
       const p=vec2(gS.sub(q.origin.s),gZ.sub(q.origin.z)).div(q.step);
       If(abs(p.x).lessThan(q.cols/2-1).and(abs(p.y).lessThan(q.rows/2-1)),()=>{
         const uv=p.add(vec2(q.cols/2,q.rows/2+offset)).div(vec2(roofW,roofH));
@@ -1296,17 +1296,16 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const turf=new THREE.MeshLambertNodeMaterial();
     const uv=stripUV(snapS,zV);
     const grade=mix(texture(gradTex,uv).level(float(0)).rg,surfaceGrade,surfaceCover);
-    const site=meadowAt(snapS,zV,undefined,vec3(hV,grade));
+    const site=meadowAt(snapS,zV,vec3(hV,grade));
     const {lie,colour,cured,colony,rank:vigour}=site;
-    const range:any=surveyDistance(vec2(snapS,zV),hV);
-    const close=smoothstep(19,2.5,range);
     const take=site.dens.mul(select(site.inField,0,1));
     const stems:any=take.mul(colony.mul(.24).add(.84));
     // The basal leaves survive under the flowering stems. The
     // viewer approaching a colony must not mow it down.
     // Separate the height of the leaf bed from survival. Sinking it
     // through the soil clips every margin on the terrain diagonals.
-    const height=stems.mul(vigour.mul(.19).add(.066)).mul(close.mul(-.63).add(1));
+    // A rooted canopy doesn't rise when the camera backs away.
+    const height=stems.mul(vigour.mul(.031).add(.029).min(.093));
     const level:any=height.max(.022).mul(smoothstep(0,.09,stems)).sub(.003);
     const growth=varying(vec3(stems,surfaceCover,site.drying),'vRooting');
     const top=bend(snapS,hV.add(level),zV);
@@ -1319,7 +1318,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const daylight=shadowFn({P:top,L:uSun});
     const fill=ambient(daylight,float(.95),uSunE,dot(fr.up,uSun),dot(normal,uSun));
     const state=varying(vec4(colour,cured),'vPasture');
-    const canopy=varying(vec4(site.nG,site.nG2,level,float(close)),'vStems');
+    const canopy=varying(vec3(site.nG,site.nG2,level),'vStems');
     const p=vStrip.xz,dq=vec4(dFdx(localStrip.xz),dFdy(localStrip.xz));
     const pixel=length(positionWorld.sub(cameraPosition)).mul(uPx);
     const lod=max(pixel,max(length(dq.xy),length(dq.zw)).mul(.68)).max(.002).log2();
@@ -1331,7 +1330,15 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const grain=Fn(()=>windGrass(surface,blown(p.x,p.y,uTime),state.a))();
     // The leaf bed has its own normals. The coarse footprint averages
     // bunches, not a photograph projected on the soil below it.
-    const fibres=standFibres(gN,surface);
+    // Skip the three fibre samples once only the stand is resolved.
+    // At the fringe, attenuate coverage as well as the normal; otherwise
+    // the same unresolved grain cuts holes into the field at altitude.
+    const detail=smoothstep(.38,.032,lod.exp2());
+    const fibres=Fn(()=>{
+      const f=vec3(0).toVar();
+      If(detail.greaterThan(0),()=>{f.assign(standFibres(gN,surface).mul(detail));});
+      return f;
+    })();
     // Only the fringe of a stand breaks into separate leaves.
     // Fade their projected area towards the rooting limit, not a
     // full-bright green cutout against exposed soil.
@@ -1366,13 +1373,13 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // stand. The loss is strongest at a low sun, not an overhead stain.
     const high=dot(n,uSun).clamp(0,1);
     const shade=tuft.x.mul(high.mul(-.11).add(.18)).mul(smoothstep(.045,.21,canopy.z));
-    const light=smoothstep(.006,.074,edge).mul(.19).add(.84).mul(canopy.w.mul(-.18).add(1));
-    const tips=fibres.z.mul(.16).add(1).clamp(.81,1.29);
+    const light=smoothstep(.006,.074,edge).mul(.13).add(.863);
+    const tips=fibres.z.mul(.134).add(1).clamp(.84,1.16);
     // The growth field supplies the gradient of the same undulating
     // crown, filtered by its footprint. Turn towards light on one side
     // and away on the other, without baking dark dots into the soil.
     const fold=tuft.yz.mul(smoothstep(.025,.24,canopy.z)).mul(.059);
-    const slope=fibres.xy.mul(.156).sub(fold.mul(1.9));
+    const slope=fibres.xy.mul(.135).sub(fold.mul(1.4));
     const local=normalize(n.add(varying(fr.t,'vFibreS').mul(slope.x)).add(vec3(0,0,slope.y)));
     turf.normalNode=transformNormalToView(local);
     const leaf=state.rgb.mul(grain).mul(light).mul(tips);
@@ -1386,7 +1393,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   }
 
   const planting=createPlanting({
-    scene,roots,grassCentre,surveyDistance,meadowAt,soles,printCount:traces.prints.length,hTex,
+    scene,roots,grassCentre,surveyDistance,meadowAt,soles,printCount:traces.prints.length,
     frame,fr2,bend,shadowFn,uSun,uSunE,uCamPos,uCamS,uTime,uPx,uFeet,uGrassFade,
   });
   // Bilinear climate samples need all four corners. Gardens, roof soil

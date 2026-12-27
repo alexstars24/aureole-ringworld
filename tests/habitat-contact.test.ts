@@ -4,7 +4,8 @@ import {CIRC} from '../src/ring/const.ts';
 import {RootSites} from '../src/ring/root-sites.ts';
 import {savanna,dryWash} from '../src/ring/rain-shadow.ts';
 import {growingRegion,REGION_LEN,REGIONS} from '../src/ring/regions.ts';
-import {pastureCells,pastureBeds,hummockGeometry,crestPairs,outerStand} from '../src/render/meadow-cells.ts';
+import {grassCuts,grassGrid,stagger,meadowCells,bedWidth,seedBedWidth,tuftGeometry,plantingGrid} from '../src/render/meadow-cells.ts';
+import {nearSpacing} from '../src/render/terrain-cuts.ts';
 import {Neighbours} from '../src/game/neighbours.ts';
 import {household,pushRoom} from '../src/ring/rooms.ts';
 import type {House} from '../src/ring/villages.ts';
@@ -55,43 +56,36 @@ it('keeps the seasonal feeders in the same dry grassland as their shoulders',()=
   expect(runs).toBeGreaterThan(20);
 });
 
-it('overlaps the beds, wraps exactly and gives each crest two rooted flanks',()=>{
-  let previous=outerStand.reach;
-  for(const {step,start,end} of pastureBeds){
-    expect(start).toBeLessThan(previous*.75);
-    expect(CIRC%step).toBe(0);
-    previous=end;
-  }
-  expect(previous).toBeGreaterThan(1000);
-  expect(pastureCells().length/4).toBeLessThan(68000);
-  const g=hummockGeometry(),p=g.attributes.position;
-  const stride=2*crestPairs;
-  expect(p.count%stride).toBe(0);
-  expect(p.count).toBeLessThanOrEqual(84);
-  expect(g.index!.count/3).toBeLessThanOrEqual(60);
-  // Each crest has a continuous toe, distinct ends, and actual
-  // projected area both looking across the rise and from above.
-  for(let start=0;start<p.count;start+=stride){
-    let area=0,high=0;
-    for(let j=start;j<start+stride;j+=2){
-      expect(p.getY(j)).toBe(0);
-      expect(p.getY(j+1)).toBeGreaterThan(0);
-      high=Math.max(high,p.getY(j+1));
-      if(j===start)continue;
-      const x=p.getX(j)-p.getX(j-2),z=p.getZ(j)-p.getZ(j-2);
-      area+=Math.abs(x*(p.getZ(j+1)-p.getZ(j))-z*(p.getX(j+1)-p.getX(j)));
+it('keeps the whole walking neighbourhood intact and overlaps resolved shoots before they retire',()=>{
+  expect(grassCuts[0].inner).toBe(0);
+  expect(grassCuts[0].retire).toBeGreaterThanOrEqual(12);
+  let roots=0,triangles=0;
+  for(const [i,cut] of grassCuts.entries()){
+    const {pitch,inner,full,retire,reach,blades,segments,breadth}=cut;
+    const outer=i===grassCuts.length-1;
+    expect(full).toBeLessThan(retire);
+    if(i){
+      const before=grassCuts[i-1];
+      expect(inner).toBeLessThan(before.retire);
+      expect(full).toBeLessThan(before.reach);
+      expect((full-inner)*(1-stagger)).toBeGreaterThan(5);
     }
-    expect(high).toBeGreaterThan(.7);
-    expect(area).toBeGreaterThan(.015);
-    expect(p.getY(start+1)).toBeLessThan(high*.5);
-    expect(p.getY(start+stride-1)).toBeLessThan(high*.5);
+    expect((reach-retire)*(1-stagger)).toBeGreaterThan(5);
+    const grid=grassGrid(reach,pitch);
+    const cells=meadowCells(grid,pitch,reach);
+    const {step}=plantingGrid(pitch);
+    expect((grid/2-.5)*Math.min(step,pitch)-.15).toBeGreaterThan(reach);
+    const safe=((outer?seedBedWidth:bedWidth)/2-1)*nearSpacing;
+    let edge=0;
+    for(const c of cells)edge=Math.max(edge,Math.abs(c+.5)+1);
+    expect(edge*Math.max(step,pitch)).toBeLessThan(safe);
+    const patch=tuftGeometry(blades,segments,breadth,outer);
+    roots+=cells.length/2;
+    triangles+=cells.length/2*patch.index!.count/3;
   }
-  for(let k=0;k<g.index!.count;k+=3){
-    const i=g.index!.getX(k),j=g.index!.getX(k+1),l=g.index!.getX(k+2);
-    expect(Math.floor(i/stride)).toBe(Math.floor(l/stride));
-    expect([i,j,l].some(n=>p.getY(n)===0)).toBe(true);
-    expect([i,j,l].some(n=>p.getY(n)>0)).toBe(true);
-  }
+  expect(roots).toBeLessThan(50000);
+  expect(triangles).toBeLessThan(720000);
+  expect(grassCuts.at(-1)!.reach).toBeLessThan(80);
 });
 
 it('recovers into the room instead of wedging a shoulder between a chimney and the back shelf',()=>{

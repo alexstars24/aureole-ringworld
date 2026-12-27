@@ -4,6 +4,10 @@
 
 Build a plausible country around a single extraordinary sight: the landscape returning overhead. The opposite shore should read as air between two inhabited places. Preserve differences in height, haze and illumination. A flat blue band, a thin halo or uniform lights around the entire circuit loses that scale.
 
+## Grass scale review
+
+[Six generated studies](concepts/grass-scale-studies.jpg) · [Game comparison](concepts/grass-scale-game.jpg), previous build left. Compare the tree meadow, hillside, high pasture and dry river in order. The studies suggest a scale hierarchy, not a colour grade: individual leaves at the foot, grouped sweeps down a slope, then drainage, woods and terrain. The old crest studies below document a superseded approach. Distant meadows still need stronger organisation by land use and forest age; do not substitute oversized blades. An independent photographic check is still owed.
+
 ## Field comparisons
 
 Left: previous local build. Right: revised game, same lens and sky. The east mouth uses the intermediate broken cut as the control. Images are observations, not proof that the entire world is free of defects.

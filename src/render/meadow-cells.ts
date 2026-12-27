@@ -1,4 +1,4 @@
-import { atomicAdd, atomicStore, atomicLoad, atomicOr, wgslFn, storage, vec4, uniformArray, Fn, If, Loop, dot, float, hash, instanceIndex, instancedArray, select, uint, vec2, vec3 } from 'three/tsl';
+import { atomicAdd, atomicStore, storage, vec4, uniformArray, Fn, If, Loop, dot, float, hash, instanceIndex, instancedArray, select, uint, vec2, vec3 } from 'three/tsl';
 import { nearSpacing } from './terrain-cuts.ts';
 import { type ComputeNode, type Vector4, IndirectStorageBufferAttribute, InstancedBufferGeometry, Float32BufferAttribute } from 'three/webgpu';
 import { mulberry } from '../ring/noise.ts';
@@ -9,7 +9,7 @@ export function plantCulling(grassPlanes:Vector4[]){
   // Both the bank and the meadow submit only live plants. Keep the cell
   // index: wind, footprints and colour must never depend on draw order.
   return function compact(geo:InstancedBufferGeometry,count:number,queue:ComputeNode[],
-      site:()=>{root:any;radius:any;alive:any},ordered=false){
+      site:()=>{root:any;radius:any;alive:any}){
     const args=new IndirectStorageBufferAttribute(new Uint32Array([geo.index!.count,0,0,0,0]),1);
     geo.setIndirect(args);
     const draw=storage(args,'uint',5).toAtomic(),visible=instancedArray(count,'uint');
@@ -20,53 +20,6 @@ export function plantCulling(grassPlanes:Vector4[]){
         keep=keep.and(dot(planes.element(i),vec4(root,1)).greaterThan(radius.negate()));
       return keep;
     };
-    if(ordered){
-      // Folded bunches can share a depth sample at a kilometre. Emit
-      // the same order on every visit, regardless of workgroup order.
-      // One bit per cell, one exclusive prefix per 32 cells.
-      const words=Math.ceil(count/32);
-      const bits=instancedArray(words,'uint').toAtomic(),offset=instancedArray(words,'uint');
-      const pop:any=wgslFn('fn pop(bits:u32)->u32 { return countOneBits(bits); }');
-      const word=instanceIndex.shiftRight(uint(5));
-      const flag=uint(1).shiftLeft(instanceIndex.bitAnd(uint(31)));
-      const reset=Fn(()=>{atomicStore(bits.element(instanceIndex),uint(0));})().compute(words);
-      const mark=Fn(()=>{
-        If(keepRoot(),()=>{atomicOr(bits.element(word),flag);});
-      })().compute(count);
-      // Scan disjoint runs in parallel; only their totals are serial.
-      // Preserve cell order even for the last incomplete word and run.
-      const shift=5,span=1<<shift,runs=Math.ceil(words/span);
-      const base=instancedArray(runs,'uint');
-      const local=Fn(()=>{
-        const n=uint(0).toVar(),start=instanceIndex.shiftLeft(uint(shift));
-        Loop(span,({i})=>{
-          const k=start.add(uint(i));
-          If(k.lessThan(uint(words)),()=>{
-            offset.element(k).assign(n);
-            n.addAssign(pop(atomicLoad(bits.element(k))));
-          });
-        });
-        base.element(instanceIndex).assign(n);
-      })().compute(runs);
-      const scan=Fn(()=>{
-        const n=uint(0).toVar();
-        Loop(runs,({i})=>{
-          const total=base.element(i).toVar();
-          base.element(i).assign(n);
-          n.addAssign(total);
-        });
-        atomicStore(draw.element(1),n);
-      })().compute(1);
-      const emit=Fn(()=>{
-        const mask=atomicLoad(bits.element(word)).toVar();
-        If(mask.bitAnd(flag).notEqual(uint(0)),()=>{
-          const lower=mask.bitAnd(flag.sub(uint(1)));
-          visible.element(base.element(word.shiftRight(uint(shift))).add(offset.element(word)).add(pop(lower))).assign(instanceIndex);
-        });
-      })().compute(count);
-      queue.push(reset,mark,local,scan,emit);
-      return visible.element(instanceIndex);
-    }
     const reset=Fn(()=>{atomicStore(draw.element(1),uint(0));})().compute(1);
     const selectRoots=Fn(()=>{
       If(keepRoot(),()=>{
@@ -125,89 +78,23 @@ export function relativeTo(p:any,eye:any){
 export const bedWidth=72;
 // The outer band must retire before the finest cut starts folding.
 // Leave room for jitter, both ends of a triangle and the survey step.
-export const outerStand={grid:102,pitch:1.55,reach:77,inner:31};
+export const outerStand={grid:grassGrid(77,1.55),pitch:1.55,reach:77,inner:24};
 export const seedBedWidth=110;
 
-// The coarse bed is a single draw. Double the root pitch each time the
-// terrain can drop another set of vertices. Retire the stand BEFORE the
-// matching cut starts to fold (150 * 1.71 * .71 = 182 m on flat land).
-// Use discs, not annuli: flying above a stand must not open a hole below.
-export const pastureBeds=[-1,0,1,2,3].map(i=>({
-  step:nearSpacing*2**(i+1),start:i===-1?13:i===0?52:113*2**(i-1),end:i===-1?81:180*2**i,
-}));
-export const pastureReach=pastureBeds.at(-1)!.end;
-export const pastureSnap=12.5;
-export function pastureCells(){
-  const cells:number[]=[];
-  for(const {step,start,end} of pastureBeds){
-    const margin=(2*step+pastureSnap)*Math.SQRT1_2+1;
-    const n=Math.ceil((end+margin)/step);
-    for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){
-      if(Math.hypot(i,j)*step<=end+margin)cells.push(i,j,step,start);
-    }
-  }
-  return new Float32Array(cells);
+// Distance changes the number of resolved shoots, never the scale of
+// the plant. Full discs also work directly below an ascending camera.
+// Stagger each smooth window by a stable fraction of its width per site.
+export const grassCuts=[
+  {pitch:.3, inner:0, full:0, retire:12, reach:20, blades:11, segments:2, breadth:.035},
+  {pitch:.625, inner:9, full:17, retire:29, reach:45, blades:7, segments:1, breadth:.074},
+  {...outerStand, full:37, retire:48, blades:9, segments:1, breadth:.104},
+] as const;
+export const stagger=.34;
+export function grassGrid(reach:number,pitch:number){
+  // Include the snapped centre and a full jittered site.
+  return 2*Math.ceil((reach+.3)/pitch+1);
 }
 
-export function pasturePoint(camera:any,site:any){
-  const pitch=site.z;
-  const centre=camera.div(pastureSnap).round().mul(pastureSnap);
-  const cell=centre.div(pitch).round().add(site.xy);
-  const cols=float(CIRC).div(pitch);
-  const x=cell.x.sub(cell.x.div(cols).floor().mul(cols));
-  const id=cell.y.add(2048).toUint().mul(uint(8192)).add(x.toUint())
-    .add(pitch.mul(64).toUint().mul(uint(524287)));
-  const r1=hash(id),r2=hash(id.add(uint(53457041))),r3=hash(id.add(uint(93551031)));
-  const point=vec2(x,cell.y).add(vec2(r1,r2).sub(.5).mul(.96)).mul(pitch);
-  const gs=vec2(point.x.sub(point.x.div(CIRC).floor().mul(CIRC)),point.y);
-  return {gs,r1,r2,r3,turn:hash(id.add(uint(112078521)))};
-}
-
-// One low wind-combed ridge per group of plants. Adjacent crests
-// share a saddle instead of leaving the gaps between isolated spikes
-// empty. Curl the row across the slope; both ends taper back to soil.
-export const crestPairs=6;
-export function hummockGeometry(){
-  const pos:number[]=[],fold:number[]=[],idx:number[]=[];
-  const rng=mulberry(3851);
-  for(let clump=0;clump<6;clump++){
-    const a=clump*2.4,r=.36*Math.sqrt((clump+.3)/6);
-    const x=r*Math.cos(a),z=r*Math.sin(a);
-    const size=.83+.36*rng(),angle=clump*2.14+rng();
-    const u=Math.cos(angle),v=Math.sin(angle),half=.145+.062*rng();
-    const age=rng(),curl=.04+.07*rng();
-    for(let j=0;j<crestPairs;j++){
-      const k=pos.length/3;
-      const t=2*j/(crestPairs-1)-1;
-      const along=half*(t+.16*(rng()-.5)),bow=curl*(1-t*t);
-      const rx=x+along*u-bow*v,rz=z+along*v+bow*u;
-      const peak=(!j||j===crestPairs-1)?.24:(j+clump)%2?.99+.23*rng():.69+.22*rng();
-      // A whole shoulder of low leaves runs out under the heads,
-      // with an exposed windward slope visible from above.
-      const h=size*peak,lean=(.147+.062*age)*Math.sqrt(h);
-      pos.push(rx,0,rz,rx+lean*(.23-v),h,rz+lean*u);
-      fold.push(0,t,age,half,1,t,age,half);
-      if(j)idx.push(k-2,k-1,k,k,k-1,k+1);
-    }
-  }
-  const geo=new InstancedBufferGeometry();
-  geo.setAttribute('position',new Float32BufferAttribute(pos,3));
-  geo.setAttribute('blade',new Float32BufferAttribute(fold,4));
-  geo.setIndex(idx);
-  return geo;
-}
-
-// Barycentric height and tangent of the triangle carrying this stand.
-export function ridgeRoot(p:any,height:(v:any)=>any,step:any){
-  const grid=p.div(step),cell=grid.floor(),f=grid.sub(cell);
-  const flip=f.x.add(f.y).greaterThan(1);
-  const a=height(cell.add(select(flip,1,0)).mul(step));
-  const b=height(cell.add(vec2(1,0)).mul(step));
-  const c=height(cell.add(vec2(0,1)).mul(step));
-  const rise=select(flip,vec2(a.sub(c),a.sub(b)),vec2(b.sub(a),c.sub(a)));
-  const h=a.add(dot(rise,vec2(f).sub(select(flip,1,0))));
-  return vec3(h,rise.div(step));
-}
 export function meadowBed(centre:any,surface:(p:any)=>any){
   // One buffer, two dispatch sizes. Short vegetation uses its middle;
   // the tall stand surveys the whole square INSTEAD of refitting the
@@ -270,7 +157,7 @@ export function lastStep(p:any,eye:any,onSoil:any,prints:any,count:number,now:an
 // Mix upright young shoots, arching old leaves and a dry tip or two.
 // Store the blade cross-section as well as height so even the simplest
 // distant strand can turn from light to dark along its length.
-export function tuftGeometry(blades:number,segments:number,breadth:number,colony=false,basal=false){
+export function tuftGeometry(blades:number,segments:number,breadth:number,colony=false){
   const pos:number[]=[],fold:number[]=[],idx:number[]=[];
   const rng=mulberry(416+blades);
   for(let b=0;b<blades;b++){
@@ -282,8 +169,11 @@ export function tuftGeometry(blades:number,segments:number,breadth:number,colony
     const reach=colony?.46*Math.sqrt((b+.5)/blades):0;
     const dx=reach*Math.cos(angle),dz=reach*Math.sin(angle);
     const root=colony?.012+.052*age*rng():.015+.086*rng();
-    const lean=basal?.088+.126*age:colony?.042+.186*age:.048+.285*age;
-    const tall=1-.26*age+.24*(rng()-.5),w=breadth*(.6+.57*rng());
+    // Broad, arching basal blades share the stem's root, wind, fade
+    // and footprint instead of forming a second camera-centred disc.
+    const basal=!colony&&b%3===0&&b!==blades-1;
+    const lean=basal?.092+.093*age:colony?.042+.143*age:.038+.183*age;
+    const tall=(1-.26*age+.24*(rng()-.5))*(basal?.72:1),w=breadth*(.6+.57*rng())*(basal?1.46:1);
     const twist=1.7*(rng()-.5);
     // One bent culm per close tuft. Lower joints have a fine stem;
     // the narrow head stands above the blades in mature stands.
@@ -307,14 +197,16 @@ export function tuftGeometry(blades:number,segments:number,breadth:number,colony
       const r=root+lean*u*(.47+.67*u);
       const x=dx+Math.cos(a)*r,z=dz+Math.sin(a)*r,t=a+twist*(.32+u);
       const width=w*side*(1-.67*u);
-      pos.push(x-Math.sin(t)*width,tall*u*(1-(basal?.72:.34)*age*u*u),z+Math.cos(t)*width);
+      pos.push(x-Math.sin(t)*width,tall*u*(1-(basal?.48:.34)*age*u*u),z+Math.cos(t)*width);
       fold.push(u,side,age,w*(1-.67*u));
     }
-    for(let j=0;j<segments;j++){
-      at(j/segments,-.5);at(j/segments,.5);
+    // The low leaf sits inside the canopy; reserve the bend for the silhouette.
+    const joints=basal||age<.42?1:segments;
+    for(let j=0;j<joints;j++){
+      at(j/joints,-.5);at(j/joints,.5);
       const k=i+j*2;
       idx.push(k,k+1,k+2);
-      if(j+1<segments)idx.push(k+1,k+3,k+2);
+      if(j+1<joints)idx.push(k+1,k+3,k+2);
     }
     at(1,0);
   }

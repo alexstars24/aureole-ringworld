@@ -1,5 +1,9 @@
 # Asset provenance
 
+## Grass scale · 2026-12-15
+
+[Six landscape frames](docs/concepts/grass-scale-studies.jpg) in two original text-only Sunburst triptychs, not photographs or runtime assets. [Matched captures](docs/concepts/grass-scale-game.jpg) are from the game.
+
 The current traveller, folding wing, landmarks, heraldry, field atlas and compositions are original. The instrument samples are licensed separately below. The Rocketbox bodies and motion files below belong to the retired two-traveller build and are not loaded by the current game. The terrain, architecture and clothing use the licensed surface photographs listed below. The faces are original geometry and vertex colour, with no portrait maps. No model or audio download is required to play.
 
 ## Seasonal pasture · 2026-12-15

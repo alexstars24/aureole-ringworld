@@ -2,6 +2,14 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Grass scale · Codex
+
+From `5b76730`: build only. No rebake, audio, pixel-budget or save change. Removed the 5.4 m basal disc, eye-dependent sward lift and five enlarged crest grids reaching 1,440 m. Fixed the middle/outer gap in the first trial; the denser trial exceeded the triangle budget. Keep bends on silhouette leaves, skip unresolved fibre reads. 361 tests and build passed. [Studies and actual captures](ART.md#grass-scale-review).
+
+- Disk build, Chrome, 1280 × 832 CSS, 2× display. `MOVE=1 TRAVEL_METRES=8 WARMUP_MS=3100 ADAPT=1 node tools/fps.mjs 5 Ringworld.html` with ONLY wet-meadow,pasture-line,hill-pasture,high-pasture,waterline,ground-meadow-eye. In this order, baseline → revision means: 39.4→41.5, 48.3→60.1, 38.8→40.0, 44.5→45.9, 38.5→39.0, 51.4→53.7 fps. End scales .439–.561 → .455–.586. Total >50 ms intervals 12→2, both remaining at waterline (p95 35.1→42.6 ms). Short adaptive runs are not equal-pixel measurements.
+- Matched 1920 × 1248, same arc, 2.55 s warm, 4 s each, revision/base/base/revision. Pasture-line 48.3/37.8/37.5/38.7, hill 17.1/22.5/25.6/26.9, high pasture 29.3/29.4/29.6/31.2, waterline 24.2/23.6/22.9/18.5 fps. High variance: hill JS cost 19.2 vs 9.2 ms/frame in the two revised runs. No uniform fixed-pixel speedup or sustained floor established. Next: isolate JS and GPU stalls over a continuous session on hill and water before raising the pixel ceiling.
+- `tools/walk-review.mjs` at ground-meadow-eye,hill-pasture,wet-meadow,village-green-eye: 4.07 m each, no return differences at threshold; tiny turn reversals remain. Two 81-frame fixed-sky out-and-back paths at (10863,-415) and (3510,-143) move 23 m horizontally and rise from 1.65 to 116.65 m. Returns differed by 2 and 1 of 400,000 pixels at luma delta ≥8. Check for visible transitions in motion; repeatability alone is not acceptance. Reference sheets are generated, not aerial photography.
+
 ## 2026-12-15 · Camera and contact · Codex
 
 **Round 02 now precedes landscape studies (03).** Build from `3f1100d` without a terrain rebake. Hands appear for actions, not empty walking, jumping or flight. Retain the seated pose and first-person eye. The 12 m body query omitted distant scenery at full zoom or on a glide. Collect the requested reach, protect the near rectangle and check lateral body separation on steep views. Keep the aim and zoom preference independent of obstruction. Existing recovery still eases out after clearance.
