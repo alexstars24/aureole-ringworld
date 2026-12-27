@@ -220,6 +220,9 @@ function ground(s:number,z:number){return Math.max(RS.groundAt(s,z),water(s,z));
 const nearby=new Neighbours();
 function trackNeighbours(p:Point&{h:number;mode?:string}=player.st,range=12){
   nearby.clear();
+  // Flight supplies the travel sweep in addition to the default
+  // 12 m neighbourhood. Do not lose that margin at long zoom.
+  if(!options.firstPerson)range+=Math.max(0,tracking.range(p.h,orbit.dist)-12);
   const reach=Math.max(range,24);
   for(let i=0;i<RS.bellcaps.length;i++){
     const [s,z,size,,seed]=RS.bellcaps[i];
@@ -1021,7 +1024,7 @@ async function boot(){
    }
    resize();
  });RS.masonry.bridge=book.bridgeDown??book.ink.includes('mill');
- tracking=createFollow({nearSpacing,rooms,terrain:(s,z)=>RS.groundAt(s,z),water,
+ tracking=createFollow({lens:RS.camera,nearSpacing,rooms,terrain:(s,z)=>RS.groundAt(s,z),water,
    eyeGap:(s,z,h,r)=>Math.min(RS.masonry.eyeGap(s,z,h,r),nearby.cameraGap(s,z,h,r))});
  for(const [i,m] of RS.mounts.animals.entries()){
    const saved=book.stock?.[i];

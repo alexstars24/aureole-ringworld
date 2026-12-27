@@ -103,6 +103,8 @@ Use `Builder` with the active masonry registry. Rotated solid boxes, braces, tur
 
 ### Wall and view sweeps
 
+Collect scenery for the requested third-person orbit (including glide, the previous framing, ring scale and flight travel), not the last collision-limited distance. Use the live lens near plane, field of view and aspect to pad room, masonry and scenery probes. Keep the original segment for avoidance even when a doorway limits the final reach. Do not move the subject or rotate the aim to solve a camera contact. Check body clearance separately from boom length when looking up.
+
 Run these on the same disk build and GPU. Use separate capture directories. Do not run other captures during a timing pass.
 
 ```sh

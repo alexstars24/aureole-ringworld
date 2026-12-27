@@ -171,7 +171,7 @@ try{
    assert.equal(end.hero.mode,'flight');assert.notEqual(end.hero.s,start.hero.s);
    assert.equal(end.ink,start.ink);assert.notEqual(end.sky,start.sky);
    assert.equal(end.orbit.yaw,end.view.yaw);await checkView(true);
-   assert(await p.evaluate(()=>__dbg.hero().hands.frame.visible&&!__dbg.hero().wing.visible));
+   assert(await p.evaluate(()=>!__dbg.hero().hands.frame.visible&&!__dbg.hero().wing.visible));
    await press('p');await frames(10);await checkView(false);await shot('third-flight');
    assert(await p.evaluate(()=>!__dbg.hero().hands.frame.visible&&__dbg.hero().group.visible));
    await press('p');await frames(6);await checkView(true);

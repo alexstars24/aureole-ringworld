@@ -2,6 +2,13 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Camera and contact · Codex
+
+**Round 02 now precedes landscape studies (03).** Build from `3f1100d` without a terrain rebake. Hands appear for actions, not empty walking, jumping or flight. Retain the seated pose and first-person eye. The 12 m body query omitted distant scenery at full zoom or on a glide. Collect the requested reach, protect the near rectangle and check lateral body separation on steep views. Keep the aim and zoom preference independent of obstruction. Existing recovery still eases out after clearance.
+
+- 361 tests across 44 files, including a distant rock and four aspect ratios. Build passed. A trial using the truncated segment for avoidance caused 17 drops above 19 cm. Restoring the original requested segment removed them: 5,400 close-pass samples, largest drop 9 cm. Moving neighbours did not change the open framing.
+- look-flight: 10 sites × 960 poses including water, seam, streets and stairs. No masonry penetrations at the 6 cm centre probe; this is not an exhaustive test of visible geometry. Free-roam passed including empty hand, field glass release, flight, water exit and pier pull-up. Review tight contacts and steep body framing in play. No grass or terrain changes.
+
 ## 2026-12-15 · Clarity and moving edges · Codex
 
 **From `596c103`:** run `npm run build`; no bake or save migration. 359 tests passed across 44 files. No change to visibility, foliage models, grass cuts, atmospheric transmission or camera controls. See the [delivery order](ROADMAP.md#delivery-order).

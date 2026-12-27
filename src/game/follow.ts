@@ -4,11 +4,11 @@ import {triangleSampler} from '../ring/field.ts';
 import { HW, R, stripToWorld } from '../ring/const.ts';
 import { wrap } from '../ring/country.ts';
 import { CEILING, hitBox, rakeHeight, nearRoom, roomLocal, roomRoof, type roomIndex } from '../ring/rooms.ts';
-import { armPitch, clearArm, followArm } from './camera.ts';
+import { armPitch, clearArm, followArm, lensPadding } from './camera.ts';
 import { P, type Body, type Mode } from './player.ts';
 
 type Surface=(s:number,z:number)=>number;
-type Site={terrain:Surface;water:Surface;nearSpacing:number;rooms:ReturnType<typeof roomIndex>;
+type Site={lens?:{near:number;fov:number;aspect:number};terrain:Surface;water:Surface;nearSpacing:number;rooms:ReturnType<typeof roomIndex>;
   eyeGap:(s:number,z:number,h:number,radius:number)=>number};
 type Subject=Pick<Body,'s'|'z'|'h'|'mode'|'submerged'|'yaw'>;
 type Orbit={dist:number;yaw:number;pitch:number};
@@ -16,7 +16,16 @@ const ss=(a:number,b:number,x:number)=>{
   const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);
 };
 
-export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
+// Broad phase in unrolled metres. Keep the *requested* reach even
+// when a contact has already collapsed the arm. Otherwise an obstacle
+// disappears from the next query and the camera oscillates through it.
+const GLIDE=1.48;
+export function cameraRange(height:number,dist:number,framing:number){
+  const reach=Math.max(framing,dist*GLIDE)+2;
+  return reach*R/Math.max(R*.7,R-height-reach);
+}
+
+export function createFollow({terrain,water,nearSpacing,rooms,eyeGap,lens}:Site){
   let boom=0,framing=0,lag=0,visible=false,clearTime=0,release=0;
   const triangles=triangleSampler(nearSpacing,terrain);
   function cameraLand(s:number,z:number){
@@ -69,7 +78,7 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
       const m=bodyMatrix;
       for(let i=0;i<3;i++)pivot[i]=m[12+i]+U[i]*1.45;
     }
-    const normalReach=orbit.dist*(st.mode==='ride'?1.29:st.mode==='glide'?(options.motion?1.48:1.23):1);
+    const normalReach=orbit.dist*(st.mode==='ride'?1.29:st.mode==='glide'?(options.motion?GLIDE:1.23):1);
     // A neck turn is not a crane shot. Approach the shoulder when looking
     // overhead; look down from eye level, not from above the storey.
     const upright=!swimming&&!seated&&orbit.pitch>0;
@@ -116,36 +125,40 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
       const x=pivot[0]-arm[0]*d,y=pivot[1]-arm[1]*d,z=pivot[2]-arm[2]*d;
       return {x,y,s:wrap(Math.atan2(x,-y)*R),h:R-Math.hypot(x,y),z};
     };
+    // The same volume protects near-plane corners for any pitch.
+    // Convert world distances along the ring into strip metres.
+    const scale=Math.max(1,R/Math.max(.7*R,R-tH-framing));
+    const pad=(lens?lensPadding(lens.near,lens.fov,lens.aspect):.16)*scale;
     const tip=at(framing);
     let limit=framing;
     // Exact cuts through thin door frames, floors and room fittings. Use the
     // same original segment for every room, including adjacent buildings.
-    for(const q of nearby)if(nearRoom(q,st.s,st.z,framing+Math.max(q.w,q.d))){
+    for(const q of nearby)if(nearRoom(q,st.s,st.z,framing*scale+Math.max(q.w,q.d))){
       const [x,z]=roomLocal(q,st.s,st.z),[ex,ez]=roomLocal(q,tip.s,tip.z);
       const a=[x,tH-q.floor,z],b=[ex,tip.h-q.floor,ez];let t=1;
-      for(const boxes of [q.room!.walls,q.room!.furniture,q.room!.trim,q.room!.fit?.steps??[]])for(const box of boxes)t=Math.min(t,hitBox(box,a,b,.17));
-      if(!q.round)t=Math.min(t,q.room!.stairs?1:hitBox([-q.w/2,q.w/2,CEILING-.1,CEILING+.1,-q.d/2,q.d/2],a,b,.17),
-        hitBox([-q.w/2,q.w/2,-.35,0,-q.d/2,q.d/2],a,b,.17));
+      for(const boxes of [q.room!.walls,q.room!.furniture,q.room!.trim,q.room!.fit?.steps??[]])for(const box of boxes)t=Math.min(t,hitBox(box,a,b,pad));
+      if(!q.round)t=Math.min(t,q.room!.stairs?1:hitBox([-q.w/2,q.w/2,CEILING-.1,CEILING+.1,-q.d/2,q.d/2],a,b,pad),
+        hitBox([-q.w/2,q.w/2,-.35,0,-q.d/2,q.d/2],a,b,pad));
       if(t<1)limit=Math.min(limit,Math.max(0,framing*t-.03));
     }
     const clearance=(d:number)=>{
       const {s,z,h}=at(d);
-      let gap=Math.min(HW-1.72-Math.abs(z),(h-floor(s,z)-.4)*5,eyeGap(s,z,h,.16));
+      let gap=Math.min(HW-1.72-Math.abs(z),(h-floor(s,z)-.4)*5,eyeGap(s,z,h,pad));
       if(gap<=0)return gap;
       for(const q of rooms(s,z))if(nearRoom(q,s,z)){
         const [x,k]=roomLocal(q,s,z),y=h-q.floor;
-        if(y>CEILING-.12&&h<roomRoof(q,x,k,Infinity)+.17)return -1;
-        if(q.round&&y>-.1&&y<CEILING&&(k<0||Math.abs(x)>q.room!.fit!.door-.17)){
-          gap=Math.min(gap,Math.abs(Math.hypot(x,k)-q.w*.5)-.23);
+        if(y>CEILING-.12&&h<roomRoof(q,x,k,Infinity)+pad)return -1;
+        if(q.round&&y>-.1&&y<CEILING&&(k<0||Math.abs(x)>q.room!.fit!.door-pad)){
+          gap=Math.min(gap,Math.abs(Math.hypot(x,k)-q.w*.5)-.06-pad);
         }
         // These distances must approach the padded slab continuously. A
         // bare hitBox cut on a grazing bed, lintel or sill snaps the eye.
         const side=q.round?Math.hypot(x,k)-q.w*.5:Math.max(Math.abs(x)-q.w*.5,Math.abs(k)-q.d*.5);
-        gap=Math.min(gap,q.room!.stairs?Infinity:Math.max(side,CEILING-.1-y,y-CEILING-.1)-.17,
-          Math.max(side,-.35-y,y)-.17);
+        gap=Math.min(gap,q.room!.stairs?Infinity:Math.max(side,CEILING-.1-y,y-CEILING-.1)-pad,
+          Math.max(side,-.35-y,y)-pad);
         for(const boxes of [q.room!.walls,q.room!.furniture,q.room!.trim,q.room!.fit?.steps??[]])for(const box of boxes){
           const [l,r,b,t,back,front]=box,localY=y-rakeHeight(box,x,k);
-          gap=Math.min(gap,Math.max(l-x,x-r,b-localY,localY-t,back-k,k-front)-.17);
+          gap=Math.min(gap,Math.max(l-x,x-r,b-localY,localY-t,back-k,k-front)-pad);
         }
       }
       return gap;
@@ -163,13 +176,17 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap}:Site){
     // reveal distances keep the head from blinking at the edge of a door.
     // A shoulder can briefly clear the arm on each stride. Require a
     // sustained opening before bringing the head back into the frame.
-    clearTime=boom>.56?clearTime+dt:0;
-    visible=visible?boom>.34:clearTime>=.065;
+    // Boom length alone overstates separation on a steep upward
+    // view: the lens can be beside the torso, not behind the head.
+    const lateral=Math.hypot(arm[0]*U[1]-arm[1]*U[0],arm[2])*boom;
+    const separation=c.h<tH?Math.min(boom,lateral):boom;
+    clearTime=boom>.56&&separation>.32?clearTime+dt:0;
+    visible=visible?boom>.34&&separation>.275:clearTime>=.065;
     const minH=floor(c.s,c.z)+.4;
     c.h=Math.max(c.h,minH);
     const pos=stripToWorld(c.s,c.h,c.z);
     const transform={pos,tgt:pos.map((v,i)=>v+aim[i]),up:direction(orbit.pitch+Math.PI/2)};
     return {eye:{s:c.s,z:c.z,h:c.h,yaw:orbit.yaw,pitch:orbit.pitch},visible,transform};
   }
-  return {frame,reset,arm:()=>boom,cameraLand,drySurface,clearSamples:()=>triangles.clear()};
+  return {frame,reset,range:(height:number,dist:number)=>cameraRange(height,dist,framing),arm:()=>boom,cameraLand,drySurface,clearSamples:()=>triangles.clear()};
 }

@@ -27,7 +27,7 @@ From the bed, choose **Sleep until evening** by day or **Sleep until morning** a
 
 ## Movement and presence
 
-The person owns position, momentum and senses. First person is the default, with hands in view. Third person follows the same traveller. Looking straight up must leave the eye clear of the ground. Accept brief taps and maintain held travel directions through mode changes.
+The person owns position, momentum and senses. First person is the default. Leave the view clear on foot, jumping and in free flight. Show hands for actions such as a stroke, a climb, an interaction or holding the glider. Third person follows the same traveller. Looking straight up must leave the eye clear of the ground. Accept brief taps and maintain held travel directions through mode changes.
 
 | Movement | Design contract |
 |---|---|

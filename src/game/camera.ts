@@ -11,12 +11,20 @@ export function armPitch(pitch:number,reach:number,drop:number){
   return limit*Math.tanh(pitch/limit);
 }
 
+// Enclose the whole near rectangle, including the distance from the
+// optical centre. Keep a guard for the half-step between sweep samples.
+const ARM_STEP=.21;
+export function lensPadding(near:number,fov:number,aspect:number){
+  const y=near*Math.tan(fov*Math.PI/360);
+  return Math.hypot(near,y,y*aspect,ARM_STEP/2)+.025;
+}
+
 // Check the requested arm, not the shortened arm from the previous frame.
 // The endpoint uses exactly the same clearance as every interior sample.
 export function clearArm(reach:number,clearance:(distance:number)=>number){
   let lo=0,soft=reach;
   while(lo<soft){
-    let hi=Math.min(lo+(lo<1.6?.085:.21),soft);
+    let hi=Math.min(lo+(lo<1.6?.085:ARM_STEP),soft);
     const gap=clearance(hi);
     if(gap<=0){
       for(let i=0;i<8;i++){

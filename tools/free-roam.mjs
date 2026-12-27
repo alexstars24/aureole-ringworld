@@ -17,7 +17,7 @@ try{
  await p.addInitScript(()=>{window.__quayStart=true;});
  await p.goto(pathToFileURL(process.argv[3]||'Ringworld.html').href);
  await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});await p.click('#begin');await frames(6);
- assert(await p.evaluate(()=>__dbg.hero().hands.frame.visible&&!__dbg.hero().group.visible));
+ assert(await p.evaluate(()=>!__dbg.hero().hands.frame.visible&&!__dbg.hero().group.visible));
  const scan=await p.evaluate(()=>{
    const d=__dbg,pl=d.player(),st=pl.st,old={...st},bad=[],totals={},houses=d.RS.villages.flatMap(v=>v.houses).concat(d.RS.masonry.rooms);
    const intrusions=[];
@@ -185,7 +185,7 @@ try{
    }).length),routes);
    console.log('Masonry hits by route',collisions);assert(collisions.every(v=>v===0));
    await p.keyboard.press('f');await frames(4);
-   assert(await p.evaluate(()=>__dbg.player().st.mode==="flight"&&__dbg.hero().hands.frame.visible));
+   assert(await p.evaluate(()=>__dbg.player().st.mode==="flight"&&!__dbg.hero().hands.frame.visible));
    const motion=await p.evaluate(async()=>{
      const d=__dbg,{residents,fauna,boats}=d.RS;
      const wait=()=>new Promise(done=>{let n=60;function tick(){if(--n>0)requestAnimationFrame(tick);else done();}tick();});
@@ -230,7 +230,7 @@ try{
    const here=await p.evaluate(()=>({...__dbg.player().st}));assert(Math.hypot(here.s-point.s,here.z-point.z,here.h-point.h)<.05);
    await p.keyboard.down('q');await frames(27);assert(await p.evaluate(()=>__dbg.RS.camera.fov<25&&!__dbg.hero().hands.frame.visible));
    await photo('glass');await p.keyboard.press('e');await p.keyboard.up('q');await frames(28);
-   assert(await p.evaluate(()=>__dbg.RS.camera.fov>61&&!__dbg.book.pin&&__dbg.hero().hands.frame.visible));
+   assert(await p.evaluate(()=>__dbg.RS.camera.fov>61&&!__dbg.book.pin&&!__dbg.hero().hands.frame.visible));
    await p.keyboard.press('Tab');await p.getByRole('button',{name:'Start over…'}).click();
    await p.evaluate(()=>window.previousGrid=__dbg.world.height);
    await p.getByRole('button',{name:'Start new game'}).click();

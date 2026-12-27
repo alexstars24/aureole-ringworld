@@ -6,13 +6,13 @@
 
 ## Delivery order
 
-**01 — first pass delivered for review.** [Motion evidence and remaining limits](DEVLOG.md): keep the west approach cold start, high-load frame times and native detail under review. Next proposed: 02, references before landscape changes. The numbered rounds below set the order of work. The topic sections further down are acceptance checks and design constraints, not competing queues. Update the active round, evidence and outstanding failures together; an implementation or a passing test is not visual sign-off. Keep the next round separate until review.
+**01 — first pass delivered for review.** [Motion evidence and remaining limits](DEVLOG.md): keep the west approach cold start, high-load frame times and native detail under review. **02 — camera and contact delivered for review.** [Evidence and limits](DEVLOG.md). Next: 03, landscape references before grass transitions. The numbered rounds below set the order of work. The topic sections further down are acceptance checks and design constraints, not competing queues. Update the active round, evidence and outstanding failures together; an implementation or a passing test is not visual sign-off. Keep the next round separate until review.
 
 | Round | Delivery and review gate |
 | --- | --- |
 | 01 | Clarity and motion stability. Compare normal and matched resolution on foliage, paving, shadows and long views. Move the eye and sun separately; record actual pixels, frame times and failures. |
-| 02 | Grass and landscape scale. Before changing the field, compare real aerial photography with six Image 2.6 Sunburst studies: matched river panorama, low meadow, savanna, forest valley, summit and returning ring. Walk across the refresh radius and fly both ways. No travelling circle, grass as tall as trees, or empty painted plain. |
-| 03 | Camera and contact. Eye origin, clear empty-hand view, held objects, third-person clearance including the near plane, full pitch sweep and tight spaces. Test walls, ceilings, rock, soft brush, walking, flight and swimming. |
+| 02 | Camera and contact. Eye origin, clear empty-hand view, held objects, third-person clearance including the near plane, full pitch sweep and tight spaces. Test walls, ceilings, rock, soft brush, walking, flight and swimming. |
+| 03 | Grass and landscape scale. Before changing the field, compare real aerial photography with six Image 2.6 Sunburst studies: matched river panorama, low meadow, savanna, forest valley, summit and returning ring. Walk across the refresh radius and fly both ways. No travelling circle, grass as tall as trees, or empty painted plain. |
 | 04 | Plants in isolation. Review reference → Blender source → game model at several distances for conifer, broadleaf, savanna crown, shrub, fern and grasses. No world rollout before review. |
 | 05 | Apply approved plants by habitat. Check age, variation, grazing, forest edges, ground contact and frame cost. |
 | 06 | Ecotones across the whole ring. Explain boundaries by drainage, exposure, soils and land use, not bands of colour. |

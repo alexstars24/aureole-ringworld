@@ -67,7 +67,7 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    head.visible=bag.visible=scarf.visible=!present;
    for(const c of collar)c.visible=!present;
    if(present)group.visible=true;
-   hands.update(camera,visible&&!present,dt,st,phase,now,motion,reachHand,wave,drive,gait,fast,look);
+   hands.update(camera,visible&&!present,dt,st,phase,now,motion,reachHand,wave,drive,look);
  },update(dt:number,st:Body,time:number,day=1,seated=false,oars?:number,distance=st.speed*dt,resting=false,gaze=0){
    if(rowing!==undefined&&oars===undefined)for(const {arm,elbow} of limbs){
      arm.scale.setScalar(1);arm.rotation.set(-.68,0,0);elbow.rotation.set(-.42,0,0);

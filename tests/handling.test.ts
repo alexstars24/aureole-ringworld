@@ -1,6 +1,7 @@
 import { expect,it } from 'vitest';
 import { createPlayer, P, idleInput as idle } from '../src/game/player.ts';
 import { Neighbours } from '../src/game/neighbours.ts';
+import { lensPadding } from '../src/game/camera.ts';
 import { createFollow } from '../src/game/follow.ts';
 import { Controls,defaults } from '../src/game/controls.ts';
 import { travelHints } from '../src/ui/hud.ts';
@@ -175,4 +176,44 @@ it('holds a continuous eye frame at both poles, even on an instant full-zoom tur
     expect(eye.eye.h).toBeCloseTo(P.eye);
     expect(eye.visible).toBe(false);
   }
+});
+
+it('includes distant rock in the requested glide orbit even after a camera cut',()=>{
+  const n=new Neighbours(),st=createPlayer(world,50,0).st;
+  const lens={near:.04,fov:62,aspect:2};
+  const rig=createFollow({terrain:world.ground,water:world.water,rooms:()=>[],nearSpacing:1,
+    lens,eyeGap:(...args)=>n.cameraGap(...args)});
+  const rock={s:33,z:0,h:1,r:.4,top:2,at:(s:number,z:number)=>
+    Math.hypot(s-33,z)<.4?{low:0,high:3}:undefined};
+  st.mode='glide';
+  const orbit={dist:13.5,yaw:0,pitch:0};
+  rig.reset(orbit.dist);
+  for(let i=0;i<60;i++){
+    n.clear();n.scenery(st.s,st.z,st.h,[],[rock],rig.range(st.h,orbit.dist));n.sealScenery();
+    const view=rig.frame(1/60,st,0,'glide',orbit,{motion:true,firstPerson:false},[]);
+    expect(view.eye.s).toBeGreaterThan(33.45);
+    expect(view.eye.yaw).toBe(orbit.yaw);
+  }
+  expect(rig.arm()).toBeGreaterThan(16);
+  expect(rig.arm()).toBeLessThan(16.6);
+  expect(st.s).toBe(50);
+});
+
+it('keeps the full near rectangle in front of a wall without changing aim or user zoom',()=>{
+  const lens={near:.04,fov:62,aspect:1};
+  const st=createPlayer(world,50,0).st,orbit={dist:4.8,yaw:0,pitch:0};
+  const rig=createFollow({terrain:world.ground,water:world.water,rooms:()=>[],nearSpacing:1,
+    lens,eyeGap:(s,z,h,r)=>s-48-r});
+  let previous=Infinity;
+  for(const aspect of [1,2,4,7]){
+    lens.aspect=aspect;rig.reset(orbit.dist);
+    const v=rig.frame(1/60,st,0,'ground',orbit,{motion:false,firstPerson:false},[]);
+    const y=lens.near*Math.tan(lens.fov*Math.PI/360);
+    expect(v.eye.s-48).toBeGreaterThan(Math.hypot(lens.near,y,y*aspect));
+    expect(rig.arm()).toBeLessThan(previous);
+    expect(v.eye.pitch).toBe(0);
+    previous=rig.arm();
+  }
+  expect(orbit.dist).toBe(4.8);
+  expect(lensPadding(.04,23,2)).toBeLessThan(lensPadding(.04,62,2));
 });

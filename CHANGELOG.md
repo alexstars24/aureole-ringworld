@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Move camera and contact ahead of landscape studies. Clear the empty-hand view, extend scenery checks to full orbit and protect the near plane at wide aspect ratios. [Tests](docs/DEVLOG.md) · [Delivery order](docs/ROADMAP.md#delivery-order). Build only; no rebake from `3f1100d`.
+
 - 2026-12-15 · Codex · Retain more image detail during travel, filter thin court inlays and moving shadows, and compare slow edge motion on both axes. [Round 01 results and remaining issues](docs/DEVLOG.md) · [Delivery order](docs/ROADMAP.md#delivery-order). Build only; no rebake from `596c103`.
 
 - 2026-12-15 · Codex · Hand distant trees over without a one-frame silhouette swap, refresh both near shadow maps on a stride, and preserve coloured transmission through air. Skip resolved-out ground detail and unused bank traces. Four fixed-resolution views remain below 30 fps. [Motion checks](docs/ART.md#motion-and-ground-contact) · [Measurements](docs/DEVLOG.md). Run `npm run build`; no rebake from `e349340`.

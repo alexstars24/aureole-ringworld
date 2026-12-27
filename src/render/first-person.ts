@@ -26,15 +26,14 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
   });
 
   return {frame,hand:(side:number)=>arms.find(a=>a.k===-side)?.hand,update(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,
-      phase:number,now:number,motion:boolean,reach=0,wave=false,drive=0,gait=0,fast=0,look=0){
+      phase:number,now:number,motion:boolean,reach=0,wave=false,drive=0,look=0){
     const reset=!frame.visible;
-    frame.visible=visible;
-    if(!visible)return;
+    // A view model represents an action, not an idle decoration.
+    // Empty walking, jumping and free flight share the unobstructed eye.
+    const occupied=st.mode==='ride'||st.mode==='glide'||st.mode==='mantle'||st.mode==='climb'||st.mode==='swim';
+    frame.visible=visible&&(occupied||reach>.001);
+    if(!frame.visible)return;
     frame.matrix.copy(camera.matrixWorld).scale(scale);frame.matrixWorldNeedsUpdate=true;
-    // Follow the same release, landing age and stride as the boots.
-    // A view switch or a boat ride must not start a new footfall.
-    const landing=st.mode==='ground'?(st.stagger>0?1:.42)*Math.exp(-10*st.landed):0;
-    const bob=motion?gait*(.73+.4*fast):0;
     const side=Math.min(.344,.211*camera.aspect),smooth=reset?1:1-Math.exp(-dt*21);
     for(const {k,arm,hand,grip,bridle,tip,target} of arms){
       const q=phase+(k<0?Math.PI:0),swing=Math.cos(q-.36),lift=Math.sin(q);
@@ -58,23 +57,9 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
         z=.395+.38*beat.reach;y=-.314+.128*beat.reach-.052*beat.pull;
         x=side*(.57+.92*beat.sweep-.21*beat.reach);
         tilt=1.64+.28*beat.reach;roll=-.26+.47*beat.sweep;
-      }else if(st.mode==='flight'){
-        // Relax the wrists when hovering. Brace into actual motion,
-        // including the coast after the player releases a key.
-        const drift=motion?clamp(st.vh/20,-1,1):0;
-        const speed=motion?clamp(Math.hypot(st.vs,st.vz)/23,0,1):0;
-        x=side*(.98+.065*speed);z-=.042*speed;
-        y=-.315+.039*k-.046*drift+.037*speed+(motion?.004*Math.sin(now*2.36+k):0);
-        tilt=1.79+.14*drift+.19*speed;roll=-.19-.096*speed;
-      }else if(st.mode==='air'){
-        const fall=clamp(-st.vh/10,0,1),rise=clamp(st.vh/4.8,0,1);
-        y=-.268+.082*fall+.035*k+rise*(.033-.053*k);tilt=2.02+.16*fall-.19*k*rise;
-        x=side*(1+.12*fall);z+=.068*k*rise;
-      }else{
-        y+=motion?.004*Math.sin(now*2.36)+(.051*swing-.017*Math.cos(2*q))*bob-.056*landing:0;
-        if(k<0)y+=.244*Math.min(1,bob*1.27);
-        x-=(.024*lift+.021*swing)*bob;z+=.076*swing*bob;tilt+=.162*bob*swing;
       }
+      arm.visible=occupied||k>0;
+      if(!occupied)y=-.56;
       if(k>0&&reach>.001){
         x+=((wave?.22:.115)-x)*reach;
         y+=((wave?-.048:-.112)-y)*reach;
