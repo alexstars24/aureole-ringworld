@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · Remove the height stain and district wash from closed pasture; keep resolvable clumps in flight. [Three versions](docs/concepts/pasture-light.jpg) · [Measurements and open failures](docs/DEVLOG.md). Schedule an engine comparison and four protagonist reviews [after plants](docs/ROADMAP.md#delivery-order). Build only from `f16caca`.
+
 - 2026-12-15 · Codex · Filter distant grass and hillside light by scale, follow drainage and let [Bellhaven](docs/AUDIO.md) rest between complete movements. [Three slope comparisons](docs/concepts/pasture-drainage.jpg) · [Moving tests and limits](docs/DEVLOG.md). Build only from `8f5cd7c`.
 
 - 2026-12-15 · Codex · Replace the short basal disc and kilometre-wide grass system with shared tufts, overlapping ranges and filtered low cover. [Comparison](docs/ART.md#grass-scale-review) · [Moving tests and limits](docs/DEVLOG.md). Schedule background music for round 20. Build only from `5b76730`.

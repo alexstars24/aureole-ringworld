@@ -6,7 +6,7 @@
 
 ## Delivery order
 
-**01 — first pass delivered for review.** [Motion evidence and remaining limits](DEVLOG.md): keep the west approach cold start, high-load frame times and native detail under review. **02 — camera and contact delivered for review.** [Evidence and limits](DEVLOG.md). **03 — [grass scale](ART.md#grass-scale-review) in review.** The slope and drainage follow-up and interim music gaps are ready for review; keep the final score in 20. Fixed-resolution slow frames and independent aerial photo comparison remain open. Next after review: 04, isolated plant samples. The numbered rounds below set the order of work. The topic sections further down are acceptance checks and design constraints, not competing queues. Update the active round, evidence and outstanding failures together; an implementation or a passing test is not visual sign-off. Keep the next round separate until review.
+**01 — first pass delivered for review.** [Motion evidence and remaining limits](DEVLOG.md): keep the west approach cold start, high-load frame times and native detail under review. **02 — camera and contact delivered for review.** [Evidence and limits](DEVLOG.md). **03 — [grass scale](ART.md#grass-scale-review) in review.** The first drainage pass lost too much pasture structure. Compare its successor against both earlier builds. The interim music gaps are separate from the final score in 24. Fixed-resolution slow frames and independent aerial photo comparison remain open. Next after review: 04, isolated plant samples. The numbered rounds below set the order of work. The topic sections further down are acceptance checks and design constraints, not competing queues. Update the active round, evidence and outstanding failures together; an implementation or a passing test is not visual sign-off. Keep the next round separate until review.
 
 | Round | Delivery and review gate |
 | --- | --- |
@@ -15,22 +15,31 @@
 | 03 | Grass and landscape scale. Before changing the field, compare real aerial photography with six Image 2.6 Sunburst studies: matched river panorama, low meadow, savanna, forest valley, summit and returning ring. Walk across the refresh radius and fly both ways. No travelling circle, grass as tall as trees, or empty painted plain. |
 | 04 | Plants in isolation. Review reference → Blender source → game model at several distances for conifer, broadleaf, savanna crown, shrub, fern and grasses. No world rollout before review. |
 | 05 | Apply approved plants by habitat. Check age, variation, grazing, forest edges, ground contact and frame cost. |
-| 06 | Ecotones across the whole ring. Explain boundaries by drainage, exposure, soils and land use, not bands of colour. |
-| 07 | Exposed ground. Remove repeating lines, grid, dirty patches and stretched grain across sand, volcanic slopes, marsh, rock and beds. |
-| 08 | Royal island and neighbouring islands. One visible court core, retire redundant lower vault and contacts, restore bedrock, natural silhouette and ceremonial terraces. |
-| 09 | Mountain, cliff and underground structure. Continuous grade over descending caves, flooded routes and real relief. |
-| 10 | Rivers, shallows, beds, lake, falls, streams, wetlands and groundwater. Check flow and depth from bank and below. |
-| 11 | Architectural parts. Construct backs, undersides, openings and joints as carefully as facades. |
-| 12 | Settlements, fields, bridges, docks, hydraulics and roads. Walk the connections to the land. |
-| 13 | Boats and vehicles. Review build, detail and motion at human scale. |
-| 14 | Flight creatures. Review anatomy, rig, silhouette and flight. |
-| 15 | Land and aquatic animals. Review motion, behaviour and habitat. |
-| 16 | Distinctive engineering and final court core art. Does not release the deferred machine proposal. |
-| 17 | Light transport and material response, indirect fill, contact, translucency and reflections. |
-| 18 | Sky, weather, air, shafts and time of day. |
-| 19 | Exposure, colour and photographic continuity across environments. |
-| 20 | Background music rework. Revisit the exploration score, quiet intervals, transitions and uninterrupted playback during travel. |
-| 21 | Compare with photography and travel continuously across regions. Check image, sound, movement and frame times together. |
+| 05A | **Engine comparison, not a migration.** Rebuild one bounded stretch of the approved habitat in Unity. Use the same meshes, materials, ground data, camera paths, lighting intent and rendered pixels. Keep the web game playable throughout. |
+| 06 | Protagonist design and anatomy. Review a consistent multi-view reference set, silhouette, scale, hands, face and neutral body in Blender. Replace the block placeholder with a believable human. Check licences before adopting a base mesh. |
+| 07 | Protagonist appearance. Hair, clothing, equipment, skin and cloth response. Compare source and game mesh at portrait and walking distance; budget triangles, texture memory and material passes from measurements. |
+| 08 | Rig and motion. Check deformation, foot plants, starts, stops, turns and blends between walking, running, jumping, swimming and flight. Review in isolation before integration. |
+| 09 | Playable protagonist. Match both cameras, action hands, held objects, shadow and collision to one pose. Test stairs, confined rooms, water entry, mounting, clipping and moving frame cost. |
+| 10 | Ecotones across the whole ring. Explain boundaries by drainage, exposure, soils and land use, not bands of colour. |
+| 11 | Exposed ground. Remove repeating lines, grid, dirty patches and stretched grain across sand, volcanic slopes, marsh, rock and beds. |
+| 12 | Royal island and neighbouring islands. One visible court core, retire redundant lower vault and contacts, restore bedrock, natural silhouette and ceremonial terraces. |
+| 13 | Mountain, cliff and underground structure. Continuous grade over descending caves, flooded routes and real relief. |
+| 14 | Rivers, shallows, beds, lake, falls, streams, wetlands and groundwater. Check flow and depth from bank and below. |
+| 15 | Architectural parts. Construct backs, undersides, openings and joints as carefully as facades. |
+| 16 | Settlements, fields, bridges, docks, hydraulics and roads. Walk the connections to the land. |
+| 17 | Boats and vehicles. Review build, detail and motion at human scale. |
+| 18 | Flight creatures. Review anatomy, rig, silhouette and flight. |
+| 19 | Land and aquatic animals. Review motion, behaviour and habitat. |
+| 20 | Distinctive engineering and final court core art. Does not release the deferred machine proposal. |
+| 21 | Light transport and material response, indirect fill, contact, translucency and reflections. |
+| 22 | Sky, weather, air, shafts and time of day. |
+| 23 | Exposure, colour and photographic continuity across environments. |
+| 24 | Background music rework. Revisit the exploration score, quiet intervals, transitions and uninterrupted playback during travel. |
+| 25 | Compare with photography and travel continuously across regions. Check image, sound, movement and frame times together. |
+
+### Engine decision after plants
+
+Keep editable sources, maps, licence records and portable exports independent of the runtime. For 05A compare release builds, not editor previews. Separate native and browser results. Measure frame-time distribution, stalls, memory, download and disk size, load time, visual quality in motion, iteration time and the cost of keeping web delivery and team workflows. Record what was omitted from the slice. A faster empty scene is not evidence for a port. Decide whether to stay, investigate further or propose a migration; do not replace the shared game as part of this experiment.
 
 ## Now — the playable world
 

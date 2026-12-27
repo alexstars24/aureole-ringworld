@@ -6,6 +6,8 @@ Build a plausible country around a single extraordinary sight: the landscape ret
 
 ## Grass scale review
 
+[Three matched versions](concepts/pasture-light.jpg): early wind grain at left, the rejected soft wash in the middle, current canopy at right. Read the grassy gaps between trees at native size, then the whole slope. Stand height alone must not darken a closed meadow. Retire individual stems separately from the groups they form. Keep tree shadows, bank aspect and the dry-front change of species. Check the two clearings with the plain route in `tools/distance.mjs`.
+
 [Matched views: pasture boundary, river and high pasture](concepts/pasture-drainage.jpg). Left: `8f5cd7c`. Right: filtered slope light, wind grain and drainage. These are game captures. Compare diagonal streaks between trees, not just the saturation. Watch for broad soft patches on the slope and the hard shadow by the river; do not erase real cast shadows to clean the ground.
 
 [Six generated studies](concepts/grass-scale-studies.jpg) · [Game comparison](concepts/grass-scale-game.jpg), previous build left. Compare the tree meadow, hillside, high pasture and dry river in order. The studies suggest a scale hierarchy, not a colour grade: individual leaves at the foot, grouped sweeps down a slope, then drainage, woods and terrain. The old crest studies below document a superseded approach. Distant meadows still need stronger organisation by land use and forest age; do not substitute oversized blades. An independent photographic check is still owed.
@@ -225,9 +227,9 @@ Ash ribs frame scalloped panels. The two halves flex at the yoke; the four lines
 
 ## People and interface
 
-Keep the original block-print traveller and nine resident profiles. Shared dyes, coherent joints, weight on the floor, contact shadow and the same light as surrounding stone bind them to the landscape. Resist extra facial detail that belongs to a different style. First-person sleeves and third-person cloth should agree.
+The block-print traveller is temporary. [Rounds 06–09](ROADMAP.md#delivery-order) review a realistically proportioned, original protagonist in stages. Use consistent multi-angle studies; judge likeness and silhouette, not a polygon quota. Keep the source rig and maps portable. Compare the dressed figure in motion with the environment, not only under studio lighting. First-person hands and sleeves must agree with third-person clothing. The nine resident profiles are a separate decision.
 
-If a new figure style is proposed, review one complete, licensed or original, dressed and articulated adult in the actual light of the street before considering a change of cast. Check face, neck, hands, hair and cloth together. Watch from the front, profile, behind and three-quarter view, at rest, in conversation, in a turn and on steps. A good portrait or a convincing crowd in the distance cannot establish that a player can stand beside this person.
+Review one complete, licensed or original, dressed and articulated adult in the actual light of the street before considering a change of cast. Check face, neck, hands, hair and cloth together. Watch from the front, profile, behind and three-quarter view, at rest, in conversation, in a turn and on steps. A good portrait or a convincing crowd in the distance cannot establish that a player can stand beside this person.
 
 Use the same serif typography, spacing, fine rules and restrained accent from title to atlas. Show only the next useful hint. Check controller focus, captions and a small window with large values. [Controls](../README.md#play) · [Asset credits](../ASSETS.md)
 

@@ -178,35 +178,24 @@ export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,wate
   const lea=mix(bank,vec3(.147,.199,.052),smoothstep(.25,.78,dry));
   const fell=mix(lea,vec3(.106,.159,.062),upland.mul(.69));
   const green=mix(fell,vec3(.218,.163,.078),smoothstep(.43,.78,dry));
-  // Draws collect water, exposed shoulders ripen first. Keep this
-  // signal in the leaf pigment, not a second layer of fake shade.
+  // Catchment water and shelter affect stature, not the colour of
+  // every leaf across the same blurred drainage footprint.
   const basin=district.a.sub(128/255).mul(255/2);
   const shelter=smoothstep(.015,.29,district.g);
   const drainage=smoothstep(.097,.296,district.r);
   const moisture=smoothstep(10,-10,basin).sub(.5).mul(1.08)
     .add(drainage.mul(.4)).add(shelter.mul(.29)).mul(wild);
   const growth=pastureGrowth(lie,water,wet).add(moisture.mul(.24)).clamp(0,1);
-  // On convex ground the short turf goes to seed first. Change hue
-  // more than luminance so the same ridge still reads under moving sun.
-  const seed=lie.ridge.mul(.58).add(growth.oneMinus().mul(.32)).mul(watered.oneMinus());
+  // The regional dry front determines species. Only the fraction
+  // of mature seed heads changes within it. Do not feed the ridge,
+  // growth and drainage maps back into three layers of colour.
+  const seed=lie.ridge.mul(.23).add(.34).mul(watered.oneMinus());
   const pasture=mix(green,vec3(.112,.186,.051),seed.mul(smoothstep(.72,.32,dry)));
-  // Cured grass holds amber on the exposed shoulders. Seed in the
-  // gullies stands taller and paler; live meadow survives at wet toes.
-  // A few metres of relief do not change a whole stand from dry
-  // ochre to a different grass species. Moisture mainly affects height.
-  // A sheltered, taller stand is paler, not more orange. In
-  // particular dry native grass does not turn grey in a shaded wash.
-  const hay=mix(vec3(.372,.225,.071),vec3(.421,.264,.097),growth);
+  const hay=mix(vec3(.385,.235,.078),vec3(.401,.248,.086),growth);
   // Runoff is not standing water. Restrict fresh growth to the lip
   // of an actual bank. The dry feeders sustain scrub, not green soil.
   const cured=straw.mul(smoothstep(21,3,water).mul(wet.mul(.63).add(.19)).oneMinus());
-  const ripe=smoothstep(.02,.64,moisture.negate());
-  const lush=smoothstep(.01,.73,moisture);
-  const meadowColour=mix(mix(pasture,vec3(.208,.226,.068),ripe.mul(.64)),
-    vec3(.061,.154,.047),lush.mul(.61));
-  const hayColour=mix(mix(hay,vec3(.481,.318,.126),ripe.mul(.61)),
-    vec3(.256,.218,.071),lush.mul(.67));
-  return {colour:mix(meadowColour,hayColour,cured),growth,cured};
+  return {colour:mix(pasture,hay,cured),growth,cured};
 }
 
 // Lines of seed heads follow a prevailing wind. Broad changes in leaf

@@ -34,13 +34,22 @@ function band(q:Field,pitch:number,x:number,y:number,shear:any){
   };
 }
 
-export function standFibres(map:any,q:Field){
+// The three scales of the same clumped canopy do not become
+// unresolvable together. Aerial views can still see whole colonies
+// after the last blade has gone. Use the plate's filtered signed
+// deviations, not a camera-facing tint or a second wind pattern.
+export function standFibres(map:any,q:Field,detail:any){
   const flow=vec2(q.n1.mul(.042).add(q.n2.mul(.006)),q.n1.mul(-.028));
-  const tips=band(q,11,.963,.269,flow)(map,BED.lea);
-  const stems=band(q,51,.894,.448,flow.mul(.51))(map,BED.lea);
-  const swath=band(q,263,.996,.089,flow.mul(.37))(map,BED.lea);
-  return tips.mul(1.37).add(stems.mul(smoothstep(-6,-3.8,q.lod).mul(1.26)))
-    .add(swath.mul(smoothstep(-4.2,-.6,q.lod).mul(1.46).add(smoothstep(-.4,.5,q.lod).mul(.62))));
+  const stand=band(q,173,.825,-.565,flow.mul(.39))(map,BED.lea);
+  return Fn(()=>{
+    const result=stand.mul(smoothstep(-4.2,-.62,q.lod).mul(.97)).toVar();
+    If(detail.greaterThan(0),()=>{
+      const tips=band(q,11,.963,.269,flow)(map,BED.lea);
+      const stems=band(q,51,.894,.448,flow.mul(.51))(map,BED.lea);
+      result.addAssign(tips.mul(1.37).add(stems.mul(smoothstep(-6,-3.8,q.lod).mul(1.26))).mul(detail));
+    });
+    return result;
+  })();
 }
 
 export function groundCover(map:any,q:Field,k:Cover){

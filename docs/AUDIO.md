@@ -40,7 +40,7 @@ The current game embeds [Bellhaven](../src/assets/score/bellhaven.mid) and plays
 
 Live play starts after 12–30 s with a random complete movement. The six starts (0, 192, 384, 624, 816 and 1,040 s) coincide with tempo changes in this particular file. No note spans a boundary. Follow the written order, wrapping once as needed; after all six, vary the opening without immediately repeating the last movement. Leave 6–11 minutes of ambience between movements. This averages about 32% music over long play, not a quota for each short walk. Ease note attacks over the first 6 and last 9 seconds and let tails finish. Do not fade the environment.
 
-Offline previews retain the uninterrupted source. Neither the notes nor tempo map change. Timbres are the game’s samples. Recheck phrase boundaries if replacing the MIDI; tempo changes are not general-purpose phrase markers. The final exploration score stays in round 20.
+Offline previews retain the uninterrupted source. Neither the notes nor tempo map change. Timbres are the game’s samples. Recheck phrase boundaries if replacing the MIDI; tempo changes are not general-purpose phrase markers. The final exploration score stays in round 24.
 
 ### Earlier listening studies (not the live programme)
 

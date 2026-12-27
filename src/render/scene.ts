@@ -1284,13 +1284,13 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // The oldest raised heads ripen before sheltered leaves.
     // Vary species colour with the same structure that casts shade.
     const ripeness=mature.mul(colony.mul(.32).add(.68)).mul(cut.oneMinus());
-    const fresh=mix(vec3(.95,1,.99),vec3(1.045,1.038,.97),ripeness);
+    const fresh=mix(vec3(.967,1,.995),vec3(1.023,1.008,.985),ripeness);
     // Cured heads already carry the dry species colour. Do not
     // apply the chlorophyll response of a living leaf a second time.
     const curedEdge=smoothstep(.18,.6,stress).mul(drying);
     const colour=mix(climate.colour,vec3(.305,.204,.08),curedEdge)
       .mul(mix(fresh,vec3(1),climate.cured));
-    return {hG:bed.x,supply:vec2(district.r,wild),cut,lie,colony,rank,drying,...climate,colour,soil,gxG:grade.x,gzG:grade.y,dens:bed.y,wheat,greens,inField,wetG:select(soil,wetG,0),nG,nG2};
+    return {hG:bed.x,cut,lie,colony,rank,drying,...climate,colour,soil,gxG:grade.x,gzG:grade.y,dens:bed.y,wheat,greens,inField,wetG:select(soil,wetG,0),nG,nG2};
   };
 
   // Low shoots form a connected sward where rooting conditions allow.
@@ -1318,13 +1318,13 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     turf.positionNode=top;
     (turf as any).receivedShadowPositionNode=varying(top,'vCrownTop');
     const fr=frame(snapS);
-    // Light a distant canopy by its hillside, not every 4 m grade
-    // sampled at the corners of a much coarser triangle. Preserve
-    // the exact local slope for growth, collision and raised surfaces.
-    const range=surveyDistance(vec2(snapS,zV),hV);
-    const broad=smoothstep(50,405,range).mul(surfaceCover.oneMinus());
-    const hill=texture(gradTex,uv).level(float(2.75)).rg;
-    const facing=mix(grade,hill,broad.mul(.87));
+    // Leaves grow towards the sky, not perpendicular to every bump
+    // in the soil. The mean leaf direction of an upright stand follows
+    // only part of the grade. Steep banks and built surfaces retain
+    // their aspect. Do not change the sun response as the eye recedes.
+    const incline=smoothstep(.0144,.2025,dot(grade,grade));
+    const follow=mix(.39,1,incline.max(surfaceCover));
+    const facing=grade.mul(follow);
     const normal=normalize(fr2(fr,vec3(facing.x.negate(),1,facing.y.negate())));
     const n=varying(normal,'vTurfN');
     const daylight=shadowFn({P:top,L:uSun});
@@ -1339,10 +1339,9 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // resolved leaves. Break the edges in the same two growth fields
     // as the clumps instead of exposing a polygonal tile boundary.
     const surface={p,h:vStrip.y,dq,noise:noiseTex,n1:canopy.x,n2:canopy.y,pixel,lod};
-    // Integrate subpixel seed heads into the surveyed stand. The
-    // same weight retires cutout, tint and normal detail. Avoid the
-    // gradient noise and fibre lookups altogether on distant slopes.
-    const detail=smoothstep(.49,.064,footprint);
+    // Retire wind and blade-scale work together. Whole clumps follow
+    // their own projected size, not the last individual leaf.
+    const detail=smoothstep(.064,.49,footprint).oneMinus();
     const relief={hollow:varying(lie.hollow),ridge:varying(lie.ridge)};
     const tuft=Fn(()=>{
       const result=vec3(.5,0,0).toVar();
@@ -1358,11 +1357,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       });
       return result;
     })();
-    const fibres=Fn(()=>{
-      const f=vec3(0).toVar();
-      If(detail.greaterThan(0),()=>{f.assign(standFibres(gN,surface).mul(detail));});
-      return f;
-    })();
+    const fibres=standFibres(gN,surface,detail);
     // Only the fringe of a stand breaks into separate leaves.
     // Fade their projected area towards the rooting limit, not a
     // full-bright green cutout against exposed soil.
@@ -1380,7 +1375,6 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const threshold=clump.mul(-.115).sub(fibres.z.mul(.06)).mul(fringe)
       .add(.153).add(growth.z.mul(.17)).max(.085);
     const density=smoothstep(threshold.sub(.075),threshold.add(.19),rooted);
-    const edge=canopy.z.mul(density);
     turf.alphaToCoverage=true;
     const area=Fn(()=>{
       // A completely barren triangle cannot reach the minimum threshold
@@ -1397,8 +1391,11 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // stand. The loss is strongest at a low sun, not an overhead stain.
     const high=dot(n,uSun).clamp(0,1);
     const shade=tuft.x.mul(high.mul(-.11).add(.18)).mul(smoothstep(.045,.21,canopy.z));
-    const light=smoothstep(.006,.074,edge).mul(.13).add(.863);
-    const tips=fibres.z.mul(.134).add(1).clamp(.84,1.16);
+    // Density already controls coverage. Do not darken short but
+    // closed turf by its height: the interpolated root grid would
+    // then print itself across the hillside as soft pools of shade.
+    // As blades merge, keep the contrast of the surviving clusters.
+    const tips=fibres.z.mul(.134).add(1).clamp(.85,1.15);
     // The growth field supplies the gradient of the same undulating
     // crown, filtered by its footprint. Turn towards light on one side
     // and away on the other, without baking dark dots into the soil.
@@ -1406,14 +1403,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const slope=fibres.xy.mul(.135).sub(fold.mul(1.4));
     const local=normalize(n.add(varying(fr.t,'vFibreS').mul(slope.x)).add(vec3(0,0,slope.y)));
     turf.normalNode=transformNormalToView(local);
-    // A tributary concentrates growth relative to its own catchment.
-    // Integrate narrow channels at the actual footprint; never repeat
-    // a decorative wind texture to supply this missing middle scale.
-    const localRunoff=texture(packTex,stripUV(p.x,p.y)).level(lod.sub(2).max(.68)).r;
-    const supply=varying(site.supply,'vSupply');
-    const draw=smoothstep(.013,.162,localRunoff.sub(supply.x)).mul(supply.y);
-    const bladeColour=mix(state.rgb,state.rgb.mul(vec3(.76,.945,.97)),draw);
-    const leaf=bladeColour.mul(grain).mul(light).mul(tips);
+    const leaf=state.rgb.mul(grain).mul(tips);
     turf.colorNode=leaf.mul(shade.oneMinus());
     turf.emissiveNode=leaf.mul(varying(fill,'vGrassFill'));
     for(const batch of [landEye,distantEye]){

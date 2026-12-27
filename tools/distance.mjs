@@ -183,21 +183,44 @@ async function pasture(p){
   console.log('dry hollow',growth[2],growth[15]);
   assert(growth[2]>growth[15]*.55&&growth[15]>12,'The uphill river stripped an inland hollow');
 
+  // The slope can stay green while losing all the small clumps to
+  // a mottled wash. Compare two tree-free windows on opposite sides
+  // of the grove. Blur only the diagnostic copies, never the render.
+  for(const [left,top,width,height] of [[235,465,151,119],[665,530,160,134]]){
+    const patch=sharp(slope).extract({left,top,width,height}).greyscale();
+    const [raw,soft,small,large]=await Promise.all([0,2,7,28].map(r=>
+      (r?patch.clone().blur(r):patch.clone()).raw().toBuffer()));
+    const contrast=(a,b)=>Math.sqrt(a.reduce((sum,x,i)=>sum+(x-b[i])**2,0)/a.length);
+    const clumps=contrast(raw,soft),pools=contrast(small,large);
+    console.log('pasture-line',left,'clumps',clumps.toFixed(2),'pools',pools.toFixed(2));
+    assert(clumps>1&&clumps<3&&pools<1.6,'Check pasture grain and broad shading at '+left);
+  }
+
 }
 
-// Keep the rooted sward and soil. Isolate only the moving crests,
-// otherwise sharpening a ground texture could pass for distant grass.
-async function crestSignal(p,frame){
-  const saved=await p.evaluate(async()=>{
-    const d=window.__dbg,layer=d.RS.scene.getObjectByName('Grass stands').layers;
-    const mask=layer.mask;
-    layer.disableAll();
-    await d.renderShot(5,18);
-    return mask;
+// Beyond the blade cuts the two depth-writing grass sheets, not the
+// retired oversized crest mesh, must still distinguish pasture from soil.
+async function swardSignal(p,frame){
+  const saved=await p.evaluate(()=>{
+    const grass=__dbg.RS.scene.children.filter(o=>o.name==='Grass understorey');
+    return grass.map(o=>o.layers.mask);
   });
+  assert.equal(saved.length,2,'Missing near or distant sward');
   const strip=img=>sharp(img).extract({left:376,top:202,width:400,height:300}).removeAlpha().raw().toBuffer();
-  const [a,b]=await Promise.all([strip(frame),strip(await p.screenshot())]);
-  await p.evaluate(mask=>{window.__dbg.RS.scene.getObjectByName('Grass stands').layers.mask=mask;},saved);
+  let bare;
+  try{
+    await p.evaluate(async()=>{
+      for(const o of __dbg.RS.scene.children)if(o.name==='Grass understorey')o.layers.disableAll();
+      await __dbg.renderShot(5,18);
+    });
+    bare=await p.screenshot();
+  }finally{
+    await p.evaluate(masks=>{
+      const grass=__dbg.RS.scene.children.filter(o=>o.name==='Grass understorey');
+      grass.forEach((o,i)=>o.layers.mask=masks[i]);
+    },saved);
+  }
+  const [a,b]=await Promise.all([strip(frame),strip(bare)]);
   let changed=0;
   for(let j=0;j<a.length;j+=3)if(Math.max(Math.abs(a[j]-b[j]),Math.abs(a[j+1]-b[j+1]),Math.abs(a[j+2]-b[j+2]))>3)changed++;
   return +(changed/1200).toFixed(1);
@@ -205,7 +228,6 @@ async function crestSignal(p,frame){
 
 async function materials(p){
   await p.addStyleTag({content:'#title,#keys,#hud,#markers,#help,#codex,.ui{display:none!important}'});
-  await pasture(p);
   const rows=[],missing=[];
   // Both seasonal beds and high ground carry dry grass, not green soil.
   const gold=new Map();
@@ -236,13 +258,13 @@ async function materials(p){
         console.log('ridge / wash',height,dry.tenth,dry.median,whole.tenth,whole.median);
         assert(whole.median>=dry.median*.78,label+' green substrate in seasonal drainage');
       }
-      const crest=(land==='grass'||land==='straw')&&fov===60&&scale===1&&height>=104
-        ?await crestSignal(p,frame):undefined;
-      if(crest!==undefined){
-        console.log('crest signal',label,crest);
-        if(crest<23)missing.push(label+' crests');
+      const sward=(land==='grass'||land==='straw')&&fov===60&&scale===1&&height>=104
+        ?await swardSignal(p,frame):undefined;
+      if(sward!==undefined){
+        console.log('sward signal',label,sward);
+        if(sward<23)missing.push(label+' swards');
       }
-      const row={label,...await frequencies(frame),whole,crest};
+      const row={label,...await frequencies(frame),whole,sward};
       // A loose floor, not a target for maximising high-frequency noise.
       // The centre of these frames is land even at the widest lens.
       const limit=scale*(land==='snow'?1.62:(land==='grass'||land==='straw'||land==='wash')?2.26:1);
@@ -437,7 +459,10 @@ try{
     writeFileSync(out+'/grain.json',JSON.stringify(grain,null,2));
     assert(grain.every(q=>q.repeat<.11&&q.floor.peak<.08&&q.rms>.5),'Repeating or missing sand texture');
   }
-  if(names.includes('plain'))await checkCircuit(p);
+  if(names.includes('plain')){
+    await checkCircuit(p);
+    await pasture(p);
+  }
   if(['sand','ice','plain'].every(n=>names.includes(n))){
     writeFileSync(out+'/surfaces.json',JSON.stringify(await materials(p),null,2));
   }
