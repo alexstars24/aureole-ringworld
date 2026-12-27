@@ -16,6 +16,7 @@ class Plant:
         self.r = self.rand.uniform
         self.wood, self.sprays, self.seeds = [], [], []
         self.sockets = {}
+        self.girth = {}
 
     def at(self, path, t):
         f = t*(len(path)-1)
@@ -39,6 +40,16 @@ class Plant:
             v += ray(phase+1.5,.3)*(twist*.32*f*sin(u*17+phase))
             path.append(v)
             widths.append(end+(radius-end)*(1-u)**1.24+radius*(.48 if root else .19)*(1-u)**10)
+        # A terminal fork cannot support a daughter thicker than itself.
+        # Reserve the flare of the collar before it is meshed at any cut.
+        if not self.soft and id(start) in self.sockets:
+            parent,f=self.sockets[id(start)]
+            i=min(int(f),len(parent)-2)
+            diam=self.girth[id(parent)]
+            seat=diam[i]+(diam[i+1]-diam[i])*(f-i)
+            limit=seat*.82
+            widths=[min(w,limit*(1-.59*j/n)) for j,w in enumerate(widths)]
+        self.girth[id(path)]=widths
         self.wood.append((start,path,widths,root,phase))
         return path
 
@@ -73,7 +84,7 @@ def crown(flat=False):
         v=ray(a)*extent+UP*rise
         # Carry the old fork out towards the rim, then turn up to the light.
         radius=(.248 if flat else .228)*(1.28-.43*t)
-        limb=p.branch(start,v,radius,.034,
+        limb=p.branch(start,v,radius,.068,
                       ray(a+1.58)*r(-.47,.47)-UP*r(.22,.68),.19,15)
         for k in range(4):
             b=a+(-1)**k*r(.56,1.82)
@@ -111,7 +122,10 @@ def spire():
             socket=p.at(trunk,t+r(-.014,.014))
             length=(1-t)**.82*r(3.02,4.17)+.08
             if j<5:length*=r(.28,.76)
-            limb=p.branch(socket,ray(a,t*.78-.43)*length,
+            # Shade kills the low whorls first. Leave short, irregular
+            # snags instead of long bare hooks hanging back to the soil.
+            if j<3:length*=.12+.17*(1+sin(a*9+j))
+            limb=p.branch(socket,ray(a,t*.78-(.17 if j<3 else .43))*length,
                           .016+length*.018,.006,-UP*length*.156,length*.034,6)
             if j<3:continue
             for i in range(8):

@@ -2,6 +2,26 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Six plants in the field · Codex
+
+From `e2e922d`: build only. The owner requested placement. [Four matched game views and three low cameras](concepts/plant-habitats.jpg) · [Authoring and promotion](../art/README.md#promote-to-the-game). Only the tracked crown projection changed in the bake tools. No new map, placement bake, external asset, save change or resolution adjustment.
+
+- Reuse the existing planting survey and retain six of eleven earlier tree profiles. Tie timber contact to the walking skeleton independently of what the eye draws. Damp shade favours ferns; openings can carry seed heads. Keep ordinary brush soft. Wind and shadow use the same height-driven bend on the new trees.
+- The first field trial showed hooked dead conifer boughs and oversized children on the ends of narrow branches. Shorten the snags and derive girth from the parent socket before generating the three cuts. Keep dry scrub on its two original cuts. Use a clustered local caster rather than submitting detailed needle fans to the sun. Blend surviving spray edges toward their next cut; discrete wood cuts and the final projection are still approximations.
+- Blender 5.2.2 source, GLB checks (18 cuts, no budget warnings), promotion, 3 workshop and 371 game tests and disk build passed. Inventory: 49 files, 19,410,485 bytes, not GPU memory. Standalone file: 18,131,303 → 20,781,106 bytes. Nine fixed views at 1120 × 700. Six outward/return routes with 13 samples each, ascending 130 m: all six names submitted, no duplicate near mesh roots or changed return lists. This does not check the distant projection against every mesh pixel.
+- Five 4.07 m walks at 960 × 600: no return pixel exceeded the test tolerance. Micro-yaw reversals (wood hollow, thorn fork, forest floor, meadow, cedar shade) were 71, 106, 164, 133, 59. These are local intensity excursions, not proof of flicker-free travel.
+- Moving Chrome WebGPU, fixed 1920 × 1248, 6.5 s warmup then 6 s each. First order old / trial medians 36.1 / 38.4 fps, trial valley 26.9 fps (p95 63.5 ms, 19 long frames). Reverse order adjusted trial / old medians 39.9 / 40.5. The early adaptive trial changed scale from .65 to .53; its minimum 30.1 is not fixed-pixel evidence. Below: last old run versus final tapered meshes. No causal speedup claim.
+
+| Route | Old fps | New fps | Old / new p95 ms | Old / new frames >50 ms |
+|---|---:|---:|---:|---:|
+| wood-hollow | 36.2 | 40.5 | 46.3 / 31.9 | 7 / 2 |
+| thorn-fork | 35.6 | 34.6 | 47.1 / 37.8 | 9 / 4 |
+| forest-floor-eye | 40.5 | 39.7 | 39.1 / 33.9 | 5 / 0 |
+| ground-meadow-eye | 40.5 | 41.1 | 33.7 / 37.8 | 1 / 4 |
+| cedar-vale | 43.7 | 46.2 | 38.2 / 37.3 | 4 / 1 |
+
+Next: longer continuous entry into the valley, low sun through neighbouring fork silhouettes and an eye-level crossing of wet grass. The low cameras show coarse broad ground blades beside fine fronds. Check partial burial on slopes, grazing, age variation, distant gaps and long frames before visual sign-off. No Unity slice or protagonist work here.
+
 ## 2026-12-15 · Isolated herbarium and build boundaries · Codex
 
 From `0e7e060`: build only, no rebake. [Plate](concepts/herbarium.jpg) · [Instructions](../art/README.md). No world planting, new downloads or new image generation. The supplied habitat studies guide proportions, not pixel matching.

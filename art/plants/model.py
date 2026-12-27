@@ -8,6 +8,7 @@ from bisect import bisect_right
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 from botany import SPECIES, UP, ray
+import field
 OUT=Path(os.environ['PLANT_OUT'])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.filepaths.save_version=0
@@ -53,6 +54,8 @@ class Specimen:
         self.faces,self.slots=[],[]
         self.lod=lod
         self.soft=plan.soft
+        self.rods,self.seams=[],[]
+        self.strips={}
         # Walk the parent tree once. Move a socket with the simplified
         # centreline; neither dropping twigs nor floating sprays is acceptable.
         reduced={}
@@ -69,9 +72,15 @@ class Specimen:
             ids=self.samples(path)
             reduced[id(path)]=ids,[path[i]+shift for i in ids]
             self.tube([p+shift for p in path],widths,root,phase)
-        for origin,*frond in plan.sprays:self.frond(socket(origin),*frond)
+        for i,(origin,*frond) in enumerate(plan.sprays):
+            start=len(self.xyz)
+            self.frond(socket(origin),*frond)
+            # Even a retired leaf keeps its parent socket in the next cut.
+            self.strips[i]=(start,len(self.xyz),socket(origin))
         for i,seed in enumerate(plan.seeds):
+            start=len(self.xyz)
             if i%[1,2,4][lod]==0:self.seed(*seed)
+            self.strips[-1-i]=(start,len(self.xyz),seed[0])
         mesh=bpy.data.meshes.new(name)
         mesh.from_pydata(self.xyz,[],self.faces)
         if 0 in self.slots:
@@ -104,6 +113,12 @@ class Specimen:
         repeats=ceil(w*3) if w>.13 else max(.21,w*4)
         sides=([14,9,6] if root else [9,6,4] if w>.14 else [6,4,3] if w>.05 else [4,3,3])[n]
         ids=self.samples(path)
+        # A short flared collar seats the fork in the parent wood. The
+        # contact radii follow the visible rings rather than an enclosing box.
+        if not self.soft and not root and w>.065:
+            widths=[r*(1+.16*max(0,1-i/2)**2) for i,r in enumerate(widths)]
+        if not self.soft and not n and (root or w>=.043):
+            self.rods.append((path,widths,root))
         tangent=(path[1]-path[0]).normalized()
         side=tangent.orthogonal().normalized()
         run=phase
@@ -114,6 +129,7 @@ class Specimen:
             up=tangent.cross(side)
             if i:run+=(path[j]-path[ids[i-1]]).length
             start=len(self.xyz)
+            self.seams.append((start,start+sides))
             for k in range(sides+1):
                 a=k*2*pi/sides
                 rib=1+.055*sin(a*3+phase+j*.18)+.038*sin(a*5-phase)
@@ -193,13 +209,21 @@ for lod,level in enumerate(['Walk','Bank','Ridge']):
     layer=bpy.data.collections.new(level)
     scene.collection.children.link(layer)
     layers.append(layer)
+library={}
 for key,factory in SPECIES.items():
+    library[key]=[]
     plan=factory()
+    cuts=[]
     for lod,layer in enumerate(layers):
         example=Specimen(key+'_'+str(lod),plan,lod)
         layer.objects.link(example.obj)
         example.obj.asset_mark()
+        cuts.append(example)
         print(example.obj.name,len(example.faces),'polygons',flush=True)
+    scale=field.scales(key,cuts[0])
+    for i,cut in enumerate(cuts):
+        library[key].append(field.encode(cut,scale,cuts[i+1] if i<2 else None))
+field.write(OUT/'plants.bin',library)
 # Export with local origins at the root. Separate only the editable display.
 bpy.ops.export_scene.gltf(filepath=str(OUT/'Herbarium.glb'),export_format='GLB',
     export_yup=True,export_materials='EXPORT',export_vertex_color='ACTIVE',

@@ -2,7 +2,9 @@
 
 ## Herbarium · 2026-12-15
 
-Original procedural geometry, foliage drawings, bark colour and normal in [art/plants](art/plants/). The [review plate](docs/concepts/herbarium.jpg) pairs crops of existing [grass scale](docs/concepts/grass-scale-studies.jpg), [savanna](docs/concepts/savanna-studies.jpg) and [wild country](docs/concepts/wilds.jpg) studies with renders of the exported GLB. The studies are visual references, not texture inputs or photographs. No imported third-party plant, downloaded texture or new runtime asset.
+Original procedural geometry, foliage drawings, bark colour and normal in [art/plants](art/plants/). The [review plate](docs/concepts/herbarium.jpg) pairs crops of existing [grass scale](docs/concepts/grass-scale-studies.jpg), [savanna](docs/concepts/savanna-studies.jpg) and [wild country](docs/concepts/wilds.jpg) studies with renders of the exported GLB. The studies are visual references, not texture inputs or photographs. No imported third-party plant or downloaded texture.
+
+For [field use](docs/concepts/plant-habitats.jpg), the same Blender construction exports the indexed meshes, spray displacements and structural joints in `src/assets/surfaces/plants.bin`. The drawn leaf sheet supplies eight game layers in `sprays.png`. Five growth profiles in `branching.png` are now projected from the exported middle meshes. The game keeps its own rind material; the workshop bark and GLB are not packaged. See [promotion](art/README.md#promote-to-the-game).
 
 ## Grass scale · 2026-12-15
 

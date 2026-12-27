@@ -1,4 +1,9 @@
 import sharp from 'sharp';
+import {readFile} from 'node:fs/promises';
+import {inflateSync} from 'node:zlib';
+import {readHerbarium,treeSpecimen} from '../../src/render/herbarium.ts';
+import {projectTree} from '../../art/plants/project.ts';
+
 import {mulberry,ss} from '../../src/ring/noise.ts';
 import {ALDER,FIR,forms} from '../../src/ring/stands.ts';
 import {broadPlan,thornIndex,thornSeeds,firPlan,alderSeed,oakSeed,spruceSeed,turn,sidebearing,crownSpan,plateSpan,projections} from '../../src/render/branching.ts';
@@ -6,6 +11,8 @@ import {broadPlan,thornIndex,thornSeeds,firPlan,alderSeed,oakSeed,spruceSeed,tur
 // of a local normal and coverage, not lit colour. The actual moving sun
 // can then rake across the lobes beyond the last three-dimensional fork.
 const SHEET=256;
+const library=readHerbarium(inflateSync(await readFile('src/assets/surfaces/plants.bin')));
+const sprays=await sharp('src/assets/surfaces/sprays.png').ensureAlpha().raw().toBuffer();
 const bark=await sharp('src/assets/surfaces/rind.jpg').flip().resize(64,64).extractChannel('blue').raw().toBuffer();
 const under=(x:number,y:number)=>bark[(x&63)+64*(y&63)]/255-.5;
 function crownPrint(id:number,view:number){
@@ -23,6 +30,8 @@ function crownPrint(id:number,view:number){
     const u=x*cs-z*sn,v=x*sn+z*cs;
     return [size*(.5+u*f),size*(.5+(top?v*f:(q-.5)/plateSpan)),top?q:v];
   }
+  const specimen=treeSpecimen(id);
+  if(specimen)return projectTree(library[specimen][1],sprays,size,map,cs,sn,top);
   // A feathered one-pixel edge is only for coverage. Store premultiplied
   // channels so smaller mip levels preserve both hue and normal.
   function dab(x:number,y:number,d:number,rx:number,ry:number,a:number,red:number,nx:number,ny:number,stem=false){

@@ -227,6 +227,7 @@ function card(g: Geo, c: number[], ax: number[], ay: number[], col: number[], la
 function build(g: Geo) {
   const b = new THREE.InstancedBufferGeometry();
   b.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3));
+  b.setAttribute('branchStep',new THREE.BufferAttribute(new Float32Array(g.pos.length),3));
   b.setAttribute('normal', new THREE.Float32BufferAttribute(g.nrm, 3));
   b.setAttribute('vcol', new THREE.Float32BufferAttribute(g.col, 3));
   b.setAttribute('uvc', new THREE.Float32BufferAttribute(g.uvc, 4));
@@ -432,4 +433,42 @@ export function bush(seed:number,cut:number,twig=false){
     }
   }
   return build(g);
+}
+
+// A light texel covers many twigs. Cluster actual sprays in the plant's
+// local frame, not screen space: the shadow must not change with eye LOD.
+export function canopyCaster(walk:THREE.InstancedBufferGeometry,far:THREE.InstancedBufferGeometry,fir:boolean){
+  const g=newGeo(),scale=fir?10:7;
+  const {position:p,uvc:uv}=far.attributes;
+  const groups=new Map<number,THREE.Box3>(),point=new THREE.Vector3();
+  for(let i=0;i<p.count;i++){
+    if(!uv.getZ(i))continue;
+    point.fromBufferAttribute(p,i);
+    const key=Math.floor(scale*point.x)+32*Math.floor(scale*point.z)+1024*Math.floor(scale*point.y);
+    let b=groups.get(key);
+    if(!b){b=new THREE.Box3();groups.set(key,b);}
+    b.expandByPoint(point);
+  }
+  const r=mulberry(520),centre=new THREE.Vector3(),size=new THREE.Vector3();
+  for(const box of groups.values()){
+    box.getCenter(centre);box.getSize(size);
+    const width=Math.max(.41/scale,size.x,size.z)*1.83;
+    const height=Math.max(.41/scale,size.y)*1.62;
+    const angle=2*Math.PI*r();
+    // Opening the pair exposes patches of light at low and high sun.
+    for(const sign of [-1,1]){
+      const a=angle+sign*.83;
+      card(g,centre.toArray(),turn(a,width,.17*height),turn(a+1.571,width*.63,sign*height*.86),
+        BARK,0,()=>[0,1,0],()=>1);
+    }
+  }
+  for(const [a,b] of walk.userData.wood as Limb[]){
+    if(!a.trunk&&a.r<.009)continue;
+    limb(g,[a.x,a.y,a.z],[b.x,b.y,b.z],a.r,b.r,a.trunk?5:3);
+  }
+  // Use the same height-driven wind as the visible crown, including wood.
+  for(let i=3;i<g.uvc.length;i+=4)g.uvc[i]=4;
+  const geo=build(g);
+  geo.name=walk.name.slice(0,-1)+'shade';
+  return geo;
 }

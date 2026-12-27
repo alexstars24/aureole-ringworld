@@ -5,6 +5,7 @@ import { leafCoverage, stripView } from './surfaces.ts';
 import * as T from 'three/webgpu';
 import {Fn,attribute,cameraPosition,cameraProjectionMatrix,select,cross,dot,float,mix,normalize,positionGeometry as p,
   length,smoothstep,texture,transformNormalToView,varying,vec2,vec3,vec4} from 'three/tsl';
+import {treeSpecimen} from './herbarium.ts';
 import {foliageLayers} from './tree-model.ts';
 import {sidebearing,plateSpan} from './branching.ts';
 import { ringNoise } from './land-grain.ts';
@@ -30,7 +31,8 @@ type Survey=ReturnType<typeof surveyStands>;
 // continuous eye. A full batch must still give a complete distant tree.
 const margin=1.25, overlap=18;
 export function treeReach(height:number,tint:number,form:number,lens:number){
-  return Math.min(462,(110+height*3.32+tint*38+(form>=PLANTED?44:0))*lens);
+  const reach=treeSpecimen(form)?62+height*1.66+tint*18:110+height*3.32+tint*38;
+  return Math.min(462,(reach+(form>=PLANTED?44:0))*lens);
 }
 export function treeCut(d2:number,end:number){
   return d2>end*end?'far':d2<(end-overlap)**2?'near':'overlap';
@@ -38,7 +40,11 @@ export function treeCut(d2:number,end:number){
 export function crownBlend(C:TreeCtx,root:any,form:any,kind:any,zoom:any,far:boolean){
   const centre=C.bend(root.x,root.z.add(root.w.mul(.48)),root.y);
   const range=length(centre.sub(cameraPosition));
-  const end=root.w.mul(3.32).add(form.z.mul(38)).add(select(kind.greaterThanEqual(PLANTED),154,110)).mul(zoom).min(462);
+  const id=kind.mod(PLANTED).round();
+  const authored=id.lessThan(7).and(id.mod(2).equal(0)).or(id.equal(7));
+  const reach:any=select(authored,root.w.mul(1.66).add(form.z.mul(18)).add(62),
+    root.w.mul(3.32).add(form.z.mul(38)).add(110));
+  const end=reach.add(select(kind.greaterThanEqual(PLANTED),44,0)).mul(zoom).min(462);
   const start=end.sub(overlap-margin),finish=end.sub(margin),mid=end.sub(overlap*.5);
   // Fill the common silhouette before retiring the old one. Two
   // half-covered shapes can otherwise expose the sky between leaves.

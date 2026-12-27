@@ -1,6 +1,6 @@
 # Art workshop
 
-This is a build-time workspace, independent of the game's survey, renderer and single-file release. [Review the six specimens](../docs/concepts/herbarium.jpg) and [the art questions](../docs/ART.md#herbarium-review) before promoting any asset.
+This is a build-time workspace. Rebuilding studies alone does not change the game. [Review the six specimens](../docs/concepts/herbarium.jpg) and [the art questions](../docs/ART.md#herbarium-review) before promoting any asset.
 
 ## Reproduce the herbarium
 
@@ -21,6 +21,20 @@ No terrain bake, web server or download of models is required. Set `BLENDER` to 
 | `report.json` | Geometry counts, primitive and instance counts, bounds, texture sizes and budget warnings. |
 
 **Source of truth:** `plants/botany.py` samples the branch hierarchy once. `plants/model.py` resolves its sockets on each simplified centreline and constructs the meshes. `plants/textures.py` draws the leaf sheet and a periodic bark surface. Edit these sources for reproducible variants. For hand edits, Save As outside `art/build/` first and record provenance. The build stages and tests a new set before replacing its own outputs. The local digest file protects modified deliverables, not a substitute for backups. Commit sources and one inspected plate, not generated libraries or the embedded viewer.
+
+## Promote to the game
+
+Only after review, from the same checkout as the workshop build:
+
+```sh
+npm run art:promote
+npm test && npm run build
+node tools/plant-review.mjs
+ONLY=wood-hollow,thorn-fork,forest-floor-eye,ground-meadow-eye,cedar-shade node tools/walk-review.mjs captures/plant-walk Ringworld.html
+MOVE=1 WARMUP_MS=6500 ONLY=wood-hollow,thorn-fork,forest-floor-eye,ground-meadow-eye,cedar-vale node tools/fps.mjs 6 Ringworld.html
+```
+
+`field.py` exports all three cuts from the Blender mesh construction. Promotion checks the local digests, separates the leaf sheet into eight filtered layers and rebuilds the crown projections. Review and commit `plants.bin`, `sprays.png` and `branching.png` together under `src/assets/surfaces/`. Building the game from those files needs no Blender installation. Never promote the review scene, embedded viewer or packed library into the game. Pass a scratch output directory as the first argument to plant-review for ground, ascent and overhead captures.
 
 ## Reuse the checks
 

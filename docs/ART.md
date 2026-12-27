@@ -15,6 +15,12 @@ Build a plausible country around a single extraordinary sight: the landscape ret
 
 The cards are curved, not individual volumetric leaves. Check edge-on and backlit views before approving the cuts. Do not propagate these six forms unchanged across the map.
 
+## Habitat review
+
+[Same four cameras before and after planting](concepts/plant-habitats.jpg). These are game captures, not the isolated renders above. Check the daylight between limbs in the meadow, the way a dry-country tree carries its weight outward, and the light under a conifer stand. The new shapes coexist with columnar trees, exposed firs, wet alders and broken thorns. Look for repeating forks in neighbouring trees, bright leaf fans and sudden changes in the holes through a crown. Neither a stable root count nor an isolated model answers those questions.
+
+Use a low, moving eye to check Hart in damp shade, Briar on scrub margins and the few seed heads of Tuft in openings. Keep the low sward independent. The body can part the brush; passing the camera alone must not.
+
 ## Grass scale review
 
 [Three matched versions](concepts/pasture-light.jpg): early wind grain at left, the rejected soft wash in the middle, current canopy at right. Read the grassy gaps between trees at native size, then the whole slope. Stand height alone must not darken a closed meadow. Retire individual stems separately from the groups they form. Keep tree shadows, bank aspect and the dry-front change of species. Check the two clearings with the plain route in `tools/distance.mjs`.

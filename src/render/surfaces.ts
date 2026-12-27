@@ -4,6 +4,9 @@ import {movingLight} from './light.ts';
 import * as T from 'three/webgpu';
 import { patternSheet } from './weavings.ts';
 import { cameraViewMatrix, cameraPosition, positionWorld, abs, fract, smoothstep, vec4, positionGeometry, texture, vec2, vec3, sin, float, mix, int, attribute, select, dFdx, dFdy, normalViewGeometry, positionView, cross, dot, max, normalize } from 'three/tsl';
+import {readHerbarium} from './herbarium.ts';
+import fieldSource from '../assets/surfaces/plants.bin?inline';
+import spraySource from '../assets/surfaces/sprays.png?inline';
 import crownSource from '../assets/surfaces/branching.png?inline';
 import rockColour from '../assets/ground/rock_face_c.jpg?inline';
 import rockNormal from '../assets/ground/rock_face_n.jpg?inline';
@@ -53,8 +56,13 @@ function finish<Tex extends T.Texture>(t:Tex){
   t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.anisotropy=4;
   t.minFilter=T.LinearMipMapLinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;return t;
 }
-async function decodeCrowns(){
-  const bitmap=await createImageBitmap(await (await fetch(crownSource)).blob(),{colorSpaceConversion:'none'});
+async function loadPlants(){
+  const response=await fetch(fieldSource);
+  const stream=response.body!.pipeThrough(new DecompressionStream('deflate'));
+  return readHerbarium(new Uint8Array(await new Response(stream).arrayBuffer()));
+}
+async function decodeLayers(source:string){
+  const bitmap=await createImageBitmap(await (await fetch(source)).blob(),{colorSpaceConversion:'none'});
   const {width,height}=bitmap;
   const ctx=new OffscreenCanvas(width,height).getContext('2d')!;
   ctx.drawImage(bitmap,0,0);bitmap.close();
@@ -78,12 +86,13 @@ export async function loadSurfaces(){
     }
   }
   const finishes=['heartwood','split_slate','bound_reed','rainwash','tailoring','west_light','rind','cap_skin','gill_fan','cut_sod'];
-  const [fabric,crowns]=await Promise.all([decode('tailoring',512),decodeCrowns(),
+  const [fabric,crowns,plants,sprays]=await Promise.all([
+    decode('tailoring',512),decodeLayers(crownSource),loadPlants(),decodeLayers(spraySource),
     ...finishes.map(async(k,i)=>pixels.set(await decode(k,768),(HEARTWOOD+i)*stride)),
     ...names.map(async(k,i)=>pixels.set(await decode(k,768),i*stride)),
     bed(KARST_LAYER,cliffColour,cliffNormal),bed(EARTH_LAYER,soilColour,soilNormal),bed(FISSURE_LAYER,rockColour,rockNormal)]);
   pixels.set(patternSheet(),WEAVE_LAYER*768*768*4);
-  return {crowns,stone:finish(new T.DataArrayTexture(pixels,768,768,layers)),cloth:finish(new T.DataTexture(new Uint8Array(fabric.buffer),512,512))};
+  return {crowns,plants,sprays,stone:finish(new T.DataArrayTexture(pixels,768,768,layers)),cloth:finish(new T.DataTexture(new Uint8Array(fabric.buffer),512,512))};
 }
 // Sample before the joint transform, so the weave moves with the sleeve.
 export function threads(map:T.DataTexture,cloth:any,leather:any,linen:any){

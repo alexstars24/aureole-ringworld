@@ -15,7 +15,7 @@ export function visibleInstances(scene:T.Scene,source:T.InstancedBufferGeometry,
     const seen=new Int32Array(input.length/4);
     const geo=new T.InstancedBufferGeometry();geo.setIndex(base.index);
     for(const [key,attr] of Object.entries(base.attributes))geo.setAttribute(key,attr);
-    const mesh=new T.Mesh(geo,mat);mesh.layers.set(shadow||layer);mesh.frustumCulled=false;mesh.receiveShadow=!shadow;mesh.castShadow=!!shadow;scene.add(mesh);
+    const mesh=new T.Mesh(geo,mat);mesh.name=base.name;mesh.layers.set(shadow||layer);mesh.frustumCulled=false;mesh.receiveShadow=!shadow;mesh.castShadow=!!shadow;scene.add(mesh);
     const a=new T.InstancedBufferAttribute(new Float32Array(input.length),4);
     const b=new T.InstancedBufferAttribute(new Float32Array(input2.length),4);
     geo.setAttribute(first,a);geo.setAttribute(second,b);
@@ -39,6 +39,9 @@ export function visibleInstances(scene:T.Scene,source:T.InstancedBufferGeometry,
   // a separate distant proxy only needs its near cut inside the beam.
   const near=layer===NEAR_CASTER&&mid==='stand'?null:view(SUN_NEAR,closer?.caster);
   const middle=mid==='column'?view(SUN_MID,closer?.caster):null;
+  // All cuts and the caster must fit. The former 1.32-height sphere
+  // included several rows behind the eye in tall conifer stands.
+  const envelope=source.userData.envelope;
   function populate(){
     const count=source.instanceCount;
     for(const a of eyes)a.seen.fill(-1,0,count);
@@ -46,7 +49,9 @@ export function visibleInstances(scene:T.Scene,source:T.InstancedBufferGeometry,
     for(let j=0;j<count*4;j+=4){
       const angle=input[j]/R,h=input[j+3],radius=R-input[j+2]-(upright?h*.45:0);
       bounds[j]=radius*Math.sin(angle);bounds[j+1]=-radius*Math.cos(angle);bounds[j+2]=input[j+1];
-      bounds[j+3]=.4+h*(upright?1.32:1.63);
+      const width=input2[j+1];
+      const factor=envelope?Math.hypot(envelope.vertical,envelope.radial*width+envelope.lean):upright?1.32:1.63;
+      bounds[j+3]=.4+h*factor;
     }
   }
   return {populate,trim(frustum:T.Frustum|null,column?:T.Frustum,camera?:T.Vector3,midColumn?:T.Frustum,zoom=1){

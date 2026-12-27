@@ -43,7 +43,7 @@ def leaf(p, a, length, width, color, lobed=False):
 
 def spray(slot):
     wood=(106,77,45)
-    colors=[(76,111,77),(103,136,59),(119,145,67),(72,120,60),
+    colors=[(76,111,77),(103,136,59),(94,132,69),(72,120,60),
             (92,149,64),(128,158,70),(124,151,64),(188,162,84)]
     c=colors[slot]
     if slot==0:
@@ -115,7 +115,7 @@ def spray(slot):
                     end=move(loc,tilt,r(32,61))
                     line(loc,end,rgb(shade,.76),1.8)
                     for k in range(8):
-                        leaf(move(loc,tilt,k*5.5),tilt+(-1)**k,19,4.6,shade)
+                        leaf(move(loc,tilt,k*5.5),tilt+(-1)**k,16,3.6,shade)
                 else:
                     leaf(loc,tilt,r(39,67),r(11,21),shade,slot==1)
                     if slot==3 and rng.random()<.12:

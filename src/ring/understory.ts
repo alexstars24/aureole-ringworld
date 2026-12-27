@@ -13,7 +13,14 @@ import {offset} from './country.ts';
 
 export const brushRadius=192;
 const pitch=4,cols=CIRC/pitch,span=100; // divides cols, wider than one diameter
-type Bush={s:number;z:number;h:number;height:number;angle:number;width:number;tint:number;scrub:boolean;grass:number};
+// Dry scrub, moist-shade fern, grass at an open edge, fruiting brush elsewhere.
+// Reuse surveyed sites: never add a second population around the camera.
+export function understoryForm(scrub:boolean,cover:number,wet:number,dry:number,gap:number,roll:number){
+  if(!scrub && dry<.23 && roll<Math.min(.74,.72*cover*(1-gap*.63)+.56*wet))return 2;
+  if(roll>.61+.25*cover-.13*dry)return 3;
+  return scrub?1:0;
+}
+type Bush={kind:number;s:number;z:number;h:number;height:number;angle:number;width:number;tint:number;scrub:boolean;grass:number};
 type Sample=(s:number,z:number)=>number;
 export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:Sample,detail:Sample,
     allow:(s:number,z:number,roll:number)=>boolean,roots?:RootSites,fits?:import('./stands.ts').FitsTimber,dryAt:Sample=rainShadow){
@@ -65,7 +72,8 @@ export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:
     const foot=h+detail(s,z)-.055-slope*height*.26,angle=(form>>>24)/255*6.283;
     const tint=Math.min(1,(choice>>>16)/65536*.7+region.arid*.6+grass*.32);
     if(fits&&!fits(s,z,foot,height,angle,width,tint,0,scrub))return;
-    return {s,z,h:foot,height,scrub,grass,angle,width,tint};
+    const kind=understoryForm(scrub,f,wet,grass,light,hash(x,y,525)/4294967296);
+    return {s,z,h:foot,height,scrub,grass,angle,width,tint,kind};
   }
   return (s:number,z:number,h:number,visit:(p:Bush,d2:number)=>void)=>{
     const bottom=Math.max(0,Math.floor((z-brushRadius+HW)/pitch));

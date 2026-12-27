@@ -6,7 +6,7 @@ const out='art/build',stamp=join(out,'plants.json');
 const read=async file=>readFile(file).catch(e=>{if(e.code!=='ENOENT')throw e});
 const hashes=JSON.parse((await read(stamp))??'{}');
 const digest=data=>createHash('sha256').update(data).digest('hex');
-const files=['Herbarium.blend','Herbarium.glb','bark.jpg','bark-normal.jpg','sprays.png',
+const files=['plants.bin','Herbarium.blend','Herbarium.glb','bark.jpg','bark-normal.jpg','sprays.png',
              'report.json','Review.html','Cuts.jpg','Viewer.jpg','Field-guide.jpg'];
 for(const name of files){
   const file=join(out,name),data=await read(file);

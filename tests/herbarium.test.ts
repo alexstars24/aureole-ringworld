@@ -1,0 +1,62 @@
+import {readFileSync} from 'node:fs';
+import {inflateSync} from 'node:zlib';
+import {it,expect} from 'vitest';
+import {readHerbarium,specimens,sprayStart,treeSpecimen} from '../src/render/herbarium.ts';
+import {canopyCaster} from '../src/render/tree-model.ts';
+import {timber,woodContact} from '../src/game/scenery.ts';
+import {understoryForm} from '../src/ring/understory.ts';
+import {forms,PLANTED} from '../src/ring/stands.ts';
+
+const bytes=inflateSync(readFileSync('src/assets/surfaces/plants.bin'));
+const library=readHerbarium(bytes);
+
+it('rejects truncated plants instead of interpreting the next cut as vertices',()=>{
+  expect(()=>readHerbarium(bytes.subarray(0,64))).toThrow();
+  expect(()=>readHerbarium(bytes.subarray(1))).toThrow();
+});
+
+it('keeps one scale, continuous UV layers and progressive spray edges on all field cuts',()=>{
+  for(const name of specimens){
+    let cost=Infinity;
+    for(const [level,g] of library[name].entries()){
+      const {position,normal,uvc,branchStep}=g.attributes;
+      const index=g.index!.array;
+      expect(index.length).toBeLessThan(cost);
+      cost=index.length;
+      g.computeBoundingBox();
+      expect(g.boundingBox!.min.y).toBeLessThan(0);
+      expect(g.boundingBox!.max.y).toBeCloseTo(1,1);
+      expect(normal.count).toBe(position.count);
+      expect(branchStep.count).toBe(position.count);
+      expect(branchStep.array.some(v=>v!==0)).toBe(level<2);
+      for(let i=0;i<index.length;i+=3){
+        const a=uvc.getZ(index[i]);
+        if(a!==uvc.getZ(index[i+1])||a!==uvc.getZ(index[i+2])||
+            (a!==0&&(a<=sprayStart||a>sprayStart+8)))throw Error(g.name+' UV layer crosses a triangle');
+      }
+      if(level>0||['Tuft','Briar','Hart'].includes(name))expect(g.userData.wood).toEqual([]);
+    }
+  }
+});
+
+it('keeps tree contact on the walking skeleton across wild and planted forms',()=>{
+  for(const [id] of forms.entries()){
+    const key=treeSpecimen(id);
+    expect(treeSpecimen(id+PLANTED)).toBe(key);
+    if(!key)continue;
+    const [walk,,far]=library[key];
+    const shade=canopyCaster(walk,far,key==='Spire');
+    expect(shade.index!.count).toBeLessThan(far.index!.count);
+    const plan=timber(100,0,0,14,.42,1,.55,id,walk.userData.wood);
+    const rods=plan.build();
+    expect(rods.some(v=>woodContact(v,100,0,0,1.75,.25).distance<=0)).toBe(true);
+    expect(rods.some(v=>woodContact(v,100,3,0,1.75,.25).distance<=0)).toBe(false);
+  }
+});
+
+it('changes low growth with shade and wetness, not with the observer',()=>{
+  expect(understoryForm(false,.75,.8,0,.3,.4)).toBe(2);
+  expect(understoryForm(false,.1,0,.5,1,.4)).toBe(0);
+  expect(understoryForm(true,.1,.1,.8,1,.4)).toBe(1);
+  expect(understoryForm(true,.1,.1,.8,1,.9)).toBe(3);
+});
