@@ -5,7 +5,10 @@ const ZH: Record<string, string> = {
   'Ringworld': '环世界',
   'Opening the field atlas…': '正在展开野外图册…',
   'Drawing the two shores…': '正在绘制双谷两岸…',
+  'Raising villages and forests…': '正在构建村落与林海…',
+  'Preparing the traveller…': '正在准备旅人行装…',
   'Lighting the valley…': '正在点亮双谷晨光…',
+  'Ready': '准备就绪',
   'Explore': '开始探索',
   'Continue': '继续旅程',
   'New game': '新旅程',
@@ -227,13 +230,11 @@ export function bindingsAside(
   if (lang === 'zh') {
     return (
       `<aside>空中按 ${jump} 展开或收起滑翔翼。<br>` +
-      `按 ${grab} 朝准星发射钩爪，落地后走远可自然放绳。<br>` +
       `地图：${outKey} / ${inKey} 缩放 · ${markKey} 标记 · ${surveyKey} 飞往此处</aside>`
     );
   }
   return (
     `<aside>Press ${jump} in the air to glide or fold.<br>` +
-    `${grab} hooks straight ahead. Walk away to feed rope on foot.<br>` +
     `Map: ${outKey} / ${inKey} zoom · ${markKey} pin · ${surveyKey} fly here</aside>`
   );
 }

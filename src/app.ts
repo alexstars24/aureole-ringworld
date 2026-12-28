@@ -22,9 +22,8 @@ import { createScene, nearSpacing, type RingScene } from './render/scene.ts';
 import { bearing } from './audio/spatial.ts';
 import { createSound } from './audio/sound.ts';
 import { soundscape } from './audio/valleys.ts';
-import { createPlayer,GRAPPLE,P,type Mode,type World,type Player } from './game/player.ts';
+import { createPlayer,P,type Mode,type World,type Player } from './game/player.ts';
 import { createMaren } from './render/maren.ts';
-import { createGrappleVisual } from './render/grapple.ts';
 import { settings,resume,store,blank,opening,checkpoint,recordTravel,restorePosition } from './game/shelf.ts';
 import { withinReach, facing, acrossWall } from './game/reach.ts';
 import { Controls } from './game/controls.ts';
@@ -50,7 +49,7 @@ const mouse=new MouseLook();
 let lastTurn=-Infinity;
 const orbit={yaw:opening.yaw,pitch:-.155,dist:4.8};
 let tracking:ReturnType<typeof createFollow>;
-let world:WorldData,RS:RingScene,rooms:ReturnType<typeof roomIndex>,player:Player,hero:ReturnType<typeof createMaren>,grappleVis:ReturnType<typeof createGrappleVisual>,questVisuals:ReturnType<typeof createQuestSpotVisuals>;
+let world:WorldData,RS:RingScene,rooms:ReturnType<typeof roomIndex>,player:Player,hero:ReturnType<typeof createMaren>,questVisuals:ReturnType<typeof createQuestSpotVisuals>;
 
 let menus:ReturnType<typeof folio>,soundtrack:ReturnType<typeof soundscape>|null=null;
 const sound=createSound();
@@ -364,7 +363,7 @@ function stepPlayer(dt:number){
  steer(dt);
  if(resting&&!options.firstPerson)orbit.pitch=Math.min(-.24,orbit.pitch);
  const oldH=st.h,oldMode=st.mode;
- const input=ctl.travel(orbit,st.grapple?.phase==='attached');
+ const input=ctl.travel(orbit);
  // Keep flying straight while looking through the glass. The pilot can
  // still bank with the stick.
  if(st.mode==='glide'&&ctl.down('mark')){
@@ -389,7 +388,6 @@ function stepPlayer(dt:number){
    if(e==='open-wing')soundtrack?.cue('wing');
    if(e==='enter-water')soundtrack?.cue('water');
    if(e==='hard-landing'){caption('A heavy landing');soundtrack?.cue('land');}
-   if(e==='grapple-latch')soundtrack?.cue('strike');
  }
   if(st.mode==='air'&&st.h>oldH&&RS.masonry.eyeGap(st.s,st.z,st.h+1.83,.024)<0){
     st.h=oldH;st.vh=0;
@@ -468,7 +466,6 @@ function render(dt: number) {
   }
   const reins=!mounted||Math.cos(cam.yaw-mounted.yaw)>.59&&Math.abs(cam.pitch)<1.02;
   hero.eye(lens,!resting&&reins&&cameraMode!=='fixed'&&options.firstPerson&&playing()&&(surveying()||!controls.down('mark'))&&lens.fov>58,dt,player.st,simTime,options.motion,cam.pitch);
-  grappleVis.update(player.st);
   RS.mounts.update(simTime,cam,mounted,solidGround,hero.hand);
   updateExposure(dt);
   RS.render();
@@ -561,44 +558,6 @@ function fly(dt:number){
  const st=player.st,oldH=st.h;
  advanceFlight(st,dt,controls.travel(orbit),tracking.drySurface,physics,rooms,RS.masonry,reach=>trackNeighbours(st,reach));
  followBody(dt,oldH,'flight');
-}
-// Trace a solid anchor point within grapple range (excludes open water).
-function traceGrapple(){
- const origin=RS.camera.position,dir=RS.camera.getWorldDirection(new THREE.Vector3());
- const maxDist=GRAPPLE.maxLength;
- let near=0;
- function at(t:number){
-   const x=origin.x+t*dir.x,y=origin.y+t*dir.y,z=origin.z+t*dir.z,s=wrap(Math.atan2(x,-y)*R),h=R-Math.hypot(x,y);
-   const height=physics.solidGap!(s,z,h);
-   return {s,z,h,height};
- }
- for(let t=.6;t<=maxDist;t+=.12){
-   const v=at(t);if(Math.abs(v.z)>HW)break;
-   if(v.height>0){near=t;continue;}
-   let far=t;for(let i=0;i<11;i++){const m=(far+near)/2;if(at(m).height>0)near=m;else far=m;}
-   const q=at(far);
-   // Reject submerged beds under deep water
-   if(water(q.s,q.z,q.h)>q.h+.35)return null;
-   return {s:q.s,z:q.z,h:q.h};
- }
- return null;
-}
-function fireGrapple(){
- if(surveying()||aboard||mounted||resting||player.st.grapple)return;
- if(footing)stand();
- const hit=traceGrapple();
- if(hit){
-   player.launchGrapple(hit,true);
-   soundtrack?.cue('draw');
-   return;
- }
- // Shoot out to max range and snap back so the length limit feels physical
- const origin=RS.camera.position,dir=RS.camera.getWorldDirection(new THREE.Vector3());
- const t=GRAPPLE.maxLength;
- const x=origin.x+t*dir.x,y=origin.y+t*dir.y,z=Math.max(-HW+2,Math.min(HW-2,origin.z+t*dir.z));
- player.launchGrapple({s:wrap(Math.atan2(x,-y)*R),z,h:R-Math.hypot(x,y)},false);
- soundtrack?.cue('draw');
- toast('No anchor in reach');
 }
 function crossingOccupied(){
  const onDeck=(q:Point)=>Math.abs(q.s-crossing.s)<crossing.width/2+.45&&Math.abs(q.z)<crossing.leaf+1.35;
@@ -821,6 +780,9 @@ function updateLocation(dt:number){
    const talk=RS.residents.talk;
    if(talk.active&&(aim||!facing(st,orbit,talk.active.person,RS,rooms)))stopTalk();
    display.meters(st,aim);display.conversation(talk.active);
+   display.reticle(!aim&&!resting&&!talk.active);
+ }else{
+   display.reticle(false);
  }
  const here=st;
  display.direction(here,cam.yaw,aim?null:book.pin);
@@ -844,9 +806,6 @@ function travel(dt:number){
    else if(controls.take('use'))talk.ask(0);
    else if(controls.take('grab')&&talk.active.topics.length>1)talk.ask(1);
    if(!talk.active)hudAcc=1;
- }else if(controls.take('grab')){
-   if(player.st.grapple)player.releaseGrapple();
-   else fireGrapple();
  }else if(controls.take('use'))interact();
  if(aboard){
    const jump=controls.take('jump');
@@ -964,19 +923,48 @@ function input(){
  addEventListener('pagehide',()=>save());
 }
 async function boot(){
- new FontFace('Anthropic Serif Web Text',`url(${fontUrl})`).load().then(f=>document.fonts.add(f)).catch(()=>{});
+ const loader=$('loader'),loadBar=$('loadbar'),loadFill=$('loadfill'),loadPct=$('loadpct');
+ let shownPct=0,creepId=0;
+ const paintProgress=(pct:number,labelKey?:string)=>{
+   shownPct=Math.max(shownPct,Math.min(100,Math.round(pct)));
+   loadFill.style.width=`${shownPct}%`;
+   loadBar.setAttribute('aria-valuenow',String(shownPct));
+   loadPct.textContent=`${shownPct}%`;
+   if(labelKey)$('sub').textContent=tr(options.lang,labelKey);
+ };
+ const stopCreep=()=>{if(creepId){cancelAnimationFrame(creepId);creepId=0;}};
+ const creepToward=(cap:number,rate:number)=>{
+   stopCreep();
+   const tick=()=>{
+     if(shownPct<cap){
+       paintProgress(shownPct+Math.max(0.25,(cap-shownPct)*rate));
+       creepId=requestAnimationFrame(tick);
+     }else creepId=0;
+   };
+   creepId=requestAnimationFrame(tick);
+ };
+ const nextFrame=()=>new Promise<void>(r=>requestAnimationFrame(()=>r()));
+
+ const fontReady=new FontFace('Anthropic Serif Web Text',`url(${fontUrl})`).load()
+   .then(f=>document.fonts.add(f)).catch(()=>{});
  applyTitleLang(options.lang,book.duration>0||!!book.rest);
- $('sub').textContent=tr(options.lang,'Opening the field atlas…');
+ paintProgress(6,'Opening the field atlas…');
  if(!navigator.gpu)throw new Error('Please open this file in a WebGPU-enabled browser.');
  performance.mark('ring:boot');
+ creepToward(26,0.06);
  let tLoad=0;
- const terrain=loadWorld().then(data=>{
+ const terrain=loadWorld().then(async data=>{
    tLoad=performance.now();
-   $('sub').textContent=tr(options.lang,'Drawing the two shores…');
+   stopCreep();
+   paintProgress(30,'Drawing the two shores…');
+   creepToward(60,0.035);
    return data;
  });
  RS=await createScene(cv,terrain);
  world=await terrain;
+ stopCreep();
+ paintProgress(64,'Raising villages and forests…');
+ await nextFrame();
  performance.mark('ring:scene');
  // Snapshot only mutable gameplay state, before applying any saved positions.
  // Keep object identities used by the atlas, route planners and render batches.
@@ -1038,28 +1026,36 @@ async function boot(){
  }
  player=createPlayer(physics,opening.s,opening.z);
  hero=createMaren(RS.scene,RS.uSunE,RS.surfaces.cloth);
- grappleVis=createGrappleVisual(RS.scene,physics.solidGap);
  questVisuals=createQuestSpotVisuals(RS.scene,RS.groundAt);
  questVisuals.sync(book.ink);
  restore();hero.update(.02,player.st,0);
+ paintProgress(78,'Preparing the traveller…');
+ await nextFrame();
  menus=folio(book,controls,{
    chart:fieldAtlas(world,book,RS.villages,houses,RS.masonry,RS.canopyAt,RS.boats.dinghies.map(v=>v.route),RS.mounts.animals),
    pose:()=>({s:player.st.s,z:player.st.z,h:player.st.h,yaw:orbit.yaw}),
    flying:surveying,sun:()=>phi,restart,save:()=>save(),savePreferences:()=>{mixMode=-1;save(true);},restore:()=>restore(true),lock,signal,fly:startSurvey,leave:leaveSurvey,
  });
- $('sub').textContent=tr(options.lang,'Lighting the valley…');
+ paintProgress(90,'Lighting the valley…');
+ await nextFrame();
  placeCamera();RS.advance(0,phi,0,cam.s,cam.z);RS.update(phi,0);
- // Warm the actual water, shadow and post passes once. A bare scene
- // compile did not include the pipeline used on entry.
+ // Preload & warm the actual water, shadow and post passes once (plus wait for GPU queue
+ // + font readiness) so entering the world has zero first-frame shader compile stutter.
  RS.render();
+ await Promise.all([
+   fontReady,
+   (RS.renderer.backend as any).device?.queue?.onSubmittedWorkDone?.().catch?.(()=>{}) ?? Promise.resolve(),
+ ]);
+ paintProgress(100,'Ready');
+ await nextFrame();
  performance.mark('ring:ready');
  const hasSave=book.duration>0||!!book.rest;
  applyTitleLang(options.lang,hasSave);
  if(hasSave)$('new-game').hidden=false;
- $('entries').hidden=false;$('sub').hidden=true;input();
+ $('entries').hidden=false;loader.hidden=true;input();
   // debug hooks for tools/shots.mjs and tools/perf.mjs
   (window as any).__dbg = {
-    ready: true, sitting:()=>!!footing, mounted:()=>mounted, hoofGround:(p:Mount)=>hoofGround(bridlePath,p), aboard:()=>!!aboard, book, controls, menus, save, traceGrapple, solidGround, collideHouses, sweepWalls, stepPlayer, restore, action, interact, tLoad, world, RS, cam, surveying, placePilot, arm:tracking.arm, cameraLand:tracking.cameraLand, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
+    ready: true, sitting:()=>!!footing, mounted:()=>mounted, hoofGround:(p:Mount)=>hoofGround(bridlePath,p), aboard:()=>!!aboard, book, controls, menus, save, solidGround, collideHouses, sweepWalls, stepPlayer, restore, action, interact, tLoad, world, RS, cam, surveying, placePilot, arm:tracking.arm, cameraLand:tracking.cameraLand, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
     /** s along the ring, z across, height above ground, yaw/pitch in degrees */
     setView(s: number, z: number, agl: number, yawDeg: number, pitchDeg: number) { cameraMode='fixed'; cam.s = wrap(s); cam.z = z; cam.h = ground(cam.s, z) + agl; cam.yaw = yawDeg * Math.PI / 180; cam.pitch = pitchDeg * Math.PI / 180; },
     setSky(p: number) { phi = p; override = null; }, skyFor, ground,
@@ -1085,4 +1081,4 @@ async function boot(){
   };
   if (!manual) requestAnimationFrame(frame);
 }
-boot().catch(e=>{console.error(e);$('sub').hidden=false;$('sub').textContent='Unable to start. '+e.message;});
+boot().catch(e=>{console.error(e);$('loader').hidden=false;$('loadbar').hidden=true;$('loadpct').hidden=true;$('sub').textContent='Unable to start. '+e.message;});

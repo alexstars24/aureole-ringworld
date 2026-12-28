@@ -37,7 +37,20 @@ button.selected::before { content: ''; position: absolute; top: 50%; left: -1.03
   margin: 1.4vh 0 3.8vh -.05em; font-variant: small-caps;
 }
 .seal { display: block; width: clamp(74px,8vw,140px); height: auto; stroke: var(--brass); fill: none; stroke-width: 1.25 }
+#loader { display: grid; gap: 10px; max-width: min(24em, 78vw) }
 #sub { font-style: italic; font-size: 18px; color: var(--paper); max-width: 30em }
+#loadbar {
+  width: 100%; height: 3px; background: #cdb98d2e; overflow: hidden;
+  border-radius: 2px; position: relative;
+}
+#loadfill {
+  width: 0%; height: 100%; background: linear-gradient(90deg, #c99d55, var(--brass));
+  box-shadow: 0 0 10px #ebc78c88; transition: width .24s ease-out;
+}
+#loadpct {
+  font-size: 14px; letter-spacing: .08em; color: var(--brass);
+  font-variant-numeric: tabular-nums; opacity: .88;
+}
 #title button { display: block; min-width: 9em; font-size: clamp(20px,1.6vw,28px); letter-spacing: .02em; margin: 5px 0 }
 
 /* A single stack keeps captions and momentary interaction prompts apart. */
@@ -57,7 +70,13 @@ button.selected::before { content: ''; position: absolute; top: 50%; left: -1.03
 #speaker { color: var(--brass); font-style: italic; margin-right: .7em }
 #questions { margin-top: .92em; display: flex; gap: .32em 2em; justify-content: center; flex-wrap: wrap }
 #questions span { color: var(--paper); text-wrap: balance }
-#hud:has(#exchange:not([hidden])) :is(#notices,#place) { display: none }
+#hud:has(#exchange:not([hidden])) :is(#notices,#place,#reticle) { display: none }
+#reticle {
+  position: fixed; left: 50%; top: 50%; width: 5px; height: 5px;
+  transform: translate(-50%,-50%); border-radius: 50%;
+  background: #f8f0d9d9; box-shadow: 0 0 0 1.5px #071419b8, 0 0 8px #07141980;
+  pointer-events: none; transition: opacity .15s ease;
+}
 @media (max-height: 480px) {
   #exchange { padding: 1.3em .8em .6em }
   #questions { margin-top: .4em; gap: .22em 1em }

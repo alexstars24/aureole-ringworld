@@ -24,7 +24,7 @@ export function travelHints(){
 }
 
 export function createHud(input:Controls){
-  const hints=travelHints(),place=$('place'),bearing=$('bearing'),stamina=$('stamina');
+  const hints=travelHints(),place=$('place'),bearing=$('bearing'),stamina=$('stamina'),reticleEl=$('reticle');
   let lastPrompt='',toastTimer=0,captionTimer=0;
   const key=(a:Action)=>`<kbd>${input.name(a)}</kbd>`;
 
@@ -77,9 +77,6 @@ export function createHud(input:Controls){
       st.mode==='swim'||st.mode==='climb'?st.mode:
       st.mode==='ground'&&Math.hypot(st.groundS,st.groundZ)>.9?'slope':null);
     if(aim)prompt('');
-    else if(st.grapple?.phase==='attached'&&input.opts.guided){
-      prompt(key('reel')+t('Reel')+'　'+key('down')+t('Pay out')+'　'+key('grab')+t('Release')+(st.mode==='air'?'　'+key('jump')+t('Glide'):''));
-    }
     else if(action&&(!seated||hint==='seat')&&(input.opts.guided||action==='Lower bridge'||action==='Raise bridge'||action==='Cancel lift'))prompt(key('use')+t(action));
     else if(hint==='swim')prompt(key('down')+t('Dive')+'　'+key('jump')+t('Rise'));
     else if(hint==='climb')prompt(key('down')+t('Let go'));
@@ -117,11 +114,15 @@ export function createHud(input:Controls){
     if(chat.topics[1])offer('grab',chat.topics[1][0]);
     offer(chat.topics.length?'down':'use',t('Farewell'));
   }
+  function reticle(visible:boolean){
+    reticleEl.hidden=!visible;
+  }
   function reset(){
     conversation(null);
+    reticleEl.hidden=true;
     place.hidden=false;stamina.hidden=true;
     bearing.replaceChildren();bearing.removeAttribute('aria-label');
     $('subtitle').textContent='';prompt('');toast('');crossing('');
   }
-  return {toast,caption,crossing,direction,update,meters,reset,conversation};
+  return {toast,caption,crossing,direction,update,meters,reticle,reset,conversation};
 }
