@@ -40,6 +40,10 @@ class Plant:
             v += ray(phase+1.5,.3)*(twist*.32*f*sin(u*17+phase))
             path.append(v)
             widths.append(end+(radius-end)*(1-u)**1.24+radius*(.48 if root else .19)*(1-u)**10)
+        return self.add_limb(start,path,widths,root,phase)
+
+    def add_limb(self,start,path,widths,root,phase):
+        n=len(path)-1
         # A terminal fork cannot support a daughter thicker than itself.
         # Reserve the flare of the collar before it is meshed at any cut.
         if not self.soft and id(start) in self.sockets:
@@ -70,48 +74,85 @@ class Plant:
                         ray(a+.6)*w*.29-UP*w*.35,w*.16,7)
         return trunk
 
-def crown(flat=False):
-    p=Plant(457 if flat else 153)
+def bower():
+    """Lightweight sweep along measured forks, not a decimated hero mesh."""
+    import json
+    from pathlib import Path
+    frame=json.loads(Path(__file__).with_name('fork.json').read_text())
+    p=Plant(263)
     r=p.r
-    # Low, divided limbs in dry country, a taller irregular leader in the valley.
-    trunk=p.bole(3.69 if flat else 6.7,.47 if flat else .52, .99 if flat else .64)
-    for j in range(8 if flat else 11):
-        t=(.58+.42*j/7) if flat else (.43+.57*j/10)
+    paths=[]
+    for i,(parent,at,points) in enumerate(frame):
+        # Move the mass back over the foot without straightening the bole.
+        path=[Vector((x-.053*z,y+.205*z,z))*.00255 for x,y,z in points]
+        root=not i
+        if not root:
+            limb=paths[parent]
+            path.insert(0,p.at(limb,at/(len(limb)-1)))
+        n=len(path)-1
+        radius=.315 if root else min(.166,.028+.008*n)
+        end=.013
+        widths=[end+radius*(1-j/n)**1.29 for j in range(n+1)]
+        if root:
+            widths[0]*=1.46
+            widths[1]*=1.14
+        p.add_limb(path[0],path,widths,root,r(-pi,pi))
+        paths.append(path)
+
+    for j in range(7):
+        a=j*TURN
+        start=p.at(paths[0],r(.014,.042))
+        p.branch(start,ray(a)*r(.55,1.12)-UP*(start.z+.2),.152,.018,-UP*.075,.025,5)
+    for i,path in enumerate(paths):
+        # Leaves grow out of the last stretch of each real branch.
+        # Keep daylight around the lower forks and vary the local habit.
+        n=len(path)-1
+        count=min(7,2+n//2)
+        for j in range(count):
+            a=i*TURN+j*2.65+r(-.4,.4)
+            socket=p.at(path,1-j/count*min(.93,6/n))
+            end=ray(a)*r(.27,.63)+UP*r(.06,.59)
+            twig=p.branch(socket,end,.021,.005,ray(a+1.57)*.056-UP*.063,.026,3)
+            for k in range(7):
+                d=a+k*TURN+r(-.43,.43)
+                p.spray(p.at(twig,1-k*.128),d,r(-.46,1.23),r(.48,.92),
+                        6 if (k+i)%4==0 else 1,r(.67,1.03),r(-.23,.01))
+    return p
+
+def canopy():
+    p=Plant(457)
+    r=p.r
+    # Low, divided limbs in dry country.
+    trunk=p.bole(3.69,.42,.99)
+    for j in range(8):
+        t=(.54+.46*j/7)
         a=j*TURN+r(-.33,.33)
         start=p.at(trunk,t)
-        extent=(r(3.63,5.4) if j<6 else r(.9,2.2)) if flat else r(2.78,4.32)*(2.03-t*1.75)
-        rise=(4.65-start.z+r(-.47,.55)) if flat else r(1.25,2.24)+t*1.51
+        extent=(r(3.63,5.4) if j<6 else r(.9,2.2))
+        rise=(4.65-start.z+r(-.47,.55))
         v=ray(a)*extent+UP*rise
         # Carry the old fork out towards the rim, then turn up to the light.
-        radius=(.248 if flat else .228)*(1.28-.43*t)
+        radius=(.207)*(1.28-.43*t)
         limb=p.branch(start,v,radius,.068,
                       ray(a+1.58)*r(-.47,.47)-UP*r(.22,.68),.19,15)
         for k in range(4):
             b=a+(-1)**k*r(.56,1.82)
-            joint=p.at(limb,(.47+.175*k) if flat else (.32+.225*k))
+            joint=p.at(limb,(.47+.175*k))
             far=ray(b)*r(1.13,2.41)
-            far.z=(5.46-joint.z+.57*sin(a*2)+r(-.37,.49)) if flat else r(.29,1.64)+.87*t
-            arm=p.branch(joint,far,.085 if flat else .112,.021,
+            far.z=(5.46-joint.z+.57*sin(a*2)+r(-.37,.49))
+            arm=p.branch(joint,far,.078,.021,
                          ray(b+1.55)*r(-.21,.21)-UP*r(.04,.44),.11,8)
             for n in range(4):
                 c=b+n*TURN+r(-.32,.32)
                 fork=p.at(arm,.31+.23*n)
                 end=ray(c)*r(.43,1.22)
-                end.z=(5.81-fork.z+.57*sin(a*2)+r(-.31,.47)) if flat else r(.39,1.39)
+                end.z=(5.81-fork.z+.57*sin(a*2)+r(-.44,.58))
                 twig=p.branch(fork,end,.037,.006,ray(c+1.57)*.103-UP*.079,.058,4)
-                # Expose secondary branches between asymmetric leaf clusters.
-                # Draw from the existing plan so removing a spray never
-                # changes the next limb or the shape of its shadow.
-                count=12 if flat else 14
-                keep=(7 if flat else 6)+round(2*sin(c*3.1+a))
-                for m in range(count):
+                # Groups of fine leaflets grow in a shallow, broken fan.
+                for m in range(7+round(2*sin(c*3.1+a))):
                     d=c+m*TURN+r(-.5,.5)
-                    loc=p.at(twig,r(.23,1))
-                    length=r(.56,1.11) if flat else r(.61,1.13)
-                    p.spray(loc,d,r(-.17,.66) if flat else r(-.5,1.37),length,
-                            2 if flat else (1 if r(0,1)<.8 else 6),
-                            r(.68,1.08),r(-.19,.04))
-                    if (5*m+k)%count>=keep:p.sprays.pop()
+                    p.spray(p.at(twig,1-m*.098),d,r(-.54,.95),r(.46,.91),
+                            2,r(.59,.91),r(-.26,.045))
         if j%3==0:
             snag=p.branch(p.at(limb,.38),ray(a+1,-.52)*1.24,.057,.009,UP*.18)
             p.branch(p.at(snag,.63),ray(a,.09)*.38,.028,.004,UP*.043)
@@ -126,7 +167,7 @@ def spire():
         for k in range(6):
             a=j*TURN+k*1.047+r(-.32,.32)
             socket=p.at(trunk,t+r(-.014,.014))
-            length=(1-t)**.82*r(3.02,4.17)+.08
+            length=(1-t)**.82*r(2.84,4.14)*(.96+.16*sin(3*a+5*t))+.08
             if j<5:length*=r(.28,.76)
             # Shade kills the low whorls first. Leave short, irregular
             # snags instead of long bare hooks hanging back to the soil.
@@ -135,11 +176,11 @@ def spire():
                           .016+length*.018,.006,-UP*length*.156,length*.034,6)
             if j<3:continue
             for i in range(8):
-                u=.19+.10*i
+                u=.19+.10*i+.037*sin(j*2.5+i*4.3+k)
                 for side in [-1,1]:
                     tip=p.at(limb,u)
                     scale=(1-u*.53)*(.55+length*.32)*r(.86,1.14)
-                    p.spray(tip,a+side*r(.56,1.23),r(-.92,.18)+t*.49,
+                    p.spray(tip,a+side*r(.56,1.23),r(-1.12,.38)+t*.49,
                             scale,0,.66,-.39,side*r(.17,1.39))
             p.spray(p.at(limb,1),a,.42,.47+length*.13,0)
     for i in range(21):
@@ -185,5 +226,5 @@ def tussock():
         p.seeds.append((start,delta,ray(a+1.4)*r(.009,.045),a))
     return p
 
-SPECIES={'Spire':spire,'Bower':crown,'Canopy':lambda:crown(True),
+SPECIES={'Spire':spire,'Bower':bower,'Canopy':canopy,
          'Briar':hedge,'Hart':hart,'Tuft':tussock}

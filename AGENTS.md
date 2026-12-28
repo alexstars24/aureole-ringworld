@@ -46,7 +46,7 @@ Read the [delivery order](docs/ROADMAP.md#delivery-order) before selecting work.
 
 ## Reusable production
 
-- For disputed silhouettes, compare a full tree and an unsharpened crop from the same playable camera before expanding the work. Match height and name any shading or shadow mismatch. Count a downloaded specimen separately from the runtime budget; do not silently promote it.
+- For disputed silhouettes, compare a full tree and an unsharpened crop from the same playable camera before expanding the work. Match height and name any shading or shadow mismatch. For a measured derivative, track the credited centreline data, not the source package. Inspect the light gaps in side view and compare submitted triangle counts through the same approach. Count a downloaded specimen separately from the runtime budget; do not silently promote it.
 
 - Keep authoring, review and shipping separate. Use the [art workshop](art/README.md) for reference → source → portable model → matched comparisons. Resolve provenance before importing anything. Name one source of truth per asset. Keep generated data, temporary copies and personal paths out of the release. Delete only known reproducible by-products, never an artist's originals or unknown captures.
 - Before scaling up, test one specimen, then one approved habitat. Estimate disk and working memory, stage one heavy job at a time and reuse shared geometry, materials and growth plans. Instancing shares buffers and submissions; it does not automatically share vertex motion, shading or shadow work. Check motion at equal pixels and record both visual and timing failures.

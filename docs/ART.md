@@ -17,6 +17,8 @@ The cards are curved, not individual volumetric leaves. Check edge-on and backli
 
 ## Habitat review
 
+[Measured forks in play](concepts/field-forks.jpg) compares the prior release with the shipped meshes under the same light. Check the trunk taper, gaps in the crown and edge-on fans on the dry slope. These are not the temporary material or substituted reference below. At a distance, fine shoots taper to a point; the close mesh still determines contact.
+
 [Leaf structure and single-tree comparison](concepts/leaf-structure.jpg). Rows one and two compare the first field release and the new growth plan. The last row substitutes a single reference tree at matching height. Compare taper, light gaps and the way small limbs carry the outer leaves, not absolute brightness. The reference tree uses a temporary material and the existing ground shadow.
 
 [Same four cameras before and after planting](concepts/plant-habitats.jpg). These are game captures, not the isolated renders above. Check the daylight between limbs in the meadow, the way a dry-country tree carries its weight outward, and the light under a conifer stand. The new shapes coexist with columnar trees, exposed firs, wet alders and broken thorns. Look for repeating forks in neighbouring trees, bright leaf fans and sudden changes in the holes through a crown. Neither a stable root count nor an isolated model answers those questions.

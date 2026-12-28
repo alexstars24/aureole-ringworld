@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · [Rebuild three field crowns](docs/concepts/field-forks.jpg) with measured broadleaf forks, smaller dry sprays and irregular needle whorls. Taper distant twigs, skip unchanged plant uploads and test terrain depth before shading. [Moving results and limits](docs/DEVLOG.md). Build only from `c54c0dd`.
+
 - 2026-12-15 · Codex · [Separate overlapping sprays and fold close foliage along a central vein](docs/concepts/leaf-structure.jpg). Compare one Poly Haven tree without packaging it. Dry valley still below 30 fps. Build only from `11c40ab`.
 
 - 2026-12-15 · Codex · Bring the six plant studies into [living stands and undergrowth](docs/concepts/plant-habitats.jpg). Share meshes, root placement, close contact and distant crown projection. [Review and timing limits](docs/DEVLOG.md). Build only from `e2e922d`; field exports tracked, no terrain or places rebake.

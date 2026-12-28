@@ -304,7 +304,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     geo.setAttribute('ti',a1);geo.setAttribute('tj',a2);geo.instanceCount=0;
     const eye=visibleInstances(scene,geo,m,cut===WALK?C.layers.near:C.layers.far,'ti','tj',
       caster?{caster,cuts:[],bands:[]}:undefined,small&&!caster?'stand':'proxy');
-    return {geo,inst,inst2,a1,a2,eye,limit,n:0};
+    return {geo,inst,inst2,a1,a2,eye,limit,direct:small&&!caster,n:0};
   }
   const shade=(library:THREE.InstancedBufferGeometry[],fir=false)=>canopyCaster(library[WALK],library[RIDGE],fir);
   const firShade=shade(C.plants.Spire,true),oakShade=shade(C.plants.Bower),thornShade=shade(C.plants.Canopy);
@@ -402,8 +402,10 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         K.inst2[j]=p.angle;K.inst2[j+1]=p.width;K.inst2[j+2]=p.tint;K.inst2[j+3]=p.grass;
       });
       for (const k of kinds) {
-        k.a1.needsUpdate = true; k.a2.needsUpdate = true;
-        k.a1.clearUpdateRanges(); k.a1.addUpdateRange(0, k.n * 4); k.a2.clearUpdateRanges(); k.a2.addUpdateRange(0, k.n * 4);
+        // Only dry brush draws directly from the survey for its shadow.
+        if(k.direct&&k.n)for(const attr of [k.a1,k.a2]){
+          attr.clearUpdateRanges();attr.addUpdateRange(0,k.n*4);attr.needsUpdate=true;
+        }
         k.geo.instanceCount = k.n;k.eye.populate();
       }
     },

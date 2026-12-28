@@ -20,6 +20,8 @@ No terrain bake, web server or download of models is required. Set `BLENDER` to 
 | `Field-guide.jpg` / `Cuts.jpg` | Increasing distance with changing geometry / fixed distance with changing geometry. Not game captures. |
 | `report.json` | Geometry counts, primitive and instance counts, bounds, texture sizes and budget warnings. |
 
+**Measured forks.** [Bower source and credit](../ASSETS.md#tree-reference-and-field-derivative--2026-12-15). The tracked `plants/fork.json` stores [parent index, fractional sample along parent, XYZ samples in millimetres]. A non-root path starts at its parent socket before those samples. Rebuilding uses this tiny table, not a download. Only to repeat the extraction: use the isolated mesh export in [trace.py](plants/trace.py) with Blender auto-execution disabled, then run the extractor with NumPy and SciPy and compare against the tracked paths.
+
 **Source of truth:** `plants/botany.py` samples the branch hierarchy once. `plants/model.py` resolves its sockets on each simplified centreline and constructs the meshes. `plants/textures.py` draws the leaf sheet and a periodic bark surface. Edit these sources for reproducible variants. For hand edits, Save As outside `art/build/` first and record provenance. The build stages and tests a new set before replacing its own outputs. The local digest file protects modified deliverables, not a substitute for backups. Commit sources and one inspected plate, not generated libraries or the embedded viewer.
 
 ## Promote to the game

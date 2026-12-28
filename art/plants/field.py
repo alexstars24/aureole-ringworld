@@ -5,7 +5,7 @@ from mathutils import Vector
 
 # The planting survey already determines height, spacing and width per growth form.
 # Fit the horizontal envelope once from the walking mesh, never per distance.
-SPREAD = {'Bower': .83, 'Spire': .58, 'Canopy': 1.02, 'Briar': 1.12, 'Hart': 1.32, 'Tuft': .92}
+SPREAD = {'Bower': .78, 'Spire': .58, 'Canopy': 1.02, 'Briar': 1.12, 'Hart': 1.32, 'Tuft': .92}
 
 def scales(name, specimen):
     x,y,z = zip(*specimen.xyz)

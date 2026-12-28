@@ -112,7 +112,7 @@ class Specimen:
         n=self.lod
         w=widths[0]
         repeats=ceil(w*3) if w>.13 else max(.21,w*4)
-        sides=([14,9,6] if root else [9,6,4] if w>.14 else [6,4,3] if w>.05 else [4,3,3])[n]
+        sides=([12,8,5] if root else [8,5,4] if w>.14 else [6,4,3] if w>.05 else [4,3,3])[n]
         ids=self.samples(path)
         # A short flared collar seats the fork in the parent wood. The
         # contact radii follow the visible rings rather than an enclosing box.
@@ -124,6 +124,15 @@ class Specimen:
         side=tangent.orthogonal().normalized()
         run=phase
         for i,j in enumerate(ids):
+            # Subpixel terminal shoots end in a point on the same path.
+            # No final ring, duplicated seam or end cap at a distance.
+            if n and j==ids[-1] and not root and w<=.05 and not self.soft:
+                tip=len(self.xyz)
+                self.point(path[j],(repeats*.5,(run+(path[j]-path[ids[i-1]]).length)*.51),.72)
+                for k in range(sides):
+                    self.faces.append((start+k,start+k+1,tip))
+                    self.slots.append(0)
+                break
             new=(path[min(len(path)-1,j+1)]-path[max(0,j-1)]).normalized()
             side=tangent.rotation_difference(new) @ side
             tangent=new

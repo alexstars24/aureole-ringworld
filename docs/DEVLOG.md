@@ -2,11 +2,34 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Field forks and visibility · Codex
+
+From `c54c0dd`: `npm run build` only. Promoted plants and crown projection are tracked; no world, places or save changes. [In-game pairs and native crops](concepts/field-forks.jpg) · [source](../ASSETS.md#tree-reference-and-field-derivative--2026-12-15). No change to resolution, draw ranges or the adaptive policy.
+
+- The earlier fork pattern read as evenly spaced poles. Reconstruct Bower along 56 paths (324 samples) from the approved CC0 tree instead of shipping its 495,533-triangle mesh. Seed shoots at terminal sockets; fit the same paths to all distances. An early dry crown still showed large panels against the sky. Shorten and tilt those fans and break up Spire's regular spacing. Individual leaves still share bent surfaces; the needle change is subtle. Briar, Hart and Tuft retain their existing meshes.
+- Walking / bank / ridge triangles: Bower 18,557 / 6,465 / 2,966 → 17,352 / 5,637 / 2,224; Canopy 14,012 / 4,890 / 2,254 → 13,584 / 4,105 / 1,608; Spire 19,236 / 6,464 / 3,612 → 18,898 / 6,040 / 3,299. Applying old and new per-cut costs to the same six final opening views gives 7–14% fewer visible study triangles, not a whole-frame saving. Standalone file 20,249,678 → 20,224,059 bytes.
+- Keep stable packed instance rows on the GPU. Only dry brush casts directly from the tree survey. A depth-only draw folds the same terrain and cuts the same openings, then only matching samples receive full land shading. This trades another vertex pass for less hidden shading. The two underground controls are unchanged; checked the entrance, roof, hillside and water as well.
+- Rebuilt and promoted the library, ran the production build and 3 workshop + 372 game tests. Six 130 m ascent/return trials saw all six studies, no duplicate roots and no lost roots on return. Three 4.07 m controller walks returned with zero pixels crossing the test threshold. Neither test measures perceived popping or stutter.
+
+Chrome WebGPU, moving out and back with yaw, 1920 × 1248 fixed. The first shared-load run (minimum 17.1 fps) was not a clean baseline. Time the old build again before the new one (5 s after 5.5 s warmup), then rerun in reverse order (6 s after 6.5 s; meadow and cedar 7 s after 7 s). Each cell: fps / p95 ms / intervals over 50 ms.
+
+| Route | Old | New | New repeat | Old repeat | Adaptive new (end scale) |
+|---|---|---|---|---|---|
+| wood-hollow | 35.6 / 37.8 / 1 | 38.9 / 33.8 / 2 | 41.1 / 31.4 / 0 | 39.1 / 33.7 / 1 | 45.1 / 29.7 / 0 (0.650) |
+| thorn-fork | 29.6 / 44.3 / 5 | 30.1 / 41.5 / 2 | 30.1 / 53.1 / 12 | 31.7 / 51.1 / 10 | 35.3 / 38.3 / 1 (0.595) |
+| hill-pasture | — | — | 32.2 / 54.6 / 12 | 28.5 / 53.9 / 11 | 40.2 / 33.0 / 3 (0.581) |
+| waterline | — | — | 26.7 / 73.7 / 13 | 16.2 / 196.2 / 43 | 34.5 / 53.7 / 10 (0.581) |
+| forest-floor-eye | 35.0 / 39.4 / 5 | 36.6 / 40.7 / 5 | — | — | 48.7 / 26.5 / 1 (0.581) |
+| ground-meadow-eye | 34.8 / 46.1 / 6 | 28.3 / 60.7 / 18 | 38.9 / 34.6 / 2 | 29.8 / 60.5 / 21 | 52.2 / 25.0 / 0 (0.581) |
+| cedar-vale | 44.5 / 32.2 / 3 | 36.1 / 39.8 / 3 | 41.8 / 41.9 / 6 | 46.8 / 36.6 / 0 | 60.0 / 19.3 / 0 (0.581) |
+
+Adaptive column: same browser, 1280 × 832 CSS at 2×, 5 s after 3.3 s warmup; final canvas 1486 × 966. Median 45.1, minimum 34.5 fps. The existing controller used less than the fixed comparison, so these numbers do not prove a speedup. At fixed pixels the wood improved in both orders, but the thorn result changed direction and the meadow had 18 long frames on the first pass. Cedar vale from above lost throughput in both fixed comparisons; check whether the depth pass earns its vertex cost in open aerial views. The cascade remains the priority: p95 53.7 ms and ten intervals over 50 ms even in adaptive play. Profile the water passes separately from shadow and terrain cost under sustained load before expanding the library. No locked 30 fps claim.
+
 ## 2026-12-15 · Leaf structure and imported control · Codex
 
 From `11c40ab`: build only. [Game cameras and reference](concepts/leaf-structure.jpg). The first field version still read as blurry planes. Give each near spray two angled wings for the same four triangles, fold them onto the next cut, reduce overlap on the same seeded branches and sample sharper levels close to the viewer. Individual leaves still share a surface. The first open canopy grew 6.96% taller at distance; shorten its coarse fans instead of widening the test tolerance.
 
-- Inspected the owner's approved [single sample](../ASSETS.md#single-tree-comparison--2026-12-15) in Blender with auto-execution disabled. Its 1K package totals 84,114,593 bytes. The 2,062,487-triangle source and 495,533-triangle reduced cut are not in the game. Only the latter was previewed at the 13.07 m meadow root in a scratch build, scaled from 4.56 m, with a temporary material and the old shadow. This is a shape comparison, not a performance or lighting comparison. Bower walking triangles: 24,221 → 18,557. The standalone build went from 20,781,106 to 20,249,678 bytes.
+- Inspected the owner's approved [single sample](../ASSETS.md#tree-reference-and-field-derivative--2026-12-15) in Blender with auto-execution disabled. Its 1K package totals 84,114,593 bytes. The 2,062,487-triangle source and 495,533-triangle reduced cut are not in the game. Only the latter was previewed at the 13.07 m meadow root in a scratch build, scaled from 4.56 m, with a temporary material and the old shadow. This is a shape comparison, not a performance or lighting comparison. Bower walking triangles: 24,221 → 18,557. The standalone build went from 20,781,106 to 20,249,678 bytes.
 - Rebuilt Blender exports, promoted field assets, 3 + 371 tests, build, matched captures and six ascent/return routes passed. Fixed 1920 × 1248 Chrome, 7.2 s warmup, 6 s moving: wood hollow 34.0 fps / p95 39.4 ms / 3 frames over 50 ms; thorn fork 28.3 / 45.0 / 5; meadow 34.3 / 42.4 / 5. Thorn fork also missed in the earlier trial (28.7). Lower mesh cost is not evidence of a frame rate gain. Inspect isolated tips against the sky, overdraw at the dry fork, and compare a purpose-built lower-cost reference derivative before any wider replacement.
 
 ## 2026-12-15 · Six plants in the field · Codex

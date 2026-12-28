@@ -318,8 +318,9 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const terrainMat=new THREE.MeshStandardNodeMaterial();
     terrainMat.setupPositionView=stripView;
     terrainMat.positionNode=landPosition;
-    terrainMat.depthFunc=THREE.LessDepth;
-    if(!remote)terrainMat.maskNode=reliefOnly.maskNode;
+    // Only shade the winning sample. The depth pass already cut the portals.
+    terrainMat.depthFunc=THREE.EqualDepth;
+    terrainMat.depthWrite=false;
     (terrainMat as any).receivedShadowPositionNode=varying(landPosition,'vWorldT');
     // Cost-conscious terrain shading: slope, drainage, forest and noise come from precomputed
     // textures (one sample each), and material layers with no weight here are not sampled at all.
@@ -1019,6 +1020,16 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   const landEye=tileBatch(256),landSun=tileBatch(),landNear=tileBatch(),landMid=tileBatch();
   const distantEye=tileBatch();
   for(const batch of [landEye,distantEye]){
+    // Seed depth with the identical folded bed before shading vegetation
+    // on the far side of a ridge. Keep portal openings and wet shelves.
+    const depth=new THREE.MeshBasicNodeMaterial();
+    depth.positionNode=landPosition;
+    depth.setupPositionView=stripView;
+    depth.colorWrite=false;
+    if(batch===landEye)depth.maskNode=reliefOnly.maskNode;
+    const occluder=new THREE.Mesh(batch.geometry,depth);
+    occluder.frustumCulled=false;occluder.renderOrder=-10;
+    scene.add(occluder);
     const terrain=new THREE.Mesh(batch.geometry,landMaterial(batch===distantEye));
     terrain.frustumCulled=false;terrain.receiveShadow=true;terrain.renderOrder=1;
     scene.add(terrain);

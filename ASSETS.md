@@ -1,12 +1,12 @@
 # Asset provenance
 
-## Single tree comparison · 2026-12-15
+## Tree reference and field derivative · 2026-12-15
 
-[Tree Small 02](https://polyhaven.com/a/tree_small_02) by Rico Cilliers, Poly Haven ([CC0](https://polyhaven.com/license)). The [bottom right comparison](docs/concepts/leaf-structure.jpg) uses the lower cut from the 1K Blender package with a temporary game material. Only the comparison photograph is tracked. The field meshes, textures and projected crowns remain our procedural originals.
+[Tree Small 02](https://polyhaven.com/a/tree_small_02) by Rico Cilliers, Poly Haven ([CC0](https://polyhaven.com/license)). The [bottom right comparison](docs/concepts/leaf-structure.jpg) uses the lower cut from the 1K Blender package with a temporary game material. For the subsequent field release, [trace.py](art/plants/trace.py) extracted 56 branching paths from its wood into [fork.json](art/plants/fork.json). These paths inform the Bower geometry, timber contacts and distant crown projection. The original triangles, Blender file and textures are not distributed.
 
 ## Herbarium · 2026-12-15
 
-Original procedural geometry, foliage drawings, bark colour and normal in [art/plants](art/plants/). The [review plate](docs/concepts/herbarium.jpg) pairs crops of existing [grass scale](docs/concepts/grass-scale-studies.jpg), [savanna](docs/concepts/savanna-studies.jpg) and [wild country](docs/concepts/wilds.jpg) studies with renders of the exported GLB. The studies are visual references, not texture inputs or photographs. No imported third-party plant or downloaded texture.
+Procedural geometry (Bower uses the measured paths above), foliage drawings, bark colour and normal in [art/plants](art/plants/). The [review plate](docs/concepts/herbarium.jpg) pairs crops of existing [grass scale](docs/concepts/grass-scale-studies.jpg), [savanna](docs/concepts/savanna-studies.jpg) and [wild country](docs/concepts/wilds.jpg) studies with renders of the exported GLB. The studies are visual references, not texture inputs or photographs. No third-party plant texture.
 
 For [field use](docs/concepts/plant-habitats.jpg), the same Blender construction exports the indexed meshes, spray displacements and structural joints in `src/assets/surfaces/plants.bin`. The drawn leaf sheet supplies eight game layers in `sprays.png`. Five growth profiles in `branching.png` are now projected from the exported middle meshes. The game keeps its own rind material; the workshop bark and GLB are not packaged. See [promotion](art/README.md#promote-to-the-game).
 

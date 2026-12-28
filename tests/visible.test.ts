@@ -37,6 +37,26 @@ it('casts off-camera trees into the local sun column without submitting the enti
   expect(near.geometry.getAttribute('ti').getY(0)).toBe(8);
 });
 
+it('only uploads changed visible rows after re-survey, including changes to tint alone',()=>{
+  const scene=new T.Scene(),source=new T.InstancedBufferGeometry();
+  const positions=new T.InstancedBufferAttribute(new Float32Array([1,2,0,4, 3,4,0,6, 5,6,0,7]),4);
+  const dyes=new T.InstancedBufferAttribute(new Float32Array(12),4);
+  source.setAttribute('ti',positions);source.setAttribute('tj',dyes);source.instanceCount=3;
+  const {populate,trim}=visibleInstances(scene,source,new T.MeshBasicMaterial(),NEAR_CASTER,'ti','tj',undefined,'proxy');
+  const eye=new T.Frustum();eye.intersectsSphere=()=>true;
+  const survey=()=>{populate();trim(eye);};
+  survey();
+  const mesh=scene.children[0] as T.Mesh<T.InstancedBufferGeometry>;
+  const tint=mesh.geometry.getAttribute('tj') as T.InstancedBufferAttribute;
+  const uploaded=tint.version;
+  survey();
+  expect(tint.version).toBe(uploaded);
+  dyes.setZ(1,.5);survey();
+  expect(tint.version).toBe(uploaded+1);
+  expect(tint.updateRanges).toEqual([{start:4,count:4}]);
+  expect(tint.getZ(1)).toBe(.5);
+});
+
 it('culls near branches by the light column independently of the eye and the distant proxy',()=>{
   const scene=new T.Scene(),g=new T.InstancedBufferGeometry();
   for(const name of ['ti','tj'])g.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array([20,8,0,4,20,210,0,3]),4));

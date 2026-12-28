@@ -12,7 +12,7 @@ export function visibleInstances(scene:T.Scene,source:T.InstancedBufferGeometry,
   const input=source.getAttribute(first).array,input2=source.getAttribute(second).array;
   const sphere=new T.Sphere(),upright=first==='ti'||first==='bi',bounds=new Float32Array(input.length);
   function view(shadow=0,base=source){
-    const seen=new Int32Array(input.length/4);
+    const seen=new Int32Array(input.length/4).fill(-1);
     const geo=new T.InstancedBufferGeometry();geo.setIndex(base.index);
     for(const [key,attr] of Object.entries(base.attributes))geo.setAttribute(key,attr);
     const mesh=new T.Mesh(geo,mat);mesh.name=base.name;mesh.layers.set(shadow||layer);mesh.frustumCulled=false;mesh.receiveShadow=!shadow;mesh.castShadow=!!shadow;scene.add(mesh);
@@ -22,8 +22,15 @@ export function visibleInstances(scene:T.Scene,source:T.InstancedBufferGeometry,
     let n=0,start=Infinity,end=0;
     function append(i:number){
       if(seen[n]!==i){
-        start=Math.min(start,n*4);end=n*4+4;seen[n]=i;
-        for(let k=0;k<4;k++){a.array[n*4+k]=input[i*4+k];b.array[n*4+k]=input2[i*4+k];}
+        // A new survey invalidates indices, not necessarily the packed
+        // values. Keep unchanged prefixes and suffixes on the GPU.
+        seen[n]=i;
+        for(let k=0;k<4;k++){
+          const dst=n*4+k,src=i*4+k;
+          if(a.array[dst]===input[src]&&b.array[dst]===input2[src])continue;
+          start=Math.min(start,n*4);end=n*4+4;
+          a.array[dst]=input[src];b.array[dst]=input2[src];
+        }
       }
       n++;
     }
