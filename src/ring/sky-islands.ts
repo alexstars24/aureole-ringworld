@@ -1,7 +1,5 @@
-// Pilot sky island archipelago: three terrain archetypes (Oculus, Cascade, Fragment),
-// enclosed ancient anti-gravity core chambers reachable via narrow passages, and reserved
-// crash-state hooks. Every island defines geometry in island-local coordinates around
-// anchorPose so a future collapse moves mesh, collision, water and flora intact.
+// The court has one solid foundation and a public field. Only the
+// separate cascade has an excavated chamber behind its waterfall.
 import { Stratum, type Section } from './strata.ts';
 import { fbm, ss } from './noise.ts';
 import { offset } from './country.ts';
@@ -9,9 +7,8 @@ import { crosswind, airAt } from './wind.ts';
 import {registerLift,roofLevel} from './lift-engine.ts';
 import type { Masonry } from './masonry.ts';
 
-export type IslandArchetype = 'oculus' | 'cascade' | 'fragment';
+export type IslandArchetype = 'oculus' | 'cascade';
 export type IslandStatus = 'floating' | 'falling' | 'fallen';
-export type FragmentKind = 'pad' | 'wedge' | 'rib';
 
 export interface IslandPose {
   s: number;
@@ -53,7 +50,6 @@ function vaultContacts(body:Masonry,spec:SkyIslandSpec){
   const core=spec.core!,p=spec.anchorPose,[x,y,z]=core.localPos;
   const X=p.s+x,Y=p.h+spec.dropOffset+y,Z=p.z+z;
   const {angle,px,pz,radius,floorY,roofY,wallT,lintelY,halfW,frame,depth,stations}=vaultSection(core);
-  registerLift(body,spec);
   const flat=Math.cos(Math.PI/8),outer=radius+wallT;
   for(let i=0;i<8;i++){
     const a=angle+i*Math.PI/4,mid=(radius+wallT/2)*flat;
@@ -106,8 +102,6 @@ export interface SkyIslandSpec {
   id: string;
   name: string;
   archetype: IslandArchetype;
-  fragmentKind?: FragmentKind;
-  parentId?: string;
   anchorPose: IslandPose;
   /** Reserved state for future collapse; Phase 1 remains 'floating'. */
   status: IslandStatus;
@@ -123,7 +117,7 @@ export interface SkyIslandSpec {
 export interface BuiltSkyIsland {
   spec: SkyIslandSpec;
   /** Walkable strata in island-local height coordinates (world h = pose.h + dropOffset + localH). */
-  localStrata: { stratum: Stratum; kind: 'upper' | 'gallery' | 'fragment' }[];
+  localStrata: { stratum: Stratum; kind: 'upper' | 'gallery' }[];
   /** World-space strata registered into Masonry for walking, soffit, and atlas outlines. */
   worldStrata: Stratum[];
 }
@@ -144,8 +138,6 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
     status: 'floating',
     dropOffset: 0,
     radius: 164,
-    // Service bearing in the east bedrock, reached through the west port.
-    core: { floorY:-5.92, localPos: [56, -15.5, 22], radius: 4.8, chamberRadius: 13.5, portalDir: [-0.93, -0.37], intact: true, tint: 'warm' },
     impactTarget: { s: 10950, z: 420, surfaceKind: 'valley', restingH: 155 },
   },
   {
@@ -161,89 +153,6 @@ export const PILOT_ISLANDS: SkyIslandSpec[] = [
     impactTarget: { s: 13580, z: 140, surfaceKind: 'water', restingH: 255 },
     pool: { localS: -4, localZ: 0, radius: 38, localSurfaceH: 0.65, bedDepth: 3.3 },
     cascade: { run: 74, localH: 0.45, dirS: -0.78, dirZ: -Math.sqrt(1-.78**2), width: 17.5, drop: 260.8 },
-  },
-  // West Approach Chain: bridges The Blue Stair (457 m) into I-01 (540 m)
-  {
-    id: 'F-01', name: 'West Step I', archetype: 'fragment', fragmentKind: 'pad', parentId: 'I-01',
-    anchorPose: { s: 10995, z: -420, h: 432, yaw: 0.3 }, status: 'floating', dropOffset: 0, radius: 29,
-  },
-  {
-    id: 'F-02', name: 'West Step II', archetype: 'fragment', fragmentKind: 'rib', parentId: 'I-01',
-    anchorPose: { s: 10955, z: -210, h: 462, yaw: -0.4 }, status: 'floating', dropOffset: 0, radius: 24,
-  },
-  {
-    id: 'F-03', name: 'West Step III', archetype: 'fragment', fragmentKind: 'wedge', parentId: 'I-01',
-    anchorPose: { s: 10900, z: -15, h: 486, yaw: 0.8 }, status: 'floating', dropOffset: 0, radius: 27,
-  },
-  {
-    id: 'F-04', name: 'West Step IV', archetype: 'fragment', fragmentKind: 'pad', parentId: 'I-01',
-    anchorPose: { s: 10845, z: 135, h: 506, yaw: -0.2 }, status: 'floating', dropOffset: 0, radius: 32,
-  },
-  {
-    id: 'F-05', name: 'West Sentinel', archetype: 'fragment', fragmentKind: 'rib', parentId: 'I-01',
-    anchorPose: { s: 10825, z: 255, h: 522, yaw: 1.05 }, status: 'floating', dropOffset: 0, radius: 22,
-  },
-  // Inter-Island Relay Chain: links I-01 (540 m) across to I-02 (515 m)
-  {
-    id: 'F-06', name: 'Relay Shard I', archetype: 'fragment', fragmentKind: 'pad', parentId: 'I-01',
-    anchorPose: { s: 11460, z: 455, h: 542, yaw: 0.15 }, status: 'floating', dropOffset: 0, radius: 35,
-  },
-  {
-    id: 'F-07', name: 'Relay Shard II', archetype: 'fragment', fragmentKind: 'rib', parentId: 'I-01',
-    anchorPose: { s: 11940, z: 415, h: 530, yaw: -0.5 }, status: 'floating', dropOffset: 0, radius: 26,
-  },
-  {
-    id: 'F-08', name: 'Relay Shard III', archetype: 'fragment', fragmentKind: 'pad', parentId: 'I-02',
-    anchorPose: { s: 12430, z: 355, h: 545, yaw: 0.45 }, status: 'floating', dropOffset: 0, radius: 36,
-  },
-  {
-    id: 'F-09', name: 'Relay Shard IV', archetype: 'fragment', fragmentKind: 'wedge', parentId: 'I-02',
-    anchorPose: { s: 12915, z: 270, h: 532, yaw: -0.9 }, status: 'floating', dropOffset: 0, radius: 28,
-  },
-  {
-    id: 'F-10', name: 'Relay Shard V', archetype: 'fragment', fragmentKind: 'rib', parentId: 'I-02',
-    anchorPose: { s: 13265, z: 210, h: 520, yaw: 0.25 }, status: 'floating', dropOffset: 0, radius: 24,
-  },
-  // High Downs Oculus Surrounding Rock Shards: stepped anchor stones orbiting I-01 for future grapple/zipline routes
-  {
-    id: 'F-11', name: 'Oculus Skirt I', archetype: 'fragment', fragmentKind: 'wedge', parentId: 'I-01',
-    anchorPose: { s: 10720, z: 365, h: 355, yaw: 0.45, pitch: 0.08 }, status: 'floating', dropOffset: 0, radius: 22,
-  },
-  {
-    id: 'F-12', name: 'Oculus Skirt II', archetype: 'fragment', fragmentKind: 'pad', parentId: 'I-01',
-    anchorPose: { s: 10760, z: 455, h: 425, yaw: -0.35 }, status: 'floating', dropOffset: 0, radius: 25,
-  },
-  {
-    id: 'F-13', name: 'Oculus Skirt III', archetype: 'fragment', fragmentKind: 'wedge', parentId: 'I-01',
-    anchorPose: { s: 10780, z: 390, h: 488, yaw: 0.85, roll: -0.07 }, status: 'floating', dropOffset: 0, radius: 19,
-  },
-  {
-    id: 'F-14', name: 'North Drift I', archetype: 'fragment', fragmentKind: 'wedge', parentId: 'I-01',
-    anchorPose: { s: 10815, z: 590, h: 515, yaw: -0.65 }, status: 'floating', dropOffset: 0, radius: 24,
-  },
-  {
-    id: 'F-15', name: 'North Drift II', archetype: 'fragment', fragmentKind: 'rib', parentId: 'I-01',
-    anchorPose: { s: 10945, z: 635, h: 552, yaw: 0.25, pitch: -0.06 }, status: 'floating', dropOffset: 0, radius: 20,
-  },
-  {
-    id: 'F-16', name: 'North Drift III', archetype: 'fragment', fragmentKind: 'pad', parentId: 'I-01',
-    anchorPose: { s: 11095, z: 650, h: 530, yaw: 1.1 }, status: 'floating', dropOffset: 0, radius: 27,
-  },
-  {
-    id: 'F-17', name: 'South Crag I', archetype: 'fragment', fragmentKind: 'wedge', parentId: 'I-01',
-    anchorPose: { s: 10945, z: 225, h: 472, yaw: 0.7, roll: 0.08 }, status: 'floating', dropOffset: 0, radius: 21,
-  },
-  {
-    id: 'F-18', name: 'South Crag II', archetype: 'fragment', fragmentKind: 'pad', parentId: 'I-01',
-    anchorPose: { s: 11085, z: 200, h: 510, yaw: -0.5 }, status: 'floating', dropOffset: 0, radius: 23,
-  },
-  {
-    id: 'F-19', name: 'East Key Shard', archetype: 'fragment', fragmentKind: 'wedge', parentId: 'I-01',
-    anchorPose: { s: 11245, z: 350, h: 525, yaw: 0.35, pitch: 0.06 }, status: 'floating', dropOffset: 0, radius: 22,
-  },
-  {
-    id: 'F-20', name: 'East Bridge Crag', archetype: 'fragment', fragmentKind: 'rib', parentId: 'I-01',
-    anchorPose: { s: 11295, z: 510, h: 558, yaw: -0.75 }, status: 'floating', dropOffset: 0, radius: 20,
   },
 ];
 
@@ -268,9 +177,8 @@ export const garden={inner:18,outer:60,start:-92,end:-38,spacing:9,gate:9,arriva
 export function courtClearing(x:number,z:number){
   return (Math.abs(x-court.rearX-court.originX)<12&&Math.abs(z)<court.launchEnd+2)
     || (x>-16 && Math.abs(z)<132) || (x>-91 && Math.abs(Math.abs(z)-court.stairZ)<10)
-    || (x< -101 && Math.abs(x-garden.arrival)<6 && z<0)
     || (x<0 && (Math.abs(z)<12 || Math.hypot(x,z)<36 || x< -97&&Math.abs(z)<30))
-    || (x<0 && (Math.abs(Math.abs(z)-court.walkZ)<7 || x> -28&&Math.abs(z)<127)) || (x< -110 && z< -66);
+    || (x<0 && (Math.abs(Math.abs(z)-court.walkZ)<7 || x> -28&&Math.abs(z)<127));
 }
 
 // The court is cut from a single bench. The public way rises gently
@@ -287,57 +195,31 @@ export function bankCoping(x:number){
   return west+(approachLevel-west)*ss(-69,0,x)+3.18*ss(-112,-48,x)*ss(10,-11,x);
 }
 function oculusUpperShape(spec:SkyIslandSpec){
-  const {s,z:oz}=spec.anchorPose,[cs,,cz]=spec.core!.localPos;
+  const {s,z:oz}=spec.anchorPose;
   return (x:number,z:number):Section=>{
     const fold=fbm(s+x,oz+z,294,3,667),joint=fbm(s+x,oz+z,1153,3,289);
     const a=Math.abs(z),u=x+4*fold+1.7*joint,v=a+5*fold-2*joint;
-    const landing=ss(15,5,Math.abs(z+82));
-    const headland=(1-landing)*(6*fold+2*joint+9*ss(88,24,a))*ss(-66,-7,z);
-    // Two projecting shoulders carry the galleries; leave the port
-    // and its turn clear of the western rock.
+    // Weather the lip continuously; keep the bench and east towers seated.
+    const headland=7*fold+3*joint+9*ss(88,24,a)*ss(-66,-7,z);
     const spur=ss(68,15,Math.abs(x+16))*ss(69,104,a);
     const edge=Math.min(x+130+headland,205-u,151-v,238-u*.45-v,142+.39*u-v+16*spur,223+u-v);
     const west=westGrade(x);
     const rise=ss(-69,0,x)*ss(22,42,a);
     const level=west+(approachLevel-west)*Math.max(rise,ss(23,39,x));
-    const port=ss(11,4,Math.abs(x-garden.arrival))*ss(-95,-84,z);
-    const rim=ss(28,0,edge)*(1-Math.max(port,landing*ss(-98,-110,x)));
+    const rim=ss(28,0,edge);
     const parterre=ss(-104,-79,x)*ss(-28,-44,x)*ss(10,garden.inner,a)*ss(38,27,a);
     const shoulder=ss(51,57,a)*ss(72,64,a);
     const high=level+1.48*parterre+(bankCoping(x)-level)*shoulder+rim*(3*fold+1.1*joint-3.4);
-    // One deep, buttressed mass under the palace. Only cut material
-    // for the service passage; the floor below it seals the underside.
-    const depth=ss(0,78,edge);
-    const keel=ss(130,12,Math.hypot((x-50)*.77,z));
-    const ribs=ss(.32,1,Math.cos(.124*u+.053*z+1.7*fold));
-    const bed=high-13-19*ss(-90,-128,x)*ss(42,17,a)-depth*(39+36*keel+14*ribs+19*spur+7*fold+3*joint);
-    const socket=Math.hypot(x-cs,z-cz);
-    const d=Math.abs(z-.393*Math.max(0,x));
-    const tunnel=ss(13,6,d)*ss(60,43,x);
-    const low=bed+Math.max(0,(-12.4-bed)*tunnel,(-4.5-bed)*ss(25,17,socket));
-    return {edge,high,low:Math.min(high-8,low)};
-  };
-}
-
-// A ramp outside the western scarp reaches the port without a flight
-// mode switch. The lower stone continues beneath the bearing as a solid
-// foundation, rather than a second suspended, hollow piece of scenery.
-function oculusGalleryShape(spec:SkyIslandSpec){
-  const [cs,,cz]=spec.core!.localPos;
-  return (x:number,z:number):Section=>{
-    const turn=segDist(x,z,-143,-80,-143,0);
-    const ramp=9-turn;
-    const lip=8-segDist(x,z,-143,-82,-122,-82);
-    const floor=ss(-76,-5,z);
-    const walk=apronLevel-.075-(apronLevel+21.6-.075)*floor;
-    const d=Math.abs(z-.393*Math.max(0,x));
-    const gallery=Math.min(x+149,66-x,18-d);
-    const socket=Math.hypot((x-cs)*.81,z-cz);
-    const edge=Math.max(ramp,lip,gallery,65-socket);
-    const high=-21.6+(walk+21.6)*ss(-102,-121,x);
-    const toe=ss(65,6,socket),rib=fbm(x+900,z,672,3,377);
-    const low=high-12-ss(0,13,edge)*(13+88*toe+4*rib+3*Math.cos(.19*x-.091*z+rib));
-    return {edge,high,low};
+    const depth=ss(0,85,edge);
+    const keel=ss(146,7,Math.hypot((x-50)*.77,z));
+    const ridge=fbm(s+x,oz+z,487,4,737);
+    // Oblique ribs weather out of the same continuous underside, not
+    // separate rock props. Keep the occupied bench independent of erosion.
+    const ribs=fbm(s+x*.7+z*.36,oz+z*1.7,85,4,139);
+    const toe=ss(0,32,edge);
+    const thickness=12+depth*(42+43*keel+14*spur+11*fold+7*joint+6*ridge)
+      +toe*(12*ribs+19*ss(.16,.78,ribs+.28*fold));
+    return {edge,high,low:high-Math.max(9,thickness)};
   };
 }
 
@@ -481,47 +363,6 @@ function cascadeVaultShape(spec: SkyIslandSpec): (x: number, z: number) => Secti
   };
 }
 
-function fragmentShape(spec: SkyIslandSpec): (x: number, z: number) => Section {
-  const { s, z: oz, yaw } = spec.anchorPose;
-  const R0 = spec.radius;
-  // Pitch and roll are grades on the surveyed footprint. Bake both
-  // faces here so trees, landing contacts and the rendered cut agree.
-  const riseX=Math.tan(spec.anchorPose.roll??0),riseZ=-Math.tan(spec.anchorPose.pitch??0);
-  const c = Math.cos(yaw), sn = Math.sin(yaw);
-  const kind = spec.fragmentKind ?? 'pad';
-  return (x, z) => {
-    const lx = x * c + z * sn;
-    const lz = -x * sn + z * c;
-    const n1 = fbm(x + s, z + oz, 260, 2, 13 + Math.round(R0));
-    const n2 = fbm(x + s, z + oz, 720, 2, 83);
-    // A broken bedding plane, a pointed splinter and a remnant of the
-    // artificial rib. All three have a stable central landing.
-    const u=lx/R0+.11*n1,v=lz/R0+.09*n2;
-    const side=kind==='rib'?Math.min(1.18-Math.abs(u),.48-Math.abs(v),1.34-Math.abs(u)-.64*Math.abs(v)):
-      kind==='wedge'?Math.min(u+.93,1.12-u,.68+.32*u-Math.abs(v-.15*u),1.33-u-.66*Math.abs(v)):
-      Math.min(1-.15*v-Math.abs(u),.87-Math.abs(v+.12*u),1.36-Math.abs(u-.89*v));
-    const split=ss(.18,.82,u)*ss(.34,.03,Math.abs(v-.23+.19*n1));
-    const edge=R0*(side-(kind==='rib'?0:split*.36))+2*n2;
-    const mass = ss(0, R0 * 0.52, edge);
-
-    let high = 1.2 + 1.4 * n1 + 0.5 * n2;
-    if (kind === 'wedge') {
-      high = -3.5 + 12.5 * ss(-R0 * 0.55, R0 * 0.22, lx) + 1.2 * n1;
-    } else if (kind === 'rib') {
-      high = 1.6 + 1.9 * ss(7.2, 1.5, Math.abs(lz)) + 0.5 * n2;
-    } else {
-      high = 0.8 + 2.2 * mass + 0.9 * n1;
-    }
-    const keel = kind === 'wedge' ? 28 : kind === 'rib' ? 19 : 21;
-    const skew = 0.50 + 0.50 * Math.sin(lx * 0.08 + lz * 0.09 + yaw);
-    const strike=(lz+.24*lx)/R0+.13*n2;
-    const fins=ss(.36,.04,Math.abs(strike-.22))+.66*ss(.29,.03,Math.abs(strike+.34));
-    const low=-3.2-mass*keel*(.47+.64*Math.abs(n1)+.36*skew+.69*fins)-2.4*Math.abs(n2);
-    const tilt=riseX*x+riseZ*z;
-    return { edge, low: Math.min(low, high - 3.2)+tilt, high:high+tilt };
-  };
-}
-
 function makeDualStratum(
   origin: { s: number; z: number },
   baseH: number,
@@ -550,28 +391,20 @@ export function buildSkyIslands(masonry?: Masonry): BuiltSkyIsland[] {
     const worldStrata: Stratum[] = [];
 
     if (spec.archetype === 'oculus') {
-      const upper = makeDualStratum(origin, baseH, 484, 370, 2.8, oculusUpperShape(spec));
+      const upper = makeDualStratum(origin, baseH, 464, 350, 2.25, oculusUpperShape(spec));
       localStrata.push({ stratum: upper.local, kind: 'upper' });
       worldStrata.push(upper.world);
-      const gallery = makeDualStratum(origin, baseH, 338, 202, 1.85, oculusGalleryShape(spec));
-      localStrata.push({ stratum: gallery.local, kind: 'gallery' });
-      worldStrata.push(gallery.world);
-    } else if (spec.archetype === 'cascade') {
+    } else {
       const main = makeDualStratum(origin, baseH, 210, 164, .91, cascadeShape(spec));
       localStrata.push({ stratum: main.local, kind: 'upper' });
       worldStrata.push(main.world);
       const vault = makeDualStratum(origin, baseH, 130, 100, 2.8, cascadeVaultShape(spec));
       localStrata.push({ stratum: vault.local, kind: 'gallery' });
       worldStrata.push(vault.world);
-    } else {
-      const span = Math.ceil(spec.radius * 3+10);
-      const step = spec.radius > 28 ? 3.2 : 2.6;
-      const frag = makeDualStratum(origin, baseH, span, span, step, fragmentShape(spec));
-      localStrata.push({ stratum: frag.local, kind: 'fragment' });
-      worldStrata.push(frag.world);
     }
 
     if (masonry) {
+      registerLift(masonry,spec);
       if(spec.core)vaultContacts(masonry,spec);
       for (const s of worldStrata) masonry.strata.push(s);
     }
@@ -688,7 +521,6 @@ export function islandView(s:number,z:number){
 
 /** Named major sky islands for the field atlas and field glass. */
 export const skyStations = PILOT_ISLANDS
-  .filter(q => q.archetype !== 'fragment')
   .map(q => {
     const p = q.anchorPose;
     // Named arrivals frame the destination from above a safe landing.

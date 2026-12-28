@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {inflateSync} from 'node:zlib';
 import {it,expect} from 'vitest';
-import {readHerbarium,specimens,sprayStart,treeSpecimen} from '../src/render/herbarium.ts';
+import {readHerbarium,specimens,spraySize,sprayStart,treeSpecimen} from '../src/render/herbarium.ts';
 import {canopyCaster} from '../src/render/tree-model.ts';
 import {timber,woodContact} from '../src/game/scenery.ts';
 import {understoryForm} from '../src/ring/understory.ts';
@@ -9,6 +9,16 @@ import {forms,PLANTED} from '../src/ring/stands.ts';
 
 const bytes=inflateSync(readFileSync('src/assets/surfaces/plants.bin'));
 const library=readHerbarium(bytes);
+
+it('retains native leaf tiles without inflating distant crowns',()=>{
+  const dimensions=(name:string)=>{
+    const png=readFileSync('src/assets/surfaces/'+name+'.png');
+    return [png.readUInt32BE(16),png.readUInt32BE(20)];
+  };
+  expect(spraySize).toBe(512);
+  expect(dimensions('sprays')).toEqual([spraySize,8*spraySize]);
+  expect(dimensions('branching')).toEqual([256,256*PLANTED*3]);
+});
 
 it('rejects truncated plants instead of interpreting the next cut as vertices',()=>{
   expect(()=>readHerbarium(bytes.subarray(0,64))).toThrow();

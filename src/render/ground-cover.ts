@@ -44,8 +44,8 @@ export function standFibres(map:any,q:Field,detail:any){
   return Fn(()=>{
     const result=stand.mul(smoothstep(-4.2,-.62,q.lod).mul(.97)).toVar();
     If(detail.greaterThan(0),()=>{
-      const tips=band(q,11,.963,.269,flow)(map,BED.lea);
-      const stems=band(q,51,.894,.448,flow.mul(.51))(map,BED.lea);
+      const tips=band(q,2.9,.963,.269,flow)(map,BED.lea);
+      const stems=band(q,29,.894,.448,flow.mul(.51))(map,BED.lea);
       result.addAssign(tips.mul(1.37).add(stems.mul(smoothstep(-6,-3.8,q.lod).mul(1.26))).mul(detail));
     });
     return result;

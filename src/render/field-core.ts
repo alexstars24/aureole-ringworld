@@ -75,9 +75,17 @@ export function fieldMaterial(C:SkyIslandCtx,pose:any,offset:number[],cold:boole
   const glint=sin(polar.x.mul(13).add(polar.z.mul(7)).sub(time.mul(.52))).mul(.5).add(.5);
   const limb=mix(sun,tint,smoothstep(-.5,.51,lat.add(fringe)));
   const diffraction=cos(edge.mul(39).sub(time.mul(.19)).add(glint.mul(2))).mul(.24).add(.75);
-  const pupil=glaze.mul(.19).add(limb.mul(edge.pow(4).mul(2.7).mul(diffraction).add(edge.pow(14).mul(5))))
+  const nucleus=glaze.mul(.19).add(limb.mul(edge.pow(4).mul(2.7).mul(diffraction).add(edge.pow(14).mul(5))))
     .add(mix(sun,vec3(1,.86,.51),glint).mul(iris).mul(glint.mul(.73).add(.27)))
     .add(vec3(.086,.06,.22).mul(edge.mul(glint)));
+  // Polar rails ride the sphere, not the camera. The phase runs opposite
+  // to the outer conductor. Filter narrow segments as they recede.
+  const orbit=polar.y.mul(.91).add(polar.x.mul(.31)).sub(polar.z.mul(.26));
+  const track=orbit.abs().sub(.34).abs();
+  const gate=cos(polar.x.mul(29).add(polar.z.mul(19)).add(time.mul(1.5)));
+  const corona=limb.mul(smoothstep(.21,.0,track).mul(.39)
+    .add(smoothstep(.041,.013,track).mul(gate.mul(.85).add(1.29))));
+  const pupil=nucleus.add(corona).add(tint.mul(edge.pow(2).mul(.47)));
   // Interference follows the transported cross section of the return strand.
   // A narrow, winding hot seam and its dark cradle are part of one opaque face.
   const t=f.x,w=f.y;
@@ -108,6 +116,12 @@ export function fieldMaterial(C:SkyIslandCtx,pose:any,offset:number[],cold:boole
     .add(vec3(.61,.79,.95).mul(band.add(key.pow(17).mul(.84))).mul(fibre))
     .add(limb.mul(fresnel).mul(.29)).add(sun.mul(sheen).mul(1.37));
   const returnLight=tint.mul(inner.pow(3)).mul(float(23).div(length(local).max(1))).mul(wave.mul(.24).add(.16));
-  mat.colorNode=select(f.z.greaterThan(.5),skin.add(line).add(returnLight),pupil);
+  const panel=cos(t.mul(36));
+  const channel=smoothstep(.47,.96,panel);
+  const rail=smoothstep(.14,.011,panel.sub(.61).abs()).mul(filter);
+  const running=cos(t.mul(9).sub(time.mul(2.18))).mul(.5).add(.5).pow(5);
+  const rim=mix(sun,tint,running).mul(rail.mul(1.7).add(channel.mul(running).mul(3.9)));
+  const shell=mix(skin.add(line),glaze,channel.mul(.92)).add(rim).add(returnLight);
+  mat.colorNode=select(f.z.greaterThan(.5),shell,pupil);
   return mat;
 }

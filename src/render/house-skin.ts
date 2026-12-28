@@ -127,23 +127,24 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const built=select(timber,HEARTWOOD,select(linen.or(paper),FABRICS,select(roof,sloping,masonry)));
   const scan=select(rock.or(calcite),KARST_LAYER,select(soil,EARTH_LAYER,built));
   const scale=select(tile,4.35,select(slate,3.63,select(reed,2.9,select(turf,5.22,
-    select(brick,1.95,select(plaster,3.29,select(flat,2.9,select(rough,3.5,3.74))))))));
-  const scale0=select(tread.or(single),4.86,select(rock,6.34,select(soil,3.17,select(calcite,1.6,scale))));
+    select(brick,1.95,select(plaster,2.22,select(flat,2.35,select(rough,2.32,2.78))))))));
+  const scale0=select(tread.or(single),2.46,select(rock,2.85,select(soil,3.17,select(calcite,1.6,scale))));
   // Cut sod has straight joints; the wild cap must never use roof tiles.
   const strip=positionWorld.x.atan(positionWorld.y.negate()).mul(R);
   const wallU=select(pitch.greaterThan(abs(face.z)),positionWorld.z,strip);
   const path=select(flat,vec2(strip,positionWorld.z),vec2(wallU,level));
   const meadowUV=path.add(vec2(level.mul(.46),level.mul(-.19)));
   // Coursed masonry shares a datum across buttresses, rear faces,
-  // returns and plinths. Keep the face metric on oblique arches.
-  const bonded=stone.or(brick).and(tread.not()).and(flat.or(max(pitch,abs(face.z)).greaterThan(.97)));
+  // returns and plinths. A dressed shaft must keep its unrolled arc
+  // length even where the normal crosses an axial projection.
+  const bonded=stone.or(brick).and(tread.or(single).not()).and(flat.or(max(pitch,abs(face.z)).greaterThan(.97)));
   const dressed=select(bonded,path,faceUV);
   const metres=select(rock,cutUV,select(timber,wood.cut,select(soil,meadowUV,dressed)));
   const paintedGlass=rose.or(woven);
   const uv=select(paintedGlass,metres,metres.div(select(timber,vec2(1.36,4.4),vec2(scale0))));
   // Derive both the mip and tangent from continuous coordinates. Moving
   // a board to a different part of the scan never blurs its neighbour.
-  const du=dFdx(uv).mul(1.18),dv=dFdy(uv).mul(1.18);
+  const du=dFdx(uv),dv=dFdy(uv);
   const stoneShift=select(single,vec2(len.mul(.83),len.mul(.59)),vec2(0));
   // Slide whole courses sideways between vertical repeats. Keep the
   // original mortar datum, a common address on adjacent buttresses,
@@ -157,19 +158,19 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   // Where the lime has let go the second layer is actual underlying
   // rubble; it reads at street scale. On other surfaces it is fine relief.
   const grainScale=select(metal,vec2(1.63,7.91),vec2(1));
-  const poreUV=metres.mul(grainScale).mul(select(plaster,vec2(.307),select(timber,vec2(2.1,.695),select(rock,vec2(.53),select(flat.or(tread),vec2(1.86),vec2(1.23))))));
+  const poreUV=metres.mul(grainScale).mul(select(plaster,vec2(1.12),select(timber,vec2(2.1,.695),select(rock,vec2(1.32),select(flat.or(tread),vec2(1.86),vec2(1.23))))));
   // The dressed scan already has mortar. A smaller copy used as pores
   // drew a second wall across every block, especially on stair treads.
   const chips=rock.or(soil).or(stone).or(brick);
   const micro=select(chips,FISSURE_LAYER,select(turf,EARTH_LAYER,select(mineral,scan,select(timber,3,1))));
   // Cut across the face grain, not at a multiple of the dressed scan.
   const fracture=vec2(path.x.mul(.81).sub(path.y.mul(.586)),path.y.mul(.81).add(path.x.mul(.586)));
-  const poreSite=select(bonded,fracture.mul(.837),poreUV.add(shift.yx));
+  const poreSite=select(bonded,fracture.mul(1.47),poreUV.add(shift.yx));
   const pores=texture(map,poreSite).depth(int(micro)).grad(dFdx(poreSite),dFdy(poreSite));
   const px=max(length(dFdx(metres)),length(dFdy(metres)));
   const fine=float(1).sub(smoothstep(.037,.21,px));
   const detail=select(end,fine.mul(.36),select(rock.or(soil),fine.mul(.71),
-    select(calcite,.09,select(timber,.54,select(stone.or(brick),.46,select(turf,1.19,select(roof,.27,0))))).mul(thread)));
+    select(calcite,.09,select(timber,.64,select(stone.or(brick),.66,select(turf,1.19,select(roof,.38,0))))).mul(fine)));
   const baseGain=select(mineral,select(rock,1.28,select(soil,.93,.15)),mix(float(0),
     select(timber,.724,select(stone,.93,select(tile.or(brick),.94,select(roof,select(turf,.976,select(sheet,.25,.84)),select(plaster,.46,0))))),frameArea.oneMinus()));
   // Slow changes survive the fine scans. The fall line is common to
@@ -221,7 +222,7 @@ export function houseSkin(m:T.MeshStandardNodeMaterial,map:T.DataArrayTexture,co
   const salt=splash.mul(.31).add(stream.mul(.34)).add(drip.mul(.122)).mul(weather);
   const edgeWear=lichen.mul(.488).add(drip.mul(.139)).add(photo.b.sub(.5).mul(.49)).add(rain.mul(.29));
   const bare=smoothstep(.308,.684,edgeWear.add(splash.mul(.588)).add(stream.mul(.477))).mul(weather);
-  const tooth=select(metal,fine.mul(.19),select(plaster,bare.mul(1.73),detail));
+  const tooth=select(metal,fine.mul(.19),select(plaster,bare.mul(1.37).add(.22).mul(fine),detail));
   const gain=select(end,.29,baseGain.mul(select(stone.or(rock),smoothstep(.41,.032,px).mul(.39).add(.61),1)));
   const patina=mix(vec3(1.016,1,.982),vec3(.508,.451,.356),salt)
     .mul(striped).mul(mix(vec3(1),vec3(.683,.749,.477),splash.mul(lichen)));

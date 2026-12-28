@@ -2,11 +2,10 @@
 // instance attributes, shadows and the camera use the existing stand batches.
 import * as T from 'three/webgpu';
 import type {Limb,Joint} from '../game/scenery.ts';
-import {forms,profile} from '../ring/stands.ts';
+import {profile} from '../ring/stands.ts';
 import {foliageLayers} from './tree-model.ts';
-import {projections} from './branching.ts';
 
-export const sprayStart=foliageLayers+projections*forms.length;
+export const sprayStart=foliageLayers, spraySize=512;
 export const specimens=['Bower','Spire','Canopy','Briar','Hart','Tuft'] as const;
 export type Specimen=typeof specimens[number];
 export type Library=Record<Specimen,T.InstancedBufferGeometry[]>;

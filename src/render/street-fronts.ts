@@ -154,7 +154,7 @@ export function arcade(B:Builder,body:Masonry,q:House){
   solid(0,b+(depth+.39)*.5,w,depth+.39,cap,top);
   for(let i=0;i<=3;i++){
     const x=-A+i*span;
-    B.cyl(x,outer,pier,foot,spring,10,lime,stone);
+    B.shaft(x,outer,pier,foot,spring,10,lime,stone);
     solid(x,outer,2*pier,2*pier,foot,spring);
     solid(x,outer,.64,.64,foot,y+.413);
     solid(x,b+.08,.38,.16,y-.31,spring);

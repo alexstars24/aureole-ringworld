@@ -696,6 +696,7 @@ export async function createVillages(scene: THREE.Scene, villages: Village[], C:
   // Pack and release each batch in emission order; no world-sized
   // temporary index array or second walk over the builder's ranges.
   const mesh=new THREE.Group(),point=new THREE.Vector3(),moving=[...looms.values()];
+  const shells:THREE.Mesh[]=[];
   for(const [key,indices] of B.batches){
     if(!indices.length)continue;
     const index=new Uint32Array(indices),box=new THREE.Box3();
@@ -709,7 +710,8 @@ export async function createVillages(scene: THREE.Scene, villages: Village[], C:
     child.layers.set(C.layer);mesh.add(child);
     for(const w of wells)w.attach(key,child);
     if(key<=-4000000)moving[-4000000-key].attach(child);
-    if(key<0)fittings.push({child,radius2:key<=-1000000?(61+part.boundingSphere.radius)**2:key<=-1000?(246+part.boundingSphere.radius)**2:65**2});
+    if(key>=0)shells.push(child);
+    else fittings.push({child,radius2:key<=-1000000?(61+part.boundingSphere.radius)**2:key<=-1000?(246+part.boundingSphere.radius)**2:65**2});
   }
   scene.add(mesh);
   function roomsNear(eye:THREE.Vector3,dt:number){
@@ -717,7 +719,7 @@ export async function createVillages(scene: THREE.Scene, villages: Village[], C:
     for(const shuttle of moving)if(shuttle.busy)shuttle.step(dt);
     for(const {child,radius2} of fittings)child.visible=child.geometry.boundingSphere!.center.distanceToSquared(eye)<radius2;
   }
-  return { mesh, roomsNear, chime, blow, wells, looms, lampsByRoom, vertices: data.pos.length / 3, lampAtP };
+  return { mesh, shells, roomsNear, chime, blow, wells, looms, lampsByRoom, vertices: data.pos.length / 3, lampAtP };
 }
 
 /** Night irradiance: one atlas layer per settlement or raised crossing,

@@ -6,7 +6,6 @@ import * as T from 'three/webgpu';
 import {Fn,attribute,cameraPosition,cameraProjectionMatrix,select,cross,dot,float,mix,normalize,positionGeometry as p,
   length,smoothstep,texture,transformNormalToView,varying,vec2,vec3,vec4} from 'three/tsl';
 import {treeSpecimen} from './herbarium.ts';
-import {foliageLayers} from './tree-model.ts';
 import {sidebearing,plateSpan} from './branching.ts';
 import { ringNoise } from './land-grain.ts';
 import { SUN_MID } from './shadows.ts';
@@ -119,11 +118,11 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   const view=varying(vec2(elevated,select(mixed,crownBlend(C,root,form,kind,zoom,true),1)),'crownView');
   const pitch=view.x;
   const uv=(sign:typeof signs.x)=>vec2(p.x.mul(sign),p.y).mul(.5).add(.5);
-  const front=texture(fol,uv(signs.x)).depth(id.add(foliageLayers).toInt());
-  const flank=texture(fol,uv(signs.y)).depth(id.add(foliageLayers+PLANTED).toInt());
+  const front=texture(fol,uv(signs.x)).depth(id.toInt());
+  const flank=texture(fol,uv(signs.y)).depth(id.add(PLANTED).toInt());
   const sideInk=mix(front,flank,turn);
   const plan=varying(vec2(dot(lateral,u),dot(lateral,v)).mul(.5).add(.5),'crownPlan');
-  const topInk=texture(fol,plan).depth(id.add(foliageLayers+2*PLANTED).toInt());
+  const topInk=texture(fol,plan).depth(id.add(2*PLANTED).toInt());
   const ink=mix(sideInk,topInk,pitch);
   const weight=view.y;
   leafCoverage(material,ink.a,float(.322),weight);
@@ -131,7 +130,7 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   // gaps between sprays to opaque discs when reused for the coarser
   // sun camera. Resolve a half-texel footprint for each comparison.
   const lightInk=(coord:any,layer:number)=>texture(fol,coord)
-    .depth(id.add(foliageLayers+layer*PLANTED).toInt()).bias(float(-1)).a;
+    .depth(id.add(layer*PLANTED).toInt()).bias(float(-1)).a;
   const sideShade=mix(lightInk(uv(signs.x),0),lightInk(uv(signs.y),1),smoothstep(.24,.76,turn));
   const bole=p.z.lessThan(0);
   const width=mix(.017,.034,broad).mul(form.y).mul(p.y.mul(-.52).add(1));

@@ -217,6 +217,27 @@ export class Builder {
       }
     }
   }
+  // A structural shaft has a continuous normal around its skin, but
+  // separate planar end faces. Keep cyl for open bores and thin shells.
+  shaft(x:number,z:number,r:number,y0:number,y1:number,n:number,c:number[],code:number){
+    const start=this.count,turn=Math.PI*2/n;
+    for(let i=0;i<=n;i++){
+      const a=i*turn,u=Math.cos(a),v=Math.sin(a);
+      for(const h of [y0,y1])this.v(x+r*u,h,z+r*v,[u,0,v],c,r*a,h-y0,code,-1);
+      if(i){
+        const j=start+2*i;
+        this.idx.push(j-2,j-1,j,j,j-1,j+1);
+      }
+    }
+    for(const side of [-1,1]){
+      const cap=this.count;
+      for(let i=0;i<n;i++){
+        const a=-side*i*turn,u=r*Math.cos(a),v=r*Math.sin(a);
+        this.v(x+u,side>0?y1:y0,z+v,[0,side,0],c,u,v,code);
+        if(i>1)this.idx.push(cap,cap+i-1,cap+i);
+      }
+    }
+  }
   cyl(x: number, z: number, r: number, y0: number, y1: number, n: number, c: number[], code: number, len = 0, seed = 0) {
     for (let k = 0; k < n; k++) {
       const a0 = k / n * Math.PI * 2, a1 = (k + 1) / n * Math.PI * 2, am = (a0 + a1) / 2;

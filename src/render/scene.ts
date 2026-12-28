@@ -35,6 +35,7 @@ import { sampleField, type WorldData } from '../ring/data.ts';
 import { COMMON, SKY, ATMO } from './skyWgsl.ts';
 import { terrainCuts, tileBatch, GRID, BED_DEPTH, type Patch } from './terrain-cuts.ts';
 export { nearSpacing } from './terrain-cuts.ts';
+import {skyline} from './skyline.ts';
 import SurveyWorker from './survey.worker.ts?worker&inline';
 import {survey} from './survey.ts';
 import { createFalls, plungeResponse, pressureLine } from './falls.ts';
@@ -76,7 +77,7 @@ export interface RingScene {
   advance(dt:number,phi:number,time:number,s:number,z:number):void;
   residents: ReturnType<typeof createResidents>;
   /** bellcap fungi: [s, z, height, tint, rnd] */
-  prepareScenery(s:number,z:number,h:number):void;
+  prepareScenery(s:number,z:number,h:number):THREE.InstancedBufferGeometry[];
   bellHull:ReturnType<typeof createBellcaps>['hull'];
   bellcaps: number[][];
   tapCap(s:number,z:number):void;
@@ -314,13 +315,14 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   // whole patch beyond the final scan footprint even the widest soil
   // photograph contributes exactly its mean. Keep the geological cuts.
   const scanLimit=.38;
-  function landMaterial(remote:boolean){
+  function landMaterial(remote:boolean,portal:boolean){
     const terrainMat=new THREE.MeshStandardNodeMaterial();
     terrainMat.setupPositionView=stripView;
     terrainMat.positionNode=landPosition;
-    // Only shade the winning sample. The depth pass already cut the portals.
-    terrainMat.depthFunc=THREE.EqualDepth;
-    terrainMat.depthWrite=false;
+    // A fully submerged sample belongs to the shelf. Equal depth would
+    // shade the entire terrestrial graph over that shelf a second time.
+    terrainMat.depthFunc=THREE.LessDepth;
+    if(portal)terrainMat.maskNode=reliefOnly.maskNode;
     (terrainMat as any).receivedShadowPositionNode=varying(landPosition,'vWorldT');
     // Cost-conscious terrain shading: slope, drainage, forest and noise come from precomputed
     // textures (one sample each), and material layers with no weight here are not sampled at all.
@@ -483,7 +485,14 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const nMacro = normalize(vec3(gx.negate(), 1, gz.negate()));
     const sideW = smoothstep(0.19, 0.63, float(1).sub(abs(nMacro.y)));
     const useZH=smoothstep(-.25,.25,abs(nMacro.x).sub(abs(nMacro.z)));
-    const wallTexture=(tap:typeof col1,k:number,scale:number)=>mix(tap(k,qSH,dSH,scale),tap(k,qZH,dZH,scale),useZH);
+    const wallTexture=(tap:typeof col1,k:number,scale:number)=>Fn(()=>{
+      // Three rotated samples per projection. Skip the invisible side
+      // of an axis-aligned face; both gradients are already available.
+      const value=vec3(0).toVar();
+      If(useZH.lessThan(1),()=>{value.assign(tap(k,qSH,dSH,scale).mul(useZH.oneMinus()));});
+      If(useZH.greaterThan(0),()=>{value.addAssign(tap(k,qZH,dZH,scale).mul(useZH));});
+      return value;
+    })();
     // colour bands of the strata, a few metres to tens of metres thick (the photograph carries the fine bedding)
     const band=hills.b.mul(.061).add(folds.a.mul(.047)).add(shoots.g.mul(.022)).add(.978);
     const ON = 0.01;
@@ -620,10 +629,10 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         // survives filtering. Sides turn around corners without a seam.
         const raw=vec3(1).toVar();
         if(!remote)If(groundFade.greaterThan(ON),()=>{
-          If(sideW.lessThan(.99),()=>{raw.assign(col1(L.rock,pN,dq,8));});
+          If(sideW.lessThan(.99),()=>{raw.assign(col1(L.rock,pN,dq,3.25));});
           If(sideW.greaterThan(ON),()=>{
-            const side=wallTexture(col1,L.rock,8).toVar();
-            If(terr.greaterThan(ON),()=>{side.assign(mix(side,wallTexture(col1,L.strata,11),terr));});
+            const side=wallTexture(col1,L.rock,3.25).toVar();
+            If(terr.greaterThan(ON),()=>{side.assign(mix(side,wallTexture(col1,L.strata,5.4),terr));});
             raw.assign(mix(raw,side,sideW));
           });
         });
@@ -653,7 +662,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       // Weathering follows the stone ledges. Brine leaves a dry white
       // crust along successive waterlines and an ochre stain at the rim.
       If(chalk.greaterThan(ON),()=>{
-        const chalkRock=detailG(col1(L.rock,pN,dq,6.8),.92);
+        const chalkRock=detailG(col1(L.rock,pN,dq,3.55),.92);
         const flint=detailG(col1(L.gravel,pN,dq,1.85),.79);
         const grit=mix(flint,chalkRock,smoothstep(.17,.52,slope.add(n2.mul(.22))));
         const marl=mix(vec3(.305,.281,.225),vec3(.56,.506,.394),smoothstep(.6,4.6,h.add(n2)));
@@ -686,7 +695,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
           // resolve into broader courses as the projected area grows.
           const cut=col1(L.strata,strike,dStrike,37);
           const chip=dot(cut,vec3(.32,.52,.16)).sub(1).clamp(-.53,.58);
-          const wall=detail(wallTexture(col1,L.rock,6.8),.88);
+          const wall=detail(wallTexture(col1,L.rock,3.55),.88);
           const bed=h.add(s.mul(.065)).sub(z.mul(.112)).add(n1.mul(2.74)).add(n2.mul(.38));
           const seam=sin(bed.mul(.83).add(n1)).add(sin(bed.mul(1.36)).mul(.55));
           const tread=bed.mul(2.65).add(seam).add(chip.mul(1.27));
@@ -852,10 +861,10 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         If(gravelW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.gravel, pN, dq, 2.5), gravelW)); });
         If(rockW.greaterThan(ON), () => {
           const chip=vec3(0,0,1).toVar();
-          If(sideW.lessThan(.99),()=>{chip.assign(nrm1(L.rock,pN,dq,8));});
+          If(sideW.lessThan(.99),()=>{chip.assign(nrm1(L.rock,pN,dq,3.25));});
           If(sideW.greaterThan(ON),()=>{
-            const side=wallTexture(nrm1,L.rock,8).toVar();
-            If(terr.greaterThan(ON),()=>{side.assign(mix(side,wallTexture(nrm1,L.strata,11),terr));});
+            const side=wallTexture(nrm1,L.rock,3.25).toVar();
+            If(terr.greaterThan(ON),()=>{side.assign(mix(side,wallTexture(nrm1,L.strata,5.4),terr));});
             chip.assign(mix(chip,side,sideW));
           });
           nd.assign(mix(nd,chip,rockW));
@@ -934,7 +943,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const deposit=smoothstep(n3f.mul(.126).sub(.38),BED_DEPTH*.82,toe)
       .mul(smoothstep(6,1,SH.d).max(smoothstep(0,.24,depthBed)));
     const shoreMix=(dry:any,wet:any)=>Fn(()=>{
-      const value=vec3(dry).toVar();
+      const value=dry.toVar();
       If(deposit.greaterThan(0),()=>{value.assign(mix(value,wet,deposit));});
       return value;
     })();
@@ -980,7 +989,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // Exposed wind crust is harder and glossier than sheltered drift.
     const powder=smoothstep(-.38,.31,catchment.add(flutes.z.mul(.48)).sub(slope.mul(.54)));
     const dryRoughness = mix(mix(float(0.92), powder.mul(.31).add(.53), snowW),float(.34),ice).mul(seep.mul(-.25).add(1)).mul(float(1).sub(dampBank.mul(.49))).add(cover.w).clamp(.26,1);
-    terrainMat.roughnessNode=mix(dryRoughness,bed.roughness,deposit);
+    terrainMat.roughnessNode=shoreMix(dryRoughness,bed.roughness);
     terrainMat.metalnessNode = float(0);
     // ambient: sky above (blue by day, the lit arch at night) and ground bounce; the analytic
     // ring shadow says whether this point sees the day
@@ -1018,19 +1027,11 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   }
   // The height field behind the viewer is needed only in the sun passes.
   const landEye=tileBatch(256),landSun=tileBatch(),landNear=tileBatch(),landMid=tileBatch();
-  const distantEye=tileBatch();
-  for(const batch of [landEye,distantEye]){
-    // Seed depth with the identical folded bed before shading vegetation
-    // on the far side of a ridge. Keep portal openings and wet shelves.
-    const depth=new THREE.MeshBasicNodeMaterial();
-    depth.positionNode=landPosition;
-    depth.setupPositionView=stripView;
-    depth.colorWrite=false;
-    if(batch===landEye)depth.maskNode=reliefOnly.maskNode;
-    const occluder=new THREE.Mesh(batch.geometry,depth);
-    occluder.frustumCulled=false;occluder.renderOrder=-10;
-    scene.add(occluder);
-    const terrain=new THREE.Mesh(batch.geometry,landMaterial(batch===distantEye));
+  // Fragment discard prevents early rejection behind buildings and
+  // water on tile GPUs. Only cuts intersecting the passage need it.
+  const distantEye=tileBatch(),portalEye=tileBatch(256);
+  for(const batch of [landEye,distantEye,portalEye]){
+    const terrain=new THREE.Mesh(batch.geometry,landMaterial(batch===distantEye,batch===portalEye));
     terrain.frustumCulled=false;terrain.receiveShadow=true;terrain.renderOrder=1;
     scene.add(terrain);
   }
@@ -1290,18 +1291,18 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // closed turf by its height: the interpolated root grid would
     // then print itself across the hillside as soft pools of shade.
     // As blades merge, keep the contrast of the surviving clusters.
-    const tips=fibres.z.mul(.134).add(1).clamp(.85,1.15);
+    const tips=fibres.z.mul(.184).add(1).clamp(.85,1.15);
     // The growth field supplies the gradient of the same undulating
     // crown, filtered by its footprint. Turn towards light on one side
     // and away on the other, without baking dark dots into the soil.
     const fold=tuft.yz.mul(smoothstep(.025,.24,canopy.z)).mul(.059);
-    const slope=fibres.xy.mul(.135).sub(fold.mul(1.4));
+    const slope=fibres.xy.mul(.19).sub(fold.mul(1.4));
     const local=normalize(n.add(varying(fr.t,'vFibreS').mul(slope.x)).add(vec3(0,0,slope.y)));
     turf.normalNode=transformNormalToView(local);
     const leaf=state.rgb.mul(grain).mul(tips);
     turf.colorNode=leaf.mul(shade.oneMinus());
     turf.emissiveNode=leaf.mul(varying(fill,'vGrassFill'));
-    for(const batch of [landEye,distantEye]){
+    for(const batch of [landEye,distantEye,portalEye]){
       const mat=new THREE.Mesh(batch.geometry,turf);
       mat.name='Grass understorey';mat.frustumCulled=false;mat.receiveShadow=true;
       scene.add(mat);
@@ -1812,6 +1813,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   };
   // Survey the upper beds with the same tree models and distance cuts as the valley.
   const islands=createSkyIslands(scene, masonry, { spectrum, wakeAt, wakeLift, uCascade, bend, frame, shadowFn, uSun, uSunE, uTime, ground: gC, normal: gN, means: gMean });
+  const skylineReady=skyline(vill.shells,islands.handles.map(q=>q.group));
   const trees = createTrees(scene, world, forest, villages, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && wildGround(ts,tz) && !nearBellcap(ts, tz), { prints:surfaces.crowns, plants:surfaces.plants, sprays:surfaces.sprays, bark:surfaces.stone, bend, frame, shadowFn, uSun, uSunE, uTime, uCamS, uEyeHeight, uFeet, layers: { near: NEAR_CASTER, far: MID_CASTER } },masonry,packData,dryAt);
   const rocks = createRocks(scene, world, shore, { color: gC, normal:gN,means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && wildGround(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, hTex, layer: MID_CASTER },masonry,islands.blocks,trees.roots,dryAt);
 
@@ -1942,6 +1944,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   pipeline.outputNode = finalOut();
 
   // ---- level of detail: quadtree over the strip, distances measured on the bent ring ----
+  const selectSkyline=await skylineReady;
   const camW = new THREE.Vector3();
   const previousEye = new THREE.Vector3(Infinity, Infinity, Infinity);
   let cuts:Patch[]=[],previousFov=0,previousPixel=0;
@@ -1971,8 +1974,10 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         // Portal floors and openings always use the masked programme.
         if(!hollow&&q.d>134&&q.d*uPx.value>scanLimit+.001){
           if(!q.deep)distantEye.add(q);
-        }else if(!q.deep||hollow)landEye.add(q);
-        if(hollow&&!q.deep)landEye.subsurface(q);
+        }else if(hollow){
+          portalEye.add(q);
+          if(!q.deep)portalEye.subsurface(q);
+        }else if(!q.deep)landEye.add(q);
         if(q.sediment)bedEye.subsurface(q);
       }
       if(q.water&&eyeFrustum.intersectsSphere(q.water)){
@@ -1985,7 +1990,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       for(const [centre,width] of races)waterEye.channel(inlet,centre-width/2,brink-inlet,width,
         raceLevel(inlet),raceLevel(inlet+2),raceLevel(brink),raceFloor);
     }
-    landEye.submit();distantEye.submit();waterEye.submit();bedEye.submit();
+    landEye.submit();portalEye.submit();distantEye.submit();waterEye.submit();bedEye.submit();
     // Do not request an opaque scene snapshot for an empty water draw.
     water.visible=waterEye.geometry.instanceCount>0;
     water.material=waterRange<REFRACTION_RANGE?waterMat:distantWater;
@@ -1994,6 +1999,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     reflection.autoUpdate=waterRange<BANK_RANGE+2;
     bankVisible.value=reflection.autoUpdate?1:0;
     islands.selectView(camW,camera.fov);
+    selectSkyline(camW,uPx.value);
     sediment.visible=bedEye.geometry.instanceCount>0;
     return true;
   };
@@ -2016,6 +2022,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     prepareScenery(s,z,h){
       rocks.update(s,z);
       trees.update(s,z,new THREE.Vector3(...stripToWorld(s,h+1.6,z)),62,rocks.occupied);
+      return trees.brush;
     },
     groundAt,traces,mounts:packStock(scene,surfaces.cloth,uSunE,shadowFn,uSun),wood,windows:boards.windows,boulders:rocks.blocks,trunks:trees.trunks,
     update(phi, time) {

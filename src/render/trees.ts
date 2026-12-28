@@ -1,7 +1,7 @@
 import { timber,timberClearance,type Timber } from '../game/scenery.ts';
 import { blown, heading, brush } from './wind.ts';
 import type { RootSites } from '../ring/root-sites.ts';
-import {sprayStart,treeSpecimen,type Library} from './herbarium.ts';
+import {spraySize,sprayStart,treeSpecimen,type Library} from './herbarium.ts';
 import { brushSurvey, brushRadius as RB } from '../ring/understory.ts';
 // The survey owns sites and growth form. These are the nearby branching skeletons.
 import * as THREE from 'three/webgpu';
@@ -25,8 +25,9 @@ import { forestSampler } from '../ring/forest.ts';
 // The branch prints are cut-outs; the near folded leaves use the fifth layer. Leaf value and its two local
 // slopes are pre-multiplied before filtering, just like the whole crowns.
 function foliageTextures(crowns:Uint8ClampedArray,sprays:Uint8ClampedArray) {
-  const S=256,layers=sprayStart+8,data=new Uint8Array(S*S*4*layers);
+  const S=spraySize,layers=sprayStart+8,data=new Uint8Array(S*S*4*layers);
   const cv=new OffscreenCanvas(S,S),cx=cv.getContext('2d',{willReadFrequently:true})!;
+  cx.scale(S/256,S/256);
   const r=mulberry(5031);
   const gray=(v:number)=>'rgb('+Math.round(v*255)+',0,0)';
   function stem(x:number,y:number,u:number,v:number,w:number,shade:number){
@@ -74,7 +75,7 @@ function foliageTextures(crowns:Uint8ClampedArray,sprays:Uint8ClampedArray) {
     }
   }
   for(let layer=0;layer<4;layer++){
-    cx.clearRect(0,0,S,S);
+    cx.clearRect(0,0,256,256);
     if(layer===0){
       for(let i=0;i<9;i++){
         const a=i*2.4+.43*r(),span=62+38*r(),tone=.52+.49*r();
@@ -124,12 +125,10 @@ function foliageTextures(crowns:Uint8ClampedArray,sprays:Uint8ClampedArray) {
   // herringbone venation belong to the surface.
   for(let y=0;y<S;y++)for(let x=0;x<S;x++){
     const k=4*((foliageLayers-1)*S*S+y*S+x),v=y-S*.5;
-    const vein=Math.cos(.27*x-.19*Math.abs(v));
+    const vein=Math.cos((.27*x-.19*Math.abs(v))*256/S);
     data[k]=165+31*Math.exp(-.19*v*v)+9*vein;
     data[k+1]=127+7*vein;data[k+2]=127+Math.sign(v)*(12+4*vein);data[k+3]=255;
   }
-  if(crowns.length!==projections*forms.length*S*S*4)throw Error('Rebuild the crown prints with the stand survey');
-  data.set(crowns,foliageLayers*S*S*4);
   if(sprays.length!==8*S*S*4)throw Error('Missing herbarium sprays');
   // Filter colour * coverage; unpremultiply only after the sampler chose a mip.
   const first=sprayStart*S*S*4;
@@ -138,10 +137,19 @@ function foliageTextures(crowns:Uint8ClampedArray,sprays:Uint8ClampedArray) {
     for(let c=0;c<3;c++)data[first+i+c]=Math.round(sprays[i+c]*alpha/255);
     data[first+i+3]=alpha;
   }
-  const t=new THREE.DataArrayTexture(data,S,S,layers);
-  t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;
-  t.needsUpdate=true;
-  return t;
+  // A close spray and a far crown are never sampled in the same
+  // draw. Keep native leaves without upscaling every distant projection.
+  const sheet=(pixels:Uint8Array,size:number,count:number)=>{
+    if(pixels.length!==count*size*size*4)throw Error('Mismatched foliage sheet');
+    const t=new THREE.DataArrayTexture(pixels,size,size,count);
+    t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;
+    // Keep the narrow axis of a turned leaf. Whole crown projections
+    // are already front-facing and do not need anisotropic taps.
+    if(size===S)t.anisotropy=2;
+    t.needsUpdate=true;
+    return t;
+  };
+  return {fol:sheet(data,S,layers),prints:sheet(new Uint8Array(crowns.buffer,crowns.byteOffset,crowns.byteLength),256,projections*forms.length)};
 }
 
 export interface TreeCtx {
@@ -159,7 +167,7 @@ const REFRESH=1;
 const BRUSH_MARGIN=20;
 export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8Array, villages: Village[], detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: TreeCtx, masonry:Masonry, ground:Uint8Array,dryAt:(s:number,z:number)=>number) {
   const NEAR_B=43,zoom=uniform(1);
-  const fol = foliageTextures(C.prints,C.sprays);
+  const {fol,prints} = foliageTextures(C.prints,C.sprays);
   const shape=uniformArray(forms.map((q,i)=>new THREE.Vector4(q.y,q.f,q.b,crownSpan(i))),'vec4');
   const paint=uniformArray(forms.map(q=>new THREE.Vector3(...q.leaf)),'vec3');
   function surface(shrub:boolean,evergreen:boolean){
@@ -239,7 +247,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     // A grazing spray otherwise samples the blurred level of its long
     // axis. Keep the original footprint once a crown recedes.
     const drawn=uvc.z.greaterThan(sprayStart);
-    const leafBias=varying(select(drawn,smoothstep(3,26,travel).sub(1).mul(.67),0));
+    const leafBias=varying(select(drawn,smoothstep(5,24,travel).sub(1).mul(.27),0));
     const ft=texture(fol,uvc.xy).depth(uvc.z.sub(1).max(0).round().toInt()).bias(leafBias);
     // Retire only the fine shoots before the CPU replaces a cut.
     // Shared fans stay opaque. Both colour and shadow use the eye,
@@ -343,11 +351,14 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
       timber(s,z,h,H,angle,width,tint,profile(form),trees[WALK][treeSlot(form)].geo.userData.wood));
   const survey=surveyStands(world,villages,masonry.strata,fAt,detailAt,allow,ground,fits,dryAt);
   const understory=brushSurvey(world,fAt,detailAt,allow,survey.roots,fits,dryAt);
-  const crowns=distantCrowns(scene,fol,C,survey,shape,paint,zoom);
+  const crowns=distantCrowns(scene,prints,C,survey,shape,paint,zoom);
   const trunks:Timber[]=[];
   let lastS=NaN,lastZ=NaN,lastH=NaN,lastLens=0;
   return {
     trunks,roots:survey.roots,
+    // Contact probes must inspect the populated stand, not the last
+    // frame's eye/solar lists, which can both miss an off-camera shrub.
+    brush:[...bushes.flat(),...dryBrush].map(k=>k.geo),
     update(s:number,z:number,eye:THREE.Vector3,fov:number,stones:RootSites) {
       // Snap the survey, not the eye. Returning to a spot from either
       // direction selects the same cut. Height matters in free flight.

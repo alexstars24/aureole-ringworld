@@ -1,4 +1,5 @@
 // Stage each approach, then descend or fly forward with the normal bindings.
+import {courtField} from '../src/ring/lift-engine.ts';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';import {pathToFileURL} from 'node:url';
 
@@ -36,16 +37,16 @@ assert(shelf[0]>0&&shelf[1]>0,'Missing solid pool ledges');
 console.log('Cascade stones / raised centres',shelf);
 console.log('Wall cap and coping contacts:',caps);
 const targets=[['merlon',11030,470,574.31],['coping',11031.66,470,573.44],['belfry',1514.29,-619,45.91],['hanger',11060,413.35,593.73],['archive bar',11016,380.42,578.174],['archive case',11017.24,380.42,575.99],['balustrade',1483,-612.9,38.85]];
-targets.push(['copper slope',12725,-18,295-9.7*18/23.8],['field pupil',10950,420,586.2]);
+targets.push(['copper slope',12725,-18,295-9.7*18/23.8],['field pupil',10950,420,540+courtField.centre[1]+courtField.radius]);
 // Surveyed crown heights in the current lowland bake. Include an island
 // stone whose top stands above the continuous wading surface.
-targets.push(['granite',10433.8515625,699.4683837890625,152.567634],
-  ['scree',10245.9375,-497.61846923828125,208.731229],
+targets.push(['granite',10433.8515625,699.4683837890625,152.471438],
+  ['scree',10245.9375,-497.61846923828125,208.608208],
   // The near terrain triangle crosses above this small stone. Flight
   // must land on the visible slope, not on the buried stone centre.
   ['scree slope',10269.4560546875,-501.8833923339844,212.063614],
-  ['upper scree',10272.677734375,-504.82427978515625,214.538134],
-  ['wash',10453.3994140625,693.9080810546875,155.312127],
+  ['upper scree',10272.677734375,-504.82427978515625,214.435281],
+  ['wash',10453.3994140625,693.9080810546875,155.222884],
   ['cascade slab',13601.584637,163.97452343,516.358649]);
 for(const [name,x,y,h] of targets){
  // Verify both the stone anchor and the landing against surveyed facets.
@@ -105,10 +106,9 @@ const margins=await page.evaluate(()=>{
   const r=__dbg.RS;
   return [2845,3010,3175].map(s=>{
     const z=-793,heights=[];
-    r.prepareScenery(s,z,__dbg.solidGround(s,z,55));
-    r.scene.traverse(m=>{
-      const g=m.geometry,t=g?.attributes?.ti;
-      if(!t||g.userData.wood?.length!==0)return;
+    const brush=r.prepareScenery(s,z,__dbg.solidGround(s,z,55));
+    brush.forEach(g=>{
+      const t=g.attributes.ti;
       for(let i=0;i<g.instanceCount;i++)if(Math.hypot(s-t.getX(i),z-t.getY(i))<55)heights.push(t.getW(i));
     });
     return {s,count:heights.length,tallest:Math.max(0,...heights)};
@@ -120,11 +120,10 @@ const brush=await page.evaluate(()=>{
   const d=__dbg,r=d.RS,pl=d.player(),st=pl.st;
   const sites=[];
   for(const [x,y] of [[6315,-139],[6630,-657],[10438,700]]){
-    r.prepareScenery(x,y,r.groundAt(x,y));
+    const brush=r.prepareScenery(x,y,r.groundAt(x,y));
     const batch=[];
-    r.scene.traverse(m=>{
-      const g=m.geometry,t=g?.attributes?.ti;
-      if(!t||g.userData.wood?.length!==0)return;
+    brush.forEach(g=>{
+      const t=g.attributes.ti;
       for(let i=0;i<g.instanceCount;i++){
         const s=t.getX(i),z=t.getY(i),height=t.getW(i);
         if(Math.hypot(s-x,z-y)<50)batch.push({s,z,height});

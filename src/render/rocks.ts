@@ -69,13 +69,13 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     const bed=texture(C.hTex,stripUV(site.x,site.z)).level(float(0)).r;
     const above=varying(site.y.sub(bed),'vRockRise');
     const w=pow(abs(nS),vec3(4)),wn=w.div(w.x.add(w.y).add(w.z).max(.001));
-    const tex=(t:THREE.DataArrayTexture,uv:any,k=2.66)=>texture(t,uv.div(k)).depth(int(GL.rock)).rgb;
+    const tex=(t:THREE.DataArrayTexture,uv:any,k=1.62)=>texture(t,uv.div(k)).depth(int(GL.rock)).rgb;
     const smp=(uv:any)=>tex(ground.color,uv).div(vec3(...ground.means[GL.rock] as [number, number, number]));
     const photo=smp(q.zy).mul(wn.x).add(smp(q.xz).mul(wn.y)).add(smp(q.xy).mul(wn.z));
     const bump=(uv:any)=>tex(ground.normal,uv).xy.mul(2).sub(1);
     const a=bump(q.zy),b=bump(q.xz),c=bump(q.xy);
     const gradient=vec3(0,a.y,a.x).mul(wn.x).add(vec3(b.x,0,b.y).mul(wn.y)).add(vec3(c.x,c.y,0).mul(wn.z));
-    const fine=tex(ground.normal,vec2(q.x.add(q.y.mul(.46)),q.z.sub(q.y.mul(.66))),.67).xy.mul(2).sub(1);
+    const fine=tex(ground.normal,vec2(q.x.add(q.y.mul(.46)),q.z.sub(q.y.mul(.66))),.43).xy.mul(2).sub(1);
     const hand=smoothstep(0,12,varying(distance)).oneMinus();
     const grit=vec3(fine.x,fine.x.mul(.46).sub(fine.y.mul(.66)),fine.y).mul(.36).mul(hand);
     const raised=gradient.add(grit);

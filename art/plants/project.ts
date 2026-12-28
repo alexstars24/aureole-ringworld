@@ -1,7 +1,7 @@
 // Orthographic canopy prints from the same upright and overhanging limbs
 // as the playable meshes. Resolve four subpixels offline, not in the game.
 import type {InstancedBufferGeometry} from 'three/webgpu';
-import {sprayStart} from '../../src/render/herbarium.ts';
+import {sprayStart,spraySize} from '../../src/render/herbarium.ts';
 
 export function projectTree(g:InstancedBufferGeometry,atlas:Uint8Array,size:number,
     map:(p:number[])=>number[],cs:number,sn:number,top:boolean){
@@ -30,8 +30,8 @@ export function projectTree(g:InstancedBufferGeometry,atlas:Uint8Array,size:numb
       const side=a.side*r+b.side*t+c.side*h,up=a.up*r+b.up*t+c.up*h;
       let value=a.tone*r+b.tone*t+c.tone*h;
       if(a.layer>=0){
-        const s=Math.floor(256*(a.u*r+b.u*t+c.u*h)),q=Math.floor(256*(a.v*r+b.v*t+c.v*h));
-        const o=4*(s+256*(q+256*a.layer));
+        const s=Math.floor(spraySize*(a.u*r+b.u*t+c.u*h)),q=Math.floor(spraySize*(a.v*r+b.v*t+c.v*h));
+        const o=4*(Math.min(s,spraySize-1)+spraySize*(Math.min(q,spraySize-1)+spraySize*a.layer));
         if(atlas[o+3]<76)continue;
         value*=atlas[o+1]/75;
       }else value*=4.5;

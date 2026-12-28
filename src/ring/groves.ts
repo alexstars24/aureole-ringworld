@@ -138,12 +138,11 @@ export function groves(world:WorldData, villages:Village[], beds:Stratum[]=[]) {
   return valley.concat(islandGroves(beds));
 }
 
-// The upper bed of each island is registered before its lower chamber.
+// Each island registers its planting surface first.
 // No village or road on the valley floor can veto a root on the shelf.
 export function islandGroves(beds:Stratum[]){
   const trees:Tree[]=[];
   for(const spec of PILOT_ISLANDS){
-    if(spec.archetype==='fragment'&&spec.fragmentKind!=='pad')continue;
     const p=spec.anchorPose,bed=beds.find(b=>b.origin===p);
     if(!bed)continue;
     const rand=mulberry(7319+Math.round(p.s*3+p.z)),roots:number[][]=[];
@@ -167,13 +166,13 @@ export function islandGroves(beds:Stratum[]){
         }
       }
     }
-    const target=spec.pool?142:spec.archetype==='oculus'?92:11;
+    const target=spec.pool?142:92;
     for(let i=0;i<target*16&&roots.length<target;i++){
       const r=spec.radius*(.25+.68*Math.sqrt(rand())),a=rand()*Math.PI*2;
       const x=Math.cos(a)*r,y=Math.sin(a)*r,s=p.s+x,z=p.z+y;
       const q=bed.at(s,z),e=bed.at(s+2,z),n=bed.at(s,z+2);
       if(!q||!e||!n||q.edge<6.5)continue;
-      if(spec.archetype==='oculus'&&(courtClearing(x,y)||Math.abs(y)<71||x< -105&&y< -65))continue;
+      if(spec.archetype==='oculus'&&(courtClearing(x,y)||Math.abs(y)<71))continue;
       if(Math.hypot(e.high-q.high,n.high-q.high)>(spec.pool?1.44:.76))continue;
       if(spec.pool&&spec.cascade){
         const dx=x-spec.pool.localS,dz=y-spec.pool.localZ,f=spec.cascade;

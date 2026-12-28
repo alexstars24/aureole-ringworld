@@ -47,7 +47,9 @@ export function resolveEdges(colour:any){
     const across=x.mul(y).mul(4).div(x.add(y).add(.012).pow(2));
     const weight=(bend:any,endpoints:any)=>{
       const contrast=bend.add(abs(dot(endpoints,luma)).mul(.5));
-      return contrast.mul(across.mul(.20).add(.225)).div(contrast.add(.045));
+      // Preserve resolved low-contrast grain. MSAA already integrates
+      // covered edges; reserve the stronger filter for isolated sparkle.
+      return contrast.mul(across.mul(.255).add(.119)).div(contrast.add(.076));
     };
     const filtered=c.add(dx.mul(weight(x,l.sub(r)))).add(dy.mul(weight(y,u.sub(d))));
     return vec4(filtered,1);

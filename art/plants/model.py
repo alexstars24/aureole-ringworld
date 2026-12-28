@@ -3,6 +3,7 @@ import os
 import sys
 from pathlib import Path
 from math import sin, cos, pi, ceil
+from mathutils import Vector
 import bpy
 from bisect import bisect_right
 HERE=Path(__file__).resolve().parent
@@ -57,6 +58,7 @@ class Specimen:
         self.rods,self.seams=[],[]
         self.strips={}
         self.columns={}
+        self.blades=[]
         # Walk the parent tree once. Move a socket with the simplified
         # centreline; neither dropping twigs nor floating sprays is acceptable.
         reduced={}
@@ -76,8 +78,13 @@ class Specimen:
         for i,(origin,*frond) in enumerate(plan.sprays):
             start=len(self.xyz)
             self.frond(socket(origin),*frond)
+            # The exposed tips carry a pair of individually tilted leaves.
+            # Keep these outside the spray strip for distance matching.
+            end=len(self.xyz)
+            if not lod and frond[3] in (1,2,3,6) and frond[-1]<(.07 if self.soft else .19):
+                self.blade_pair(i,start,frond[0],frond[2],frond[-2])
             # Even a retired leaf keeps its parent socket in the next cut.
-            self.strips[i]=(start,len(self.xyz),socket(origin))
+            self.strips[i]=(start,end,socket(origin))
         for i,seed in enumerate(plan.seeds):
             start=len(self.xyz)
             if i%[1,2,4][lod]==0:self.seed(*seed)
@@ -175,6 +182,28 @@ class Specimen:
                 q=start+j
                 self.faces.append((q,q+1,q+3,q+2))
                 self.slots.append(1)
+
+    def blade_pair(self,key,start,a,length,tone):
+        # The centre rib is vertex 1 -> 4 of the folded spray.
+        for sign,t in ((-1,.57),(1,.78)):
+            origin=Vector(self.xyz[start+1]).lerp(Vector(self.xyz[start+4]),t)
+            d=a+sign*(.94+.32*sin(5*a))
+            axis=ray(d,.53+sign*.4*cos(a)).normalized()
+            side=ray(d+pi*.5,sign*.38).normalized()
+            size=length*(.21+.036*sin(9*a+sign))
+            base=len(self.xyz)
+            self.blades.append((key,t,base))
+            for j in range(3):
+                u=j*.5
+                mid=origin+size*(axis*u-UP*.46*u*u)
+                for k in (-1,1):
+                    self.point(mid+side*(k*size*.232),
+                               ((1536+462+46*k)/2048,(144+222*u)/1024),
+                               min(1,tone*(.74+.23*u)))
+                if j:
+                    q=base+j*2
+                    self.faces.append((q-2,q-1,q+1,q))
+                    self.slots.append(1)
 
     def frond(self, pos, a, rise, length, tile, width, bend, roll, light, pick):
         n=self.lod

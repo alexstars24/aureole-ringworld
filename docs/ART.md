@@ -4,6 +4,8 @@
 
 Build a plausible country around a single extraordinary sight: the landscape returning overhead. The opposite shore should read as air between two inhabited places. Preserve differences in height, haze and illumination. A flat blue band, a thin halo or uniform lights around the entire circuit loses that scale.
 
+[Court and surface comparison](concepts/court-and-surfaces.jpg) — same lens, light and output dimensions. Inspect the whole approach before comparing unscaled crops. Keep broadleaf folds at the scale of a shoot; the remaining clustered leaves are still cutouts. Judge masonry by the grain inside a block, not by making the blocks smaller.
+
 ## Herbarium review
 
 [Habitat references and three distances](concepts/herbarium.jpg) · [Rebuild the editable library and interactive viewer](../art/README.md). These are working labels, not new species in the lore. Each row starts at its own framing. The next two cameras are 1.8× and 3.6× as far from that subject. Use Cuts.jpg or toggle geometry in the viewer to isolate the change in mesh alone.

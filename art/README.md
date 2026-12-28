@@ -36,7 +36,7 @@ ONLY=wood-hollow,thorn-fork,forest-floor-eye,ground-meadow-eye,cedar-shade node 
 MOVE=1 WARMUP_MS=6500 ONLY=wood-hollow,thorn-fork,forest-floor-eye,ground-meadow-eye,cedar-vale node tools/fps.mjs 6 Ringworld.html
 ```
 
-`field.py` exports all three cuts from the Blender mesh construction. Promotion checks the local digests, separates the leaf sheet into eight filtered layers and rebuilds the crown projections. Review and commit `plants.bin`, `sprays.png` and `branching.png` together under `src/assets/surfaces/`. Building the game from those files needs no Blender installation. Never promote the review scene, embedded viewer or packed library into the game. Pass a scratch output directory as the first argument to plant-review for ground, ascent and overhead captures.
+`field.py` exports all three cuts from the Blender mesh construction. Promotion checks the local digests, separates the leaf sheet into eight native 512 × 512 layers (including the lobed leaf) and rebuilds the crown projections. Review and commit `plants.bin`, `sprays.png` and `branching.png` together under `src/assets/surfaces/`. Building the game from those files needs no Blender installation. Never promote the review scene, embedded viewer or packed library into the game. Pass a scratch output directory as the first argument to plant-review for ground, ascent and overhead captures.
 
 ## Reuse the checks
 

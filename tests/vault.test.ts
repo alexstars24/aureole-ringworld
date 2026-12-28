@@ -118,3 +118,20 @@ it('uses the oriented bore, not the outer envelope, for a radial gallery',()=>{
   expect(m.eyeGap(...point(-3.85),6,.05)).toBeLessThan(0);
   expect(m.support(...point(0),10)).toBe(9);
 });
+
+it('closes both ends of solid shafts but leaves intentional annuli open',()=>{
+  const b=new Builder();b.at(120,0,Math.PI/2);
+  b.shaft(0,0,1,10,20,16,[1,1,1],0);
+  const n=b.idx.length;
+  expect(n).toBe((16*2+14*2)*3);
+  b.cyl(0,0,2,30,31,16,[1,1,1],0);
+  expect(b.idx.length-n).toBe(16*6);
+  const data=b.finish();
+  for(const start of [34,50]){
+    const end=start+16;
+    const faces=b.idx.slice(16*6,n).filter(i=>i>=start&&i<end);
+    expect(new Set(faces).size).toBe(16);
+    expect(faces.length).toBe(42);
+    for(const i of faces)expect(Math.sign(data.nrm[i*4+1])).toBe(start===34?-1:1);
+  }
+});

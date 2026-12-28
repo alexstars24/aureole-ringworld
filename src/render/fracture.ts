@@ -10,7 +10,7 @@ function fracture(seed:number){
   const next=mulberry(seed),turn=next()*Math.PI,tilt=.67*(next()-.5);
   const shift=next()*.71,split=next()*.6-.3;
   const beds=.21+next()*.26;
-  const squash=.52+.38*next(),roundness=.009+next()*.023;
+  const squash=.52+.38*next(),roundness=.053+next()*.059;
   const bite=next()*.41+.04,lip=next()*.46-.24;
   const planes:number[][]=[];
   // Broad paired breaks carry the silhouette. The smaller bevels on the
@@ -46,7 +46,10 @@ function fracture(seed:number){
     const edge=ss(.28,.81,Math.hypot(x,z));
     const stain=.047*Math.sin(14*v+5*u)+.13*ss(.33,.54,bed-Math.floor(bed));
     const wear=.049*Math.sin(3*u+shift)*Math.cos(5*w-3*v)+chip+.023*Math.sin(8*u+v+w)-bite*.71*cleft;
-    const scale=limit*(1+wear-.195*crack-.121*joint-.078*seam*edge);
+    // Soften exposed shoulders without rounding the whole joint into a ball.
+    // These broad weathered hollows survive sampling on the middle grid.
+    const scoop=.055*Math.sin(3.9*w+1.4*u+shift)*Math.cos(4.7*v-1.9*u);
+    const scale=limit*(1+wear+scoop-.195*crack-.121*joint-.078*seam*edge);
     const shade=(.95+stain+.52*wear-.57*crack-.38*joint-.34*seam*edge)*(.72+.28*ss(-.34,.13,v));
     return [scale*x,scale*y,scale*z*squash,shade];
   };

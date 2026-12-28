@@ -42,8 +42,7 @@ export function liftEngine(spec:SkyIslandSpec){
 }
 
 export function registerLift(body:Masonry,spec:SkyIslandSpec){
-  const {races,shoes}=liftEngine(spec),[x,y,z]=spec.core!.localPos,p=spec.anchorPose;
-  const X=p.s+x,Y=p.h+spec.dropOffset+y,Z=p.z+z;
+  const p=spec.anchorPose;
   for(const {centre:[u,h,v],radius,strand} of fieldBodies(spec)){
     const s=p.s+u,z=p.z+v,y=p.h+spec.dropOffset+h;
     body.sweep({s,z,h:y,r:radius,x:0,d:0,y:0,dr:0,low:y-radius,high:y+radius});
@@ -53,6 +52,9 @@ export function registerLift(body:Masonry,spec:SkyIslandSpec){
         dr:b.r-a.r,low:y+Math.min(a.y-a.r,b.y-b.r),high:y+Math.max(a.y+a.r,b.y+b.r)});
     }
   }
+  if(!spec.core)return;
+  const {races,shoes}=liftEngine(spec),[x,y,z]=spec.core.localPos;
+  const X=p.s+x,Y=p.h+spec.dropOffset+y,Z=p.z+z;
   for(const w of races){
     const d=2*w.outer;
     const block=body.add(X,Z,d,d,Y+w.low,Y+w.high,true);
@@ -65,15 +67,13 @@ export function registerLift(body:Masonry,spec:SkyIslandSpec){
   }
 }
 
-// Both centres are in island metres, not offsets from the bearing.
-// The public field sits above the stone forecourt. Moving the service
-// room must not move the landmark, its illumination or its collision.
-export const courtField={centre:[0,41,0] as [number,number,number],radius:5.2};
+// One exposed field above the forecourt. The waterfall island has a
+// separate enclosed bearing, never a second chamber under the court.
+export const courtField={centre:[0,41,0] as [number,number,number],radius:6.2};
 type Section={x:number;y:number;z:number;r:number};
 export type FieldBody={centre:[number,number,number];radius:number;strand:Section[]};
 export function fieldBodies(spec:SkyIslandSpec){
-  const fields:FieldBody[]=[{centre:spec.core!.localPos,radius:spec.core!.radius,strand:[]}];
-  if(spec.archetype!=='oculus')return fields;
+  if(spec.core)return [{centre:spec.core.localPos,radius:spec.core.radius,strand:[]}];
   const strand:Section[]=[];
   for(let i=0;i<288;i++){
     const t=i*Math.PI/144,k=3*t+.19*Math.sin(2*t);
@@ -81,9 +81,11 @@ export function fieldBodies(spec:SkyIslandSpec){
     const run=16.35+5.1*Math.cos(k)+.78*Math.sin(t);
     const u=run*Math.cos(angle),v=run*Math.sin(angle),w=7.1*Math.sin(k);
     const depth=.8*w-.6*v;
-    const r=1.91+.58*Math.sin(k-.68)+.31*Math.cos(5*t+.36);
+    // Twelve machined sectors per lobe, with a recessed contact face.
+    // Keep the physical envelope and the milled mesh on the same pitch.
+    const lip=[-.075,.052,.02,0,0,0,.02,.052][i%8];
+    const r=2.01+.42*Math.sin(k-.68)+.23*Math.cos(5*t+.36)+lip;
     strand.push({x:.96*depth+.28*u,y:.6*w+.8*v,z:.96*u-.28*depth,r});
   }
-  fields.push({...courtField,strand});
-  return fields;
+  return [{...courtField,strand}];
 }

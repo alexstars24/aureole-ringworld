@@ -26,7 +26,7 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
   }
   function column(x:number,z:number,r:number,b:number,t:number){
     const tall=t-b>23;
-    B.cyl(x,z,r,b,t,tall?16:10,tall?[.092,.176,.174]:lime,stone);
+    B.shaft(x,z,r,b,t,tall?24:16,tall?[.092,.176,.174]:lime,stone);
     if(tall){
       // The high shafts change from dark water stone to pale carved
       // capitals. Brass binding marks the joints, not every course.
@@ -34,7 +34,7 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
         [b+2.59,.3,1.08,cream],[b+14.7,.22,1.09,brass],[t-3,1.42,1.1,cream],
         [t-1.58,.5,1.15,blue],[t-1.08,.29,1.23,brass]] as const)
         {
-          B.cyl(x,z,r*k,y,y+h,16,c,c===brass?METAL:stone);
+          B.shaft(x,z,r*k,y,y+h,24,c,c===brass?METAL:stone);
           body.add(s+x,originZ+z,2*r*k,2*r*k,y,y+h,true);
         }
     }
@@ -610,11 +610,11 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
     const px=centre+24.36*Math.cos(angle),pz=24.36*Math.sin(angle);
     column(px,pz,.73,floor+36,floor+52);
     const tip=floor+(i%2?59:63);
-    B.cyl(px,pz,.52,floor+55.8,tip,8,cream,stone);
+    B.shaft(px,pz,.52,floor+55.8,tip,8,cream,stone);
     body.add(s+px,originZ+pz,1.04,1.04,floor+55.8,tip,true);
     body.add(s+px,originZ+pz,1.1,1.1,floor+55.8,tip+.95,true);
-    B.cyl(px,pz,.7,tip-.3,tip+.35,8,brass,METAL);
-    B.cyl(px,pz,.24,tip+.35,tip+.95,8,brass,METAL);
+    B.shaft(px,pz,.7,tip-.3,tip+.35,8,brass,METAL);
+    B.shaft(px,pz,.24,tip+.35,tip+.95,8,brass,METAL);
   }
   // A flared drum carries the wider shell. Sixteen paired lights between
   // the ribs frame the sky from below. Keep the centre clear to the eye.
@@ -794,7 +794,7 @@ export function palace(B:Builder,body:Masonry,stair:Stair,seat:Seat){
   for(const k of [-1,1]){
     slab(133,.97*k,2.21,.18,h+.36,h+.58,chestnut,false,WOOD);
     slab(134,k*.97,.31,.2,h+.75,h+4.32,shade,false,JOINERY);
-    B.cyl(134,.97*k,.123,h+4.22,h+4.54,10,brass,METAL);
+    B.shaft(134,.97*k,.123,h+4.22,h+4.54,10,brass,METAL);
     slab(134,k*.97,.22,.22,h+4.53,h+4.61,chestnut);
     for(const x of [132,134])slab(x,k*.94,.241,.219,h+.02,h+.18,brass,false,METAL);
   }

@@ -60,7 +60,7 @@ const norm3 = (v: number[]) => {
 const sub3 = (a: number[], b: number[]) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
 /** Build local-space mesh buffers (pos, nrm, aInfo) from one or more island-local Strata.
- *  aInfo = (edgeDist, surfaceKind: 0=rock/cliff, 1=top-biome, 2=bed clast (edge stores tint), 3=ceramic, 4=brass). */
+ *  aInfo = (edgeDist, surfaceKind: 0=rock/cliff, 1=top-biome, 2=bed clast (edge stores tint)). */
 function buildTerrainGeometry(item: BuiltSkyIsland, blocks:Stone[]): THREE.BufferGeometry {
   const pos: number[] = [], nrm: number[] = [], info: number[] = [], idx: number[] = [];
   const { spec } = item;
@@ -101,19 +101,7 @@ function buildTerrainGeometry(item: BuiltSkyIsland, blocks:Stone[]): THREE.Buffe
       return i;
     }
     stratum.faces((points: Corner[], cut) => {
-      const cx = points.reduce((a, p) => a + p.x, 0) / points.length;
-      const cz = points.reduce((a, p) => a + p.z, 0) / points.length;
-
-      let topKind = 1; // smooth per-pixel grass/wet-shore/rock blend on top surfaces
-      if (kind === 'gallery') {
-        topKind = 0; // carved stone passage & gallery floor
-      } else if (spec.archetype === 'fragment' && spec.fragmentKind === 'rib') {
-        const c = Math.cos(spec.anchorPose.yaw), sn = Math.sin(spec.anchorPose.yaw);
-        const lz = Math.abs(-cx * sn + cz * c);
-        // Flush metal: a straight raised beam floated above sloping stone.
-        topKind = lz < .93 && Math.abs(cx*c+cz*sn)<spec.radius*.78 ? 4 : lz < 6.2 ? 3 : 0;
-      }
-
+      const topKind=kind==='gallery'?0:1;
       const top=points.map(p=>index(p,topKind,true)),bottom=points.map(p=>index(p,0,false));
       for(let i=1;i<points.length-1;i++){
         idx.push(top[0],top[i],top[i+1],bottom[0],bottom[i+1],bottom[i]);
@@ -294,7 +282,7 @@ function buildCoreAndVaultGeometry(spec: SkyIslandSpec): THREE.BufferGeometry {
   return geo;
 }
 
-function buildIslandGrass(item:BuiltSkyIsland):THREE.BufferGeometry|null{
+function buildIslandGrass(item:BuiltSkyIsland){
   const {spec}=item,st=item.localStrata[0].stratum;
   const rand=mulberry(12349);
   const pos: number[] = [], nrm: number[] = [], col: number[] = [], idx: number[] = [];
@@ -420,14 +408,31 @@ function buildIslandGrass(item:BuiltSkyIsland):THREE.BufferGeometry|null{
       }
     }
   }
-  if (!pos.length) return null;
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  geo.setAttribute('aRoot',new THREE.Float32BufferAttribute(roots,3));
-  geo.setAttribute('aTreeCol', new THREE.Float32BufferAttribute(col, 3));
-  geo.setIndex(idx);
-  return geo;
+  // A whole bank used to run through wind, lighting and the shadow
+  // cameras even when only a sliver of it could be seen. The root owns
+  // every triangle on its blade. Only the index lists are partitioned.
+  const cells=new Map<number,number[]>();
+  for(let i=0;i<idx.length;i+=3){
+    const j=3*idx[i],key=Math.floor(roots[j]/48)*64+Math.floor(roots[j+2]/48);
+    let cell=cells.get(key);
+    if(!cell)cells.set(key,cell=[]);
+    cell.push(idx[i],idx[i+1],idx[i+2]);
+  }
+  const attributes={
+    position:new THREE.Float32BufferAttribute(pos,3),
+    normal:new THREE.Float32BufferAttribute(nrm,3),
+    aRoot:new THREE.Float32BufferAttribute(roots,3),
+    aTreeCol:new THREE.Float32BufferAttribute(col,3)
+  };
+  const point=new THREE.Vector3();
+  return Array.from(cells.values(),indices=>{
+    const g=new THREE.BufferGeometry(),box=new THREE.Box3();
+    g.attributes=attributes;
+    g.setIndex(indices);
+    for(const i of indices)box.expandByPoint(point.fromArray(pos,3*i));
+    g.boundingSphere=box.getBoundingSphere(new THREE.Sphere());
+    return g;
+  });
 }
 
 // One sheet from the back of the bowl through the stone outlet. Sample
@@ -583,7 +588,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
     // Bending shortens the arc at these positive heights. Allow room for
     // crown motion. The animated jets and core keep independent bounds.
     function bound(geo:THREE.BufferGeometry,rotates=false){
-      geo.computeBoundingSphere();
+      if(!geo.boundingSphere)geo.computeBoundingSphere();
       const sphere=geo.boundingSphere!;
       const centre=sphere.center.clone();
       if(rotates){
@@ -633,12 +638,12 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         return dot(texture(C.ground,uv).depth(int(layer)).rgb.div(vec3(r,g,b)),vec3(.31,.55,.14)).clamp(.35,1.7).sub(1);
       };
       const height = ly.add(nMacro.mul(2.5)).add(lx.mul(.13));
-      const sideBed=mix(grain(L.strata,vec2(lx,height).div(46)),grain(L.strata,vec2(lz,height).div(39)),
+      const sideBed=mix(grain(L.strata,vec2(lx,height).div(14.3)),grain(L.strata,vec2(lz,height).div(12.6)),
         smoothstep(.26,.88,abs(nx)));
       // The lower gallery used to stretch the cliff chart across a
       // horizontal ceiling. Use the exposed bedding plane on both caps.
       const bed=mix(sideBed,grain(L.rock,vec2(lx,lz).div(14)),smoothstep(.36,.86,abs(vNy)));
-      const chips = grain(L.rock,vec2(lx.add(ly.mul(.68)),lz.sub(ly.mul(.54))).div(6.3));
+      const chips = grain(L.rock,vec2(lx.add(ly.mul(.68)),lz.sub(ly.mul(.54))).div(1.98));
       // Bedding continues through adjacent faces; oxidised seams are
       // exposed below the pale cap. Use the same skew in the foot ledges.
       const seam=height.mul(.35).add(lz.mul(.074)).add(lx.mul(.023))
@@ -655,7 +660,7 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const turfBase = mix(vec3(.108,.176,.062), vec3(.23,.207,.081), spec===court.island?goldMix.mul(.17):goldMix);
       // Use the same scan neighbourhood for the colour and tangent
       // slopes. Keep the islands' coordinates local to their moving pose.
-      const grassUV=vec2(lx,lz).div(4.8);
+      const grassUV=vec2(lx,lz).div(2.16);
       const cells=soilSamples(local.xz.add(vec2(nMid,nMacro)).mul(.42));
       const dx=dFdx(grassUV),dy=dFdy(grassUV);
       const sampleSod=(map:any)=>cells((uv:any,axes:any)=>texture(map,uv).depth(int(L.grass))
@@ -669,24 +674,19 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         .mul(smoothstep(-30,-34,lx)):float(0);
       const lay=sin(abs(lz).sub(5.8).mul(Math.PI/1.85)).mul(lawn)
         .mul(smoothstep(1.72,.28,abs(dFdx(lz)).add(abs(dFdy(lz)))));
-      const turfCol=turfBase.mul(mix(float(1),sod,lawn.mul(-.49).add(.87))).mul(vec3(.22,.16,.09).mul(ears).add(1));
+      const turfCol=turfBase.mul(mix(float(1),sod,lawn.mul(-.21).add(.87))).mul(vec3(.22,.16,.09).mul(ears).add(1));
       const isTopBiome = smoothstep(0.5, 0.8, vKind).mul(smoothstep(1.5, 1.2, vKind));
       const grassMask = isTopBiome
         .mul(smoothstep(0.72, 0.89, vNy.add(nMid.mul(0.08))))
         .mul(smoothstep(2.4, 8.2, vEdge.add(nMacro.mul(4.0))));
 
-      const isCeramic = smoothstep(2.5, 2.8, vKind).mul(smoothstep(3.5, 3.2, vKind));
-      const isBrass = smoothstep(3.5, 3.8, vKind);
-      const cerCol = vec3(0.08, 0.088, 0.105).mul(nFine.mul(0.06).add(0.97));
-      const brassCol = vec3(0.68, 0.49, 0.21).mul(nFine.mul(0.08).add(0.96));
-
       // Resolve the photographed slopes in island metres, not in screen space.
       // Project their gradients into the surface tangent plane. A bend from
       // cliff to roof must not flip the relief or stretch one scan vertically.
-      const stoneUV=vec2(lx.add(ly.mul(.68)),lz.sub(ly.mul(.54))).div(6.3);
+      const stoneUV=vec2(lx.add(ly.mul(.68)),lz.sub(ly.mul(.54))).div(1.98);
       const slope=(layer:number,uv:any)=>texture(C.normal,uv).depth(int(layer)).xy.mul(2).sub(1);
-      const cliffX=slope(L.strata,vec2(lx,height).div(46));
-      const cliffZ=slope(L.strata,vec2(lz,height).div(39));
+      const cliffX=slope(L.strata,vec2(lx,height).div(14.3));
+      const cliffZ=slope(L.strata,vec2(lz,height).div(12.6));
       const steep=mix(vec3(cliffX.x,cliffX.y,0),vec3(0,cliffZ.y,cliffZ.x),smoothstep(.26,.88,abs(nx)));
       const rock=slope(L.rock,stoneUV);
       const sodSlope=sampleSod(C.normal).xy.mul(2).sub(1);
@@ -699,14 +699,12 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       const crossWay=abs(lx).sub(5.1).max(abs(lz).sub(47));
       const avenue=abs(lz).sub(5.8).max(lx.add(59).abs().sub(55));
       const landing=length(vec2(lx.sub(royalGarden.arrival),lz)).sub(12);
-      const port=abs(lx.sub(royalGarden.arrival)).sub(3.48).max(abs(lz.add(41)).sub(42));
-      const turn=abs(lz.add(82)).sub(3.48).max(abs(lx.add(121)).sub(13));
       // Extend the processional paving to both outer flights, without
       // projecting a second mesh over the sloping earth.
       const wings=abs(abs(lz).sub(court.walkZ)).sub(4.1).max(lx.add(6).abs().sub(17));
       const lodge=abs(abs(lz).sub(court.wingZ)).sub(5.6).max(lx.add(6).abs().sub(17));
       const fork=abs(lx.add(19)).sub(3.55).max(abs(abs(lz).sub(78)).sub(34));
-      const verge=radius.sub(32).min(lane).min(crossWay).min(avenue).min(landing).min(wings).min(lodge).min(fork).min(port).min(turn);
+      const verge=radius.sub(32).min(lane).min(crossWay).min(avenue).min(landing).min(wings).min(lodge).min(fork);
       const fringe=abs(dFdx(verge)).add(abs(dFdy(verge))).mul(.54).max(.055);
       const paved=spec===court.island?smoothstep(fringe,fringe.negate(),verge).mul(isTopBiome):float(0);
       const localSlope=mix(rockSlope,vec3(sodSlope.x.sub(lay.mul(.25)),0,sodSlope.y).mul(.54),grassMask.mul(paved.oneMinus()))
@@ -779,12 +777,9 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         alb=mix(alb,mix(clast,peat,shade.mul(.86).mul(smoothstep(-.48,.14,height))).mul(vEdge),step(1.9,vKind).mul(step(vKind,2.1)));
       }
 
-      alb = mix(alb, cerCol, isCeramic);
-      alb = mix(alb, brassCol, isBrass);
-
       mat.colorNode = alb;
-      mat.roughnessNode = mix(mix(paved.mul(-.27).add(.88), float(0.42), isCeramic), float(0.28), isBrass);
-      mat.metalnessNode = mix(mix(float(0.02), float(0.35), isCeramic), float(0.72), isBrass);
+      mat.roughnessNode = paved.mul(-.27).add(.88);
+      mat.metalnessNode = float(.02);
 
       const day: any = varying(C.shadowFn({ P: worldP, L: C.uSun }), 'vDaySky');
       const up = dot(nW, fr.up).mul(0.5).add(0.5);
@@ -807,8 +802,8 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
 
     // The two upland grasses share a bent blade and a distance envelope.
     {
-      const treeGeo = spec.pool||spec===court.island?buildIslandGrass(item):null;
-      if (treeGeo) {
+      const parcels=buildIslandGrass(item);
+      if(parcels.length){
         const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
         const p: any = positionGeometry, n: any = normalGeometry;
         const aTreeCol: any = attribute('aTreeCol', 'vec3');
@@ -840,37 +835,38 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         const up = dot(nW, fr.up).mul(0.5).add(0.5);
         mat.emissiveNode = vCol.mul(ambient(day, up, C.uSunE, dot(fr.up,C.uSun)));
 
-        const mesh = new THREE.Mesh(treeGeo, mat);
-        // A narrow leaf cannot cast in a two-metre sun texel. Keep
-        // actual moving shadows on the bank, not on the whole ring.
-        bound(treeGeo);
-        mesh.name=spec.pool?'Spring sedges':'West meadow';
-        mesh.layers.set(NEAR_CASTER);
-        banks.push({mesh,end});
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        group.add(mesh);
+        for(const treeGeo of parcels){
+          const mesh = new THREE.Mesh(treeGeo, mat);
+          // A narrow leaf cannot cast in a two-metre sun texel. Keep
+          // actual moving shadows on the bank, not on the whole ring.
+          bound(treeGeo);
+          mesh.name=spec.pool?'Spring sedges':'West meadow';
+          mesh.layers.set(NEAR_CASTER);
+          banks.push({mesh,end});
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          group.add(mesh);
+        }
       }
     }
 
     // ---- 3. Field bodies and enclosed bearing ----
+    for(const field of fieldBodies(spec)){
+      const offset=field.centre;
+      const skin=fieldSkin(field);
+      skin.userData.coreOffset=offset;
+      bound(skin,true);
+      const coreMesh=new THREE.Mesh(skin,fieldMaterial(C,uPose,offset,spec.core?.tint==='cold'));
+      coreMesh.name='Field null '+spec.id+(field.strand.length?' exterior':' vault');
+      coreMesh.castShadow=true;
+      group.add(coreMesh);
+    }
     if (spec.core) {
       const geo = buildCoreAndVaultGeometry(spec);
       const [cx, cy, cz] = geo.userData.coreOffset as [number, number, number];
       const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
       const p: any = positionGeometry, n: any = normalGeometry;
       const aSpin: any = attribute('aSpin', 'vec2'), aAux: any = attribute('aAux', 'vec2');
-
-      for(const field of fieldBodies(spec)){
-        const offset=field.centre;
-        const skin=fieldSkin(field);
-        skin.userData.coreOffset=offset;
-        bound(skin,true);
-        const coreMesh=new THREE.Mesh(skin,fieldMaterial(C,uPose,offset,spec.core.tint==='cold'));
-        coreMesh.name='Field null '+spec.id+(field.strand.length?' exterior':' vault');
-        coreMesh.castShadow=true;
-        group.add(coreMesh);
-      }
 
       const ang = aSpin.x.mul(C.uTime);
       const ca = cos(ang), sa = sin(ang);

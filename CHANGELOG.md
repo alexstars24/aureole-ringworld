@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-15 · Codex · [Solid royal island, one field core and sharper surfaces](docs/concepts/court-and-surfaces.jpg). Close column ends, fold individual leaves, reuse distant mesh buffers and skip hidden terrain and grass work. [Measurements and limits](docs/DEVLOG.md). Build only from `a3eb2fe`; field products included.
+
 - 2026-12-15 · Codex · [Rebuild three field crowns](docs/concepts/field-forks.jpg) with measured broadleaf forks, smaller dry sprays and irregular needle whorls. Taper distant twigs, skip unchanged plant uploads and test terrain depth before shading. [Moving results and limits](docs/DEVLOG.md). Build only from `c54c0dd`.
 
 - 2026-12-15 · Codex · [Separate overlapping sprays and fold close foliage along a central vein](docs/concepts/leaf-structure.jpg). Compare one Poly Haven tree without packaging it. Dry valley still below 30 fps. Build only from `11c40ab`.

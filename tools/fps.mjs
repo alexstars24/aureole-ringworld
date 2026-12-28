@@ -1,6 +1,7 @@
 // Real game-loop frame rate per view: the normal requestAnimationFrame loop at the owner's
 // display density (2x) and the game's own render scale, counted over a few seconds.
 // MOVE=1 node tools/fps.mjs [seconds=4] [build]  (omit MOVE for stationary)
+// WORK=1 samples a main-pass frame separately, before timed motion.
 // ADAPT=1 measures live play, otherwise use fixed pixels. Repeat with
 // ONLY=<list from the last line> after the initial survey.
 import { pathToFileURL } from 'node:url';
@@ -33,6 +34,31 @@ for (const v of views) {
   await p.evaluate(`(() => { ${v.code}; })()`);
   // Let first-use pipelines and shadow maps settle on both builds.
   await p.waitForTimeout(Number(process.env.WARMUP_MS||3500));
+  if(process.env.WORK==='1'){
+    const work=await p.evaluate(async()=>{
+      // The renderer counters include light maps and full-screen passes.
+      // Count only the multisampled scene. Restore the backend before timing.
+      const backend=window.__dbg.RS.renderer.backend,draw=backend.draw;
+      let triangles=0,calls=0;
+      await new Promise(requestAnimationFrame);
+      try{
+        backend.draw=function(object,info){
+          const before=info.render.triangles;
+          const result=draw.call(this,object,info);
+          if(object.context.sampleCount===4){
+            triangles+=info.render.triangles-before;
+            calls++;
+          }
+          return result;
+        };
+        await new Promise(requestAnimationFrame);
+      }finally{backend.draw=draw;}
+      if(!calls||!triangles)throw Error('Missing 4x scene pass');
+      return {triangles,calls};
+    });
+    console.log(v.name,'main pass',work.triangles,'triangles',work.calls,'calls');
+    await p.evaluate(()=>new Promise(requestAnimationFrame));
+  }
   const result=await p.evaluate(async ({duration,travel,reach})=>{
     const d=window.__dbg, cam=d.cam, start={...cam}, times=[];
     const first=performance.now(),f=d.frames(),js=d.jsMs();

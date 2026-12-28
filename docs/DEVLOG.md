@@ -2,6 +2,28 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Court, near detail and submitted geometry · Codex
+
+[Matched camera study](concepts/court-and-surfaces.jpg). Top three rows are whole frames; remaining rows are native crops of 1152 × 720 captures. Baseline 30efd04, new visuals before the separate a3eb2fe controls change. The merged build retains that change. Build only from a3eb2fe; no world or places rebake. No library tree downloads.
+
+- Delete the twenty relay fragments, lower royal service room, access ramp, bearing and obsolete contacts. Continuous keel under the paved royal approach. Needlewater remains separate. The visible field uses a 6.2 m radius sphere and a segmented conductor with moving light. Reuse physical sweeps. Structural shafts now have end caps, smooth radial normals and continuous face distance; intentional bores stay open.
+- Retain blade-scale texture on the understorey, finer aligned colour and normal sampling on mountain walls and boulders, more rounded wear on the shared fracture volume, and finer chip relief across masonry. Reduce smoothing of resolved display edges. Separate the native 512 px leaf array from the 256 px projected crowns and add individual folded leaves to selected sprays. Not every leaf is solid; distant mountains still use the existing terrain survey. Remaining issue: the court stone can still read evenly lit and the turf is subtle.
+- Drop the full land prepass. Isolate the opening mask on passage tiles, use strict depth behind the wet shelf and skip unused projections. Build index-only distant cuts off the main thread. Partition the island meadow by roots before evaluating wind and light; no new draw radius or change to pixel policy. Retain original geometry on simplifier failure.
+- Plant promotion, disk build, 3 workshop and 360 game tests after pulling a3eb2fe. 27 scene views. During development the contact survey covered 600 sites, 43,147 trees and 178,406 stone observations; 463 close pairs and no exposed intersection reported. The brush check now uses the populated survey rather than the previous camera's culled subset. On the merged file, three 4.07 m walks at palace-stair, court-lawn and ground-meadow-eye returned within tolerance (28 / 138 / 417 micro-turn reversal pixels; not a claim of no shimmer).
+
+Chrome WebGPU, 1920 × 1248 fixed, 3.85 s warmup, 5 s motion, old build then merged. WORK=1 counts one main pass just before each route, not shadow passes, post, time, or visible pixels. Both releases use four coverage samples. Median 34.8 → 38.9 fps. Frames >50 ms 55 → 44. Noisy shared machine; not an attribution to any single change.
+
+| Route | Main triangles (thousands) | Calls | fps | p95 ms | >50 ms |
+|---|---:|---:|---:|---:|---:|
+| thorn-fork | 2128 / 1627 | 122 / 107 | 28.2 / 29.0 | 57.1 / 52.2 | 10 / 9 |
+| waterline | 2196 / 1413 | 117 / 105 | 24.3 / 25.6 | 58.2 / 67.2 | 19 / 26 |
+| field-west | 2173 / 1692 | 107 / 102 | 37.8 / 40.4 | 46.0 / 40.3 | 6 / 1 |
+| palace-stair | 2148 / 1455 | 105 / 96 | 36.1 / 44.7 | 50.3 / 37.1 | 9 / 3 |
+| ground-meadow-eye | 1185 / 1012 | 80 / 80 | 33.5 / 37.4 | 47.1 / 40.2 | 6 / 2 |
+| cedar-vale | 870 / 732 | 83 / 83 | 39.4 / 43.1 | 43.6 / 39.0 | 5 / 3 |
+
+Reverse order (6 s warmup, 7 s motion; release with worker failure handling first): thorn-fork 15.0 vs old 25.0 fps, p95 99.8 vs 63.8 ms, 86 vs 39 long frames; waterline 19.4 vs old 21.0 fps, p95 89.9 vs 80.6 ms, 66 vs 40 long frames. Storage and security services were busy during this run; this is not a controlled attribution. The 30 fps and pacing gates remain open. Prioritise the high-cost water view and dry forest, isolating shading, transparency, main-thread scheduling and resource pressure on a quiet system before further increasing surface cost. Do not infer steady fps from the geometry reductions.
+
 ## 2026-12-15 · Field forks and visibility · Codex
 
 From `c54c0dd`: `npm run build` only. Promoted plants and crown projection are tracked; no world, places or save changes. [In-game pairs and native crops](concepts/field-forks.jpg) · [source](../ASSETS.md#tree-reference-and-field-derivative--2026-12-15). No change to resolution, draw ranges or the adaptive policy.

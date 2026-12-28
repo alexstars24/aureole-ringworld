@@ -27,7 +27,8 @@ function singleFile(): Plugin {
         delete bundle[name];
       }
       const notice=fs.readFileSync('src/assets/score/LICENSE.md','utf8');
-      html.source = src.replace('</body>',()=>`<script type="text/plain" id="score-license">${notice}</script></body>`);
+      const meshLicense=fs.readFileSync('node_modules/meshoptimizer/LICENSE.md','utf8');
+      html.source = src.replace('</body>',()=>`<script type="text/plain" id="score-license">${notice}</script><script type="text/plain" id="meshoptimizer-license">${meshLicense}</script></body>`);
     },
     closeBundle() {
       if (fs.existsSync('dist/index.html')) { fs.copyFileSync('dist/index.html', process.env.RINGWORLD_OUTPUT || 'Ringworld.html'); fs.rmSync('dist', { recursive: true, force: true }); }

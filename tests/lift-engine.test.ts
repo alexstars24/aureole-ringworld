@@ -7,7 +7,7 @@ import {buildLift} from '../src/render/lift-engine.ts';
 
 const m=new Masonry(),islands=buildSkyIslands(m);
 
-it('closes every cut inside its grid, including tilted relay stones',()=>{
+it('closes every cut inside its grid, including the cascade shelf',()=>{
   let n=0;
   for(const island of islands)for(const {stratum:b} of island.localStrata){
     const open=b.vertices.some((v,i)=>v.edge>=0&&
@@ -15,7 +15,7 @@ it('closes every cut inside its grid, including tilted relay stones',()=>{
     expect(open,island.spec.id).toBe(false);
     n++;
   }
-  expect(n).toBeGreaterThan(20);
+  expect(n).toBe(3);
 });
 
 it('grades both approaches continuously up to the field',()=>{
@@ -72,17 +72,14 @@ it('keeps a clear floor, roof and rotating envelope in each vault',()=>{
 });
 
 it('keeps real air between the null, its return path and the island',()=>{
-  const {spec}=islands[0],{radius,strand,centre}=fieldBodies(spec)[1];
+  const {spec}=islands[0],{radius,strand,centre}=fieldBodies(spec)[0];
   const {s,z,h}=spec.anchorPose;
   const X=s+centre[0],Z=z+centre[2],y=h+spec.dropOffset+centre[1];
   expect([X,Z]).toEqual([s,z]);
   expect(y-radius).toBeGreaterThan(h+30);
-  expect(m.eyeGap(11006,442,414.5,1)).toBeLessThan(0);
-  // The approach is open under the field. The service bearing stays
-  // in its original chamber and no arm reaches the two stair flights.
+  // The approach stays open below the only exterior field.
+  expect(fieldBodies(spec)).toHaveLength(1);
   for(let dx=-14;dx<=14;dx++)expect(m.eyeGap(s+dx,z,h+18,1)).toBeGreaterThan(0);
-  const [u,v,w]=spec.core!.localPos;
-  expect(m.eyeGap(s+u,z+w,h+v,0)).toBeLessThan(0);
   expect(m.support(X,Z,y+radius+.1)).toBeCloseTo(y+radius);
   expect(m.soffit(X,Z,y-radius-.1)).toBeCloseTo(y-radius);
   expect(m.eyeGap(X,Z,y+radius+1,.3)).toBeGreaterThan(0);
@@ -102,7 +99,7 @@ it('keeps real air between the null, its return path and the island',()=>{
     }
   }
   expect(clearance).toBeGreaterThan(1.9);
-  const g=fieldSkin(fieldBodies(spec)[1]);
+  const g=fieldSkin(fieldBodies(spec)[0]);
   const p=g.attributes.position,n=g.attributes.normal;
   let largest=-Infinity;
   for(let i=0;i<p.count;i++){
@@ -110,29 +107,4 @@ it('keeps real air between the null, its return path and the island',()=>{
     largest=Math.max(largest,m.eyeGap(X+p.getX(i),Z+p.getZ(i),y+p.getY(i),0));
   }
   expect(largest).toBeLessThan(.02);
-});
-
-it('walks the west descent into the service gallery in both directions',()=>{
-  const {s,z,h}=islands[0].spec.anchorPose;
-  for(const drift of [-1.25,0,1.25])for(const sign of [1,-1]){
-    const path=[[-115,-82],[-143,-82],[-143,0],[0,0],[35,13.755]];
-    if(sign<0)path.reverse();
-    let y=h+(sign>0?4.1:-21.6),step=0,gap=Infinity,driftMax=0;
-    for(let k=1;k<path.length;k++){
-      const [a,b]=path[k-1],[c,d]=path[k],n=Math.ceil(Math.hypot(c-a,d-b)/.15);
-      for(let j=0;j<=n;j++){
-        const X=s+a+(c-a)*j/n+drift,Z=z+b+(d-b)*j/n+drift;
-        const next=m.support(X,Z,y);
-        step=Math.max(step,Math.abs(next-y));
-        const [x,w]=m.push(X,Z,y,.32,1.82);
-        driftMax=Math.max(driftMax,Math.hypot(x-X,w-Z));
-        y=next;
-        gap=Math.min(gap,m.eyeGap(X,Z,y+1.59,.25));
-      }
-    }
-    expect(step).toBeLessThan(.23);
-    expect(gap).toBeGreaterThan(.4);
-    expect(driftMax).toBeLessThan(.001);
-    expect(y-h).toBeCloseTo(sign>0?-21.6:4.1,1);
-  }
 });

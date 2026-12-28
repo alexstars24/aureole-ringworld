@@ -35,6 +35,14 @@ def displacements(specimen, coarse):
                 index=lo+k*2+(i-start)%2
                 target=Vector(coarse.xyz[index]).lerp(Vector(coarse.xyz[index+2]),t-k)
             shifts[i]=target-Vector(specimen.xyz[i])
+    for key,t,base in specimen.blades:
+        lo,hi,socket=coarse.strips[key]
+        # Fold into the same moving rib, never shed a detached tip.
+        if hi>lo:
+            a,b,c,d=map(Vector,coarse.xyz[lo:hi])
+            socket=a.lerp(b,.5).lerp(c.lerp(d,.5),t)
+        for i in range(base,base+6):
+            shifts[i]=socket-Vector(specimen.xyz[i])
     return shifts
 
 def encode(specimen, scale, coarse):

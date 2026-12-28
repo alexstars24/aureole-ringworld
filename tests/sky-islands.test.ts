@@ -8,14 +8,14 @@ import { roadAt } from '../src/ring/trails.ts';
 import { createPlayer, idleInput, type World } from '../src/game/player.ts';
 
 describe('pilot sky islands', () => {
-  it('keeps all islands floating with valid parentage and safe ground footprints', () => {
+  it('keeps all islands floating with unique identities and safe ground footprints', () => {
     const ids = new Set(PILOT_ISLANDS.map(q => q.id));
+    expect(ids.size).toBe(PILOT_ISLANDS.length);
     for (const q of PILOT_ISLANDS) {
       expect(q.status).toBe('floating');
       expect(q.dropOffset).toBe(0);
-      if (q.parentId) expect(ids.has(q.parentId)).toBe(true);
-      if (q.core) {
-        expect(q.core.intact).toBe(true);
+      if(q.core)expect(q.core.intact).toBe(true);
+      {
         expect(q.impactTarget).toBeDefined();
         const t = q.impactTarget!;
         for (const town of seats) {
@@ -26,43 +26,22 @@ describe('pilot sky islands', () => {
     }
   });
 
-  it('seals the Oculus terrace while hiding the core inside an enclosed reachable mountain chamber', () => {
-    const masonry = new Masonry();
-    const built = buildSkyIslands(masonry);
-    const oculus = built.find(q => q.spec.id === 'I-01')!;
-    const { s, z, h } = oculus.spec.anchorPose;
-    const [cs, ch, cz] = oculus.spec.core!.localPos;
-
-    for(const x of [0,14]){
-      expect(masonry.support(s+x,z,h+18)).toBeCloseTo(h+16.8);
-      expect(masonry.eyeGap(s+x,z,h+10,.1)).toBeLessThan(0);
+  it('fills the former passage, bearing and entrance with a single mass',()=>{
+    const m=new Masonry(),[island]=buildSkyIslands(m);
+    expect(island.worldStrata).toHaveLength(1);
+    expect(island.spec.core).toBeUndefined();
+    const {s,z,h}=island.spec.anchorPose;
+    for(let x=-95;x<=60;x+=5){
+      const y=z+.393*Math.max(0,x);
+      const cut=island.worldStrata[0].at(s+x,y)!;
+      expect(cut.low).toBeLessThan(h-22);
+      expect(cut.high).toBeGreaterThan(h);
+      expect(m.eyeGap(s+x,y,h-15,.18)).toBeLessThan(0);
     }
-
-    // Upper approach meadow arm has broad walkable support
-    const apronH = masonry.support(s - 64, z + 42, h + 30);
-    expect(apronH).toBeGreaterThan(h - 2);
-    expect(apronH).toBeLessThan(h + 20);
-
-    // Narrow entry passage from hanging gallery into hidden chamber has floor + solid mountain roof
-    const ps = s + 38, pz = z + 15;
-    const passFloor = masonry.support(ps, pz, h - 18);
-    const passCeil = masonry.soffit(ps, pz, passFloor + 1.5);
-    expect(passFloor).toBeGreaterThan(h - 26);
-    expect(passCeil - passFloor).toBeGreaterThanOrEqual(4.5);
-
-    // Core sits enclosed inside the mountain belly: solid upper mountain rock directly overhead
-    const roofOverCore = masonry.support(s + cs, z + cz, h + 50);
-    expect(roofOverCore).toBeGreaterThan(h + 15);
-    // Walkable chamber floor beside the core inside the enclosed vault
-    const chamberFloor = masonry.support(s + cs - 8, z + cz - 3, h - 16);
-    const chamberCeil = masonry.soffit(s + cs - 8, z + cz - 3, chamberFloor + 1.5);
-    expect(chamberFloor).toBeGreaterThan(h - 25);
-    expect(chamberCeil - chamberFloor).toBeGreaterThanOrEqual(8);
-    // Core itself is solid inside the vault
-    expect(masonry.support(s + cs, z + cz, h + ch + 6)).toBeCloseTo(h + ch + oculus.spec.core!.radius, 1);
+    expect(island.worldStrata[0].at(s-143,z-51)!.edge).toBeLessThan(0);
   });
 
-  it('shares both vaults with the camera and body without closing the entrance',()=>{
+  it('shares the waterfall vault with the camera and body without closing the entrance',()=>{
     const m=new Masonry();
     buildSkyIslands(m);
     for(const {core,anchorPose:p} of PILOT_ISLANDS){
@@ -117,7 +96,7 @@ describe('pilot sky islands', () => {
     expect(locality({ ...hall, h }).name).toBe(court.name);
     expect(locality({ ...hall, h: 155 }).name).not.toBe(court.name);
     expect(islandView(hall.s, z)!.h).toBeGreaterThan(690);
-    for (const island of PILOT_ISLANDS.filter(q => q.core)) {
+    for (const island of PILOT_ISLANDS) {
       const p = island.anchorPose;
       expect(locality(p).name).toBe(island.name);
       expect(locality({ ...p, h: island.impactTarget!.restingH }).name).not.toBe(island.name);
@@ -191,7 +170,7 @@ describe('pilot sky islands', () => {
     const m=new Masonry();
     const islands=buildSkyIslands(m);
     const all=islandGroves(m.strata);
-    for(const {spec,worldStrata} of islands.filter(q=>q.spec.core)){
+    for(const {spec,worldStrata} of islands){
       const p=spec.anchorPose;
       const trees=all.filter(t=>t.kind===0&&Math.hypot(t.s-p.s,t.z-p.z)<spec.radius);
       expect(trees.length).toBeGreaterThan(35);
@@ -249,25 +228,11 @@ describe('pilot sky islands', () => {
     expect(foot.s).toBeCloseTo(lip.s+speed(f.run)*path.duration*f.dirS+foot.ds);
   });
 
-  it('rings High Downs Oculus with walkable floating rock shards clear of the island hull and palace', () => {
-    const masonry = new Masonry();
-    const built = buildSkyIslands(masonry);
-    const oculus = built.find(q => q.spec.id === 'I-01')!;
-    const upper = oculus.worldStrata[0];
-    const skirt = built.filter(q => q.spec.archetype === 'fragment' && q.spec.parentId === 'I-01');
-    expect(skirt.length).toBeGreaterThanOrEqual(15);
-
-    for (const frag of skirt) {
-      const { s, z, h } = frag.spec.anchorPose;
-      expect(Math.abs(z)).toBeLessThan(1050);
-      // Every shard has walkable support near its centre
-      const top = masonry.support(s, z, h + 15);
-      expect(top).toBeGreaterThan(h - 4);
-      expect(top).toBeLessThan(h + 12);
-      // Shards never overlap the main Oculus rock body or east palace shoulder
-      const sample = upper.at(s, z);
-      expect(!sample || sample.edge <= 0).toBe(true);
-    }
+  it('has no relay or skirt fragments in the drawing or the collision survey',()=>{
+    const m=new Masonry(),built=buildSkyIslands(m);
+    expect(built.map(x=>x.spec.id)).toEqual(['I-01','I-02']);
+    for(const [s,z] of [[10720,365],[10945,635],[11295,510],[10995,-420]])
+      expect(m.strata.some(q=>(q.at(s,z)?.edge??-1)>=0)).toBe(false);
   });
 
   it('keeps gliding energy-limited without artificial updraft lift and allows dive, fold, relaunch, and banking', () => {

@@ -4,6 +4,10 @@
 
 [Tree Small 02](https://polyhaven.com/a/tree_small_02) by Rico Cilliers, Poly Haven ([CC0](https://polyhaven.com/license)). The [bottom right comparison](docs/concepts/leaf-structure.jpg) uses the lower cut from the 1K Blender package with a temporary game material. For the subsequent field release, [trace.py](art/plants/trace.py) extracted 56 branching paths from its wood into [fork.json](art/plants/fork.json). These paths inform the Bower geometry, timber contacts and distant crown projection. The original triangles, Blender file and textures are not distributed.
 
+## Court and surfaces · 2026-12-15
+
+Original segmented conductor, pillar geometry, leaf profiles and [game captures](docs/concepts/court-and-surfaces.jpg). The offline file embeds the simplifier from [meshoptimizer](https://github.com/zeux/meshoptimizer), MIT, copyright 2016–2026 Arseny Kapoulkine. Its license ships in the HTML. No third-party tree mesh is added.
+
 ## Herbarium · 2026-12-15
 
 Procedural geometry (Bower uses the measured paths above), foliage drawings, bark colour and normal in [art/plants](art/plants/). The [review plate](docs/concepts/herbarium.jpg) pairs crops of existing [grass scale](docs/concepts/grass-scale-studies.jpg), [savanna](docs/concepts/savanna-studies.jpg) and [wild country](docs/concepts/wilds.jpg) studies with renders of the exported GLB. The studies are visual references, not texture inputs or photographs. No third-party plant texture.

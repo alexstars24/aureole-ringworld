@@ -22,7 +22,7 @@
 | 09 | Playable protagonist. Match both cameras, action hands, held objects, shadow and collision to one pose. Test stairs, confined rooms, water entry, mounting, clipping and moving frame cost. |
 | 10 | Ecotones across the whole ring. Explain boundaries by drainage, exposure, soils and land use, not bands of colour. |
 | 11 | Exposed ground. Remove repeating lines, grid, dirty patches and stretched grain across sand, volcanic slopes, marsh, rock and beds. |
-| 12 | Royal island and neighbouring islands. One visible court core, retire redundant lower vault and contacts, restore bedrock, natural silhouette and ceremonial terraces. |
+| 12 | Royal island: solid footing, one visible core and fragment retirement brought forward. Review the silhouette, worn terraces, load-bearing details and field animation in motion. |
 | 13 | Mountain, cliff and underground structure. Continuous grade over descending caves, flooded routes and real relief. |
 | 14 | Rivers, shallows, beds, lake, falls, streams, wetlands and groundwater. Check flow and depth from bank and below. |
 | 15 | Architectural parts. Construct backs, undersides, openings and joints as carefully as facades. |
@@ -65,7 +65,7 @@ Keep editable sources, maps, licence records and portable exports independent of
 
 **Distance review is a world check.** Revisit each surface in the three views (on foot, at an angle across it, then from the opposite slope). Compare the same hill at the same hour: do the stand, breaks in the canopy and lit face stay in the same place? Inspect open grass, cut banks, dunefields, wet ground, snow, roof seams and isolated trees. Keep the 40 fps goal open, particularly the mill stream and the lake. Do not trade grey patches for featureless ground.
 
-**Hold the core redesign.** The new forecourt position is live; keep the approach between the two stairs legible and a solid floor below it. The current knot is a test object, not the target silhouette. Before another art pass, compare real edges against their collision surfaces, look for flat or repeated materials under grazing light, and check slow pans, stops and return views. Include tree forks, the court's west ramp, roof folds, water margins and distant vegetation. Then replace the core's underlying form, not just its colour or lighting. Aim for a single striking piece of advanced technology, not an inverted building or settlement.
+**Court and surface review.** [In-game comparison](concepts/court-and-surfaces.jpg). Review the new instrument from both stairways and below; keep the palace solid and the separate Cascade accessible. Judge surface clarity at grazing angles across towns, rock, leaves and grass. Check actual long frames as well as geometry budgets: reducing submitted triangles alone has not established a 30 fps floor.
 
 **Repeatable journey:** keep a controlled 15–30 minute route alongside random starts. Walk from a furnished house through a village, cross a working bridge, follow a stream into the woods, go below ground, emerge to the first clear view of the court, then approach by wing and walk inside. Stop and look back at every change of surface. Repeat in different light and from the reverse direction.
 

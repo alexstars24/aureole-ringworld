@@ -141,6 +141,17 @@ for tile in range(8):
 draw=ImageDraw.Draw(atlas)
 for i in range(512):
     draw.line((1536,512+i,1615,512+i),fill=rgb((142,157,67),1.26-i*.00093))
+# The panicle stops at u=.786. Its outer gutter holds a single leaf
+# for close shoots; no additional layer or texture binding.
+blade=Image.new('RGBA',(96*S,224*S))
+pen=ImageDraw.Draw(blade)
+leaf((48,216),0,208,34,(117,155,61),True)
+for y in range(18,210,12):
+    for sign in (-1,1):
+        span=27*m.sin(m.pi*(y-8)/208)**.74
+        line((48,y),(48+sign*span,y-11),(147,175,79),1.1)
+line((48,222),(48,14),(163,188,88),2.2)
+atlas.paste(blade.resize((96,224),Image.Resampling.LANCZOS),(1536+414,512+145))
 atlas.save(OUT/'sprays.png')
 
 # Periodic noise: interpolate a small wrapped grid, then displace narrow

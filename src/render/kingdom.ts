@@ -45,7 +45,7 @@ export function kingdom(B:Builder, floor:(s:number,z:number)=>number,sites:Place
      body.add(s+x,z+d,w,l,b,t,false,deck);
  }
  function shaft(x:number,d:number,r:number,b:number,t:number,color=chalk,solid=false,n=12){
-   B.cyl(x,d,r,b,t,n,color,color===gold?METAL:stone);
+   B.shaft(x,d,r,b,t,n,color,color===gold?METAL:stone);
    if(solid||r>=.04&&t-b>=.12)body.add(s+x,z+d,2*r,2*r,b,t,true);
  }
  function taper(x:number,d:number,r:number,r2:number,y:number,t:number,c:number[],sides=12){
