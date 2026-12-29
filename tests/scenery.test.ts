@@ -4,6 +4,7 @@ import {Neighbours} from '../src/game/neighbours.ts';
 import {rockCuts} from '../src/render/fracture.ts';
 import {broadleaf,conifer,WALK} from '../src/render/tree-model.ts';
 import {spruceSeed,oakSeed,thornSeeds,alderSeed} from '../src/render/branching.ts';
+import {Builder,STONE} from '../src/render/masonry-kit.ts';
 import {CIRC} from '../src/ring/const.ts';
 
 const joint=(x:number,y:number,r:number):Joint=>({x,y,z:0,r,fixed:true});
@@ -155,4 +156,28 @@ it('passes fine shoots in survey flight but retains a slender trunk and heavy fo
   expect(n.cameraGap(2.5,0,3,.01)).toBeGreaterThan(0);
   expect(n.cameraGap(-2.5,0,3,.01)).toBeLessThan(0);
   expect(n.cameraGap(0,0,3,.01)).toBeLessThan(0);
+});
+
+it('closes a dressed shaft and keeps its roll inside the support radius',()=>{
+  const b=new Builder();
+  b.at(0,0,Math.PI/2);
+  b.shaft(0,0,.72,10,15,8,[1,1,1],STONE);
+  const {pos}=b.finish();
+  const edges=new Map<string,number>(),levels=new Set<number>();
+  function key(i:number){
+    const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2];
+    const h=CIRC/(2*Math.PI)-Math.hypot(x,y);
+    const u=Math.atan2(x,-y)*CIRC/(2*Math.PI);
+    expect(Math.hypot(u,z)).toBeLessThan(.7201);
+    levels.add(Math.round(h*1000));
+    return [x,y,z].map(v=>Math.round(v*1e4)).join('/');
+  }
+  const keys=Array.from({length:pos.length/3},(_,i)=>key(i));
+  for(let i=0;i<b.idx.length;i+=3)for(let j=0;j<3;j++){
+    const a=keys[b.idx[i+j]],c=keys[b.idx[i+(j+1)%3]];
+    const k=a<c?a+' '+c:c+' '+a;
+    edges.set(k,(edges.get(k)??0)+(a<c?1:-1));
+  }
+  expect(levels.size).toBe(4);
+  expect([...edges.values()].every(n=>n===0)).toBe(true);
 });

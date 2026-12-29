@@ -6,6 +6,8 @@ Build a plausible country around a single extraordinary sight: the landscape ret
 
 [Court and surface comparison](concepts/court-and-surfaces.jpg) — same lens, light and output dimensions. Inspect the whole approach before comparing unscaled crops. Keep broadleaf folds at the scale of a shoot; the remaining clustered leaves are still cutouts. Judge masonry by the grain inside a block, not by making the blocks smaller.
 
+[Surface scale review](concepts/surface-scale.jpg) — left 40a11e0, right revised. Unscaled 502 × 205 excerpts of matched 1152 × 720 game frames, top to bottom: crown-study, cliff-lane, palace-stair, ground-meadow-eye, thorn-stone and waterline. Compare grain within a block and changes in the rock outline separately. No additional display sharpening. The canopy still reveals clusters on a common surface. The distant green-to-mineral transition is not resolved. Review both in motion before judging the next asset.
+
 ## Herbarium review
 
 [Habitat references and three distances](concepts/herbarium.jpg) · [Rebuild the editable library and interactive viewer](../art/README.md). These are working labels, not new species in the lore. Each row starts at its own framing. The next two cameras are 1.8× and 3.6× as far from that subject. Use Cuts.jpg or toggle geometry in the viewer to isolate the change in mesh alone.

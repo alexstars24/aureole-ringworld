@@ -422,7 +422,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // Retire individual pebbles before an oblique footprint spans a patch.
     const groundFade = smoothstep(.29,.056,max(pixel,spacing.mul(.56)));
     const detailG=photo(groundFade);
-    const turfScale=3.12;
+    const turfScale=2.12,rockScale=2.56,wallScale=3.82;
     // detail only: each photograph divided by its mean colour; the albedo is set per biome
     const col1 = (k: number, q: any, d: any, scale: number) => smp(gC,k,q,d,scale).rgb.div(vec3(gMean[k][0], gMean[k][1], gMean[k][2]));
     const nrm1 = (k: number, q: any, d: any, scale: number) => smp(gN, k, q, d, scale).xyz.mul(2).sub(1);
@@ -629,10 +629,10 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         // survives filtering. Sides turn around corners without a seam.
         const raw=vec3(1).toVar();
         if(!remote)If(groundFade.greaterThan(ON),()=>{
-          If(sideW.lessThan(.99),()=>{raw.assign(col1(L.rock,pN,dq,3.25));});
+          If(sideW.lessThan(.99),()=>{raw.assign(col1(L.rock,pN,dq,rockScale));});
           If(sideW.greaterThan(ON),()=>{
-            const side=wallTexture(col1,L.rock,3.25).toVar();
-            If(terr.greaterThan(ON),()=>{side.assign(mix(side,wallTexture(col1,L.strata,5.4),terr));});
+            const side=wallTexture(col1,L.rock,rockScale).toVar();
+            If(terr.greaterThan(ON),()=>{side.assign(mix(side,wallTexture(col1,L.strata,wallScale),terr));});
             raw.assign(mix(raw,side,sideW));
           });
         });
@@ -646,7 +646,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         const pale=mix(vec3(.087,.098,.11),vec3(.206,.173,.133),oxide);
         const patina=mix(vec3(.099,.077,.057),vec3(.281,.228,.186),seam.mul(.74).add(.5).clamp(0,1));
         const mineral=mix(mix(pale,vec3(.41,.139,.058).mul(band),arid.sub(.3).mul(1.4).clamp(0,1)),patina,tor);
-        const scree=detailG(raw,1.12).max(vec3(.14));
+        const scree=detailG(raw,1.38).max(vec3(.14));
         alb.assign(mix(alb,cliffLayers(surface,crags,mineral.mul(scree).mul(face)),rockW));
       });
       If(shoreW.greaterThan(ON), () => { alb.assign(mix(alb, mix(vec3(0.31, 0.28, 0.21), vec3(0.25, 0.235, 0.20), SH.sea.oneMinus().mul(0.7)).mul(detail(col1(L.sand, pN, dq, 3.0), 1.0)), shoreW)); });
@@ -861,10 +861,10 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         If(gravelW.greaterThan(ON), () => { nd.assign(mix(nd, nrm1(L.gravel, pN, dq, 2.5), gravelW)); });
         If(rockW.greaterThan(ON), () => {
           const chip=vec3(0,0,1).toVar();
-          If(sideW.lessThan(.99),()=>{chip.assign(nrm1(L.rock,pN,dq,3.25));});
+          If(sideW.lessThan(.99),()=>{chip.assign(nrm1(L.rock,pN,dq,rockScale));});
           If(sideW.greaterThan(ON),()=>{
-            const side=wallTexture(nrm1,L.rock,3.25).toVar();
-            If(terr.greaterThan(ON),()=>{side.assign(mix(side,wallTexture(nrm1,L.strata,5.4),terr));});
+            const side=wallTexture(nrm1,L.rock,rockScale).toVar();
+            If(terr.greaterThan(ON),()=>{side.assign(mix(side,wallTexture(nrm1,L.strata,wallScale),terr));});
             chip.assign(mix(chip,side,sideW));
           });
           nd.assign(mix(nd,chip,rockW));
@@ -1291,7 +1291,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // closed turf by its height: the interpolated root grid would
     // then print itself across the hillside as soft pools of shade.
     // As blades merge, keep the contrast of the surviving clusters.
-    const tips=fibres.z.mul(.184).add(1).clamp(.85,1.15);
+    const tips=fibres.z.mul(detail.mul(.116).add(.184)).add(1).clamp(.79,1.21);
     // The growth field supplies the gradient of the same undulating
     // crown, filtered by its footprint. Turn towards light on one side
     // and away on the other, without baking dark dots into the soil.
@@ -1738,7 +1738,9 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // to the axis. Nearly invisible: a faint slow ripple seen at a slant, a seam of light along
     // the wall top where it is anchored.
     const VR = R - WALL_H;
-    const g = new THREE.RingGeometry(2, VR, 360, 24);
+    // A planar membrane: all variation is evaluated in world space
+    // per pixel. Extra concentric rings changed neither edge nor light.
+    const g = new THREE.RingGeometry(2, VR, 360, 1);
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     m.forceSinglePass=true;
     const P = positionWorld, rr = length(vec2(P.x, P.y)), ang: any = mx_atan2(P.y, P.x);
@@ -1967,12 +1969,13 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     if(surveyChanged){cuts=cover(camW,eyeFrustum,camera.fov);cutVersion++;}
     let waterRange=Infinity;
     for(const q of cuts){
-      if(eyeFrustum.intersectsSphere(q.land)){
+      if(q.land.visible(eyeFrustum)){
         const hollow=q.s<passage.s+passage.width&&q.s+q.size>passage.s
           &&q.z<passage.z+passage.height&&q.z+q.size>passage.z;
-        // q.d bounds every receiver; never classify by the tile centre.
+        // The tighter box/sphere constraint bounds every receiver; never classify by the tile centre.
         // Portal floors and openings always use the masked programme.
-        if(!hollow&&q.d>134&&q.d*uPx.value>scanLimit+.001){
+        const bound=q.land.lowerBound(camW);
+        if(!hollow&&bound>134&&bound*uPx.value>scanLimit+.001){
           if(!q.deep)distantEye.add(q);
         }else if(hollow){
           portalEye.add(q);
@@ -1980,9 +1983,9 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         }else if(!q.deep)landEye.add(q);
         if(q.sediment)bedEye.subsurface(q);
       }
-      if(q.water&&eyeFrustum.intersectsSphere(q.water)){
+      if(q.water&&q.water.visible(eyeFrustum)){
         waterEye.subsurface(q);
-        waterRange=Math.min(waterRange,q.water.distanceToPoint(camW));
+        waterRange=Math.min(waterRange,q.water.lowerBound(camW));
       }
     }
     if(eyeFrustum.intersectsSphere(channelBounds)){
@@ -2052,8 +2055,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       if(nearChanged){lastBeam.copy(vL);lastCuts=cutVersion;}
       if(nearChanged||refresh||distant)for(const q of cuts){
         if(distant)landSun.add(q);
-        if(nearChanged&&beam.intersectsSphere(q.land))landNear.add(q);
-        if(refresh&&sunShadows.midColumn.intersectsSphere(q.land))landMid.add(q);
+        if(nearChanged&&q.land.visible(beam))landNear.add(q);
+        if(refresh&&q.land.visible(sunShadows.midColumn))landMid.add(q);
       }
       if(nearChanged)landNear.submit();
       if(refresh)landMid.submit();
@@ -2072,8 +2075,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         if(speed>1)traces.splash(b.s-2.36*Math.cos(b.yaw),b.z-2.36*Math.sin(b.yaw),time,Math.min(.88,.27+.1*speed),b.h,b);
       }
       vill.roomsNear(camW,dt);works(sCam,time);rocks.update(sCam,camW.z);trees.update(sCam,camW.z,camW,camera.fov,rocks.occupied);
-      trees.trim(viewChanged?eyeFrustum:null,beam,refresh?sunShadows.midColumn:null,camW,camera.fov);
-      rocks.trim(eyeFrustum,redraw?beam:undefined,camW,refresh?sunShadows.midColumn:undefined);
+      trees.trim(viewChanged?eyeFrustum:null,redraw?beam:undefined,refresh?sunShadows.midColumn:null,camW,camera.fov);
+      rocks.trim(viewChanged?eyeFrustum:null,redraw?beam:undefined,camW,refresh?sunShadows.midColumn:undefined);
       bellcaps.trim(viewChanged?eyeFrustum:null,beam,refresh?sunShadows.midColumn:undefined,camW,camera.fov);
       const el=-L[0]*Math.sin(th)+L[1]*Math.cos(th);
       boards.update(sCam,camW.z);

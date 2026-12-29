@@ -8,6 +8,7 @@ Explore the inside of a continuous 24 km × 2.4 km ring. The road overhead is th
 
 | Question | Start here |
 |---|---|
+| Resuming development? | [Current handoff and first checks](docs/HANDOFF.md) · [Shared working agreement](AGENTS.md) |
 | What makes a place worth exploring? | [Design judgement](docs/PRINCIPLES.md) · [Playtesting in the world](docs/PLAYTESTING.md) |
 | How should the game play? | [Game design](docs/GAME_DESIGN.md) · [Development roadmap](docs/ROADMAP.md) |
 | What is the setting? | [World — working draft and review](docs/WORLD.md) · [Story — on hold](docs/STORY.md) |
@@ -29,15 +30,12 @@ Select **Explore** to begin at a random dry spot on the ring. **Continue** resum
 | Climb a steep slope | Move uphill and press Space | Push uphill and press A |
 | Dive / descend / let go of a slope | C | B |
 | Look closer | Hold Q | Hold RB |
-| Fire grapple / cancel / release | R | LB |
-| On rope: reel in / pay out | Hold X / C | Hold Y / B |
+| Choose a second conversation topic when offered | R | LB |
 | Interact / board or leave a boat | E | X |
 | Map / pause | M / Tab | View / Menu |
 | Bearings and hints / hide display in flight | G | Left stick click |
 | Switch view / third-person zoom | P / wheel or + and − | D-pad left / up and down |
 | Enter or leave free flight here | F | D-pad right |
-
-**Grapple.** Look at a solid surface and press **R / LB**. Walk away and the line feeds automatically up to its limit. Walk back and the slack stays until you reel it in. At a drop the line holds; pay out to descend. Jumping from the ground keeps the rope. Opening the wing when clear of the ground releases it.
 
 **Mouse or trackpad.** Click to capture the pointer and look around. Every action has a keyboard control; no secondary click is needed.
 

@@ -49,7 +49,17 @@ function fracture(seed:number){
     // Soften exposed shoulders without rounding the whole joint into a ball.
     // These broad weathered hollows survive sampling on the middle grid.
     const scoop=.055*Math.sin(3.9*w+1.4*u+shift)*Math.cos(4.7*v-1.9*u);
-    const scale=limit*(1+wear+scoop-.195*crack-.121*joint-.078*seam*edge);
+    // A joint continues through a rounded shoulder, not all the way
+    // across an untouched plane. Undercut the softer bed and retain a
+    // broken rim on the hard one. Evaluate on the ray at every cut.
+    const brow=ss(.05,.74,v+.31*w-.16*u);
+    const pocket=Math.sin(6.3*u+3.1*w+turn)*Math.sin(5.7*v-2.6*w+shift);
+    const shelf=ss(.13,.73,pocket)*(.035+.068*brow);
+    const rim=ss(.39,.86,Math.abs(u+.45*w))*ss(.72,.11,Math.abs(v));
+    // Keep the bearing surface where a boot lands, weather the flanks.
+    const flank=ss(.36,.74,Math.hypot(x,z));
+    const erosion=flank*(.043*pocket-shelf-.046*rim+.029*Math.sin(7*w-3*u+tilt)*brow);
+    const scale=limit*(1+wear+scoop+erosion-.195*crack-.121*joint-.078*seam*edge);
     const shade=(.95+stain+.52*wear-.57*crack-.38*joint-.34*seam*edge)*(.72+.28*ss(-.34,.13,v));
     return [scale*x,scale*y,scale*z*squash,shade];
   };

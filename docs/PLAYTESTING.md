@@ -2,6 +2,8 @@
 
 Choose routes by what the change could break, not by the file edited. Start with [the current handoff](DEVLOG.md) for known failures, [verification](TECHNICAL_DESIGN.md#verification) for tools and [the roadmap](ROADMAP.md#now--the-playable-world) for release priorities. These are regression cases, not a claim of coverage or a mandatory full run for a local edit.
 
+For frame pacing, use the [paired routes](HANDOFF.md#repeatable-checks) with the previous disk file and alternate order. Keep power mode and warmup comparable. Time the CPU survey separately from gameplay. Use `tools/load.mjs` for actual indirect counts, not as a frame timer. A scene median cannot clear a failed route.
+
 ## Two kinds of evidence
 
 **Unprompted outing.** With a willing first visitor, offer controls but no destination. Observe what they notice, expect, avoid and return to. Afterward ask what they thought would happen, what actually happened and how they would find their way back. Distinguish enjoying a long stop from being lost. A choice to stay is valid; do not grade the visitor on following our intended route. Without a visitor, label the result a developer walkthrough.
@@ -14,13 +16,13 @@ Choose routes by what the change could break, not by the file edited. Start with
 
 Only first Explore and confirmed New game reroll dry footing across the ring. Continue, recovery and map jumps do not. Set `window.__quayStart` before load only for fixtures requiring the old quay, never for random-start checks.
 
-**Input continuity.** Preserve saved swaps, held movement across flight changes and a keyboard-only reset. Use E to interact, Q to observe, R alone to shoot or release, X to reel and C to pay out. Feed only the line needed to walk away on foot; stop at the lip, on manual reel or at maximum length. A ground jump keeps the rope. An airborne press releases it only if the wing opens. Test the same actions on the standard pad. Keep prompts and help bound to the live layout.
+**Input continuity.** Preserve saved swaps, held movement across flight changes and a keyboard-only reset. Use E to interact, Q to observe, R for the second conversation topic when available and C to dive or descend. Test the same actions on the standard pad. Keep prompts and help bound to the live layout.
 
 **Exploration controls.** First person is the default. P / D-pad left and Settings change the view. F / D-pad right enters free flight; the map offers **Fly here**. The world stays alive. Leaving flight restores gravity at the traveller’s current position and heading, not the starting point. Only the menu pauses time. Press jump once in open air to glide without propulsion, again to fold. No dedicated wing key or timing window. Use ordinary movement: forward for distance, back to slow down, left/right to bank. Let the airframe manage tension. Never add lift for an unreachable destination. No global steering force or continuous wind track. Keep the viewing direction separate from the camera arm when looking up. Free flight moves the same upright body: first-person hands or third-person traveller. Hide the hands when using the field glass. Never use the camera boom tip as a landing position. Turning the view does not turn existing momentum; distinguish active counter-thrust from coasting. Check the eye, arm and obstructions with `tools/look-flight.mjs` in the disk build.
 
 **Keep instruments believable.** Prefer a familiar movement or an observable response over a new binding or a readout. The field glass magnifies; lowering it changes nothing. Mark places on the map, never through the glass. Do not turn it into a grapple sight. Never show computed range, height or glide clearance in the glass. Check that a fast key release cannot trigger a nearby action, and that holding a bank then letting go does not reverse the turn.
 
-**Merged builds.** Run `node tools/grapple-review.mjs Ringworld.html` and repeat with the published URL after changes to travel or targeting. Check latch, pay-out, reel, release and resumed walking through actual keys. Run all three view sweeps against the merged file; a single replay is not a substitute. Record the power mode alongside fixed-size timing and keep browser sweeps separate from timing runs.
+**Merged builds.** Check flight, climbing, gliding, dialogue and resumed walking through the current bindings. The grapple review is historical, not a gate. Run all three view sweeps against the merged file; a single replay is not a substitute. Record the power mode alongside fixed-size timing and keep browser sweeps separate from timing runs.
 
 ## Structure, clearance and sight
 

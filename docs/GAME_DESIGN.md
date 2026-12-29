@@ -35,7 +35,6 @@ The person owns position, momentum and senses. First person is the default. Leav
 | Swim and dive | Cross the surface in either view. Hold depth with no rise or dive command. Pull out onto a reachable edge. |
 | Ride overland | Approach the saddle or muzzle. Six feet must find a dry line before a turn or descent. Follow the eye independently of the reins. Leave the animal in a place that can be found again. |
 | Board or row | A passenger can look about and leave mid-crossing. At the oars, steer the hull independently of the eye. A grounded bow should back out. A boat left behind becomes a reason to recognise that bank. |
-| Grapple | Hook what is straight ahead without a separate aiming mode. Walk out the line on solid ground; feel it catch at the edge. Reel or pay out by hand while suspended. |
 | Glide | Press jump once in open air to glide, again to fold. Spend height, trade a dive for speed and keep momentum on folding. Use ordinary movement: forward extends the glide, back slows the approach, left and right bank. Judge the landing by eye. No powered ascent. |
 | Free flight | Steer the upright traveller. Look independently while coasting. Time continues. Leave at the current feet and heading; safe recovery is separate. |
 

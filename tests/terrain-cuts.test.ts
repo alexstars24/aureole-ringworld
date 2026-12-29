@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {Frustum, Vector3, PerspectiveCamera} from 'three/webgpu';
 import {CIRC, HW, R, DX, NX, NZ, stripToWorld} from '../src/ring/const.ts';
 import {parseWorld} from '../src/ring/field.ts';
-import {terrainCuts, cutReach, nearSpacing, GRID, BED_DEPTH, MAX_TILES, tileBatch} from '../src/render/terrain-cuts.ts';
+import {PatchBound, gradedRelief, terrainCuts, cutReach, nearSpacing, GRID, BED_DEPTH, MAX_TILES, tileBatch} from '../src/render/terrain-cuts.ts';
 import {bedWidth,seedBedWidth,outerStand,meadowCells,plantingGrid,tuftGeometry} from '../src/render/meadow-cells.ts';
 import {flowerPlots,stalk} from '../src/render/wildflowers.ts';
 
@@ -55,6 +55,38 @@ it('skips dry shading only over fully covered sediment, including the filter hal
     }
   }
   expect(deep).toBeGreaterThan(0);
+});
+
+it('keeps curved extremes and bounds every grazing receiver across the seam',()=>{
+  const view=new Frustum(),eye=new Vector3(),p=new Vector3();
+  for(const size of [37.5,150,600,2400])for(const s of [0,8150,CIRC-size]){
+    const bounds=new PatchBound(s,-1200,size,-82,934);
+    for(const plane of view.planes)plane.constant=1e5;
+    for(const t of [0,.17,.5,.89,1])for(const z of [-1200,-1200+size])for(const h of [-82,20,934]){
+      p.set(...stripToWorld(s+size*t,h,z));
+      eye.set(...stripToWorld(s+size*.85,-213,z+181));
+      expect(bounds.lowerBound(eye)).toBeLessThanOrEqual(eye.distanceTo(p));
+      const plane=view.planes[0];
+      plane.normal.set(.4-t,t+.3,.76-t).normalize();
+      plane.constant=-plane.normal.dot(p);
+      expect(bounds.visible(view)).toBe(true);
+    }
+  }
+  const shelf=new PatchBound(0,0,600,12,13);
+  eye.set(...stripToWorld(300,165,300));
+  expect(shelf.distanceToPoint(eye)).toBeLessThan(0);
+  expect(shelf.lowerBound(eye)).toBeGreaterThan(100);
+  view.planes[0].normal.set(0,1,0);
+  view.planes[0].constant=-eye.y;
+  expect(view.intersectsSphere(shelf)).toBe(true);
+  expect(shelf.visible(view)).toBe(false);
+});
+
+it('allocates more intermediate cuts to a broken ridge than a uniform ramp of the same rise',()=>{
+  const reach=(bend:number)=>cutReach(300,gradedRelief(18,bend),false,1);
+  expect(reach(.1)).toBeLessThan(cutReach(300,18,false,1));
+  expect(reach(3)).toBeGreaterThan(cutReach(300,18,false,1));
+  expect(reach(1)).toBeGreaterThan(reach(.1));
 });
 
 it('refines relief and shores before flat country and returns to the identical cut',()=>{

@@ -220,19 +220,31 @@ export class Builder {
   // A structural shaft has a continuous normal around its skin, but
   // separate planar end faces. Keep cyl for open bores and thin shells.
   shaft(x:number,z:number,r:number,y0:number,y1:number,n:number,c:number[],code:number){
-    const start=this.count,turn=Math.PI*2/n;
-    for(let i=0;i<=n;i++){
-      const a=i*turn,u=Math.cos(a),v=Math.sin(a);
-      for(const h of [y0,y1])this.v(x+r*u,h,z+r*v,[u,0,v],c,r*a,h-y0,code,-1);
-      if(i){
-        const j=start+2*i;
-        this.idx.push(j-2,j-1,j,j,j-1,j+1);
+    // Turn structural stock according to diameter. Roll a narrow
+    // shoulder into the cap instead of ending the shaft at a knife edge.
+    // Keep small fittings cheap and the load-bearing radius unchanged.
+    const dressed=r>=.35&&y1-y0>=1.2;
+    if(dressed)n=Math.max(n,Math.min(32,Math.ceil(Math.sqrt(r)*8)*2));
+    const turn=Math.PI*2/n;
+    const lip=dressed?Math.min(.037,r*.056,(y1-y0)*.09):0;
+    const profile=lip?[
+      [y0,r-lip,-.82],[y0+lip,r,0],[y1-lip,r,0],[y1,r-lip,.82]
+    ]:[[y0,r,0],[y1,r,0]];
+    for(const [h,radius,tilt] of profile){
+      const radial=Math.sqrt(1-tilt*tilt),start=this.count;
+      for(let i=0;i<=n;i++){
+        const a=i*turn,u=Math.cos(a),v=Math.sin(a);
+        const j=this.v(x+radius*u,h,z+radius*v,[u*radial,tilt,v*radial],c,r*a,h-y0,code,-1);
+        if(h!==y0&&j>start){
+          const k=j-n-1;
+          this.idx.push(k-1,j-1,k,k,j-1,j);
+        }
       }
     }
     for(const side of [-1,1]){
       const cap=this.count;
       for(let i=0;i<n;i++){
-        const a=-side*i*turn,u=r*Math.cos(a),v=r*Math.sin(a);
+        const a=-side*i*turn,u=(r-lip)*Math.cos(a),v=(r-lip)*Math.sin(a);
         this.v(x+u,side>0?y1:y0,z+v,[0,side,0],c,u,v,code);
         if(i>1)this.idx.push(cap,cap+i-1,cap+i);
       }

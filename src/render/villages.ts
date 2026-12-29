@@ -710,9 +710,12 @@ export async function createVillages(scene: THREE.Scene, villages: Village[], C:
     child.layers.set(C.layer);mesh.add(child);
     for(const w of wells)w.attach(key,child);
     if(key<=-4000000)moving[-4000000-key].attach(child);
-    if(key>=0)shells.push(child);
+    // Rigid shells are authored in world space. Only fittings below
+    // this group can move. Avoid recomposing every static shell each tick.
+    if(key>=0){child.matrixAutoUpdate=false;shells.push(child);}
     else fittings.push({child,radius2:key<=-1000000?(61+part.boundingSphere.radius)**2:key<=-1000?(246+part.boundingSphere.radius)**2:65**2});
   }
+  mesh.matrixAutoUpdate=false;
   scene.add(mesh);
   function roomsNear(eye:THREE.Vector3,dt:number){
     for(const w of wells)w.step(dt);

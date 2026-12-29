@@ -8,7 +8,7 @@ import * as THREE from 'three/webgpu';
 import {WALK,BANK,RIDGE,broadleaf,conifer,bush,foliageLayers,canopyCaster} from './tree-model.ts';
 import {alderSeed,crownSpan,thornSeeds,oakSeed,spruceSeed,projections} from './branching.ts';
 import {leafCoverage, stripView,RIND} from './surfaces.ts';
-import { attribute, uniform, uniformArray, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, length, positionGeometry, normalGeometry, cross, Fn, If, int, dFdx, dFdy, vec2, vec4, dot, texture, select, positionWorld, cameraPosition } from 'three/tsl';
+import { attribute, uniform, uniformArray, vec3, float, sin, cos, varying, normalize, transformNormalToView, mix, smoothstep, length, positionGeometry, normalGeometry, cross, Fn, If, int, dFdx, dFdy, vec2, vec4, dot, texture, select, positionWorld, positionView, cameraPosition } from 'three/tsl';
 import { visibleInstances } from './visible.ts';
 import { ambient,leafLight } from './light.ts';
 import { CIRC, R } from '../ring/const.ts';
@@ -286,13 +286,30 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     })().toVar();
     const normal=varying(vec3(nW),'stemNormal'),sky=varying(vec3(fr.up),'stemUp');
     const side=cross(sky,normal);
-    const grain=select(drawn,normal,normal.add(side.mul(finish.x)).add(cross(normal,side).mul(finish.y)));
-    m.normalNode=transformNormalToView(normalize(grain));
+    const barkNormal=normalize(normal.add(side.mul(finish.x)).add(cross(normal,side).mul(finish.y)));
+    const rgb=ft.rgb.div(ft.a.max(.12));
+    // The painted specimens store RGB, not tangent slopes. Derive a
+    // bounded bump from the filtered veins of this very leaf. Never
+    // turn transparent margins into a raised edge or sample a second sheet.
+    const tone=dot(rgb,vec3(.22,.68,.1));
+    const px=dFdx(tone),py=dFdy(tone);
+    const ink=ft.a.min(1).mul(smoothstep(17,3,dCam));
+    const face=transformNormalToView(normalize(normal));
+    const dx=dFdx(positionView),dy=dFdy(positionView);
+    const gx=cross(dy,face),gy=cross(face,dx);
+    const area=dot(dx,gx);
+    const height=length(positionView).mul(.00125).min(.0032);
+    const tilt=gx.mul(px).add(gy.mul(py)).mul(ink.mul(height).mul(area.sign())
+      .div(area.abs().max(dot(dx,dx).max(dot(dy,dy)).mul(.24)).max(1e-10)));
+    const leafNormal=normalize(face.sub(tilt));
+    m.normalNode=select(drawn,leafNormal,transformNormalToView(barkNormal));
     const soil=shrub?float(0):smoothstep(1.13,.12,y.mul(ti.w)).mul(select(isLeaf,0,1));
     const damp=varying(soil.mul(tj.z.mul(.65).add(.41)),'dampRoot');
     const moss=vec3(.71,1.17,.49).sub(1).mul(damp).mul(smoothstep(.49,1.3,finish.z));
-    const rgb=ft.rgb.div(ft.a.max(.12));
-    const colour=col.mul(select(drawn,rgb.mul(rgb),moss.add(1).mul(finish.z)));
+    // Preserve the spray mean at distance. The printed halves on a
+    // resolved leaf face away from each other along the midrib.
+    const tissue=rgb.mul(rgb).mul(tone.sub(.45).mul(ink).mul(.82).add(1));
+    const colour=col.mul(select(drawn,tissue,moss.add(1).mul(finish.z)));
     m.colorNode=Fn((builder:any)=>builder.material?.isShadowPassMaterial?vec3(1):colour)();
     const day:any=varying(C.shadowFn({P:C.bend(ti.x,ti.z.add(3),ti.y),L:C.uSun}),'vDayTr');
     const through=varying(dot(nW,fr.up).mul(.375).add(.625),'leafUp');
@@ -420,7 +437,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         k.geo.instanceCount = k.n;k.eye.populate();
       }
     },
-    trim(frustum:THREE.Frustum|null,column:THREE.Frustum,mid:THREE.Frustum|null,eye:THREE.Vector3,fov:number){
+    trim(frustum:THREE.Frustum|null,column:THREE.Frustum|undefined,mid:THREE.Frustum|null,eye:THREE.Vector3,fov:number){
       crowns.trim(frustum,mid,eye,fov);
       // Near casters follow the moving sun even when the eye is still.
       for(const k of kinds)k.eye.trim(frustum,column);

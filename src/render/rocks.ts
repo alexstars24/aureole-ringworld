@@ -65,19 +65,24 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     // Carry bedding continuously across broken outcrops. The actual
     // height field, not distance to the rock centre, controls burial.
     const site=vec3(ri.x.add(dS),ri.z.add(dH),ri.y.add(dZ));
-    const q=varying(site,'vRkP');
+    // Keep millimetre differences at the far end of the 24 km strip.
+    // An integer number of repeats cancels before interpolation.
+    const local=varying(vec3(dS,dH,dZ),'vRkOffset');
+    const centreUV=vec3(ri.x,ri.z,ri.y);
+    const q=local.add(varying(centreUV.mod(1.31),'vRkOrigin'));
     const bed=texture(C.hTex,stripUV(site.x,site.z)).level(float(0)).r;
     const above=varying(site.y.sub(bed),'vRockRise');
     const w=pow(abs(nS),vec3(4)),wn=w.div(w.x.add(w.y).add(w.z).max(.001));
-    const tex=(t:THREE.DataArrayTexture,uv:any,k=1.62)=>texture(t,uv.div(k)).depth(int(GL.rock)).rgb;
+    const tex=(t:THREE.DataArrayTexture,uv:any,k=1.31)=>texture(t,uv.div(k)).depth(int(GL.rock)).rgb;
     const smp=(uv:any)=>tex(ground.color,uv).div(vec3(...ground.means[GL.rock] as [number, number, number]));
     const photo=smp(q.zy).mul(wn.x).add(smp(q.xz).mul(wn.y)).add(smp(q.xy).mul(wn.z));
     const bump=(uv:any)=>tex(ground.normal,uv).xy.mul(2).sub(1);
     const a=bump(q.zy),b=bump(q.xz),c=bump(q.xy);
     const gradient=vec3(0,a.y,a.x).mul(wn.x).add(vec3(b.x,0,b.y).mul(wn.y)).add(vec3(c.x,c.y,0).mul(wn.z));
-    const fine=tex(ground.normal,vec2(q.x.add(q.y.mul(.46)),q.z.sub(q.y.mul(.66))),.43).xy.mul(2).sub(1);
+    const cleavage=(v:any)=>vec2(v.x.add(v.y.mul(.46)),v.z.sub(v.y.mul(.66)));
+    const fine=tex(ground.normal,cleavage(local).add(varying(cleavage(centreUV).mod(.39))),.39).xy.mul(2).sub(1);
     const hand=smoothstep(0,12,varying(distance)).oneMinus();
-    const grit=vec3(fine.x,fine.x.mul(.46).sub(fine.y.mul(.66)),fine.y).mul(.36).mul(hand);
+    const grit=vec3(fine.x,fine.x.mul(.46).sub(fine.y.mul(.66)),fine.y).mul(.51).mul(hand);
     const raised=gradient.add(grit);
     const lithic=normalize(nS.add(raised.sub(nS.mul(dot(nS,raised))).mul(.83)));
     const sky=varying(vec3(fr.up));
@@ -134,6 +139,36 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
   // drawn under it. Seat small chips on the same triangles as boots.
   const seat=triangleSampler(nearSpacing,(s,z)=>sampleField(H,s,z)+detailAt(s,z));
   const slopeAt = (s: number, z: number) => Math.hypot((sampleField(H, s + DX, z) - sampleField(H, s - DX, z)) / (2 * DX), (sampleField(H, s, z + DX) - sampleField(H, s, z - DX)) / (2 * DX));
+  // A 50 m refresh overlaps most of the last 520 m window. Only
+  // geology is static. Never cache seats, capacities or root conflicts.
+  function geology(s:number,z:number,h2:number){
+    const h = sampleField(H, s, z), wl = sampleField(world.water, s, z);
+    const depth = wl - h;
+    if (depth > 12) return null; // silt dominates beyond the littoral shelf
+    if(Math.abs(z)>HW-2)return null;
+    const sl = slopeAt(s, z), dry=dryAt(s,z),ash=cinder(s,z);
+    if (sl > 1.27) return null; // loose scree cannot sit on a sheer wall
+    const flow = world.flow[Math.min(NZ - 1, Math.floor((z + HW) / DX)) * NX + Math.floor(s / DX) % NX] / 12;
+    // where stones lie: broken steep ground, the foot of cliffs (scree), stream banks, and
+    // a thin scatter in clusters elsewhere
+    const cluster = Math.max(0, fbm(s, z, 60, 2, 711) + 0.2);
+    const steep = Math.min(1, Math.max(0, (sl - 0.35) / 0.5));
+    const scree = depth > -.2 ? 0 : Math.min(1, Math.max(0, (slopeAt(s, z + 12) + slopeAt(s, z - 12) + slopeAt(s + 12, z) + slopeAt(s - 12, z) - 2.4) / 1.5)) * (sl < 0.9 ? 1 : 0.3);
+    const bank = flow > 7 && h - wl < 3 ? 0.35 : 0;
+    const {wind,bare,mobile}=windDeposit(s,z,dry);
+    const tor=s>10350&&s<11750&&z>335?granite(s,z):0;
+    const wash=Math.min(.57,tor*.22)+ash*.21+dry*(.079+.24*Math.max(0,fbm(s,z,1056,2,842)+.21)+.39*bare);
+    // Geologic terrace follows the bedrock. Sample the warped
+    // surface climate only for stones that actually reach the scene.
+    const terrace=steep>0?regionAt(s).terrace:0;
+    const p = depth > -.2 ? Math.min(.32, .035 + .16*cluster + .12*steep) : Math.min(0.9, 0.75 * steep + 0.8 * scree + bank + 0.07 * cluster + 0.25 * terrace * steep + wash);
+    const parent=(h2 & 0xFFFF) / 65536 <= p*(1-.994*mobile);
+    return {h,sl,dry,ash,depth,flow,wind,bare,tor,scree,steep,parent};
+  }
+  // 120 divides the ring's 4800 columns and exceeds the 105-cell window.
+  // Absolute tags reject collisions after a teleport or crossing the seam.
+  const stride=120,keys=new Int32Array(stride*stride).fill(-1);
+  const geologyAt=new Array<ReturnType<typeof geology>>(keys.length);
   return {
     blocks,occupied,
     update(camS: number, camZ: number) {
@@ -161,12 +196,14 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         const s = (wcx + (h1 & 0xFFFF) / 65536) * CELL, z = -HW + (cy + (h1 >>> 16) / 65536) * CELL;
         let dS = Math.abs(s - camS); dS = Math.min(dS, CIRC - dS);
         const d = Math.hypot(dS, z - camZ); if (d > RAD) continue;
-        const h = sampleField(H, s, z), wl = sampleField(world.water, s, z);
-        const depth = wl - h;
-        if (depth > 12) continue; // silt dominates beyond the littoral shelf
-        if(Math.abs(z)>HW-2)continue;
-        const sl = slopeAt(s, z), dry=dryAt(s,z),ash=cinder(s,z);
-        if (sl > 1.27) continue; // loose scree cannot sit on a sheer wall
+        const slot=(cy%stride)*stride+wcx%stride,key=cy*NC+wcx;
+        if(keys[slot]!==key){
+          geologyAt[slot]=geology(s,z,h2);
+          keys[slot]=key;
+        }
+        const site=geologyAt[slot];
+        if(!site)continue;
+        const {h,sl,dry,ash,depth,flow,wind,bare,tor,scree,steep,parent}=site;
         // A strand follows the local water contour, including the far bank
         // at the wrap seam. Keep clear stretches between the gravel patches.
         if(d<148&&sl<.44&&h3%5<2&&Math.abs(sampleField(shore.dist,s,z))<5.3){
@@ -207,21 +244,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
             q.inst2.set([yaw,thick,chalkTint,0],base);
           }
         }
-        const flow = world.flow[Math.min(NZ - 1, Math.floor((z + HW) / DX)) * NX + Math.floor(s / DX) % NX] / 12;
-        // where stones lie: broken steep ground, the foot of cliffs (scree), stream banks, and
-        // a thin scatter in clusters elsewhere
-        const cluster = Math.max(0, fbm(s, z, 60, 2, 711) + 0.2);
-        const steep = Math.min(1, Math.max(0, (sl - 0.35) / 0.5));
-        const scree = depth > -.2 ? 0 : Math.min(1, Math.max(0, (slopeAt(s, z + 12) + slopeAt(s, z - 12) + slopeAt(s + 12, z) + slopeAt(s - 12, z) - 2.4) / 1.5)) * (sl < 0.9 ? 1 : 0.3);
-        const bank = flow > 7 && h - wl < 3 ? 0.35 : 0;
-        const {wind,bare,mobile}=windDeposit(s,z,dry);
-        const tor=s>10350&&s<11750&&z>335?granite(s,z):0;
-        const wash=Math.min(.57,tor*.22)+ash*.21+dry*(.079+.24*Math.max(0,fbm(s,z,1056,2,842)+.21)+.39*bare);
-        // Geologic terrace follows the bedrock. Sample the warped
-        // surface climate only for stones that actually reach the scene.
-        const terrace=steep>0?regionAt(s).terrace:0;
-        const p = depth > -.2 ? Math.min(.32, .035 + .16*cluster + .12*steep) : Math.min(0.9, 0.75 * steep + 0.8 * scree + bank + 0.07 * cluster + 0.25 * terrace * steep + wash);
-        if ((h2 & 0xFFFF) / 65536 > p*(1-.994*mobile)) continue;
+        if(!parent)continue;
         if (!allow(s, z, (h3 >>> 12) / 1048576)) continue;
         const r4 = ((h2 >>> 16) & 0xFFFF) / 65536, r5 = (h3 & 0xFFFF) / 65536;
         const strand=Math.abs(sampleField(shore.dist,s,z))<43;
@@ -311,7 +334,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         k.geo.instanceCount = k.n;k.eye.populate();
       }
     },
-    trim(frustum:THREE.Frustum,column:THREE.Frustum|undefined,eye:THREE.Vector3,mid?:THREE.Frustum){
+    trim(frustum:THREE.Frustum|null,column:THREE.Frustum|undefined,eye:THREE.Vector3,mid?:THREE.Frustum){
       eyeHeight.value=R-Math.hypot(eye.x,eye.y);
       for(const k of kinds)k.eye.trim(frustum,column,eye,mid);
     },

@@ -123,15 +123,16 @@ it('closes both ends of solid shafts but leaves intentional annuli open',()=>{
   const b=new Builder();b.at(120,0,Math.PI/2);
   b.shaft(0,0,1,10,20,16,[1,1,1],0);
   const n=b.idx.length;
-  expect(n).toBe((16*2+14*2)*3);
+  const bands=3,capStart=(bands+1)*17;
+  expect(n).toBe((16*2*bands+14*2)*3);
   b.cyl(0,0,2,30,31,16,[1,1,1],0);
   expect(b.idx.length-n).toBe(16*6);
   const data=b.finish();
-  for(const start of [34,50]){
+  for(const start of [capStart,capStart+16]){
     const end=start+16;
-    const faces=b.idx.slice(16*6,n).filter(i=>i>=start&&i<end);
+    const faces=b.idx.slice(16*6*bands,n).filter(i=>i>=start&&i<end);
     expect(new Set(faces).size).toBe(16);
     expect(faces.length).toBe(42);
-    for(const i of faces)expect(Math.sign(data.nrm[i*4+1])).toBe(start===34?-1:1);
+    for(const i of faces)expect(Math.sign(data.nrm[i*4+1])).toBe(start===capStart?-1:1);
   }
 });

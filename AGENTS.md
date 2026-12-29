@@ -1,6 +1,6 @@
 # Ringworld · working agreement
 
-Read the shared instructions in `~/Desktop/AI/` on the owner's Mac. The repository alone must suffice elsewhere. Start with **One shared branch** below, then read the [latest handoff](docs/DEVLOG.md), [active milestone](docs/ROADMAP.md#now--the-playable-world) and [recent changes](CHANGELOG.md). [README](README.md#read) indexes the specialist documents.
+Read the shared instructions in `~/Desktop/AI/` on the owner's Mac. The repository alone must suffice elsewhere. Start with **One shared branch** below, then read the [current handoff](docs/HANDOFF.md), [latest measurements](docs/DEVLOG.md), [active milestone](docs/ROADMAP.md#now--the-playable-world) and [recent changes](CHANGELOG.md). [README](README.md#read) indexes the specialist documents.
 
 ## What are we making?
 
@@ -19,7 +19,7 @@ Use [What makes this world worth exploring?](docs/PRINCIPLES.md) to judge a prop
 ## What is currently agreed?
 
 - [Free exploration](docs/GAME_DESIGN.md#free-exploration) is the core. Enter directly. No prologue, assigned goals, quests, collection chores, staged races or rooftop signalling. Treat the block-print protagonist as a placeholder until the realistic traveller passes rounds 06–09. Preserve the nine resident profiles and existing saves and settings, including the retired study's separate data.
-- Keep keyboard and single-click Mac trackpad play viable without Ctrl, secondary or middle click. Preserve remapping, controller access and reduced motion. Leave the current grapple alone. Respect [playable controls](README.md#play); test the body, not just the lens.
+- Keep keyboard and single-click Mac trackpad play viable without Ctrl, secondary or middle click. Preserve remapping, controller access and reduced motion. The grapple was retired in a3eb2fe. The legacy grab binding is still used in conversation. Respect [playable controls](README.md#play); test the body, not just the lens.
 - [Playable defects](docs/ROADMAP.md#now--the-playable-world) precede expansion, new core art and the wider underground network. Measure performance throughout. Keep physical sound working; [score production](docs/AUDIO.md#score) is paused. Discuss performance examples and rights before new samples, models or variants.
 - [World](docs/WORLD.md#setting-review) owns the provisional 24 km × 2.4 km setting and glossary. Keep working names. The two authors choose the foundations and write the history together. Separate events, records, beliefs and [alternatives](docs/WORLD.md#questions-for-the-authors). No short-cylinder conversion. [Story](docs/STORY.md) is on hold. The [maintenance machines](docs/ROADMAP.md#ark-maintenance-machines--collaborator-proposal-on-hold) need a restart and design selection before modelling; no test yard or combat work.
 
@@ -34,6 +34,10 @@ Use [What makes this world worth exploring?](docs/PRINCIPLES.md) to judge a prop
 **One surface, two elevations.** Finish drainage and preserve the plain before cutting underground. Use the folded land grid for the upper grade. An opening must have a lower surface. Inspect both portals at eye level, not just the hill from above. Rebuild changed ground plates with `node tools/bake/fabrics.ts` and keep the generated assets with their source.
 
 **Passage follows construction.** Soft brush grows low from overlapping basal sprays. No bark, trunk collider or invisible obstacle. Check hand-placed groups and procedural stands alike, especially where the ground has more than one level. Keep the planting envelope separate from movement. Preserve actual trunks, including thin leaders. Test an unobstructed walk through brush as well as positive contacts on trunks, rock and masonry.
+
+## Current review
+
+Keep three world-wide priorities together: frame pacing, readable surface detail and convincing physical silhouettes. A camera crop identifies a family of failures, not the extent of the task. Compare equal pixels and normal play separately, bracket noisy runs with a reference, and distinguish streaming from steady motion. Do not spend visual quality to manufacture a speedup. [Start here](docs/HANDOFF.md) names the current routes, remaining defects, rejected shortcuts and how to resume. Update that snapshot when decisions or active work change; keep dated evidence in DEVLOG.
 
 ## Working cycle
 

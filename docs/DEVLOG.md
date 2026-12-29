@@ -2,6 +2,33 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-15 · Stand uploads, surface scale and physical shape · Codex
+
+[Resume here](HANDOFF.md) · [Matched crops](concepts/surface-scale.jpg) · [Routes and commands](HANDOFF.md#repeatable-checks). Build only from `40a11e0`. No geometry bake, plant promotion, external models, display-scale or MSAA change. The active instructions and control docs now reflect a3eb2fe. The historical grapple review is not a release check; old binding names remain in code.
+
+**What mattered.** A moving eye changed the start of almost every subsequent visible stand. The WebGPU write profile showed megabytes of repeated root and form data. Keep immutable records on the device and move 4-byte addresses instead of 32-byte records, preserving ordering, overlap and independent shadow selection. In the new 90-step queue probe, bytes per frame at waterline fell from 3,109,459 to 757,569 and at thorn-fork from 2,483,791 to 570,687 (old disk vs release). Write counts only went from 601 to 600 and 595 to 594. This is traffic, not throughput. Against the same render changes before address streaming, 7 of 12 matched frames were pixel-identical; at most 625 of 829,440 pixels differed in any one frame (peak channel difference 10/255). No visual sign-off implied.
+
+**Streaming.** Four out-and-back routes including the seam, excluding four initial teleports. CPU `prepareScenery` totals for 84 × 50 m transitions: 694.7 → 272.8 ms, another pair 684.2 → 361.5 ms. Old → new route medians on the first pair above: 10.9 → 3.9, 9.3 → 4.0, 8.4 → 2.7, 3.9 → 1.9 ms. Ordered millimetre centre fingerprints and counts matched. Cache only static geology. Reuse rigid building transforms, stop redundant eye and shadow filtering, trim land and water in the ring tangent frame and remove coplanar subdivisions in the radial membrane. A per-tuft wind experiment needed frequent list regeneration and was not consistently faster. Removed it.
+
+**Measured motion.** M4-class laptop, low power mode observed on AC, Chrome WebGPU, 1280 × 832 at 2×, four samples, 5 s warmup. Fixed 1920 × 1248, 6 s per moving view. Old build repeated before final runs. The initial old run had a 21.4 fps median; its repeat had 40.8. Final fixed median 36.2. Do not claim a general fps win. Normal adaptive settings measured separately, 8 s per moving view, median 45.5. Scale is the ending value per view, not a fixed size. One frame over 50 ms in the live sample. Each route is a short camera arc, not a sustained play session.
+
+| Route | Fixed old fps / p95 ms / >50 ms count | Fixed new fps / p95 ms / >50 ms count | Adaptive new fps / p95 ms / scale |
+|---|---|---|---|
+| thorn-fork | 31.2 / 40.9 / 7 | 32.3 / 35.6 / 0 | 37.2 / 31.1 / .650 |
+| waterline | 27.9 / 68.9 / 17 | 27.5 / 44.0 / 4 | 36.7 / 31.4 / .598 |
+| field-west | 43.2 / 32.9 / 1 | 42.8 / 28.3 / 0 | 49.5 / 24.2 / .634 |
+| palace-stair | 49.9 / 34.6 / 2 | 42.0 / 31.6 / 2 | 54.4 / 23.5 / .712 |
+| ground-meadow-eye | 38.4 / 33.5 / 3 | 28.1 / 54.0 / 15 | 41.5 / 30.4 / .712 |
+| cedar-vale | 46.7 / 36.2 / 3 | 40.1 / 37.8 / 3 | 50.1 / 25.1 / .712 |
+
+Repeated the two sub-30 fixed routes for 10 s: waterline 27.9 / 40.8 / 3 and meadow 39.5 / 31.9 / 0. The persistent waterline problem is not resolved. Next compare a longer warm traverse including shadow refresh, wet shelf and occluded building costs, bracketing it with the reference. Keep actual pixels visible in the report. Do not lower the reserve.
+
+**Picture and contact.** Shared masonry, plaster, wood, turf, cliff and island grain use finer real-world footprints; local rock coordinates avoid interpolating a 24 km address for a millimetre detail. Leaf relief follows filtered spray values close up; side views still show shared sheets. Removed an extra display sharpening pass trial after increased micro-turn reversals. Reallocate mid-range dry cuts toward bends, retain sharp island breaks but blend adjacent shallow rim turns. Roll structural shafts, not every small fitting. Initial rock erosion moved the granite landing outside tolerance. Protect bearing surfaces and weather flanks instead; the unchanged controller thresholds now pass.
+
+- 364 game and 3 workshop tests, build and repeat build identical. Twelve fixed scenes. Three 4.07 m controller walks (palace-stair, court-lawn, ground-meadow-eye), return differences zero, micro-turn reversals 25 / 138 / 413. Returning exactly does not rule out flicker.
+- Eighty cap contacts, surveyed rock landings, trunks and yielding brush passed. 600 sampled sites, 43,147 tree and 178,406 stone observations, 463 close pairs, no exposed intersections detected. Twelve water views, no missing sampled projections. Not a world-wide guarantee.
+- Keep the leaf silhouette, grain at grazing angles, exposed mountain planes and sharp habitat borders open for player review. The crops show a clearer change in masonry and turf than in the leaves. No blanket texture replacement or new mountain survey.
+
 ## 2026-12-15 · Court, near detail and submitted geometry · Codex
 
 [Matched camera study](concepts/court-and-surfaces.jpg). Top three rows are whole frames; remaining rows are native crops of 1152 × 720 captures. Baseline 30efd04, new visuals before the separate a3eb2fe controls change. The merged build retains that change. Build only from a3eb2fe; no world or places rebake. No library tree downloads.

@@ -6,6 +6,8 @@
 
 ## Delivery order
 
+**Current gate: [05 in-world review](HANDOFF.md).** Track motion stalls, enlarged-looking surface detail and crude forms as parallel problems. Compare a walking approach and an exposed distant slope, not just the isolated plant. The latest [matched frames](concepts/surface-scale.jpg) are evidence for review, not approval. Insist on both equal-pixel comparisons and the actual play budget before declaring the frame goal met.
+
 **01 — first pass delivered for review.** [Motion evidence and remaining limits](DEVLOG.md): keep the west approach cold start, high-load frame times and native detail under review. **02 — camera and contact delivered for review.** [Evidence and limits](DEVLOG.md). **03 — [grass scale](ART.md#grass-scale-review) in review.** The first drainage pass lost too much pasture structure. Compare its successor against both earlier builds. The interim music gaps are separate from the final score in 24. Fixed-resolution slow frames and independent aerial photo comparison remain open. Review [cultivated margins and the lower deck](concepts/field-crossings.jpg) in motion as well. **04 — [six isolated plant samples](ART.md#herbarium-review) cleared for placement.** **05 — [habitat deployment](ART.md#habitat-review) in review.** Review [measured valley forks and the dry crown](concepts/field-forks.jpg) in the game. Inspect contacts, repeated silhouettes, crown changes and fixed-pixel costs in travel before 05A. No engine change. The numbered rounds below set the order of work. The topic sections further down are acceptance checks and design constraints, not competing queues. Update the active round, evidence and outstanding failures together; an implementation or a passing test is not visual sign-off. Keep the next round separate until review.
 
 | Round | Delivery and review gate |
@@ -121,7 +123,7 @@ Follow a household through work, conversation, sleep, absence and reload across 
 
 Let a player learn by observation, use an object and return to see a consequence. Start with a parcel carried from a rack to a working bench, or a mill release uncovering worn mooring stones and a passage. Test interruption, blocked space and persistence. Keep conversation personal, the view free of overhead labels, controls simple and the field glass optical. Make the atlas, prompts and settings agree on one action. Test the keyboard, a single-click trackpad and a controller.
 
-**On hold:** Keep the existing grapple and its controls unchanged. Do not replace it with an automatic pull or remove it.
+**Retired:** The grapple was removed in a3eb2fe. Verify legacy control labels and saved key swaps separately; the second conversation topic still uses the old grab action.
 
 **Ideas to test, not approved features:** a hand lantern revealing mineral seams; a seasonal underground branch; a return cargo line between previously reached ledges. Prototype one useful journey before adding a binding or an inventory system. A line never holds an island aloft.
 

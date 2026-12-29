@@ -1,4 +1,6 @@
-import {treeCut,treeReach} from '../src/render/crowns.ts';
+import * as T from 'three/webgpu';
+import {vec3,float,uniformArray} from 'three/tsl';
+import {distantCrowns,treeCut,treeReach} from '../src/render/crowns.ts';
 import {brushSurvey,brushRadius} from '../src/ring/understory.ts';
 import { expect, it } from 'vitest';
 import sharp from 'sharp';
@@ -187,4 +189,31 @@ it('surveys only new shrub cells when walking, even through the map seam',()=>{
   expect(sample(CIRC-20)).toEqual(first);
   sample(7500);
   expect(sample(CIRC-20)).toEqual(first);
+});
+
+it('streams one address per crown and keeps overlap out of the shadow list',()=>{
+  const scene=new T.Scene(),eye=new T.Vector3(),all=new T.Frustum();
+  const survey={total:4,stands:[0,1].map(i=>({
+    centre:[i*10,0,0],radius:1,trees:new Float32Array(16),scores:new Float32Array([2,1])
+  }))};
+  const ctx={frame:()=>({up:vec3(0,1,0),t:vec3(1,0,0)}),bend:()=>vec3(0),
+    uSun:vec3(0,1,0),uSunE:float(1),shadowFn:()=>float(1)};
+  const list=distantCrowns(scene,new T.DataArrayTexture(),ctx as any,survey as any,
+    uniformArray([new T.Vector4()],'vec4'),uniformArray([new T.Vector3()],'vec3'),float(1));
+  const ids=(name:string)=>{
+    const g=(scene.getObjectByName(name) as T.Mesh<T.InstancedBufferGeometry>).geometry;
+    const a=g.getAttribute('crownAddress');
+    expect(a.itemSize).toBe(1);
+    return [...a.array.slice(0,g.instanceCount)];
+  };
+  list.split(eye,5,(_,i)=>i===0?'overlap':'near');
+  list.trim(all,all,eye,62);
+  expect(ids('Distant crowns')).toEqual([-1,3,4]);
+  expect(ids('Woodland shade')).toEqual([1,2,3,4]);
+  all.planes[0].setComponents(1,0,0,-4);
+  list.trim(all,null,eye,62);
+  expect(ids('Distant crowns')).toEqual([3,4]);
+  list.split(eye,5,()=> 'far');
+  list.trim(new T.Frustum(),null,eye,62);
+  expect(ids('Distant crowns')).toEqual([1,2,3,4]);
 });

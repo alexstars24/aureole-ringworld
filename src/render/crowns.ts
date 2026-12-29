@@ -3,7 +3,7 @@
 // eye sees the convex shoulder; parallel shadow rays only need the outline.
 import { leafCoverage, stripView } from './surfaces.ts';
 import * as T from 'three/webgpu';
-import {Fn,attribute,cameraPosition,cameraProjectionMatrix,select,cross,dot,float,mix,normalize,positionGeometry as p,
+import {Fn,attribute,instancedArray,cameraPosition,cameraProjectionMatrix,select,cross,dot,float,mix,normalize,positionGeometry as p,
   length,smoothstep,texture,transformNormalToView,varying,vec2,vec3,vec4} from 'three/tsl';
 import {treeSpecimen} from './herbarium.ts';
 import {sidebearing,plateSpan} from './branching.ts';
@@ -56,20 +56,32 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   // The overhead print contains the top of a tree, never the length
   // of wood between root and crown. Project that span independently.
   const solar=new T.Float32BufferAttribute([...grid.array,-1,0,-1, 1,0,-1, 1,1,-1, -1,1,-1],3);
+  // Upload the two vec4s of each surveyed tree once. A newly visible
+  // stand shifts every later row, but only the address stream moves.
+  const rows=new Float32Array(survey.total*STRIDE);
+  let cursor=0;
+  const groups=survey.stands.map(({centre,radius,trees,scores})=>{
+    rows.set(trees,cursor*STRIDE);
+    // One-based signed addresses: even the first tree can overlap.
+    const ids=Float32Array.from(scores,(_,i)=>cursor+i+1);
+    cursor+=ids.length;
+    return {sphere:new T.Sphere(new T.Vector3(...centre),radius),trees,scores,ids,
+      mixed:null as typeof ids|null,cut:ids,at:-1,length:0,light:-1};
+  });
+  if(cursor!==survey.total||cursor>2**24)throw Error('Invalid stand address range');
+  const surveyRows=instancedArray(rows,'vec4').toReadOnly();
   const geometry=(sun=false)=>{
     const geo=new T.InstancedBufferGeometry();
     geo.setIndex(sun?[0,1,2,0,2,3,4,5,6,4,6,7]:[0,1,4,1,2,4,2,3,4,3,0,4]);geo.setAttribute('position',sun?solar:crown);
-    const data=new T.InstancedInterleavedBuffer(new Float32Array(STRIDE*survey.total),STRIDE);
-    geo.setAttribute('root',new T.InterleavedBufferAttribute(data,4,0));
-    geo.setAttribute('form',new T.InterleavedBufferAttribute(data,4,4));
+    const data=new T.InstancedBufferAttribute(new Float32Array(survey.total),1);
+    geo.setAttribute('crownAddress',data);
     geo.instanceCount=0;
     return {geo,data};
   };
-  const root=attribute('root','vec4'),form=attribute('form','vec4');
-  // Negative form codes exist only in the eye's mixed list; the
-  // original survey (including the shadow pass) stays immutable.
-  const mixed=form.w.lessThan(0);
-  const kind=select(mixed,form.w.negate().sub(1),form.w);
+  const address=attribute('crownAddress','float');
+  const index=address.abs().sub(1).mul(2).toInt();
+  const root=surveyRows.element(index),form=surveyRows.element(index.add(1));
+  const mixed=address.lessThan(0),kind=form.w;
   const id=kind.mod(PLANTED).round(),broad=smoothstep(3,4,id);
   const habit=shape.element(id.toInt());
   const {t,up}=C.frame(root.x),base=C.bend(root.x,root.z,root.y);
@@ -118,19 +130,22 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   const view=varying(vec2(elevated,select(mixed,crownBlend(C,root,form,kind,zoom,true),1)),'crownView');
   const pitch=view.x;
   const uv=(sign:typeof signs.x)=>vec2(p.x.mul(sign),p.y).mul(.5).add(.5);
-  const front=texture(fol,uv(signs.x)).depth(id.toInt());
-  const flank=texture(fol,uv(signs.y)).depth(id.add(PLANTED).toInt());
+  // Storage reads are vertex-only. Interpolate the constant layer
+  // instead of looking up the tree again for every covered pixel.
+  const layer=varying(id,'crownLayer').round();
+  const front=texture(fol,uv(signs.x)).depth(layer.toInt());
+  const flank=texture(fol,uv(signs.y)).depth(layer.add(PLANTED).toInt());
   const sideInk=mix(front,flank,turn);
   const plan=varying(vec2(dot(lateral,u),dot(lateral,v)).mul(.5).add(.5),'crownPlan');
-  const topInk=texture(fol,plan).depth(id.add(2*PLANTED).toInt());
+  const topInk=texture(fol,plan).depth(layer.add(2*PLANTED).toInt());
   const ink=mix(sideInk,topInk,pitch);
   const weight=view.y;
   leafCoverage(material,ink.a,float(.322),weight);
   // Evaluate coverage before the shadow tent. An eye mip averages
   // gaps between sprays to opaque discs when reused for the coarser
   // sun camera. Resolve a half-texel footprint for each comparison.
-  const lightInk=(coord:any,layer:number)=>texture(fol,coord)
-    .depth(id.add(layer*PLANTED).toInt()).bias(float(-1)).a;
+  const lightInk=(coord:any,offset:number)=>texture(fol,coord)
+    .depth(layer.add(offset*PLANTED).toInt()).bias(float(-1)).a;
   const sideShade=mix(lightInk(uv(signs.x),0),lightInk(uv(signs.y),1),smoothstep(.24,.76,turn));
   const bole=p.z.lessThan(0);
   const width=mix(.017,.034,broad).mul(form.y).mul(p.y.mul(-.52).add(1));
@@ -181,12 +196,6 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   shade.name='Woodland shade';shade.frustumCulled=false;shade.castShadow=true;
   shade.layers.set(SUN_MID);scene.add(shade);
   sun.data.setUsage(T.DynamicDrawUsage);
-  const groups=survey.stands.map(({centre,radius,trees,scores})=>({
-    sphere:new T.Sphere(new T.Vector3(...centre),radius),trees,scores,
-    mixed:null as typeof trees|null,cut:trees,
-    at:-1,length:0,light:-1,
-  }));
-
   // Each buffer is a concatenation of visible runs. Reuse intact runs
   // when the eye turns within a block, or the light has hardly changed.
   function submit(frustum:T.Frustum,eye:T.Vector3,fov:number,light:boolean){
@@ -195,9 +204,9 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
     for(const g of groups){
       const where=light?'light':'at';
       if(!frustum.intersectsSphere(g.sphere)){g[where]=-1;continue;}
-      const row=light?g.trees:g.cut;
-      const size=light||row!==g.trees?row.length:
-        crownCount(g.scores,eye.distanceTo(g.sphere.center)-g.sphere.radius,fov)*STRIDE;
+      const row=light?g.ids:g.cut;
+      const size=light||row!==g.ids?row.length:
+        crownCount(g.scores,eye.distanceTo(g.sphere.center)-g.sphere.radius,fov);
       if(g[where]!==n||!light&&size!==g.length){
         dest.array.set(size===row.length?row:row.subarray(0,size),n);
         first=Math.min(first,n);end=n+size;g[where]=n;
@@ -206,29 +215,40 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
       n+=size;
     }
     if(end>first){
+      // A hidden shadow batch can still have an unconsumed range.
+      const pending=dest.updateRanges[0];
+      if(pending){
+        end=Math.max(end,pending.start+pending.count);
+        first=Math.min(first,pending.start);
+      }
       dest.clearUpdateRanges();dest.addUpdateRange(first,end-first);dest.needsUpdate=true;
     }
     const batch=light?shade:mesh;
-    batch.geometry.instanceCount=n/STRIDE;batch.visible=n>0;
+    batch.geometry.instanceCount=n;batch.visible=n>0;
   }
 
   return {
     split(eye:T.Vector3,reach:number,near:(a:Float32Array,i:number)=>ReturnType<typeof treeCut>){
       for(const g of groups){
         if(g.sphere.center.distanceToSquared(eye)>(reach+g.sphere.radius)**2){
-          if(g.cut!==g.trees){g.at=-1;g.cut=g.trees;}
+          if(g.cut!==g.ids){g.at=-1;g.cut=g.ids;}
           continue;
         }
         const a=g.trees;
         let n=0,paired=false;
-        const far=g.mixed??=new Float32Array(a.length);
+        const far=g.mixed??=new Float32Array(g.ids.length);
         for(let i=0;i<a.length;i+=STRIDE){
           const cut=near(a,i);
           if(cut==='near')continue;
-          for(let j=0;j<STRIDE;j++)far[n++]=a[i+j];
-          if(cut==='overlap'){far[n-1]=-far[n-1]-1;paired=true;}
+          const address=g.ids[i/STRIDE];
+          far[n++]=cut==='overlap'?-address:address;
+          if(cut==='overlap')paired=true;
         }
-        g.cut=!paired&&n===a.length?a:far.subarray(0,n);g.at=-1;
+        if(!paired&&n===g.ids.length){
+          if(g.cut!==g.ids){g.cut=g.ids;g.at=-1;}
+        }else{
+          g.cut=far.subarray(0,n);g.at=-1;
+        }
       }
     },
     trim(view:T.Frustum|null,mid:T.Frustum|null,eye:T.Vector3,fov:number){

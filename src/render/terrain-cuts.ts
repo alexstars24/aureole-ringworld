@@ -1,7 +1,7 @@
 // The land, its water and all three sun maps use one continuous cover of
 // the strip. Survey once; a camera move only walks the cached branches.
 import * as T from 'three/webgpu';
-import {CIRC, HW, DX, NX, NZ} from '../ring/const.ts';
+import {CIRC, HW, R, DX, NX, NZ} from '../ring/const.ts';
 import type {WorldData} from '../ring/field.ts';
 import {patchBounds} from '../ring/tile-bounds.ts';
 
@@ -11,22 +11,68 @@ export const nearSpacing=ROOT/(1<<LEVELS)/GRID;
 export const MAX_TILES=3072;
 export const BED_DEPTH=.36,BANK_RELIEF=.284;
 export type Patch={
-  s:number;z:number;size:number;land:T.Sphere;water:T.Sphere|null;
+  s:number;z:number;size:number;land:PatchBound;water:PatchBound|null;
   relief:number;coast:boolean;deep:boolean;sediment:boolean;children?:Patch[];d:number;morph:number;
   index:number;allow:number;
   west:number;east:number;south:number;north:number
 };
 
-function sphere(s:number,z:number,size:number,lo:number,hi:number){
-  const b=patchBounds(s,z,size,lo,hi);
-  return new T.Sphere(new T.Vector3(...b.centre),b.radius);
+// Keep the sphere for LOD. A sphere around a wide shallow shelf can
+// intersect the camera even when the entire water plane is far below.
+// Bound the curved strip in its own tangent frame. Convexity also covers
+// the folded edges and every triangle between the extreme samples.
+export class PatchBound extends T.Sphere {
+  readonly boxCentre:T.Vector3;
+  readonly along:number;
+  readonly rise:number;
+  readonly across:number;
+  readonly sin:number;
+  readonly cos:number;
+  constructor(s:number,z:number,size:number,lo:number,hi:number){
+    const b=patchBounds(s,z,size,lo,hi);
+    super(new T.Vector3(...b.centre),b.radius);
+    const a=(s+.5*size)/R;
+    this.sin=Math.sin(a);this.cos=Math.cos(a);
+    const half=size/(2*R),sag=(R-hi)*(1-Math.cos(half));
+    this.along=(R-lo)*Math.sin(half)+1;
+    this.rise=(hi-lo+sag)*.5+1;
+    this.across=size*.5+1;
+    this.boxCentre=this.center.clone();
+    this.boxCentre.x-=this.sin*sag*.5;
+    this.boxCentre.y+=this.cos*sag*.5;
+  }
+  visible(view:T.Frustum){
+    // Neither volume contains the other near the corners.
+    if(!view.intersectsSphere(this))return false;
+    const {sin,cos,along,rise,across,boxCentre}=this;
+    for(const plane of view.planes){
+      const distance=plane.distanceToPoint(boxCentre);
+      if(distance>=0)continue;
+      const {x,y,z}=plane.normal;
+      const radius=along*Math.abs(cos*x+sin*y)+rise*Math.abs(sin*x-cos*y)+across*Math.abs(z);
+      if(distance < -radius)return false;
+    }
+    return true;
+  }
+  lowerBound(eye:T.Vector3){
+    const x=eye.x-this.boxCentre.x,y=eye.y-this.boxCentre.y;
+    const u=Math.max(0,Math.abs(this.cos*x+this.sin*y)-this.along);
+    const h=Math.max(0,Math.abs(this.sin*x-this.cos*y)-this.rise);
+    const v=Math.max(0,Math.abs(eye.z-this.boxCentre.z)-this.across);
+    return Math.max(this.distanceToPoint(eye),Math.sqrt(u*u+h*h+v*v));
+  }
 }
 
 // A 30 m sample is large enough to see either side of a crest. Use local
 // relief, not the total altitude change of an entire mountain range.
 // A shoreline needs finer cuts even where it is nearly flat.
+export function gradedRelief(rise:number,bend:number){
+  const broken=T.MathUtils.smoothstep(bend,.45,3.2);
+  return Math.min(18,rise)*(.48+broken*.52)+broken*4;
+}
+
 export function cutReach(size:number,rise:number,coast:boolean,zoom:number){
-  const relief=Math.min(1,rise/18);
+  const relief=Math.min(22/18,rise/18);
   const reliefGain=size<=75?.22:size<=150?.79:size<=300?1.36:2.27;
   const factor=(size<=75?1.53:1.71)+Math.max(reliefGain*Math.sqrt(relief),coast?Math.min(reliefGain,.85):0);
   return size*factor*(1+(zoom-1)*(size<=75?.32:1));
@@ -34,6 +80,7 @@ export function cutReach(size:number,rise:number,coast:boolean,zoom:number){
 
 export function terrainCuts(world:Pick<WorldData,'height'|'water'>){
   const layer=(initial:number)=>new Float32Array(COLS*ROWS).fill(initial);
+  const bend=layer(0);
   const bottom=layer(Infinity),top=layer(-Infinity),low=layer(Infinity),high=layer(-Infinity);
   // Retain both draws in a small band around the split. The actual
   // fragments compare the folded, interpolated depth against BED_DEPTH.
@@ -44,12 +91,20 @@ export function terrainCuts(world:Pick<WorldData,'height'|'water'>){
   for(let y=0;y<NZ;y++)for(let x=0;x<NX;x++){
     const b=Math.floor(y*DX/BLOCK)*COLS+Math.floor(x*DX/BLOCK),i=y*NX+x;
     const h=world.height[i],w=world.water[i];
+    // Measure deviation from a straight grade, not just elevation
+    // change. Flat tilted ground needs fewer cuts than a crest of
+    // identical rise. Include both sides of the longitude seam.
+    if(y&&y+1<NZ){
+      const ds=world.height[x?i-1:i+NX-1]+world.height[x+1<NX?i+1:i+1-NX]-2*h;
+      const dz=world.height[i-NX]+world.height[i+NX]-2*h;
+      bend[b]=Math.max(bend[b],Math.abs(ds),Math.abs(dz));
+    }
     low[b]=Math.min(low[b],h);high[b]=Math.max(high[b],h);
     bottom[b]=Math.min(bottom[b],w);top[b]=Math.max(top[b],w);
     wet[b]|=flags(w-h);
   }
   function patch(s:number,z:number,size:number):Patch{
-    let lo=Infinity,hi=-Infinity,bed=Infinity,peak=-Infinity,relief=0,cover=0;
+    let lo=Infinity,hi=-Infinity,bed=Infinity,peak=-Infinity,relief=0,curvature=0,cover=0;
     // Include the neighbouring cells for filtering at the boundary, and
     // wrap the survey at the seam just like the real height texture.
     for(let row=Math.max(0,Math.floor((z+HW-DX)/BLOCK));row<=Math.min(ROWS-1,Math.floor((z+HW+size+DX)/BLOCK));row++){
@@ -57,6 +112,7 @@ export function terrainCuts(world:Pick<WorldData,'height'|'water'>){
         const b=row*COLS+(col+COLS)%COLS;
         lo=Math.min(lo,low[b]);hi=Math.max(hi,high[b]);
         bed=Math.min(bed,bottom[b]);peak=Math.max(peak,top[b]);
+        curvature=Math.max(curvature,bend[b]);
         cover|=wet[b];relief=Math.max(relief,high[b]-low[b]);
       }
     }
@@ -73,11 +129,17 @@ export function terrainCuts(world:Pick<WorldData,'height'|'water'>){
         }
       }
     }
+    // Keep the original thresholds underfoot, on mixed shore
+    // tiles and on the root strip. Spend the middle budget on broken
+    // ridges and saddles instead of uniform ramps.
+    if(size>=150&&size<=600&&(cover&3)===2){
+      relief=gradedRelief(relief,curvature);
+    }else relief=Math.min(relief,18);
     // Both vertex folds and the interpolated bed depth are convex
     // combinations. Skip the dry draw only if every contributing sample
     // (including the bilinear halo) is securely inside the bed pass.
-    return {s,z,size,relief,coast:(cover&3)===3,deep:(cover&7)===1,sediment:!!(cover&8),land:sphere(s,z,size,lo-3,hi+4),
-      water:cover&1?sphere(s,z,size,bed-.3,peak+.3):null,d:0,morph:0,
+    return {s,z,size,relief,coast:(cover&3)===3,deep:(cover&7)===1,sediment:!!(cover&8),land:new PatchBound(s,z,size,lo-3,hi+4),
+      water:cover&1?new PatchBound(s,z,size,bed-.3,peak+.3):null,d:0,morph:0,
       index:(z+HW)/size*(CIRC/size)+s/size,allow:Infinity,
       west:0,east:0,south:0,north:0};
   }

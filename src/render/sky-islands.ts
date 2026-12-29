@@ -72,13 +72,6 @@ function buildTerrainGeometry(item: BuiltSkyIsland, blocks:Stone[]): THREE.Buffe
     pos.push(p[0],p[1],p[2]);nrm.push(n[0],n[1],n[2]);info.push(edge,kind);
     return i;
   }
-  function wall(a:number[],b:number[],c:number[],d:number[]){
-    const n=norm3(cross3(sub3(b,a),sub3(c,a)));
-    const i=vertex(a,n,0,0);
-    vertex(b,n,0,0);vertex(c,n,0,0);vertex(d,n,0,0);
-    idx.push(i,i+1,i+2,i,i+2,i+3);
-  }
-
   for (const { stratum, kind } of item.localStrata) {
     const sampleH = (s: Stratum, x: number, z: number, k: 'high' | 'low', fallback: number) =>
       s.at(x, z)?.[k] ?? fallback;
@@ -91,6 +84,26 @@ function buildTerrainGeometry(item: BuiltSkyIsland, blocks:Stone[]): THREE.Buffe
       return norm3([(hx0 - hx1) * upSign, 2 * d * upSign, (hz0 - hz1) * upSign]);
     };
 
+    // A vertical rim is one continuous cut. Average normals across
+    // gentle bends only. Keep the cap and hard return corners separate.
+    const rim=new Map<string,{at:number;normal:number[]}>();
+    function end(p:Corner,n:number[]){
+      // Each clipped triangle constructs its own crossing. A stratum
+      // has one vertical interval per (x,z), even for distinct Corners.
+      const key=Math.round(p.x*1e6)+':'+Math.round(p.z*1e6);
+      const old=rim.get(key);
+      if(old&&old.normal[0]*n[0]+old.normal[2]*n[2]>.62){
+        const axis=norm3([old.normal[0]+n[0],0,old.normal[2]+n[2]]);
+        for(const k of [old.at,old.at+1]){
+          nrm[3*k]=axis[0];nrm[3*k+2]=axis[2];
+        }
+        return old.at;
+      }
+      const at=vertex([p.x,p.low,p.z],n,0,0);
+      vertex([p.x,p.high,p.z],n,0,0);
+      rim.set(key,{at,normal:n});
+      return at;
+    }
     const caches=Array.from({length:6},()=>new Map<Corner,number>());
     function index(p:Corner,material:number,top:boolean){
       const cache=caches[top?material:5],old=cache.get(p);
@@ -111,7 +124,10 @@ function buildTerrainGeometry(item: BuiltSkyIsland, blocks:Stone[]): THREE.Buffe
         const [a, b] = cut;
         // The physical cut is vertical between these exact four points.
         // All relief now lives in the surveyed edges and both heightfields.
-        wall([a.x,a.low,a.z],[b.x,b.low,b.z],[b.x,b.high,b.z],[a.x,a.high,a.z]);
+        const axis=norm3([a.z-b.z,0,b.x-a.x]);
+        const i=end(a,axis),j=end(b,axis);
+        if(i===j)return;
+        idx.push(i,j,j+1,i,j+1,i+1);
       }
     });
   }
@@ -638,12 +654,13 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
         return dot(texture(C.ground,uv).depth(int(layer)).rgb.div(vec3(r,g,b)),vec3(.31,.55,.14)).clamp(.35,1.7).sub(1);
       };
       const height = ly.add(nMacro.mul(2.5)).add(lx.mul(.13));
-      const sideBed=mix(grain(L.strata,vec2(lx,height).div(14.3)),grain(L.strata,vec2(lz,height).div(12.6)),
+      const xPitch=6.85,zPitch=5.92,chipPitch=1.26;
+      const sideBed=mix(grain(L.strata,vec2(lx,height).div(xPitch)),grain(L.strata,vec2(lz,height).div(zPitch)),
         smoothstep(.26,.88,abs(nx)));
       // The lower gallery used to stretch the cliff chart across a
       // horizontal ceiling. Use the exposed bedding plane on both caps.
-      const bed=mix(sideBed,grain(L.rock,vec2(lx,lz).div(14)),smoothstep(.36,.86,abs(vNy)));
-      const chips = grain(L.rock,vec2(lx.add(ly.mul(.68)),lz.sub(ly.mul(.54))).div(1.98));
+      const bed=mix(sideBed,grain(L.rock,vec2(lx,lz).div(5.31)),smoothstep(.36,.86,abs(vNy)));
+      const chips = grain(L.rock,vec2(lx.add(ly.mul(.68)),lz.sub(ly.mul(.54))).div(chipPitch));
       // Bedding continues through adjacent faces; oxidised seams are
       // exposed below the pale cap. Use the same skew in the foot ledges.
       const seam=height.mul(.35).add(lz.mul(.074)).add(lx.mul(.023))
@@ -683,10 +700,10 @@ export function createSkyIslands(scene: THREE.Scene, masonry: Masonry, C: SkyIsl
       // Resolve the photographed slopes in island metres, not in screen space.
       // Project their gradients into the surface tangent plane. A bend from
       // cliff to roof must not flip the relief or stretch one scan vertically.
-      const stoneUV=vec2(lx.add(ly.mul(.68)),lz.sub(ly.mul(.54))).div(1.98);
+      const stoneUV=vec2(lx.add(ly.mul(.68)),lz.sub(ly.mul(.54))).div(chipPitch);
       const slope=(layer:number,uv:any)=>texture(C.normal,uv).depth(int(layer)).xy.mul(2).sub(1);
-      const cliffX=slope(L.strata,vec2(lx,height).div(14.3));
-      const cliffZ=slope(L.strata,vec2(lz,height).div(12.6));
+      const cliffX=slope(L.strata,vec2(lx,height).div(xPitch));
+      const cliffZ=slope(L.strata,vec2(lz,height).div(zPitch));
       const steep=mix(vec3(cliffX.x,cliffX.y,0),vec3(0,cliffZ.y,cliffZ.x),smoothstep(.26,.88,abs(nx)));
       const rock=slope(L.rock,stoneUV);
       const sodSlope=sampleSod(C.normal).xy.mul(2).sub(1);
