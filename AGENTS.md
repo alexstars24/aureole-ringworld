@@ -37,6 +37,8 @@ Use [What makes this world worth exploring?](docs/PRINCIPLES.md) to judge a prop
 
 ## Current review
 
+The owner opened round 06 in Blender while habitat and performance review continue. Work on [Maren](docs/ART.md#maren) alone. Compare the dressed figure with the selected front and rear reference, then inspect her gaze, hairline, hands and clothing from other angles. Keep this study local and out of the game. The owner approved the reference direction only.
+
 **Judge changes at playing distance first.** The owner found the close leaf comparison hard to distinguish in play. Start with a difference visible in an entire moving view, then check the same cause elsewhere. Give small defects immediate priority when they interrupt play, especially flicker, stalls and broken contact. Use enlarged details to diagnose a problem after showing its effect on the scene.
 
 Keep three world-wide priorities together: frame pacing, readable surface detail and convincing physical silhouettes. A camera crop identifies a family of failures, not the extent of the task. Compare equal pixels and normal play separately, bracket noisy runs with a reference, and distinguish streaming from steady motion. Do not spend visual quality to manufacture a speedup. [Start here](docs/HANDOFF.md) names the current routes, remaining defects, rejected shortcuts and how to resume. Update that snapshot when decisions or active work change; keep dated evidence in DEVLOG.

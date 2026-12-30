@@ -262,6 +262,14 @@ Ash ribs frame scalloped panels. The two halves flex at the yoke; the four lines
 
 ## People and interface
 
+### Maren
+
+Use the [surveyor](STORY.md) as the first full-length character study. The owner selected the front and rear costume reference. Keep the medium chestnut hair loosely tied at mid-height with shorter waves around the face. Look for a shared focus between both eyes, eyelid contact, softness in the cheeks and some natural asymmetry. Compare the brows, hairline and jaw to the same woman from several angles.
+
+The fitted blue tunic flares into a vented hem. Narrow embroidery follows the opening and lower edge. Keep the rusty red scarf, pale cuffs, leather bracers, blue survey compass on her right and small leather pouch at her left hip. Let the sleeves gather at the elbows. Give the dark trousers a quieter line than the reference, with restrained compression around the knees and boot tops. Inspect the scarf at the nape and the hand beside the pouch when turned.
+
+### Playable character review
+
 The block-print traveller is temporary. [Rounds 06–09](ROADMAP.md#delivery-order) review a realistically proportioned, original protagonist in stages. Use consistent multi-angle studies; judge likeness and silhouette, not a polygon quota. Keep the source rig and maps portable. Compare the dressed figure in motion with the environment, not only under studio lighting. First-person hands and sleeves must agree with third-person clothing. The nine resident profiles are a separate decision.
 
 Review one complete, licensed or original, dressed and articulated adult in the actual light of the street before considering a change of cast. Check face, neck, hands, hair and cloth together. Watch from the front, profile, behind and three-quarter view, at rest, in conversation, in a turn and on steps. A good portrait or a convincing crowd in the distance cannot establish that a player can stand beside this person.

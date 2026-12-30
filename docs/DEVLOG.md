@@ -2,6 +2,14 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-30 · Maren in Blender · Codex
+
+From `bca60d0` this records the art direction and the boundary of round 06. No game changes, build or bake. The owner chose the full-length front and back reference, then asked for straighter trousers. Keep one dressed woman in Blender until the design and modelling approach hold up. Habitat review stays open and Unity remains deferred.
+
+The local static figure uses the CC0 MakeHuman HM08 base and MPFB targets for the head and hands. Two original Sunburst studies informed the face and costume maps. The fitted garment surfaces, equipment, guided locks and individual Blender hair curves are separate from the skin. The first pose read as rigid. A visible break across the crown and gaps between separate scarf folds appeared when turning the camera. Reworked the part and nape, joined the inner wrap, shifted weight onto one leg and reduced both the surface relief and contrast of the trouser creases.
+
+Review the full figure against the chosen study and inspect the profile under changed light. The face still depends on projected colour, the ponytail groups into heavy locks and the hands and leather fittings need further work. Check arm clearance and the scarf against the moving neck before any rig review. No character approval, motion test or runtime performance claim.
+
 ## 2026-12-30 · Continuous pasture and a higher White Nail · Codex
 
 [Matched whole frames](concepts/grass-and-divide.jpg) from `922dad6` on the left and this change on the right. The owner rejected my previous attempt to make the grass readable at a distance. Ripeness and litter divided ordinary green hills into different colours. Enlarging the blade plate repeated the same marks within them. Keep the landscape readable first and prioritise stalls and visible flicker over fine polish. Round 05 remains in review, Unity deferred.
