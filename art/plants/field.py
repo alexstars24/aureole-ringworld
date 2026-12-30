@@ -26,8 +26,9 @@ def displacements(specimen, coarse):
             elif specimen.columns[start]==3:
                 # Two wings become the matching flat edge on the next cut.
                 row,col=divmod(i-start,3)
-                edge=lo+2*row
-                target=Vector(coarse.xyz[edge]).lerp(Vector(coarse.xyz[edge+1]),col*.5)
+                t=row/((end-start)//3-1)
+                a,b,c,d=map(Vector,coarse.xyz[lo:hi])
+                target=a.lerp(b,col*.5).lerp(c.lerp(d,col*.5),t)
             else:
                 j=(i-start)//2
                 t=j*((hi-lo)//2-1)/((end-start)//2-1)
@@ -35,13 +36,13 @@ def displacements(specimen, coarse):
                 index=lo+k*2+(i-start)%2
                 target=Vector(coarse.xyz[index]).lerp(Vector(coarse.xyz[index+2]),t-k)
             shifts[i]=target-Vector(specimen.xyz[i])
-    for key,t,base in specimen.blades:
+    for key,t,base,end in specimen.blades:
         lo,hi,socket=coarse.strips[key]
         # Fold into the same moving rib, never shed a detached tip.
         if hi>lo:
             a,b,c,d=map(Vector,coarse.xyz[lo:hi])
             socket=a.lerp(b,.5).lerp(c.lerp(d,.5),t)
-        for i in range(base,base+6):
+        for i in range(base,end):
             shifts[i]=socket-Vector(specimen.xyz[i])
     return shifts
 

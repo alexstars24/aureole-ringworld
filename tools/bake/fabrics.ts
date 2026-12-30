@@ -1,6 +1,6 @@
 // Original seamless relief plates, in wind space. A plate describes the
 // way a material gathers, not a photograph of the individual grains.
-// Run node tools/bake/fabrics.ts to rebuild the four small game assets.
+// Run node tools/bake/fabrics.ts to rebuild the small game assets.
 import sharp from 'sharp';
 import { windDeposit, windSurvey } from '../../src/ring/dunes.ts';
 import { hash, mulberry, ss } from '../../src/ring/noise.ts';
@@ -27,13 +27,17 @@ function noise(seed:number,x:number,y:number,m:number,n=m){
 }
 
 type Stamp=(x:number,y:number,k:number)=>[number,number];
-async function plate(kind:'wind'|'firn'|'lea'|'shards',seed:number){
+async function plate(kind:'wind'|'firn'|'lea'|'shards'|'blades',seed:number){
   const random=mulberry(seed),h=field(),dye=field();
   // Scatter in families without a regular cell centre. x runs downwind.
   function sow(n:number,size:number,aspect:number,turn:number,brush:Stamp){
     for(let b=0;b<n;b++){
       const rx=2+size*(.21+.79*random()**2),ry=rx*aspect*(.63+.89*random());
-      const cx=random()*N,cy=random()*N,angle=turn*(random()-.5);
+      const cx=random()*N,cy=random()*N;
+      // Neighbouring blades lie together. Keep the prevailing bend
+      // periodic so a tile boundary never turns an entire stand.
+      const lay=kind==='blades'?noise(seed+74,cx,cy,6,8)*1.93:0;
+      const angle=turn*(random()-.5)+lay;
       const u=Math.cos(angle),v=Math.sin(angle),k=random();
       const l=Math.abs(rx*u)+Math.abs(ry*v),f=Math.abs(rx*v)+Math.abs(ry*u);
       for(let j=Math.ceil(cy-f);j<=cy+f;j++)for(let i=Math.ceil(cx-l);i<=cx+l;i++){
@@ -67,6 +71,21 @@ async function plate(kind:'wind'|'firn'|'lea'|'shards',seed:number){
     };
     sow(620,51,.28,.42,tail);
     sow(2000,14,.47,.65,tail);
+  }else if(kind==='blades'){
+    // The basal leaves share the 1.84 m field. Separate this short
+    // layer from the 29 m and 173 m clump surveys. A blade tapers,
+    // bends across its neighbours and lightens towards the free end.
+    const ribbon:Stamp=(x,y,k)=>{
+      const u=.5+.5*x;
+      const rib=y+(k-.5)*1.69*(1-x*x);
+      const width=.44*(1-u*u)+.045;
+      const face=ss(width+.17,width-.16,Math.abs(rib));
+      const tip=ss(0,.43,u);
+      const height=face*(.46+tip*.63)*(1-.36*Math.abs(rib));
+      return [height,face*(.48*k+.96*u+.32*rib)-.21*ss(.35,0,Math.abs(rib)-width)];
+    };
+    sow(9600,12,.219,1.47,ribbon);
+    sow(6300,7,.256,3.9,ribbon);
   }else if(kind==='lea'){
     // Spreading clumps leave gaps beneath their higher, more ochre heads.
     const tuft:Stamp=(x,y,k)=>{
@@ -89,7 +108,12 @@ async function plate(kind:'wind'|'firn'|'lea'|'shards',seed:number){
   const flows=kind==='wind'||kind==='firn';
   const H=field(),V=field();
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
-    const k=at(x,y),a=noise(8,x,y,7,11),b=noise(13,x,y,17,27);
+    const k=at(x,y);
+    if(kind==='blades'){
+      // Preserve the narrow tip and its paired slopes through the bake.
+      H[k]=h[k];V[k]=dye[k];continue;
+    }
+    const a=noise(8,x,y,7,11),b=noise(13,x,y,17,27);
     const u=x+a*8+b*3+noise(569,x,y,51)*1.5,v=y+noise(31,x,y,9)*9+noise(16,x,y,48)*1.7;
     const i=Math.floor(u),j=Math.floor(v),dx=u-i,dz=v-j;
     const read=(f:Float32Array)=>(f[at(i,j)]*(1-dx)+f[at(i+1,j)]*dx)*(1-dz)
@@ -144,7 +168,7 @@ async function plate(kind:'wind'|'firn'|'lea'|'shards',seed:number){
   console.log(kind,out.size);
 }
 
-for(const [i,k] of (['wind','firn','lea','shards'] as const).entries())await plate(k,214+i*93);
+for(const [i,k] of (['wind','firn','lea','shards','blades'] as const).entries())await plate(k,214+i*93);
 
 // An absolute survey of loose sand, mobile faces and red outcrop. Read
 // the same fields as the scattered rocks. No screen- or camera-space noise.

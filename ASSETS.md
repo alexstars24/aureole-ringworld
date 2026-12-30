@@ -42,7 +42,7 @@ Five original, text-only Sunburst studies: [source, outlet, crown, inlet and fou
 
 ## Ground at several scales · 2026-12-16
 
-`node tools/bake/fabrics.ts` draws four original 512 px seamless plates in `src/assets/ground/`: wind-laid sand, drifted snow, grass cover and broken stone. Red and green store surface slope; blue stores a variation around neutral. The same command writes `wind_survey.png` from the game's sand, loose grain and exposed sandstone fields. Regenerate the survey if those fields change. All five are tracked. No new photographs.
+`node tools/bake/fabrics.ts` draws five original 512 px seamless plates in `src/assets/ground/` for wind-laid sand, drifted snow, grass clumps, broken stone and short grass blades. Red and green store surface slope and blue stores a variation around neutral. The same command writes `wind_survey.png` from the game's sand, loose grain and exposed sandstone fields. Regenerate the survey if those fields change. All six outputs are tracked. The [leaf and sward comparison](docs/concepts/leaf-and-sward.jpg) uses captures from the game. The curved leaf mesh, tissue shading and short grass relief are original procedural work.
 
 ## Ground and threshold studies · 2026-12-16
 

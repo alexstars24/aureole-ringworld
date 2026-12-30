@@ -3,15 +3,16 @@
 // MOVE=1 node tools/fps.mjs [seconds=4] [build]  (omit MOVE for stationary)
 // WORK=1 samples a main-pass frame separately, before timed motion.
 // ADAPT=1 measures live play, otherwise use fixed pixels. Repeat with
-// ONLY=<list from the last line> after the initial survey.
+// ONLY=<list from the last line> after the initial survey. Use REVERSE=1 for the reverse route order.
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { VANTAGES } from './vantages.mjs';
 const SEC = +(process.argv[2] || 4);
 const floor=Number(process.env.MIN_FPS||30);
 const ONLY=process.env.ONLY?.split(',').filter(Boolean);
-const views=ONLY?VANTAGES.filter(v=>ONLY.includes(v.name)):VANTAGES;
+const views=ONLY?VANTAGES.filter(v=>ONLY.includes(v.name)):VANTAGES.slice();
 if(!views.length||ONLY?.some(name=>!views.some(v=>v.name===name)))throw Error('Unknown or empty vantage list');
+if(process.env.REVERSE==='1')views.reverse();
 if(!(floor>0&&SEC>0))throw Error('Expected positive MIN_FPS and seconds');
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 832 }, deviceScaleFactor: 2 });
@@ -80,12 +81,13 @@ for (const v of views) {
     const count=d.frames()-f;
     times.shift();
     times.sort((a,b)=>a-b);
-    return {scale:d.scale(),fps:count*1000/(prev-first),js:(d.jsMs()-js)/count,
+    const canvas=d.RS.renderer.domElement;
+    return {pixels:canvas.width+'x'+canvas.height,scale:d.scale(),fps:count*1000/(prev-first),js:(d.jsMs()-js)/count,
       p95:times[Math.floor(times.length*.95)],long:times.filter(t=>t>50).length};
   },{duration:SEC*1000,travel,reach});
   const {scale,fps,js,p95,long}=result;
   if(!(fps>=floor))below.push(v.name);
-  out.push(fps); console.log(v.name.padEnd(24),fps.toFixed(1),'fps  js',js.toFixed(1),'ms/frame  p95',(p95??Infinity).toFixed(1),'ms  >50ms',long,travel?'moving':'still','scale',scale.toFixed(3));
+  out.push(fps); console.log(v.name.padEnd(24),fps.toFixed(1),'fps  js',js.toFixed(1),'ms/frame  p95',(p95??Infinity).toFixed(1),'ms  >50ms',long,travel?'moving':'still','scale',scale.toFixed(3),result.pixels);
 }
 const canvas = await p.evaluate(`[document.getElementById('gl').width, document.getElementById('gl').height]`);
 out.sort((a,b)=>a-b);

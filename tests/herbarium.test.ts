@@ -70,3 +70,25 @@ it('changes low growth with shade and wetness, not with the observer',()=>{
   expect(understoryForm(true,.1,.1,.8,1,.4)).toBe(1);
   expect(understoryForm(true,.1,.1,.8,1,.9)).toBe(3);
 });
+
+it('folds each close nine-point leaf to a single socket on the next cut',()=>{
+  for(const name of ['Bower','Canopy','Briar'] as const){
+    const {position:p,uvc:u,branchStep:step}=library[name][0].attributes;
+    // The right gutter of the last layer is reserved for single leaves.
+    let blades=0,error=0;
+    for(let i=0;i<u.count;i++){
+      if(u.getZ(i)!==sprayStart+8||u.getX(i)<.8)continue;
+      for(let j=0;j<9;j++){
+        if(u.getZ(i+j)!==u.getZ(i)||u.getX(i+j)<.8)throw Error('Broken leaf '+name);
+        for(let axis=0;axis<3;axis++){
+          const end=(k:number)=>p.array[3*k+axis]+step.array[3*k+axis];
+          error=Math.max(error,Math.abs(end(i+j)-end(i)));
+        }
+      }
+      blades++;i+=8;
+    }
+    expect(blades).toBeGreaterThan(0);
+    // One complete quantisation step in each of position and shift.
+    expect(error).toBeLessThan(1/20000+1/30000+1e-6);
+  }
+});

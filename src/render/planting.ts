@@ -83,10 +83,21 @@ export function createPlanting({scene,roots,grassCentre,surveyDistance,meadowAt,
     })().compute(NT);
     // Lambert: a blade field reads as a soft diffuse surface
     const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
+    // Use the same cell phase for the indirect list and the continuous
+    // vertex fade. Crops retain height while their width goes to zero.
+    const enter=full-rIn,exit=rOut-retire;
+    const windowAt=(turn:any)=>{
+      const phase=fract(turn.mul(17.37)).mul(stagger);
+      return {start:phase.mul(enter).add(rIn),end:phase.mul(exit).add(retire)};
+    };
     const cell=compact(geo,NT,seedLayer?seedCull:grassCull,()=>{
       const a=gA.element(instanceIndex),cell=gC.element(instanceIndex);
       const d=max(length(relativeTo(cell.zw,uCamS)),surveyDistance(cell.zw,a.x));
-      const inside=d.lessThan(rOut+1).and(d.greaterThan(rIn-1));
+      const {start,end}=windowAt(gB.element(instanceIndex).w);
+      // Two positions within 0.4 m of the cached eye differ by up to
+      // 0.8 m. Keep a metre on both sides, including on ascent.
+      const inside=d.lessThan(end.add(exit*(1-stagger)+1))
+        .and(d.greaterThan(start.sub(1)));
       return {root:bend(cell.z,a.x,cell.w),radius:a.y.mul(2.6).add(a.z.abs().mul(.84)).add(.6),alive:a.y.greaterThan(.005).and(inside)};
     });
     const A4 = gA.element(cell), B4 = gB.element(cell), C4 = gC.element(cell);
@@ -100,10 +111,9 @@ export function createPlanting({scene,roots,grassCentre,surveyDistance,meadowAt,
     const distance=max(dist,surveyDistance(C4.zw,hG));
     // The root address, not frame time or adaptive resolution, sets
     // the handoff. Thin the leaf area first; avoid mowing in rings.
-    const phase=fract(B4.w.mul(17.37)).mul(stagger);
-    const enter=(full-rIn),exit=rOut-retire;
-    const entrance=rIn?smoothstep(0,enter*(1-stagger),distance.sub(phase.mul(enter).add(rIn))):float(1);
-    const loss=smoothstep(0,exit*(1-stagger),distance.sub(phase.mul(exit).add(retire)));
+    const {start,end}=windowAt(B4.w);
+    const entrance=rIn?smoothstep(0,enter*(1-stagger),distance.sub(start)):float(1);
+    const loss=smoothstep(0,exit*(1-stagger),distance.sub(end));
     const fade=loss.oneMinus().mul(entrance).mul(uGrassFade);
     const crop=A4.z.lessThan(0);
     const height=A4.y.mul(select(crop,1,smoothstep(0,.58,fade)));

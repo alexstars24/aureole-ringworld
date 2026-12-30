@@ -2,6 +2,43 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-30 · Close leaves, low grass and visible work · Codex
+
+[Matched views](concepts/leaf-and-sward.jpg) · [How to repeat the review](HANDOFF.md#repeatable-checks). From `d2886e3` use `npm run build` with the four updated field assets. The terrain and places inputs did not change. A fresh checkout still needs the normal world bake. The offline build grew from 20,666,798 to 21,314,022 bytes. The Unity comparison is deferred. Continue in WebGPU and keep 05 open for play review before starting 06.
+
+**Form.** The last close study still read as flat fans seen from the side. Bend a selection of broad and dry sprays in two sections along their length. Attach the smaller blades to the actual rib and curve their margins around a nine-point mesh. Give the larger printed leaves a basal gradient and branching veins. Match the next cut's rib as each blade folds down. The packed test checks all nine points at their common socket within the two quantisation steps. This does not test every intermediate silhouette.
+
+Run `npm run art:plants`, inspect the three cuts of each study, then separately `npm run art:promote` to rebuild the field mesh, spray sheet and distant projection. The initial 1,600-triangle Briar raised a cost warning. Taper the last 2 mm tips inside their leaves, keeping the green stem slot. Walking triangles for Bower / Canopy / Briar went from 19,936 / 14,912 / 1,488 to 25,228 / 17,668 / 1,504. Briar's other cuts fell from 518 / 322 to 454 / 258. The remaining bank and ridge counts held. No baseline reset. The nearest broadleaf costs more when in view.
+
+**Ground.** Reusing clump relief at blade scale left a coarse low surface. `node tools/bake/fabrics.ts` now also builds a short-blade plate. An early scatter read as crosshatching, so nearby blades share a prevailing direction with local variation. Preserve the broader fields and the original stem population. In the indirect dispatch use the same per-site fade interval as the vertex stage, padded for cached motion. Keep filtered gradients and colour together on a shared three-corner lattice. Evaluate wet shading once for all output channels. The largest observed terrain fragment source fell from 505,118 to 352,041 characters and from 313 to 295 static texture sample sites. These are program sizes. A combined land and turf omission suggested substantial work at the bank, but isolation runs fluctuated and overlapping pass timestamps could not establish a unique bottleneck. No diagnostic omissions ship.
+
+**Buildings.** Intersect each rigid batch's full world box with the eye and each pair of local light cameras separately. Keep the per-view sphere test. Leave moving fittings, colliders, shadows and the display policy in place. The 32 combinations of eye and four light endpoints are covered in tests.
+
+**Measured motion.** M4 MacBook Air, 16 GB, on AC in Low Power Mode, Chrome WebGPU, 4× MSAA. For both builds use the six-route `tools/fps.mjs` commands in the handoff, 5 s settling then 6 s moving on a 4 m out-and-back arc at fixed 1920 × 1248. Reverse the order of stops for the second survey. Each cell gives fps / p95 interval in ms / count above 50 ms.
+
+| Route | d2886e3 | New | d2886e3 reverse | New reverse |
+| --- | --- | --- | --- | --- |
+| thorn-fork | 31.3 / 36.8 / 0 | 30.1 / 44.1 / 5 | 26.5 / 53.2 / 11 | 29.5 / 43.1 / 4 |
+| waterline | 25.0 / 55.5 / 10 | 27.6 / 41.5 / 2 | 23.7 / 52.8 / 10 | 21.7 / 71.9 / 23 |
+| field-west | 42.4 / 27.6 / 0 | 40.4 / 32.1 / 1 | 35.7 / 35.5 / 3 | 31.8 / 48.6 / 9 |
+| palace-stair | 49.5 / 24.6 / 2 | 49.1 / 24.8 / 0 | 47.5 / 25.2 / 0 | 41.0 / 40.6 / 5 |
+| ground-meadow-eye | 33.8 / 42.7 / 6 | 37.7 / 33.1 / 2 | 37.7 / 32.5 / 0 | 35.1 / 35.5 / 6 |
+| cedar-vale | 46.2 / 27.2 / 1 | 46.1 / 27.6 / 0 | 43.8 / 30.3 / 1 | 43.3 / 29.9 / 1 |
+
+Median fps moved from 38.1 to 39.0 in the first order and 36.7 to 33.4 in reverse. The field and palace runs warrant another look. Neither an overall speedup nor a stable 30 fps floor is established. Separately, 8 s adaptive motion after 5 s settling gave 36.1 / 33.1 / 2 at thorn-fork, 34.9 / 34.1 / 5 at waterline and 40.5 / 31.6 / 4 at ground-meadow-eye. All three ended at 1508 × 980, scale 0.589. Do not compare those directly with fixed timings.
+
+**Waterline repeat.** In separate sessions run `MOVE=1 WARMUP_MS=9000 ONLY=waterline node tools/fps.mjs 12 Ringworld.html` with the reference before and after. At 1920 × 1248 the old / new / old results were 27.4 / 28.0 / 27.8 fps. P95 was 41.3 / 41.2 / 41.0 ms and the counts above 50 ms were 0 / 5 / 0. The small difference in averages does not resolve the extra stalls. Investigate those five slow frames before taking a gain for the reduced work.
+
+**Stationary workload.** Run `node tools/load.mjs Ringworld.html waterline,ground-meadow-eye,thorn-fork` on both builds. This reads indirect arguments after sampling, with turf counted separately. The waterline averaged 1.88 → 1.69 million triangles per frame across passes, including 459k → 291k for buildings. Meadow total 1.44 → 1.41 million, grass 133k → 121k. Thorn total 2.12 → 2.11 million, grass 84k → 73k. Shadow refresh counts vary. In both timed surveys the separate waterline main-pass sample fell from 1,383,165 to 1,217,697 with 105 → 101 calls. That counter includes indirect capacity.
+
+**Field checks.** For a same-build check of rigid walls, compare the new masks against forcing layer 3 for all 200 static batches after scene update. Refresh all light maps on both sides. Capture at 10 s with yaw offsets 0, 0.86, −1.28 and 3.14 radians at waterline, cliff-lane, quay-stair, court-lawn, palace-stair and ground-meadow-eye. Of 24 fixed pairs, 23 were identical. Two pixels in the first waterline pair exceeded 10/255, peak 13. No visible missing wall or shadow in those samples.
+
+All six studies were present in the plant survey across six routes, with no duplicate or changed roots on return from a 130 m rise. Four controller walks at palace-stair / court-lawn / ground-meadow-eye / waterline covered 4.07 / 4.07 / 4.07 / 1.17 m. No return pixels crossed the 8-level threshold. Micro-turn reversals were 25 / 138 / 444 / 104. The meadow count warrants a grazing-angle check. Returning to the same image does not rule out flicker during travel.
+
+The scenery checks covered 80 cap contacts, landings on rock, yielding brush and solid trunks. Across 600 sampled sites, 43,147 trees, 178,406 stone observations and 463 close pairs yielded no detected exposed base intersections. Water visibility had no missing sampled projections in 12 views. Motion and reflected jets, first- and third-person dive and return, wet footfall and both exits from the cascade passed. Eight continuity routes at 800 × 500 had at most two return pixels above 12/255 in any channel. The controller crossed 223.08 m in each direction with a maximum vertical step of 0.031 m. The four 50 m streaming surveys matched the reference stone-centre sequences. These samples cannot exclude defects elsewhere.
+
+Rechecked all six fabric outputs byte for byte. Both test runs passed 366 game and three workshop tests, and the repeat build matched the reviewed disk file. Keep the tree contacts and the adjacent free path in the next pass. Check flicker in slow turns through grazed grass, age variation along a slope and the light gaps through a retreating crown. Measure longer waterline travel with the timing of light refresh and terrain submissions, then compare the hillside and a built control. Leave visual acceptance to the players.
+
 ## 2026-12-15 · Stand uploads, surface scale and physical shape · Codex
 
 [Resume here](HANDOFF.md) · [Matched crops](concepts/surface-scale.jpg) · [Routes and commands](HANDOFF.md#repeatable-checks). Build only from `40a11e0`. No geometry bake, plant promotion, external models, display-scale or MSAA change. The active instructions and control docs now reflect a3eb2fe. The historical grapple review is not a release check; old binding names remain in code.

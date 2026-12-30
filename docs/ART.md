@@ -21,6 +21,10 @@ The cards are curved, not individual volumetric leaves. Check edge-on and backli
 
 ## Habitat review
 
+[Leaf and sward](concepts/leaf-and-sward.jpg) compares d2886e3 on the left with the 30 December release on the right. Each pair uses the same 660 × 340 region of a 1920 × 1248 frame at a fixed clock, with no scaling or sharpening. Follow the lit margins, the gaps against the sky, the shadow under soft brush and the ground beneath the seed heads. Keep the full crown in view when turning. A still cannot establish that the holes survive a change of distance.
+
+The close Bower and Canopy carry selected sprays on a bent and twisted rib. Attached leaves on those trees and on Briar have separate margins and a central fold. The sheet gives larger leaves a shaded base, paler rim and branching veins. Nearby low grass gets a separate field of tapered blades that tend to lie together. The standing blades remain three-dimensional. The low layer still looks flat at grazing angles and several leaves can still share a plane. Inspect these limits before approving the habitat.
+
 [Measured forks in play](concepts/field-forks.jpg) compares the prior release with the shipped meshes under the same light. Check the trunk taper, gaps in the crown and edge-on fans on the dry slope. These are not the temporary material or substituted reference below. At a distance, fine shoots taper to a point; the close mesh still determines contact.
 
 [Leaf structure and single-tree comparison](concepts/leaf-structure.jpg). Rows one and two compare the first field release and the new growth plan. The last row substitutes a single reference tree at matching height. Compare taper, light gaps and the way small limbs carry the outer leaves, not absolute brightness. The reference tree uses a temporary material and the existing ground shadow.

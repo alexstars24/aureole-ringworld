@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-30 · Codex · [Curve close leaves and separate short grass from broad clumps](docs/concepts/leaf-and-sward.jpg). Share wet shading, skip spent tufts and check rigid buildings independently for the eye and sun. [Moving comparisons and remaining misses](docs/DEVLOG.md). Round 05 stays in review. Defer Unity and continue in WebGPU. Build only from `d2886e3` with the tracked plant and ground assets.
+
 - 2026-12-15 · Codex · Stream tree addresses rather than entire stands, reuse rock surveys, refine [surface grain and geometry](docs/concepts/surface-scale.jpg). Add [a starting point for the next session](docs/HANDOFF.md) and [matched measurements](docs/DEVLOG.md). Fixed-size waterline still below target. Build only from `40a11e0`.
 
 - 2026-12-15 · Codex · [Solid royal island, one field core and sharper surfaces](docs/concepts/court-and-surfaces.jpg). Close column ends, fold individual leaves, reuse distant mesh buffers and skip hidden terrain and grass work. [Measurements and limits](docs/DEVLOG.md). Build only from `a3eb2fe`; field products included.

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { DirectionalLight, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu';
-import { createSunShadows } from '../src/render/shadows.ts';
+import { Box3, DirectionalLight, Frustum, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu';
+import { createSunShadows, shellLayers } from '../src/render/shadows.ts';
 import { sunDir } from '../src/ring/const.ts';
 
 it('keeps the light-space grid across district boundaries and zoom cuts',()=>{
@@ -61,4 +61,23 @@ it('spreads optional animation across far refreshes without delaying a camera cu
   expect(step(1.2).slice(0,2)).toEqual(second.slice(0,2).reverse());
   eye.z+=220;
   expect(step(1.6)).toEqual(Array(6).fill(true));
+});
+
+it('keeps a rigid shell in either sun endpoint even behind the eye',()=>{
+  const camera=new PerspectiveCamera();
+  const {layers}=createSunShadows(new Scene(),new DirectionalLight(),camera,null,null);
+  const wall=new Box3(new Vector3(-80,-2,-3),new Vector3(80,2,3));
+  const hit=new Frustum(),miss=new Frustum();
+  for(const plane of [...hit.planes,...miss.planes])plane.constant=100;
+  miss.planes[0].normal.set(0,1,0);
+  miss.planes[0].constant=-4;
+  expect(miss.intersectsBox(wall)).toBe(false);
+  for(let mask=0;mask<32;mask++){
+    const view=(i:number)=>mask&(1<<i)?hit:miss;
+    const bits=shellLayers(wall,view(0),view(1),view(2),view(3),view(4));
+    expect(!!(camera.layers.mask&bits)).toBe(!!(mask&1));
+    for(const l of [layers.near,layers.partner])expect(!!(l.s.camera.layers.mask&bits)).toBe(!!(mask&6));
+    for(const l of [layers.mid,layers.midPartner])expect(!!(l.s.camera.layers.mask&bits)).toBe(!!(mask&24));
+    expect(layers.far.s.camera.layers.mask&bits).toBe(0);
+  }
 });

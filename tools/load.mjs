@@ -14,7 +14,7 @@ for (const name of views) {
   const r = await p.evaluate(`(async () => { ${v.code}; const info = __dbgRS.renderer.info;
     await new Promise(r => setTimeout(r, 1500));
     const A = (o) => o.geometry.attributes;
-    const tag = (o) => o.name==='Distant crowns'||o.name==='Woodland shade'?'crowns':!o.geometry.isInstancedBufferGeometry ? (A(o).bmeta ? 'houses' : A(o).abase ? 'anchors' : 'other') : A(o).ti ? 'trees' + o.geometry.index.count : A(o).tile ? (o.material.opacityNode ? 'water' : 'terrain') : (A(o).organ || A(o).fq) ? 'flowers' : A(o).rq ? 'reeds' : A(o).bi ? 'bellcaps' : A(o).wi ? 'woolbacks' : A(o).di ? 'driftwings' : A(o).ri ? 'rocks' : A(o).pi ? 'people' : A(o).blade ? 'grass' : 'other';
+    const tag = (o) => o.name==='Grass understorey'?'turf':o.name==='Distant crowns'||o.name==='Woodland shade'?'crowns':!o.geometry.isInstancedBufferGeometry ? (A(o).bmeta ? 'houses' : A(o).abase ? 'anchors' : 'other') : A(o).ti ? 'trees' + o.geometry.index.count : A(o).tile ? (o.material.opacityNode ? 'water' : 'terrain') : (A(o).organ || A(o).fq) ? 'flowers' : A(o).rq ? 'reeds' : A(o).bi ? 'bellcaps' : A(o).wi ? 'woolbacks' : A(o).di ? 'driftwings' : A(o).ri ? 'rocks' : A(o).pi ? 'people' : A(o).blade ? 'grass' : 'other';
     // Three reports capacity for indirect meshes. Keep readbacks out of
     // the measured loop; a stationary eye uses the same visibility list.
     const renderer=__dbgRS.renderer, backend=renderer.backend, draw=backend.draw;

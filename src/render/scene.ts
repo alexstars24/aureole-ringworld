@@ -20,7 +20,7 @@ import { openRock, vault, keels, garden } from '../ring/formations.ts';
 // the GPU), water, rim walls, the sky with Erebus, the ring's air, sun and shadows.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, Loop, uint, frontFacing, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
+  Fn, Loop, mat4, uint, frontFacing, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
   normalize, dot, length, abs, select, min, exp, transformNormalToView, wgslFn, wgsl, pass, screenUV, screenSize, textureSize, getViewPosition,
   cameraPosition, cameraProjectionMatrix, modelViewMatrix, positionView, positionWorldDirection, reflectVector, normalWorld as normalWorldGeo,
   mx_noise_float, smoothstep, fract, pow, int, instanceIndex, instancedArray, renderOutput, rtt, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray, mx_atan2, cross,
@@ -61,7 +61,7 @@ import { createBellcaps } from './flora.ts';
 import { createBoats } from './boats.ts';
 import { createFauna } from './fauna.ts';
 import { createLandUse } from './land-use.ts';
-import { createSunShadows, sunShafts, softContacts, CAP_DEPTH, NEAR_CASTER, MID_CASTER, SUN_LAND, SUN_NEAR, SUN_MID } from './shadows.ts';
+import { createSunShadows, shellLayers, sunShafts, softContacts, CAP_DEPTH, NEAR_CASTER, MID_CASTER, SUN_LAND, SUN_NEAR, SUN_MID } from './shadows.ts';
 
 export interface RingScene {
   renderer: THREE.WebGPURenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
@@ -942,18 +942,25 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const toe=depthBed.sub(SH.above.max(0).mul(smoothstep(.24,0,depthBed))).add(n3f.mul(.049).mul(smoothstep(.26,0,depthBed)));
     const deposit=smoothstep(n3f.mul(.126).sub(.38),BED_DEPTH*.82,toe)
       .mul(smoothstep(6,1,SH.d).max(smoothstep(0,.24,depthBed)));
-    const shoreMix=(dry:any,wet:any)=>Fn(()=>{
-      const value=dry.toVar();
-      If(deposit.greaterThan(0),()=>{value.assign(mix(value,wet,deposit));});
-      return value;
+    // A separate branch per output used to expand the gravel and sand
+    // sampling network again for indirect light. Evaluate the wet surface
+    // once, keeping all four channels behind the same coverage test.
+    const shore:any=Fn(()=>{
+      const values=mat4().toVar();
+      If(deposit.greaterThan(0),()=>{
+        values.assign(mat4(vec4(bed.direct,bed.roughness),vec4(bed.normal,0),
+          vec4(bed.indirect,0),vec4(0)));
+      });
+      return values;
     })();
+    const coat=shore.element(int(0));
     terrainMat.colorNode=Fn(()=>{
       // Schedule gradients on both sides of material boundaries. Leaving
       // them in a selective branch can sample a different mip at its edge.
       dq.toConst();footprint.toConst();
       if(!remote){dZH.toConst();dSH.toConst();}
       dStrike.toConst();dShear.toConst();
-      return shoreMix(shaded,bed.direct);
+      return mix(shaded,coat.rgb,deposit);
     })();
     // slope of the fine relief, by central differences over 0.7 m
     const E = 0.7;
@@ -985,11 +992,11 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       1,gz.mul(rakeWind).add(rdz.mul(grain)).add(curl.mul(.333)).negate().add(cover.y).add(flutes.y).add(detailNormal.y.div(detailNormal.z.max(.2)).mul(kd))));
     const fr = frame(s);
     const nW = fr.t.mul(nS.x).add(fr.up.mul(nS.y)).add(vec3(0, 0, nS.z));
-    terrainMat.normalNode=normalize(shoreMix(transformNormalToView(nW),bed.normal));
+    terrainMat.normalNode=normalize(mix(transformNormalToView(nW),shore.element(int(1)).xyz,deposit));
     // Exposed wind crust is harder and glossier than sheltered drift.
     const powder=smoothstep(-.38,.31,catchment.add(flutes.z.mul(.48)).sub(slope.mul(.54)));
     const dryRoughness = mix(mix(float(0.92), powder.mul(.31).add(.53), snowW),float(.34),ice).mul(seep.mul(-.25).add(1)).mul(float(1).sub(dampBank.mul(.49))).add(cover.w).clamp(.26,1);
-    terrainMat.roughnessNode=shoreMix(dryRoughness,bed.roughness);
+    terrainMat.roughnessNode=mix(dryRoughness,coat.w,deposit);
     terrainMat.metalnessNode = float(0);
     // ambient: sky above (blue by day, the lit arch at night) and ground bounce; the analytic
     // ring shadow says whether this point sees the day
@@ -1022,7 +1029,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       .add(vec3(1,.566,.268).mul(bounce)).mul(shelter.oneMinus())
       // The mask follows the rotated walls, not the wider garden plots.
       .mul(float(1).sub(VG.m.a.mul(.48).mul(smoothstep(88,28,dist))));
-    terrainMat.emissiveNode=shoreMix(shaded.mul(fill.add(lampLight(P,day))).add(villGlow).add(reedGlow),bed.indirect);
+    terrainMat.emissiveNode=mix(shaded.mul(fill.add(lampLight(P,day))).add(villGlow).add(reedGlow),shore.element(int(2)).xyz,deposit);
     return terrainMat;
   }
   // The height field behind the viewer is needed only in the sun passes.
@@ -1947,6 +1954,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
 
   // ---- level of detail: quadtree over the strip, distances measured on the bent ring ----
   const selectSkyline=await skylineReady;
+  // Allow for the eye-relative subtraction and the shadow depth bias.
+  const shells=vill.shells.map(mesh=>({mesh,box:mesh.geometry.boundingBox!.clone().expandByScalar(.15)}));
   const camW = new THREE.Vector3();
   const previousEye = new THREE.Vector3(Infinity, Infinity, Infinity);
   let cuts:Patch[]=[],previousFov=0,previousPixel=0;
@@ -2051,6 +2060,11 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       // Only an eye translation, a new terrain cut or a changed
       // light column can alter the near shadow tile list.
       const redraw=near.s.needsUpdate||partner.s.needsUpdate;
+      if(viewChanged||redraw||refresh){
+        const a=near.s.getFrustum(),b=partner.s.getFrustum();
+        const c=mid.s.getFrustum(),d=midPartner.s.getFrustum();
+        for(const {mesh,box} of shells)mesh.layers.mask=shellLayers(box,eyeFrustum,a,b,c,d);
+      }
       const nearChanged=redraw&&(lastCuts!==cutVersion||!lastBeam.equals(vL));
       if(nearChanged){lastBeam.copy(vL);lastCuts=cutVersion;}
       if(nearChanged||refresh||distant)for(const q of cuts){

@@ -10,7 +10,7 @@ export const L = { grass: 0, forest: 1, rock: 2, sand: 3, snow: 4, gravel: 5, dr
 
 // The last slices of the linear normal array supply larger-scale relief
 // XY and a neutral-centred pigmentation channel. No extra sampler.
-const beds=['wind','firn','lea','shards'] as const;
+const beds=['wind','firn','lea','shards','blades'] as const;
 export const WIND_SURVEY=GROUND.length+beds.length;
 export const BED=Object.fromEntries(beds.map((k,i)=>[k,GROUND.length+i])) as Record<typeof beds[number],number>;
 

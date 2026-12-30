@@ -10,11 +10,13 @@ One offline-capable WebGPU exploration game. Inside a 24 km ring, the far side i
 
 | Equal priorities | Current implementation | What would disprove success |
 | --- | --- | --- |
-| Frame pacing | Static stand records on GPU, separate eye/sun address lists; reusable geology; tighter curved tile bounds. See [timings](DEVLOG.md). | Recurring hitches while moving, especially waterline, dense stands and meadow. Goal: at least 30 fps per route on an M4 Air class machine with 16 GB. A short adaptive pass is insufficient. |
-| Material scale | Grain in metre coordinates; colour and relief stay aligned on rock. Fine plaster, masonry, timber, near turf and spray relief use surface sampling, not extra display sharpening. | Motion looks blurred or shimmers. Grey stripes or dirty patches remain on bare slopes; field boundaries, dunes, wet soil and beds need independent checks. |
-| Physical form | Ridge-aware middle cuts, weathered boulder flanks, rolled structural shafts and joined rim normals. | Look edge-on. Long planar mountain facets, flat sprays, unsupported walls, phantom blockers or a cut that loses its silhouette still fail. The 4 m source survey has not gained heights. |
+| Frame pacing | Static stand records, reused geology, tighter terrain bounds, separate eye and sun tests for rigid walls and a shorter indirect list for fading grass. See [timings](DEVLOG.md). | Recurring hitches while moving, especially waterline, dense stands and meadow. Goal: at least 30 fps per route on an M4 Air class machine with 16 GB. A short adaptive pass is insufficient. |
+| Material scale | Grain in metre coordinates; colour and relief stay aligned on rock. Nearby grass has a short-blade layer independent of broader clumps. Sand and gravel share one wet evaluation. | Motion looks blurred or shimmers. Grey stripes or dirty patches remain on bare slopes; field boundaries, dunes, wet soil and beds need independent checks. |
+| Physical form | Selected near sprays now bend along the rib. Curled blades fold back to a single socket. Ridge cuts and weathered boulders retain the existing survey. | Look edge-on. Long planar mountain facets, flat sprays, unsupported walls, phantom blockers or a cut that loses its silhouette still fail. The 4 m source survey has not gained heights. |
 
-**First review:** see [six matched crops](concepts/surface-scale.jpg) and then actually move. Start at `waterline` and `ground-meadow-eye`, take `thorn-fork` as the forest control and `palace-stair` as the built control. Repeat warm, turn slowly, cross a streaming boundary, rise, reverse and descend. Check the long-frame tail and rendered pixels. If hitches persist, measure shadow refresh and wet/land passes independently before touching density. For leaf realism try one side-lit broadleaf at walking distance, compare edge-on parallax and holes against its full crown, then time the stand. Current close relief is subtle; a changed normal does not turn a whole spray into individual leaves.
+**First review.** Compare [the new close leaves and grass](concepts/leaf-and-sward.jpg) with [the earlier surface study](concepts/surface-scale.jpg). Move through `crown-study` and `brush-side`, look edge-on and retreat. Check for a shared sheet of leaves, a flat layer under the grass and flicker in motion. Cover burial on slopes, stand ages and grazing remain open.
+
+**Performance.** Repeat `waterline`, `ground-meadow-eye` and `thorn-fork` with `palace-stair` as a built control. Check the same pixels and then normal play. The six-route survey still misses 30 fps. A 12 s waterline repeat averaged 28.0 fps with five frames above 50 ms, versus 27.4 and 27.8 fps with none on either reference run. Next isolate recurring long frames during longer continuous travel, recording concurrent shadow refreshes and land, turf and wet work. Separate the first visit from a warm return. Keep the existing density and pixel policy.
 
 ## Decisions that should survive a new chat
 
@@ -23,7 +25,7 @@ One offline-capable WebGPU exploration game. Inside a 24 km ring, the far side i
 - Match texture scale, outlines and physical contact. Never blur the entire image, thicken haze, lower resolution or place an invisible wall to conceal a defect. Low soft shrubs yield. Trunks, solid stone and walls stop the body; gaps remain passable. Test both camera and body. A cave descends below the continuous surface instead of adding a mound.
 - Water must read as moving water even at a shallow bank. Preserve legibility below the surface without exposing every stone from above. Check the same shelf from land, air and below.
 - [Plant workflow](../art/README.md): credited reference → editable source → portable export → matched field check. The Poly Haven study is a reference, not a packaged model or permission for a library import. Do not conflate Blender preview, approved runtime geometry and distant prints. Track credits in [ASSETS](../ASSETS.md).
-- After habitat review, 05A is a bounded Unity comparison only. Keep the web build. The block-style traveller is temporary: 06–09 cover anatomy, clothing, rig/motion and playable integration separately. 10–14 cover ecotones, bare surfaces, island review, geology and water. 15–20 include architecture, physical interactions that take time, boat access and handover, mounts and creatures. 21–24 cover light, sky, colour and score. Review light during all rounds. Preserve distant clarity, sharp moving stars and the 24-minute sky cycle. Interim music uses whole movements and silence; [Audio](AUDIO.md) owns timing versus original musical identity.
+- Continue in WebGPU from habitat review to 06. The optional Unity comparison (05A) is on hold, with no date set. The block-style traveller is temporary: 06–09 cover anatomy, clothing, rig/motion and playable integration separately. 10–14 cover ecotones, bare surfaces, island review, geology and water. 15–20 include architecture, physical interactions that take time, boat access and handover, mounts and creatures. 21–24 cover light, sky, colour and score. Review light during all rounds. Preserve distant clarity, sharp moving stars and the 24-minute sky cycle. Interim music uses whole movements and silence; [Audio](AUDIO.md) owns timing versus original musical identity.
 
 ## Repeatable checks
 
@@ -33,12 +35,15 @@ Use Node 26 and Chrome with WebGPU. Fresh clone: `npm ci` then `npm run bake`. E
 npm test && npm run build
 views=thorn-fork,waterline,field-west,palace-stair,ground-meadow-eye,cedar-vale
 WORK=1 MOVE=1 WARMUP_MS=5000 ONLY="$views" node tools/fps.mjs 6 Ringworld.html
+REVERSE=1 WORK=1 MOVE=1 WARMUP_MS=5000 ONLY="$views" node tools/fps.mjs 6 Ringworld.html
+node tools/load.mjs Ringworld.html waterline,ground-meadow-eye,thorn-fork
+node tools/plant-review.mjs captures/plants Ringworld.html
 ADAPT=1 MOVE=1 WARMUP_MS=5000 ONLY="$views" node tools/fps.mjs 8 Ringworld.html
 node tools/stream-review.mjs Ringworld.html
 UPLOADS=1 node tools/stream-review.mjs Ringworld.html
 node tools/scenery-review.mjs Ringworld.html
 node tools/water-visibility.mjs Ringworld.html
-ONLY=palace-stair,court-lawn,ground-meadow-eye node tools/walk-review.mjs captures/return Ringworld.html
+ONLY=palace-stair,court-lawn,ground-meadow-eye,waterline node tools/walk-review.mjs captures/return Ringworld.html
 ```
 
 Pass an optional second HTML path to either stream check. One compares ordered stone-centre fingerprints and measures CPU work at 50 m transitions; the other counts queue writes, not GPU execution. Neither replaces controller checks. `WORK` is one main-pass sample; `tools/load.mjs` audits indirect draws separately. Compare identical power mode, warmup, lens and output size and repeat in reverse order. Do not infer fps from geometry, transfers or a single run.

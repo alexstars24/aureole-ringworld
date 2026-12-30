@@ -1,7 +1,7 @@
 // Metre-scale material detail between footprints and whole landforms.
 // Project transport along the wind, melt and harvest directions. Use
 // metres per pixel to retire a frequency, not a radius around the player.
-import { Fn, If, abs, dot, float, fract, mix, sin, smoothstep, step, texture, vec2, vec3, wgslFn } from 'three/tsl';
+import { Fn, If, abs, float, mix, sin, smoothstep, step, texture, vec2, vec3, wgsl, wgslFn } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import { CIRC } from '../ring/const.ts';
 import { ice } from '../ring/formations.ts';
@@ -256,6 +256,29 @@ export function cliffLayers(q:Surface,steep:any,raw:any){
   return raw.mul(ledge.sub(contact).mul(steep).add(1));
 }
 
+// Return three (offset, weight) columns. Keeping the entire triangular
+// address in one function avoids emitting a new copy of the corner math
+// in every branch of every colour, normal and shore material.
+const cellPhase=wgsl(`fn cellPhase(v:vec2f,count:f32)->vec2f {
+  var x=v.x;
+  if(count>0.0){x -= floor((x+0.5)/count)*count;}
+  let t=fract(vec3f(x,v.y,x)*vec3f(.1031,.103,.0973));
+  let m=t+dot(t,t.yzx+33.33);
+  return fract((m.xx+m.yz)*m.zy);
+}`);
+const sampleNet:any=wgslFn(`fn sampleNet(site:vec2f,count:f32)->mat3x3f {
+  let cell=floor(site);
+  let f=site-cell;
+  let back=step(1.0,f.x+f.y);
+  let b=mix(f,1.0-f,back);
+  let v=vec3f(max(0.0,1.0-(b.x+b.y)),b);
+  let sq=v*v;
+  let w=sq/(sq.x+sq.y+sq.z);
+  return mat3x3f(vec3f(cellPhase(cell+back,count),w.x),
+                 vec3f(cellPhase(cell+vec2f(1.0-back,back),count),w.y),
+                 vec3f(cellPhase(cell+vec2f(back,1.0-back),count),w.z));
+}`,[cellPhase]);
+
 // Unrelated samples of the SAME photograph blend across a triangular net
 // on the ground. A texel never travels with the eye. Opposite sides of
 // each edge have the same two samples with the same weights. Share the
@@ -265,21 +288,9 @@ export function soilSamples(p:any,scale?:number) {
   // photograph. Local side projections on rock have no longitude axis.
   const count=scale?Math.round(CIRC*.513*scale):0;
   const site=vec2(p.x.mul(count?count/CIRC:.513).sub(p.y.mul(.29619*(scale??1))),p.y.mul(.59238*(scale??1)));
-  const cell=site.floor(),f=site.sub(cell);
-  const back=step(1,f.x.add(f.y));
-  const b=mix(f,f.oneMinus(),back);
-  const weights=vec3(b.x.add(b.y).oneMinus().max(0),b.x,b.y);
-  const square=weights.mul(weights);
-  const w=square.div(square.x.add(square.y).add(square.z));
-  // Permute cell corners without trigonometry or a texture lookup.
-  const phase=(v:any)=>{
-    const x=count?v.x.sub(v.x.add(.5).div(count).floor().mul(count)):v.x;
-    const t=fract(vec3(x,v.y,x).mul(vec3(.1031,.103,.0973)));
-    const m=t.add(dot(t,t.yzx.add(33.33)));
-    return fract(m.xx.add(m.yz).mul(m.zy));
-  };
-  const a=phase(cell.add(back)),c=phase(cell.add(vec2(back.oneMinus(),back)));
-  const d=phase(cell.add(vec2(back,back.oneMinus())));
+  const net=sampleNet(site,float(count));
+  const a=net.element(0),c=net.element(1),d=net.element(2);
+  const w=vec3(a.z,c.z,d.z);
   // Reflect the two scan axes independently, including the anisotropic
   // footprint. Transform tangent slopes back to the common frame BEFORE
   // interpolation. Preserve bedding direction on the vertical sections.
@@ -290,6 +301,6 @@ export function soilSamples(p:any,scale?:number) {
       const value=tap(q.mul(axes).add(seed),axes);
       return normal?vec3(value.rg.sub(.5).mul(axes).add(.5),value.b):value;
     };
-    return patch(a).mul(w.x).add(patch(c).mul(w.y)).add(patch(d).mul(w.z));
+    return patch(a.xy).mul(w.x).add(patch(c.xy).mul(w.y)).add(patch(d.xy).mul(w.z));
   };
 }

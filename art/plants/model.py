@@ -133,12 +133,16 @@ class Specimen:
         for i,j in enumerate(ids):
             # Subpixel terminal shoots end in a point on the same path.
             # No final ring, duplicated seam or end cap at a distance.
-            if n and j==ids[-1] and not root and w<=.05 and not self.soft:
+            # Hedge shoots taper to 2 mm inside their terminal leaves.
+            # Finish on the centreline, keeping the green stem UV.
+            hedge_tip=self.soft and w>.01 and widths[j]<=.0021
+            if j==ids[-1] and not root and ((n and w<=.05 and not self.soft) or hedge_tip):
                 tip=len(self.xyz)
-                self.point(path[j],(repeats*.5,(run+(path[j]-path[ids[i-1]]).length)*.51),.72)
+                uv=(1576/2048,.42) if hedge_tip else (repeats*.5,(run+(path[j]-path[ids[i-1]]).length)*.51)
+                self.point(path[j],uv,.72)
                 for k in range(sides):
                     self.faces.append((start+k,start+k+1,tip))
-                    self.slots.append(0)
+                    self.slots.append(int(self.soft))
                 break
             new=(path[min(len(path)-1,j+1)]-path[max(0,j-1)]).normalized()
             side=tangent.rotation_difference(new) @ side
@@ -184,26 +188,37 @@ class Specimen:
                 self.slots.append(1)
 
     def blade_pair(self,key,start,a,length,tone):
-        # The centre rib is vertex 1 -> 4 of the folded spray.
+        # Follow the actual bent rib. Keep each leaf socket on its
+        # own segment even when a long shoot bows between its ends.
+        sections=(len(self.xyz)-start)//3-1
         for sign,t in ((-1,.57),(1,.78)):
-            origin=Vector(self.xyz[start+1]).lerp(Vector(self.xyz[start+4]),t)
+            segment=int(t*sections)
+            rib=start+segment*3+1
+            origin=Vector(self.xyz[rib]).lerp(Vector(self.xyz[rib+3]),t*sections-segment)
             d=a+sign*(.94+.32*sin(5*a))
             axis=ray(d,.53+sign*.4*cos(a)).normalized()
             side=ray(d+pi*.5,sign*.38).normalized()
             size=length*(.21+.036*sin(9*a+sign))
             base=len(self.xyz)
-            self.blades.append((key,t,base))
+            # The upper and lower margins face different parts of the
+            # sky. Rotate about the petiole, with a softer fold at the tip.
+            across=(side-axis*axis.dot(side)).normalized()
+            up=axis.cross(across)
             for j in range(3):
                 u=j*.5
-                mid=origin+size*(axis*u-UP*.46*u*u)
-                for k in (-1,1):
-                    self.point(mid+side*(k*size*.232),
+                twist=sign*u*(.29+.22*cos(3*a))
+                wing=across*cos(twist)+up*sin(twist)
+                mid=origin+size*(axis*u-UP*(.34+.12*sin(a))*u*u)
+                for k in (-1,0,1):
+                    offset=wing*(k*.232)-up*(abs(k)*(.082-.045*u))
+                    self.point(mid+size*offset,
                                ((1536+462+46*k)/2048,(144+222*u)/1024),
-                               min(1,tone*(.74+.23*u)))
+                               min(1,tone*(.74+.23*u+.063*k*sign)))
                 if j:
-                    q=base+j*2
-                    self.faces.append((q-2,q-1,q+1,q))
-                    self.slots.append(1)
+                    for q in (base+j*3,base+j*3+1):
+                        self.faces.append((q-3,q-2,q+1,q))
+                        self.slots.append(1)
+            self.blades.append((key,t,base,len(self.xyz)))
 
     def frond(self, pos, a, rise, length, tile, width, bend, roll, light, pick):
         n=self.lod
@@ -232,17 +247,23 @@ class Specimen:
         other=axis.cross(side)
         # Curve the rachis, turn each strip towards a different patch of sky.
         cuts=([10,6,3] if tile==4 else [4,2,1] if tile==5 else [2,1,1])[n]
-        # Spend the same four close triangles on two distinct wings.
+        # A folded strip has two wings. Bow selected strips along
+        # the rib with a second pair of faces on each wing.
         # The central vein stays attached even when seen edge-on.
         cols=3 if not n and tile in (0,1,2,3,6) else 2
-        if cols==3:cuts=1
+        bowed=cols==3 and tile in (1,2,6) and pick<.42
+        if cols==3:cuts=2 if bowed else 1
         start=len(self.xyz)
         self.columns[start]=cols
         for j in range(cuts+1):
             t=j/cuts
             angle=roll+.28*t
+            if bowed:
+                angle+=.37*sin(roll*5+a)*t
             cross=side*cos(angle)+other*sin(angle)
             centre=pos+length*(axis*t+UP*bend*t*t+side*(.036*sin(pi*t)))
+            if bowed:
+                centre+=other*(length*.103*sin(pi*t))
             for i in range(cols):
                 k=i/(cols-1)
                 v=centre+cross*((k-.5)*length*width)

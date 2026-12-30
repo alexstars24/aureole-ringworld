@@ -92,6 +92,19 @@ const DEPTH = 4 * R + 2000;            // every caster along a ray through the r
 export const NEAR_CASTER = 1, MID_CASTER = 3;
 // Full populations, reserved for light cameras, not the eye.
 export const SUN_LAND=2, SUN_NEAR=4, SUN_MID=5;
+const EYE_SHELL=6;
+
+// Only rigid world-space batches. A sphere around a long arcade can
+// straddle the eye beyond both ends of its actual wall. Keep the box
+// for all levels and test the two light endpoints independently of the
+// eye. Continue to let the renderer reject its own spheres per view.
+export function shellLayers(box:THREE.Box3,eye:THREE.Frustum,
+    near:THREE.Frustum,partner:THREE.Frustum,mid:THREE.Frustum,midPartner:THREE.Frustum){
+  let mask=eye.intersectsBox(box)?1<<EYE_SHELL:0;
+  if(near.intersectsBox(box)||partner.intersectsBox(box))mask|=1<<SUN_NEAR;
+  if(mid.intersectsBox(box)||midPartner.intersectsBox(box))mask|=1<<SUN_MID;
+  return mask;
+}
 
 // A fixed tent in light space keeps the shadow still under a moving
 // eye. Pair adjacent taps using the hardware's linear depth comparison.
@@ -214,7 +227,7 @@ export function createSunShadows(scene: THREE.Scene, sun: THREE.DirectionalLight
   const [near,partner]=close.maps,[mid,midPartner]=local.maps,[far,farPartner]=ring.maps;
   const layers={near,partner,mid,midPartner,far,farPartner};
   const column=new THREE.Frustum(),midColumn=new THREE.Frustum();
-  camera.layers.enable(NEAR_CASTER); camera.layers.enable(MID_CASTER);
+  camera.layers.enable(NEAR_CASTER); camera.layers.enable(MID_CASTER);camera.layers.enable(EYE_SHELL);
   sun.castShadow = true;
   (sun.shadow as any).shadowNode = new RingShadowNode(sun,Object.values(layers),direction,disc,close.phase,local.phase,ring.phase);
 

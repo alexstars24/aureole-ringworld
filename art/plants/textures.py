@@ -34,12 +34,25 @@ def leaf(p, a, length, width, color, lobed=False):
             points.append(xy)
         points.append(tip)
         pen.polygon([(round(x*S),round(y*S)) for x,y in points],rgb(color,1+side*.078))
+        # Follow the curved midrib and margin. A basal shadow gives
+        # way to thinner, brighter tissue near the end of each lobe.
+        if width>8:
+            rib=[move(move(p,a,length*k/16),a+1.571,curve*k*(16-k)/256) for k in range(17)]
+            for k in range(16):
+                u=(k+.5)/16
+                value=.78+.34*u+.071*m.sin(m.pi*u)+side*(.11-.17*u*u)
+                strip=[rib[k],points[k],points[k+1],rib[k+1]]
+                pen.polygon([(round(x*S),round(y*S)) for x,y in strip],rgb(color,value))
+                line(points[k],points[k+1],rgb(color,value*1.13),.7)
         halves.append(points)
     if width>4:
-        line(p,tip,rgb(color,1.23),.8)
-        for k in [3,6,9,12]:
-            for half in halves:
-                line(move(p,a,k*length/16),half[k+2],rgb(color,1.11),.45)
+        def mid(j):
+            return tuple((x+y)*.5 for x,y in zip(halves[0][j],halves[1][j]))
+        for k in range(16):
+            line(mid(k),mid(k+1),rgb(color,1.29),1.28-.056*k)
+            if k in (2,5,8,11):
+                for half in halves:
+                    line(mid(k),half[k+3],rgb(color,1.12),.55)
 
 def spray(slot):
     wood=(106,77,45)

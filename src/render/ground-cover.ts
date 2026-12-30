@@ -47,11 +47,11 @@ export function standFibres(map:any,q:Field,detail:any){
       // A grazing view spans many stems in depth but can still resolve
       // their narrow tips across the slope. Keep that short axis.
       const project=(p:any)=>ringUV(p,1.84,.963,-.269);
-      const raw=texture(map,project(q.p).add(flow)).depth(int(BED.lea))
+      const raw=texture(map,project(q.p).add(flow)).depth(int(BED.blades))
         .grad(project(q.dq.xy),project(q.dq.zw)).rgb.mul(2).sub(1);
       const tips=vec3(raw.x.mul(.963).sub(raw.y.mul(.269)),raw.x.mul(.269).add(raw.y.mul(.963)),raw.z);
       const stems=band(q,29,.894,.448,flow.mul(.51))(map,BED.lea);
-      result.addAssign(tips.mul(1.61).add(stems.mul(smoothstep(-6,-3.8,q.lod).mul(1.26))).mul(detail));
+      result.addAssign(tips.mul(vec3(1.69,1.69,1.75)).add(stems.mul(smoothstep(-6,-3.8,q.lod).mul(1.26))).mul(detail));
     });
     return result;
   })();
