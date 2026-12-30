@@ -12,11 +12,11 @@ One offline-capable WebGPU exploration game. Inside a 24 km ring, the far side i
 | --- | --- | --- |
 | Frame pacing | Static stand records, reused geology, tighter terrain bounds, separate eye and sun tests for rigid walls and a shorter indirect list for fading grass. See [timings](DEVLOG.md). | Recurring hitches while moving, especially waterline, dense stands and meadow. Goal: at least 30 fps per route on an M4 Air class machine with 16 GB. A short adaptive pass is insufficient. |
 | Material scale | Grain in metre coordinates; colour and relief stay aligned on rock. Nearby grass has a short-blade layer independent of broader clumps. Sand and gravel share one wet evaluation. | Motion looks blurred or shimmers. Grey stripes or dirty patches remain on bare slopes; field boundaries, dunes, wet soil and beds need independent checks. |
-| Physical form | Selected near sprays now bend along the rib. Curled blades fold back to a single socket. Ridge cuts and weathered boulders retain the existing survey. | Look edge-on. Long planar mountain facets, flat sprays, unsupported walls, phantom blockers or a cut that loses its silhouette still fail. The 4 m source survey has not gained heights. |
+| Physical form | The White Nail now rises to 790 m. The summit, side ridges and gullies are in the 4 m ground survey. The pass and tarns retain their approach. | Check both saddles from the lake. Long smooth faces, straight cuts between rock and grass and an obstructed glide to the court need review. |
 
-**First review.** Start with the [whole landscape](concepts/landscapes.jpg). At `hill-pasture` follow the wall, climb to `high-pasture` and return. Contrast `wood-hollow` and `forest-floor-eye` with `wet-meadow` and `court-lawn`. Check soft patches on the distant hillside, flat green openings underfoot and flicker during slow turns. The earlier [leaf study](concepts/leaf-and-sward.jpg) is secondary. The owner wants substantial visible changes first, with immediate attention to hitches and shimmer.
+**First review.** Start with the [pasture and divide](concepts/grass-and-divide.jpg). The owner rejected the patchwork in `922dad6`. Keep distant pasture continuous green with variation from light and relief. Compare `hill-pasture`, `high-pasture`, `wood-hollow` and `wet-meadow` in motion. Check flat green openings, repeated marks, triangular margins and shimmer. At `ice-spur` look up at the range and return from `ice-banks`. Check the actual flight from the new summit. Dive early and level out over the valley. From `922dad6` run `npm run bake` before building.
 
-**Performance.** The new grass mat shares clump and fibre work. The water surface shares its slope across the impact calculations. Four-route fixed 1920 × 1248 medians moved from 22.3 to 25.0 fps and from 29.3 to 30.3 fps in reverse. Waterline fell from 27.8 to 25.4 on the second comparison. With automatic scaling the four views ended at 1356 × 881 and waterline still averaged 25.6 fps. Neither run establishes a reliable speedup. See [timings and limits](DEVLOG.md). Next measure sustained waterline travel, recording long frames with light-map refreshes and scene costs. Compare equal pixels and normal play separately. Keep the existing density and pixel policy.
+**Performance.** The first matched four-route run against `922dad6` at 1920 × 1248 moved from 20.7 to 33.1 median fps. The hill still averaged 29.4 and waterline 28.0. Results vary with load. See [timings and limits](DEVLOG.md). Repeat with the order reversed before attributing a gain. Next measure sustained waterline and hill travel with shadow refreshes and vegetation uploads. Keep the same density and pixel policy.
 
 ## Decisions that should survive a new chat
 
@@ -33,7 +33,8 @@ Use Node 26 and Chrome with WebGPU. Fresh clone: `npm ci` then `npm run bake`. E
 
 ```sh
 npm test && npm run build
-views=thorn-fork,waterline,field-west,palace-stair,ground-meadow-eye,cedar-vale
+node tools/presence.mjs captures/presence Ringworld.html
+views=ice-spur,hill-pasture,high-pasture,waterline
 WORK=1 MOVE=1 WARMUP_MS=5000 ONLY="$views" node tools/fps.mjs 6 Ringworld.html
 REVERSE=1 WORK=1 MOVE=1 WARMUP_MS=5000 ONLY="$views" node tools/fps.mjs 6 Ringworld.html
 node tools/load.mjs Ringworld.html waterline,ground-meadow-eye,thorn-fork

@@ -9,7 +9,7 @@ import { banks, backwater } from './banks.ts';
 import { carveVault } from './basins.ts';
 import { landforms } from './landmarks.ts';
 import fs from 'node:fs';
-import { escarpments, terraces, badlands, weatherSlopes, sealMargins } from './relief.ts';
+import { highDivide, escarpments, terraces, badlands, weatherSlopes, sealMargins } from './relief.ts';
 import zlib from 'node:zlib';
 import { NX,NZ,DX,HW,CIRC,H_MIN,H_SCALE } from '../../src/ring/const.ts';
 import { rainShadow, saltPan } from '../../src/ring/rain-shadow.ts';
@@ -199,6 +199,7 @@ for(let x=0;x<NX;x++) {
 }
 landforms(H,W);
 weatherSlopes(H,W,rivers);
+highDivide(H,W);
 terraces(H,W,rivers);
 // Cut the towpath *after* grading the towns. A forward/backward slope limit
 // stops the town pads forming artificial cliffs on the approaches. Two trips

@@ -163,7 +163,7 @@ export function createPlanting({scene,roots,grassCentre,surveyDistance,meadowAt,
     const pixel=distance.mul(uPx);
     const resolved=smoothstep(.19,seedLayer?4.75:2.21,width.mul(blade.w).div(pixel.max(.0001)));
     const tilt=blade.y.mul(.47).add(blade.z.mul(.3)).mul(resolved);
-    const nUp=normalize(fr2(frG,vec3(ca.mul(tilt).sub(gxG.mul(.52)),1,sa.mul(tilt).sub(gzG.mul(.52)))));
+    const nUp=normalize(fr2(frG,vec3(ca.mul(tilt).sub(gxG.mul(.82)),1,sa.mul(tilt).sub(gzG.mul(.82)))));
     m.normalNode = transformNormalToView(varying(nUp, 'vNG' + grid));
     const baseCol = B4.xyz;
     const rim=blade.y.mul(.32).add(.96).add(gust.sub(.5).mul(.19).mul(blade.x));

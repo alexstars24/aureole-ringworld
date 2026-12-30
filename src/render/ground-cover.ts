@@ -34,15 +34,13 @@ function band(q:Field,pitch:number,x:number,y:number,shear:any){
   };
 }
 
-// The three scales of the same clumped canopy do not become
-// unresolvable together. Aerial views can still see whole colonies
-// after the last blade has gone. Use the plate's filtered signed
-// deviations, not a camera-facing tint or a second wind pattern.
+// Whole clumps already have a continuous height gradient in
+// canopyProfile. Enlarging the same tile to 29 and 173 metres made
+// individual marks repeat across the valley. Keep only blade relief.
 export function standFibres(map:any,q:Field,detail:any){
   const flow=vec2(q.n1.mul(.042).add(q.n2.mul(.006)),q.n1.mul(-.028));
-  const stand=band(q,173,.825,-.565,flow.mul(.39))(map,BED.lea);
   return Fn(()=>{
-    const result=stand.mul(smoothstep(-4.2,-.62,q.lod).mul(.97)).toVar();
+    const result=vec3(0).toVar();
     If(detail.greaterThan(0),()=>{
       // A grazing view spans many stems in depth but can still resolve
       // their narrow tips across the slope. Keep that short axis.
@@ -50,8 +48,7 @@ export function standFibres(map:any,q:Field,detail:any){
       const raw=texture(map,project(q.p).add(flow)).depth(int(BED.blades))
         .grad(project(q.dq.xy),project(q.dq.zw)).rgb.mul(2).sub(1);
       const tips=vec3(raw.x.mul(.963).sub(raw.y.mul(.269)),raw.x.mul(.269).add(raw.y.mul(.963)),raw.z);
-      const stems=band(q,29,.894,.448,flow.mul(.51))(map,BED.lea);
-      result.addAssign(tips.mul(vec3(1.69,1.69,1.75)).add(stems.mul(smoothstep(-6,-3.8,q.lod).mul(1.26))).mul(detail));
+      result.assign(tips.mul(vec3(1.69,1.69,1.75)).mul(detail));
     });
     return result;
   })();
@@ -89,14 +86,15 @@ export function groundCover(map:any,q:Field,k:Cover){
         // A stand still occludes its leeward neighbour when its
         // individual tips are subpixel. Retire by each band's footprint.
         const shape=id===BED.lea
-          ? tips.xy.mul(resolved).add(stems.xy.mul(smoothstep(2.6,-.83,q.lod).mul(.57)))
-              .add(cap.xy.mul(.05)).mul(.56).sub(k.profile.yz.mul(.39))
+          ? tips.xy.mul(resolved.mul(.56)).sub(k.profile.yz.mul(.39))
           : tips.xy.mul(resolved).add(stems.xy.mul(smoothstep(-5,-2,q.lod)).mul(.42))
               .add(cap.xy.mul(smoothstep(-2,.6,q.lod)).mul(.15));
         const middle=smoothstep(-5.45,-3.03,q.lod);
         const wide=smoothstep(id===BED.wind?-3.71:-2.4,-.45,q.lod);
-        const value=tips.z.mul(1.24).add(stems.z.mul(middle).mul(wide.mul(-.49).add(1)))
-          .add(cap.z.mul(wide).mul(id===BED.lea?.69:.11));
+        // Open ground between shoots should not reveal an enlarged
+        // copy of the leaf plate through breaks in the living cover.
+        const value=id===BED.lea ? tips.z.mul(resolved) :
+          tips.z.mul(1.24).add(stems.z.mul(middle).mul(wide.mul(-.49).add(1))).add(cap.z.mul(wide).mul(.11));
         result.addAssign(vec4(shape.mul(bump),value.mul(pigment),value.mul(rough)).mul(amount));
       });
     };

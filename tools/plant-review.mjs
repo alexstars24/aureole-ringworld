@@ -1,5 +1,7 @@
 // Real disk build. Tilt away above the transition, return to the same
 // viewpoint and verify the planted instances, not a count of loaded files.
+import sharp from 'sharp';
+import {captureFrame} from './capture-frame.mjs';
 import {chromium} from 'playwright-core';
 import {pathToFileURL} from 'node:url';
 import {mkdir} from 'node:fs/promises';
@@ -53,6 +55,19 @@ try{
       if(out&&[0,3,6].includes(step))
         await page.screenshot({path:out+'/'+name+'-'+step+'.png'});
     }
+  }
+  // The two open slopes beside the wall are the same pasture.
+  // Test low-frequency colour separately from tuft relief in distance.mjs.
+  // Recheck these windows if the road, camera or vegetation moves.
+  const hill=VANTAGES.find(v=>v.name==='high-pasture');
+  await page.evaluate('(()=>{'+hill.code+'d.fixScale(1);})()');
+  const frame=await captureFrame(page,6,10);
+  if(out)await sharp(frame).png().toFile(out+'/high-pasture.png');
+  for(const [left,top,width,height] of [[475,481,123,122],[899,467,120,50]]){
+    const tiles=await sharp(frame).extract({left,top,width,height}).resize(10,10,{fit:'fill'}).removeAlpha().raw().toBuffer();
+    const green=Array.from({length:100},(_,i)=>tiles[3*i+1]-tiles[3*i]).sort((a,b)=>a-b);
+    console.log('Road pasture',left,green[5],green[50],green[94]);
+    assert(green[5]>12&&green[94]-green[5]<14,'Check for coloured islands beside the road at '+left);
   }
   assert.deepEqual(errors,[]);
   assert.deepEqual([...seen].sort(),['Bower','Briar','Canopy','Hart','Spire','Tuft']);

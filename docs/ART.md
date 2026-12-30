@@ -21,7 +21,9 @@ The cards are curved, not individual volumetric leaves. Check edge-on and backli
 
 ## Habitat review
 
-[Four complete views at matched light](concepts/landscapes.jpg). Left is `51e95dd`, right is the landscape pass. Walk up the road beside the low wall, look back from altitude and then enter the trees. The seed-bearing stand should have height at walking level. Its distribution should survive the climb, with shorter, darker herbs and exposed litter under the trees. The bank stays greener where low ground meets water. Check for soft islands of colour from above, especially across the road, and a uniform floor in openings. A lawn and a field of wheat are controls.
+[Pasture and the divide](concepts/grass-and-divide.jpg) compares the rejected `922dad6` at left with the new ground and silhouette at right. Read the entire slope from the road and from above. A field can have blades of varying height, moving wind and distinct sunlit and shaded slopes while remaining a continuous green. White, grey, brown and yellow islands within one meadow, enlarged repeating blades and a flat green lawn all fail. Keep the real dry frontier, individual flowers, mown grass and planted grain distinct. The [earlier landscape plate](concepts/landscapes.jpg) records the rejected patchwork on its right.
+
+At the tarn shore, look for a main summit rising behind lower spurs. Follow the hanging ice towards the pass and back out into the valley. Snow catches in gullies and breaks on the steep faces. From below check for straight edges where grass gives way to exposed rock. The high faces still include smooth expanses of exposed stone.
 
 Use the whole view first. Compare a small detail only when it affects the appearance or stability of the scene in motion.
 
@@ -39,7 +41,7 @@ Use a low, moving eye to check Hart in damp shade, Briar on scrub margins and th
 
 ## Grass scale review
 
-[Three matched versions](concepts/pasture-light.jpg): early wind grain at left, the rejected soft wash in the middle, current canopy at right. Read the grassy gaps between trees at native size, then the whole slope. Stand height alone must not darken a closed meadow. Retire individual stems separately from the groups they form. Keep tree shadows, bank aspect and the dry-front change of species. Check the two clearings with the plain route in `tools/distance.mjs`.
+[Three matched versions](concepts/pasture-light.jpg): early wind grain at left, the rejected soft wash in the middle, the earlier canopy at right. Read the grassy gaps between trees at native size, then the whole slope. Stand height alone must not darken a closed meadow. Retire individual stems separately from the groups they form. Keep tree shadows, bank aspect and the dry-front change of species. Check the two clearings with the plain route in `tools/distance.mjs`.
 
 [Matched views: pasture boundary, river and high pasture](concepts/pasture-drainage.jpg). Left: `8f5cd7c`. Right: filtered slope light, wind grain and drainage. These are game captures. Compare diagonal streaks between trees, not just the saturation. Watch for broad soft patches on the slope and the hard shadow by the river; do not erase real cast shadows to clean the ground.
 
@@ -156,7 +158,7 @@ These are matched game views from `f33845a` and the following build. The near ch
 
 ![Matched game frames: western approach and oak](concepts/living-ground-play.jpg)
 
-The closer plants, unresolved slopes and colour of the meadow share a growth field. The result still falls short of the continuous, overlapping ridges of grass in the studies. The outer geometry stops at 77 m; do not interpret the light response beyond it as a geometric skyline. The palace has a clearer approach but the island rim is still abrupt and the planting very regular.
+The closer plants and the slope of the meadow share a growth field. Keep leaf colour independent of that field. The result still falls short of the continuous, overlapping ridges of grass in the studies. The outer geometry stops at 77 m; do not interpret the light response beyond it as a geometric skyline. The palace has a clearer approach but the island rim is still abrupt and the planting very regular.
 
 ![Matched game frames: grass at walking height and in retreat](concepts/pasture-play.jpg)
 

@@ -1,7 +1,7 @@
 import {wetGround} from './wet-ground.ts';
 import { pondweed } from './pondweed.ts';
 import { refractionContext, farSurface, BANK_RANGE, REFRACTION_RANGE, waterSurface, column, reflectBanks, waterSky, waterView, waveField, waveSpectrum, lift, waterHighlights } from './water-light.ts';
-import { snowFlutes, cliffLayers, duneGrain, glacierGrain, ringUV, soilSamples, meadow, meadowStand, tussock, growthProfile, canopyProfile, standHeight, windGrass } from './land-grain.ts';
+import { snowFlutes, cliffLayers, duneGrain, glacierGrain, ringUV, soilSamples, meadow, tussock, growthProfile, canopyProfile, standHeight, windGrass } from './land-grain.ts';
 import { desertBed, groundCover, standFibres } from './ground-cover.ts';
 import { vaultLight } from './vault-light.ts';
 import { packStock } from './pack-animal.ts';
@@ -445,7 +445,12 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const highCold=smoothstep(.19,.32,cold).mul(smoothstep(-433,-761,z));
     const snowLine=float(425).add(smoothstep(.48,.95,arid).mul(320)).sub(cold.mul(122))
       .add(n1.mul(46)).add(n2.mul(21)).sub(catchment.mul(62)).sub(highCold.mul(30));
-    const snowBase=smoothstep(snowLine,snowLine.add(76),h).mul(float(1).sub(smoothstep(.48,1.53,slope.sub(catchment).add(n2.mul(.38)))));
+    // Rime climbs the sheltered headwalls above the tarns. Leave
+    // exposed ribs and the steepest rock bare even at summit height.
+    const alpine=highCold.mul(smoothstep(411,655,h));
+    const snowDrift=alpine.mul(catchment.mul(.48).add(2.65).sub(n1.mul(.82)).sub(n2.mul(.42)));
+    const grade=slope.sub(catchment).add(n2.mul(.38)).sub(snowDrift);
+    const snowBase=smoothstep(snowLine,snowLine.add(76),h).mul(smoothstep(1.53,.48,grade));
     const shoreW = SH.beach;
     // Fines settle below a protected bend. A steeper washed shoulder
     // carries coarse, dull gravel rather than a dry cracked field.
@@ -462,7 +467,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const litterDepth=pk.g.mul(n3f.mul(.29).add(n2.mul(.16)).add(1));
     // Root overlap deposits litter, not an extra opaque disk of
     // shadow under every isolated tree. Leave the grass in openings.
-    const woodW=smoothstep(.09,.74,litterDepth).mul(.95).mul(straw.oneMinus());
+    const woodW=smoothstep(.44,1,litterDepth).mul(pk.g).mul(.77).mul(straw.oneMinus());
     const lieG = lieOf(pk);
     // bare dry soil where the land is dry and exposed (steep, on ridges), not in random spots
     const bare = smoothstep(0.5, 0.85, exposure(arid,slope,lieG,wet).add(vari.mul(.12)));
@@ -639,11 +644,13 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         const beds=col1(L.strata,strike,dStrike,37);
         const faults=col1(L.rock,shear,dShear,87);
         const value=(p:any)=>dot(p,vec3(.32,.52,.16)).sub(1);
-        const crags=smoothstep(.4,1.35,slope).mul(float(1).sub(smoothstep(1200,3800,dist)));
+        const alpineFace=highCold.mul(smoothstep(295,493,h));
+        const crags=smoothstep(.4,1.35,slope).mul(float(1).sub(smoothstep(1200,3800,dist)))
+          .mul(alpineFace.mul(-.72).add(1));
         const seam=value(beds).mul(.74).add(value(faults).mul(.91)).clamp(-.68,.76);
         const face=seam.mul(crags).add(1).max(.27);
         const oxide=smoothstep(-.7,.8,n1.mul(.63).add(n2.mul(.32)).add(terr).add(seam.mul(.36)));
-        const pale=mix(vec3(.087,.098,.11),vec3(.206,.173,.133),oxide);
+        const pale=mix(vec3(.087,.098,.11),vec3(.206,.173,.133),oxide.mul(alpineFace.mul(-.8).add(1)));
         const patina=mix(vec3(.099,.077,.057),vec3(.281,.228,.186),seam.mul(.74).add(.5).clamp(0,1));
         const mineral=mix(mix(pale,vec3(.41,.139,.058).mul(band),arid.sub(.3).mul(1.4).clamp(0,1)),patina,tor);
         const scree=detailG(raw,1.38).max(vec3(.14));
@@ -1174,12 +1181,12 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // A grazed ridge, mature swale and regularly cut lawn differ in
     // height without losing living cover. Shared by the mat and all cuts.
     const mature=smoothstep(-.22,.44,nG.add(lie.hollow.mul(.27)).sub(lie.ridge.mul(.26)));
-    const stand=meadowStand({p,noise:noiseTex,wild,wood,packed,district,pasture,water:SHg.d,above:SHg.above,
-      climate,lie,nG,drying,stress,colony,mature});
-    const rank=stature.mul(mature.mul(.69).add(.38)).mul(cut.mul(-.88).add(1)).mul(drying.mul(-.46).add(1))
-      .mul(stand.heads.mul(.68).add(1)).mul(stand.woodland.mul(-.45).add(1));
-    return {hG:bed.x,cut,lie,colony,rank,drying,...climate,...stand,soil,gxG:grade.x,gzG:grade.y,
-      dens:bed.y,wheat,greens,inField,wetG:select(soil,wetG,0),nG,nG2};
+    const rank=stature.mul(mature.mul(.69).add(.38)).mul(cut.mul(-.88).add(1)).mul(drying.mul(-.46).add(1));
+    // Keep colour independent of the local stress survey. The actual
+    // stems carry the individual variation, even at a field margin.
+    const curedEdge=smoothstep(.18,.6,rgG.r).mul(drying);
+    const colour=mix(climate.colour,vec3(.305,.204,.08),curedEdge);
+    return {hG:bed.x,cut,lie,colony,rank,drying,...climate,colour,soil,gxG:grade.x,gzG:grade.y,dens:bed.y,wheat,greens,inField,wetG:select(soil,wetG,0),nG,nG2};
   };
 
   // Low shoots form a connected sward where rooting conditions allow.
@@ -1192,9 +1199,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const grade=mix(texture(gradTex,uv).level(float(0)).rg,surfaceGrade,surfaceCover);
     const site=meadowAt(snapS,zV,vec3(hV,grade));
     const {lie,colour,cured,colony,rank:vigour}=site;
-    // Litter breaks up the basal mat. Preserve the individual shoots.
-    const litter=smoothstep(.26,.94,site.woodland.add(site.nG.mul(.31)).add(site.nG2.mul(.18))).mul(site.woodland);
-    const take=site.dens.mul(litter.mul(-.88).add(1));
+    const take=site.dens;
     const stems:any=take.mul(colony.mul(.24).add(.84));
     // The basal leaves survive under the flowering stems. The
     // viewer approaching a colony must not mow it down.
@@ -1214,7 +1219,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // only part of the grade. Steep banks and built surfaces retain
     // their aspect. Do not change the sun response as the eye recedes.
     const incline=smoothstep(.0144,.2025,dot(grade,grade));
-    const follow=mix(.39,1,incline.max(surfaceCover));
+    const follow=mix(.82,1,incline.max(surfaceCover));
     const facing=grade.mul(follow);
     const normal=normalize(fr2(fr,vec3(facing.x.negate(),1,facing.y.negate())));
     const n=varying(normal,'vTurfN');
@@ -1282,33 +1287,45 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       Discard(growth.x.lessThanEqual(.009).or(upper.w.lessThan(0)).or(uncropped.lessThanEqual(0)));
       const edge=uncropped.mul(uncropped.oneMinus());
       const cover=uncropped.add(edge.mul(clump.mul(1.46).add(fibres.z.mul(.57)))).clamp(0,1);
-      return density.mul(cover);
+      // Interpolated rooting can bridge a rock face on a coarse cut.
+      // Follow the surveyed slope through that triangle. A cavern
+      // roof has its own grade and must ignore the ground beneath it.
+      const rootedArea=density.mul(cover).toVar();
+      If(growth.x.lessThan(.84).and(growth.y.lessThan(.99)),()=>{
+        const bank=texture(gradTex,stripUV(p.x,p.y)).level(float(0)).rg;
+        const steep=smoothstep(.37,.88,length(bank).sub(clump.mul(.17)));
+        rootedArea.mulAssign(float(1).sub(steep.mul(growth.y.oneMinus()).mul(smoothstep(.84,.55,growth.x))));
+      });
+      return rootedArea;
     })();
     turf.opacityNode=area;
     turf.maskNode=area.greaterThan(.08);
     // Light reaches the foot of short turf more easily than a deep
     // stand. The loss is strongest at a low sun, not an overhead stain.
     const high=dot(n,uSun).clamp(0,1);
-    const shade=tuft.x.mul(high.mul(-.11).add(.18)).mul(smoothstep(.045,.21,canopy.z));
+    const shade=tuft.x.mul(high.mul(-.07).add(.159)).mul(smoothstep(.017,.088,canopy.z)).mul(detail);
     // Density already controls coverage. Do not darken short but
     // closed turf by its height: the interpolated root grid would
     // then print itself across the hillside as soft pools of shade.
-    // As blades merge, keep the contrast of the surviving clusters.
-    const tips=fibres.z.mul(detail.mul(.116).add(.184)).add(1).clamp(.79,1.21);
+    // Retire blade contrast together with its filtered relief.
+    const tips=fibres.z.mul(.26).add(1).clamp(.83,1.17);
     // The growth field supplies the gradient of the same undulating
     // crown, filtered by its footprint. Turn towards light on one side
     // and away on the other, without baking dark dots into the soil.
-    const fold=tuft.yz.mul(smoothstep(.025,.24,canopy.z)).mul(.059);
-    const slope=fibres.xy.mul(.19).sub(fold.mul(1.4));
+    const fold=Fn(()=>{
+      const rise=tuft.yz.mul(canopy.z.min(.077)).mul(2.03).toVar();
+      // Beyond the last blade, keep the slope of the rooted tuft.
+      // Its two sides face opposite ways without changing leaf colour.
+      const visible=smoothstep(1.65,.54,footprint).mul(detail.oneMinus());
+      If(visible.greaterThan(0),()=>{
+        rise.addAssign(growthProfile(p,'tuft').yz.mul(visible.mul(.168)));
+      });
+      return rise;
+    })();
+    const slope=fibres.xy.mul(.19).sub(fold);
     const local=normalize(n.add(varying(fr.t,'vFibreS').mul(slope.x)).add(vec3(0,0,slope.y)));
     turf.normalNode=transformNormalToView(local);
-    // Break up the whole stand with clumps that keep their identity
-    // through a step or turn. Straw catches the sun above cooler roots.
-    const heads=varying(vec3(site.heads,site.woodland,site.wild),'vMeadowHeads');
-    const ear=clump.mul(.58).add(fibres.z.mul(.32)).mul(heads.x.mul(.64).add(heads.z.mul(.42)));
-    const leaf=state.rgb.mul(grain).mul(tips)
-      .mul(vec3(1).add(vec3(.96,.64,.22).mul(ear)))
-      .mul(heads.y.mul(-.19).add(1));
+    const leaf=state.rgb.mul(grain).mul(tips);
     turf.colorNode=leaf.mul(shade.oneMinus());
     turf.emissiveNode=leaf.mul(varying(fill,'vGrassFill'));
     for(const batch of [landEye,distantEye,portalEye]){

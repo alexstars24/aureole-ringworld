@@ -1,4 +1,5 @@
 import {incise} from './watershed.ts';
+import {ice, flowLine, tarns} from '../../src/ring/formations.ts';
 // A geomorphic pass over the continuous strip. All horizontal noise periods
 // divide the circumference. Work from the unmodified valley so that a ridge
 // cannot move its own watershed as the bake walks along a row.
@@ -113,6 +114,69 @@ export function badlands(height:Float32Array,rivers:ReturnType<typeof valley>[])
       const sand=base+8+.017*z+3.8*swale+.54*wind+grain*.071+
         (lee?duneSection(s,z,'high').height:0);
       height[i]+=dry*(red+(sand-red)*lee-height[i]);
+    }
+  }
+}
+
+// The hard divide behind the two tarns survives the erosion of the
+// softer shoulders. Stations give s, z and relief above the weathered
+// bed in metres. Side ridges share their head with the main crest.
+type Station=readonly [number,number,number];
+const summit:Station=[10612,-1152,209], west:Station=[9938,-1125,132];
+const east:Station=[11164,-1112,143], spur:Station=[10530,-799,77];
+const crests:Station[][]=[
+  [[9510,-936,0],[9661,-1022,57],[9785,-1040,31],west,[10037,-1148,61],
+   [10185,-1122,98],[10316,-1157,36],[10436,-1127,107],[10502,-1140,66],
+   summit,[10683,-1164,119],[10729,-1148,134],[10822,-1158,24],
+   [10979,-1122,73],[11063,-1091,47],east,[11261,-1066,61],[11310,-1032,87],[11540,-893,0]],
+  [west,[9876,-1054,82],[9770,-966,31],[9701,-791,0]],
+  [summit,[10568,-1092,108],[10442,-1044,0]],
+  [east,[11123,-1068,86],[11065,-969,0]],
+  [[10415,-898,0],spur,[10522,-726,50],[10436,-669,28],[10422,-561,0]],
+  [spur,[10622,-752,37],[10679,-619,0]],
+  [[9700,-844,0],[9811,-793,64],[9806,-709,49],[9908,-548,0]],
+  [[10708,-843,0],[10804,-740,64],[10924,-678,30],[10987,-532,0]],
+  [[10920,-785,0],[11058,-710,49],[11168,-569,0]]
+];
+
+// Each face falls away from its own crest. Take the higher face where
+// two meet, leaving a draining gully between spurs. Distort the rock
+// along its strike and let snow stay on the resulting shelves.
+export function highDivide(height:Float32Array,water:Float32Array){
+  const segments=crests.flatMap(line=>line.slice(1).map(([s,z,h],j)=>{
+    const [x,y,a]=line[j],dx=s-x,dy=z-y;
+    return {x,y,a,dx,dy,dh:h-a,inv:1/(dx*dx+dy*dy)};
+  }));
+  for(let row=0;row<NZ;row++){
+    const z=(row+.5)*DX-HW;
+    if(z>=-490)break;
+    for(let col=Math.floor(9250/DX);col<11800/DX;col++){
+      const i=row*NX+col,s=(col+.5)*DX,h=height[i];
+      if(h<=222||water[i]>h)continue;
+      // Leave the moraine, pass, crevasses and their approaches intact.
+      const head=ss(-1044,-1122,z);
+      const foot=ss(-892,-740,z)*ss(-490,-595,z);
+      const lake=Math.hypot((s-tarns.s)/404,(z-tarns.z)/151);
+      const glacial=Math.hypot((s-ice.s)/370,(z-ice.z-flowLine(s-ice.s))/119);
+      const allowed=Math.max(head,foot,ss(1.13,1.54,lake)*ss(9780,9640,s))
+        *ss(1,1.22,lake)*ss(1,1.4,glacial)*ss(222,330,h);
+      if(!allowed)continue;
+      const strike=s+.43*z;
+      const split=fbm(strike,z*.54,209,4,481);
+      const seam=fbm(strike,z*.73,623,3,382);
+      const u=s+22*split+7*seam,v=z+14*fbm(s,z,172,3,351);
+      let lift=0;
+      for(const {x,y,a,dx,dy,dh,inv} of segments){
+        const t=Math.min(1,Math.max(0,((u-x)*dx+(v-y)*dy)*inv));
+        const across=u-x-t*dx,along=v-y-t*dy;
+        const relief=a+t*dh;
+        const grade=1.02+.72*ss(0,120,relief)+.27*split;
+        const face=relief-grade*Math.sqrt(across*across+along*along);
+        lift=Math.max(lift,face);
+      }
+      const cut=fbm(strike+22*split,z*.43,414,3,81);
+      const ribs=22*cut+9*seam+6*split;
+      height[i]=h+allowed*ss(0,28,lift)*(lift+ribs*ss(0,38,lift));
     }
   }
 }

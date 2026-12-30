@@ -1,5 +1,6 @@
 // Stage the approaches only. Use normal inputs for the actual interactions
 // and a new browser profile so the release file cannot modify an owner save.
+import survey from '../src/assets/atlas.json' with {type:'json'};
 import {archive,wingRise,wingStair} from '../src/ring/court-life.ts';
 import {registers,dispatchAt} from '../src/ring/dispatch.ts';
 import {court, courtSite} from '../src/ring/sky-islands.ts';
@@ -92,29 +93,31 @@ try{
   });
   console.log('Stair profile and maximum successive eye-step difference (m):',motion);
   for(const r of motion)assert(r.n>24&&r.err<.001&&r.jitter<.002);
-  // No columns, modifiers or survey flight. Hold forward until
-  // crossing the last fragment; leave room to brake on the meadow.
+  // Launch from the current surveyed summit. Spend the excess height
+  // by diving, level out for the crossing and brake over the meadow.
   const site=courtSite();
-  const arrival=await p.evaluate(({s,z,h})=>{
+  const arrival=await p.evaluate(({target:{s,z,h},summit})=>{
     const d=__dbg,pl=d.player(),q=pl.st;
     pl.resetMotion();
-    Object.assign(q,{s:10630,z:-1190,h:d.solidGround(10630,-1190,680),yaw:1.43,mode:'ground',stamina:100});
-    let glided=false,peak=0;
+    const {s:x,z:y,h:cap}=summit;
+    Object.assign(q,{s:x,z:y,h:d.solidGround(x,y,cap+5),yaw:1.43,mode:'ground',stamina:100});
+    let glided=false,peak=0,diving=true;
     for(let i=0;i<8000;i++){
       const ds=s-66-q.s,dz=z-q.z,dist=Math.hypot(ds,dz);
       const approach=dist<43;
+      if(q.h<h+26+dist*.038)diving=false;
       pl.update(1/60,{moveX:0,moveY:approach?-1:1,camYaw:Math.atan2(dz,ds),
         jump:i>=12&&i<20,jumpPressed:i===12||i===25,
-        pitch:0});
+        pitch:diving?-1.04:0});
       if(q.mode==='glide'){glided=true;peak=Math.max(peak,q.h);}
       if(glided&&q.mode==='ground'){
         const floor=d.RS.masonry.support(q.s,q.z,q.h+.1);
         return {peak,ds:q.s-s,dz:q.z-z,height:q.h-h,clearance:q.h-floor};
       }
     }
-  },court.island.anchorPose);
+  },{target:court.island.anchorPose,summit:survey.summit});
   console.log('White Nail to Oculus by wing:',arrival);
-  assert(arrival&&arrival.peak<637&&Math.abs(arrival.ds+66)<20&&Math.abs(arrival.dz)<50&&arrival.height>4&&arrival.height<17&&Math.abs(arrival.clearance)<.04);
+  assert(arrival&&Math.abs(arrival.peak-survey.summit.h)<4&&Math.abs(arrival.ds+66)<20&&Math.abs(arrival.dz)<50&&arrival.height>4&&arrival.height<17&&Math.abs(arrival.clearance)<.04);
   const paths=await p.evaluate(({site,stairZ})=>{
     const d=__dbg,p=d.player(),st=p.st,ends=[];
     for(const side of [-1,1]){
@@ -326,8 +329,14 @@ try{
   await wait('Close shutters');await p.keyboard.press('e');await wait('Open shutters');await frames(56);
   await photo('closed');
   const through=()=>p.evaluate(()=>{
-    const d=__dbg,p=d.traceGrapple(),st=d.player().st;
-    return p?Math.hypot(p.s-st.s,p.z-st.z):Infinity;
+    // Trace the field glass through the live shutters. A zero-radius
+    // eye can pass between boards where an orbiting camera cannot.
+    const d=__dbg,st=d.player().st,{yaw,pitch}=d.orbit;
+    for(let r=0;r<=5;r+=.025){
+      const s=st.s+r*Math.cos(yaw),z=st.z+r*Math.sin(yaw);
+      if(d.RS.masonry.eyeGap(s,z,st.h+1.6+r*Math.tan(pitch),0)<=0)return r;
+    }
+    return Infinity;
   });
   await p.evaluate(()=>{__dbg.player().st.s+=.42;__dbg.orbit.pitch=-.17;});
   await frames(3);const closed=await through();

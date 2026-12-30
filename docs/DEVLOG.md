@@ -2,6 +2,31 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-30 · Continuous pasture and a higher White Nail · Codex
+
+[Matched whole frames](concepts/grass-and-divide.jpg) from `922dad6` on the left and this change on the right. The owner rejected my previous attempt to make the grass readable at a distance. Ripeness and litter divided ordinary green hills into different colours. Enlarging the blade plate repeated the same marks within them. Keep the landscape readable first and prioritise stalls and visible flicker over fine polish. Round 05 remains in review, Unity deferred.
+
+Remove local field tints, pale seed washes and enlarged blade copies from the turf, and the two broadest lea bands from the soil under it. Keep genuine wet and dry transitions, cut lawns and crops. Sparse turf checks the actual grade inside coarse triangles. The first clean hillside lost practically all tuft relief at altitude. The first pasture window returned 0.12 grey levels of fine contrast. Use the rooted tuft gradient for the direction of light beyond visible blades. Never restore the colour islands to hit a contrast floor.
+
+Raise the crest behind both tarns and branch the spurs towards the valley. The summit moved from (10630, −1190, 634.38 m) to (10606, −1154, 790.46 m). The first pass left brown horizontal bands across almost bare peaks. Reduce those bands on alpine faces and retain snow in high sheltered cuts. The 4 m survey changed at 16,644 heights, with no changes to wet samples or the places file. Both saddles and the walking shoulder have regression checks. From `922dad6` run `npm run bake`, `node tools/atlas-map.mjs`, `npm test` and `npm run build`.
+
+The earlier glide script launched at a fixed location and capped the peak at 637 m. Use the live atlas summit, dive early, level out and brake. The normal controller landed 68.94 m west and 16.66 m short of the island centre with zero gap above support. Both walks to the dais and back passed. The wider presence check then hit a stale call to the removed grapple. Trace the shutter sightline with the live zero-radius eye test. Shutters limited the ray to 1.675 m closed and 3.10 m open.
+
+The first extended lighting trial overcorrected the second window to 3.76. The final `plain,ice 240,480,240` check passes without changing thresholds. Fine contrast measures 1.67 / 2.00 and broad shading 1.30 / 1.47 at the two existing windows. Both routes returned with zero mean difference. In two additional tree-free samples on opposite sides of the wall, compare green minus red after reducing each to 10 × 10. The old 5th–95th percentile ranges were 28…44 and −24…28. The new ranges are 31…33 and 31…35. This catches the previous large colour shift at one sun angle. Inspect the whole frame too. The broadest openings can still feel uniform.
+
+The full presence run passed before the last tuft lighting adjustment. The release passed 3 asset checks and 367 unit tests. The offline file is 21,321,811 bytes. Inspect the 1120 × 700 Chrome WebGPU pairs at the same clock. Tree shadow, mown lawn, wheat and dry scrub remain distinct. The six habitats passed the plant return check. Five 960 × 600 walks of 4.07–4.56 m returned with zero pixels changing by eight luma levels or more. Short turn excursions at meadow, hill, forest, ice and court numbered 389, 243, 412, 26 and 138. Check for shimmer during a sustained turn. An exact return alone cannot exclude it.
+
+Chrome WebGPU on the M4 Air, 1920 × 1248 fixed at 0.75, unchanged pixel policy. `MOVE=1 WARMUP_MS=4200 ONLY=hill-pasture,high-pasture,ice-spur,waterline node tools/fps.mjs 5 Ringworld.html` on the previous file then this one. Values give fps, 95th percentile interval in milliseconds and count of intervals above 50 ms.
+
+| View | 922dad6 | New |
+| --- | --- | --- |
+| ice-spur | 37.3 / 38.4 / 4 | 37.0 / 30.7 / 0 |
+| hill-pasture | 18.5 / 101.3 / 46 | 29.4 / 39.0 / 2 |
+| high-pasture | 21.8 / 66.6 / 19 | 36.8 / 33.4 / 0 |
+| waterline | 19.5 / 71.8 / 44 | 28.0 / 42.6 / 0 |
+
+The first pair rose from 20.7 to 33.1 median fps. The machine varied widely between runs. The hill and waterline still missed 30 fps. Repeat with `REVERSE=1` and the new file first. Next measure longer waterline and hill traversals alongside shadow refreshes and vegetation uploads. Keep habitat review open.
+
 ## 2026-12-30 · Open hills, wooded ground and low riverbanks · Codex
 
 [Complete frames](concepts/landscapes.jpg) from `51e95dd` on the left and this build on the right. Review changes at walking distance and across the valley first. The owner found the earlier close comparison hard to distinguish. Keep 05 in review and Unity deferred. Build with `npm run build` from the previous checkout. World and place inputs are unchanged. The offline game grew from 21,314,022 to 21,315,192 bytes.

@@ -126,7 +126,7 @@ function pastureGrowth(lie:{ridge:any;hollow:any},water:any,wet:any){
 
 // One field for the exposed soil between clumps and the living stands.
 // Grass compute and the ground shader evaluate the same physical address.
-// The same broad stands and metre-scale tufts drive blade height, seed colour
+// The same broad stands and metre-scale tufts drive blade height
 // and the normal of the unresolved canopy. Filter the two bands separately.
 // A 2.5 m lattice locked to a 25 m terrain cut samples the same
 // phase at every corner. Shear the two habitats across the strip
@@ -186,42 +186,15 @@ export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,wate
   const moisture=smoothstep(10,-10,basin).sub(.5).mul(1.08)
     .add(drainage.mul(.4)).add(shelter.mul(.29)).mul(wild);
   const growth=pastureGrowth(lie,water,wet).add(moisture.mul(.24)).clamp(0,1);
-  // The regional dry front determines species. Only the fraction
-  // of mature seed heads changes within it. Do not feed the ridge,
-  // growth and drainage maps back into three layers of colour.
-  const seed=lie.ridge.mul(.23).add(.34).mul(watered.oneMinus());
-  const pasture=mix(green,vec3(.112,.186,.051),seed.mul(smoothstep(.72,.32,dry)));
+  // Keep one leaf colour through a meadow. Taller growth and shade
+  // affect its shape and light. Only the regional dry front changes
+  // species. The small warm shift follows the regional climate.
+  const pasture=green.mul(mix(vec3(1),vec3(1.074,.942,1.085),wild));
   const hay=mix(vec3(.385,.235,.078),vec3(.401,.248,.086),growth);
   // Runoff is not standing water. Restrict fresh growth to the lip
   // of an actual bank. The dry feeders sustain scrub, not green soil.
   const cured=straw.mul(smoothstep(21,3,water).mul(wet.mul(.63).add(.19)).oneMinus());
   return {colour:mix(pasture,hay,cured),growth,cured};
-}
-
-// The same ground coordinates drive both the low mat and each rooted
-// shoot. Let dry, open stands ripen together. Hold the green of a low
-// river terrace longer than that of a cliff above the same water.
-export function meadowStand(q:{p:any;noise:any;wild:any;wood:any;packed:any;district:any;pasture:any;
-  water:any;above:any;climate:ReturnType<typeof meadow>;lie:any;nG:any;drying:any;stress:any;colony:any;mature:any}){
-  const {p,noise,wild,wood,packed,district,pasture,water,above,climate,lie,nG,drying,stress,colony,mature}=q;
-  const shelter=smoothstep(.015,.27,district.g);
-  const woodland=wild.mul(packed.g.mul(.78).add(shelter.mul(.49))
-    .add(wood.r.mul(.47)).clamp(0,1)).mul(pasture.oneMinus());
-  const sweep=texture(noise,ringUV(p,1570,.92,-.39)).level(float(0)).rg.mul(2).sub(1);
-  const riparian=smoothstep(68,4,water).mul(smoothstep(9,1,above));
-  const ripeness=sweep.x.mul(.82).add(sweep.y.mul(.33))
-    .add(lie.ridge.sub(lie.hollow).mul(.24)).add(nG.mul(.38))
-    .add(drying.mul(.18)).sub(climate.growth.mul(.27)).sub(riparian.mul(.52));
-  // Tended lawns, crops and constructed upper sheets have their own cover.
-  const heads=wild.mul(smoothstep(-.38,.44,ripeness)).mul(woodland.oneMinus())
-    .mul(climate.cured.oneMinus()).mul(riparian.mul(-.8).add(1));
-  const fresh=mix(vec3(.62,.83,.83),vec3(1.21,1.13,.81),mature.mul(colony.mul(.32).add(.68)));
-  const herb=mix(climate.colour.mul(mix(vec3(1),fresh,wild.mul(climate.cured.oneMinus()))),
-    vec3(.345,.235,.072),heads);
-  const bracken=mix(vec3(.036,.071,.029),vec3(.145,.108,.039),mature);
-  const curedEdge=smoothstep(.18,.6,stress).mul(drying);
-  const colour=mix(mix(herb,bracken,woodland),vec3(.305,.204,.08),curedEdge);
-  return {colour,heads,woodland,wild};
 }
 
 // Lines of seed heads follow a prevailing wind. Broad changes in leaf

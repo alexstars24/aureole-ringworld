@@ -1,3 +1,4 @@
+import survey from '../src/assets/atlas.json';
 import {it,expect} from 'vitest';
 import {inflateSync} from 'node:zlib';
 import {readFileSync} from 'node:fs';
@@ -257,6 +258,21 @@ it('keeps a sharp leeward edge, low passes and isolated stone spurs on the far b
   }
   expect(sharp).toBeGreaterThan(12);expect(steep).toBeGreaterThan(266);
   expect(open).toBeGreaterThan(1000);expect(ribs).toBeGreaterThan(110);
+});
+
+it('keeps the White Nail inside the rim and clear of both saddles',()=>{
+  const {s,z,h:peak}=survey.summit;
+  expect(h(s,z)).toBeCloseTo(peak,1);
+  expect(z+HW).toBeGreaterThan(24);
+  const crest=(x:number)=>{
+    let top=-Infinity;
+    for(let y=-HW+DX/2;y<-1044;y+=DX)top=Math.max(top,h(x,y));
+    return top;
+  };
+  const west=crest(10318),east=crest(10822);
+  expect(peak-Math.max(west,east)).toBeGreaterThan(135);
+  expect(crest(9938)-west).toBeGreaterThan(65);
+  expect(crest(11166)-east).toBeGreaterThan(45);
 });
 
 it('joins both ends of the moraine to the old pass and the ice shoulder on foot',()=>{
