@@ -25,7 +25,16 @@ Chrome WebGPU on the M4 Air, 1920 × 1248 fixed at 0.75, unchanged pixel policy.
 | high-pasture | 21.8 / 66.6 / 19 | 36.8 / 33.4 / 0 |
 | waterline | 19.5 / 71.8 / 44 | 28.0 / 42.6 / 0 |
 
-The first pair rose from 20.7 to 33.1 median fps. The machine varied widely between runs. The hill and waterline still missed 30 fps. Repeat with `REVERSE=1` and the new file first. Next measure longer waterline and hill traversals alongside shadow refreshes and vegetation uploads. Keep habitat review open.
+A second pass used `REVERSE=1` and ran `70ebb4d` before `922dad6` with the same movement, duration and pixels. Columns keep the old file on the left.
+
+| View | 922dad6 | 70ebb4d |
+| --- | --- | --- |
+| waterline | 26.2 / 50.1 / 7 | 24.8 / 61.2 / 15 |
+| high-pasture | 33.8 / 35.6 / 0 | 35.8 / 35.9 / 1 |
+| hill-pasture | 28.6 / 46.1 / 2 | 28.9 / 41.3 / 1 |
+| ice-spur | 38.0 / 33.2 / 0 | 38.5 / 29.6 / 0 |
+
+Median fps rose from 20.7 to 33.1 in the first pair and 31.2 to 32.3 in reverse. Baseline variation alone is larger than most differences. The second waterline pass regressed on both throughput and long frames. The hill and waterline still missed 30 fps. Next measure longer waterline and hill traversals alongside shadow refreshes and vegetation uploads. Keep habitat review open.
 
 ## 2026-12-30 · Open hills, wooded ground and low riverbanks · Codex
 

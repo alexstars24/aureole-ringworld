@@ -1,6 +1,6 @@
 # Ringworld changelog
 
-- 2026-12-30 · Codex · [Restore continuous green pasture and raise the White Nail](docs/concepts/grass-and-divide.jpg). Remove field-scale blade repeats and patch colouring. Shape the divide above the tarns and retest the glide to the court. [Checks and limits](docs/DEVLOG.md). From `922dad6` run `npm run bake` then `npm run build`.
+- 2026-12-30 · Codex · [Restore continuous green pasture and raise the White Nail](docs/concepts/grass-and-divide.jpg). Remove field-scale blade repeats and patch colouring. Shape the divide above the tarns and retest the glide to the court. [Both moving comparisons](docs/DEVLOG.md) show the hill below target. The reverse run lost frames at the waterline. From `922dad6` run `npm run bake` then `npm run build`.
 
 - 2026-12-30 · Codex · [Differentiate open hills, forest floors and river terraces](docs/concepts/landscapes.jpg) across the ring. Share grass and wave calculations. [Motion tests](docs/DEVLOG.md) still show variable frame times. Round 05 remains in review. From `51e95dd` run `npm run build`. No rebake.
 

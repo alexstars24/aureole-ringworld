@@ -16,7 +16,7 @@ One offline-capable WebGPU exploration game. Inside a 24 km ring, the far side i
 
 **First review.** Start with the [pasture and divide](concepts/grass-and-divide.jpg). The owner rejected the patchwork in `922dad6`. Keep distant pasture continuous green with variation from light and relief. Compare `hill-pasture`, `high-pasture`, `wood-hollow` and `wet-meadow` in motion. Check flat green openings, repeated marks, triangular margins and shimmer. At `ice-spur` look up at the range and return from `ice-banks`. Check the actual flight from the new summit. Dive early and level out over the valley. From `922dad6` run `npm run bake` before building.
 
-**Performance.** The first matched four-route run against `922dad6` at 1920 × 1248 moved from 20.7 to 33.1 median fps. The hill still averaged 29.4 and waterline 28.0. Results vary with load. See [timings and limits](DEVLOG.md). Repeat with the order reversed before attributing a gain. Next measure sustained waterline and hill travel with shadow refreshes and vegetation uploads. Keep the same density and pixel policy.
+**Performance.** The first matched four-route run against `922dad6` at 1920 × 1248 moved from 20.7 to 33.1 median fps. In reverse the medians were 31.2 and 32.3. The hill still averaged 28.9 and waterline fell from 26.2 to 24.8 with 7 to 15 intervals over 50 ms. No reliable speedup. See [timings and limits](DEVLOG.md). Next measure sustained waterline and hill travel with shadow refreshes and vegetation uploads. Keep the same density and pixel policy.
 
 ## Decisions that should survive a new chat
 
