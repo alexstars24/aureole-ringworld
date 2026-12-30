@@ -1,7 +1,7 @@
 import {wetGround} from './wet-ground.ts';
 import { pondweed } from './pondweed.ts';
 import { refractionContext, farSurface, BANK_RANGE, REFRACTION_RANGE, waterSurface, column, reflectBanks, waterSky, waterView, waveField, waveSpectrum, lift, waterHighlights } from './water-light.ts';
-import { snowFlutes, cliffLayers, duneGrain, glacierGrain, ringUV, soilSamples, meadow, tussock, growthProfile, canopyProfile, standHeight, windGrass } from './land-grain.ts';
+import { snowFlutes, cliffLayers, duneGrain, glacierGrain, ringUV, soilSamples, meadow, meadowStand, tussock, growthProfile, canopyProfile, standHeight, windGrass } from './land-grain.ts';
 import { desertBed, groundCover, standFibres } from './ground-cover.ts';
 import { vaultLight } from './vault-light.ts';
 import { packStock } from './pack-animal.ts';
@@ -20,7 +20,7 @@ import { openRock, vault, keels, garden } from '../ring/formations.ts';
 // the GPU), water, rim walls, the sky with Erebus, the ring's air, sun and shadows.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, Loop, mat4, uint, frontFacing, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
+  Fn, Discard, Loop, mat4, uint, frontFacing, attribute, texture, vec2, vec3, vec4, float, sin, cos, varying, uniform, mix, max, positionWorld,
   normalize, dot, length, abs, select, min, exp, transformNormalToView, wgslFn, wgsl, pass, screenUV, screenSize, textureSize, getViewPosition,
   cameraPosition, cameraProjectionMatrix, modelViewMatrix, positionView, positionWorldDirection, reflectVector, normalWorld as normalWorldGeo,
   mx_noise_float, smoothstep, fract, pow, int, instanceIndex, instancedArray, renderOutput, rtt, hash, step, positionGeometry, If, dFdx, dFdy, uniformArray, mx_atan2, cross,
@@ -462,7 +462,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const litterDepth=pk.g.mul(n3f.mul(.29).add(n2.mul(.16)).add(1));
     // Root overlap deposits litter, not an extra opaque disk of
     // shadow under every isolated tree. Leave the grass in openings.
-    const woodW=smoothstep(.44,1,litterDepth).mul(pk.g).mul(.77).mul(straw.oneMinus());
+    const woodW=smoothstep(.09,.74,litterDepth).mul(.95).mul(straw.oneMinus());
     const lieG = lieOf(pk);
     // bare dry soil where the land is dry and exposed (steep, on ridges), not in random spots
     const bare = smoothstep(0.5, 0.85, exposure(arid,slope,lieG,wet).add(vari.mul(.12)));
@@ -1039,7 +1039,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   const distantEye=tileBatch(),portalEye=tileBatch(256);
   for(const batch of [landEye,distantEye,portalEye]){
     const terrain=new THREE.Mesh(batch.geometry,landMaterial(batch===distantEye,batch===portalEye));
-    terrain.frustumCulled=false;terrain.receiveShadow=true;terrain.renderOrder=1;
+    terrain.frustumCulled=false;terrain.receiveShadow=true;terrain.renderOrder=2;
     scene.add(terrain);
   }
   const caster=new THREE.Mesh(landSun.geometry,reliefOnly);
@@ -1174,17 +1174,12 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // A grazed ridge, mature swale and regularly cut lawn differ in
     // height without losing living cover. Shared by the mat and all cuts.
     const mature=smoothstep(-.22,.44,nG.add(lie.hollow.mul(.27)).sub(lie.ridge.mul(.26)));
-    const rank=stature.mul(mature.mul(.69).add(.38)).mul(cut.mul(-.88).add(1)).mul(drying.mul(-.46).add(1));
-    // The oldest raised heads ripen before sheltered leaves.
-    // Vary species colour with the same structure that casts shade.
-    const ripeness=mature.mul(colony.mul(.32).add(.68)).mul(cut.oneMinus());
-    const fresh=mix(vec3(.967,1,.995),vec3(1.023,1.008,.985),ripeness);
-    // Cured heads already carry the dry species colour. Do not
-    // apply the chlorophyll response of a living leaf a second time.
-    const curedEdge=smoothstep(.18,.6,stress).mul(drying);
-    const colour=mix(climate.colour,vec3(.305,.204,.08),curedEdge)
-      .mul(mix(fresh,vec3(1),climate.cured));
-    return {hG:bed.x,cut,lie,colony,rank,drying,...climate,colour,soil,gxG:grade.x,gzG:grade.y,dens:bed.y,wheat,greens,inField,wetG:select(soil,wetG,0),nG,nG2};
+    const stand=meadowStand({p,noise:noiseTex,wild,wood,packed,district,pasture,water:SHg.d,above:SHg.above,
+      climate,lie,nG,drying,stress,colony,mature});
+    const rank=stature.mul(mature.mul(.69).add(.38)).mul(cut.mul(-.88).add(1)).mul(drying.mul(-.46).add(1))
+      .mul(stand.heads.mul(.68).add(1)).mul(stand.woodland.mul(-.45).add(1));
+    return {hG:bed.x,cut,lie,colony,rank,drying,...climate,...stand,soil,gxG:grade.x,gzG:grade.y,
+      dens:bed.y,wheat,greens,inField,wetG:select(soil,wetG,0),nG,nG2};
   };
 
   // Low shoots form a connected sward where rooting conditions allow.
@@ -1197,7 +1192,9 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const grade=mix(texture(gradTex,uv).level(float(0)).rg,surfaceGrade,surfaceCover);
     const site=meadowAt(snapS,zV,vec3(hV,grade));
     const {lie,colour,cured,colony,rank:vigour}=site;
-    const take=site.dens;
+    // Litter breaks up the basal mat. Preserve the individual shoots.
+    const litter=smoothstep(.26,.94,site.woodland.add(site.nG.mul(.31)).add(site.nG2.mul(.18))).mul(site.woodland);
+    const take=site.dens.mul(litter.mul(-.88).add(1));
     const stems:any=take.mul(colony.mul(.24).add(.84));
     // The basal leaves survive under the flowering stems. The
     // viewer approaching a colony must not mow it down.
@@ -1280,13 +1277,12 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       // reads where there is no rooting or a field owns the surface.
       dq.toConst();
       uncropped.toConst();span.toConst();
-      const live=float(0).toVar();
-      If(growth.x.greaterThan(.009).and(upper.w.greaterThanEqual(0)).and(uncropped.greaterThan(0)),()=>{
-        const edge=uncropped.mul(uncropped.oneMinus());
-        const cover=uncropped.add(edge.mul(clump.mul(1.46).add(fibres.z.mul(.57)))).clamp(0,1);
-        live.assign(density.mul(cover));
-      });
-      return live;
+      // Reject barren pixels first. Keep the clump and fibre samples in
+      // the enclosing scope so the colour and normal can reuse them.
+      Discard(growth.x.lessThanEqual(.009).or(upper.w.lessThan(0)).or(uncropped.lessThanEqual(0)));
+      const edge=uncropped.mul(uncropped.oneMinus());
+      const cover=uncropped.add(edge.mul(clump.mul(1.46).add(fibres.z.mul(.57)))).clamp(0,1);
+      return density.mul(cover);
     })();
     turf.opacityNode=area;
     turf.maskNode=area.greaterThan(.08);
@@ -1306,11 +1302,20 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const slope=fibres.xy.mul(.19).sub(fold.mul(1.4));
     const local=normalize(n.add(varying(fr.t,'vFibreS').mul(slope.x)).add(vec3(0,0,slope.y)));
     turf.normalNode=transformNormalToView(local);
-    const leaf=state.rgb.mul(grain).mul(tips);
+    // Break up the whole stand with clumps that keep their identity
+    // through a step or turn. Straw catches the sun above cooler roots.
+    const heads=varying(vec3(site.heads,site.woodland,site.wild),'vMeadowHeads');
+    const ear=clump.mul(.58).add(fibres.z.mul(.32)).mul(heads.x.mul(.64).add(heads.z.mul(.42)));
+    const leaf=state.rgb.mul(grain).mul(tips)
+      .mul(vec3(1).add(vec3(.96,.64,.22).mul(ear)))
+      .mul(heads.y.mul(-.19).add(1));
     turf.colorNode=leaf.mul(shade.oneMinus());
     turf.emissiveNode=leaf.mul(varying(fill,'vGrassFill'));
     for(const batch of [landEye,distantEye,portalEye]){
       const mat=new THREE.Mesh(batch.geometry,turf);
+      // Opaque structures and the submerged shelf can hide the whole
+      // stand. Test against their depth before shading its cutout.
+      mat.renderOrder=1;
       mat.name='Grass understorey';mat.frustumCulled=false;mat.receiveShadow=true;
       scene.add(mat);
     }
@@ -1549,7 +1554,12 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const resolution=varying(select(race,0,smoothstep(.015,.63,wV.sub(hV))),'vWaveDepth');
     const waves=waveField(spectrum,pN,t,ruffle,resolution);
     const wake=wakeAt(pN,wDist,t).mul(smoothstep(27,16,wDist));
-    const pool=plungeResponse(pN,vW.y,t,uCascade.xy,waves.slope);
+    // Resolve the common slope before either impact branch can inline
+    // the spectrum. The same slope also lights the open surface.
+    const pool=Fn(()=>{
+      waves.slope.toConst();
+      return plungeResponse(pN,vW.y,t,uCascade.xy,waves.slope);
+    })();
     // Integrate the unresolved slopes at grazing angles. A whole reach
     // must not become one perfect mirror when its small waves disappear.
     const ripples=pool.xy.add(waves.slope).add(wake).sub(surveyed.xy);

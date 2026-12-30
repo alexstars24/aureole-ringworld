@@ -21,6 +21,10 @@ The cards are curved, not individual volumetric leaves. Check edge-on and backli
 
 ## Habitat review
 
+[Four complete views at matched light](concepts/landscapes.jpg). Left is `51e95dd`, right is the landscape pass. Walk up the road beside the low wall, look back from altitude and then enter the trees. The seed-bearing stand should have height at walking level. Its distribution should survive the climb, with shorter, darker herbs and exposed litter under the trees. The bank stays greener where low ground meets water. Check for soft islands of colour from above, especially across the road, and a uniform floor in openings. A lawn and a field of wheat are controls.
+
+Use the whole view first. Compare a small detail only when it affects the appearance or stability of the scene in motion.
+
 [Leaf and sward](concepts/leaf-and-sward.jpg) compares d2886e3 on the left with the 30 December release on the right. Each pair uses the same 660 × 340 region of a 1920 × 1248 frame at a fixed clock, with no scaling or sharpening. Follow the lit margins, the gaps against the sky, the shadow under soft brush and the ground beneath the seed heads. Keep the full crown in view when turning. A still cannot establish that the holes survive a change of distance.
 
 The close Bower and Canopy carry selected sprays on a bent and twisted rib. Attached leaves on those trees and on Briar have separate margins and a central fold. The sheet gives larger leaves a shaded base, paler rim and branching veins. Nearby low grass gets a separate field of tapered blades that tend to lie together. The standing blades remain three-dimensional. The low layer still looks flat at grazing angles and several leaves can still share a plane. Inspect these limits before approving the habitat.

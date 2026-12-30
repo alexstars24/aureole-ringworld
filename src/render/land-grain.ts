@@ -198,6 +198,32 @@ export function meadow(lie:{ridge:any;hollow:any},arid:any,cold:any,wet:any,wate
   return {colour:mix(pasture,hay,cured),growth,cured};
 }
 
+// The same ground coordinates drive both the low mat and each rooted
+// shoot. Let dry, open stands ripen together. Hold the green of a low
+// river terrace longer than that of a cliff above the same water.
+export function meadowStand(q:{p:any;noise:any;wild:any;wood:any;packed:any;district:any;pasture:any;
+  water:any;above:any;climate:ReturnType<typeof meadow>;lie:any;nG:any;drying:any;stress:any;colony:any;mature:any}){
+  const {p,noise,wild,wood,packed,district,pasture,water,above,climate,lie,nG,drying,stress,colony,mature}=q;
+  const shelter=smoothstep(.015,.27,district.g);
+  const woodland=wild.mul(packed.g.mul(.78).add(shelter.mul(.49))
+    .add(wood.r.mul(.47)).clamp(0,1)).mul(pasture.oneMinus());
+  const sweep=texture(noise,ringUV(p,1570,.92,-.39)).level(float(0)).rg.mul(2).sub(1);
+  const riparian=smoothstep(68,4,water).mul(smoothstep(9,1,above));
+  const ripeness=sweep.x.mul(.82).add(sweep.y.mul(.33))
+    .add(lie.ridge.sub(lie.hollow).mul(.24)).add(nG.mul(.38))
+    .add(drying.mul(.18)).sub(climate.growth.mul(.27)).sub(riparian.mul(.52));
+  // Tended lawns, crops and constructed upper sheets have their own cover.
+  const heads=wild.mul(smoothstep(-.38,.44,ripeness)).mul(woodland.oneMinus())
+    .mul(climate.cured.oneMinus()).mul(riparian.mul(-.8).add(1));
+  const fresh=mix(vec3(.62,.83,.83),vec3(1.21,1.13,.81),mature.mul(colony.mul(.32).add(.68)));
+  const herb=mix(climate.colour.mul(mix(vec3(1),fresh,wild.mul(climate.cured.oneMinus()))),
+    vec3(.345,.235,.072),heads);
+  const bracken=mix(vec3(.036,.071,.029),vec3(.145,.108,.039),mature);
+  const curedEdge=smoothstep(.18,.6,stress).mul(drying);
+  const colour=mix(mix(herb,bracken,woodland),vec3(.305,.204,.08),curedEdge);
+  return {colour,heads,woodland,wild};
+}
+
 // Lines of seed heads follow a prevailing wind. Broad changes in leaf
 // colour belong to the soil above, not to the phase of a texture.
 export function windGrass(q:Surface,gust:any,cured:any){

@@ -2,6 +2,29 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-30 · Open hills, wooded ground and low riverbanks · Codex
+
+[Complete frames](concepts/landscapes.jpg) from `51e95dd` on the left and this build on the right. Review changes at walking distance and across the valley first. The owner found the earlier close comparison hard to distinguish. Keep 05 in review and Unity deferred. Build with `npm run build` from the previous checkout. World and place inputs are unchanged. The offline game grew from 21,314,022 to 21,315,192 bytes.
+
+Wild grasses stood at different heights but most open slopes read as a continuous bright lawn. Give open stands a shared progression through taller pale heads, sheltered green growth and short undergrowth. Use the planted tree survey, local litter, drainage and a slow field that wraps around the ring. The first pass put mature yellow grass right down to the river. Reduce ripening where land is both near and low above water. Let litter open the low cover independently of stem survival. Keep the separate crop and mowing rules. No change to draw distance, plant budget, pixel policy or collision. The hillside still has some soft patches from above and the closest green openings can look flat.
+
+**Rendering.** In a Chrome capture the turf coverage branch generated the same clump and fibre work again for light and normals. Take derivatives first, reject barren pixels and share the inputs in the outer scope. Draw opaque structures and the wet shelf ahead of the grass mat. Resolve the wave slope before either impact branch. Compare the first landscape trial and the final disk build at waterline. The generated turf fragment went from four gradient calls to two and 45 static texture sample sites to 42. Near water went from three copies of the wave solver to one and 68 sites to 56. These count generated code, including conditional paths. They do not measure frame time.
+
+**Moving comparison.** Chrome WebGPU on the M4 Air, 4× MSAA, fixed 1920 × 1248. Use `MOVE=1 WARMUP_MS=5500 ONLY=thorn-fork,hill-pasture,waterline,ground-meadow-eye node tools/fps.mjs 7 Ringworld.html`. Run old then new and repeat new then old with `REVERSE=1`. First new run used the trial export, verified byte-identical to the in-place build. Cells show fps / p95 interval in ms / intervals above 50 ms.
+
+| View | Old | New | Old reverse | New reverse |
+| --- | --- | --- | --- | --- |
+| thorn-fork | 22.9 / 69.7 / 31 | 25.2 / 58.6 / 21 | 25.1 / 55.9 / 20 | 31.5 / 37.7 / 3 |
+| hill-pasture | 21.7 / 79.9 / 35 | 24.8 / 55.5 / 17 | 30.8 / 37.7 / 2 | 29.0 / 40.8 / 4 |
+| waterline | 19.2 / 80.7 / 48 | 21.8 / 74.7 / 28 | 27.8 / 41.3 / 3 | 25.4 / 54.9 / 11 |
+| ground-meadow-eye | 26.1 / 57.3 / 23 | 28.8 / 55.3 / 18 | 38.1 / 32.6 / 0 | 35.3 / 38.4 / 6 |
+
+Medians 22.3 → 25.0 and 29.3 → 30.3 fps. Slow intervals 137 → 84 and 25 → 24. Only thorn-fork improved in both orders. Other local workloads were active and the control varied substantially. The waterline and hill still miss 30 fps. The extra slow intervals on the reverse waterline run remain unresolved.
+
+**Field checks.** 3 workshop and 366 game tests passed. Captured twelve matched 1120 × 700 views at 10 s. Five controller walks in `walk-review.mjs` returned with no pixels reaching the 8-level threshold. The ±0.009° turn still produced excursions of at least 12 grey levels at 385 pixels on the meadow, 530 on the hill, 343 by the cabins, 105 at the waterline and 136 on the lawn. These are candidates for shimmer. In `plant-review.mjs` all six studies appeared across the six routes, without duplicate or changed returning mesh root lists. In `continuity.mjs` check wheat, cropRise, shoots, margin, meadow and edge. At most two pixels per route exceeded a return difference of 12. The 223 m controller route completed both ways. These checks do not establish a flicker-free walk.
+
+With automatic scale and 5 s settling then 7 s of motion the same four routes ended at 1356 × 881. In table order fps / p95 ms / intervals above 50 ms were 34.5 / 39.1 / 3, 29.7 / 46.3 / 5, 25.6 / 52.4 / 14 and 32.0 / 51.6 / 14. Keep these separate from the fixed-pixel comparisons.
+
 ## 2026-12-30 · Close leaves, low grass and visible work · Codex
 
 [Matched views](concepts/leaf-and-sward.jpg) · [How to repeat the review](HANDOFF.md#repeatable-checks). From `d2886e3` use `npm run build` with the four updated field assets. The terrain and places inputs did not change. A fresh checkout still needs the normal world bake. The offline build grew from 20,666,798 to 21,314,022 bytes. The Unity comparison is deferred. Continue in WebGPU and keep 05 open for play review before starting 06.

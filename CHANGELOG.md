@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-30 · Codex · [Differentiate open hills, forest floors and river terraces](docs/concepts/landscapes.jpg) across the ring. Share grass and wave calculations. [Motion tests](docs/DEVLOG.md) still show variable frame times. Round 05 remains in review. From `51e95dd` run `npm run build`. No rebake.
+
 - 2026-12-30 · Codex · [Curve close leaves and separate short grass from broad clumps](docs/concepts/leaf-and-sward.jpg). Share wet shading, skip spent tufts and check rigid buildings independently for the eye and sun. [Moving comparisons and remaining misses](docs/DEVLOG.md). Round 05 stays in review. Defer Unity and continue in WebGPU. Build only from `d2886e3` with the tracked plant and ground assets.
 
 - 2026-12-15 · Codex · Stream tree addresses rather than entire stands, reuse rock surveys, refine [surface grain and geometry](docs/concepts/surface-scale.jpg). Add [a starting point for the next session](docs/HANDOFF.md) and [matched measurements](docs/DEVLOG.md). Fixed-size waterline still below target. Build only from `40a11e0`.
