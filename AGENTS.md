@@ -37,7 +37,7 @@ Use [What makes this world worth exploring?](docs/PRINCIPLES.md) to judge a prop
 
 ## Current review
 
-The owner opened round 06 in Blender while habitat and performance review continue. Work on [Maren](docs/ART.md#maren) alone. Compare the dressed figure with the selected front and rear reference, then inspect her gaze, hairline, hands and clothing from other angles. Keep this study local and out of the game. The owner approved the reference direction only.
+The owner opened round 06 in Blender while habitat and performance review continue. Work on [Maren](docs/ART.md#maren) alone. Match the selected upright stance and camera first. The owner rejected the weight shift and turned head. Check likeness in the neutral pose, isolate geometry from painted shadows, then inspect the eyes under moving reflections and the hair from other angles. Keep this study local and out of the game. The owner approved the reference direction only.
 
 **Judge changes at playing distance first.** The owner found the close leaf comparison hard to distinguish in play. Start with a difference visible in an entire moving view, then check the same cause elsewhere. Give small defects immediate priority when they interrupt play, especially flicker, stalls and broken contact. Use enlarged details to diagnose a problem after showing its effect on the scene.
 

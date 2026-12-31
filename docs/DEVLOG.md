@@ -2,6 +2,14 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-31 · Neutral pose and likeness · Codex
+
+No build or bake from `d396d7e`. The owner rejected the leaned stance, eyes and hair. The selected front panel governs proportion and pose. The first neutral test revealed two sources of shadow around the nostrils. Turning off colour exposed the difference between the projection and the underlying shape. An early centre part left a gap above the tie from behind. Recheck every guide change from both sides.
+
+The new local Blender study keeps the dressed figure upright. It separates the sclera, iris, corneal film and lid margin, uses an analytic reflection driven by a movable target and replaces the solid locks with curves. The scalp field was sampled from the fitted head. The saved guides are a snapshot. They do not procedurally drive the final strands. Blender 5.2.2 reopened the packed study with factory settings. The front view is 563 × 1689 pixels.
+
+For an approximate silhouette check, return both front views to 512 × 1536. Fit the previous figure to the reference height and centre. The new view uses the fixed pattern camera. Take the largest connected foreground region where any colour channel is below 150 or the channel range exceeds 24. Intersection over union with the reference rose from 0.813 to 0.937. Lighting, stray hairs and the background affect this estimate. It says nothing about expression, side depth or material realism. The face occupies under 200 source pixels in height. Next compare the eye opening and mouth against the selected front view at native scale and test the side view in softer light. No rig, play integration or visual sign-off.
+
 ## 2026-12-30 · Maren in Blender · Codex
 
 From `bca60d0` this records the art direction and the boundary of round 06. No game changes, build or bake. The owner chose the full-length front and back reference, then asked for straighter trousers. Keep one dressed woman in Blender until the design and modelling approach hold up. Habitat review stays open and Unity remains deferred.

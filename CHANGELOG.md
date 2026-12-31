@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-31 · Codex · Revise [Maren’s review method](docs/ART.md#maren) after the standing pose and likeness missed the reference. [Neutral pose, eye and scalp checks](docs/DEVLOG.md) remain local to Blender. Documentation only from `d396d7e`.
+
 - 2026-12-30 · Codex · Open [Maren’s full-figure study](docs/ART.md#maren) in Blender. Keep the existing playable traveller. [Review criteria and open issues](docs/DEVLOG.md) for the local study. Documentation only from `bca60d0`.
 
 - 2026-12-30 · Codex · [Restore continuous green pasture and raise the White Nail](docs/concepts/grass-and-divide.jpg). Remove field-scale blade repeats and patch colouring. Shape the divide above the tarns and retest the glide to the court. [Both moving comparisons](docs/DEVLOG.md) show the hill below target. The reverse run lost frames at the waterline. From `922dad6` run `npm run bake` then `npm run build`.

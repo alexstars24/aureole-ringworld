@@ -268,6 +268,10 @@ Use the [surveyor](STORY.md) as the first full-length character study. The owner
 
 The fitted blue tunic flares into a vented hem. Narrow embroidery follows the opening and lower edge. Keep the rusty red scarf, pale cuffs, leather bracers, blue survey compass on her right and small leather pouch at her left hip. Let the sleeves gather at the elbows. Give the dark trousers a quieter line than the reference, with restrained compression around the knees and boot tops. Inspect the scarf at the nape and the hand beside the pouch when turned.
 
+Keep the selected 512 × 1536 front panel as the positional reference. Align the shoulder, pelvis and both feet in one frame, with the head facing forward. The separate portrait has a different parting and proportions. Use it only as a secondary detail source. Its profile cannot establish the chosen woman's exact depth.
+
+Inspect the shape with plain skin before laying in colour. Track both lid margins relative to the iris. Test that a moving reflection moves across both corneas. Sweep the hair away from a scalp part, through the temples and nape to the tie. Review the outer contour and strand direction from the back as well as the front. Dense strands can still hide an incorrect shape. Keep the neutral source available for subsequent expression tests.
+
 ### Playable character review
 
 The block-print traveller is temporary. [Rounds 06–09](ROADMAP.md#delivery-order) review a realistically proportioned, original protagonist in stages. Use consistent multi-angle studies; judge likeness and silhouette, not a polygon quota. Keep the source rig and maps portable. Compare the dressed figure in motion with the environment, not only under studio lighting. First-person hands and sleeves must agree with third-person clothing. The nine resident profiles are a separate decision.

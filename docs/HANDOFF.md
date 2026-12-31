@@ -4,7 +4,7 @@ Read [AGENTS](../AGENTS.md) first, including the shared-main procedure. This is 
 
 ## Where we are
 
-**Round 06 is open in Blender.** The current subject is [Maren](ART.md#maren). The local source is the packed `Maren.blend` alongside the selected `Maren-costume.png` and the comparison sheet `Maren-reference-vs-model.jpg`. They are outside the public checkout. Resume with the most recent packed source, check the entire figure and turn to the profile before changing surface detail. The owner finds the eyes, hair, skin, pose and clothes stiff. Keep the trousers smoother than the reference. No playable preview, second character or selector at this stage.
+**Round 06 is open in Blender.** The current subject is [Maren](ART.md#maren). The new local source is `Maren-neutral.blend`. Keep `Maren.blend` as the rejected, weight-shifted comparison. Start with `Maren-neutral-pose.jpg`, `Maren-neutral-face.jpg` and the selected `Maren-costume.png`, all outside the checkout. Maintain frontal registration. Review eyelid shape, the bridge and jaw in relief and the gathered hair from behind. The reference direction is approved. The model is still under review. Keep the trousers smoother than the reference. No playable preview, second character or selector at this stage.
 
 One offline-capable WebGPU exploration game. Inside a 24 km ring, the far side is real terrain overhead. Walk, fly, glide, dive, ride and visit settlements without an assigned quest. Play the [published build](https://alexstars24.github.io/aureole-ringworld/) or open `Ringworld.html` in desktop Chrome. Saves are local to the origin. Never replace a player's save to stage a test. The [README](../README.md) explains controls, build and routes.
 
