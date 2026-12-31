@@ -1,19 +1,18 @@
 import * as T from 'three/webgpu';
-import type { blockTraveller } from './block-traveller.ts';
+import type { Limbs } from './traveller.ts';
 import { stroke } from './swimming.ts';
 import type { Body } from '../game/player.ts';
 
-type Limbs=ReturnType<typeof blockTraveller>['limbs'];
 const {clamp}=T.MathUtils;
 
-// Pose the same carved sleeves, strap, hands and ash grips just inside the
+// Pose the same linen cuffs, strap, hands and ash grips just inside the
 // collision radius. Keep depth testing and the world's actual sun and lamps.
 // The eye never inherits arm motion, even on a hard landing or a fast turn.
 export function firstPerson(scene:T.Scene,limbs:Limbs){
   const frame=new T.Group();frame.name='Traveller · near hands';frame.visible=false;
   frame.matrixAutoUpdate=false;scene.add(frame);
-  const arms=limbs.map(({elbow,k})=>{
-    const arm=elbow.clone(),hand=arm.children[0],grip=hand.children[0];
+  const arms=limbs.map(({elbow,hand:wrist,k})=>{
+    const arm=elbow.clone(),hand=arm.getObjectByName(wrist.name)!,grip=hand.getObjectByName('Grip')!;
     // A visible bridle leads from the end fittings towards the wing.
     const bridle=[-1,1].map(i=>{
       const line=new T.Mesh(new T.CylinderGeometry(.0022,.0043,1,6).translate(0,.5,0),

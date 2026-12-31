@@ -5,10 +5,10 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {NEAR_CASTER} from './shadows.ts';
 import {airAt} from '../ring/wind.ts';
 import type {Body} from '../game/player.ts';
-import type {blockTraveller} from './block-traveller.ts';
+import type {Limbs} from './traveller.ts';
 const {sin,cos,PI}=Math;
 const C={brass:0xc89752,rust:0x54261d,leather:0x503328,edge:0x744530};
-function joint(parent:T.Group,x:number,y:number,z:number){const o=new T.Group();o.position.set(x,y,z);parent.add(o);return o;}
+function joint(parent:T.Object3D,x:number,y:number,z:number){const o=new T.Group();o.position.set(x,y,z);parent.add(o);return o;}
 export function tailoring(material:T.Material){
  const batch=new Map<T.Group,T.BufferGeometry[]>();
  function piece(parent:T.Group,g:T.BufferGeometry,c:number){
@@ -41,7 +41,7 @@ export function tailoring(material:T.Material){
 }
 
 
-export function ashWing(root:T.Group,limbs:ReturnType<typeof blockTraveller>['limbs'],kit:ReturnType<typeof tailoring>){
+export function ashWing(root:T.Object3D,limbs:Limbs,kit:ReturnType<typeof tailoring>){
  const {piece,seam,bead}=kit,wing=joint(root,0,.81,-.13);
  const ivory=0xe7b974,indigo=0x1f4953,poppy=0xbd4023,N=11;
  seam(wing,C.leather,.029,[0,-.414,0],[0,-.055,.442],[0,.041,.56]);
@@ -92,7 +92,7 @@ export function ashWing(root:T.Group,limbs:ReturnType<typeof blockTraveller>['li
      const [x,y,z]=point(u,.08);
      bead(sail,C.brass,x,y,z,.026,.024,.026);
    }
-   const grip=joint(hand,0,-.056,.026);
+   const grip=joint(hand,0,-.056,.026);grip.name='Grip';
    seam(grip,C.edge,.017,[0,0,-.106],[0,0,.106]);
    for(const i of [-1,1]){
      bead(grip,C.brass,0,0,i*.102,.021,.021,.013);

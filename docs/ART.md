@@ -274,7 +274,9 @@ Inspect the shape with plain skin before laying in colour. Track both lid margin
 
 ### Playable character review
 
-The block-print traveller is temporary. [Rounds 06–09](ROADMAP.md#delivery-order) review a realistically proportioned, original protagonist in stages. Use consistent multi-angle studies; judge likeness and silhouette, not a polygon quota. Keep the source rig and maps portable. Compare the dressed figure in motion with the environment, not only under studio lighting. First-person hands and sleeves must agree with third-person clothing. The nine resident profiles are a separate decision.
+Maren now replaces the block-print player. The neutral high-detail figure is the reference for shape. The [portable game asset](TECHNICAL_DESIGN.md#ownership) carries its own fitted bones and simpler surfaces. The scalp, loose strands around the temples and tied tail use tapered strips with lengthwise fibre detail. The tail pivots with strides and turns. The upper and lower lids move over the eyes together. Check a blink in profile as well as the open eye in sunlight. Check how the hem bridges the two thighs in a run, on a mount and at a seated eye.
+
+The selected reference remains the goal. [Rounds 06–09](ROADMAP.md#delivery-order) review a realistically proportioned, original protagonist in stages. Use consistent multi-angle studies; judge likeness and silhouette, not a polygon quota. Keep the source rig and maps portable. Compare the dressed figure in motion with the environment, not only under studio lighting. First-person hands and sleeves must agree with third-person clothing. The nine resident profiles are a separate decision.
 
 Review one complete, licensed or original, dressed and articulated adult in the actual light of the street before considering a change of cast. Check face, neck, hands, hair and cloth together. Watch from the front, profile, behind and three-quarter view, at rest, in conversation, in a turn and on steps. A good portrait or a convincing crowd in the distance cannot establish that a player can stand beside this person.
 

@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-31 · Codex · Put [Maren](docs/ART.md#maren) in both camera views. Attach the fitted coat, articulated hands and tied hair to the traveller's actions. [Motion checks and remaining issues](docs/DEVLOG.md). From `fd61099` run `npm run build`. No terrain rebake.
+
 - 2026-12-31 · Codex · Revise [Maren’s review method](docs/ART.md#maren) after the standing pose and likeness missed the reference. [Neutral pose, eye and scalp checks](docs/DEVLOG.md) remain local to Blender. Documentation only from `d396d7e`.
 
 - 2026-12-30 · Codex · Open [Maren’s full-figure study](docs/ART.md#maren) in Blender. Keep the existing playable traveller. [Review criteria and open issues](docs/DEVLOG.md) for the local study. Documentation only from `bca60d0`.

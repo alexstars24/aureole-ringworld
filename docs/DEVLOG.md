@@ -2,6 +2,18 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-31 · Playable Maren · Codex
+
+From `fd61099` run `npm run build`. No new bake inputs. The owner requested more work on the likeness and integration now. One female protagonist uses the current movement, wing, camera and save systems. The resident cast is unchanged. Press P for third person and use the wheel to move closer.
+
+The local upright source now has a softer cheek and jaw, adjusted lids, lighter lip contact and a clearer part. Exporting the Blender curves directly would have lost the groom. The game uses tapered fibre strips sampled along the strands, extra nape sections and a moving tie. The first street pass exposed bright sclera, a dark opening under the tail, excessive stretching at the hem and a strap standing away from the waist. Darkened the eye corners and upper lid contact, added a view-dependent iris reflection, widened the cloth blend across the thighs and adjusted the strap. One skinned garment follows pelvis, spine and limbs. Hands, cuffs, soles, scarf, head and tail follow dedicated joints. The pouch and scarf no longer swing independently. The head has a closing-lid morph. The rig has 16 joints, 10 meshes and 85,442 triangles. The shared atlas measures 3072 × 2048, about 32 MiB with mipmaps in RGBA8. The compressed GLB is 2,770,683 bytes. The local single file grew from 21.32 to 25.08 MB.
+
+Chrome on the M4 Air. `tools/poses.mjs` captured the previous and new builds at 840 × 850, including walk, sprint, climb, wing, water and profile. The stationary sole was 1.4 mm above flat support. The worst sampled low point was 14.4 mm below the uphill plane. Lines stayed within 0.5 mm of their anchors. `tools/free-roam.mjs` passed on the preceding fit including vault, pier pull-up, water exit, resume and reset. The last pass changed strap placement and wisps. `tools/look-flight.mjs` passed on that final file, including view persistence, P, D-pad and flight. Three adaptive turns at 1280 × 800 had median 16.7 ms, p95 33.4 / 33.3 / 16.8 ms. The downward view included an 83.3 ms frame.
+
+Separate fixed-pixel comparison at 1280 × 800, third person in the court street. Start at s 12799.7, z −119, h 272.15 facing +z, speed 1.69 m/s, 4.7 m camera, 61° vertical field, rotating through ±0.34 radians. For each disk load allow 65 warm-up frames and time 150 consecutive `renderShot(1)` submissions through GPU completion. In old/new/new/old order, median 18.8 / 17.6 / 17.7 / 18.0 ms, p95 20.3 / 20.7 / 20.4 / 20.1 ms, no frames above 50 ms. Read this as a short local comparison. It cannot resolve a sub-millisecond change or predict hillside and waterline performance.
+
+Still visible in close views are grouped hair at the ear, a stiff gaze between blinks, occasional dark scalp and an abrupt join at the collar. Check seated cloth, fingers on reins and oars and close shadow stability in motion before considering a second character. No likeness approval implied.
+
 ## 2026-12-31 · Neutral pose and likeness · Codex
 
 No build or bake from `d396d7e`. The owner rejected the leaned stance, eyes and hair. The selected front panel governs proportion and pose. The first neutral test revealed two sources of shadow around the nostrils. Turning off colour exposed the difference between the projection and the underlying shape. An early centre part left a gap above the tie from behind. Recheck every guide change from both sides.

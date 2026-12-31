@@ -1,5 +1,9 @@
 # Asset provenance
 
+## Maren · 2026-12-31
+
+The playable surveyor in `src/assets/character/maren.bin` uses fitted head and hand geometry from the CC0 MakeHuman HM08 base and MPFB morph targets (September 2020 Data Collection AB, Joel Palmius and Jonas Hauquier). The proportions, clothing, compass, pouch, groom, skinning, blink and motion integration were made for this project. The face and garment maps draw on two original Sunburst studies of this character. No external portrait, stock character motion or third-party game art is required. The game loads a compressed GLB with one embedded JPEG atlas. [Appearance brief](docs/ART.md#maren) and [technical notes](docs/TECHNICAL_DESIGN.md#ownership).
+
 ## Tree reference and field derivative · 2026-12-15
 
 [Tree Small 02](https://polyhaven.com/a/tree_small_02) by Rico Cilliers, Poly Haven ([CC0](https://polyhaven.com/license)). The [bottom right comparison](docs/concepts/leaf-structure.jpg) uses the lower cut from the 1K Blender package with a temporary game material. For the subsequent field release, [trace.py](art/plants/trace.py) extracted 56 branching paths from its wood into [fork.json](art/plants/fork.json). These paths inform the Bower geometry, timber contacts and distant crown projection. The original triangles, Blender file and textures are not distributed.
@@ -18,7 +22,7 @@ For [field use](docs/concepts/plant-habitats.jpg), the same Blender construction
 
 [Six landscape frames](docs/concepts/grass-scale-studies.jpg) in two original text-only Sunburst triptychs, not photographs or runtime assets. [Matched captures](docs/concepts/grass-scale-game.jpg) are from the game.
 
-The current traveller, folding wing, landmarks, heraldry, field atlas and compositions are original. The instrument samples are licensed separately below. The Rocketbox bodies and motion files below belong to the retired two-traveller build and are not loaded by the current game. The terrain, architecture and clothing use the licensed surface photographs listed below. The faces are original geometry and vertex colour, with no portrait maps. No model or audio download is required to play.
+The current traveller, folding wing, landmarks, heraldry, field atlas and compositions are original. The instrument samples are licensed separately below. The Rocketbox bodies and motion files below belong to the retired two-traveller build and are not loaded by the current game. The terrain, architecture and clothing use the licensed surface photographs listed below. The resident faces use original geometry and vertex colour. Maren has her own texture atlas. No model or audio download is required to play.
 
 ## Seasonal pasture · 2026-12-15
 
@@ -70,7 +74,7 @@ To recreate the bank use `python3 tools/airs.py "/path/to/MS Basic.sf3" /path/to
 
 ## Block-print cast · 2026-12-13
 
-The block traveller's colour charts, clothes, knot, comb, eyes and satchel were drawn for this project in `src/render/block-traveller.ts`. The nine resident profiles in `src/render/block-residents.ts` use the local dyes and work animations. The game uses these figures and the project's original folding wing. It includes no pieces, textures or animations from the discarded human-base trials. No reference screenshot or third-party game art is distributed.
+The block traveller's colour charts, clothes, knot, comb, eyes and satchel were drawn for this project in `src/render/block-traveller.ts`. The nine resident profiles in `src/render/block-residents.ts` use the local dyes and work animations. The game retains the residents and original folding wing. Maren replaces the block traveller. No reference screenshot or third-party game art is distributed.
 
 ## Masonry and tailoring · 2026-12-12
 

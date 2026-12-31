@@ -49,7 +49,7 @@ const mouse=new MouseLook();
 let lastTurn=-Infinity;
 const orbit={yaw:opening.yaw,pitch:-.155,dist:4.8};
 let tracking:ReturnType<typeof createFollow>;
-let world:WorldData,RS:RingScene,rooms:ReturnType<typeof roomIndex>,player:Player,hero:ReturnType<typeof createMaren>,questVisuals:ReturnType<typeof createQuestSpotVisuals>;
+let world:WorldData,RS:RingScene,rooms:ReturnType<typeof roomIndex>,player:Player,hero:Awaited<ReturnType<typeof createMaren>>,questVisuals:ReturnType<typeof createQuestSpotVisuals>;
 
 let menus:ReturnType<typeof folio>,soundtrack:ReturnType<typeof soundscape>|null=null;
 const sound=createSound();
@@ -1025,7 +1025,7 @@ async function boot(){
    }
  }
  player=createPlayer(physics,opening.s,opening.z);
- hero=createMaren(RS.scene,RS.uSunE,RS.surfaces.cloth);
+ hero=await createMaren(RS.scene,RS.uSunE,RS.surfaces.cloth);
  questVisuals=createQuestSpotVisuals(RS.scene,RS.groundAt);
  questVisuals.sync(book.ink);
  restore();hero.update(.02,player.st,0);

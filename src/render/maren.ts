@@ -1,10 +1,10 @@
-// Maren • block-print traveller, articulated rig and folding ash wing.
+// Maren • skinned traveller, articulated rig and folding ash wing.
 import * as T from 'three/webgpu';
 import { attribute, uniform, dot, float, normalWorld, positionWorld, normalize, vec3 } from 'three/tsl';
 import { strideLength } from './heroMotion.ts';
 import { stroke, swimPitch } from './swimming.ts';
 import { firstPerson } from './first-person.ts';
-import { blockTraveller } from './block-traveller.ts';
+import { traveller } from './traveller.ts';
 import { threads } from './surfaces.ts';
 import { ambient,lampLight } from './light.ts';
 import {ashWing,tailoring} from './wing.ts';
@@ -14,7 +14,7 @@ import { loom } from '../ring/boatways.ts';
 
 const PI=Math.PI,sin=Math.sin,cos=Math.cos,clamp=T.MathUtils.clamp;
 
-export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
+export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
  const mat=new T.MeshStandardNodeMaterial({vertexColors:true,roughness:.83,side:T.DoubleSide});
  // Vertex colours in the indirect light preserve the embroidered silhouette at dusk.
  const sunlight=uniform(1);
@@ -25,10 +25,11 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
  mat.roughnessNode=metal.select(.36,float(.91).sub(tag.y.mul(.23)));
  mat.metalnessNode=metal.select(.57,0);
  mat.colorNode=vec3(weave);
- mat.emissiveNode=attribute('color','vec3').mul(weave).mul(ambient(sunlight,skyView,energy).add(lampLight(positionWorld,sunlight,float(.5))).add(.045));
+ const fill=ambient(sunlight,skyView,energy).add(lampLight(positionWorld,sunlight,float(.5))).add(.045);
+ mat.emissiveNode=attribute('color','vec3').mul(weave).mul(fill);
  const kit=tailoring(mat),{finish}=kit;
  const group=new T.Group();group.name='Maren';group.matrixAutoUpdate=false;scene.add(group);
- const {root,spine,head,eyes,tail,bag,scarf,limbs}=blockTraveller(group,kit);
+ const {root,spine,head,tail,limbs,blink:closeLids}=await traveller(group,fill);
  const sail=ashWing(root,limbs,kit),{wing,rig}=sail;
  finish();
  const collar=spine.children.filter(o=>o instanceof T.Mesh);
@@ -40,7 +41,7 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
  const down=new T.Vector3(0,-1,0),delta=new T.Vector3(),target=new T.Vector3(),hinge=new T.Vector3(),pole=new T.Vector3();
  const inverse=new T.Quaternion();
  function takeOars(oars:T.Mesh[]){
-   // Fit each glove between the actual collars. Solve in the shoulder
+   // Fit each palm between the actual collars. Solve in the shoulder
    // frame after posing the hull so even a single backing oar stays held.
    for(const [i,{arm,elbow,hand,k}] of limbs.entries()){
      target.set(-k*loom,0,0);
@@ -64,7 +65,7 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    // Only the head would intersect the near plane. In the field glass
    // the traveller stays hidden, as on foot.
    const present=sitting&&visible;
-   head.visible=bag.visible=scarf.visible=!present;
+   head.visible=!present;
    for(const c of collar)c.visible=!present;
    if(present)group.visible=true;
    hands.update(camera,visible&&!present,dt,st,phase,now,motion,reachHand,wave,drive,look);
@@ -129,18 +130,14 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
    spine.rotation.y=.174*gait*cos(phase-.16)-turn*.131+wet*.053*(1-drive)*sin(phase);
    spine.rotation.x=runPitch*.21*gait+(ground?.097*Math.exp(-st.landed*9):0);
    spine.rotation.z=.043*gait*sin(phase)+turn*(.056+.085*fast)+wet*.04*sin(phase);
-   bag.rotation.x=-.08+.091*gait*sin(phase*2-.46)+.167*opened;
-   bag.rotation.z=-.17-.042*gait*sin(phase-.21)-turn*.052;
    const look=ground?(1-gait)*Math.sin(time*.87)*Math.max(0,Math.cos(time*.63)):0;
    head.rotation.set(-lean*.73*(1-wet)-wet*Math.min(lean*.9,.99-.65*deep)-spine.rotation.x*.54+.023*breath-(climb?.18:0),
      .037*sin(time*1.36)-spine.rotation.y*.61-.21*turn+.128*look,-bank*.32-.072*turn-.033*look);
    if(!wet&&!climb&&st.mode!=='glide')head.rotation.x-=.64*Math.sin(gaze);
    if(resting){head.rotation.set(.06,.16,0);spine.rotation.set(0,0,0);}
-   const breeze=.047*sin(time*3.9)+.036*sin(time*6.1+.3);
    tail.rotation.set(.12+(.1*sin(phase-.54)+.17*fast)*gait+opened*.64+wet*.56+wind*.35,0,.085*sin(time*2.6)+gait*.17*sin(phase-.36)-turn*.28);
-   scarf.rotation.set(.008+gait*(.2+.28*fast)+opened*1.04+wind*.72-wet*.085+breeze, .11*sin(time*3.8),-.27+.15*sin(time*3.3)+.11*gait*sin(phase)-.34*turn);
    const blink=clamp(1-Math.abs(time%4.56-1.77)*13,0,1);
-   eyes.scale.y=resting?.062:1-.965*blink;eyes.position.y=.076-.0035*blink;
+   closeLids(resting?1:blink);
    for(const {k,thigh,knee,foot,arm,elbow,hand} of limbs){
      const q=phase+(k>0?PI:0),c=cos(q),lift=Math.max(0,sin(q));
      let upper=-.09+gait*(-c*(.51+.36*fast)-.08),bend=.16+gait*(lift*(.71+.75*fast)+.04);
@@ -156,7 +153,7 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
        // Solve in the sagittal plane, reaching only as far as the arm
        // allows. Release as the shoulder passes the contact.
        const y=st.handHeight+.054-root.position.y,z=st.handReach;
-       const a=cos(lean)*z-sin(lean)*y,b=.37-cos(lean)*y-sin(lean)*z;
+       const a=cos(lean)*z-sin(lean)*y,b=arm.position.y-cos(lean)*y-sin(lean)*z;
        const l=clamp(Math.hypot(a,b),.13,.59);
        const flex=Math.acos(clamp((l*l-.288**2-.302**2)/(2*.288*.302),-1,1));
        const plant=clamp(st.pull*8,0,1)*clamp((.85-st.pull)*6,0,1)*clamp((z+.27)*4,0,1);
@@ -219,8 +216,8 @@ export function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
        // Lead the boot change by a fraction of a beat; the elbow extends
        // behind the body and folds as the hand passes the waist.
        reach=gait*(cos(q-.36)*(.37+.45*fast)+.04+.22*fast)+.096+(1-gait)*k*(.047+.016*breath);
-       fold=-.33-gait*(.17+.67*fast-.23*fast*cos(q-.63));
-       out=.112+gait*(.047+.043*fast);
+       fold=-.21-gait*(.29+.67*fast-.23*fast*cos(q-.63));
+       out=.119+gait*(.083+.036*fast);
      } else foot.rotation.z*=Math.exp(-14*dt);
      if(k>0&&reachHand>.001){
        reach+=(-1.28-reach)*reachHand;
