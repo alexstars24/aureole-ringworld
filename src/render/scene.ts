@@ -119,7 +119,8 @@ function landscape(world:WorldData){
 // Device creation, image decoding and terrain inflation have no ordering
 // dependency. Start the survey as soon as terrain is available, even if
 // the adapter is still opening. Share this one result with the live scene.
-export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promise<WorldData>): Promise<RingScene> {
+export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promise<WorldData>,
+  progress:(stage:'villages'|'land'|'islands'|'trees')=>Promise<void>): Promise<RingScene> {
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, reversedDepthBuffer: true, trackTimestamp: /[?&](manual|perf)/.test(location.search) });
   const [{world,grids},,ground,surfaces]=await Promise.all([
     terrainReady.then(world=>({world,grids:landscape(world)})),
@@ -179,6 +180,7 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   const masonry = new Masonry(),contacts=softContacts(),court=courtSite();
   const {color:gC,normal:gN,means:gMean}=ground;
   // Finish the street before choosing homes; only then dress the sleeping bays.
+  await progress('villages');
   let walkers!: ReturnType<typeof townsfolk>;
   const vill = await createVillages(scene, villages, { masonry,contacts,stone:surfaces.stone, shadowFn, uSun, uSunE, uTime, layer: MID_CASTER }, groundAt, B => {
     kingdom(B,(x,z)=>sampleField(world.height,x,z),world.places,masonry,groundAt,world.overburden);
@@ -189,9 +191,12 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     performance.mark('ring:routes');
   });
 
+  // Start work on the town shells while the island geometry is built.
+  const townsReady=skyline(vill.shells,[]);
   const {shore,shoreData,reg,RW,RH,dryness,forest,coverData,gradData,packData,grain}=await grids;
   for(let i=0;i<grain.length;i++)growth[i*2]=grain[i];
   performance.mark('ring:land');
+  await progress('land');
   const fSampler=forestSampler(forest), sampleDry=forestSampler(dryness);
   const dryAt=(s:number,z:number)=>s<10780||s>16120?0:sampleDry(s,z);
   const forTex = tex(coverData, FX, FZ, THREE.RGBAFormat, THREE.UnsignedByteType);
@@ -1849,8 +1854,12 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   };
   // Survey the upper beds with the same tree models and distance cuts as the valley.
   const islands=createSkyIslands(scene, masonry, { spectrum, wakeAt, wakeLift, uCascade, bend, frame, shadowFn, uSun, uSunE, uTime, ground: gC, normal: gN, means: gMean });
-  const skylineReady=skyline(vill.shells,islands.handles.map(q=>q.group));
+  performance.mark('ring:islands');
+  const islandsReady=skyline([],islands.handles.map(q=>q.group));
+  await progress('islands');
   const trees = createTrees(scene, world, forest, villages, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && wildGround(ts,tz) && !nearBellcap(ts, tz), { prints:surfaces.crowns, plants:surfaces.plants, sprays:surfaces.sprays, bark:surfaces.stone, bend, frame, shadowFn, uSun, uSunE, uTime, uCamS, uEyeHeight, uFeet, layers: { near: NEAR_CASTER, far: MID_CASTER } },masonry,packData,dryAt);
+  performance.mark('ring:trees');
+  await progress('trees');
   const rocks = createRocks(scene, world, shore, { color: gC, normal:gN,means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && wildGround(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, hTex, layer: MID_CASTER },masonry,islands.blocks,trees.roots,dryAt);
 
   const wood=woodland(scene,groundAt,(s,z)=>sampleField(world.water,s,z),fSampler,
@@ -1980,7 +1989,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   pipeline.outputNode = finalOut();
 
   // ---- level of detail: quadtree over the strip, distances measured on the bent ring ----
-  const selectSkyline=await skylineReady;
+  performance.mark('ring:prepared');
+  const [selectTowns,selectIslands]=await Promise.all([townsReady,islandsReady]);
   // Allow for the eye-relative subtraction and the shadow depth bias.
   const shells=vill.shells.map(mesh=>({mesh,box:mesh.geometry.boundingBox!.clone().expandByScalar(.15)}));
   const camW = new THREE.Vector3();
@@ -2038,7 +2048,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     reflection.autoUpdate=waterRange<BANK_RANGE+2;
     bankVisible.value=reflection.autoUpdate?1:0;
     islands.selectView(camW,camera.fov);
-    selectSkyline(camW,uPx.value);
+    selectTowns(camW,uPx.value);
+    selectIslands(camW,uPx.value);
     sediment.visible=bedEye.geometry.instanceCount>0;
     return true;
   };

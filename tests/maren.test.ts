@@ -53,4 +53,27 @@ it('poses the shipping GLB, closes the lids and reuses both wrists in first pers
   st.mode='ground';
   hero.eye(camera,true,1/60,st,3,true);
   expect(hero.hands.frame.visible).toBe(false);
+
+  // Use the shipping bones in actor space. As each boot leads, the
+  // opposite shoulder and wrist should both be further forward.
+  const forward=(joint:T.Object3D)=>hero.group.worldToLocal(joint.getWorldPosition(new T.Vector3())).z;
+  for(const speed of [1.7,4.7]){
+    Object.assign(st,{speed,landed:5,groundS:0,groundZ:0});
+    const [a,b]=hero.limbs;
+    const poses=[];
+    for(let i=0;i<160;i++){
+      hero.update(1/60,st,3+i/60);
+      if(i<70)continue;
+      hero.group.updateMatrixWorld(true);
+      poses.push({lead:forward(a.foot)-forward(b.foot),shoulder:forward(a.arm)-forward(b.arm),
+        wrist:forward(a.hand)-forward(b.hand)});
+    }
+    poses.sort((a,b)=>a.lead-b.lead);
+    for(const sign of [-1,1]){
+      const p=sign<0?poses[0]:poses.at(-1)!;
+      expect(sign*p.lead).toBeGreaterThan(.3);
+      expect(sign*p.shoulder).toBeLessThan(0);
+      expect(sign*p.wrist).toBeLessThan(-.08);
+    }
+  }
 });

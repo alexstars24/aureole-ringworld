@@ -52,7 +52,8 @@ for (const v of views) {
           }
           return result;
         };
-        await new Promise(requestAnimationFrame);
+        const frame=window.__dbg.frames();
+        while(frame===window.__dbg.frames())await new Promise(requestAnimationFrame);
       }finally{backend.draw=draw;}
       if(!calls||!triangles)throw Error('Missing 4x scene pass');
       return {triangles,calls};
@@ -64,10 +65,15 @@ for (const v of views) {
     const d=window.__dbg, cam=d.cam, start={...cam}, times=[];
     const first=performance.now(),f=d.frames(),js=d.jsMs();
     let prev=first;
+    const render=d.RS.render;
+    d.RS.render=function(...args){
+      const result=render.apply(this,args),now=performance.now();
+      times.push(now-prev);prev=now;
+      return result;
+    };
     await new Promise(resolve=>{
       const sample=()=>{
         const now=performance.now(),t=(now-first)/duration;
-        times.push(now-prev);prev=now;
         if(travel){
           const u=2*Math.PI*Math.min(1,t),step=reach*.5*(1-Math.cos(u));
           cam.yaw=start.yaw+.23*Math.sin(u);
@@ -78,6 +84,7 @@ for (const v of views) {
       };
       requestAnimationFrame(sample);
     });
+    d.RS.render=render;
     const count=d.frames()-f;
     times.shift();
     times.sort((a,b)=>a-b);

@@ -96,19 +96,26 @@ try{
    const stats=await p.evaluate(()=>new Promise(resolve=>{
      const d=__dbg,R=24000/(2*Math.PI),a=[],st=d.player().st;
      pad.axes[1]=-.41;pad.axes[2]=.94;
-     function tick(t){
+     // A display refresh may show the previous view while the queue is full.
+     // Read each actual view once. Use the same simulation clock as the
+     // stick and boom for speed, and wall time for submission intervals.
+     const original=d.RS.render;
+     d.RS.render=function(...args){
+       const result=original.apply(this,args),t=performance.now();
        const c=d.RS.camera.position,th=st.s/R;
        const boom=d.arm?.()??Math.hypot(c.x*Math.cos(th)+c.y*Math.sin(th),c.z-st.z)/Math.cos(d.orbit.pitch);
-       a.push([t,boom,d.orbit.yaw,d.hero().group.visible,d.scale(),st.s,st.z]);
-       if(a.length<121){requestAnimationFrame(tick);return;}
+       a.push([t,boom,d.orbit.yaw,d.hero().group.visible,d.scale(),st.s,st.z,d.book.duration]);
+       if(a.length<121)return result;
+       d.RS.render=original;
        pad.axes.fill(0);const diff=i=>a.slice(1).map((b,j)=>b[i]-a[j][i]);
        const steps=diff(1),times=diff(0).sort((x,y)=>x-y);
        resolve({min:Math.min(...a.map(v=>v[1])),max:Math.max(...a.map(v=>v[1])),
-         peakInwardSpeed:Math.max(...steps.map((x,i)=>-1000*x/(a[i+1][0]-a[i][0]))),
+         peakInwardSpeed:Math.max(...steps.map((x,i)=>-x/(a[i+1][7]-a[i][7]))),
          snap:steps.filter(x=>x<-.19).length,drop:-Math.min(...steps),
          flips:diff(3).filter(Boolean).length,changes:diff(4).filter(Boolean).length,
          median:times[60],p95:times[114],worst:times.at(-1),yaw:a.at(-1)[2]-a[0][2],frames:a});
-     }requestAnimationFrame(tick);
+       return result;
+     };
    }));
    if(!baseline)await shot('pitch-'+pitch);
    const {frames:trace,...summary}=stats;

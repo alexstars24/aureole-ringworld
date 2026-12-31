@@ -2,6 +2,64 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2026-12-31 · Startup, movement and Maren’s gait · Codex
+
+From `a088886` run `npm run build`. No world or place bake changes. The owner identified the loading bar before Begin and reported a wait of tens of seconds, low teens during movement and repeated stalls of several hundred milliseconds. Keep these three measurements separate. Use the same MacBook Air with Low Power Mode on, Chrome WebGPU, temporary profiles and local standalone files. One browser scene at a time.
+
+### Opening the file
+
+The instrumented development build reached ready in 25.7 s under load. The CPU profiler showed expensive construction probes in the street search and tree survey. This is a diagnostic run with overhead. Compare production builds instead. Keep first-frame warmup, the same scene and the save format.
+
+- Street probes now visit 8 m cells with the same 2 m registration padding. The tree survey checks the potential reach of the crown and then each branch before running the detailed samples. Include the analytic bridge and rooms across the longitude seam.
+- Start the town worker before island construction. Gather only positions referenced by each rigid shell before both simplification passes, and restore original indices. Compared both workers' returns in Chrome with the previous single worker. Lengths and rolling checksums matched for all 62 jobs covering 4,276,509 output indices. The opening view reported 196 trees and 220 people on both files.
+- Parse the traveller alongside the world. In a 1512 × 920, 2× display test the rig was ready at 1.23 s. With queue instrumentation, new then old, the ready mark was 8.14 vs 10.28 s. The interval from streets to routes was 427 vs 1,019 ms. In the controller test, old then new, ready took 11.96 vs 8.28 s. These times include interpreting the embedded file. They exclude the click and do not predict online download time.
+
+### Body and motion
+
+The old swing stopped horizontal ankle travel abruptly at the ends of the airborne arc. The new swing meets the planted path at its velocity on both sides, rolls onto the heel and leaves through the toe. Ease knee extension, put weight over the boot, oppose the leading thigh with the shoulder, bend the moving forearm and stabilise the head. Running vertical travel from the periodic term drops from 122 to 64 mm. The rig, garment and camera settings are unchanged.
+
+The 840 × 850 pose check on the release measured a 1.4 mm standing gap and up to 3.3 mm of sole penetration on flat ground, 12.5 mm downhill. Keep working on slope contact. The shipping skeleton test checks that each wrist and shoulder trail the opposite side when that boot leads. Reviewed side and rear views of the same walk, acceleration, run and stop over 282 frames at a simulated 30 fps. This is an animation comparison, independent of real-time frame pacing.
+
+### Frame timing
+
+Chrome WebGPU, 4× MSAA, original resolution limits. Two submitted frames can be pending during normal play. A missed refresh requests one frame when the next slot opens. This bounds queued work, not time to presentation. A brief foreground hitch used to reset the slow windows completely. Cap its contribution at 100 ms and reset above 750 ms. After two overloaded windows, sustained rates below 22 fps now permit reductions every window. Retain the 8% per-axis step and existing floor. At 16 fps the first three reserve decisions are at frames 14, 21 and 28. The HUD smooths frame duration before taking its reciprocal.
+
+Rejected turning multisample storage on and off as the camera approached water. The transient attachment failed validation and froze the image. Removed that experiment and excluded its measurements. An earlier limit waiting for the next display tick gave back throughput, so the completion now consumes one pending tick directly.
+
+Fixed 1920 × 1248, 4.9 s warmup and 6 s per moving lens. Old / candidate, then reverse route and build order. Candidate includes the two-frame cap and final rendering code, before extra loader milestones and the faster adaptive response below 22 fps. Each cell is mean fps / p95 ms / count over 50 ms. Timing is between completed JavaScript render calls.
+
+| Route | Old first | Candidate second | Candidate first | Old second |
+| --- | --- | --- | --- | --- |
+| hill-pasture | 29.3 / 40.8 / 1 | 22.7 / 73.4 / 24 | 22.5 / 74.9 / 38 | 30.5 / 36.8 / 1 |
+| high-pasture | 36.8 / 32.6 / 0 | 32.5 / 42.7 / 7 | 31.4 / 44.8 / 7 | 39.2 / 30.5 / 0 |
+| waterline | 27.5 / 44.6 / 4 | 19.1 / 85.2 / 57 | 22.9 / 70.3 / 21 | 28.7 / 40.1 / 1 |
+
+Both full-file comparisons lost throughput. To isolate the limiter, switched limits in one loaded candidate across the same arc at fixed pixels. Discarded an interrupted session. Ran 2, 3, unrestricted, unrestricted, 3, 2, allowing 1 s to settle then 3.4 s per pass. Each cell below lists fps / p95 ms / longest interval in ms, in execution order within each setting.
+
+| Route | Two | Three | Unrestricted |
+| --- | --- | --- | --- |
+| Hill | 20.5 / 64 / 76 and 23.4 / 60 / 79 | 20.1 / 86 / 106 and 17.4 / 72 / 93 | 18.5 / 67 / 109 and 20.5 / 66 / 96 |
+| Water | 23.0 / 69 / 88 and 28.5 / 39 / 43 | 22.4 / 102 / 250 and 27.4 / 44 / 57 | 17.2 / 106 / 266 and 13.3 / 99 / 101 |
+
+The unrestricted variant reproduced a 266 ms gap and a separate low-teens interval. Median asynchronous queue callbacks at the waterline were 194 and 365 ms unrestricted, 69 and 64 ms at two. Kept two for response under pressure. A short variable-load run cannot establish the cause of every stall in the owner's session. The independent full-file regressions are still open. Repeat a longer battery run at the waterline before claiming a speedup.
+
+### Normal play
+
+The final build also yields for progress updates between village, terrain, island and tree work. The 95% stage waits for the warmup submission and font. In the final new-then-old pair navigation to ready was 10.10 vs 10.74 s. Click to first player queue completion was slower at 535 vs 265 ms. The original report concerns the wait before the button appears. Keep measuring both.
+
+In each temporary page at 1512 × 920 and 2×, start at the quay in first person, then walk in third person on the hillside. Five seconds standing, then hold W. The earlier old-then-candidate pair ran 17 s per walk. The final reverse pair ran 14 s. Each cell gives actual drawing widths / moving fps / p95 ms / max ms / count over 50 ms / median queue callback ms. Draw heights follow the viewport aspect. The adaptive runs do not match pixel for pixel.
+
+| Route | Old first | Candidate second | Final first | Old second |
+| --- | --- | --- | --- | --- |
+| Quay | 1559–1653 / 57.4 / 22.6 / 39.3 / 0 / 18.3 | 1599–1905 / 54.0 / 24.9 / 61.7 / 2 / 29.5 | 1439–1559 / 55.9 / 24.6 / 37.8 / 0 / 19.5 | 1559–1599 / 51.7 / 30.5 / 80.6 / 2 / 38.2 |
+| Hill | 1587 / 36.9 / 32.0 / 48.2 / 0 / 133.8 | 1587 / 37.2 / 31.5 / 54.1 / 2 / 48.1 | 1439–1559 / 35.9 / 36.6 / 102.3 / 4 / 42.6 | 1439–1525 / 30.8 / 48.9 / 131.4 / 21 / 158.1 |
+
+One gap still exceeded 100 ms during the final 60 m hillside run. No claim of a stable 60 fps or of eliminating the owner's stalls. The next check is extended actual input through a water transition with the same save, power mode, display size and other apps as the reported slowdown. Preserve the fixed comparison separately.
+
+### Checks
+
+The release file measures 25,080,874 bytes. Build, 3 workshop checks, 372 game tests, poses, free roam and look-flight passed. Tested water exit, pier pull-up, immediate save, restart, view changes and flight. The initial camera check reported 32.86 m/s inward on a display refresh. A 0.214 rad yaw change at a maximum of 3.1 rad/s cannot represent the 16.7 ms between those two refreshes. Sample each rendered view, retain the wall-clock intervals and compute boom speed using the controller's simulation time. The same limits now give peaks of 11.07, 7.47 and under 0.001 m/s. The downward turn still had a 73.3 ms submission interval and up to 24.6 cm of inward travel in a step.
+
 ## 2026-12-31 · Playable Maren · Codex
 
 From `fd61099` run `npm run build`. No new bake inputs. The owner requested more work on the likeness and integration now. One female protagonist uses the current movement, wing, camera and save systems. The resident cast is unchanged. Press P for third person and use the wheel to move closer.

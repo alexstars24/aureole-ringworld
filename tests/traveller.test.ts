@@ -3,7 +3,7 @@ import { Matrix4, Vector3 } from 'three';
 import { NodeIO } from '@gltf-transform/core';
 import { inPlaceHips } from '../tools/bake/hipMotion.ts';
 import { kneeAt } from '../src/render/footing.ts';
-import { alignedPhase, cycle, groundGait, strideLength } from '../src/render/heroMotion.ts';
+import { alignedPhase, cycle, footPath, groundGait, strideLength } from '../src/render/heroMotion.ts';
 import { createPlayer, P, idleInput } from '../src/game/player.ts';
 
 const armature = new Matrix4().makeRotationX(Math.PI / 2).scale(new Vector3(0.01, 0.01, 0.01));
@@ -67,4 +67,23 @@ it('shortens the foot path and its clock together on ramps without an extreme cl
   expect(strideLength(2,.4)).toBeLessThan(strideLength(2,0));
   expect(strideLength(2,-.4)).toBe(strideLength(2,.4));
   expect(strideLength(10,2)).toBe(strideLength(5,.64));
+});
+
+it('matches boot speed across heel strike and toe-off at walking and running pace',()=>{
+  for(const [fast,speed] of [[0,1.7],[.5,3.1],[1,4.7],[1,6.5]]){
+    const stride=strideLength(speed,0),hold=.405-.202*fast;
+    const sample=(t:number)=>footPath(cycle(t),fast,stride,0);
+    const eps=1e-6;
+    for(const t of [0,hold]){
+      const a=sample(t-eps),b=sample(t+eps);
+      expect((b.forward-a.forward)/(2*eps)).toBeCloseTo(-stride,4);
+      expect(b.raise).toBeCloseTo(a.raise,6);
+      expect(b.roll).toBeCloseTo(a.roll,6);
+    }
+    expect(sample(0).roll).toBeLessThan(0);
+    expect(sample(hold).roll).toBeGreaterThan(0);
+    expect(sample(hold/2).raise).toBeCloseTo(0);
+    expect(sample(hold/2).forward).toBeCloseTo(0);
+    expect(sample((1+hold)/2).raise).toBeGreaterThan(.055+.2*fast);
+  }
 });

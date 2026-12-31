@@ -223,11 +223,11 @@ export function roomAt(candidates:House[],s:number,z:number,h:number){
 
 // Small buckets avoid scanning the entire population of houses for every
 // stair, slope and camera sample. The margin covers the longest camera arm.
-export function roomIndex(rooms:House[]){
+export function roomIndex(rooms:House[],margin=22){
   const grid=new Map<number,House[]>(),size=48,empty:House[]=[];
   const key=(i:number,j:number)=>((i+CIRC/size)%(CIRC/size))*128+j;
   for(const q of rooms){
-    const radius=Math.hypot(q.w,q.d)*.5+22;
+    const radius=Math.hypot(q.w,q.d)*.5+margin;
     for(let i=Math.floor((q.s-radius)/size);i<=Math.floor((q.s+radius)/size);i++)
       for(let j=Math.floor((q.z-radius)/size);j<=Math.floor((q.z+radius)/size);j++){
         const k=key(i,j);if(!grid.has(k))grid.set(k,[]);grid.get(k)!.push(q);

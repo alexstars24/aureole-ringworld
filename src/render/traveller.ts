@@ -6,10 +6,15 @@ import source from '../assets/character/maren.bin?url';
 
 // One embedded GLB supplies both views. Only the garment spanning multiple
 // joints needs skeletal skinning. The sole and palm keep their contact frames.
-export async function traveller(group:T.Group,fill:any){
+export async function loadTraveller(){
   const response=await fetch(source);
   const stream=response.body!.pipeThrough(new DecompressionStream('deflate'));
   const {scene}=await new GLTFLoader().parseAsync(await new Response(stream).arrayBuffer(),'');
+  return scene;
+}
+
+export async function traveller(group:T.Group,fill:any,model?:T.Group){
+  const scene=model??await loadTraveller();
   const joint=(name:string)=>{
     const bone=scene.getObjectByName(name);
     if(!(bone instanceof T.Bone))throw new Error('Missing Maren joint '+name);

@@ -19,16 +19,19 @@ export class FrameMeter {
   private overload=0;
   private calm=0;
   sample(dt:number,inReserve=false){
-    // A background tab or a scene load is not a measure of GPU throughput.
-    if(dt<=0||dt>.25){this.elapsed=this.count=this.slow=this.overload=this.calm=0;return;}
-    this.elapsed+=dt;this.count++;
+    // A slow foreground frame must not erase the preceding slow window.
+    // Bound one hitch's influence and ignore long suspensions altogether.
+    if(dt<=0||dt>.75){this.elapsed=this.count=this.slow=this.overload=this.calm=0;return;}
+    this.elapsed+=Math.min(dt,.1);this.count++;
     if(this.elapsed<.4||this.elapsed<.95&&this.count>=this.elapsed*32)return;
     const fps=this.count/this.elapsed;
     this.elapsed=this.count=0;
     this.overload=fps<30?this.overload+1:0;
     this.slow=fps<35?this.slow+1:0;
     this.calm=fps>=(inReserve?39:51)?this.calm+1:0;
-    if(this.slow>=2){
+    // Once overload is confirmed, don't make a player stuck in the
+    // teens wait two more windows for each of the remaining steps.
+    if(this.slow>=2||this.overload>=3&&fps<22){
       this.slow=0;
       return {factor:Math.max(.92,Math.min(.96,Math.sqrt(fps/37))),reserve:this.overload>=2};
     }

@@ -47,3 +47,21 @@ it('keeps detail at playable rates and uses reserve only under sustained pressur
   expect(b.low*2).toBeGreaterThan(1);
   expect(run(15).every(x=>x.factor>=.92)).toBe(true);
 });
+
+it('continues down each window at 16 fps only after confirming overload',()=>{
+  const meter=new FrameMeter(),changes=[];
+  for(let frame=1;frame<=28;frame++){
+    if(meter.sample(1/16)?.reserve)changes.push(frame);
+  }
+  expect(changes).toEqual([14,21,28]);
+});
+
+it('keeps adapting when short bursts of slow movement are punctuated by stalls',()=>{
+  const meter=new FrameMeter();
+  let reductions=0;
+  for(let i=0;i<40;i++){
+    const step=meter.sample(i%8===7?.32:1/17);
+    if(step?.reserve&&step.factor<1)reductions++;
+  }
+  expect(reductions).toBeGreaterThan(0);
+});

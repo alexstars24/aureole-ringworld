@@ -129,6 +129,18 @@ it('tests a bough against construction without clearing the whole canopy radius'
   expect(fits(1)).toBe(true);
 });
 
+it('checks a long limb in a different room cell and skips distant trees',()=>{
+  const q:House={s:1,z:0,heading:0,floor:7,w:6,d:6,round:false,loft:false,ground:6,stilts:0,seed:.84};
+  q.room=household(q,'cottage',6.86);
+  const clear=timberClearance(new Masonry(),[q]);
+  const s=CIRC-53;
+  expect(clear(s,0,7,60,1,()=>({
+    s,z:0,h:7,r:.23,extent:55,top:60,build:()=>[
+      {s,z:0,h:8,x:54,d:0,y:0,r:.09,dr:-.04,low:7.91,high:8.09}]
+  }))).toBe(false);
+  expect(clear(900,100,0,40,1,()=>{throw Error('unnecessary skeleton')})).toBe(true);
+});
+
 it('follows an inclined rail while leaving space below and beside it',()=>{
   const m=new Masonry();
   m.rail(300,100,1,3,4,2,.12,.09);

@@ -1,7 +1,7 @@
 // Maren • skinned traveller, articulated rig and folding ash wing.
 import * as T from 'three/webgpu';
 import { attribute, uniform, dot, float, normalWorld, positionWorld, normalize, vec3 } from 'three/tsl';
-import { strideLength } from './heroMotion.ts';
+import { footPath, strideLength } from './heroMotion.ts';
 import { stroke, swimPitch } from './swimming.ts';
 import { firstPerson } from './first-person.ts';
 import { traveller } from './traveller.ts';
@@ -14,7 +14,7 @@ import { loom } from '../ring/boatways.ts';
 
 const PI=Math.PI,sin=Math.sin,cos=Math.cos,clamp=T.MathUtils.clamp;
 
-export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture){
+export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,model?:T.Group){
  const mat=new T.MeshStandardNodeMaterial({vertexColors:true,roughness:.83,side:T.DoubleSide});
  // Vertex colours in the indirect light preserve the embroidered silhouette at dusk.
  const sunlight=uniform(1);
@@ -29,12 +29,12 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture)
  mat.emissiveNode=attribute('color','vec3').mul(weave).mul(fill);
  const kit=tailoring(mat),{finish}=kit;
  const group=new T.Group();group.name='Maren';group.matrixAutoUpdate=false;scene.add(group);
- const {root,spine,head,tail,limbs,blink:closeLids}=await traveller(group,fill);
+ const {root,spine,head,tail,limbs,blink:closeLids}=await traveller(group,fill,model);
  const sail=ashWing(root,limbs,kit),{wing,rig}=sail;
  finish();
  const collar=spine.children.filter(o=>o instanceof T.Mesh);
  const pitch=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(),fwd=new T.Vector3(),pt=new T.Vector3();
- let weight=0;
+ let weight=0,carriedSpeed=0,impulse=0;
  let phase=0,fast=0,gait=0,lean=0,opened=0,wet=0,drive=0,bank=0,breath=0,turn=0,priorYaw=NaN,runPitch=0;
  const hands=firstPerson(scene,limbs);
  let rowing:number|undefined,sitting=false;
@@ -100,7 +100,9 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture)
    const heave=gait*(.013+.007*fast)/(1+2*grade);
    weight=pull?-.57*tuck:!ground?0:lerp(weight,-heave*cos(phase*2-.22)-dip,27);
    const beat=stroke(phase,drive),deep=swim?clamp(st.submerged/1.06,0,1):0;
-   lean=lerp(lean,pull?.96*tuck+.1*pull:swim?swimPitch(speed,st.vh,st.submerged,drive,beat.pull):float?.59+clamp(-st.vh*.03,-.2,.4):climb?.17:flight?.14*wind:gait*.138*fast,pull?31:9);
+   carriedSpeed=lerp(carriedSpeed,ground?speed:0,5);
+   impulse=lerp(impulse,ground&&!seated?clamp((speed-carriedSpeed)*.033,-.072,.102):0,12);
+   lean=lerp(lean,pull?.96*tuck+.1*pull:swim?swimPitch(speed,st.vh,st.submerged,drive,beat.pull):float?.59+clamp(-st.vh*.03,-.2,.4):climb?.17:flight?.14*wind:gait*.138*fast+impulse,pull?31:9);
    const rotation=Number.isFinite(priorYaw)?st.yaw-priorYaw:0;priorYaw=st.yaw;
    const turning=clamp(Math.atan2(sin(rotation),cos(rotation))/Math.max(.001,dt),-5,5);
    turn=lerp(turn,ground&&speed>.35?turning*.2:0,13);
@@ -115,11 +117,15 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture)
    // stride the planted boot travels backwards at the speed of the body.
    const incline=clamp(st.groundS*cos(yaw)+st.groundZ*sin(yaw),-.64,.64);
    const lateral=clamp(st.groundS*sin(yaw)-st.groundZ*cos(yaw),-.67,.67);
-   const bob=-gait*(.032+.013*fast+(.029+.032*fast)*cos(phase*2))
+   // Walk over a straightening stance leg. In a run the pelvis reaches
+   // its low point under load, then rises into the flight interval.
+   const support=phase-PI*(.405-.202*fast);
+   const bob=-gait*(.046+.017*fast+(.024+.008*fast)*cos(phase*2-1.31*fast))
      -(ground?Math.abs(lateral)*.08+Math.abs(incline)*.12*gait+(.083+.22*st.stagger)*Math.exp(-st.landed*15):0);
    // Keep the chin above the water while treading or drawing breath.
    // Below the surface rotate around the chest, not around the feet.
    const hips=1.321-(.54-.31*deep)*cos(lean)+.014*breath+.036*beat.pull*drive;
+   root.position.x=ground&&!seated?-gait*(.027-.016*fast)*cos(support):0;
    root.position.y=.863+bob-.49*tuck+wet*(hips-.863)+opened*.03;
    const riding=mode==='ride';
    if(seated){root.position.y=.105;lean=riding?.059+.095*clamp(speed/12,0,1):oars===undefined?.032:.08+.123*sin(oars);}
@@ -127,12 +133,12 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture)
    root.rotation.set(lean,0,bank,'ZXY');
    for(const l of limbs)l.thigh.position.y=0;
    spine.position.y=.006+.004*breath;
-   spine.rotation.y=.174*gait*cos(phase-.16)-turn*.131+wet*.053*(1-drive)*sin(phase);
+   spine.rotation.y=-(.105+.048*fast)*gait*cos(phase+.09)-turn*.131+wet*.053*(1-drive)*sin(phase);
    spine.rotation.x=runPitch*.21*gait+(ground?.097*Math.exp(-st.landed*9):0);
-   spine.rotation.z=.043*gait*sin(phase)+turn*(.056+.085*fast)+wet*.04*sin(phase);
+   spine.rotation.z=.033*gait*cos(support)+turn*(.056+.085*fast)+wet*.04*sin(phase);
    const look=ground?(1-gait)*Math.sin(time*.87)*Math.max(0,Math.cos(time*.63)):0;
    head.rotation.set(-lean*.73*(1-wet)-wet*Math.min(lean*.9,.99-.65*deep)-spine.rotation.x*.54+.023*breath-(climb?.18:0),
-     .037*sin(time*1.36)-spine.rotation.y*.61-.21*turn+.128*look,-bank*.32-.072*turn-.033*look);
+     .037*sin(time*1.36)-spine.rotation.y*.61-.21*turn+.128*look,-bank*.32-.072*turn-.033*look-(ground?.74*spine.rotation.z:0));
    if(!wet&&!climb&&st.mode!=='glide')head.rotation.x-=.64*Math.sin(gaze);
    if(resting){head.rotation.set(.06,.16,0);spine.rotation.set(0,0,0);}
    tail.rotation.set(.12+(.1*sin(phase-.54)+.17*fast)*gait+opened*.64+wet*.56+wind*.35,0,.085*sin(time*2.6)+gait*.17*sin(phase-.36)-turn*.28);
@@ -192,32 +198,31 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture)
      thigh.position.x=k*(riding?.165:.092);
      thigh.rotation.z=riding?k*.92:k*wet*(.12+.36*beat.kick);
      knee.rotation.z=riding?-k*.88:-k*wet*.19*beat.kick;
-     hand.rotation.x=lerp(hand.rotation.x,climb?.43:float?.34:swim?-.16:.08+.06*k,13);
+     hand.rotation.x=lerp(hand.rotation.x,climb?.43:float?.34:swim?-.16:ground?.055+.065*gait*sin(q-.54):.08+.06*k,13);
      hand.rotation.z=lerp(hand.rotation.z,k*(float?-.35:swim?.17:-.058),12);
      upper=lerp(thigh.rotation.x,upper*(1-opened)+.23*opened,pull?60:22);
      thigh.rotation.x=upper;knee.rotation.x=lerp(knee.rotation.x,bend*(1-opened)+.47*opened,pull?60:24);
      foot.rotation.x=resting?.13:pull?-lean-upper-knee.rotation.x:lerp(foot.rotation.x,riding?-.32:swim?.41+drive*(.42-.61*beat.kick):ground?-upper-knee.rotation.x+lift*.26:.36,24);
      if(ground&&!seated&&opened<.12&&wet<.15){
        const t=((q/(2*PI)%1)+1)%1;
-       const hold=.46-.23*fast, u=clamp((t-hold)/(1-hold),0,1);
-       const forward=gait*stride*(t<hold?hold*.5-t:hold*(u*u*(3-2*u)-.5));
-       const arc=sin(PI*u)*gait;
-       // Draw up the toe earlier on an ascent; leave room to
-       // straighten the leg before the downhill heel strike.
-       const rise=clamp(incline,-.45,.55);
-       const raise=arc*(.096+.164*fast+.12*Math.abs(rise))*(.96+(.42+.42*rise)*cos(PI*u));
-       const down=root.position.y-.089-raise-lateral*k*.092-forward*incline;
-       const full=clamp(Math.hypot(down,forward),.31,.7839);
+       const path=footPath(t,fast,stride,clamp(incline,-.45,.55));
+       const forward=gait*path.forward;
+       const down=root.position.y-.089-gait*path.raise-lateral*(k*.092+root.position.x)-forward*incline;
+       // Ease into extension instead of snapping a fully straight knee
+       // into and out of the reach limit twice per step.
+       const length=Math.hypot(down,forward);
+       const full=length<.774?Math.max(.31,length):.774+.009*Math.tanh((length-.774)/.009);
        const flex=Math.acos(clamp((full*full-.396**2-.388**2)/(2*.396*.388),-1,1));
        thigh.rotation.x=-Math.atan2(forward,down)-Math.atan2(.388*sin(flex),.396+.388*cos(flex))-lean;
        knee.rotation.x=flex;
-       foot.rotation.x=-lean-thigh.rotation.x-flex-Math.atan(incline)+arc*(.28+.49*fast)*cos(PI*u);
+       foot.rotation.x=-lean-thigh.rotation.x-flex-Math.atan(incline)+gait*path.roll;
        foot.rotation.z=Math.atan(lateral);
-       // Lead the boot change by a fraction of a beat; the elbow extends
-       // behind the body and folds as the hand passes the waist.
-       reach=gait*(cos(q-.36)*(.37+.45*fast)+.04+.22*fast)+.096+(1-gait)*k*(.047+.016*breath);
-       fold=-.21-gait*(.29+.67*fast-.23*fast*cos(q-.63));
-       out=.119+gait*(.083+.036*fast);
+       // The shoulder on the side of the leading knee swings back.
+       // Let the forearm fold on its way forward, then trail the wrist.
+       const swing=cos(q+.16);
+       reach=.096+gait*(.073+.21*fast+(.32+.33*fast)*swing)+(1-gait)*k*(.047+.016*breath);
+       fold=-.21-gait*(.17+.79*fast-(.13+.12*fast)*cos(q-.35));
+       out=.119+gait*(.019+.034*fast-.024*swing);
      } else foot.rotation.z*=Math.exp(-14*dt);
      if(k>0&&reachHand>.001){
        reach+=(-1.28-reach)*reachHand;

@@ -8,6 +8,26 @@ export const cycle = (n: number) => n - Math.floor(n);
 export function strideLength(speed:number,grade:number){
   return (1.23+Math.min(5,speed)*.335)/(1+.41*Math.min(.64,Math.abs(grade)));
 }
+// One cycle starts at heel strike. Match the backward speed of the boot
+// at both ends of swing so the planted sole never reverses at contact.
+export function footPath(t:number,fast:number,stride:number,grade:number){
+  const hold=.405-.202*fast;
+  const u=clamp((t-hold)/(1-hold),0,1);
+  const smooth=u*u*(3-2*u);
+  const forward=stride*(.5*hold-t+smooth);
+  const toe=.37+.15*fast,heel=.16-.09*fast;
+  const support=t/hold;
+  const wave=Math.sin(Math.PI*u)**2;
+  // Roll about the heel, settle flat, then push off the ball of the foot.
+  // During recovery the heel comes up first, with the knee following.
+  const roll=t<hold
+    ?toe*THREE.MathUtils.smoothstep(support,.64,1)-heel*(1-THREE.MathUtils.smoothstep(support,0,.27))
+    :toe-(toe+heel)*smooth+wave*(.19+.44*fast)*Math.cos(Math.PI*u);
+  const pivot=roll>0?.155:-.065;
+  const lift=pivot*Math.sin(roll)+.088*(Math.cos(roll)-1);
+  const swing=wave*(.062+.226*fast+.12*Math.abs(grade))*(1+.52*Math.cos(Math.PI*u));
+  return {forward,raise:lift+swing,roll};
+}
 // Separate entry/exit speeds so steering or easing against a slope cannot keep
 // restarting two half-faded actions at the same walk/run boundary.
 export function groundGait(previous: string, speed: number) {

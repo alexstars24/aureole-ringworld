@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2026-12-31 · Codex · Load the rig alongside the world, narrow street and branch checks and build distant shells from local vertex sets. Limit queued frames during movement and retain evidence of sustained overload through brief stalls. Rework Maren’s foot roll, weight transfer and arm swing. Add a [sustained movement check](docs/PLAYTESTING.md) and record [timings and limitations](docs/DEVLOG.md). From `a088886` run `npm run build`.
+
 - 2026-12-31 · Codex · Put [Maren](docs/ART.md#maren) in both camera views. Attach the fitted coat, articulated hands and tied hair to the traveller's actions. [Motion checks and remaining issues](docs/DEVLOG.md). From `fd61099` run `npm run build`. No terrain rebake.
 
 - 2026-12-31 · Codex · Revise [Maren’s review method](docs/ART.md#maren) after the standing pose and likeness missed the reference. [Neutral pose, eye and scalp checks](docs/DEVLOG.md) remain local to Blender. Documentation only from `d396d7e`.

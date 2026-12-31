@@ -50,14 +50,16 @@ export function timber(s:number,z:number,h:number,H:number,angle:number,width:nu
 // Near a wall, inspect the actual angled branches, not a tree-sized
 // exclusion disc: a high bough can legitimately overhang a low wall.
 export function timberClearance(m:Masonry,houses:House[]){
-  const rooms=roomIndex(houses.concat(m.rooms));
+  // Each candidate list covers the whole crown, including the room query
+  // margin (at least 8 m). Keep the large index out of everyday foot probes.
+  const rooms=roomIndex(houses.concat(m.rooms),64);
   return (s:number,z:number,h:number,H:number,width:number,make?:()=>Timber)=>{
     const reach=H*(.68*width+.24)+.3;
     const plots=rooms(s,z);
-    // The room index pads each footprint by 22 m. A long limb
-    // can reach the next cell even when the trunk has no neighbours.
-    const wide=reach>22;
-    if(!wide&&!plots.length&&!m.nearConstruction(s,z,reach))return true;
+    const wide=reach>56;
+    const built=m.nearConstruction(s,z,reach);
+    const nearby=plots.length?plots.filter(q=>nearRoom(q,s,z,reach+Math.max(8,Math.hypot(q.d,q.w)*.5+2))):plots;
+    if(!wide&&!nearby.length&&!built)return true;
     // Soft foliage has no limbs. Check its planting envelope against
     // walls without adding that envelope to the player's collision set.
     if(!make){
@@ -71,13 +73,18 @@ export function timberClearance(m:Masonry,houses:House[]){
       return true;
     }
     for(const v of make().build()){
+      const half=Math.max(Math.abs(v.x),Math.abs(v.d))*.5;
+      const x=v.s+v.x*.5,d=v.z+v.d*.5;
+      const walls=built&&m.nearConstruction(x,d,half);
+      const candidates=wide?plots:nearby;
+      if(!wide&&!walls&&!candidates.some(q=>nearRoom(q,x,d,half+Math.max(8,Math.hypot(q.d,q.w)*.5+2))))continue;
       const n=Math.max(1,Math.ceil(Math.hypot(v.x,v.d,v.y)/.19));
       for(let j=0;j<=n;j++){
         const t=j/n,y=v.h+v.y*t;
         if(y<h)continue;
         const u=v.s+v.x*t,w=v.z+v.d*t,r=v.r+v.dr*t+.065;
-        if(m.eyeGap(u,w,y,r,true)<=0)return false;
-        for(const q of wide?rooms(u,w):plots)if(nearRoom(q,u,w)){
+        if(walls&&m.eyeGap(u,w,y,r,true)<=0)return false;
+        for(const q of wide?rooms(u,w):nearby)if(nearRoom(q,u,w)){
           const [x,d]=roomLocal(q,u,w);
           const [a,b]=pushRoom(q,x,d,r,y-r-q.floor,2*r);
           if(a!==x||b!==d)return false;

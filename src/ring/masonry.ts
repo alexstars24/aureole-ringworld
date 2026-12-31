@@ -87,7 +87,9 @@ function inside(q:Block,x:number,z:number){
 // Each half runs from the middle to the hinge, then along a fixed approach.
 export const crossing={...mill,h:22.1,width:5.3,leaf:26,approach:27,thickness:.55,rail:2.49,winches:[30,47]};
 const {s:centre,h:deckHeight,leaf,approach}=crossing,half=crossing.width/2;
-const cell=32,raised=1.17;
+// Registration includes a two-metre margin. Keep street probes local even
+// among the court's thousands of thin individual pieces.
+const cell=8,raised=1.17;
 const {thickness,rail}=crossing;
 // In the plane of a leaf, d points from the pivot towards midstream.
 // Project the actual timber section onto a vertical line at this d.
@@ -188,6 +190,8 @@ export class Masonry {
     return result;
   }
   nearConstruction(s:number,z:number,r:number){
+    // The movable bridge is analytic, outside the static block grid.
+    if(Math.abs(s-centre)<5+r&&Math.abs(z)<leaf+approach+2+r)return true;
     for(let i=Math.floor((s-r)/cell);i<=Math.floor((s+r)/cell);i++)
       for(let j=Math.floor((z-r)/cell);j<=Math.floor((z+r)/cell);j++)
         if(this.grid.has(key(i,j)))return true;

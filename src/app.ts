@@ -23,6 +23,7 @@ import { bearing } from './audio/spatial.ts';
 import { createSound } from './audio/sound.ts';
 import { soundscape } from './audio/valleys.ts';
 import { createPlayer,P,type Mode,type World,type Player } from './game/player.ts';
+import { loadTraveller } from './render/traveller.ts';
 import { createMaren } from './render/maren.ts';
 import { settings,resume,store,blank,opening,checkpoint,recordTravel,restorePosition } from './game/shelf.ts';
 import { withinReach, facing, acrossWall } from './game/reach.ts';
@@ -469,6 +470,13 @@ function render(dt: number) {
   RS.mounts.update(simTime,cam,mounted,solidGround,hero.hand);
   updateExposure(dt);
   RS.render();
+  if(!manual){
+    const queue=(RS.renderer.backend as any).device?.queue;
+    if(queue){
+      inFlight++;
+      queue.onSubmittedWorkDone().then(completeFrame,completeFrame);
+    }
+  }
 }
 
 // dynamic resolution: the render scale follows the frame rate, so a warm, throttled
@@ -840,12 +848,27 @@ function passRest(normalTick:number){
  }
  if(sleepLeft<=1e-7){stand();followBody(0,player.st.h,'ground');save();}
 }
-function frame(now:number){
- requestAnimationFrame(frame);frameCount++;
+// Keep a second frame available while the GPU finishes the first. Beyond
+// that, coalesce missed display ticks into one request. Sample input when
+// there is room, without waiting another refresh interval for a free slot.
+let inFlight=0,waiting=false;
+function completeFrame(){
+ inFlight--;
+ if(waiting&&inFlight<2&&!document.hidden)frame();
+}
+function tick(){
+ requestAnimationFrame(tick);
+ if(inFlight>=2){waiting=true;return;}
+ frame();
+}
+function frame(){
+ waiting=false;
+ const now=performance.now();
+ frameCount++;
  const real=Math.max(.001,(now-last)/1000||.016),dt=Math.min(.1,real);last=now;
  const before=performance.now();
  const c=controls,edges=c.pollPads(document.hidden?[]:navigator.getGamepads?.()??[]);
- fps+=(1/real-fps)*.05;
+ fps=1/(.95/fps+.05*real);
  const paused=menus.active||!playing(),volume=playing()?options.volume:0;
  const mixId=playing()?+paused:2;
  if(soundtrack&&mixId!==mixMode){
@@ -957,13 +980,25 @@ async function boot(){
    tLoad=performance.now();
    stopCreep();
    paintProgress(30,'Drawing the two shores…');
-   creepToward(60,0.035);
+   creepToward(34,0.035);
    return data;
  });
- RS=await createScene(cv,terrain);
+ // The embedded rig and its atlas do not depend on terrain or lighting.
+ const building=createScene(cv,terrain,async stage=>{
+   stopCreep();
+   paintProgress({villages:35,land:51,islands:61,trees:72}[stage],'Raising villages and forests…');
+   // Return to the event loop between large synchronous jobs so the
+   // completed milestone can paint even on a heavily loaded machine.
+   await new Promise<void>(resolve=>setTimeout(resolve,0));
+ });
+ const [scene,model]=await Promise.all([building,loadTraveller().then(model=>{
+   performance.mark('ring:rig');
+   return model;
+ })]);
+ RS=scene;
  world=await terrain;
  stopCreep();
- paintProgress(64,'Raising villages and forests…');
+ paintProgress(77,'Preparing the traveller…');
  await nextFrame();
  performance.mark('ring:scene');
  // Snapshot only mutable gameplay state, before applying any saved positions.
@@ -1025,23 +1060,26 @@ async function boot(){
    }
  }
  player=createPlayer(physics,opening.s,opening.z);
- hero=await createMaren(RS.scene,RS.uSunE,RS.surfaces.cloth);
+ hero=await createMaren(RS.scene,RS.uSunE,RS.surfaces.cloth,model);
  questVisuals=createQuestSpotVisuals(RS.scene,RS.groundAt);
  questVisuals.sync(book.ink);
  restore();hero.update(.02,player.st,0);
- paintProgress(78,'Preparing the traveller…');
+ paintProgress(81);
  await nextFrame();
  menus=folio(book,controls,{
    chart:fieldAtlas(world,book,RS.villages,houses,RS.masonry,RS.canopyAt,RS.boats.dinghies.map(v=>v.route),RS.mounts.animals),
    pose:()=>({s:player.st.s,z:player.st.z,h:player.st.h,yaw:orbit.yaw}),
    flying:surveying,sun:()=>phi,restart,save:()=>save(),savePreferences:()=>{mixMode=-1;save(true);},restore:()=>restore(true),lock,signal,fly:startSurvey,leave:leaveSurvey,
  });
- paintProgress(90,'Lighting the valley…');
+ paintProgress(84,'Lighting the valley…');
  await nextFrame();
  placeCamera();RS.advance(0,phi,0,cam.s,cam.z);RS.update(phi,0);
  // Preload & warm the actual water, shadow and post passes once (plus wait for GPU queue
  // + font readiness) so entering the world has zero first-frame shader compile stutter.
+ performance.mark('ring:warmup');
  RS.render();
+ performance.mark('ring:submitted');
+ paintProgress(95);
  await Promise.all([
    fontReady,
    (RS.renderer.backend as any).device?.queue?.onSubmittedWorkDone?.().catch?.(()=>{}) ?? Promise.resolve(),
@@ -1079,6 +1117,6 @@ async function boot(){
       return { tiles: RS.tiles, trees: RS.trees() };
     },
   };
-  if (!manual) requestAnimationFrame(frame);
+  if (!manual) requestAnimationFrame(tick);
 }
 boot().catch(e=>{console.error(e);$('loader').hidden=false;$('loadbar').hidden=true;$('loadpct').hidden=true;$('sub').textContent='Unable to start. '+e.message;});

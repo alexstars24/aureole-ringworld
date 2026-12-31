@@ -264,6 +264,8 @@ Ash ribs frame scalloped panels. The two halves flex at the yoke; the four lines
 
 ### Maren
 
+Review a start, walk, acceleration, run and stop at the same speed from the side and behind. At heel strike the opposite shoulder should come forward. Check the changing bend of the arm and the transfer from heel to toe. The hips rise over the supporting leg in a walk and dip under load in a run. Keep the head steadier than the trunk. Check foot contact across the whole movement.
+
 Use the [surveyor](STORY.md) as the first full-length character study. The owner selected the front and rear costume reference. Keep the medium chestnut hair loosely tied at mid-height with shorter waves around the face. Look for a shared focus between both eyes, eyelid contact, softness in the cheeks and some natural asymmetry. Compare the brows, hairline and jaw to the same woman from several angles.
 
 The fitted blue tunic flares into a vented hem. Narrow embroidery follows the opening and lower edge. Keep the rusty red scarf, pale cuffs, leather bracers, blue survey compass on her right and small leather pouch at her left hip. Let the sleeves gather at the elbows. Give the dark trousers a quieter line than the reference, with restrained compression around the knees and boot tops. Inspect the scarf at the nape and the hand beside the pouch when turned.
