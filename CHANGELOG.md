@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2027-01-01 · Codex · Refine [Maren’s](docs/ART.md#maren) portrait brief after the last studies left too much loose hair and a flat profile. Keep the rear view. No game change.
+
 - 2027-01-01 · Codex · Preserve [Maren’s](docs/ART.md#maren) rear hair study and revisit the expression and head contour in profile. The original portrait remains the likeness reference. No game change.
 
 - 2027-01-01 · Codex · Pair [Maren’s](docs/ART.md#maren) original face and calm expression with a neatly combed short mid-height ponytail. Keep freckles subtle. The playable model is unchanged.

@@ -2,6 +2,10 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2027-01-01 · Temple hair and jaw contour · Codex
+
+Leaving the sides unspecified brought back long curls from the original portrait. Used that portrait alone for two Sunburst sheets with one loose direction for the sides. Most of the hair now sweeps back and the cheeks stay visible. The first sheet shows the front and both profiles. The second shows both quarters and a profile with a softer chin. The jaw still looks straighter in the first left-facing view. Check this against the original before settling the head shape. Both PNGs decoded at 2048 × 1152. The original and rear study are unchanged. No runtime changes.
+
 ## 2027-01-01 · Expression and profile review · Codex
 
 The owner liked the previous rear view but found the face too tense, the head too square in profile and the sides tightly bound. Kept the rear photographs as a pixel-identical crop. For each new Sunburst study the original costume portrait was the only input. Dropped instructions about individual strands. Both short prompts produced some loose hair naturally. The tidier of the two studies has a softer expression, though the underside of the chin is still fairly straight. Both 2048 × 1152 sheets await review. No change to the playable model.
