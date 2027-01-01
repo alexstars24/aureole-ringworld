@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { attribute, bumpMap, texture, uv, vec2, vec3, normalView, smoothstep, normalViewGeometry, normalize, dot, mat3,
-  modelViewMatrix, positionViewDirection, diffuseColor, uniform, positionGeometry, positionLocal } from 'three/tsl';
+  modelViewMatrix, positionViewDirection, diffuseColor } from 'three/tsl';
 import { NEAR_CASTER } from './shadows.ts';
 import source from '../assets/character/maren.bin?url';
 
@@ -19,9 +19,7 @@ class SkinLight extends T.PhysicalLightingModel {
 }
 
 function skinChart(){
-  const front=uv().x.greaterThan(.667).and(uv().y.lessThan(.5));
-  const sides=uv().x.lessThan(.46).and(uv().y.greaterThan(.58));
-  return front.or(sides).select(1,0);
+  return uv().x.greaterThan(2/3).and(uv().y.lessThan(.5)).select(1,0);
 }
 
 // Hair uses the same shadowed light input as the rest of the world. The
@@ -84,19 +82,13 @@ export async function traveller(group:T.Group,fill:any,model?:T.Group){
   const reflection=smoothstep(.045,.208,glint.length()).oneMinus();
   const vault=smoothstep(.04,.46,sky.y).mul(smoothstep(.48,1.1,sky.y).oneMinus());
   // Use the same horizon and lamp light as the face, including at night.
-  const highlight=fill.mul(iris).mul(reflection.mul(.94).add(vault.mul(.078)));
+  const highlight=fill.mul(iris).mul(reflection.mul(.75).add(vault.mul(.078)));
   const pigment=texture(map).g;
   portrait.normalNode=bumpMap(pigment,skin.mul(.00029),normalViewGeometry);
   portrait.roughnessNode=skin.mul(pigment.mul(-.18).sub(.142)).add(.84).sub(iris.mul(.485));
   portrait.emissiveNode=bounce.mul(vec3(.97,1,1.03)).add(highlight);
   const hair=cloth.clone();
   hair.setupLightingModel=()=>new FibreLight();
-  // In head space only the two locks in front of the ears reach this
-  // low. The ponytail has its own origin at the tie, behind this mask.
-  const drift=uniform(new T.Vector3());
-  const loose=smoothstep(.024,.061,positionGeometry.z)
-    .mul(smoothstep(.003,.111,positionGeometry.y).oneMinus());
-  hair.positionNode=positionLocal.add(drift.mul(loose));
   hair.emissiveNode=bounce.mul(vec3(.92,1,1.1));
   scene.traverse(o=>{
     if(!(o instanceof T.Mesh))return;
@@ -124,7 +116,7 @@ export async function traveller(group:T.Group,fill:any,model?:T.Group){
     expression[2]=y*(1-close);
     expression[3]=smile;expression[4]=effort;
   }
-  return {root,spine,head,tail,limbs,expressionAt,drift:drift.value};
+  return {root,spine,head,tail,limbs,expressionAt};
 }
 
 export type Limbs=Awaited<ReturnType<typeof traveller>>['limbs'];

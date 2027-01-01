@@ -29,7 +29,7 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,
  mat.emissiveNode=attribute('color','vec3').mul(weave).mul(fill);
  const kit=tailoring(mat),{finish}=kit;
  const group=new T.Group();group.name='Maren';group.matrixAutoUpdate=false;scene.add(group);
- const {root,spine,head,tail,limbs,expressionAt,drift}=await traveller(group,fill,model);
+ const {root,spine,head,tail,limbs,expressionAt}=await traveller(group,fill,model);
  const bunch=tail.getObjectByName('TieMesh');
  if(!(bunch instanceof T.Mesh)||bunch.morphTargetInfluences?.length!==2)throw new Error('Missing ponytail motion');
  const ends=bunch.morphTargetInfluences;
@@ -123,7 +123,8 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,
    // Walk over a straightening stance leg. In a run the pelvis reaches
    // its low point under load, then rises into the flight interval.
    const support=phase-PI*(.405-.202*fast);
-   const bob=-gait*(.046+.017*fast+(.024+.008*fast)*cos(phase*2-1.31*fast))
+   const standing=ground&&!seated&&!resting?(1-gait)*(1-clamp(grade*4,0,1)):0;
+   const bob=.007*standing-gait*(.046+.017*fast+(.024+.008*fast)*cos(phase*2-1.31*fast))
      -(ground?Math.abs(lateral)*.08+Math.abs(incline)*.12*gait+(.083+.22*st.stagger)*Math.exp(-st.landed*15):0);
    // Keep the chin above the water while treading or drawing breath.
    // Below the surface rotate around the chest, not around the feet.
@@ -142,20 +143,15 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,
    const look=ground?(1-gait)*Math.sin(time*.87)*Math.max(0,Math.cos(time*.63)):0;
    // Lower the chin at ease. Let the existing stride and look limits
    // take over when running or following a steep slope.
-   const settle=ground?(1-gait)*.055*Math.max(0,Math.cos(gaze*2)):0;
-   head.rotation.set(settle-lean*.73*(1-wet)-wet*Math.min(lean*.9,.99-.65*deep)-spine.rotation.x*.54+.023*breath-(climb?.18:0),
+   const settle=ground?(1-gait)*.017*Math.max(0,Math.cos(gaze*2)):0;
+   head.rotation.set(settle-lean*.73*(1-wet)-wet*Math.min(lean*.9,.99-.65*deep)-spine.rotation.x*.54+.013*breath-(climb?.18:0),
      .037*sin(time*1.36)-spine.rotation.y*.61-.21*turn+.128*look,-bank*.32-.072*turn-.033*look-(ground?.74*spine.rotation.z:0));
    if(wet<.05&&!climb&&st.mode!=='glide')head.rotation.x-=.64*Math.sin(gaze);
    if(resting){head.rotation.set(.06,.16,0);spine.rotation.set(0,0,0);}
    // The knot stays at the skull. The tips follow the previous bend
    // through turns and continue to settle after the feet stop.
-   // Keep the roots pinned while the loose ends lag changes of direction.
-   const lift=gait*(.5-.5*cos(phase*2-.86));
-   drift.set(lerp(drift.x,.012*turn+.005*gait*sin(phase-.88),12),
-     lerp(drift.y,.004*lift+.006*wet,16),
-     lerp(drift.z,-.012*fast-.008*lift-.019*opened-.059*impulse,10));
-   const sway=.06*sin(time*2.6)+gait*.14*sin(phase-.36)-turn*.24;
-   const trail=.11+(.1*sin(phase*2-.54)+.15*fast)*gait+opened*.64+wet*.56+wind*.35;
+   const sway=.017*sin(time*2.6)+gait*.135*sin(phase-.36)-turn*.24;
+   const trail=.024+(.1*sin(phase*2-.54)+.15*fast)*gait+opened*.64+wet*.56+wind*.35;
    ends[0]=lerp(ends[0],clamp(3.8*(tail.rotation.z-sway)+.42*gait*sin(phase-1.24),-1,1),10);
    ends[1]=lerp(ends[1],clamp(2*(tail.rotation.x-trail)+gait*(.39+.37*sin(phase*2-1.7)),0,1),12);
    tail.rotation.set(lerp(tail.rotation.x,trail,17),0,lerp(tail.rotation.z,sway,19));
@@ -176,7 +172,7 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,
    expressionAt(resting?1:blink,focusX,focusY,smile,effort);
    for(const {k,thigh,knee,foot,arm,elbow,hand,fingers} of limbs){
      const curl=fingers.morphTargetInfluences!;
-     curl[0]=lerp(curl[0],riding||oars!==undefined?1:float?clamp(opened*2,0,1):climb?.35:swim?.035:.1+.37*fast,23);
+     curl[0]=lerp(curl[0],riding||oars!==undefined?1:float?clamp(opened*2,0,1):climb?.35:swim?.035:.17+.30*fast,23);
      const q=phase+(k>0?PI:0),c=cos(q),lift=Math.max(0,sin(q));
      let upper=-.09+gait*(-c*(.51+.36*fast)-.08),bend=.16+gait*(lift*(.71+.75*fast)+.04);
      let reach=gait*c*(.33+.29*fast)+.04,fold=-.21-gait*(.21+.63*fast),out=.128;
@@ -238,12 +234,13 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,
      if(ground&&!seated&&opened<.12&&wet<.15){
        const t=((q/(2*PI)%1)+1)%1;
        const path=footPath(t,fast,stride,clamp(incline,-.45,.55));
-       const forward=gait*path.forward;
+       const forward=gait*path.forward+standing*k*.019;
        const down=root.position.y-.089-gait*path.raise-lateral*(k*.092+root.position.x)-forward*incline;
        // Ease into extension instead of snapping a fully straight knee
        // into and out of the reach limit twice per step.
        const length=Math.hypot(down,forward);
-       const full=length<.774?Math.max(.31,length):.774+.009*Math.tanh((length-.774)/.009);
+       const softLimit=.774+.006*standing,slack=.783-softLimit;
+       const full=length<softLimit?Math.max(.31,length):softLimit+slack*Math.tanh((length-softLimit)/slack);
        const flex=Math.acos(clamp((full*full-.396**2-.388**2)/(2*.396*.388),-1,1));
        thigh.rotation.x=-Math.atan2(forward,down)-Math.atan2(.388*sin(flex),.396+.388*cos(flex))-lean;
        knee.rotation.x=flex;
@@ -252,9 +249,9 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,
        // The shoulder on the side of the leading knee swings back.
        // Let the forearm fold on its way forward, then trail the wrist.
        const swing=cos(q+.16);
-       reach=.096+gait*(.073+.21*fast+(.32+.33*fast)*swing)+(1-gait)*k*(.047+.016*breath);
-       fold=-.21-gait*(.17+.79*fast-(.13+.12*fast)*cos(q-.35));
-       out=.119+gait*(.019+.034*fast-.024*swing);
+       reach=.096+.035*standing+gait*(.073+.21*fast+(.32+.33*fast)*swing)+(1-gait)*k*(.047+.016*breath);
+       fold=-.21-.049*standing-gait*(.17+.79*fast-(.13+.12*fast)*cos(q-.35));
+       out=.119+.003*standing+gait*(.019+.034*fast-.024*swing);
      } else foot.rotation.z*=Math.exp(-14*dt);
      if(k<0&&reachHand>.001){
        reach+=((wave?-1.16:-1.28)-reach)*reachHand;

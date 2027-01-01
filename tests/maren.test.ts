@@ -90,6 +90,31 @@ it('poses the shipping GLB, closes the lids and reuses both wrists in first pers
   expect(centres[1].x-centres[0].x).toBeGreaterThan(.05);
   expect(centres[1].x-centres[0].x).toBeLessThan(.07);
 
+  // Look straight along the head axis. At rest the neck or head should
+  // hide both edges of the ponytail, including the ends below the jaw.
+  hero.group.updateMatrixWorld(true);
+  const outline=new Map<number,{left:T.Vector3,right:T.Vector3}>();
+  const local=new T.Matrix4().copy(face.matrixWorld).invert().multiply(tail.matrixWorld);
+  const vertex=new T.Vector3();
+  for(let i=0;i<tail.geometry.attributes.position.count;i++){
+    tail.getVertexPosition(i,vertex).applyMatrix4(local);
+    const row=Math.floor(vertex.y*100);
+    const pair=outline.get(row);
+    if(!pair)outline.set(row,{left:vertex.clone(),right:vertex.clone()});
+    else if(vertex.x<pair.left.x)pair.left.copy(vertex);
+    else if(vertex.x>pair.right.x)pair.right.copy(vertex);
+  }
+  expect(outline.size).toBeGreaterThan(8);
+  const front=new T.Raycaster();
+  front.layers.mask=face.layers.mask;
+  const towardsViewer=new T.Vector3(0,0,1).transformDirection(face.matrixWorld);
+  for(const {left,right} of outline.values()){
+    for(const edge of [left,right]){
+      front.set(face.localToWorld(edge),towardsViewer);
+      expect(front.intersectObject(face,false).length).toBeGreaterThan(0);
+    }
+  }
+
   // Test the visible eye surface through the eyelids. A blink weight
   // of one alone doesn't rule out a crescent of exposed sclera.
   function visibleEyes(){

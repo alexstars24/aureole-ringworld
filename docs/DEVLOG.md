@@ -2,6 +2,18 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2027-01-01 · Maren from the approved four views · Codex
+
+The owner accepted the revised profiles alongside the level front and rear. Retired the earlier head references. The dressed front and back still guide the outfit. The owner has yet to judge the new mesh.
+
+Rebuilt the head from the neutral HM08 topology and fitted corresponding points from the front and profile. Subdivided the surface, closed the lip seam and fitted separate eyelid arcs to the globes. The first game pass showed a second set of iris marks on the closed lids. Moved the projected skin samples outside the eye openings and checked closure in motion. Rebuilt the combed sections and brought the tie down near ear height. Corrected a bright parting seam and a broad band at the hairline. The crown stays on the skull while the tied ends follow turns and settle. A new test samples both edges of the tail in horizontal slices, casting forward to check occlusion by the head or neck.
+
+Refit the coat, belt, bag and strap together. Adjusted the scarf, sleeves, breeches and the standing pose. Compared eight local game builds. Checked both profiles, the front without facial motion, three-quarter and rear views, raised and lowered viewing angles, shade and backlight. The late fitting passes exercised gliding, climbing, swimming, flight, the greeting and both player views. The level standing sole median in the pose check was 1.5 mm above the support. Check the saddle, long hillside traverses, hair at the temples and how the lid edges read in close light during play.
+
+The final packed rig has 11 meshes and 134,731 triangles. The asset grew from 3,950,653 to 4,147,320 bytes. All three art checks and 375 game tests passed. Built the offline file and captured 222 frames covering movement, a jump, the greeting and an orbit. Frame-stepped captures show motion only.
+
+On the hill, ten seconds of movement at a fixed 1920 px width gave 29.7 fps before and 30.2 after. Running the new build first gave 29.9 and 29.7 respectively. New-build frame intervals peaked at 59.5 and 69.6 ms, with one and two frames over 50 ms. The old build peaked at 77.2 and 59.3 ms with six and two over 50 ms. Neither build exceeded 100 ms. Time to ready was 7.97–8.04 s for the new build and 8.04–8.05 s for the previous one. In a separate 13 s adaptive run per route, the quay in first person averaged 52.5 fps at widths of 1738 and 1843 px. The hill in third person averaged 37.4 fps at 1559 px. The longest intervals were 51.5 and 57.9 ms. This is a short parity check. The reported longer stalls and slow starts remain open.
+
 ## 2027-01-01 · Profile revision · Codex
 
 The owner approved the corrected front and rear and rejected both profiles. The first retry kept nearly the same facial projection at matched head height. A second study shortened the apparent ear-to-nose distance and softened the brow. A straight segment remains under the chin. Both profiles and the comparison strip are pending review. Verified the front and rear files against their original checksums. No runtime changes.
