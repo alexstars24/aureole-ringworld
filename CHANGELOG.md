@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2027-01-01 · Codex · Reshape [Maren](docs/ART.md#maren) from front and profile studies. Rebuild the swept hair and ponytail, animate the cheeks, eyelids and mouth together and bring the greeting into sync across both views. [Checks and limits](docs/DEVLOG.md). No rebake.
+
 - 2027-01-01 · Codex · Refit Maren’s face and tied hair from [multiple views](docs/ART.md#maren). Correct handedness, grip, climbing and head movement after swimming. Bring the walking camera closer. Shorten the working agreement. See [checks and limits](docs/DEVLOG.md). No rebake.
 
 - 2026-12-31 · Codex · Load the rig alongside the world, narrow street and branch checks and build distant shells from local vertex sets. Limit queued frames during movement and retain evidence of sustained overload through brief stalls. Rework Maren’s foot roll, weight transfer and arm swing. Add a [sustained movement check](docs/PLAYTESTING.md) and record [timings and limitations](docs/DEVLOG.md). From `a088886` run `npm run build`.

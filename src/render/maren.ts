@@ -60,7 +60,7 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,
      hand.rotation.set(0,0,0);
    }
  }
- let progress=1,wave=false,reachHand=0,focusX=0,focusY=0;
+ let progress=1,wave=false,reachHand=0,focusX=0,focusY=0,smile=0,effort=0;
  function gesture(greeting:boolean){progress=0;wave=greeting;}
  return {takeOars,hand:(side:number)=>hands.frame.visible?hands.hand(side):group.visible?limbs.find(v=>v.k===side)?.hand:undefined,
    weight:()=>weight,step:()=>Math.floor(phase/PI),group,wing,head,limbs,root,rig,hands,gesture,eye(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,now:number,motion:boolean,look=0){
@@ -71,7 +71,7 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,
    head.visible=!present;
    for(const c of collar)c.visible=!present;
    if(present)group.visible=true;
-   hands.update(camera,visible&&!present,dt,st,phase,now,motion,reachHand,wave,drive,look);
+   hands.update(camera,visible&&!present,dt,st,phase,now,motion,reachHand,wave,drive,look,progress);
  },update(dt:number,st:Body,time:number,day=1,seated=false,oars?:number,distance=st.speed*dt,resting=false,gaze=0){
    if(rowing!==undefined&&oars===undefined)for(const {arm,elbow} of limbs){
      arm.scale.setScalar(1);arm.rotation.set(-.68,0,0);elbow.rotation.set(-.42,0,0);
@@ -159,7 +159,13 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,
    const glance=clock<1.74?0:clock<2.59?.66:clock<5.08?.04:clock<6.43?-.72:clock<9.65?.12:clock<10.39?.46:0;
    focusX=lerp(focusX,clamp(glance*(1-.8*gait)-.67*turn-.4*look,-1,1),29);
    focusY=lerp(focusY,clamp(.73*sin(gaze)-.19*Math.abs(glance)+.1*sin(time*1.4),-1,1),21);
-   expressionAt(resting?1:blink,focusX,focusY);
+   // Let the face settle after the wave or the last stride.
+   const load=climb?.74:swim?.29+.65*drive:ground?fast*gait:pull;
+   effort=lerp(effort,resting?0:load,load>effort?6:2.6);
+   const greeting=wave?reachHand:0;
+   const ease=ground&&!resting?(.17+.055*breath)*(1-effort):0;
+   smile=lerp(smile,ease+(.98-ease)*greeting,greeting>smile?13:3.8);
+   expressionAt(resting?1:blink,focusX,focusY,smile,effort);
    for(const {k,thigh,knee,foot,arm,elbow,hand,fingers} of limbs){
      const curl=fingers.morphTargetInfluences!;
      curl[0]=lerp(curl[0],riding||oars!==undefined?1:float?clamp(opened*2,0,1):climb?.35:swim?.035:.1+.37*fast,23);
@@ -243,9 +249,14 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,
        out=.119+gait*(.019+.034*fast-.024*swing);
      } else foot.rotation.z*=Math.exp(-14*dt);
      if(k<0&&reachHand>.001){
-       reach+=(-1.28-reach)*reachHand;
-       fold+=((wave?-1.18+.19*sin(progress*19):-.34)-fold)*reachHand;
-       out+=((wave?.43:.16)-out)*reachHand;
+       reach+=((wave?-1.16:-1.28)-reach)*reachHand;
+       fold+=((wave?-1.57+.08*sin(progress*19):-.34)-fold)*reachHand;
+       out+=((wave?.18:.16)-out)*reachHand;
+     }
+     if(k<0&&oars===undefined){
+       // Keep the greeting beside the face. Roll the forearm as the palm rises.
+       elbow.rotation.z=greeting*(-.36+.16*sin(progress*19));
+       elbow.rotation.y=greeting*1.36;
      }
      arm.rotation.order=swim?'XYZ':'ZXY';arm.rotation.x=lerp(arm.rotation.x,reach*(1-opened)-.34*opened,pull?47:20);
      arm.rotation.z=lerp(arm.rotation.z,k*(out*(1-opened)+1.48*opened),20);elbow.rotation.x=lerp(elbow.rotation.x,fold*(1-opened)-.29*opened,pull?47:19);

@@ -28,7 +28,7 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
   });
 
   return {frame,hand:(side:number)=>arms.find(a=>a.k===-side)?.hand,update(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,
-      phase:number,now:number,motion:boolean,reach=0,wave=false,drive=0,look=0){
+      phase:number,now:number,motion:boolean,reach=0,wave=false,drive=0,look=0,gesturePhase=0){
     const reset=!frame.visible;
     // A view model represents an action, not an idle decoration.
     // Empty walking, jumping and free flight share the unobstructed eye.
@@ -64,9 +64,11 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
       arm.visible=occupied||k>0;
       if(!occupied)y=-.56;
       if(k>0&&reach>.001){
-        x+=((wave?.22:.115)-x)*reach;
-        y+=((wave?-.048:-.112)-y)*reach;
-        z+=.125*reach;tilt+=.34*reach;roll-=(wave?.35*Math.sin(now*20):.17)*reach;
+        x+=((wave?.235:.115)-x)*reach;
+        y+=((wave?-.081:-.112)-y)*reach;
+        z+=(wave?-.018:.125)*reach;
+        tilt+=(wave?2.87-tilt:.34)*reach;
+        roll-=(wave?.23*Math.sin(gesturePhase*19):.17)*reach;
       }
       // Relaxed arms stay below the shoulders when the eye turns skyward.
       if(!raised&&st.mode!=='climb'&&st.mode!=='mantle')y-=.65*Math.sin(Math.max(0,look));
@@ -79,6 +81,11 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
       arm.rotation.set(limb.tilt,k*.31,roll*k,'YXZ');
       arm.rotateY(-k*limb.twist);
       arm.position.copy(tip).sub(target.set(0,-.31,0).applyQuaternion(arm.quaternion));
+      // The sleeve ends at this elbow. Keep its opening below the eye
+      // throughout a wave, including the frames on the way back down.
+      if(wave&&k>0&&reach>.001){
+        arm.position.y=Math.min(arm.position.y,arm.position.z/camera.projectionMatrix.elements[5]-.08);
+      }
       palm.morphTargetInfluences![0]=fingers.morphTargetInfluences![0];
       hand.rotation.set(.08,0,k*.08);grip.visible=raised;
       for(const line of bridle)line.visible=raised;

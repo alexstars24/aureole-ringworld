@@ -24,6 +24,10 @@ it('poses the shipping GLB, closes the lids and reuses both wrists in first pers
   const {st}=createPlayer({ground:()=>0,water:()=>-1,circ:24000,halfWidth:1000},0,0);
   const body=hero.group.getObjectByName('BodyMesh') as T.SkinnedMesh;
   const face=hero.head.getObjectByName('HeadMesh') as T.Mesh;
+  const crown=hero.head.getObjectByName('CrownMesh') as T.Mesh;
+  expect(crown.parent).toBe(hero.head);
+  expect(crown.geometry.morphAttributes.position).toBeUndefined();
+  expect(face.geometry.attributes.position.count).toBeLessThan(crown.geometry.attributes.position.count);
   expect(body.isSkinnedMesh).toBe(true);
   const {skinIndex,skinWeight}=body.geometry.attributes;
   let worst=0;
@@ -89,6 +93,51 @@ it('poses the shipping GLB, closes the lids and reuses both wrists in first pers
   for(let i=0;i<50;i++)hero.update(1/60,st,5.4+i/60);
   expect(face.morphTargetInfluences![1]).toBeLessThan(-.38);
 
+  // Check the deformed lip corners in head space, including the return to rest.
+  const corners=[-1,1].map(sign=>{
+    const p=new T.Vector3(),target=new T.Vector3(.0074+sign*.02,.04,.1);
+    let vertex=0,best=Infinity;
+    for(let i=0;i<face.geometry.attributes.position.count;i++){
+      face.getVertexPosition(i,p);
+      const d=p.distanceTo(target);
+      if(d<best){vertex=i;best=d;}
+    }
+    expect(best).toBeLessThan(.005);
+    return ()=>{face.getVertexPosition(vertex,p);return p.y;};
+  });
+  const rest=corners.map(y=>y());
+  camera.fov=72;camera.updateProjectionMatrix();
+  hero.gesture(true);
+  const sleeve=hero.hands.frame.getObjectByName('ElbowR')!;
+  const checkSleeve=()=>{
+    if(hero.hands.frame.visible){
+      expect(sleeve.getWorldPosition(new T.Vector3()).project(camera).y).toBeLessThan(-1);
+    }
+  };
+  for(let i=0;i<31;i++){
+    hero.update(1/60,st,7+i/60);
+    hero.eye(camera,true,1/60,st,7+i/60,true);
+    checkSleeve();
+  }
+  const nearWrist=hero.hand(-1)!;
+  const nearDirection=new T.Vector3(0,-1,0).applyQuaternion(nearWrist.getWorldQuaternion(new T.Quaternion()));
+  expect(nearDirection.y).toBeGreaterThan(.75);
+  corners.forEach((y,i)=>expect(y()-rest[i]).toBeGreaterThan(.0015));
+  const right=hero.limbs.find(limb=>limb.k<0)!;
+  hero.group.updateMatrixWorld(true);
+  const wrist=hero.head.worldToLocal(right.hand.getWorldPosition(new T.Vector3()));
+  expect(wrist.x).toBeLessThan(-.12);
+  expect(wrist.y).toBeGreaterThan(-.08);
+  for(let i=0;i<110;i++){
+    hero.update(1/60,st,7.52+i/60);
+    hero.eye(camera,true,1/60,st,7.52+i/60,true);
+    checkSleeve();
+  }
+  hero.eye(camera,false,1/60,st,9.36,true);
+  corners.forEach((y,i)=>expect(y()).toBeCloseTo(rest[i],3));
+  expect(right.elbow.rotation.y).toBeCloseTo(0);
+  expect(right.elbow.rotation.z).toBeCloseTo(0);
+
   // Use the shipping bones in actor space. As each boot leads, the
   // opposite shoulder and wrist should both be further forward.
   const forward=(joint:T.Object3D)=>hero.group.worldToLocal(joint.getWorldPosition(new T.Vector3())).z;
@@ -103,6 +152,7 @@ it('poses the shipping GLB, closes the lids and reuses both wrists in first pers
       poses.push({lead:forward(a.foot)-forward(b.foot),shoulder:forward(a.arm)-forward(b.arm),
         wrist:forward(a.hand)-forward(b.hand)});
     }
+    expect(face.morphTargetInfluences![4]).toBeCloseTo(speed>4?1:0,2);
     poses.sort((a,b)=>a.lead-b.lead);
     for(const sign of [-1,1]){
       const p=sign<0?poses[0]:poses.at(-1)!;

@@ -22,7 +22,7 @@ export async function traveller(group:T.Group,fill:any,model?:T.Group){
   };
   const root=joint('Pelvis'),spine=joint('Spine'),head=joint('Head'),tail=joint('Tie');
   const face=head.getObjectByName('HeadMesh');
-  if(!(face instanceof T.Mesh)||face.morphTargetInfluences?.length!==3)throw new Error('Missing Maren blink or gaze targets');
+  if(!(face instanceof T.Mesh)||face.morphTargetInfluences?.length!==5)throw new Error('Missing Maren facial targets');
   const expression=face.morphTargetInfluences;
   const map=(face.material as T.MeshStandardMaterial).map!;
   map.anisotropy=4;
@@ -35,12 +35,11 @@ export async function traveller(group:T.Group,fill:any,model?:T.Group){
   const disc=uv().sub(vec2(2432/3072,1152/2048)).mul(vec2(24,16));
   const radius=disc.length();
   const iris=smoothstep(.89,.96,radius).oneMinus();
-  const reflection=smoothstep(.068,.23,disc.sub(vec2(-.28,-.29)).add(normalView.xy.mul(vec2(.48,-.48))).length()).oneMinus();
+  const reflection=smoothstep(.025,.20,disc.sub(vec2(-.29,-.27)).add(normalView.xy.mul(vec2(.48,-.48))).mul(vec2(.84,1.27)).length()).oneMinus();
   const skin=uv().x.greaterThan(.667).and(uv().y.lessThan(.5)).select(1,0);
-  const hair=uv().x.greaterThan(.9).and(uv().y.greaterThan(.78)).select(1,0);
-  portrait.roughnessNode=iris.mul(-.54).add(.79).add(hair.mul(.165));
-  portrait.emissiveNode=bounce.add(texture(map).rgb.mul(skin).mul(fill).mul(vec3(.26,.19,.17)))
-    .add(fill.add(vec3(.83,.88,.91)).mul(iris).mul(reflection));
+  portrait.roughnessNode=iris.mul(-.49).add(.79);
+  portrait.emissiveNode=bounce.add(texture(map).rgb.mul(skin).mul(fill).mul(vec3(.15,.115,.105)))
+    .add(fill.add(vec3(.61,.66,.74)).mul(iris).mul(reflection));
   scene.traverse(o=>{
     if(!(o instanceof T.Mesh))return;
     o.material=o===face?portrait:cloth;
@@ -59,8 +58,9 @@ export async function traveller(group:T.Group,fill:any,model?:T.Group){
     return {k,fingers,thigh:joint('Thigh'+s),knee:joint('Knee'+s),foot:joint('Foot'+s),
       arm:joint('Arm'+s),elbow:joint('Elbow'+s),hand};
   });
-  function expressionAt(close:number,x:number,y:number){
+  function expressionAt(close:number,x:number,y:number,smile:number,effort:number){
     expression[0]=close;expression[1]=x;expression[2]=y*(1-close);
+    expression[3]=smile;expression[4]=effort;
   }
   return {root,spine,head,tail,limbs,expressionAt};
 }
