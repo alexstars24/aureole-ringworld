@@ -2,6 +2,12 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2027-01-01 · Simpler tied hair studies · Codex
+
+The owner allows a simpler hairstyle. Three local Sunburst sheets show a low ponytail, a folded loop and a shorter mid-height ponytail from the front, side, quarter and back. Each 1536 × 1024 PNG decoded successfully. The faces vary across these text-only studies. Keep the selected costume portrait for likeness.
+
+The low ponytail has a soft part and temple sweep. Both low ties put hair against the scarf. Try that front sweep with the higher, short tail on the new neutral head. Check clearance during turns and upward looks. This combination remains a proposal. No playable asset changed.
+
 ## 2027-01-01 · Head rejected after the profile pass · Codex
 
 The owner rejected the entire face again. The assumption that a better outline justified shipping the refit failed. In a temporary quay preview, set all five HeadMesh influences to zero after posing. Compare the same three cameras at rest, in three-quarter view and in profile. The lip corners relax slightly. The fixed stare, pinching through the middle of the face and abrupt transition into the jaw remain. This rules out animation alone. The test retains the texture, lighting and head pose. The owner also rejected the thickness of the hair and the alarmed, lifeless gaze at rest. The unposed crown spans about 161 mm across a band 65 ± 4 mm above the head reference, where the corresponding head vertices span about 126 mm within the same depth range of −25 to 97 mm. Those are outer extents including flyaways, not a measure of strand thickness. Rebuild the hair volume around the new skull.
