@@ -2,6 +2,10 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2027-01-01 · Selected portrait and rear silhouette · Codex
+
+The owner chose the new level portrait except for the ponytail showing on one side of the neck. Used a local mask to apply the Sunburst repair below the ear. A pixel comparison against the 1024 × 1024 input found 13,750 changed pixels, confined to x 610–723 and y 465–609. The original rear study is byte-identical. The profiles use the corrected front and a crop of the straight rear view. The tie sits close to the tops of the ears and the ends reach the scarf. Highlights differ slightly across views. Keep the rear as the primary guide to hair in play. These are reference images only. The live head remains a placeholder.
+
 ## 2027-01-01 · Return to the front portrait · Codex
 
 The owner rejected the pointed profile, arranged side locks and raised chin. The previous claim that the chin looked softer missed how prominent the nose and chin had become together. Retired the multi-angle trials. A single Sunburst edit used the original portrait alone and requested a hairstyle change with the frontal pose and expression preserved. Checked the 1024 × 1024 result at eye level. Hair clears the cheeks and the tail shows beside the neck. A frontal view cannot establish the tie height. Keep the original and rear view unchanged pending review. No change to the model.
