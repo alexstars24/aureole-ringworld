@@ -1,8 +1,8 @@
 # Asset provenance
 
-## Maren · 2026-12-31
+## Maren · 2027-01-01
 
-The playable surveyor in `src/assets/character/maren.bin` uses fitted head and hand geometry from the CC0 MakeHuman HM08 base and MPFB morph targets (September 2020 Data Collection AB, Joel Palmius and Jonas Hauquier). The proportions, clothing, compass, pouch, groom, skinning, blink and motion integration were made for this project. The face and garment maps draw on two original Sunburst studies of this character. No external portrait, stock character motion or third-party game art is required. The game loads a compressed GLB with one embedded JPEG atlas. [Appearance brief](docs/ART.md#maren) and [technical notes](docs/TECHNICAL_DESIGN.md#ownership).
+The playable surveyor in `src/assets/character/maren.bin` uses fitted head and hand geometry from the CC0 MakeHuman HM08 base and MPFB morph targets (September 2020 Data Collection AB, Joel Palmius and Jonas Hauquier). The proportions, clothing, compass, pouch, groom, skinning, blink and motion integration were made for this project. The original portrait and costume studies supplied colour and garment detail. The frontal panel of a new six-view Image 2.6 Sunburst study supplies facial texture aligned to the mesh. A separate four-angle hair study guided the shape only. Both new sheets depict a fictional adult and were generated from text alone. No external portrait, stock character motion or third-party game art is required. The game loads a compressed GLB with one embedded JPEG atlas. [Appearance brief](docs/ART.md#maren) and [technical notes](docs/TECHNICAL_DESIGN.md#ownership).
 
 ## Tree reference and field derivative · 2026-12-15
 

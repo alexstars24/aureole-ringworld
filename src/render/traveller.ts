@@ -22,8 +22,8 @@ export async function traveller(group:T.Group,fill:any,model?:T.Group){
   };
   const root=joint('Pelvis'),spine=joint('Spine'),head=joint('Head'),tail=joint('Tie');
   const face=head.getObjectByName('HeadMesh');
-  if(!(face instanceof T.Mesh)||!face.morphTargetInfluences?.length)throw new Error('Missing Maren eyelids');
-  const eyelids=face.morphTargetInfluences;
+  if(!(face instanceof T.Mesh)||face.morphTargetInfluences?.length!==3)throw new Error('Missing Maren blink or gaze targets');
+  const expression=face.morphTargetInfluences;
   const map=(face.material as T.MeshStandardMaterial).map!;
   map.anisotropy=4;
   const cloth=new T.MeshStandardNodeMaterial({map,vertexColors:true,roughness:.84,side:T.DoubleSide});
@@ -35,9 +35,12 @@ export async function traveller(group:T.Group,fill:any,model?:T.Group){
   const disc=uv().sub(vec2(2432/3072,1152/2048)).mul(vec2(24,16));
   const radius=disc.length();
   const iris=smoothstep(.89,.96,radius).oneMinus();
-  const reflection=smoothstep(.054,.215,disc.sub(vec2(-.31,-.31)).add(normalView.xy.mul(vec2(1.1,-1.1))).length()).oneMinus();
-  portrait.roughnessNode=iris.mul(-.48).add(.81);
-  portrait.emissiveNode=bounce.add(fill.add(vec3(.36,.39,.43)).mul(iris).mul(reflection));
+  const reflection=smoothstep(.068,.23,disc.sub(vec2(-.28,-.29)).add(normalView.xy.mul(vec2(.48,-.48))).length()).oneMinus();
+  const skin=uv().x.greaterThan(.667).and(uv().y.lessThan(.5)).select(1,0);
+  const hair=uv().x.greaterThan(.9).and(uv().y.greaterThan(.78)).select(1,0);
+  portrait.roughnessNode=iris.mul(-.54).add(.79).add(hair.mul(.165));
+  portrait.emissiveNode=bounce.add(texture(map).rgb.mul(skin).mul(fill).mul(vec3(.26,.19,.17)))
+    .add(fill.add(vec3(.83,.88,.91)).mul(iris).mul(reflection));
   scene.traverse(o=>{
     if(!(o instanceof T.Mesh))return;
     o.material=o===face?portrait:cloth;
@@ -50,11 +53,16 @@ export async function traveller(group:T.Group,fill:any,model?:T.Group){
   group.add(scene);
   const limbs=[-1,1].map(k=>{
     const s=k<0?'R':'L';
-    return {k,thigh:joint('Thigh'+s),knee:joint('Knee'+s),foot:joint('Foot'+s),
-      arm:joint('Arm'+s),elbow:joint('Elbow'+s),hand:joint('Hand'+s)};
+    const hand=joint('Hand'+s);
+    const fingers=hand.getObjectByName(hand.name+'Mesh');
+    if(!(fingers instanceof T.Mesh)||!fingers.morphTargetInfluences?.length)throw new Error('Missing finger pose');
+    return {k,fingers,thigh:joint('Thigh'+s),knee:joint('Knee'+s),foot:joint('Foot'+s),
+      arm:joint('Arm'+s),elbow:joint('Elbow'+s),hand};
   });
-  function blink(amount:number){eyelids[0]=amount;}
-  return {root,spine,head,tail,limbs,blink};
+  function expressionAt(close:number,x:number,y:number){
+    expression[0]=close;expression[1]=x;expression[2]=y*(1-close);
+  }
+  return {root,spine,head,tail,limbs,expressionAt};
 }
 
 export type Limbs=Awaited<ReturnType<typeof traveller>>['limbs'];

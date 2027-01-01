@@ -50,9 +50,44 @@ it('poses the shipping GLB, closes the lids and reuses both wrists in first pers
   expect(hero.hands.frame.visible).toBe(true);
   expect(hero.wing.visible).toBe(true);
   expect(face.morphTargetInfluences![0]).toBe(0);
+  scene.updateMatrixWorld(true);
+  for(const {hand,k,fingers} of hero.limbs){
+    const first=hero.hand(k)!;
+    expect(first.name).toBe(hand.name);
+    expect(first.getWorldPosition(new T.Vector3()).x*k).toBeLessThan(0);
+    const palm=first.getObjectByName(fingers.name) as T.Mesh;
+    expect(palm.morphTargetInfluences![0]).toBeGreaterThan(.98);
+    expect(palm.morphTargetInfluences).toEqual(fingers.morphTargetInfluences);
+    // A line can be attached perfectly while the hand is wide open.
+    // Measure the closed surface around the shaft in its own frame.
+    const grip=hand.getObjectByName('Grip')!;
+    const v=new T.Vector3(),sectors=new Set<number>();
+    let clearance=Infinity;
+    for(let i=0;i<fingers.geometry.attributes.position.count;i++){
+      fingers.getVertexPosition(i,v);
+      grip.worldToLocal(fingers.localToWorld(v));
+      if(Math.abs(v.z)>.05)continue;
+      const radius=Math.hypot(v.x,v.y);
+      clearance=Math.min(clearance,radius);
+      if(radius<.028)sectors.add(Math.floor((Math.atan2(v.y,v.x)+Math.PI)*4/Math.PI));
+    }
+    expect(clearance).toBeGreaterThan(.016);
+    expect(clearance).toBeLessThan(.021);
+    expect(sectors.size).toBeGreaterThanOrEqual(7);
+  }
   st.mode='ground';
   hero.eye(camera,true,1/60,st,3,true);
   expect(hero.hands.frame.visible).toBe(false);
+
+  // Land after immersion. A decaying fraction never reaches exactly zero.
+  for(const mode of ['swim','ground'] as const){
+    st.mode=mode;
+    for(let i=0;i<70;i++)hero.update(1/60,st,3+i/60,1,false,undefined,0,false,.7);
+  }
+  expect(hero.head.rotation.x).toBeLessThan(-.31);
+  expect(face.morphTargetInfluences![2]).toBeGreaterThan(.2);
+  for(let i=0;i<50;i++)hero.update(1/60,st,5.4+i/60);
+  expect(face.morphTargetInfluences![1]).toBeLessThan(-.38);
 
   // Use the shipping bones in actor space. As each boot leads, the
   // opposite shoulder and wrist should both be further forward.

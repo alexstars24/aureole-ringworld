@@ -2,7 +2,7 @@ import { expect,it } from 'vitest';
 import { createPlayer, P, idleInput as idle } from '../src/game/player.ts';
 import { Neighbours } from '../src/game/neighbours.ts';
 import { lensPadding } from '../src/game/camera.ts';
-import { createFollow } from '../src/game/follow.ts';
+import { createFollow, DEFAULT_ORBIT } from '../src/game/follow.ts';
 import { Controls,defaults } from '../src/game/controls.ts';
 import { travelHints } from '../src/ui/hud.ts';
 import { preferenceRows, type Direction } from '../src/ui/preferences.ts';
@@ -130,6 +130,40 @@ it('keeps a walking neighbour solid without operating the camera',()=>{
     const v=rig.frame(1/60,st,0,'ground',{dist:4.8,pitch:0,yaw:0},{motion:true,firstPerson:false},[]);
     expect(v.visible).toBe(true);expect(rig.arm()).toBeCloseTo(4.8,5);
   }
+});
+
+it('places the walking body beside the reticle and inside both vertical margins',()=>{
+  const rig=createFollow({terrain:world.ground,water:world.water,rooms:()=>[],nearSpacing:1,eyeGap:()=>Infinity});
+  const st=createPlayer(world,0,0).st;
+  rig.reset(DEFAULT_ORBIT);
+  for(const pitch of [-.155,0,.13]){
+    const orbit={dist:DEFAULT_ORBIT,pitch,yaw:0};
+    const {pos,up,tgt}=rig.frame(1/60,st,0,'ground',orbit,{motion:true,firstPerson:false},[]).transform!;
+    const screen=(h:number)=>{
+      const v=[-pos[0],h-24000/(2*Math.PI)-pos[1],-pos[2]];
+      const depth=v.reduce((s,a,i)=>s+a*(tgt[i]-pos[i]),0);
+      return .5-v.reduce((s,a,i)=>s+a*up[i],0)/(2*depth*Math.tan(31*Math.PI/180));
+    };
+    expect(pos[2]).toBeGreaterThan(.3);
+    expect(screen(0)).toBeLessThan(.96);
+    expect(screen(1.67)).toBeGreaterThan(.2);
+    expect(screen(0)-screen(1.67)).toBeGreaterThan(.43);
+  }
+});
+
+it('keeps the steep rear view at waist height but still hides beside the arm',()=>{
+  const rig=createFollow({terrain:world.ground,water:world.water,rooms:()=>[],nearSpacing:1,
+    // Soft avoidance leaves a 0.50 m arm for a ledge 0.30 m behind us.
+    eyeGap:(_s,z)=>z+.30});
+  const st=createPlayer(world,0,0).st;
+  st.yaw=Math.PI/2;
+  const orbit={dist:DEFAULT_ORBIT,pitch:1.42,yaw:st.yaw};
+  const frame=()=>rig.frame(1/60,st,0,'ground',orbit,{motion:true,firstPerson:false},[]);
+  rig.reset(DEFAULT_ORBIT);
+  for(let i=0;i<16;i++)expect(frame().visible).toBe(true);
+  expect(rig.arm()).toBeCloseTo(.5,2);
+  st.yaw=0;
+  expect(frame().visible).toBe(false);
 });
 
 it('allows gentle weight only in the moving eye, never changing aim or the reduced-motion view',()=>{

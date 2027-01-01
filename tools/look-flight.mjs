@@ -213,7 +213,7 @@ try{
      for(const [name,s,z] of [['landing',1500,-470.7],['stairs',1500,-512],['threshold',1500,-593],['hall',1500,-596],['green',1500,-577],['street',12800,-167],['rim',1690,-1197.7],['pass',11418,-467],['seam',.05,-339],['water',13503,-333]]){
        const wet=name==='water',h=wet?d.ground(s,z)-1.25:d.solidGround(s,z,d.ground(s,z)+.4);
        let min=Infinity,wall=0,count=0,first=0;
-       for(const dist of [1.7,4.8,13.5,0])for(const pitch of [-1.57,-.155,.4,.9,1.5706]){
+       for(const dist of [1.7,2.9,4.8,13.5,0])for(const pitch of [-1.57,-.155,.4,.9,1.5706]){
          for(let i=0;i<48;i++){
            d.controls.opts.firstPerson=!dist;
            Object.assign(st,{s,z,h,mode:wet?'swim':'ground',vs:0,vz:0,vh:0,submerged:0});

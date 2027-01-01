@@ -17,6 +17,13 @@ try{
  await p.goto(pathToFileURL(file).href);
  await p.waitForFunction(()=>window.__dbg?.ready,null,{timeout:90000});
  await p.click('#begin');
+ // Hold a passing worker between two piers. Otherwise the time a machine
+ // takes to pan inside the cottage decides which pillar obstructs this test.
+ await p.waitForFunction(()=>{
+   const w=__dbg.RS.residents.people.find(w=>w.post==='span'&&Math.abs(w.s-12800)<1.9&&Math.abs(w.z-120)<.35);
+   if(!w)return false;
+   w.wave=60;window.worker=w;return true;
+ });
  const stats=await p.evaluate(()=>{
    const d=__dbg,{RS,orbit,controls}=d,pl=d.player(),st=pl.st;
    const q=RS.villages[0].houses.find(h=>h.room.fit?.trade==='cottage'&&h.d>4),f=q.heading;
@@ -65,30 +72,44 @@ try{
    await p.evaluate(animal=>{
      const d=__dbg,R=d.RS,st=d.player().st;
      const q=animal?R.fauna.pastures.find(q=>q.beasts.some(b=>b.size>.98)):
-       R.residents.people.find(w=>w.post==='span'&&Math.abs(w.s-12800)<1.9&&w.z>70&&w.z<171);
+       window.worker;
      if(!q)throw Error('No candidate for orbit');
      const b=animal?q.beasts.find(b=>b.size>.98):q;
-     const s=b.s+(animal?-Math.sin(b.hd)*1.43:1.18),z=b.z+(animal?Math.cos(b.hd)*1.43:0);
+     const s=animal?b.s-Math.sin(b.hd)*1.43:12800,z=animal?b.z+Math.cos(b.hd)*1.43:120;
      d.player().resetMotion();Object.assign(st,{s,z,h:animal?R.groundAt(s,z):272.15,mode:'ground'});
      Object.assign(d.orbit,{yaw:0,pitch:0});window.actor=b;
    },animal);
    await p.evaluate(()=>new Promise(done=>{let n=6;function frame(){if(--n)requestAnimationFrame(frame);else done();}frame()}));
    const sweep=await p.evaluate(animal=>{
      const d=__dbg,b=window.actor,st=d.player().st;
-     let worst=0,longest=0,shortest=100,arm=0,depth=100;
-     for(let i=-80;i<360;i++){
-       d.orbit.yaw=i*Math.PI/180;d.stepPlayer(1/60);
-       if(i>=0){
-         worst=Math.max(worst,arm-d.arm());shortest=Math.min(shortest,d.arm());longest=Math.max(longest,d.arm());
-         depth=Math.min(depth,d.cam.h-d.cameraLand(d.cam.s,d.cam.z));
+     // Pasture slopes and trees can shorten the arm. Replay every degree
+     // without just this neighbour while keeping the scenery and clock fixed.
+     function orbit(){
+       d.trackNeighbours();
+       const lengths=[];
+       let worst=0,arm=0,depth=Infinity;
+       for(let i=-120;i<360;i++){
+         d.orbit.yaw=i*Math.PI/180;d.stepPlayer(1/60);
+         if(i>=0){
+           worst=Math.max(worst,arm-d.arm());lengths.push(d.arm());
+           depth=Math.min(depth,d.cam.h-d.cameraLand(d.cam.s,d.cam.z));
+         }
+         arm=d.arm();
        }
-       arm=d.arm();
+       return {lengths,worst,depth};
      }
-     return {animal,worst,longest,shortest,depth,separation:Math.hypot(b.s-st.s,b.z-st.z)};
+     const {lengths,worst,depth}=orbit(),z=b.z;
+     b.z+=40;
+     const without=orbit();
+     b.z=z;d.trackNeighbours();
+     const change=Math.max(...lengths.map((l,i)=>Math.abs(l-without.lengths[i])));
+     return {animal,worst,depth,change,longest:Math.max(...lengths),shortest:Math.min(...lengths),
+       separation:Math.hypot(b.s-st.s,b.z-st.z)};
    },animal);
    console.log('Neighbour',sweep);neighbours.push(sweep);
    assert(sweep.depth>.398&&sweep.worst<.19&&sweep.separation<2.5);
-   assert(sweep.longest-sweep.shortest<.1,'a neighbour changed the framing in the open');
+   assert(sweep.change<.01,'a neighbour changed the framing');
+   if(!animal)assert(sweep.longest-sweep.shortest<.1,'framing changed on the open span');
  }
  fs.writeFileSync(out+'/stats.json',JSON.stringify({stats,summary,turns,neighbours}));
  assert.deepEqual(issues,[]);

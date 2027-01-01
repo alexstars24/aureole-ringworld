@@ -11,7 +11,9 @@ const {clamp}=T.MathUtils;
 export function firstPerson(scene:T.Scene,limbs:Limbs){
   const frame=new T.Group();frame.name='Traveller · near hands';frame.visible=false;
   frame.matrixAutoUpdate=false;scene.add(frame);
-  const arms=limbs.map(({elbow,hand:wrist,k})=>{
+  const arms=limbs.map(({elbow,hand:wrist,k:side,fingers})=>{
+    // The actor faces +Z. The lens faces -Z, so actor left is screen left.
+    const k=-side;
     const arm=elbow.clone(),hand=arm.getObjectByName(wrist.name)!,grip=hand.getObjectByName('Grip')!;
     // A visible bridle leads from the end fittings towards the wing.
     const bridle=[-1,1].map(i=>{
@@ -21,7 +23,8 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
     });
     arm.traverse(m=>{m.castShadow=false;m.layers.set(0);});
     frame.add(arm);
-    return {k,arm,hand,grip,bridle,tip:new T.Vector3(),target:new T.Vector3()};
+    const palm=hand.getObjectByName(fingers.name) as T.Mesh;
+    return {k,arm,hand,grip,bridle,palm,fingers,tilt:0,twist:0,tip:new T.Vector3(),target:new T.Vector3()};
   });
 
   return {frame,hand:(side:number)=>arms.find(a=>a.k===-side)?.hand,update(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,
@@ -34,8 +37,9 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
     if(!frame.visible)return;
     frame.matrix.copy(camera.matrixWorld).scale(scale);frame.matrixWorldNeedsUpdate=true;
     const side=Math.min(.344,.211*camera.aspect),smooth=reset?1:1-Math.exp(-dt*21);
-    for(const {k,arm,hand,grip,bridle,tip,target} of arms){
-      const q=phase+(k<0?Math.PI:0),swing=Math.cos(q-.36),lift=Math.sin(q);
+    for(const limb of arms){
+      const {k,arm,hand,grip,bridle,palm,fingers,tip,target}=limb;
+      const q=phase+(k<0?Math.PI:0),swing=-Math.cos(q),lift=Math.sin(q);
       let x=side,y=k<0?-.55:-.263,z=.563,tilt=1.81,roll=-.12;
       const raised=st.mode==='glide';
       if(st.mode==='ride'){
@@ -67,12 +71,18 @@ export function firstPerson(scene:T.Scene,limbs:Limbs){
       // Relaxed arms stay below the shoulders when the eye turns skyward.
       if(!raised&&st.mode!=='climb'&&st.mode!=='mantle')y-=.65*Math.sin(Math.max(0,look));
       tip.lerp(target.set(k*x,y,-z),smooth);
-      arm.rotation.set(T.MathUtils.lerp(arm.rotation.x,tilt,smooth),k*.31,roll*k,'YXZ');
+      // Pronation starts at the elbow. Twisting only the hand tears the
+      // wrist seam, especially where the thumb passes over the grip.
+      const twist=raised?1.88:st.mode==='ride'?1.23:st.mode==='swim'?1.38:1.55;
+      limb.tilt=T.MathUtils.lerp(limb.tilt,tilt,smooth);
+      limb.twist=T.MathUtils.lerp(limb.twist,twist,smooth);
+      arm.rotation.set(limb.tilt,k*.31,roll*k,'YXZ');
+      arm.rotateY(-k*limb.twist);
       arm.position.copy(tip).sub(target.set(0,-.31,0).applyQuaternion(arm.quaternion));
-      hand.rotation.set(.12,0,k*.18);grip.visible=raised;
+      palm.morphTargetInfluences![0]=fingers.morphTargetInfluences![0];
+      hand.rotation.set(.08,0,k*.08);grip.visible=raised;
       for(const line of bridle)line.visible=raised;
       if(raised){
-        grip.scale.setScalar(1.27);grip.rotation.y=Math.PI*.5;
         for(const [i,line] of bridle.entries()){
           line.position.set(0,0,k*(i?.102:-.102));
           for(let o:T.Object3D=grip;o!==frame;o=o.parent!){o.updateMatrix();line.position.applyMatrix4(o.matrix);}

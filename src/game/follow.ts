@@ -19,9 +19,15 @@ const ss=(a:number,b:number,x:number)=>{
 // Broad phase in unrolled metres. Keep the *requested* reach even
 // when a contact has already collapsed the arm. Otherwise an obstacle
 // disappears from the next query and the camera oscillates through it.
+export const DEFAULT_ORBIT=2.9;
 const GLIDE=1.48;
+// A monotonic zoom curve preserves the full range for larger silhouettes.
+function wideOrbit(dist:number){
+  const span=dist<DEFAULT_ORBIT?(dist-1.7)/(DEFAULT_ORBIT-1.7):(13.5-dist)/(13.5-DEFAULT_ORBIT);
+  return dist+(4.8-DEFAULT_ORBIT)*span;
+}
 export function cameraRange(height:number,dist:number,framing:number){
-  const reach=Math.max(framing,dist*GLIDE)+2;
+  const reach=Math.max(framing,wideOrbit(dist)*GLIDE)+2;
   return reach*R/Math.max(R*.7,R-height-reach);
 }
 
@@ -33,9 +39,9 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap,lens}:Site)
   }
   function drySurface(s:number,z:number){return Math.max(cameraLand(s,z),water(s,z));}
 
-  let fromEye=false;
+  let fromEye=false,shoulder=1;
   function reset(distance:number){
-    boom=framing=distance;lag=clearTime=release=0;visible=distance>.56;fromEye=false;triangles.clear();
+    shoulder=1;boom=framing=distance;lag=clearTime=release=0;visible=distance>.56;fromEye=false;triangles.clear();
   }
   function frame(dt:number,st:Subject,oldH:number,oldMode:Mode,orbit:Orbit,
     options:{motion:boolean;firstPerson:boolean},bodyMatrix:ArrayLike<number>,seated=false,weight=0,resting=false){
@@ -78,7 +84,13 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap,lens}:Site)
       const m=bodyMatrix;
       for(let i=0;i<3;i++)pivot[i]=m[12+i]+U[i]*1.45;
     }
-    const normalReach=orbit.dist*(st.mode==='ride'?1.29:st.mode==='glide'?(options.motion?GLIDE:1.23):1);
+    // Keep the wider view for a wing or mount at the new walking distance.
+    const close=1-ss(DEFAULT_ORBIT,4.8,orbit.dist);
+    const walking=!seated&&(st.mode==='ground'||st.mode==='air'||st.mode==='mantle');
+    const offset=walking?close:0;
+    shoulder=fromEye?offset:shoulder+(offset-shoulder)*(1-Math.exp(-dt*13));
+    const distance=walking?orbit.dist:wideOrbit(orbit.dist);
+    const normalReach=distance*(st.mode==='ride'?1.29:st.mode==='glide'?(options.motion?GLIDE:1.23):1);
     // A neck turn is not a crane shot. Approach the shoulder when looking
     // overhead; look down from eye level, not from above the storey.
     const upright=!swimming&&!seated&&orbit.pitch>0;
@@ -121,6 +133,16 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap,lens}:Site)
     if(upright&&angle>.001)framing=Math.min(framing,roomBelow/Math.sin(angle));
     framing=Math.min(framing,maxDown);
     const arm=direction(upright?angle:lookingDown?downAngle:armPitch(orbit.pitch,framing,drop)-lift),aim=direction(orbit.pitch);
+    // Apply the shoulder displacement to the swept direction before
+    // testing walls. It collapses with the arm, leaving aim unchanged.
+    const blend=shoulder*(1-ss(.18,.75,Math.abs(orbit.pitch)))*ss(1.7,2.65,framing);
+    if(blend>.0001){
+      const across=[U[1]*sa,-U[0]*sa,-ca],vertical=direction(orbit.pitch+Math.PI/2);
+      const lower=.34+.16*ss(-.15,.14,orbit.pitch);
+      for(let i=0;i<3;i++)arm[i]+=blend*(lower*vertical[i]+.4*across[i])/framing;
+      const norm=Math.hypot(...arm);
+      for(let i=0;i<3;i++)arm[i]/=norm;
+    }
     const at=(d:number)=>{
       const x=pivot[0]-arm[0]*d,y=pivot[1]-arm[1]*d,z=pivot[2]-arm[2]*d;
       return {x,y,s:wrap(Math.atan2(x,-y)*R),h:R-Math.hypot(x,y),z};
@@ -180,8 +202,12 @@ export function createFollow({terrain,water,nearSpacing,rooms,eyeGap,lens}:Site)
     // view: the lens can be beside the torso, not behind the head.
     const lateral=Math.hypot(arm[0]*U[1]-arm[1]*U[0],arm[2])*boom;
     const separation=c.h<tH?Math.min(boom,lateral):boom;
-    clearTime=boom>.56&&separation>.32?clearTime+dt:0;
-    visible=visible?boom>.34&&separation>.275:clearTime>=.065;
+    // A steep rear view can skim the waist while clearing both shoulders.
+    // Keep the full guard around the head and the swinging arms at the sides.
+    const back=walking&&upright?ss(.83,.99,Math.cos(st.yaw-orbit.yaw))*ss(.22,.43,tH-c.h):0;
+    const hide=.275-.056*back;
+    clearTime=boom>.56&&separation>hide+.045?clearTime+dt:0;
+    visible=visible?boom>.34&&separation>hide:clearTime>=.065;
     const minH=floor(c.s,c.z)+.4;
     c.h=Math.max(c.h,minH);
     const pos=stripToWorld(c.s,c.h,c.z);

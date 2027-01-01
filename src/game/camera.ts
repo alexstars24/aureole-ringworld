@@ -35,7 +35,9 @@ export function clearArm(reach:number,clearance:(distance:number)=>number){
     }
     // A narrow post grazing the ray should not cut several metres off in one
     // frame. Ease in over a cone near the eye, tapering to zero at the pivot.
-    const slope=Math.max(1,(reach-hi)/Math.min(2.55,.21+hi*.91));
+    // Masonry registers a 2 m margin. Finish easing inside that margin
+    // minus lens padding so a pier entering the query cannot snap the arm.
+    const slope=Math.max(1,(reach-hi)/Math.min(1.75,.21+hi*.91));
     soft=Math.min(soft,hi+gap*slope);
     lo=hi;
   }

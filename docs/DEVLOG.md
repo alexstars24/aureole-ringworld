@@ -2,6 +2,18 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2027-01-01 · Maren across views · Codex
+
+From `a0371fe` run `npm run build` without a bake. The owner wants direct fixes within the agreed direction. The old discussion rule prompted unnecessary routine approval. Keep consequential alternatives in conversation and the shorter working agreement focused on lasting choices.
+
+Keep the selected costume. Two text-only Image 2.6 Sunburst sheets supplied six face angles and four hair angles. Check the same moving rig in both quarters, front, profile, high, low and two rear views. Early fits retained hard bands around the ears and a wide stare. Rework the facial planes, normals, skin map, lids and irises together. Sweep the hair back over the ears with finer strands and moving ends. The mouth is rigid and several temple strands still travel as a group. The packed rig grew from 2,770,683 to 3,047,545 bytes.
+
+The old first-person left hand projected on screen right. Share finger poses and correct forearm twist, wave, climbing phase and grip. Let the head track pitch again once swimming has faded. Bringing the eye straight in cropped the boots uphill. Sweep the shoulder offset with the camera instead. The quay view at +0.13 rad now spans 51% of frame height with soles at 91%. The starting downward view changed from about 28% to 46%.
+
+Offline Chrome on M4, separate profiles. Free roam and poses passed. The initial 12,000-view sweep across ten sites held 0.40 m ground clearance. In a repeat, steep upward travel hid the body for ten frames near 0.50 m reach and a downward turn reached 126 ms. Allow extra room behind the waist only. A bridge pier also shortened the arm by 0.51 m in one degree near (12802.76,118). End the avoidance cone inside the masonry margin. The 5,400 cottage checks passed. A moving worker can end up beside a pier and the first pasture can obstruct a 5 m orbit. Hold the worker between piers and compare the same sweep with and without the neighbour. Rerun both browser suites on stable power. The two new geometry tests cover the pier and rear clearance separately.
+
+Eight-second uphill runs before the last camera fixes, 1512 × 920 at device scale 2. Adaptive old/new 29.9/30.0 fps at 1439–1471 px wide. Fixed at 1920 px, new/old 26.1/29.1 fps and old/new 27.5/24.3 fps. New worst 134 ms. Ready took 9.62–9.78 s vs 9.70–9.95 s. A later same-session check gave 20.8 close, 20.1 far and 18.7 with the character hidden before interruption on low charge. Power varied and the closing control is missing. Treat the fixed-size regression as open. Repeat the paired runs on stable power before assigning cause. No claim of a startup or pacing fix.
+
 ## 2026-12-31 · Startup, movement and Maren’s gait · Codex
 
 From `a088886` run `npm run build`. No world or place bake changes. The owner identified the loading bar before Begin and reported a wait of tens of seconds, low teens during movement and repeated stalls of several hundred milliseconds. Keep these three measurements separate. Use the same MacBook Air with Low Power Mode on, Chrome WebGPU, temporary profiles and local standalone files. One browser scene at a time.

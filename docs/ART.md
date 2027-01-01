@@ -276,7 +276,9 @@ Inspect the shape with plain skin before laying in colour. Track both lid margin
 
 ### Playable character review
 
-Maren now replaces the block-print player. The neutral high-detail figure is the reference for shape. The [portable game asset](TECHNICAL_DESIGN.md#ownership) carries its own fitted bones and simpler surfaces. The scalp, loose strands around the temples and tied tail use tapered strips with lengthwise fibre detail. The tail pivots with strides and turns. The upper and lower lids move over the eyes together. Check a blink in profile as well as the open eye in sunlight. Check how the hem bridges the two thighs in a run, on a mount and at a seated eye.
+Start with the approved costume. Use the six-view study to compare the nose, eye sockets and jaw from the front, both quarters, profile, above and below. The generated panels differ slightly. Fit one continuous head and compare it under the same lens at each angle. Use frontal skin detail sparingly around the mouth and never paint a second eye over a moving one.
+
+Follow the four hair views from the part to the ear, nape and knot. Look for scalp showing through sheets, abrupt bands of light and a solid cap around the temple. The current [rig](TECHNICAL_DESIGN.md#ownership) combines swept sections with fine strands. The ends flex independently of the tie. Inspect the ponytail on a turn and after stopping. Check lip volume, the inner eyelids and loose strands against a bright sky.
 
 The selected reference remains the goal. [Rounds 06–09](ROADMAP.md#delivery-order) review a realistically proportioned, original protagonist in stages. Use consistent multi-angle studies; judge likeness and silhouette, not a polygon quota. Keep the source rig and maps portable. Compare the dressed figure in motion with the environment, not only under studio lighting. First-person hands and sleeves must agree with third-person clothing. The nine resident profiles are a separate decision.
 

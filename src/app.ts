@@ -31,7 +31,7 @@ import { Controls } from './game/controls.ts';
 import { applyTitleLang, tr } from './ui/i18n.ts';
 import { advanceFlight,aerialView } from './game/flight.ts';
 import { MouseLook,type View } from './game/camera.ts';
-import { createFollow } from './game/follow.ts';
+import { createFollow, DEFAULT_ORBIT } from './game/follow.ts';
 
 import { $,createHud } from './ui/hud.ts';
 import { folio } from './game/folio.ts';
@@ -48,7 +48,7 @@ const surveying=()=>cameraMode==='survey';
 const cam:View={s:12548,z:-48,h:232,yaw:0,pitch:.13};
 const mouse=new MouseLook();
 let lastTurn=-Infinity;
-const orbit={yaw:opening.yaw,pitch:-.155,dist:4.8};
+const orbit={yaw:opening.yaw,pitch:-.155,dist:DEFAULT_ORBIT};
 let tracking:ReturnType<typeof createFollow>;
 let world:WorldData,RS:RingScene,rooms:ReturnType<typeof roomIndex>,player:Player,hero:Awaited<ReturnType<typeof createMaren>>,questVisuals:ReturnType<typeof createQuestSpotVisuals>;
 
@@ -1019,7 +1019,7 @@ async function boot(){
    for(const key of Object.keys(book))Reflect.deleteProperty(book,key);
    Object.assign(book,blank());
    questVisuals.sync(book.ink);
-   display.reset();saveAcc=hudAcc=simTime=0;orbit.dist=4.8;
+   display.reset();saveAcc=hudAcc=simTime=0;orbit.dist=DEFAULT_ORBIT;
    player=createPlayer(physics,opening.s,opening.z);
    enter(lastPlace);updateExposure(0,true);
  }
@@ -1093,7 +1093,7 @@ async function boot(){
  $('entries').hidden=false;loader.hidden=true;input();
   // debug hooks for tools/shots.mjs and tools/perf.mjs
   (window as any).__dbg = {
-    ready: true, sitting:()=>!!footing, mounted:()=>mounted, hoofGround:(p:Mount)=>hoofGround(bridlePath,p), aboard:()=>!!aboard, book, controls, menus, save, solidGround, collideHouses, sweepWalls, stepPlayer, restore, action, interact, tLoad, world, RS, cam, surveying, placePilot, arm:tracking.arm, cameraLand:tracking.cameraLand, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
+    ready: true, sitting:()=>!!footing, mounted:()=>mounted, hoofGround:(p:Mount)=>hoofGround(bridlePath,p), aboard:()=>!!aboard, book, controls, menus, save, solidGround, collideHouses, sweepWalls, stepPlayer, trackNeighbours, restore, action, interact, tLoad, world, RS, cam, surveying, placePilot, arm:tracking.arm, cameraLand:tracking.cameraLand, frames: () => frameCount, jsMs: () => jsAcc, scale: () => renderScale, fixScale(v: number) { renderScale = v; resize(); (window as any).__noAdapt = true; },
     /** s along the ring, z across, height above ground, yaw/pitch in degrees */
     setView(s: number, z: number, agl: number, yawDeg: number, pitchDeg: number) { cameraMode='fixed'; cam.s = wrap(s); cam.z = z; cam.h = ground(cam.s, z) + agl; cam.yaw = yawDeg * Math.PI / 180; cam.pitch = pitchDeg * Math.PI / 180; },
     setSky(p: number) { phi = p; override = null; }, skyFor, ground,

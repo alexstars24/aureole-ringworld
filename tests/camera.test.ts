@@ -29,6 +29,22 @@ it('holds a fixed clearance on a slope without a repeating collapse and recovery
   expect(clearArm(0,()=>-1)).toBe(0);
 });
 
+it('eases past a high-span pier when it enters the masonry search margin',()=>{
+  const masonry=new Masonry();
+  masonry.add(12805.5,112,3,3,272.12,289);
+  let last=5,shortest=5,drop=0;
+  for(let i=0;i<360;i++){
+    const a=i*Math.PI/180;
+    const arm=clearArm(5,d=>masonry.eyeGap(12802.76-d*Math.cos(a)*R/(R-273.68),
+      118-d*Math.sin(a),273.68,.152));
+    drop=Math.max(drop,last-arm);
+    shortest=Math.min(shortest,arm);
+    last=arm;
+  }
+  expect(shortest).toBeLessThan(4.5);
+  expect(drop).toBeLessThan(.19);
+});
+
 it('checks both triangles, not an averaged height across a sharp diagonal',()=>{
   const ridge=(s:number,z:number)=>s+z===1?12:0;
   expect(triangleHeight(.5,.5,1,ridge)).toBe(12);

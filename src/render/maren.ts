@@ -29,7 +29,10 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,
  mat.emissiveNode=attribute('color','vec3').mul(weave).mul(fill);
  const kit=tailoring(mat),{finish}=kit;
  const group=new T.Group();group.name='Maren';group.matrixAutoUpdate=false;scene.add(group);
- const {root,spine,head,tail,limbs,blink:closeLids}=await traveller(group,fill,model);
+ const {root,spine,head,tail,limbs,expressionAt}=await traveller(group,fill,model);
+ const bunch=tail.getObjectByName('TieMesh');
+ if(!(bunch instanceof T.Mesh)||bunch.morphTargetInfluences?.length!==2)throw new Error('Missing ponytail motion');
+ const ends=bunch.morphTargetInfluences;
  const sail=ashWing(root,limbs,kit),{wing,rig}=sail;
  finish();
  const collar=spine.children.filter(o=>o instanceof T.Mesh);
@@ -57,7 +60,7 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,
      hand.rotation.set(0,0,0);
    }
  }
- let progress=1,wave=false,reachHand=0;
+ let progress=1,wave=false,reachHand=0,focusX=0,focusY=0;
  function gesture(greeting:boolean){progress=0;wave=greeting;}
  return {takeOars,hand:(side:number)=>hands.frame.visible?hands.hand(side):group.visible?limbs.find(v=>v.k===side)?.hand:undefined,
    weight:()=>weight,step:()=>Math.floor(phase/PI),group,wing,head,limbs,root,rig,hands,gesture,eye(camera:T.PerspectiveCamera,visible:boolean,dt:number,st:Body,now:number,motion:boolean,look=0){
@@ -139,12 +142,27 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,
    const look=ground?(1-gait)*Math.sin(time*.87)*Math.max(0,Math.cos(time*.63)):0;
    head.rotation.set(-lean*.73*(1-wet)-wet*Math.min(lean*.9,.99-.65*deep)-spine.rotation.x*.54+.023*breath-(climb?.18:0),
      .037*sin(time*1.36)-spine.rotation.y*.61-.21*turn+.128*look,-bank*.32-.072*turn-.033*look-(ground?.74*spine.rotation.z:0));
-   if(!wet&&!climb&&st.mode!=='glide')head.rotation.x-=.64*Math.sin(gaze);
+   if(wet<.05&&!climb&&st.mode!=='glide')head.rotation.x-=.64*Math.sin(gaze);
    if(resting){head.rotation.set(.06,.16,0);spine.rotation.set(0,0,0);}
-   tail.rotation.set(.12+(.1*sin(phase-.54)+.17*fast)*gait+opened*.64+wet*.56+wind*.35,0,.085*sin(time*2.6)+gait*.17*sin(phase-.36)-turn*.28);
-   const blink=clamp(1-Math.abs(time%4.56-1.77)*13,0,1);
-   closeLids(resting?1:blink);
-   for(const {k,thigh,knee,foot,arm,elbow,hand} of limbs){
+   // The knot stays at the skull. The tips follow the previous bend
+   // through turns and continue to settle after the feet stop.
+   const sway=.06*sin(time*2.6)+gait*.14*sin(phase-.36)-turn*.24;
+   const trail=.11+(.1*sin(phase*2-.54)+.15*fast)*gait+opened*.64+wet*.56+wind*.35;
+   ends[0]=lerp(ends[0],clamp(3.8*(tail.rotation.z-sway)+.42*gait*sin(phase-1.24),-1,1),10);
+   ends[1]=lerp(ends[1],clamp(2*(tail.rotation.x-trail)+gait*(.39+.37*sin(phase*2-1.7)),0,1),12);
+   tail.rotation.set(lerp(tail.rotation.x,trail,17),0,lerp(tail.rotation.z,sway,19));
+   // Settle both eyes on a shared point, leading a turn. Let the upper
+   // lids follow vertical gaze and reopen more slowly than they close.
+   const clock=time%13.17;
+   const blinkAt=(at:number)=>1-T.MathUtils.smoothstep(Math.abs(clock-at),.018,clock<at?.092:.147);
+   const blink=Math.max(blinkAt(1.77),blinkAt(5.12),blinkAt(10.35),blinkAt(10.66));
+   const glance=clock<1.74?0:clock<2.59?.66:clock<5.08?.04:clock<6.43?-.72:clock<9.65?.12:clock<10.39?.46:0;
+   focusX=lerp(focusX,clamp(glance*(1-.8*gait)-.67*turn-.4*look,-1,1),29);
+   focusY=lerp(focusY,clamp(.73*sin(gaze)-.19*Math.abs(glance)+.1*sin(time*1.4),-1,1),21);
+   expressionAt(resting?1:blink,focusX,focusY);
+   for(const {k,thigh,knee,foot,arm,elbow,hand,fingers} of limbs){
+     const curl=fingers.morphTargetInfluences!;
+     curl[0]=lerp(curl[0],riding||oars!==undefined?1:float?clamp(opened*2,0,1):climb?.35:swim?.035:.1+.37*fast,23);
      const q=phase+(k>0?PI:0),c=cos(q),lift=Math.max(0,sin(q));
      let upper=-.09+gait*(-c*(.51+.36*fast)-.08),bend=.16+gait*(lift*(.71+.75*fast)+.04);
      let reach=gait*c*(.33+.29*fast)+.04,fold=-.21-gait*(.21+.63*fast),out=.128;
@@ -224,7 +242,7 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,
        fold=-.21-gait*(.17+.79*fast-(.13+.12*fast)*cos(q-.35));
        out=.119+gait*(.019+.034*fast-.024*swing);
      } else foot.rotation.z*=Math.exp(-14*dt);
-     if(k>0&&reachHand>.001){
+     if(k<0&&reachHand>.001){
        reach+=(-1.28-reach)*reachHand;
        fold+=((wave?-1.18+.19*sin(progress*19):-.34)-fold)*reachHand;
        out+=((wave?.43:.16)-out)*reachHand;

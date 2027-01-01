@@ -92,7 +92,7 @@ export function ashWing(root:T.Object3D,limbs:Limbs,kit:ReturnType<typeof tailor
      const [x,y,z]=point(u,.08);
      bead(sail,C.brass,x,y,z,.026,.024,.026);
    }
-   const grip=joint(hand,0,-.056,.026);grip.name='Grip';
+   const grip=joint(hand,-k*.015,-.048,0);grip.rotation.y=-k*.35;grip.name='Grip';
    seam(grip,C.edge,.017,[0,0,-.106],[0,0,.106]);
    for(const i of [-1,1]){
      bead(grip,C.brass,0,0,i*.102,.021,.021,.013);
