@@ -2,6 +2,12 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2027-01-01 · Single portrait input · Codex
+
+The owner chose the short mid-height ponytail and kept the peaceful expression of the front costume portrait. A local hair composite introduced a double contour at the forehead and temples. Discarded it. Each Sunburst edit used only the same original face crop and described the ponytail in words. The first set left long wisps and excess volume. The owner wanted a tidier silhouette. In the revised front portrait, profiles and four turning views, hair sweeps behind the ears and leaves the cheeks clear. The crown retains some lift. Tail length and strap placement vary. The owner has yet to approve a replacement.
+
+Removed superseded portrait and hair studies from the local reference set. Retired authoring scripts need the old portrait, six-view and hair files restored to reproduce the old textures. The game uses the packed asset. No runtime or bake change.
+
 ## 2027-01-01 · Simpler tied hair studies · Codex
 
 The owner allows a simpler hairstyle. Three local Sunburst sheets show a low ponytail, a folded loop and a shorter mid-height ponytail from the front, side, quarter and back. Each 1536 × 1024 PNG decoded successfully. The faces vary across these text-only studies. Keep the selected costume portrait for likeness.

@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2027-01-01 · Codex · Pair [Maren’s](docs/ART.md#maren) original face and calm expression with a neatly combed short mid-height ponytail. Keep freckles subtle. The playable model is unchanged.
+
 - 2027-01-01 · Codex · Allow a simpler tied hairstyle for [Maren](docs/ART.md#maren) while keeping the selected costume portrait for her face. Reference studies only. The game is unchanged.
 
 - 2027-01-01 · Codex · Record the rejection of the entire head in `a329dc7`, including the fixed gaze and excessive hair volume. The neutral pose retains the distortion. Retire the incremental refit approach. The playable file is unchanged. [Finding and next decision](docs/DEVLOG.md).
