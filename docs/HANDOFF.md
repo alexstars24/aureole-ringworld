@@ -4,7 +4,7 @@ Read [AGENTS](../AGENTS.md) first, including the shared-main procedure. This is 
 
 ## Where we are
 
-**Maren is playable and under review.** From `09425f7` rebuild without a bake. Press P for a closer shoulder view on foot. The fitted head, hair, hand shapes and motion use the compressed rig in `src/assets/character/maren.bin`. Keep one protagonist. Compare [all angles](ART.md#maren) against the selected costume and the two new studies. The face now responds to greetings and exertion. Check the upper hair masses in backlight, loose strands in motion, the jaw near the ear, saddle contact and full action transitions next. The local neutral Blender study predates this rig.
+**Maren is playable and under review.** From `7bf061f` rebuild without a bake. Press P for a closer shoulder view on foot. The fitted head, hair, hand shapes and motion use the compressed rig in `src/assets/character/maren.bin`. Keep one protagonist. Compare [all angles](ART.md#maren) against the selected costume and the two new studies. Hair now has its own directional lighting and moving temple locks. The face responds to greetings and exertion. Inspect the grouped ends on a bright background, the jaw below the ear, the scarf during sharp head turns, saddle contact and full action transitions next. The local neutral Blender study predates this rig.
 
 Keep the owner's reports of long loads, low teens and repeated movement stalls open. Compare `node tools/moving-body.mjs previous.html Ringworld.html` in both orders, on battery as well as AC. The December 31 changes overlapped rig loading and limited queued frames. See [measurements and remaining uncertainty](DEVLOG.md). Short hill runs cannot clear a sustained hitch report.
 

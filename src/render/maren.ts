@@ -29,7 +29,7 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,
  mat.emissiveNode=attribute('color','vec3').mul(weave).mul(fill);
  const kit=tailoring(mat),{finish}=kit;
  const group=new T.Group();group.name='Maren';group.matrixAutoUpdate=false;scene.add(group);
- const {root,spine,head,tail,limbs,expressionAt}=await traveller(group,fill,model);
+ const {root,spine,head,tail,limbs,expressionAt,drift}=await traveller(group,fill,model);
  const bunch=tail.getObjectByName('TieMesh');
  if(!(bunch instanceof T.Mesh)||bunch.morphTargetInfluences?.length!==2)throw new Error('Missing ponytail motion');
  const ends=bunch.morphTargetInfluences;
@@ -146,6 +146,11 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,
    if(resting){head.rotation.set(.06,.16,0);spine.rotation.set(0,0,0);}
    // The knot stays at the skull. The tips follow the previous bend
    // through turns and continue to settle after the feet stop.
+   // Keep the roots pinned while the loose ends lag changes of direction.
+   const lift=gait*(.5-.5*cos(phase*2-.86));
+   drift.set(lerp(drift.x,.012*turn+.005*gait*sin(phase-.88),12),
+     lerp(drift.y,.004*lift+.006*wet,16),
+     lerp(drift.z,-.012*fast-.008*lift-.019*opened-.059*impulse,10));
    const sway=.06*sin(time*2.6)+gait*.14*sin(phase-.36)-turn*.24;
    const trail=.11+(.1*sin(phase*2-.54)+.15*fast)*gait+opened*.64+wet*.56+wind*.35;
    ends[0]=lerp(ends[0],clamp(3.8*(tail.rotation.z-sway)+.42*gait*sin(phase-1.24),-1,1),10);

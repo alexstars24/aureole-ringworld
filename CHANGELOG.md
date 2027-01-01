@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2027-01-01 · Codex · Fit [Maren’s](docs/ART.md#maren) brow, cheeks, jaw and hairline to the multi-angle studies. Separate hair from cloth lighting, group the moving ponytail into waves and let the loose ends at the temples trail the head. [Field checks](docs/DEVLOG.md). No rebake.
+
 - 2027-01-01 · Codex · Reshape [Maren](docs/ART.md#maren) from front and profile studies. Rebuild the swept hair and ponytail, animate the cheeks, eyelids and mouth together and bring the greeting into sync across both views. [Checks and limits](docs/DEVLOG.md). No rebake.
 
 - 2027-01-01 · Codex · Refit Maren’s face and tied hair from [multiple views](docs/ART.md#maren). Correct handedness, grip, climbing and head movement after swimming. Bring the walking camera closer. Shorten the working agreement. See [checks and limits](docs/DEVLOG.md). No rebake.

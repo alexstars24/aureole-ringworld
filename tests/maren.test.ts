@@ -26,6 +26,26 @@ it('poses the shipping GLB, closes the lids and reuses both wrists in first pers
   const face=hero.head.getObjectByName('HeadMesh') as T.Mesh;
   const crown=hero.head.getObjectByName('CrownMesh') as T.Mesh;
   expect(crown.parent).toBe(hero.head);
+  // GLTFLoader normalises the byte channels and lowercases the custom attribute.
+  const tail=hero.head.getObjectByName('TieMesh') as T.Mesh;
+  expect(crown.material).toBe(tail.material);
+  expect(crown.material).not.toBe(body.material);
+  expect(face.material).not.toBe(crown.material);
+  for(const mesh of [crown,tail]){
+    const flow=mesh.geometry.getAttribute('_flow');
+    expect(flow.itemSize).toBe(4);
+    expect(flow.normalized).toBe(true);
+    expect(flow.count).toBe(mesh.geometry.getAttribute('position').count);
+    let error=0,min=1,max=0;
+    for(let i=0;i<flow.count;i++){
+      const length=Math.hypot(flow.getX(i)*2-1,flow.getY(i)*2-1,flow.getZ(i)*2-1);
+      error=Math.max(error,Math.abs(length-1));
+      min=Math.min(min,flow.getW(i));max=Math.max(max,flow.getW(i));
+    }
+    expect(error).toBeLessThan(.008);
+    expect(min).toBeLessThan(.1);
+    expect(max).toBeGreaterThan(.75);
+  }
   expect(crown.geometry.morphAttributes.position).toBeUndefined();
   expect(face.geometry.attributes.position.count).toBeLessThan(crown.geometry.attributes.position.count);
   expect(body.isSkinnedMesh).toBe(true);
