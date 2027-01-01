@@ -2,6 +2,10 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2027-01-01 · Expression and profile review · Codex
+
+The owner liked the previous rear view but found the face too tense, the head too square in profile and the sides tightly bound. Kept the rear photographs as a pixel-identical crop. For each new Sunburst study the original costume portrait was the only input. Dropped instructions about individual strands. Both short prompts produced some loose hair naturally. The tidier of the two studies has a softer expression, though the underside of the chin is still fairly straight. Both 2048 × 1152 sheets await review. No change to the playable model.
+
 ## 2027-01-01 · Single portrait input · Codex
 
 The owner chose the short mid-height ponytail and kept the peaceful expression of the front costume portrait. A local hair composite introduced a double contour at the forehead and temples. Discarded it. Each Sunburst edit used only the same original face crop and described the ponytail in words. The first set left long wisps and excess volume. The owner wanted a tidier silhouette. In the revised front portrait, profiles and four turning views, hair sweeps behind the ears and leaves the cheeks clear. The crown retains some lift. Tail length and strap placement vary. The owner has yet to approve a replacement.
