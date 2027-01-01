@@ -2,6 +2,12 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2027-01-01 · Head rejected after the profile pass · Codex
+
+The owner rejected the entire face again. The assumption that a better outline justified shipping the refit failed. In a temporary quay preview, set all five HeadMesh influences to zero after posing. Compare the same three cameras at rest, in three-quarter view and in profile. The lip corners relax slightly. The fixed stare, pinching through the middle of the face and abrupt transition into the jaw remain. This rules out animation alone. The test retains the texture, lighting and head pose. The owner also rejected the thickness of the hair and the alarmed, lifeless gaze at rest. The unposed crown spans about 161 mm across a band 65 ± 4 mm above the head reference, where the corresponding head vertices span about 126 mm within the same depth range of −25 to 97 mm. Those are outer extents including flyaways, not a measure of strand thickness. Rebuild the hair volume around the new skull.
+
+Retire the accumulated displacements on this head. Use the costume study for identity. Compare a clean head and neck on the body without colour or hair, then with the same neutral light and a simple hair mass. Fit both orbits, jaw and mouth as parts of that volume before rebuilding expressions. The choice of an anatomical source is open. No replacement asset has been downloaded. The previous two heads are comparison material only. The game still uses `a329dc7`.
+
 ## 2027-01-01 · Maren in profile and on the clothed figure · Codex
 
 The owner rejected the face in `ed4863a`. Compare from the same quay with the head in context. Use a 14.1° vertical field at 1.35 m, a 12° half figure at 3.85 m and a 13° full figure at 7.45 m. Turn through both quarters and the side. Keep the studio studies separate from the in-game comparisons. The studies disagree on facial depth.
