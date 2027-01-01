@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2027-01-01 · Codex · Reshape [Maren’s](docs/ART.md#maren) eye sockets, nose, mouth, jaw and neck together. Settle the chin at rest and check lid coverage against both irises during expressions. [Review and timings](docs/DEVLOG.md). Rebuild from `ed4863a` without a bake.
+
 - 2027-01-01 · Codex · Refit [Maren’s](docs/ART.md#maren) face and neck from several angles, close the lids around the eyes, separate the tied waves and fit the scarf over the shoulders. [Motion and timing checks](docs/DEVLOG.md). Keep Three.js and WebGPU. Reserve [Deep Space](docs/LANDSCAPES.md#world-generation-study) for the world study. No rebake.
 
 - 2027-01-01 · Codex · Fit [Maren’s](docs/ART.md#maren) brow, cheeks, jaw and hairline to the multi-angle studies. Separate hair from cloth lighting, group the moving ponytail into waves and let the loose ends at the temples trail the head. [Field checks](docs/DEVLOG.md). No rebake.

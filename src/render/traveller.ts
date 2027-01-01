@@ -117,7 +117,11 @@ export async function traveller(group:T.Group,fill:any,model?:T.Group){
       arm:joint('Arm'+s),elbow:joint('Elbow'+s),hand};
   });
   function expressionAt(close:number,x:number,y:number,smile:number,effort:number){
-    expression[0]=close;expression[1]=x;expression[2]=y*(1-close);
+    // Ease the horizontal rotation under the lid only at the end of
+    // closure, where the oblique rim can otherwise cross the lid.
+    expression[0]=close;
+    expression[1]=x*(1-T.MathUtils.smoothstep(close,.8,1));
+    expression[2]=y*(1-close);
     expression[3]=smile;expression[4]=effort;
   }
   return {root,spine,head,tail,limbs,expressionAt,drift:drift.value};

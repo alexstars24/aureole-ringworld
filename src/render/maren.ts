@@ -140,7 +140,10 @@ export async function createMaren(scene:T.Scene,energy:any,fabric:T.DataTexture,
    spine.rotation.x=runPitch*.21*gait+(ground?.097*Math.exp(-st.landed*9):0);
    spine.rotation.z=.033*gait*cos(support)+turn*(.056+.085*fast)+wet*.04*sin(phase);
    const look=ground?(1-gait)*Math.sin(time*.87)*Math.max(0,Math.cos(time*.63)):0;
-   head.rotation.set(-lean*.73*(1-wet)-wet*Math.min(lean*.9,.99-.65*deep)-spine.rotation.x*.54+.023*breath-(climb?.18:0),
+   // Lower the chin at ease. Let the existing stride and look limits
+   // take over when running or following a steep slope.
+   const settle=ground?(1-gait)*.055*Math.max(0,Math.cos(gaze*2)):0;
+   head.rotation.set(settle-lean*.73*(1-wet)-wet*Math.min(lean*.9,.99-.65*deep)-spine.rotation.x*.54+.023*breath-(climb?.18:0),
      .037*sin(time*1.36)-spine.rotation.y*.61-.21*turn+.128*look,-bank*.32-.072*turn-.033*look-(ground?.74*spine.rotation.z:0));
    if(wet<.05&&!climb&&st.mode!=='glide')head.rotation.x-=.64*Math.sin(gaze);
    if(resting){head.rotation.set(.06,.16,0);spine.rotation.set(0,0,0);}

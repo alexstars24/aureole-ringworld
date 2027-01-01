@@ -2,6 +2,20 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2027-01-01 · Maren in profile and on the clothed figure · Codex
+
+The owner rejected the face in `ed4863a`. Compare from the same quay with the head in context. Use a 14.1° vertical field at 1.35 m, a 12° half figure at 3.85 m and a 13° full figure at 7.45 m. Turn through both quarters and the side. Keep the studio studies separate from the in-game comparisons. The studies disagree on facial depth.
+
+The old outer socket hid the eye in profile. Deepening it alone exposed the side of the globe through the temple. A forward brow crowded the lid and sharp depressions beside the nose pinched the cheeks. Discard those trials. Refit the socket, eyelids, globe, tear line and lashes together. Ease the temple hair back. Rebuild the curve from forehead to chin and bring the neck and collar under the head. Lower the chin slightly at rest. Preserve the same costume, camera distances, skeleton, face vertex count and five expression channels. No world bake. Packed rig 3,942,973 → 3,950,653 bytes. Offline file 26,647,718 → 26,658,031 bytes.
+
+Locate the eye probes from the iris texture islands. Check 55 rays per eye during a blink, including opposing gaze and expression extremes. A separate raster check found a sliver under the closed lid at an oblique angle during a forced full sideways smile. Ease out horizontal gaze over the last fifth of closure. With the closed pose and that correction, the sampled front and six oblique views showed no exposed globe. This leaves intermediate expressions and uncommon angles for visual review.
+
+Check 20 poses and the first-person hand views for climbing, swimming, riding, gliding and waving. Review the 253-frame quay walk, run, jump and landing, followed by a staged greeting and orbit on the hill. The video is stepped at 24 Hz. The boot still dips 12.5 mm below support on a steep descent. The gaze can read as fixed from the front and the lip corners tense during the greeting. The ponytail ends still group into angular locks. The face is a playable iteration. The owner has not approved its likeness.
+
+Third person uphill, 1512 × 920 at device scale 2 in temporary Chrome profiles. Five seconds settling followed by 12 seconds moving per build. See the preceding profile entry for commands. The first series spanned a lid sleep and wake. At 1920 pixels the previous and new builds measured 26.4 and 19.4 fps. Adaptive in reverse order gave 32.6 and 35.7 fps at different widths. The new build had five adaptive frames above 100 ms, maximum 209.6 ms. Retain as observations only.
+
+After wake, power readings varied. First fixed run, revised then previous, 27.7 and 29.7 fps, p95 51.0 and 43.6 ms, maxima 159.4 and 136.1 ms with three and one frames over 100 ms. Adaptive, previous then revised, 33.0 fps at 1439–1525 pixels and 38.7 at 1615. The revised build had no frame over 50 ms in that adaptive sample. Repeating fixed at 1920 in the opposite order on battery gave 28.0 and 28.2 fps, p95 54.9 and 51.5 ms, maxima 86.0 and 123.7 ms, zero and one frames over 100 ms. Ready marks 10.06 and 8.35 s. Frame pacing and startup remain open. The samples do not isolate the cause of the stalls. Build, three workshop checks and 375 tests passed.
+
 ## 2027-01-01 · Maren’s profile and eyelids · Codex
 
 Compare with `53a8117` using `npm run build`. No world inputs changed. Keep Deep Space for [world generation](LANDSCAPES.md#world-generation-study). The previous log applied it to the character in error. Retire the Unity comparison from the active plan.

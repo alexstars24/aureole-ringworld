@@ -70,6 +70,26 @@ it('poses the shipping GLB, closes the lids and reuses both wrists in first pers
     expect(peak).toBeLessThan(2.001);
   }
 
+  // Follow the iris centres through refits. Their shared atlas patch is
+  // also used by the corneal reflection in traveller.ts.
+  const {position,uv}=face.geometry.attributes;
+  const irises=[new T.Box3(),new T.Box3()];
+  for(let i=0;i<position.count;i++){
+    if(Math.abs(uv.getX(i)*3072-2432)>128||Math.abs(uv.getY(i)*2048-1152)>128)continue;
+    const point=new T.Vector3().fromBufferAttribute(position,i);
+    irises[point.x<0?0:1].expandByPoint(point);
+  }
+  const centres=irises.map(box=>{
+    const size=box.getSize(new T.Vector3());
+    expect(size.x).toBeGreaterThan(.01);
+    expect(size.x).toBeLessThan(.016);
+    expect(size.y).toBeGreaterThan(.01);
+    expect(size.y).toBeLessThan(.016);
+    return box.getCenter(new T.Vector3());
+  });
+  expect(centres[1].x-centres[0].x).toBeGreaterThan(.05);
+  expect(centres[1].x-centres[0].x).toBeLessThan(.07);
+
   // Test the visible eye surface through the eyelids. A blink weight
   // of one alone doesn't rule out a crescent of exposed sclera.
   function visibleEyes(){
@@ -85,7 +105,7 @@ it('poses the shipping GLB, closes the lids and reuses both wrists in first pers
     const dir=new T.Vector3(0,0,-1).applyQuaternion(rotation);
     for(let side=0;side<2;side++){
       for(let dx=-10;dx<=10;dx+=2)for(let dy=-3;dy<=3;dy+=1.5){
-        v.set(.0074+(side?1:-1)*(.028+.001*dx),.100+.001*dy,.16);
+        v.set(centres[side].x+.001*dx,centres[side].y+.001*dy,.16);
         ray.set(face.localToWorld(v),dir);
         const hit=ray.intersectObject(face,false)[0];
         if(!hit?.face)throw new Error('Missing eye socket');
@@ -99,6 +119,15 @@ it('poses the shipping GLB, closes the lids and reuses both wrists in first pers
   hero.update(1/60,st,1.77);
   expect(face.morphTargetInfluences![0]).toBeCloseTo(1);
   expect(visibleEyes()).toEqual([0,0]);
+  const weights=face.morphTargetInfluences!;
+  const blink=weights.slice();
+  for(const side of [-1,1]){
+    weights[1]=side;
+    weights[3]=side>0?1:0;
+    weights[4]=side<0?1:0;
+    expect(visibleEyes()).toEqual([0,0]);
+  }
+  weights.splice(0,weights.length,...blink);
   hero.update(1/60,st,2.1);
   for(const count of visibleEyes())expect(count).toBeGreaterThan(22);
   for(const limb of hero.limbs){
@@ -156,7 +185,7 @@ it('poses the shipping GLB, closes the lids and reuses both wrists in first pers
 
   // Check the deformed lip corners in head space, including the return to rest.
   const corners=[-1,1].map(sign=>{
-    const p=new T.Vector3(),target=new T.Vector3(.0074+sign*.02,.04,.1);
+    const p=new T.Vector3(),target=new T.Vector3((centres[0].x+centres[1].x)/2+sign*.02,.046,.1);
     let vertex=0,best=Infinity;
     for(let i=0;i<face.geometry.attributes.position.count;i++){
       face.getVertexPosition(i,p);
