@@ -2,6 +2,10 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2027-01-01 · Return to the front portrait · Codex
+
+The owner rejected the pointed profile, arranged side locks and raised chin. The previous claim that the chin looked softer missed how prominent the nose and chin had become together. Retired the multi-angle trials. A single Sunburst edit used the original portrait alone and requested a hairstyle change with the frontal pose and expression preserved. Checked the 1024 × 1024 result at eye level. Hair clears the cheeks and the tail shows beside the neck. A frontal view cannot establish the tie height. Keep the original and rear view unchanged pending review. No change to the model.
+
 ## 2027-01-01 · Temple hair and jaw contour · Codex
 
 Leaving the sides unspecified brought back long curls from the original portrait. Used that portrait alone for two Sunburst sheets with one loose direction for the sides. Most of the hair now sweeps back and the cheeks stay visible. The first sheet shows the front and both profiles. The second shows both quarters and a profile with a softer chin. The jaw still looks straighter in the first left-facing view. Check this against the original before settling the head shape. Both PNGs decoded at 2048 × 1152. The original and rear study are unchanged. No runtime changes.
