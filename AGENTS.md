@@ -6,13 +6,14 @@ An original single-player exploration adventure on a small inhabited ring. Enter
 
 Read the shared instructions in `~/Desktop/AI/` on the owner's Mac. Check the [current handoff](docs/HANDOFF.md), latest [development log](docs/DEVLOG.md) and [changelog](CHANGELOG.md). The repository must stand alone elsewhere.
 
-- Start with what the player experiences. Challenge old judgements, including this file. Rebuild a failing approach when local changes leave the same problem. Prioritise improvements visible in play and fix stalls, flicker and broken contact promptly.
-- Within agreed work, investigate and fix defects directly. For choices that could redirect hours of work, discuss the alternatives, evidence, costs, risks and recommendation in conversation. Avoid approval popups for routine choices. Answer standalone questions directly.
+- Judge the result in play. Question proposals from anyone, including the owner and yourself. Explain disagreement with evidence and recommend a better approach. Replace failed assumptions, code or guidance. Fix visible defects, stalls and flicker first.
+- Own technical decisions. While the result falls short, keep testing and improving it. Discuss major changes of direction in conversation, with their visible consequences, alternatives and a recommendation. Never delegate routine implementation choices through a poll.
 - Reply concisely in the owner's language. In Chinese use English（中文） for each occurrence of specialist terms and in-world names. Keep UI labels, game text, code, comments, documentation and commits in English.
 - Protect saves, preferences, unpublished work and personal information. Ask before moving, renaming or deleting owner files or downloading assets. Use free, credited resources and original designs. Never send personal details to external services.
 
 ## Making and checking changes
 
+- Keep Three.js and WebGPU. Study Deep Space for whole-world generation. Use the selected character studies for likeness.
 - For characters, develop several reference angles around the chosen identity. Compare the same model from both sides, front, rear, above and below. Use discrepancies across views to revise the underlying form. Check the same silhouette in direct light, shade and backlight. Check the full body and expressions in motion, then the same gesture in both player views. [Maren](docs/ART.md#maren) remains under review.
 - Preserve keyboard, single-click trackpad, controller, remapping and reduced-motion play. Keep the existing residents and saves. Follow [game design](docs/GAME_DESIGN.md), [system ownership](docs/TECHNICAL_DESIGN.md#ownership) and [art workshop](art/README.md). Verify provenance and keep [credits](ASSETS.md) current.
 - Use [field checks](docs/PLAYTESTING.md). Cross transitions, reverse, return and check another location. Test physical contact and usable clearance. Compare walking height and overhead views. Measure motion on the real GPU when the owner is not playing. Separate matched-pixel measurements from adaptive play, record long frames and disclose failures. Preserve quality and investigate budget warnings.

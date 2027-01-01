@@ -57,9 +57,50 @@ it('poses the shipping GLB, closes the lids and reuses both wrists in first pers
   }
   expect(worst).toBeLessThan(1e-5);
   expect(Math.max(...skinIndex.array)).toBeLessThan(body.skeleton.bones.length);
+  // Positions and surface normals must follow all five facial poses.
+  const normalTargets=face.geometry.morphAttributes.normal!;
+  expect(normalTargets).toHaveLength(5);
+  for(const target of normalTargets){
+    expect(target.count).toBe(face.geometry.attributes.normal.count);
+    let peak=0;
+    for(let i=0;i<target.count;i++){
+      peak=Math.max(peak,Math.hypot(target.getX(i),target.getY(i),target.getZ(i)));
+    }
+    expect(peak).toBeGreaterThan(.01);
+    expect(peak).toBeLessThan(2.001);
+  }
+
+  // Test the visible eye surface through the eyelids. A blink weight
+  // of one alone doesn't rule out a crescent of exposed sclera.
+  function visibleEyes(){
+    // Only the globe and iris rotate with horizontal gaze. This identifies
+    // both surfaces even though lashes and sclera share a white texel.
+    const horizontal=face.geometry.morphAttributes.position![1];
+    const v=new T.Vector3();
+    face.updateWorldMatrix(true,false);
+    const eyes=[0,0];
+    const ray=new T.Raycaster();
+    ray.layers.mask=face.layers.mask;
+    const rotation=face.getWorldQuaternion(new T.Quaternion());
+    const dir=new T.Vector3(0,0,-1).applyQuaternion(rotation);
+    for(let side=0;side<2;side++){
+      for(let dx=-10;dx<=10;dx+=2)for(let dy=-3;dy<=3;dy+=1.5){
+        v.set(.0074+(side?1:-1)*(.028+.001*dx),.100+.001*dy,.16);
+        ray.set(face.localToWorld(v),dir);
+        const hit=ray.intersectObject(face,false)[0];
+        if(!hit?.face)throw new Error('Missing eye socket');
+        const {a,b,c}=hit.face;
+        if([a,b,c].some(i=>horizontal.getX(i)!==0||horizontal.getZ(i)!==0))eyes[side]++;
+      }
+    }
+    return eyes;
+  }
   st.landed=1;
   hero.update(1/60,st,1.77);
   expect(face.morphTargetInfluences![0]).toBeCloseTo(1);
+  expect(visibleEyes()).toEqual([0,0]);
+  hero.update(1/60,st,2.1);
+  for(const count of visibleEyes())expect(count).toBeGreaterThan(22);
   for(const limb of hero.limbs){
     const sole=limb.foot.children[0] as T.Mesh;
     sole.geometry.computeBoundingBox();

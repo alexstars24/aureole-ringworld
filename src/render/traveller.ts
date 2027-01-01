@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { attribute, texture, uv, vec2, vec3, normalView, smoothstep, normalViewGeometry, normalize, dot, mat3,
+import { attribute, bumpMap, texture, uv, vec2, vec3, normalView, smoothstep, normalViewGeometry, normalize, dot, mat3,
   modelViewMatrix, positionViewDirection, diffuseColor, uniform, positionGeometry, positionLocal } from 'three/tsl';
 import { NEAR_CASTER } from './shadows.ts';
 import source from '../assets/character/maren.bin?url';
@@ -19,7 +19,9 @@ class SkinLight extends T.PhysicalLightingModel {
 }
 
 function skinChart(){
-  return uv().x.greaterThan(.667).and(uv().y.lessThan(.5)).select(1,0);
+  const front=uv().x.greaterThan(.667).and(uv().y.lessThan(.5));
+  const sides=uv().x.lessThan(.46).and(uv().y.greaterThan(.58));
+  return front.or(sides).select(1,0);
 }
 
 // Hair uses the same shadowed light input as the rest of the world. The
@@ -36,7 +38,7 @@ class FibreLight extends T.PhysicalLightingModel {
     const cross=dot(along,H);
     const glint=cross.add(.075).pow2().oneMinus().max(0).pow(34);
     const soft=cross.sub(.16).pow2().oneMinus().max(0).pow(10);
-    const sheen=vec3(.017,.016,.015).mul(glint).add(vec3(.016,.011,.007).mul(soft));
+    const sheen=vec3(.023,.021,.019).mul(glint).add(vec3(.021,.015,.009).mul(soft));
     const fibre=diffuseColor.rgb;
     const through=dot(V,L).negate().max(0).pow(3).mul(access.pow2());
     const scatter=fibre.mul(vec3(.68,.45,.28)).mul(through);
@@ -75,11 +77,17 @@ export async function traveller(group:T.Group,fill:any,model?:T.Group){
   const iris=smoothstep(.89,.96,disc.length()).oneMinus();
   const skin=skinChart();
   portrait.setupLightingModel=()=>new SkinLight();
-  const sky=disc.sub(vec2(-.23,-.26)).add(normalView.xy.mul(vec2(.59,-.59)));
-  const reflection=smoothstep(.032,.205,sky.mul(vec2(.84,1.34)).length()).oneMinus();
+  // The corneal surface turns with the eye. Move the sky reflection with
+  // the viewing ray and keep the iris pigment attached to the globe.
+  const sky=normalViewGeometry.xy.mul(2).sub(positionViewDirection.xy);
+  const glint=sky.sub(vec2(-.24,.21)).mul(vec2(.86,1.16));
+  const reflection=smoothstep(.045,.208,glint.length()).oneMinus();
+  const vault=smoothstep(.04,.46,sky.y).mul(smoothstep(.48,1.1,sky.y).oneMinus());
   // Use the same horizon and lamp light as the face, including at night.
-  const highlight=fill.mul(iris).mul(reflection.mul(.89).add(smoothstep(.16,.65,sky.y.negate()).mul(.045)));
-  portrait.roughnessNode=skin.mul(-.17).add(.84).sub(iris.mul(.445));
+  const highlight=fill.mul(iris).mul(reflection.mul(.94).add(vault.mul(.078)));
+  const pigment=texture(map).g;
+  portrait.normalNode=bumpMap(pigment,skin.mul(.00029),normalViewGeometry);
+  portrait.roughnessNode=skin.mul(pigment.mul(-.18).sub(.142)).add(.84).sub(iris.mul(.485));
   portrait.emissiveNode=bounce.mul(vec3(.97,1,1.03)).add(highlight);
   const hair=cloth.clone();
   hair.setupLightingModel=()=>new FibreLight();

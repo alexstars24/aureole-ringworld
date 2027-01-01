@@ -2,6 +2,26 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2027-01-01 · Maren’s profile and eyelids · Codex
+
+Compare with `53a8117` using `npm run build`. No world inputs changed. Keep Deep Space for [world generation](LANDSCAPES.md#world-generation-study). The previous log applied it to the character in error. Retire the Unity comparison from the active plan.
+
+Match the two quay builds at 1.35 m and 14.1°. Align the front studies by the eyes and compare both quarters, profile, above and below. Check the same head in grey. The original cheeks narrowed too early and the chin ended in a flat shelf. Sharpening the nose and pulling back the throat made the profile worse. A triangular mark remained under the chin even after smoothing. It showed up in the unlit colour alone. Move the underside off the frontal projection and onto the ear and neck chart. Check the seam from below. See [multi-camera likeness work](https://80.lv/articles/creating-a-fantasy-character-with-a-whimsical-lantern-intricate-clothing) and [eyelid contact](https://dev.epicgames.com/documentation/en-us/unreal-engine/digital-humans?application_version=4.27) for techniques. Only the existing studies and project assets supply artwork.
+
+Reshape the lid margins, reduce the exposed iris and shade the globe under the upper lid. The head carries normals for all five expression targets. Check 55 front-facing rays per eye open and shut. Separate the waves at the temples, nape and tie. Fit the scarf over the coat and strap. Give the back and palm of each hand distinct texture space. The same skeleton, controls and cameras remain. Packed rig 3,264,696 → 3,942,973 bytes, offline game 25,743,203 → 26,647,718. Head 9,342 vertices, crown 35,083, tail 13,675. The GLB viewed alone lacks the runtime hair and skin response.
+
+Build, 375 tests and three art checks passed. In a separate frontal raster check, the old closed lids still exposed part of each eye. No globe pixels were visible in the revised full blink across five gaze and expression combinations. This does not establish every oblique or intermediate pose. Check 20 poses, the five first-person hand views and the quay walk, run, jump and landing. Check a staged greeting and a turn on the hill at s 10863, z −415. The lowest boot point still reaches 12.5 mm below support downhill. Watch the hard clumps at the end of the tie, the uniform hairline, the lid fold and the depth of the cheeks in three-quarter view. Likeness remains open. The next major decision is whether to rebuild the head from a rights-cleared anatomical scan with a separate groom while preserving Maren's identity. [Capture and expression reference](https://vgl.ict.usc.edu/Research/DigitalEmily/).
+
+M4 Air on AC, temporary Chrome profiles, third person, 1512 × 920 at device scale 2, five seconds settling and 12 seconds uphill per build. Run `HILL_ONLY=1 SECONDS_RUN=12 node tools/moving-body.mjs Ringworld.html previous.html`. For fixed samples insert `d.fixScale(.635)` before reading the player state. Compare moving frames in recorded order.
+
+| Order | Width | fps | p95 ms | Max ms | Over 50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Previous / revised | 1920 | 32.6 / 32.4 | 36.7 / 36.9 | 47.8 / 52.5 | 0 / 1 |
+| Revised / previous, adaptive | 1599 | 39.2 / 39.2 | 29.7 / 30.3 | 46.0 / 55.9 | 0 / 1 |
+| Revised / previous | 1920 | 32.1 / 32.4 | 35.7 / 37.2 | 46.0 / 53.2 | 0 / 2 |
+
+Ready 8.02–8.11 s revised, 7.99–8.07 s previous. Click to first GPU queue completion 340–493 ms revised, 155–497 ms previous. No moving frame over 100 ms here. No measured speedup. The short local runs exclude network time, the first camera switch and sustained travel. Long loads and periodic stalls reported by the owner remain open.
+
 ## 2027-01-01 · Maren in sunlight · Codex
 
 From `7bf061f` run `npm run build` without a bake. Compare the same quay lens at 1.35 m and 14.1° from both sides, front, above, below and behind. Check head turns on the hill at s 10863, z −415. The [Deep Space valley study](https://github.com/Eray114514/Deep-Space/blob/bcd7eb1c111cc1a0371e31554d109eca110dd392/.github/readme/shafts.webp) shows how grouped forms retain their own light and shade at distance. Reviewed the linked foliage, film and shutter sources. Applied the principle to the traveller with local mesh data and the existing shadowed sun. No external assets, film pass or extra scene draws.
