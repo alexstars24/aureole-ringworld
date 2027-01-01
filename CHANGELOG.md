@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2027-01-01 · Codex · Keep [Maren’s](docs/ART.md#maren) approved front and rear views fixed. Revisit only the two side views after the owner rejected their shape. No game change.
+
 - 2027-01-01 · Codex · Keep [Maren’s](docs/ART.md#maren) selected face, hide the offset ponytail in the level front study and prioritize the original rear silhouette for third-person play. Reference work only.
 
 - 2027-01-01 · Codex · Return to a single level frontal [portrait](docs/ART.md#maren) after the profile studies changed Maren’s expression and head angle. Keep the original face and rear hair reference. No game change.

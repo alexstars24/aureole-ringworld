@@ -2,6 +2,10 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2027-01-01 · Profile revision · Codex
+
+The owner approved the corrected front and rear and rejected both profiles. The first retry kept nearly the same facial projection at matched head height. A second study shortened the apparent ear-to-nose distance and softened the brow. A straight segment remains under the chin. Both profiles and the comparison strip are pending review. Verified the front and rear files against their original checksums. No runtime changes.
+
 ## 2027-01-01 · Selected portrait and rear silhouette · Codex
 
 The owner chose the new level portrait except for the ponytail showing on one side of the neck. Used a local mask to apply the Sunburst repair below the ear. A pixel comparison against the 1024 × 1024 input found 13,750 changed pixels, confined to x 610–723 and y 465–609. The original rear study is byte-identical. The profiles use the corrected front and a crop of the straight rear view. The tie sits close to the tops of the ears and the ends reach the scarf. Highlights differ slightly across views. Keep the rear as the primary guide to hair in play. These are reference images only. The live head remains a placeholder.
