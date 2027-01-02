@@ -2,6 +2,18 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2027-01-02 · The Narrows below Cedarholt · Codex
+
+The owner found the first regional pass visually inadequate at every distance. The new review follows one bend from the forest to the bar, across the channel and above the divide. The procedural terrain, woody vegetation and local exposure work in [Deep Space](https://github.com/Eray114514/Deep-Space/tree/bcd7eb1c111cc1a0371e31554d109eca110dd392/src) informed the study. Ringworld uses its own code, materials and world coordinates.
+
+Bake v5 again. The first wall was too uniform, and the next cut produced smooth isolated cones. Cut tributaries, let the existing erosion pass move the soil and expose the resistant inclined beds afterwards. Terrain tests sample the channel along a continuous 550 m reach and check that the saddle reads between higher crests. Check the [review route](LANDSCAPES.md#the-narrows) at more than one sun angle. Close vegetation still shows repetitions and the highest cliffs are very steep.
+
+The first wet-rock shader exhausted the WebGPU vertex output limit. Pack the joint, lip and distance into one varying, and the water survey into another. The independent close-plant batches keep their rooted sites in 8 m cells. Cull the occupied volume of each cell, then the individual instances. A paired depth test rejects large gaps before darkening contacts. The light meter estimates local log luminance with a variance-dependent weight. Water and its reflected rays use the same bank ripples.
+
+Compared 23 matched views with `2d6957c`. Walking into the original preview angle ran into rocks, so use (7826, 2) at yaw 0.32 radians to follow the bar. The last foliage cut retires inner leaves before the rooted stems. Remove the narrow rush heads whose stems disappeared at grazing angles. The opening point and camera of the main release are unchanged.
+
+In two nine-second third-person runs with the same 1738-pixel buffer, the new build moved 28 and 39 m at 23.7 and 21.2 fps, with a longest frame of 78.9 ms. The old build moved 42 m each way at 25.4 and 25.2 fps. The changed rocks and slope affect the actual route. The recorded ready marks were 8.38 s and 8.13 s respectively. No movement sample exceeded 100 ms. The frame cost remains open. A character test timed out under simultaneous preview load. All 379 game tests and three asset tests passed in the separate full run with the existing timeouts.
+
 ## 2027-01-02 · Cedar Vale catchment and forest light · Codex
 
 Rebuild with `npm run bake`. Version 5 includes four filtered sky coefficients per 16 m cell. The first regional solve left too little low ground, a steep logging turn and a high doorway. Narrowing the uplift, protecting the haul approach and grading along the street restored the existing travel checks. The haul section now peaks at 6.53% on the two-metre samples. The dry share with under 25 m of relief in a 200 m square is 15,254 of 27,666 samples across the ring. The field atlas has been regenerated.

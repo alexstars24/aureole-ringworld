@@ -6,6 +6,7 @@ import { parseWorld } from '../../src/ring/field.ts';
 import { cinder, quarry } from '../../src/ring/habitats.ts';
 import { contributingArea, rootDrainage, shapeBanks, quantiseHeight as quant } from './watershed.ts';
 import { horizonMap } from './horizon.ts';
+import {narrows,exposeBeds} from './narrows.ts';
 import { cedarBasin } from './cedar.ts';
 import { banks, backwater } from './banks.ts';
 import { carveVault } from './basins.ts';
@@ -117,6 +118,7 @@ escarpments(H,rivers);
 banks(H,rivers);
 badlands(H,rivers);
 cedarBasin(H,rivers);
+narrows(H,rivers);
 // A road crosses the finished valley, not the buried rough rock.
 for(const [x,v] of rivers.entries()){
   roads[x]=Math.max(v.level+3,H[idx(x,Math.round((v.road+HW)/DX-.5))]);
@@ -209,6 +211,7 @@ for(let x=0;x<NX;x++) {
 }
 landforms(H,W);
 weatherSlopes(H,W,rivers);
+exposeBeds(H);
 highDivide(H,W);
 terraces(H,W,rivers);
 // Cut the towpath *after* grading the towns. A forward/backward slope limit

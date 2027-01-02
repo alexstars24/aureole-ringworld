@@ -4,7 +4,7 @@ Read [AGENTS](../AGENTS.md) first, including the shared-main procedure. This is 
 
 ## Where we are
 
-**Cedar Vale is the first playable region under review.** Run `npm run bake` before building. The v5 sky survey accompanies the new valley relief. Review [the route](LANDSCAPES.md#cedar-vale-in-play) from the grass, street and air. Retain the main river, resident access, glass and inhabited arch. Further regions, full building replacement and resource streaming remain open.
+**The Narrows below Cedarholt is the current visual study in Cedar Vale.** Start at strip position (7826, 4), looking 27° along the bank, or use the [review views](LANDSCAPES.md#the-narrows). Run `npm run bake` before building. The v5 sky survey accompanies the new valley relief. Review [the route](LANDSCAPES.md#cedar-vale-in-play) from the grass, street and air. Retain the main river, resident access, glass and inhabited arch. Further regions, full building replacement and resource streaming remain open.
 
 **Maren ships provisionally.** The owner still finds her unnatural and has paused further character work. The owner has started the world rebuild in Cedar Vale. The owner rejected both the head in `a89c80b` and the next local version. The replacement keeps the [approved front, both profiles and rear](ART.md#maren). Compare the unposed game model against those studies, especially the expression from the front and three-quarter angles, temple roots, ear folds and the shape of the rear hair. The rear should read in relief without the colour atlas. Likeness is still open. Leave movement and expression work separate. A normal build includes the new asset. Keep saddle and slope checks open. Keep [world generation](LANDSCAPES.md#world-generation-study) separate.
 

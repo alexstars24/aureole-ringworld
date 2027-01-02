@@ -8,7 +8,7 @@ import {layoutVillages} from '../src/ring/villages';
 import {CIRC,NX,NZ} from '../src/ring/const';
 import {roadAt} from '../src/ring/trails';
 import {Masonry} from '../src/ring/masonry';
-import {reservoir,upperBend,seats} from '../src/ring/country';
+import {reservoir,upperBend,seats,valley} from '../src/ring/country';
 import {fieldStops,matched,households,visit,has,trace,reflections,recollection} from '../src/game/journey';
 const w=parseWorld(zlib.inflateSync(fs.readFileSync('src/assets/world.bin')),JSON.parse(fs.readFileSync('src/assets/places.json','utf8')));
 const ground=(s:number,z:number)=>sampleField(w.height,s,z);
@@ -163,4 +163,27 @@ it('reserves long low banks for walking and real high relief at the divide',()=>
   expect(regions[3].steep/regions[3].dry).toBeLessThan(.29);
   for(const i of [1,7])expect(regions[i].low/regions[i].dry).toBeGreaterThan(.65);
   expect(regions[7].water).toBeGreaterThan(regions[7].dry*.24);
+});
+
+it('keeps a continuous deep channel below the two shoulders of the Narrows',()=>{
+  let shallowest=Infinity;
+  for(let s=7660;s<=8210;s+=2){
+    const {centre}=valley(s);
+    for(let dz=-6;dz<=6;dz+=2){
+      const z=centre+dz;
+      shallowest=Math.min(shallowest,sampleField(w.water,s,z)-ground(s,z));
+    }
+  }
+  expect(shallowest).toBeGreaterThan(2);
+  const shoulder=(s:number)=>{
+    const {centre,level}=valley(s);
+    // Measure the skyline along a transect. The ridge bends across
+    // the strip and each summit sits a different distance inland.
+    let high=0;
+    for(let z=300;z<=580;z+=4)high=Math.max(high,ground(s,centre+z)-level);
+    return high;
+  };
+  const saddle=shoulder(7940);
+  expect(saddle).toBeGreaterThan(120);
+  expect(Math.min(shoulder(7800),shoulder(8050))-saddle).toBeGreaterThan(100);
 });

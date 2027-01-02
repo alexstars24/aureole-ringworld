@@ -1,7 +1,7 @@
 import { RootSites } from '../ring/root-sites.ts';
 import {rockIndex,type Stone} from '../game/scenery.ts';
 import { stripView } from './surfaces.ts';
-import { wrap, offset } from '../ring/country.ts';
+import { wrap, offset, valley } from '../ring/country.ts';
 import type { ShoreField } from '../ring/shore.ts';
 import { vault } from '../ring/formations.ts';
 import type { Masonry } from '../ring/masonry.ts';
@@ -12,13 +12,13 @@ import { granite } from '../ring/rain-shadow.ts';
 // broken ground, scree below cliffs, river banks, and now and then in a meadow.
 import * as THREE from 'three/webgpu';
 import { rockCuts,rockBands } from './fracture.ts';
-import { uniform, attribute, cameraPosition, vec2, vec3, length, float, sin, cos, varying, normalize, transformNormalToView, mix, select, smoothstep, positionGeometry, normalGeometry, texture, int, pow, abs, dot } from 'three/tsl';
+import { uniform, attribute, cameraPosition, vec2, vec3, vec4, length, float, sin, cos, varying, normalize, transformNormalToView, mix, select, smoothstep, positionGeometry, normalGeometry, texture, int, pow, abs, dot } from 'three/tsl';
 import { visibleInstances } from './visible.ts';
 import { ambient } from './light.ts';
 import { CIRC, HW, DX, NX, NZ, R } from '../ring/const.ts';
 import { sampleField, type WorldData } from '../ring/data.ts';
 import { growingRegion, regionAt } from '../ring/regions.ts';
-import { hash, mulberry, fbm } from '../ring/noise.ts';
+import { hash, mulberry, fbm, ss } from '../ring/noise.ts';
 import {triangleSampler} from '../ring/field.ts';
 import {nearSpacing} from './terrain-cuts.ts';
 import {stripUV} from './ground-relief.ts';
@@ -26,7 +26,7 @@ import { L as GL } from './ground.ts';
 
 const MAXR = 3200, CELL = 5, RAD = 260;
 
-export interface RockCtx { hTex:THREE.DataTexture; bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; uCamS: any; layer: number }
+export interface RockCtx { shore:THREE.DataTexture; hTex:THREE.DataTexture; bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any }; shadowFn: any; uSun: any; uSunE: any; uCamS: any; layer: number }
 
 export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreField, ground: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; means: number[][] }, forest: (s: number, z: number) => number, detailAt: (s: number, z: number) => number, allow: (s: number, z: number, rnd: number) => boolean, C: RockCtx, body:Masonry, islandStones:Stone[], roots:RootSites,dryAt:(s:number,z:number)=>number) {
   // The population is a horizontal disc (also used by collisions), but
@@ -43,7 +43,8 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     const detailAtEye=smoothstep(.64,1,distance.div(ri.w.mul(cut.max(1)))).oneMinus();
     const p=mix(before.xyz,positionGeometry,detailAtEye);
     const n=normalize(mix(normal.xyz,normalGeometry,detailAtEye)), ca = cos(rj.x), sa = sin(rj.x);
-    const stain=varying(mix(before.w,normal.w,detailAtEye),'vJoint');
+    const joint=varying(vec3(mix(before.w,normal.w,detailAtEye),ri.w.mul(.31).clamp(.026,.41),distance),'vJoint');
+    const stain=joint.x;
     // The fourth channel is normally a lichen fraction in [-1,1].
     // The limestone cuts use it for a fixed fracture angle instead.
     const tilted=rj.w.greaterThan(1),tilt=select(tilted,rj.w.sub(2),0);
@@ -81,7 +82,7 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     const gradient=vec3(0,a.y,a.x).mul(wn.x).add(vec3(b.x,0,b.y).mul(wn.y)).add(vec3(c.x,c.y,0).mul(wn.z));
     const cleavage=(v:any)=>vec2(v.x.add(v.y.mul(.46)),v.z.sub(v.y.mul(.66)));
     const fine=tex(ground.normal,cleavage(local).add(varying(cleavage(centreUV).mod(.39))),.39).xy.mul(2).sub(1);
-    const hand=smoothstep(0,12,varying(distance)).oneMinus();
+    const hand=smoothstep(0,12,joint.z).oneMinus();
     const grit=vec3(fine.x,fine.x.mul(.46).sub(fine.y.mul(.66)),fine.y).mul(.51).mul(hand);
     const raised=gradient.add(grit);
     const lithic=normalize(nS.add(raised.sub(nS.mul(dot(nS,raised))).mul(.83)));
@@ -98,15 +99,29 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     const ledge=smoothstep(-.12,.67,nS.y.add(lichen));
     // Thin chips can only collect a thin collar. Vary the line
     // with fissures and retain clean stone on steep, shedding faces.
-    const apron=varying(ri.w.mul(.31).clamp(.026,.41),'vDebrisLip');
+    const apron=joint.y;
     const cover=smoothstep(apron,0,above.sub(lichen.mul(apron))).mul(ledge);
     const wet=select(tilted,0,rj.w.clamp(0,1));
     const loam=mix(vec3(.17,.116,.064),vec3(.317,.18,.073),rj.z.clamp(0,1));
     const rooted=mix(loam,vec3(.094,.147,.046),wet);
     col=mix(col,vec3(.076,.104,.037).mul(detail),mossW);
     col=mix(col,rooted.mul(detail),cover.mul(.74)).mul(stain);
+    // The wetted foot and high-water stain cross fragment boundaries.
+    // Keep the split surfaces of one fallen bed close in colour.
+    const field=texture(C.shore,stripUV(site.x,site.z)).level(float(0));
+    const zone=smoothstep(7460,7680,ri.x).mul(smoothstep(8460,8200,ri.x));
+    const bank=varying(vec4(field.r,field.g,site.y,zone),'vStoneBank');
+    const riparian=bank.w.mul(smoothstep(70,24,bank.x));
+    const tide=bank.z.sub(bank.y).add(lichen.mul(.64));
+    const splash=smoothstep(.48,.03,tide).mul(riparian);
+    const slate=vec3(.121,.128,.134).mul(detail).mul(stain);
+    const crust=mix(vec3(.08,.097,.04),vec3(.155,.167,.068),detail.r.mul(.59).clamp(0,1));
+    const tuft=smoothstep(.27,.78,nS.y.add(lichen.mul(2))).mul(wet).mul(smoothstep(.18,1.6,tide));
+    const foot=smoothstep(.44,-.09,above).mul(.54).oneMinus();
+    const outcrop=mix(slate,crust.mul(detail).mul(stain),tuft).mul(foot);
+    col=mix(col,outcrop,riparian).mul(splash.mul(-.58).add(1));
     m.colorNode=col;
-    m.roughnessNode=float(.84).add(stain.sub(1).mul(.26)).add(lichen.mul(.2)).clamp(.47,.97);
+    m.roughnessNode=float(.84).sub(splash.mul(.47)).add(stain.sub(1).mul(.26)).add(lichen.mul(.2)).clamp(.28,.97);
     m.metalnessNode=float(0);
     const day=varying(C.shadowFn({P:C.bend(ri.x,ri.z.add(2),ri.y),L:C.uSun}),'vDayRk');
     m.emissiveNode=col.mul(ambient(day,lithic.y.mul(.5).add(.5),C.uSunE,dot(sky,C.uSun),dot(nW,C.uSun)));
@@ -206,6 +221,38 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
         const site=geologyAt[slot];
         if(!site)continue;
         const {h,sl,dry,ash,depth,flow,wind,bare,tor,scree,steep,parent}=site;
+        // Split ribs of rock on the high bank, leaving open point bars
+        // across the bend. Each broken tongue ends in smaller submerged
+        // blocks. Keep the channel and the shallow walking line open.
+        if(s>7460&&s<8460&&z> -105&&z<345&&d<257){
+          const bank=sampleField(shore.dist,s,z);
+          if(bank> -6&&bank<57){
+            const weight=ss(7460,7670,s)*ss(8460,8220,s);
+            const outside=z>valley(s).centre;
+            const field=fbm(s-.51*z,z*.75,523,3,743)+.31*fbm(s,z,1471,2,744);
+            const force=ss(-.22,.26,field+.19*sl);
+            const chance=(outside?.26+.72*force:.04+.51*force)*weight*ss(57,24,bank);
+            const rnd=mulberry(h2^7783);
+            if(rnd()<chance){
+              const size=outside?1.4+force*(1.44+4.33*rnd()):.55+force*(.56+1.72*rnd());
+              const direction=-.53+(rnd()-.5)*.53;
+              for(let i=0;i<10;i++){
+                const a=direction+(rnd()-.5)*2.16;
+                const reach=i===0?0:size*(.58+1.3*rnd());
+                const x=s+Math.cos(a)*reach,y=z+Math.sin(a)*reach;
+                const r=i===0?size:size*(.08+.55*rnd()**2);
+                const yaw=direction+rnd()*.46,k=.5+.49*rnd();
+                if(Math.hypot(offset(x-camS),y-camZ)>Math.min(220,71+r*78)+40)continue;
+                const foot=sampleField(H,x,y)+detailAt(x,y);
+                if(sampleField(shore.dist,x,y)<-6||!roots.clear(x,y,foot-r,foot+r,r*.95)||!allow(x,y,.73))continue;
+                const K=kinds[(h1+i)%kinds.length];if(K.n>=MAXR)continue;
+                const j=4*K.n++,angle=slopeAt(x,y);
+                K.inst.set([x,y,foot-r*(.13+.26*Math.min(angle,1)),r],j);
+                K.inst2.set([yaw,k,.013,.28+force*.58],j);
+              }
+            }
+          }
+        }
         // A strand follows the local water contour, including the far bank
         // at the wrap seam. Keep clear stretches between the gravel patches.
         if(d<148&&sl<.44&&h3%5<2&&Math.abs(sampleField(shore.dist,s,z))<5.3){

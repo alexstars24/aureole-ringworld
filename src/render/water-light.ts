@@ -95,7 +95,19 @@ function resolvedSlope(field:Spectrum,p:any,t:any,wind:any,fetch:any,width:any){
   const gradient=vec2(dot(small,ds),dot(small,dz));
   // Do not cut reflected swells at the vertex tessellation limit.
   // Filter the last crests too once a pixel covers several metres.
+  // Short oblique ripples break the long reflected bands across
+  // the channel. Both the resolved surface and reflection rays see
+  // the same current. Average out wavelengths smaller than the pixel.
+  const reach=smoothstep(7430,7660,p.x).mul(smoothstep(8460,8150,p.x))
+    .mul(smoothstep(206,93,p.y)).mul(smoothstep(-141,-19,p.y));
+  const run=vec2(q).add(shift.xy.mul(.53));
+  const a=dot(run,vec2(7.4,2.68)).add(t.mul(3.08));
+  const b=dot(run,vec2(3.74,-4.15)).add(t.mul(1.82));
+  const wave=sin(a.add(sin(b).mul(.61))).mul(.022);
+  const riffle=vec2(wave.add(cos(b).mul(.018)),wave.mul(.36).sub(cos(b).mul(.019)));
+  const current=riffle.mul(smoothstep(1.32,.07,width)).add(eddy.gb.mul(.045));
   return long.mul(wind.mul(.46).add(.54)).mul(fetch)
+    .add(current.mul(reach))
     .add(gradient.mul(wind.mul(.98).add(.38))).mul(smoothstep(7,.72,width));
 }
 

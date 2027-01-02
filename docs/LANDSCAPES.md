@@ -14,6 +14,16 @@ The [sky survey](../tools/bake/horizon.ts) measures the obstructed part of the d
 
 Compare the same sky and camera with `tools/shots.mjs`. Use `vale-path`, `vale-bank`, `vale-return`, `vale-ravine`, `vale-outlook`, `cedar-ridges`, `timber-street` and a held-out view such as `hill-pasture`. Walk the logging track in both directions with `VALE=1 FIXED=1 SECONDS_RUN=9 node tools/moving-body.mjs previous.html Ringworld.html`. Omit `FIXED` to test normal adaptation. This short section does not cover the entire walk to the river.
 
+## The Narrows
+
+Stand on the inside of the bend below Cedarholt at (7826, 4). Follow the gravel bar towards increasing station, wade out and turn towards the opposite bank. From above, the channel bends around a rock shelf under a saddle between two higher ridges. The connected stretch runs from station 7392 to 8692 with its strongest relief from 7660 to 8280. The changes taper out towards the towpath and the rim.
+
+The [bedrock pass](../tools/bake/narrows.ts) lifts the outside of the bend and cuts tributary gullies before grading. After soil settles, it exposes inclined beds on the high divide. The existing height field controls walking, the waterline, drainage, horizon sampling and tree sites. [Bank vegetation](../src/render/riparian.ts) follows distance and height above water. The gravel, rushes, fern and willow populations stay on fixed sites during a turn. Larger fractured boulders use the same solid geometry as other reaches.
+
+The water and the reflection rays resolve the same oblique waves. The moist layer thins with altitude. [Local exposure and contact shading](../src/render/valley-light.ts) run in daylight within the valley. The rest of the ring retains its normal exposure.
+
+After baking and building, use `node tools/shots.mjs world captures/narrows only=narrows,river-dusk,slip,low-ford,headland,reach,divide,saddle build=Ringworld.html w=1280 h=800`. Compare views at the same sun angle. Check the canopy against the sky, the waterline from both directions and the pass from above. Run `NARROWS=1 SECONDS_RUN=9 node tools/moving-body.mjs Ringworld.html` to walk both ways with the normal controller. Add `FIXED=1` for fixed resolution.
+
 ## Reading the country
 
 The [two rivers](WORLD.md#what-the-builders-left) descend in opposite directions from the high basin. Walk upstream by the mills and downstream by the quarries, or reverse the journey. The river, the cart road and the rim should give three different readings of the same place. Use the [field atlas](concepts/field-atlas.jpg) for relief and the road, not for a guarantee of passage.

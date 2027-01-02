@@ -1,3 +1,5 @@
+import {riparian} from './riparian.ts';
+import {bankOcclusion,valleyPrint} from './valley-light.ts';
 import {crownCover,forestFill,forestSun,openSky} from './forest-light.ts';
 import {wetGround} from './wet-ground.ts';
 import { pondweed } from './pondweed.ts';
@@ -642,7 +644,9 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       });
       If(woodW.greaterThan(ON), () => {
         const moss=smoothstep(.12,.72,wet.add(lieG.hollow.mul(.32)).add(n3f.mul(.43)));
-        const humus=mix(vec3(.124,.078,.041),vec3(.069,.098,.037),moss);
+        const bank=smoothstep(7440,7660,s).mul(smoothstep(8470,8200,s)).mul(smoothstep(103,26,SH.d));
+        const duff=mix(vec3(.075,.054,.029),vec3(.056,.074,.021),smoothstep(-.31,.19,n2.add(n3f.mul(.43))));
+        const humus=mix(mix(vec3(.124,.078,.041),vec3(.069,.098,.037),moss),duff,bank);
         const bed=detail(col1(L.forest,pN,dq,3),1.31);
         const coarse=detailG(col1(L.gravel,pN,dq,1.37),.95);
         const mat=bed.mul(mix(vec3(1),coarse,smoothstep(-.27,.26,n3f.add(n2.mul(.71)))));
@@ -683,7 +687,15 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         const grit=detailG(col1(L.gravel,pN,dq,2.76),.79).min(vec3(1.78));
         const loam=mix(vec3(.168,.123,.079),vec3(.068,.066,.036),SH.marsh);
         const gravel=mix(vec3(.157,.144,.118),vec3(.223,.164,.107),arid);
-        const sediment=mix(loam.mul(fine),gravel.mul(grit),max(scoured,bar));
+        const reach=smoothstep(7440,7690,s).mul(smoothstep(8410,8220,s));
+        const worn=Fn(()=>{
+          const x=vec3(1).toVar();
+          If(reach.greaterThan(.01),()=>{x.assign(detailG(col1(L.rock,pN,dq,.91),1.28));});
+          return x;
+        })();
+        const fan=mix(vec3(.103,.092,.073),vec3(.154,.143,.124),smoothstep(-.24,.32,n2.add(n3f)));
+        const subsoil=mix(worn,fine,.4).mul(grit);
+        const sediment=mix(mix(loam.mul(fine),gravel.mul(grit),max(scoured,bar)),fan.mul(subsoil),reach);
         alb.assign(mix(alb,sediment.mul(n2.mul(.16).add(1)),margin));
       });
       // Weathering follows the stone ledges. Brine leaves a dry white
@@ -1208,8 +1220,12 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // Keep colour independent of the local stress survey. The actual
     // stems carry the individual variation, even at a field margin.
     const curedEdge=smoothstep(.18,.6,rgG.r).mul(drying);
-    const colour=mix(climate.colour,vec3(.305,.204,.08),curedEdge);
-    return {overhead,hG:bed.x,cut,lie,colony,rank,drying,...climate,colour,soil,gxG:grade.x,gzG:grade.y,dens:bed.y,wheat,greens,inField,wetG:select(soil,wetG,0),nG,nG2};
+    const riparian=smoothstep(7440,7660,gS).mul(smoothstep(8500,8230,gS)).mul(smoothstep(115,46,SHg.d));
+    const base=mix(climate.colour,vec3(.305,.204,.08),curedEdge);
+    const grass=mix(vec3(.059,.083,.025),vec3(.148,.151,.054),smoothstep(-.65,.65,nG.mul(.61).add(nG2)));
+    const colour=mix(base,grass,riparian.mul(.87));
+    const clearing=smoothstep(-.43,.37,nG.add(nG2.mul(.41))).mul(.72).add(.16);
+    return {overhead,hG:bed.x,cut,lie,colony,rank,drying,...climate,colour,soil,gxG:grade.x,gzG:grade.y,dens:bed.y.mul(mix(1,clearing,riparian)),wheat,greens,inField,wetG:select(soil,wetG,0),nG,nG2};
   };
 
   // Low shoots form a connected sward where rooting conditions allow.
@@ -1351,7 +1367,21 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const slope=fibres.xy.mul(.19).sub(fold);
     const local=normalize(n.add(varying(fr.t,'vFibreS').mul(slope.x)).add(vec3(0,0,slope.y)));
     turf.normalNode=transformNormalToView(local);
-    const leaf=state.rgb.mul(grain).mul(tips);
+    const reach=smoothstep(7440,7660,p.x).mul(smoothstep(8500,8230,p.x))
+      .mul(smoothstep(176,32,p.y)).mul(smoothstep(-159,-51,p.y));
+    const duff=Fn(()=>{
+      const bed=vec3(1).toVar();
+      If(reach.greaterThan(.01).and(footprint.lessThan(.33)),()=>{
+        const mean=gMean[L.forest];
+        const sample=texture(gC,p.add(canopy.xy.mul(.19)).div(1.76)).depth(int(L.forest))
+          .grad(dq.xy.div(1.76),dq.zw.div(1.76)).rgb;
+        const residual=sample.div(vec3(mean[0],mean[1],mean[2])).sub(1);
+        const needles=residual.div(abs(residual).mul(1.38).add(1)).mul(1.28).add(1);
+        bed.assign(mix(vec3(1),needles,reach.mul(smoothstep(.33,.084,footprint)).mul(.88)));
+      });
+      return bed;
+    })();
+    const leaf=state.rgb.mul(grain).mul(tips).mul(duff);
     turf.colorNode=leaf.mul(shade.oneMinus()).mul(forestSun(varying(roof,'vTurfRoof'),pixel.div(uPx)));
     turf.emissiveNode=leaf.mul(varying(fill,'vGrassFill'));
     for(const batch of [landEye,distantEye,portalEye]){
@@ -1631,7 +1661,9 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     // transmit light; the shadow of the hanging lake receives skylight.
     const extinction=exp(vec3(.284,.141,.081).mul(light.path.negate()));
     const deep=mix(mix(vec3(.003,.019,.037),vec3(.017,.069,.104),high),vec3(.009,.038,.036),tide);
-    const body=mix(deep,shoal,extinction);
+    const glen=smoothstep(7430,7660,s).mul(smoothstep(8460,8150,s));
+    const clearWater=mix(vec3(.003,.024,.026),vec3(.024,.111,.084),extinction);
+    const body=mix(mix(deep,shoal,extinction),clearWater,glen);
     // Aerate at impacts and steep drops only. Quiet banks meet the
     // displaced surface directly; no coloured ribbons or animated foam.
     const found=smoothstep(.012,.13,depth);
@@ -1881,10 +1913,12 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   const trees = createTrees(scene, world, forest, villages, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'tree', rr) && wildGround(ts,tz) && !nearBellcap(ts, tz), { cover:packTex,skyMap,prints:surfaces.crowns, plants:surfaces.plants, sprays:surfaces.sprays, bark:surfaces.stone, bend, frame, shadowFn, uSun, uSunE, uTime, uCamS, uEyeHeight, uFeet, layers: { near: NEAR_CASTER, far: MID_CASTER } },masonry,packData,dryAt);
   performance.mark('ring:trees');
   await progress('trees');
-  const rocks = createRocks(scene, world, shore, { color: gC, normal:gN,means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && wildGround(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, hTex, layer: MID_CASTER },masonry,islands.blocks,trees.roots,dryAt);
+  const rocks = createRocks(scene, world, shore, { color: gC, normal:gN,means: gMean }, fSampler, detailAt, (ts, tz, rr) => villageAllows(villages, ts, tz, 'rock', rr) && wildGround(ts,tz), { bend, frame, shadowFn, uSun, uSunE, uCamS, shore:sTex, hTex, layer: MID_CASTER },masonry,islands.blocks,trees.roots,dryAt);
 
   const wood=woodland(scene,groundAt,(s,z)=>sampleField(world.water,s,z),fSampler,
     (s,z)=>wildGround(s,z)&&villageAllows(villages,s,z,'tree',.45));
+  const floodplain=riparian(scene,uTime,uSkyLight,groundAt,(s,z)=>sampleField(shore.dist,s,z),
+    (s,z)=>sampleField(shore.level,s,z),(s,z)=>wildGround(s,z)&&villageAllows(villages,s,z,'tree',.45));
   const residents = createResidents(scene, walkers,
     { cloth:surfaces.cloth, bend, frame, shadowFn, uSun, uSunE, layer: NEAR_CASTER });
   const boats=createBoats(scene,(s,z)=>sampleField(world.water,s,z),surfaces.stone,
@@ -1943,6 +1977,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const dir=normalize(uCamWorld.mul(vec4(v,0)).xyz);
     return reflectBanks(spectrum,uPx,uv,col,dep,project,uCamPos,dir,length(v),z,uTime,uUnder);
   })(),null,null,{depthBuffer:false,resolutionScale:.5});
+  const inReach=uniform(0);
+  const bankShade=bankOcclusion(dep,uInvProj);
   const composite = Fn(() => {
     const d = dep.sample(screenUV).r;
     const vpos = getViewPosition(screenUV, d, uInvProj);
@@ -1971,6 +2007,11 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
       }
       image.addAssign(sum.rgb.sub(col.rgb.mul(sum.a)).mul(col.a.oneMinus().mul(.25)));
     });
+    If(inReach.greaterThan(0).and(tmax.lessThan(116)).and(col.a.greaterThanEqual(.999)),()=>{
+      const shade=bankShade.sample(screenUV).level(float(0)).xy;
+      const agree=smoothstep(.12,.018,abs(shade.y.add(vpos.z)).div(abs(vpos.z).max(1)));
+      image.mulAssign(float(1).sub(shade.x.mul(agree).mul(inReach)));
+    });
     const farSide=smoothstep(2450,6240,tmax).mul(step(.0000001,d));
     const air=atmoFn({ro:uCamPos,rd,tmax,sun:uSun,sunE:uSunE,surface:image,night:farSide.mul(darkEye)});
     const shaft=sunShafts(sunShadows,uCamPos,rd,tmax,uSun,
@@ -1986,7 +2027,28 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
     const path=tmax.min(145);
     const depth=path.mul(-.0023).exp().oneMinus().mul(uForestEye).mul(uUnder.oneMinus());
     const above=mix(lit,vec3(.111,.155,.171),depth);
-    const result = above.toVar();
+    // A damp layer confined to the river floor, then cooler daylight
+    // from the open sky. Use height above the strip at both ends of
+    // the ray to thin the layer when looking up through it.
+    const height=float(R).sub(length(uCamPos.xy));
+    const segment=tmax.min(440);
+    const rise=dot(rd,upEye);
+    const exit=height.add(segment.mul(rise));
+    const damp=smoothstep(216,62,height).add(smoothstep(216,62,exit)).mul(.5);
+    const nearPath=segment.sub(12).max(0);
+    const localAir=nearPath.mul(damp).mul(-.00265).exp().oneMinus();
+    const g=dot(rd,uSun).clamp(0,1);
+    const scatter=g.pow(7);
+    const valleySky=mix(vec3(.218,.315,.412),vec3(1.08,.79,.47),scatter);
+    const valley=mix(above,valleySky,localAir.mul(.58).mul(inReach));
+    // Keep the distant arc readable in daylight through the long
+    // slant path. Preserve bright sunlight and specular highlights.
+    const distant=tmax.min(11000).sub(290).max(0).mul(-.00068).exp().oneMinus();
+    const horizon=smoothstep(.67,-.11,rise);
+    const sky=mix(vec3(.096,.252,.525),vec3(.642,.793,1.018),horizon);
+    const bright=sky.add(vec3(1,.818,.561).mul(scatter.mul(.45).add(g.pow(108).mul(2.24))));
+    const airlight=bright.add(valley.sub(bright).max(0).mul(.85));
+    const result=mix(valley,airlight,distant.mul(inReach).mul(.87)).toVar();
     If(uUnder.greaterThan(0), () => {
       // under water: light is absorbed (red first) and scattered into a blue-green haze; it dims with depth
       const localUp = normalize(vec3(uCamPos.x.negate(), uCamPos.y.negate(), 0));
@@ -2016,7 +2078,8 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
   const bl = sunGlow(litScene);
   // tone map and encode here, then anti-alias the final image (thin edges crawled when moving)
   pipeline.outputColorTransform = false;
-  const finalOut = () => resolveEdges(renderOutput(litScene.add(bl)));
+  const print=valleyPrint(litScene,inReach);
+  const finalOut = () => resolveEdges(renderOutput(print.colour.add(bl)));
   pipeline.outputNode = finalOut();
 
   // ---- level of detail: quadtree over the strip, distances measured on the bent ring ----
@@ -2176,7 +2239,10 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         }
       }
       wood.update(sCam,camW.z,time,fauna.visitor,trees.trunks,L);
-      if(viewChanged)wood.trim(eyeFrustum,camW);
+      if(viewChanged){
+        wood.trim(eyeFrustum,camW);
+        floodplain(sCam,camW.z,eyeFrustum,camW);
+      }
       fauna.update(sCam,camW.z);lastT=time;
       contacts.clear(camW);
       const close=(s:number,z:number)=>Math.abs(offset(s-sCam))<17&&Math.abs(z-camW.z)<17;
@@ -2229,6 +2295,11 @@ export async function createScene(canvas: HTMLCanvasElement, terrainReady: Promi
         const wl=skyPoolAt(sCam,camW.z,hc)??channelAt(sCam,camW.z,hc)??sampleField(world.water,sCam,camW.z);
         const under = wl > gl + 0.05 && hc < wl;
         uUnder.value = under ? THREE.MathUtils.smoothstep(wl - hc, 0, 0.14) : 0; uUnderDepth.value = under ? wl - hc : 0;
+        const taper=THREE.MathUtils.smoothstep;
+        inReach.value=taper(sCam,7240,7640)*(1-taper(sCam,8330,8790))*taper(camW.z,-408,-105)*
+          (1-taper(camW.z,710,1140))*(1-taper(agl,292,724))*uSkyLight.value*(1-uUnder.value);
+        for(const pass of print.passes)pass.autoUpdate=inReach.value>0;
+        bankShade.autoUpdate=inReach.value>0;
         const P = [camW.x, camW.y, camW.z];
         uUnderLight.value = 0.15 + 0.85 * sunLit(P, L);
       }

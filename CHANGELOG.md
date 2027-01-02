@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2027-01-02 · Codex · Reshape [the Narrows](docs/LANDSCAPES.md#the-narrows) below Cedarholt. The river runs past a gravel bar, a broken rock shelf and a forested divide. Rework the shallows, shoreline plants, canopy and daylight together.
+
 - 2027-01-02 · Codex · Rebuild [Cedar Vale](docs/LANDSCAPES.md#cedar-vale-in-play) from its drainage, grade Cedarholt, and share terrain and forest light across the walk and the long view. Rebake the world before building.
 
 - 2027-01-02 · Codex · Ship the current [Maren](docs/ART.md#maren) provisionally. Her likeness remains unresolved. Pause character iteration for the world design discussion.

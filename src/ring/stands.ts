@@ -123,7 +123,12 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
   for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
     const a=hash(col,row,501), b=hash(col,row,502);
     const s=(col+(a&65535)/65536)*DS,z=(row+(a>>>16)/65536)*DZ-HW;
-    const f=density(s,z);
+    // On the abraded side of the gorge, small trees establish
+    // in ledges below the crags. Keep the exposed point bars open.
+    const bank=ss(7410,7670,s)*ss(8500,8210,s)*ss(-119,-36,z)*ss(420,226,z);
+    const belt=bank*ss(23,103,z);
+    const cover=density(s,z);
+    const f=belt?cover+belt*(1-cover)*(.39+.38*fbm(s,z,413,3,539)):cover;
     const chance=(b&65535)/65536;
     if(chance>Math.max(f+.012,.205)||Math.abs(z)>HW-4)continue;
     const gap=f>.09?canopyGap(s,z):0;
@@ -169,11 +174,11 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     // Mature, grazed trees branch above browsing height. Leave the
     // ground open between broad, spreading crowns even at long range.
     const spread=grass>0&&hash(col,row,505)/4294967296<grass;
-    const fir=!spread&&!alder&&!spring&&(c&255)/255<(.19+.47*cedar)+.55*Math.min(1,cold)+cohort*.49;
+    const fir=!spread&&!alder&&!spring&&(c&255)/255<(.19+.47*cedar)+.55*Math.min(1,cold)+cohort*.49+bank*.154;
     const size=((c>>>8)&4095)/4096,turn=(c>>>24)/255;
     const extra=hash(col,row,504),roll=(extra&1023)/1024;
     const open=Math.max(0,Math.min(1,1-f+.38*grade-.27*cohort));
-    const form=spread?(roll<.39+.26*size?THORN:BROKEN_THORN):habit(fir,alder,spring,open,size,roll);
+    const form=spread?(roll<.39+.26*size?THORN:BROKEN_THORN):habit(fir,alder,spring,open,size,roll+bank*(fir?.18:.044)*(1-roll));
     // Old isolated trees can carry a high umbrella. Young trees
     // growing side by side in wash margins form low broken thickets.
     const mature=cedar*ss(.31,.83,f)*(1-gap);
@@ -181,16 +186,19 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     // leaders and the younger generation at the edge of a gap.
     if(size<.32*mature&&chance>.36*f)continue;
     const age=(spread?.18+size*size*(1.09-.89*f):.46+size*.94)*(1-.42*gap);
-    const height=(fir?(17+6.7*cedar):alder?10:spring?8.7:13)*
+    const pocket=bank?ss(-.28,.34,fbm(s,z,408,2,537)):0;
+    const scale=1+bank*((.32+size*.74+pocket*.36)*(1-.36*ss(.3,1.15,grade))-1);
+    const height=scale*(fir?(17+6.7*cedar):alder?10:spring?8.7:13)*
       (age+.15*mature)*(.78+.34*f+.18*cohort)*(form===5?1.33:form===3?.87:1);
     const base=h+detailAt(s,z)-.25-grade*.41;
-    const width=forms[form].w*(1+cedar*(fir?.38:.18)*(1-.56*mature))*(.76+.32*((extra>>>11)&1023)/1024+.15*open)*(spread?.94+.42*size:1);
+    const width=(1-bank*(fir?.31:.09)*ss(.17,.77,size))*forms[form].w*(1+cedar*(fir?.38:.18)*(1-.56*mature))*(.76+.32*((extra>>>11)&1023)/1024+.15*open)*(spread?.94+.42*size:1);
     const heading=form===3?.31+(turn-.5)*1.34:turn*6.283;
     plant(s,z,base,height,heading,width,(b>>>16)/65536,form);
     // Light reaches the edge of a clump, not the foot of every tree.
     // A few open-grown trees recruit younger neighbours. Use real
     // roots in the shared survey so their silhouettes survive retreat.
-    if(f>.23||height<6||grade>.36||spring||alder||roll>.36||cohort<-.16)continue;
+    const opening=bank*ss(.19,.64,pocket)*ss(112,36,z);
+    if(f>.23+.37*opening||height<6||grade>.36||spring||alder||roll>.36+.21*opening||cohort<-.16)continue;
     const count=1+((extra>>>14)&3);
     for(let i=0;i<count;i++){
       const seed=hash(col,row,554+i),angle=heading+.53*i+.61*(seed&255)/255;

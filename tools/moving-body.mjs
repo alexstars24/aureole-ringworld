@@ -9,7 +9,7 @@ if(!files.length)files.push('Ringworld.html');
 const seconds=Number(process.env.SECONDS_RUN||16);
 // Both directions on the same section of the logging track. FIXED
 // holds the initial drawing buffer steady for matched-pixel comparisons.
-const routes=process.env.VALE==='1'?['outbound','return']:['quay','hill'];
+const routes=process.env.NARROWS==='1'?['upstream','downstream']:process.env.VALE==='1'?['outbound','return']:['quay','hill'];
 if(process.env.HILL_ONLY==='1'&&routes[0]==='quay')routes.shift();
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-webgpu']});
 try{
@@ -18,7 +18,7 @@ try{
   const errors=[];
   page.on('pageerror',err=>errors.push(err.message));
   page.on('console',msg=>{
-    if(/GPUValidationError|Invalid CommandBuffer/.test(msg.text()))errors.push(msg.text());
+    if(/GPUValidationError|Invalid CommandBuffer|pipeline creation failed/i.test(msg.text()))errors.push(msg.text());
   });
   await page.addInitScript(fixed=>{window.__quayStart=true;window.__noAdapt=fixed;},process.env.FIXED==='1');
   await page.goto(pathToFileURL(file).href);
@@ -48,6 +48,7 @@ try{
     const st=d.player().st;
     if(third){
       const [s,z,yaw]=route==='hill'?[10863,-415,.47]:
+        route==='upstream'?[7826,2,.32]:route==='downstream'?[7866,15,.32+Math.PI]:
         route==='outbound'?[7738,-540,1.21]:[7754,-498,1.21+Math.PI];
       d.player().resetMotion();
       Object.assign(st,{s,z,h:d.RS.groundAt(s,z),yaw,mode:'ground'});
