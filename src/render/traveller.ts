@@ -9,17 +9,22 @@ import source from '../assets/character/maren.bin?url';
 // surface. Only use the direct light remaining after scene shadowing.
 class SkinLight extends T.PhysicalLightingModel {
   override direct(input:any,builder:T.NodeBuilder){
-    super.direct(input,builder);
+    const attenuation=skinChart().mul(.225).oneMinus();
+    super.direct({...input,lightColor:input.lightColor.mul(attenuation)},builder);
     const {lightDirection,lightColor,reflectedLight}=input;
     const facing=dot(normalView,lightDirection);
-    const wrap=facing.add(.43).div(1.43).max(0).sub(facing.max(0));
-    const colour=diffuseColor.rgb.mul(vec3(.254,.175,.131));
+    const wrap=facing.add(.59).div(1.59).max(0).sub(facing.max(0));
+    const colour=diffuseColor.rgb.mul(vec3(.228,.177,.15));
     reflectedLight.directDiffuse.addAssign(lightColor.mul(colour).mul(wrap).mul(skinChart()));
   }
 }
 
 function skinChart(){
-  return uv().x.greaterThan(2/3).and(uv().y.lessThan(.5)).select(1,0);
+  const nape=uv().x.greaterThan(1250/3072).and(uv().x.lessThan(1490/3072))
+    .and(uv().y.greaterThan(584/2048)).and(uv().y.lessThan(955/2048));
+  const ear=uv().x.greaterThan(1824/3072).and(uv().x.lessThan(2032/3072))
+    .and(uv().y.greaterThan(838/2048)).and(uv().y.lessThan(1153/2048));
+  return uv().x.greaterThan(2/3).and(uv().y.lessThan(.5)).or(nape).or(ear).select(1,0);
 }
 
 // Hair uses the same shadowed light input as the rest of the world. The
@@ -29,18 +34,18 @@ class FibreLight extends T.PhysicalLightingModel {
     const flow=attribute('_flow','vec4');
     const along=normalize(mat3(modelViewMatrix).mul(flow.xyz.mul(2).sub(1)));
     const V=positionViewDirection,H=normalize(L.add(V));
-    // Double-sided ribbons have outward comb normals, independent of winding.
+    // The export aligns the winding of each ribbon with its comb normal.
     const facing=dot(normalViewGeometry,L);
     const access=flow.w;
-    const weight=facing.mul(.68).add(.32).clamp().mul(access.mul(.8).add(.39));
+    const weight=facing.mul(.78).add(.26).clamp().mul(access.mul(.8).add(.39));
     const cross=dot(along,H);
-    const glint=cross.add(.075).pow2().oneMinus().max(0).pow(34);
+    const glint=cross.add(.075).pow2().oneMinus().max(0).pow(24);
     const soft=cross.sub(.16).pow2().oneMinus().max(0).pow(10);
-    const sheen=vec3(.023,.021,.019).mul(glint).add(vec3(.021,.015,.009).mul(soft));
+    const sheen=vec3(.01,.009,.0075).mul(glint).add(vec3(.013,.010,.008).mul(soft));
     const fibre=diffuseColor.rgb;
     const through=dot(V,L).negate().max(0).pow(3).mul(access.pow2());
     const scatter=fibre.mul(vec3(.68,.45,.28)).mul(through);
-    reflectedLight.directDiffuse.addAssign(lightColor.mul(fibre.mul(weight.mul(.26)).add(scatter)));
+    reflectedLight.directDiffuse.addAssign(lightColor.mul(fibre.mul(weight.mul(.32)).add(scatter)));
     reflectedLight.directSpecular.addAssign(lightColor.mul(sheen).mul(weight).mul(access));
   }
 }
@@ -78,18 +83,25 @@ export async function traveller(group:T.Group,fill:any,model?:T.Group){
   // The corneal surface turns with the eye. Move the sky reflection with
   // the viewing ray and keep the iris pigment attached to the globe.
   const sky=normalViewGeometry.xy.mul(2).sub(positionViewDirection.xy);
-  const glint=sky.sub(vec2(-.24,.21)).mul(vec2(.86,1.16));
-  const reflection=smoothstep(.045,.208,glint.length()).oneMinus();
-  const vault=smoothstep(.04,.46,sky.y).mul(smoothstep(.48,1.1,sky.y).oneMinus());
+  const glint=sky.sub(vec2(.19,.266)).mul(vec2(.87,1.16));
+  const reflection=smoothstep(.01,.194,glint.length()).oneMinus();
+  const secondary=smoothstep(.006,.126,sky.sub(vec2(-.115,.178)).length()).oneMinus();
+  const vault=smoothstep(.05,.53,sky.y).mul(smoothstep(.48,1.1,sky.y).oneMinus());
   // Use the same horizon and lamp light as the face, including at night.
-  const highlight=fill.mul(iris).mul(reflection.mul(.75).add(vault.mul(.078)));
+  const highlight=fill.mul(iris).mul(reflection.mul(.495).add(secondary.mul(.086)).add(vault.mul(.061)));
   const pigment=texture(map).g;
-  portrait.normalNode=bumpMap(pigment,skin.mul(.00029),normalViewGeometry);
-  portrait.roughnessNode=skin.mul(pigment.mul(-.18).sub(.142)).add(.84).sub(iris.mul(.485));
-  portrait.emissiveNode=bounce.mul(vec3(.97,1,1.03)).add(highlight);
+  portrait.normalNode=bumpMap(pigment,skin.mul(.000018),normalViewGeometry);
+  portrait.roughnessNode=skin.mul(pigment.mul(-.065).sub(.042)).add(.84).sub(iris.mul(.25));
+  portrait.emissiveNode=bounce.mul(vec3(.956,1.036,1.084)).add(highlight);
   const hair=cloth.clone();
   hair.setupLightingModel=()=>new FibreLight();
-  hair.emissiveNode=bounce.mul(vec3(.92,1,1.1));
+  // The root and the exposed ridge of each lock collect different amounts of skylight.
+  const comb=attribute('_flow','vec4');
+  const fibreAxis=normalize(mat3(modelViewMatrix).mul(comb.xyz.mul(2).sub(1)));
+  const across=dot(fibreAxis,positionViewDirection).pow2().oneMinus().max(0);
+  const skySheen=across.pow(6).mul(comb.w.pow2()).mul(fill);
+  hair.emissiveNode=bounce.mul(comb.w.mul(.63).add(.68))
+    .add(skySheen.mul(vec3(.067,.054,.042)));
   scene.traverse(o=>{
     if(!(o instanceof T.Mesh))return;
     o.material=o===face?portrait:o.geometry.hasAttribute('_flow')?hair:cloth;

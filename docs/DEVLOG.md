@@ -2,6 +2,28 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2027-01-02 · Provisional character release · Codex
+
+The owner chose to publish this revision while leaving likeness open. Keep further character work paused. The world proposal remains under discussion. No world inputs changed. The rebuilt offline game was byte-identical to the reviewed build. All 3 art checks and 375 game tests passed with `VITEST_MAX_WORKERS=3 npm test`. A five-second third-person hill check with `HILL_ONLY=1 SECONDS_RUN=5 node tools/moving-body.mjs Ringworld.html` covered 21 m at a drawing width of 1439 pixels. Ready took 8.76 s. Movement averaged 31.4 fps with a 44 ms 95th percentile and an 86.7 ms maximum. This short check leaves the reported sustained stalls and long loads open.
+
+## 2027-01-01 · Maren’s static head from four views · Codex
+
+The owner rejected the previous local face and flat-looking rear hair. The earlier crown already followed the skull, but the colour atlas supplied most of the visible relief. Refit the jaw, upper neck, ears, nose, lips and lid margins together. The eye has a curved corneal surface with view-dependent reflections. Corrected inward eye and hair triangles, removed background samples from the jaw and clamped colour before packing. Unclamped colour turned the lower iris black in one trial. A separate ear chart avoids pulling cheek colour through the concha.
+
+The crown carries 94 overlapping swept sections plus finer curves. A continuous tail core and 19 tapered locks leave the tie. Compared the old and new exported surfaces in grey under the same side light. Reduced sampling after a 170,895-triangle trial. The final local asset has 145,673 triangles and 4,382,154 compressed bytes, up from 137,557 and 4,157,037 in the rejected local version. The hair has no collapsed triangles or faces opposed to its vertex normals. The packed GLB matches the editable import source. Reopened the Blender file with the atlas packed. The static tail and scarf had no intersecting triangles. The nearest sampled tail vertex was 4.46 mm from the scarf.
+
+Built with `npm run build`. The offline file matched the one used for the 13 static game captures byte for byte. Compared both profiles, front, back and oblique views with head rotation and expression weights at zero. Checked the rear at play distance and the face in different light. The eyes still look more rigid in oblique views than in the portrait. The temple edge and tapered ends are more uniform than in the studies. No runtime movement or performance assessment this round. The first full test run hit the five-second limit in the rig test under concurrent load. `VITEST_MAX_WORKERS=3 npm test` passed all 3 art checks and 375 game tests with the original timeout and assertions.
+
+## 2027-01-01 · Maren’s resting face and swept hair · Codex
+
+The owner rejected the head in `a89c80b`. Even with all facial weights and head rotation zero, it looked distressed. The thin dark edges around exposed globes, taut mouth and pinched bridge were already present at rest. The rear hair looked wiry. The approved front, profiles and rear remain the references.
+
+Rebuilt the lid surfaces in consecutive rings around the openings. The same strips roll over the globe at closure. The inner corner bridges the two arcs. Refit the orbital rim, cheek, nose, lip seam and jaw together. An early pass exposed too much iris and made the stare worse. A later pass split the upper lip when it classified vertices by height. The seam now follows the two paths between the mouth corners. The combed surfaces carry most of the hair detail. A continuous bundle turns through the leather wrap and divides into tapered ends. Narrowed fibre sampling after white dots appeared near the knot. Rejected an exposed cross section, a band across the tips and an atlas placement that overlapped clothing.
+
+Compared eleven local builds. Checked the final head in 23 game views including neutral, both profiles, rear, eye closure, exertion, elevated and low angles, shade and backlight. Checked 222 stepped frames of walking, running, a jump, greeting and orbit. The final packed rig has 137,557 triangles and 4,157,037 bytes. The exported GLB matches the decompressed game asset. The packed Blender study reopened. All 375 game tests and three art checks passed. The final offline build matched the capture build byte for byte. The pose check passed with a 1.49 mm median standing sole offset. The preceding pass also passed flight, free roam and first-person gesture checks. Local review remains open for the eye contact in shade, the temples and the edge at the nape.
+
+On the same hill at 1920 px, 11 seconds of motion gave 29.5 fps for the new model and 29.8 for the old one. Five versus one frame exceeded 50 ms, peaking at 80 and 52.2 ms. Reversing order gave 29.6 fps for the old model and 30.4 for the new one. Seven versus one frame exceeded 50 ms, peaking at 67.3 and 52.5 ms. No interval exceeded 100 ms. Ready took 8.08–8.17 s for the new and 8.00–8.02 s for the old build. These short runs cannot settle the reports of long loads or periodic stalls.
+
 ## 2027-01-01 · Maren from the approved four views · Codex
 
 The owner accepted the revised profiles alongside the level front and rear. Retired the earlier head references. The dressed front and back still guide the outfit. The owner has yet to judge the new mesh.

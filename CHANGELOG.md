@@ -1,5 +1,11 @@
 # Ringworld changelog
 
+- 2027-01-02 · Codex · Ship the current [Maren](docs/ART.md#maren) provisionally. Her likeness remains unresolved. Pause character iteration for the world design discussion.
+
+- 2027-01-01 · Codex · Refit [Maren’s](docs/ART.md#maren) skull, eyes, lower face and ears. Give the swept hair overlapping curved sections and the short tail separate tapered locks. Local static review.
+
+- 2027-01-01 · Codex · Rebuild [Maren’s](docs/ART.md#maren) resting face and eyelids after the previous head was rejected. Reshape the nape and gather the rear hair into a single moving ponytail with separate ends. Local review.
+
 - 2027-01-01 · Codex · Rebuild [Maren’s head and short ponytail](docs/ART.md#maren) from the approved four views. Refit the layered outfit, straighten the resting stance and check that the tail stays behind the neck.
 
 - 2027-01-01 · Codex · Keep [Maren’s](docs/ART.md#maren) approved front and rear views fixed. Revisit only the two side views after the owner rejected their shape. No game change.
