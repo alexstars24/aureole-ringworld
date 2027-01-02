@@ -38,9 +38,11 @@ export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:
     const shelter=grass>0?dryWash(s,z).fringe:0;
     const rock=grass>0?granite(s,z):0;
     if(rock>.31)return;
-    const base=(.009+.24*edge+.083*f+.16*thicket)*(1-grass)
+    const vale=ss(5830,6250,s)*ss(8890,8250,s);
+    const grove=vale*ss(.055,.53,f)*ss(-.21,.28,fbm(s+.34*z,z,672,3,292));
+    const base=grove*.105+(.009+.24*edge+.083*f+.16*thicket)*(1-grass)
       +grass*(.002+.48*f+.19*thicket*(.22+shelter)+.26*shelter);
-    const extra=(.187+.39*edge)*(1-grass)+grass*(.114+.57*shelter+.64*rock);
+    const extra=grove*.14+(.187+.39*edge)*(1-grass)+grass*(.114+.57*shelter+.64*rock);
     if(roll>(base+extra)*2.2)return;
     const nursery=ss(.09,.49,fbm(s,z,1220,2,843)+patch);
     const chance=base+extra*nursery;
@@ -66,7 +68,7 @@ export function brushSurvey(world:Pick<WorldData,'height'|'water'|'flow'>,cover:
     const age=((form>>>8)&65535)/65536;
     // Low spreading plants, not scaled-down trees. The taller end is
     // confined to older clumps in sheltered, moist openings.
-    const height=.33+.29*age*age+.12*nursery*age+.06*wet+.04*f;
+    const height=.33+.29*age*age+.12*nursery*age+.06*wet+.04*f+grove*(.26+.69*age);
     const width=1.09+.68*hash(x,y,524)/4294967296+.35*grass;
     if(roots&&!roots.clear(s,z,h-.35,h+height,.11*height*width))return;
     const foot=h+detail(s,z)-.055-slope*height*.26,angle=(form>>>24)/255*6.283;

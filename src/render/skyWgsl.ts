@@ -188,7 +188,7 @@ fn atmosphere(ro: vec3f, rd: vec3f, tmax: f32, sun: vec3f, sunE: f32, surface: v
     // scattering is strongest across a sunlit slope, not overhead.
     // Use the integrated path length; no distance tint on the ground.
     let pollen = max(0.,valley-moisture)*.000041;
-    let fog = (.000048+.000042*low)*valley + moisture*(.000062+.000174*low*low);
+    let fog = (.000071+.000074*low)*valley + moisture*(.000134+.000233*low*low);
     let warm = mix(vec3f(1.,.964,.91),vec3f(1.,.514,.229),low*(.53+.47*valley));
     let mist = mix(vec3f(.163,.298,.502),warm*.77,solar*.76)*fog*(.052+lit*.948);
     let dust = warm * (fog+.000011) * (.05+forward*(.32+low*.87)) * lit;

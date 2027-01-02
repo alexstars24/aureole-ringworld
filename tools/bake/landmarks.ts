@@ -83,7 +83,7 @@ export function landforms(H:Float32Array,W:Float32Array){
     const island=18-ss(28,106,Math.min(Math.hypot((u-52)*.82,v+29),tooth+30)+n*36+6*g)*45+11*n+g*3;
     const bar=1.45+.56*g+.82*n-ss(5+3*n,25,Math.abs(channel))*25-28*ss(36,-76,u);
     return Math.max(floor,114+island,114+bar);
-  });
+  },true);
   // A dry braided wash. The two narrower slots rejoin before the fan.
   // The low line climbs gently through both cuts; the cliff tops run
   // across them. A short transverse cut joins the arms halfway along.

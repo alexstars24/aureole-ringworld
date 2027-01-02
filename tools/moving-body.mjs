@@ -7,8 +7,10 @@ import assert from 'node:assert/strict';
 const files=process.argv.slice(2);
 if(!files.length)files.push('Ringworld.html');
 const seconds=Number(process.env.SECONDS_RUN||16);
-const routes=['quay','hill'];
-if(process.env.HILL_ONLY==='1')routes.shift();
+// Both directions on the same section of the logging track. FIXED
+// holds the initial drawing buffer steady for matched-pixel comparisons.
+const routes=process.env.VALE==='1'?['outbound','return']:['quay','hill'];
+if(process.env.HILL_ONLY==='1'&&routes[0]==='quay')routes.shift();
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-webgpu']});
 try{
  for(const file of files){
@@ -18,7 +20,7 @@ try{
   page.on('console',msg=>{
     if(/GPUValidationError|Invalid CommandBuffer/.test(msg.text()))errors.push(msg.text());
   });
-  await page.addInitScript(()=>{window.__quayStart=true;});
+  await page.addInitScript(fixed=>{window.__quayStart=true;window.__noAdapt=fixed;},process.env.FIXED==='1');
   await page.goto(pathToFileURL(file).href);
   await page.waitForFunction(()=>window.__dbg?.ready,null,{timeout:120000});
   const boot=await page.evaluate(()=>Object.fromEntries(performance.getEntriesByType('mark')
@@ -39,13 +41,14 @@ try{
   assert(Number.isFinite(clickToQueue));
   console.log(file.split('/').pop(),'startupMs',JSON.stringify({...boot,clickToQueue}));
   for(const route of routes){
-   const third=route==='hill';
+   const third=route!=='quay';
    if(await page.evaluate(()=>__dbg.controls.opts.firstPerson)===third)await page.keyboard.press('p');
-   const result=await page.evaluate(async({seconds,third})=>{
+   const result=await page.evaluate(async({seconds,third,route})=>{
     const d=__dbg,r=d.RS.renderer,queue=r.backend.device.queue;
     const st=d.player().st;
     if(third){
-      const s=10863,z=-415,yaw=.47;
+      const [s,z,yaw]=route==='hill'?[10863,-415,.47]:
+        route==='outbound'?[7738,-540,1.21]:[7754,-498,1.21+Math.PI];
       d.player().resetMotion();
       Object.assign(st,{s,z,h:d.RS.groundAt(s,z),yaw,mode:'ground'});
       Object.assign(d.orbit,{yaw,pitch:-.09});
@@ -90,7 +93,7 @@ try{
     const fps=a=>Math.round(a.length*10000/a.reduce((s,v)=>s+v,0))/10;
     return {metres:Math.round(Math.hypot(st.s-s,st.z-z)),widths:[...widths],still:fps(still),moving:fps(walk),ms:stats(walk),
       over50:walk.filter(t=>t>50).length,over100:walk.filter(t=>t>100).length,queueMs:stats(gpu)};
-   },{seconds,third});
+   },{seconds,third,route});
    console.log(file.split('/').pop(),route,JSON.stringify(result));
    assert(result.metres>seconds,'No sustained movement');
   }

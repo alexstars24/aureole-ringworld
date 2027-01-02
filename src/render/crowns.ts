@@ -1,10 +1,11 @@
+import {CIRC,HW} from '../ring/const.ts';
 // The last cut of a tree keeps its crown and trunk, on the actual root.
 // Project the upright profile into its plan view as the eye rises. The
 // eye sees the convex shoulder; parallel shadow rays only need the outline.
 import { leafCoverage, stripView } from './surfaces.ts';
 import * as T from 'three/webgpu';
 import {Fn,attribute,instancedArray,cameraPosition,cameraProjectionMatrix,select,cross,dot,float,mix,normalize,positionGeometry as p,
-  length,smoothstep,texture,transformNormalToView,varying,vec2,vec3,vec4} from 'three/tsl';
+  length,max,smoothstep,texture,transformNormalToView,varying,vec2,vec3,vec4} from 'three/tsl';
 import {treeSpecimen} from './herbarium.ts';
 import {sidebearing,plateSpan} from './branching.ts';
 import { ringNoise } from './land-grain.ts';
@@ -173,10 +174,16 @@ export function distantCrowns(scene:T.Scene,fol:T.DataArrayTexture,C:TreeCtx,sur
   material.normalNode=transformNormalToView(normal);
   const hue=mix(vec3(.84,.94,.85),vec3(1.18,1.08,.96),form.z);
   const dye=standTint(root.x,root.y,mix(.4,1,broad));
-  const leaf=mix(vec3(.046,.075,.032),vec3(.067,.101,.033),broad);
+  const leaf=mix(vec3(.054,.073,.026),vec3(.072,.100,.031),broad);
   const tint=leaf.mul(hue).mul(dye).mul(paint.element(id.toInt())).mul(p.y.mul(.19).mul(elevated.oneMinus()).add(1));
-  const leafCol=varying(vec3(tint),'crownColour').mul(mean.r.mul(1.26).max(.285));
-  const colour=mix(leafCol,vec3(.107,.072,.042).mul(mean.r.mul(1.45).max(.2)),bark);
+  // The base of the distant crown sees the same neighbouring wood as
+  // the walkable trunk. Retain the sky-facing cap on an overhead view.
+  const cover=texture(C.cover,vec2(root.x.div(CIRC),root.y.add(HW).div(HW*2))).level(float(1.85)).g;
+  const above=max(smoothstep(-.32,.39,p.y),elevated);
+  const shadeAmount=cover.mul(above.oneMinus()).mul(.68).oneMinus();
+  const dyeAndShade=varying(vec4(tint,shadeAmount),'crownColour');
+  const leafCol=dyeAndShade.rgb.mul(mean.r.mul(1.26).max(.285));
+  const colour=mix(leafCol,vec3(.107,.072,.042).mul(mean.r.mul(1.45).max(.2)),bark).mul(dyeAndShade.a);
   const day=varying(float(C.shadowFn({P:center,L:C.uSun})),'crownDay');
   const light=dot(normal,sky).mul(.37).add(.63);
   material.colorNode=Fn((builder:any)=>builder.material?.isShadowPassMaterial?vec3(1):colour)();

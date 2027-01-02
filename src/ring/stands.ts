@@ -176,11 +176,15 @@ export function surveyStands(world:WorldData, villages:Village[], beds:Stratum[]
     const form=spread?(roll<.39+.26*size?THORN:BROKEN_THORN):habit(fir,alder,spring,open,size,roll);
     // Old isolated trees can carry a high umbrella. Young trees
     // growing side by side in wash margins form low broken thickets.
+    const mature=cedar*ss(.31,.83,f)*(1-gap);
+    // In closed stands the shaded saplings lose out first. Keep old
+    // leaders and the younger generation at the edge of a gap.
+    if(size<.32*mature&&chance>.36*f)continue;
     const age=(spread?.18+size*size*(1.09-.89*f):.46+size*.94)*(1-.42*gap);
     const height=(fir?(17+6.7*cedar):alder?10:spring?8.7:13)*
-      age*(.78+.34*f+.18*cohort)*(form===5?1.33:form===3?.87:1);
+      (age+.15*mature)*(.78+.34*f+.18*cohort)*(form===5?1.33:form===3?.87:1);
     const base=h+detailAt(s,z)-.25-grade*.41;
-    const width=forms[form].w*(.76+.32*((extra>>>11)&1023)/1024+.15*open)*(spread?.94+.42*size:1);
+    const width=forms[form].w*(1+cedar*(fir?.38:.18)*(1-.56*mature))*(.76+.32*((extra>>>11)&1023)/1024+.15*open)*(spread?.94+.42*size:1);
     const heading=form===3?.31+(turn-.5)*1.34:turn*6.283;
     plant(s,z,base,height,heading,width,(b>>>16)/65536,form);
     // Light reaches the edge of a clump, not the foot of every tree.

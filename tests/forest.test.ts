@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu';
 import {vec3,float,uniformArray} from 'three/tsl';
 import {distantCrowns,treeCut,treeReach} from '../src/render/crowns.ts';
+import {woodland} from '../src/render/woodland.ts';
 import {brushSurvey,brushRadius} from '../src/ring/understory.ts';
 import { expect, it } from 'vitest';
 import sharp from 'sharp';
@@ -10,7 +11,7 @@ import { CIRC, HW, NX, NZ, stripToWorld } from '../src/ring/const.ts';
 import { ALDER, BROAD, FIR, PLANTED, crownCount, forms, habit, range2, shadeRoot, treeForm } from '../src/ring/stands.ts';
 import { FX, FZ, forestSampler } from '../src/ring/forest.ts';
 it('keeps both representations at the same root while crossing the last tree cut',()=>{
-  for(const lens of [1,1.25,1.58])for(const form of [0,PLANTED-1,PLANTED]){
+  for(const lens of [1,1.25,1.58])for(const form of [0,1,2,3,4,5,6,7,8,9,PLANTED-1,PLANTED]){
     const end=treeReach(13,.6,form,lens);
     const sample=(d:number)=>treeCut(range2(CIRC-.2,0,30,.2,0,30+d),end);
     const cuts=[end-20,end-16,end-9,end-1,end+1].map(sample);
@@ -196,7 +197,7 @@ it('streams one address per crown and keeps overlap out of the shadow list',()=>
   const survey={total:4,stands:[0,1].map(i=>({
     centre:[i*10,0,0],radius:1,trees:new Float32Array(16),scores:new Float32Array([2,1])
   }))};
-  const ctx={frame:()=>({up:vec3(0,1,0),t:vec3(1,0,0)}),bend:()=>vec3(0),
+  const ctx={cover:new T.DataTexture(),frame:()=>({up:vec3(0,1,0),t:vec3(1,0,0)}),bend:()=>vec3(0),
     uSun:vec3(0,1,0),uSunE:float(1),shadowFn:()=>float(1)};
   const list=distantCrowns(scene,new T.DataArrayTexture(),ctx as any,survey as any,
     uniformArray([new T.Vector4()],'vec4'),uniformArray([new T.Vector3()],'vec3'),float(1));
@@ -216,4 +217,29 @@ it('streams one address per crown and keeps overlap out of the shadow list',()=>
   list.split(eye,5,()=> 'far');
   list.trim(new T.Frustum(),null,eye,62);
   expect(ids('Distant crowns')).toEqual([1,2,3,4]);
+});
+
+it('restores exactly the same fronds after looking away and crossing a survey cell',()=>{
+  const floor=woodland(new T.Scene(),()=>60,()=>0,()=>1,()=>true);
+  const cam=new T.PerspectiveCamera(78,1,.1,90);
+  const view=new T.Frustum(),clip=new T.Matrix4();
+  function look(s:number,dir:number){
+    cam.position.set(...stripToWorld(s,61,0));
+    cam.lookAt(...stripToWorld(s,61,dir));
+    cam.updateMatrixWorld();
+    view.setFromProjectionMatrix(clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+    floor.update(s,0,1,null,[],[0,1,0]);
+    floor.trim(view,cam.position);
+    const {instanceMatrix,count}=floor.ferns;
+    return instanceMatrix.array.slice(0,count*16);
+  }
+  const front=look(7750,1);
+  expect(front.length).toBeGreaterThan(0);
+  expect(look(7750,-1)).not.toEqual(front);
+  expect(look(7750,1)).toEqual(front);
+  expect(look(7770,1)).not.toEqual(front);
+  expect(look(7750,1)).toEqual(front);
+  cam.position.multiplyScalar(2);
+  floor.trim(view,cam.position);
+  expect(floor.ferns.count).toBe(0);
 });

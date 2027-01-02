@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CIRC,HW,R,stripToWorld } from '../ring/const.ts';
 import { vault,gallery } from '../ring/formations.ts';
 import { offset,wrap } from '../ring/country.ts';
-import { hash,mulberry,ss } from '../ring/noise.ts';
+import { hash,mulberry,ss,fbm } from '../ring/noise.ts';
 import { canopyGap } from '../ring/stands.ts';
 import { NEAR_CASTER } from './shadows.ts';
 
@@ -59,7 +59,7 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
     blade.setAttribute('position',new T.Float32BufferAttribute(p,3));blade.setIndex(idx);blade.computeVertexNormals();
     paint(blade.rotateY(a),[0x687a33,0x576835,0x849445,0x58642a][i%4]);
   }
-  const ferns=batch(450);
+  const ferns=batch(1600);
   // A rosette of arching sedge among the low fronds. Each tapered
   // blade has a folded midrib and a different outward bend.
   for(let i=0;i<16;i++){
@@ -74,15 +74,51 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
     leaf.setIndex(faces);leaf.computeVertexNormals();
     paint(leaf.rotateY(i*2.4),[0x8b923b,0x777835,0x9e9648,0x56652a][i%4]);
   }
-  const sedges=batch(420);
-  // The little fruiting bodies follow the edge of a decaying branch.
-  paint(new T.CylinderGeometry(.069,.105,1.48,8).rotateZ(1.48).translate(0,.043,0),0x553720);
-  for(let i=0;i<6;i++){
-    const x=rand()-.5,z=.127+rand()*.25,h=.082+.19*rand();
-    paint(new T.CylinderGeometry(.014,.023,h+.05,6).translate(x,h*.5-.026,z),0xdac699);
-    ellipsoid(x,h,z,h*.46,h*.246,h*.46,i%3?0xb75220:0xd38b3a);
+  const sedges=batch(5600);
+  // A fallen branch carries splinters, old leaves and moss on one
+  // side. Keep its highest point below a step and fit both tips to soil.
+  const twig=mulberry(447);
+  for(let i=0;i<7;i++){
+    const x=(i-3)*.218;
+    const bark=[0x594434,0x453326,0x544130,0x483729][i%4];
+    paint(new T.CylinderGeometry(.037+i*.008,.044+i*.008,.25,7)
+      .rotateZ(1.57).translate(x,.026,.047*Math.sin(i*.8)),bark);
+    if(i%2===0){
+      const side=twig()>.5?1:-1;
+      paint(new T.CylinderGeometry(.008,.034,.36,5).rotateZ(.79)
+        .rotateX(side*1.27).translate(x-.11,.064,side*.123),0x51402b);
+    }
+    if(twig()>.48)ellipsoid(x,.071,.042,.16,.052,.097,0x646432);
   }
-  const branches=batch(105);
+  const branches=batch(1400);
+  // Low woody sprays in groups. Each elliptical leaf folds around
+  // its midrib and droops towards its tip. Root and shoot share colour.
+  const seed=mulberry(2318);
+  for(let k=0;k<8;k++){
+    const angle=2.4*k,span=.14+seed()*.57,rise=.32+seed()*.49;
+    const points:number[]=[],faces:number[]=[];
+    const dx=Math.cos(angle),dz=Math.sin(angle);
+    for(let j=0;j<9;j++){
+      const t=(j+1)/9,x=span*dx*t,z=span*dz*t,y=rise*(1.71*t-.71*t*t)-.055;
+      const a=angle+(j%2?1:-1)*(.65+seed()*.68);
+      const u=Math.cos(a),v=Math.sin(a),l=.17+seed()*.18,w=l*.26;
+      const m=points.length/3;
+      points.push(x,y,z,x+l*u*.43,y+.064,z+l*v*.43,
+        x+l*u*.42-v*w,y+.025,z+l*v*.42+u*w,x+l*u*.42+v*w,y+.029,z+l*v*.42-u*w,
+        x+l*u,y+.014+seed()*.061,z+l*v);
+      faces.push(m,m+2,m+1,m,m+1,m+3,m+2,m+4,m+1,m+1,m+4,m+3);
+      const a0=m+5;
+      points.push(x-dz*.01,y,z+dx*.01,x+dz*.01,y,z-dx*.01);
+      if(j)faces.push(a0-7,a0-6,a0,a0,a0-6,a0+1);
+    }
+    const foot=points.length/3;
+    points.push(-dz*.014,-.09,dx*.014,dz*.014,-.09,-dx*.014);
+    faces.push(foot,foot+1,5,5,foot+1,6);
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setIndex(faces);g.computeVertexNormals();
+    paint(g,[0x56662f,0x798535,0x566434,0x475b29][k%4]);
+  }
+  const shrubs=batch(4200);
   // Russet backs, white scuts and paired black ear tips are legible down
   // a dim aisle. The haunches rise before an animal bolts into cover.
   ellipsoid(0,.254,-.026,.196,.217,.371,0x976140);
@@ -107,11 +143,55 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
     matrix.scale(scale.set(size,size*stretch,size)).setPosition(...stripToWorld(s,h,z));
     mesh.setMatrixAt(mesh.count++,matrix);
   }
+  // The cell disk covers every direction for several steps. Only send
+  // shoots that can contribute to this view, including their outer tips.
+  // Keep the moving hares separate because they also cast shadows.
+  const floor=[ferns,branches,sedges,shrubs].map(mesh=>{
+    mesh.geometry.computeBoundingSphere();
+    const shape=mesh.geometry.boundingSphere!,ball=new T.Sphere();
+    const source=new Float32Array(mesh.instanceMatrix.array.length);
+    const bounds=new Float32Array(mesh.instanceMatrix.count*4);
+    const seen=new Int32Array(mesh.instanceMatrix.count);
+    let count=0;
+    function remember(){
+      count=mesh.count;
+      source.set(mesh.instanceMatrix.array.subarray(0,count*16));
+      seen.fill(-1,0,count);
+      for(let i=0;i<count;i++){
+        ball.copy(shape).applyMatrix4(matrix.fromArray(source,i*16));
+        ball.center.toArray(bounds,i*4);
+        bounds[i*4+3]=ball.radius+.01;
+      }
+    }
+    function trim(frustum:T.Frustum,eye:T.Vector3){
+      let n=0,first=-1;
+      for(let i=0;i<count;i++){
+        ball.center.fromArray(bounds,i*4);ball.radius=bounds[i*4+3];
+        if(ball.center.distanceToSquared(eye)>(35+ball.radius)**2||!frustum.intersectsSphere(ball))continue;
+        if(seen[n]!==i){
+          if(first<0)first=n;
+          seen[n]=i;
+          mesh.setMatrixAt(n,matrix.fromArray(source,i*16));
+        }
+        n++;
+      }
+      mesh.count=n;
+      if(first>=0){
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceMatrix.addUpdateRange(first*16,(n-first)*16);
+        mesh.instanceMatrix.needsUpdate=true;
+      }
+    }
+    return {remember,trim};
+  });
+  function trim(frustum:T.Frustum,eye:T.Vector3){
+    for(const batch of floor)batch.trim(frustum,eye);
+  }
   let a=Infinity,b=Infinity;
   const runs=new Map<number,Run>();
   const near:(Visitor&{size:number})[]=[];
   function refresh(s:number,z:number,trunks:Trunk[]){
-    a=s;b=z;ferns.count=branches.count=sedges.count=0;
+    a=s;b=z;ferns.count=branches.count=sedges.count=shrubs.count=0;
     const keep=new Set<number>();
     // Exact 3 m lattice around the ring including its seam.
     for(let u=Math.floor(s/3)-18;u<=Math.floor(s/3)+18;u++)for(let v=Math.floor(z/3)-18;v<=Math.floor(z/3)+18;v++){
@@ -122,13 +202,26 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
       if(density<.18)continue;
       const r=mulberry(id);
       const gap=canopyGap(x,y);
-      if(r()>(.47+.46*gap)*density||!allow(x,y))continue;
+      const vale=ss(5700,6280,x)*ss(9000,8280,x);
+      const bed=vale*ss(.17,.8,density)*ss(-.25,.18,fbm(x,y,927,2,845));
+      if(r()>(.39+.46*gap)*density+.61*bed||!allow(x,y))continue;
       const h=ground(x,y),angle=r()*6.283;
       if(water(x,y)>h-.16)continue;
       const scale=.65+.77*r();
-      if(r()<.18&&Math.abs(ground(x+.69*Math.sin(angle),y-.69*Math.cos(angle))-h)<.11)
+      const ahead=.72*scale*Math.sin(angle),side=.72*scale*Math.cos(angle);
+      if(r()<.24&&Math.abs(ground(x+ahead,y-side)-h)<.09&&Math.abs(ground(x-ahead,y+side)-h)<.09)
         place(branches,x,y,h,angle,scale);
+      else if(bed>.44&&r()<.53)place(shrubs,x,y,h,angle,scale*(.76+.61*gap));
       else place(ferns,x,y,h,angle,scale*(.84+.47*gap));
+      if(bed>.27){
+        const shoots=mulberry(id^71002);
+        for(let i=0;i<Math.floor(4*bed);i++){
+          const a=angle+2.4*i,rad=.43+shoots()*.93;
+          const u=wrap(x+rad*Math.cos(a)),v=y+rad*Math.sin(a),soil=ground(u,v);
+          if(Math.abs(soil-h)>.58||water(u,v)>soil-.11||!allow(u,v))continue;
+          place(i%2?sedges:shrubs,u,v,soil,a,.46+shoots()*.59);
+        }
+      }
       if(gap>.16){
         // Rhizomes spread in colonies rather than a second even scatter.
         const seed=mulberry(id^92643);
@@ -187,10 +280,10 @@ export function woodland(scene:T.Scene,ground:Sample,water:Sample,cover:Sample,a
       }
     }
     for(const id of runs.keys())if(!keep.has(id))runs.delete(id);
-    for(const mesh of [ferns,branches,sedges])mesh.instanceMatrix.needsUpdate=true;
+    for(const batch of floor)batch.remember();
   }
   let last=0;
-  return {near,runs,ferns,branches,update(s:number,z:number,t:number,visitor:Visitor|null,trunks:Trunk[],sun:number[]){
+  return {near,runs,ferns,branches,trim,update(s:number,z:number,t:number,visitor:Visitor|null,trunks:Trunk[],sun:number[]){
     const u=Math.round(s/10)*10%CIRC,v=Math.round(z/10)*10;
     if(u!==a||v!==b)refresh(u,v,trunks);
     const seek=t<last||t-last>1,dt=Math.max(0,Math.min(t-last,.1));last=t;hares.count=near.length=0;

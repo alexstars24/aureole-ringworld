@@ -95,7 +95,8 @@ describe('baked world', () => {
     const raw = zlib.inflateSync(fs.readFileSync(f));
     const hl = raw.readUInt32LE(0), head = JSON.parse(raw.subarray(4, 4 + hl).toString());
     expect([head.NX, head.NZ]).toEqual([NX, NZ]);
-    expect(raw.length).toBe(4 + hl + NX * NZ * 5);
+    expect(head.sections).toEqual(['height','water','flow','horizons']);
+    expect(raw.length).toBe(4 + hl + NX * NZ * 5 + (NX / 4) * (NZ / 4) * 4);
   });
 });
 

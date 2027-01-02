@@ -1,5 +1,7 @@
 # Ringworld changelog
 
+- 2027-01-02 · Codex · Rebuild [Cedar Vale](docs/LANDSCAPES.md#cedar-vale-in-play) from its drainage, grade Cedarholt, and share terrain and forest light across the walk and the long view. Rebake the world before building.
+
 - 2027-01-02 · Codex · Ship the current [Maren](docs/ART.md#maren) provisionally. Her likeness remains unresolved. Pause character iteration for the world design discussion.
 
 - 2027-01-01 · Codex · Refit [Maren’s](docs/ART.md#maren) skull, eyes, lower face and ears. Give the swept hair overlapping curved sections and the short tail separate tapered locks. Local static review.

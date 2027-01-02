@@ -17,6 +17,7 @@ export interface WorldData {
   water: Float32Array;    // surface extended under banks; always below dry samples
   wet: Uint8Array;        // 1 where there is open water
   flow: Uint8Array;       // root-zone log2 contributing area (cells) * 12
+  horizons?: Uint8Array;  // 16 m sky integral, generated before the vault is cut
   towns: TownSite[];      // levelled town plots, one per region (header v3)
   places: Place[];        // places between the towns (tools/bake/places.ts)
   embers: Ember[];
@@ -41,13 +42,15 @@ export function parseWorld(raw: Uint8Array, places: { places: Place[]; embers: E
   };
   const qH = dec(), qW = dec();
   const flow = raw.slice(o, o + N);
+  const horizons=head.v>=5?raw.slice(o+N):undefined;
+  if(horizons&&horizons.length!==N/4)throw new Error('Incomplete horizon map');
   const height = new Float32Array(N), water = new Float32Array(N), wet = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
     height[i] = H_MIN + qH[i] * H_SCALE;
     if (qW[i]) { water[i] = H_MIN + qW[i] * H_SCALE; wet[i] = 1; }
   }
   extendWater(height,water,wet);
-  return { overburden:head.overburden, height, water, wet, flow, towns: head.towns ?? [], places: places.places, embers: places.embers };
+  return { horizons, overburden:head.overburden, height, water, wet, flow, towns: head.towns ?? [], places: places.places, embers: places.embers };
 }
 
 /** Use the same bank extension at bake and load. Never propagate a

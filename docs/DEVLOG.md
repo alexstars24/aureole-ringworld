@@ -2,6 +2,16 @@
 
 Read [the changelog](../CHANGELOG.md) for short changes and [the roadmap](ROADMAP.md) for priorities. Entries below record decisions, experiments, evidence and limits at the time. Old counts are snapshots.
 
+## 2027-01-02 · Cedar Vale catchment and forest light · Codex
+
+Rebuild with `npm run bake`. Version 5 includes four filtered sky coefficients per 16 m cell. The first regional solve left too little low ground, a steep logging turn and a high doorway. Narrowing the uplift, protecting the haul approach and grading along the street restored the existing travel checks. The haul section now peaks at 6.53% on the two-metre samples. The dry share with under 25 m of relief in a 200 m square is 15,254 of 27,666 samples across the ring. The field atlas has been regenerated.
+
+The first forest pass left the understory too dark. Tie indirect fill and the eye's shadow response to actual accepted trees. A separate far-crown output broke the 16-location vertex interface. Pack it with tint instead. Rechecked 15 views on the rebuilt offline game at 1280 by 800 in Chrome, including the bridge and high pasture. The track and ravine now read differently from open pasture. The small shrubs still repeat, and the houses retain the original profiles. See [landscapes](LANDSCAPES.md#cedar-vale-in-play) for the reference and matched route.
+
+On the logging track, two nine-second third-person runs covered 42 m each with a fixed 1,738-pixel buffer. The previous release at 3cfc872 measured 48.0 and 55.3 fps with a ready time of 8.10 s. The first working rebuild measured 39.8 and 39.9 fps. Cull static woodland plants against the eye and their 35 m fade, retaining whole crowns and separate animal shadows. The change alone gave 39.8 and 40.7 fps. Earlier branch simplification gave 39.2 and 42.2 fps with a 115 ms spike. Reverted it. The retained version keeps mature leaders and opens patches between saplings in deep shade. It measured 39.3 and 41.1 fps with p95 of 36.9 and 32.5 ms, maxima of 46.4 and 73.6 ms, ready at 8.16 s. The regression remains open. These separate short runs do not isolate the graphics cost or rule out longer stalls. Check the full route, automatic resolution and the rest of the ring.
+
+An earlier concurrent run under heavy memory pressure had five timeouts. No timeouts were relaxed. All 378 game tests and three art checks passed with `VITEST_MAX_WORKERS=3 npm test`. The final suite includes turning away from the undergrowth, crossing its cache boundary and returning to the same fronds.
+
 ## 2027-01-02 · Provisional character release · Codex
 
 The owner chose to publish this revision while leaving likeness open. Keep further character work paused. The world proposal remains under discussion. No world inputs changed. The rebuilt offline game was byte-identical to the reviewed build. All 3 art checks and 375 game tests passed with `VITEST_MAX_WORKERS=3 npm test`. A five-second third-person hill check with `HILL_ONLY=1 SECONDS_RUN=5 node tools/moving-body.mjs Ringworld.html` covered 21 m at a drawing width of 1439 pixels. Ready took 8.76 s. Movement averaged 31.4 fps with a 44 ms 95th percentile and an 86.7 ms maximum. This short check leaves the reported sustained stalls and long loads open.

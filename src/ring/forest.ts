@@ -63,6 +63,15 @@ export function forestMap(world: Pick<WorldData,'height'|'water'|'flow'>, drynes
       const grove=.004+fringe*(.055+.52*shelter)+(.069+.26*apron)*nursery+.066*shelter*wet;
       d=d*(1-grass)+grass*grove*ss(.68,.19,slope);
     }
+    // Moist shoulders close into a high forest. Exposed ribs and the
+    // deeply incised, unstable banks break it into irregular stands.
+    if(vale>0){
+      const toe=(sampleField(world.height,s-36,z)+sampleField(world.height,s+36,z)+
+        sampleField(world.height,s,z-36)+sampleField(world.height,s,z+36))*.25-h;
+      const habitat=stands+.15*ss(-3,4,toe)+.11*wet-.31*ss(.32,.96,slope);
+      const thicket=ss(.085,.38,habitat)*ss(1.15,.55,slope)*ss(303,215,h);
+      d+=(thicket-d)*vale;
+    }
     d*=1-glade(s,z);
     d*=1-cinder(s,z);
     d*=1-openRock(s,z);

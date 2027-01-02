@@ -162,7 +162,9 @@ export function createRocks(scene: THREE.Scene, world: WorldData, shore:ShoreFie
     // surface climate only for stones that actually reach the scene.
     const terrace=steep>0?regionAt(s).terrace:0;
     const p = depth > -.2 ? Math.min(.32, .035 + .16*cluster + .12*steep) : Math.min(0.9, 0.75 * steep + 0.8 * scree + bank + 0.07 * cluster + 0.25 * terrace * steep + wash);
-    const parent=(h2 & 0xFFFF) / 65536 <= p*(1-.994*mobile);
+    const shelf=s>6000&&s<8900&&Math.abs(sampleField(shore.dist,s,z))<13;
+    const scattering=shelf?Math.min(.62,.16+cluster*.74):0;
+    const parent=(h2 & 0xFFFF) / 65536 <= Math.max(p,scattering)*(1-.994*mobile);
     return {h,sl,dry,ash,depth,flow,wind,bare,tor,scree,steep,parent};
   }
   // 120 divides the ring's 4800 columns and exceeds the 105-cell window.

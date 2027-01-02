@@ -1,3 +1,5 @@
+import {crownCover,forestFill,forestSun,openSky} from './forest-light.ts';
+import {stripUV} from './ground-relief.ts';
 import { timber,timberClearance,type Timber } from '../game/scenery.ts';
 import { blown, heading, brush } from './wind.ts';
 import type { RootSites } from '../ring/root-sites.ts';
@@ -153,6 +155,7 @@ function foliageTextures(crowns:Uint8ClampedArray,sprays:Uint8ClampedArray) {
 }
 
 export interface TreeCtx {
+  cover:THREE.DataTexture;skyMap:THREE.DataTexture;
   plants:Library; sprays:Uint8ClampedArray;
   prints:Uint8ClampedArray; bark:THREE.DataArrayTexture;
   bend: (s: any, h: any, z: any) => any; frame: (s: any) => { t: any; up: any };
@@ -267,7 +270,7 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
     // agree. Bark scales with circumference rather than stretching on old trees.
     const wraps=ti.w.mul(tj.y).mul(evergreen?.119:.193).round().clamp(1,6);
     const barkUV=varying(vec2(uvc.x.mul(wraps).add(tj.z).add(uvc.y.mul(.19)),
-      uvc.y.mul(ti.w).mul(evergreen?.286:.237).add(tj.x)),'stemUV');
+      uvc.y.mul(ti.w).mul(evergreen?.71:.58).add(tj.x)),'stemUV');
     const finish=Fn(()=>{
       const dx=dFdx(barkUV).toVar(),dy=dFdy(barkUV).toVar();
       const detail=vec3(ft.gb.div(ft.a.max(.26)).sub(.5).mul(.57),ft.r.div(ft.a.max(.26)).mul(1.414)).toVar();
@@ -276,11 +279,11 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
         // A magnified stem can resolve the same fibres as a walker.
         const footprint=length(dx).max(length(dy));
         If(footprint.lessThan(.021),()=>{
-          const scale=vec2(3,5.78);
-          const chips=texture(C.bark,barkUV.mul(scale)).grad(dx.mul(scale),dy.mul(scale)).depth(int(RIND));
-          grain.addAssign(chips.rgb.sub(.5).mul(smoothstep(.021,.004,footprint)).mul(.63));
+          const scale=vec2(2,2.75);
+          const chips=texture(C.bark,barkUV.mul(scale).add(grain.rg.mul(.06))).grad(dx.mul(scale),dy.mul(scale)).depth(int(RIND));
+          grain.addAssign(chips.rgb.sub(.5).mul(smoothstep(.021,.004,footprint)).mul(.79));
         });
-        detail.assign(vec3(grain.rg.mul(evergreen?1.49:1.12),grain.b.mul(evergreen?1.65:1.38).add(1).clamp(.27,1.91)));
+        detail.assign(vec3(grain.rg.mul(evergreen?1.49:1.12),grain.b.mul(evergreen?2.29:2.11).add(1).clamp(.22,2.08)));
       });
       return detail;
     })().toVar();
@@ -303,19 +306,33 @@ export function createTrees(scene: THREE.Scene, world: WorldData, forest: Uint8A
       .div(area.abs().max(dot(dx,dx).max(dot(dy,dy)).mul(.24)).max(1e-10)));
     const leafNormal=normalize(face.sub(tilt));
     m.normalNode=select(drawn,leafNormal,transformNormalToView(barkNormal));
-    const soil=shrub?float(0):smoothstep(1.13,.12,y.mul(ti.w)).mul(select(isLeaf,0,1));
+    const soil=shrub?float(0):smoothstep(2.34,.18,y.mul(ti.w)).mul(select(isLeaf,0,1));
     const damp=varying(soil.mul(tj.z.mul(.65).add(.41)),'dampRoot');
-    const moss=vec3(.71,1.17,.49).sub(1).mul(damp).mul(smoothstep(.49,1.3,finish.z));
+    const moss=vec3(.56,1.16,.51).sub(1).mul(damp).mul(smoothstep(.61,1.3,finish.z));
+    // Bark relief stays readable in indirect light. Occlude cracks,
+    // preserve the brighter exposed flakes and bury the root collar.
+    const foot=damp.mul(-.55).add(1);
+    const fibre=mix(vec3(.84,.82,.79),vec3(1.06,1.14,1.22),smoothstep(.61,1.47,finish.z));
+    const surfaceTint=mix(vec3(1),vec3(1.21,.96,.77),evergreen?.82:.34);
     // Preserve the spray mean at distance. The printed halves on a
     // resolved leaf face away from each other along the midrib.
     const tissue=rgb.mul(rgb).mul(tone.sub(.45).mul(ink).mul(.82).add(1));
-    const colour=col.mul(select(drawn,tissue,moss.add(1).mul(finish.z)));
-    m.colorNode=Fn((builder:any)=>builder.material?.isShadowPassMaterial?vec3(1):colour)();
+    const living=select(isLeaf,surfaceTint,foot.mul(fibre).mul(moss.add(1)));
+    const colour=col.mul(living).mul(select(drawn,tissue,vec3(finish.z)));
+    const site=stripUV(ti.x,ti.y);
+    const stand=texture(C.cover,site).level(float(1.85)).g;
+    const closure=crownCover(stand,stand);
+    const open=openSky(texture(C.skyMap,site).level(float(0)),fr.t,C.uSun);
+    const under=shrub?float(1):smoothstep(.96,.13,y);
+    const layer=varying(vec2(closure.mul(under),mix(1,open,under)),'vWoodSky');
+    m.colorNode=Fn((builder:any)=>builder.material?.isShadowPassMaterial?vec3(1):colour.mul(forestSun(layer.x,dCam)))();
     const day:any=varying(C.shadowFn({P:C.bend(ti.x,ti.z.add(3),ti.y),L:C.uSun}),'vDayTr');
     const through=varying(dot(nW,fr.up).mul(.375).add(.625),'leafUp');
     const incident=leafLight(C.uSun,normalize(cameraPosition.sub(C.bend(ti.x,ti.z,ti.y))),dot(fr.up,C.uSun));
     const glow=varying(select(isLeaf,incident,vec3(0)),'leafLight').mul(through).mul(day);
-    m.emissiveNode=colour.mul(ambient(day,through,C.uSunE,dot(sky,C.uSun),dot(normal,C.uSun)).add(glow));
+    const skyFill=ambient(day,through,C.uSunE,dot(sky,C.uSun),dot(normal,C.uSun)).mul(layer.y);
+    m.emissiveNode=colour.mul(forestFill(layer.x,day,C.uSunE,dot(sky,C.uSun),skyFill)
+      .add(glow.mul(layer.x.mul(-.74).add(1))));
     return m;
   }
 

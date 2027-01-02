@@ -4,6 +4,13 @@ import { homes } from '../src/ring/homes.ts';
 // Eye level and long views of the same country. Coordinates in metres on the
 // unrolled strip; angles in degrees, light in radians after local noon.
 const routes=[
+ ['vale-wood',7742,-590,1.7,100,2,-.68],
+ ['vale-path',7620,-494,1.7,55,0,-.68],
+ ['vale-bank',7800,-9,1.7,20,2,-.68],
+ ['vale-return',7790,98,7,-99,7,-.68],
+ ['vale-outlook',7690,-470,150,74,-19,-.68],
+ ['vale-ravine',7382,176,1.7,207,1,-.68],
+ ['vale-canopy',7314,-443,38,-24,-12,-.68],
  ['brush-eye',6356.56,-130.285,1.59,0,-19,-.49],
  ['brush-side',6359.57,-132.92,.82,90,-9,-.49],
  ['wood-skid',6630,-657,71,90,-89,-.37],

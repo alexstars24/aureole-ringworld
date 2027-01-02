@@ -5,6 +5,8 @@ import { forestMap, forestSampler } from '../../src/ring/forest.ts';
 import { parseWorld } from '../../src/ring/field.ts';
 import { cinder, quarry } from '../../src/ring/habitats.ts';
 import { contributingArea, rootDrainage, shapeBanks, quantiseHeight as quant } from './watershed.ts';
+import { horizonMap } from './horizon.ts';
+import { cedarBasin } from './cedar.ts';
 import { banks, backwater } from './banks.ts';
 import { carveVault } from './basins.ts';
 import { landforms } from './landmarks.ts';
@@ -114,6 +116,7 @@ for(let x=0;x<NX;x++) {
 escarpments(H,rivers);
 banks(H,rivers);
 badlands(H,rivers);
+cedarBasin(H,rivers);
 // A road crosses the finished valley, not the buried rough rock.
 for(const [x,v] of rivers.entries()){
   roads[x]=Math.max(v.level+3,H[idx(x,Math.round((v.road+HW)/DX-.5))]);
@@ -133,6 +136,13 @@ for(let x=0;x<NX;x++) {
     const r=Math.hypot(s-t.s,z-t.z);
     let h=mix(H[i],grade[x],1-ss(9,67,Math.abs(z-v.road)));
     let townFloor=t.h;
+    // Cedarholt straddles the crest. Grade the street along it and let
+    // the individual plot terraces take up the fall on the river side.
+    if(t.kind==='forest'){
+      const u=s-t.s,d=z-t.z;
+      const crossing=ss(17,60,Math.abs(d));
+      townFloor+=.028*u-.026*d+1.12*Math.sin(u*.037+d*.009)-.32*Math.sin(d*.044)*crossing;
+    }
     if(t.kind==='coast') {
       townFloor+=ss(8,26,z*-1-620)*6+ss(42,58,-z-620)*7;
       townFloor-=ss(31,48,z+580)*8+ss(78,96,z+580)*9+ss(110,136,z+580)*6;
@@ -261,14 +271,15 @@ const qH = new Uint16Array(N), qW = new Uint16Array(N);
 for (let i = 0; i < N; i++) { qH[i] = quant(H[i]); qW[i] = W[i] > H[i] + 0.02 ? quant(W[i]) : 0; }
 // Drain the actual plain, not the submerged passages underneath it.
 const area=contributingArea(qH,qW,NX,NZ);
+const horizons=horizonMap(H);
 const overburden=carveVault(H,W);
 for(let i=0;i<overburden.samples.length;i++){
   const k=(overburden.y0+Math.floor(i/overburden.width))*NX+overburden.x0+i%overburden.width;
   qH[k]=quant(H[k]);qW[k]=W[k]>H[k]+.02?quant(W[k]):0;
 }
 const flow=rootDrainage(area,NX);
-const header = Buffer.from(JSON.stringify({ v: 4, overburden, NX, NZ, DX, H_MIN, H_SCALE, coding: 'planar-u16-split', water0: 'dry', sections: ['height', 'water', 'flow'], towns: SITES }));
-const raw = Buffer.concat([Buffer.from(new Uint32Array([header.length]).buffer), header, enc16(qH), enc16(qW), Buffer.from(flow.buffer)]);
+const header = Buffer.from(JSON.stringify({ v: 5, overburden, NX, NZ, DX, H_MIN, H_SCALE, coding: 'planar-u16-split', water0: 'dry', sections: ['height', 'water', 'flow', 'horizons'], towns: SITES }));
+const raw = Buffer.concat([Buffer.from(new Uint32Array([header.length]).buffer), header, enc16(qH), enc16(qW), Buffer.from(flow.buffer), Buffer.from(horizons.buffer)]);
 const z = zlib.deflateSync(raw, { level: 9 });
 fs.writeFileSync('src/assets/world.bin', z);
 log('wrote src/assets/world.bin', (z.length / 1e6).toFixed(2), 'MB (raw', (raw.length / 1e6).toFixed(1), 'MB)');
